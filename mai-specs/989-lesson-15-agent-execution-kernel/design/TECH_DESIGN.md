@@ -33,7 +33,7 @@ flowchart TD
     B -->|"校验后转发 SSE"| W
 ```
 
-复用 [现有 Chat](../../../apps/web/src/components/analysis-composer.tsx)、[模型鉴权](../../../apps/web/src/server/modules/models/application/authorize.ts)、[模型私有 API](../../../apps/agent/src/compass_agent/model_api.py)、[路由服务](../../../apps/agent/src/compass_agent/routing/service.py) 和 [LLM Runtime](../../../apps/agent/src/compass_agent/llm/README.md)。现有模型 API、平台管理、诊断、演示数据 API 保持各自契约。新编排在 `apps/agent` 内，Web 与 Agent 通过 HTTP 和生成契约协作。
+复用 [现有 Chat](../../../apps/web/src/components/analysis-composer.tsx)、[模型鉴权](../../../apps/web/src/server/modules/models/application/authorize.ts)、[模型私有 API](../../../apps/agent/src/compass_agent/model_api.py)、[路由服务](../../../apps/agent/src/compass_agent/routing/service.py) 和 [LLM Runtime](../../../apps/agent/src/compass_agent/llm/README.md)。Web 的 `POST /api/web/v1/analysis/runs` 和 Agent 的 `POST /v1/analysis/runs` 是同一个业务推理入口在两层的契约。旧 `POST /api/web/v1/models/calls` 与 `POST /v1/models/calls` 下线。平台模型管理、Provider 诊断、调用记录查询和演示数据 API 保持各自契约。新编排在 `apps/agent` 内，Web 与 Agent 通过 HTTP 和生成契约协作。
 
 ### 1.2 关键决策与评审入口
 
@@ -50,57 +50,293 @@ flowchart TD
 
 ### 2.1 Agent Runtime 类型设计
 
+#### M1 Agent Runtime 完整类图
+
+按当前 M1 实现组织类型。橙色框标记第 15 课新增的 Run、执行、Retail 和流式交付抽象，绿色框标记第四篇沿用的模型服务与消息类型。下方两张局部图展开所有权、调用和输出契约。
+
+```mermaid
+classDiagram
+    accTitle: M1 Agent Runtime 完整类图
+    direction TB
+    class RunApi {
+        <<M1 module>>
+        start_run()
+        cancel_run()
+    }
+    class RunRegistry {
+        <<M1>>
+        register(owner) RunControl
+        lookup(run_id)
+        finish(control, status)
+    }
+    class RunControl {
+        <<M1>>
+        deadline_at
+        perform(operation)
+        request_stop(reason)
+        commit(candidate) RunResult
+    }
+    class OwnerKey {
+        <<M1>>
+        actor_user_id
+        tenant_id
+        workspace_id
+    }
+    class TerminalRunSummary {
+        <<M1>>
+        run_id
+        status
+        expires_at
+    }
+    class AgentExecutor {
+        <<M1>>
+        run(command, context, control, emit) RunResult
+    }
+    class AgentDefinition {
+        <<M1>>
+        system_prompt
+        tool_definition()
+    }
+    class ContextProvider {
+        <<M1 module>>
+        initial_messages()
+        generate_input()
+    }
+    class RunRoute {
+        <<M1>>
+        provider_id
+        binding_version
+        retail_binding
+    }
+    class AgentState {
+        <<M1>>
+        messages
+        steps
+        continuation_token
+        export_candidate
+    }
+    class Step {
+        <<M1>>
+        id
+        model_call_id
+        status
+    }
+    class ToolResult {
+        <<M1>>
+        tool_call_id
+        observation_json
+    }
+    class ChatMessage
+    class ToolCall
+    class RoutingService {
+        select_route()
+    }
+    class ModelService {
+        prepare()
+        run()
+    }
+    class ReliableExecutor {
+        execute()
+    }
+    class Retail {
+        <<M1 module>>
+        prepare_retail_call()
+        query_retail()
+    }
+    class RetailBinding {
+        <<M1>>
+        tenant_id
+        workspace_id
+        role
+    }
+    class PreparedRetailCall {
+        <<M1>>
+        tool_call_id
+        params
+    }
+    class RetailQueryResult {
+        <<M1>>
+        status
+        rows
+    }
+    class ExportCandidate {
+        <<M1>>
+        step_id
+        tool_call_id
+    }
+    class AnalysisFile {
+        <<M1 union>>
+        status
+    }
+    class RunResult {
+        <<M1 union>>
+        status
+    }
+    class RunStreamResponse {
+        <<M1>>
+        __call__(scope, receive, send)
+    }
+    class RunWriter {
+        <<M1>>
+        write(event) bytes
+    }
+    class RunFinished {
+        <<M1>>
+        payload: RunResult
+    }
+    class RunPacket {
+        <<M1>>
+        request_id
+        run_id
+        seq
+        event
+    }
+    RunApi ..> RunRegistry : 注册与查询
+    RunApi ..> AgentExecutor : 执行
+    RunApi ..> RunStreamResponse : 原请求进度流
+    RunApi ..> RunWriter : SSE 编码
+    RunRegistry "1" o-- "0..8" RunControl : 活动 Run
+    RunRegistry "1" *-- "0..128" TerminalRunSummary
+    RunControl --> OwnerKey : 权限主体
+    TerminalRunSummary --> OwnerKey
+    RunControl "1" o-- "0..1" RunResult : 裁决终态
+    AgentExecutor ..> RunControl : 阶段与提交
+    AgentExecutor --> AgentDefinition
+    AgentExecutor ..> ContextProvider : 组装模型输入
+    AgentExecutor ..> RunRoute
+    AgentExecutor ..> AgentState : 推进 Run
+    AgentExecutor ..> RoutingService : 分类与选模
+    RoutingService ..> ModelService : 分类
+    AgentExecutor ..> ModelService : 按 Step 推理
+    ModelService ..> ReliableExecutor
+    AgentExecutor ..> Retail : 分发工具
+    RunRoute "1" o-- "0..1" RetailBinding
+    Retail ..> PreparedRetailCall : 校验并准备
+    PreparedRetailCall --> RetailBinding
+    Retail ..> RetailQueryResult
+    AgentState "1" *-- "0..6" Step
+    AgentState "1" *-- "*" ChatMessage
+    Step "1" o-- "0..4" ToolCall
+    Step "1" *-- "0..4" ToolResult
+    ToolResult ..> ToolCall : 按 ID 配对
+    AgentState "1" o-- "0..1" ExportCandidate
+    ExportCandidate --> RetailQueryResult : 商品查询来源
+    ExportCandidate ..> AnalysisFile : 构建 CSV
+    RunResult ..> AnalysisFile : 仅完成态
+    RunWriter ..> RunPacket : 事件编码
+    RunPacket ..> RunFinished : 终态事件分支
+    RunFinished --> RunResult : 终态载荷
+    style RunApi fill:#fff0df,stroke:#b45316,color:#582908,stroke-width:1.5px
+    style RunRegistry fill:#fff0df,stroke:#b45316,color:#582908,stroke-width:1.5px
+    style RunControl fill:#fff0df,stroke:#b45316,color:#582908,stroke-width:1.5px
+    style OwnerKey fill:#fff0df,stroke:#b45316,color:#582908,stroke-width:1.5px
+    style TerminalRunSummary fill:#fff0df,stroke:#b45316,color:#582908,stroke-width:1.5px
+    style AgentExecutor fill:#fff0df,stroke:#b45316,color:#582908,stroke-width:1.5px
+    style AgentDefinition fill:#fff0df,stroke:#b45316,color:#582908,stroke-width:1.5px
+    style ContextProvider fill:#fff0df,stroke:#b45316,color:#582908,stroke-width:1.5px
+    style RunRoute fill:#fff0df,stroke:#b45316,color:#582908,stroke-width:1.5px
+    style AgentState fill:#fff0df,stroke:#b45316,color:#582908,stroke-width:1.5px
+    style Step fill:#fff0df,stroke:#b45316,color:#582908,stroke-width:1.5px
+    style ToolResult fill:#fff0df,stroke:#b45316,color:#582908,stroke-width:1.5px
+    style Retail fill:#fff0df,stroke:#b45316,color:#582908,stroke-width:1.5px
+    style RetailBinding fill:#fff0df,stroke:#b45316,color:#582908,stroke-width:1.5px
+    style PreparedRetailCall fill:#fff0df,stroke:#b45316,color:#582908,stroke-width:1.5px
+    style RetailQueryResult fill:#fff0df,stroke:#b45316,color:#582908,stroke-width:1.5px
+    style ExportCandidate fill:#fff0df,stroke:#b45316,color:#582908,stroke-width:1.5px
+    style AnalysisFile fill:#fff0df,stroke:#b45316,color:#582908,stroke-width:1.5px
+    style RunResult fill:#fff0df,stroke:#b45316,color:#582908,stroke-width:1.5px
+    style RunStreamResponse fill:#fff0df,stroke:#b45316,color:#582908,stroke-width:1.5px
+    style RunFinished fill:#fff0df,stroke:#b45316,color:#582908,stroke-width:1.5px
+    style RunWriter fill:#fff0df,stroke:#b45316,color:#582908,stroke-width:1.5px
+    style RunPacket fill:#fff0df,stroke:#b45316,color:#582908,stroke-width:1.5px
+```
+
 #### 执行组件
 
 ```mermaid
 classDiagram
+    accTitle: M1 执行组件与生命周期
     direction LR
-    class AgentDefinition {
-        <<frozen>>
-        system_prompt: str
-        tool_definition() ToolDefinition
+    class RunApi {
+        <<module>>
+        start_run()
+        cancel_run()
     }
-    class AgentExecutor {
-        <<service>>
-        run(command, context, control, emit) RunResult
-        invoke_model(step, input, route, control) CallResponse
+    class RunRegistry {
+        max_active: int
+        terminal_ttl_s: int
+        register(owner) RunControl
+        lookup(run_id)
+        finish(control, status)
+    }
+    class OwnerKey {
+        actor_user_id: UUID
+        tenant_id: UUID
+        workspace_id: UUID
+    }
+    class TerminalRunSummary {
+        run_id: UUID
+        status: RunTerminalStatus
+        expires_at: float
     }
     class RunControl {
-        <<per-run>>
         id: UUID
-        owner: OwnerKey
         deadline_at: float
+        phase
+        cleanup_confirmed: bool
         request_stop(reason) AnalysisCancelAck
         perform(operation) T
         commit(candidate) RunResult
     }
-    class RunRegistry {
-        <<process>>
-        register(owner) RunControl
-        lookup(run_id) RunLookup
-        finish(run_id, owner, status)
+    class AgentExecutor {
+        run(command, context, control, emit) RunResult
+        _invoke_model(step, request, route, context, control)
+    }
+    class AgentDefinition {
+        system_prompt: str
+        tool_definition() ToolDefinition
     }
     class ContextProvider {
         <<module>>
-        initial_messages(definition, command, route) list~ChatMessage~
-        generate_input(definition, state, route) GenerateInput
+        initial_messages(definition, command, route)
+        generate_input(definition, messages, continuation_token, route)
+    }
+    class RunRoute {
+        provider_id: UUID
+        binding_version: int
+        tools_enabled: bool
+        retail_binding
+    }
+    class RoutingService {
+        select_route() SelectedRoute
     }
     class ModelService {
-        <<existing>>
-        prepare(call_id, provider_id, request, context)
-        run(prepared, request) CallResponse
+        prepare()
+        run() CallResponse
+    }
+    class ReliableExecutor {
+        execute() RuntimeResult
     }
     class Retail {
         <<module>>
         prepare_retail_call(call, binding) PreparedRetailCall
-        query(prepared, control) RetailQueryResult
+        query_retail(prepared, control) RetailQueryResult
     }
-    AgentExecutor --> AgentDefinition : 读取定义
+    RunApi ..> RunRegistry : 创建与查找
+    RunApi ..> AgentExecutor
+    RunRegistry "1" o-- "0..8" RunControl : 活动 Run
+    RunRegistry "1" *-- "0..128" TerminalRunSummary : 终态摘要
+    RunControl --> OwnerKey : 持有授权主体
+    TerminalRunSummary --> OwnerKey
+    AgentExecutor ..> RunControl : 阶段与终态
+    AgentExecutor --> AgentDefinition
     AgentExecutor ..> ContextProvider : 组装消息
-    AgentExecutor ..> ModelService : 调用模型
+    AgentExecutor ..> RunRoute : 固定绑定
+    AgentExecutor ..> RoutingService
+    RoutingService ..> ModelService : 分类
+    AgentExecutor ..> ModelService : 主生成
+    ModelService ..> ReliableExecutor
     AgentExecutor ..> Retail : 固定工具分发
-    AgentExecutor ..> RunControl : 执行阶段与提交
-    RunRegistry "1" o-- "0..8" RunControl : 索引活动运行
 ```
 
 `AgentDefinition` 是 `context.py` 的代码常量，包含系统指令和固定工具定义入口。每次构造模型输入时取得独立的 `ToolDefinition`。 `AgentExecutor` 按请求装配，复用现有 `RoutingService`、`ModelService` 和共享容量门。运行时一次解析 `RunRoute`，固定 Provider ID、绑定版本、生成能力与可选 Retail 绑定。 `ContextProvider` 是纯函数模块，按定义、路由和当前状态组装已有 `GenerateInput`，跨供应商续接仍由模型层处理。
@@ -111,13 +347,13 @@ classDiagram
 
 ```mermaid
 classDiagram
+    accTitle: M1 Run 状态、工具观察与交付
     direction TB
     class AgentState {
-        <<per-run>>
         messages: list~ChatMessage~
         steps: list~Step~
-        continuation_token: str
-        export_candidate: ExportCandidate
+        continuation_token
+        export_candidate
         start_step(index) Step
         record_tool_result(step, result)
     }
@@ -128,38 +364,74 @@ classDiagram
         status: StepStatus
     }
     class ChatMessage {
-        <<existing>>
         role: str
-        content: str
-        tool_call_id: str
+        content
+        tool_call_id
     }
     class ToolCall {
-        <<existing>>
         id: str
         function: ToolCallFunction
     }
     class ToolResult {
         tool_call_id: str
-        status: ToolStatus
+        status: ok / empty / error
         observation_json: str
-        summary: ToolSummary
+    }
+    class RetailQueryResult {
+        status: ok / empty / error
+        dimension
+        params
+        rows
+    }
+    class ExportCandidate {
+        step_id: UUID
+        tool_call_id: str
+        result: RetailQueryResult
+    }
+    class RunControl {
+        terminal
     }
     class RunResult {
         <<union>>
-        status: RunTerminalStatus
-        finalAnswer: str
+        completed / failed / canceled / cleanup_unconfirmed
+    }
+    class RunCompleted {
+        final_answer: str
         file: AnalysisFile
     }
-    class RunControl {
-        id: UUID
-        terminal: RunResult
+    class AnalysisFile {
+        <<union>>
+        none / unavailable / ready
     }
-    AgentState "1" *-- "0..6" Step : 按轮推进
+    class RunFinished {
+        type: run.finished
+        payload: RunResult
+    }
+    class RunWriter {
+        write(event) bytes
+    }
+    class RunPacket {
+        request_id
+        run_id
+        seq
+        event: RunStreamEvent
+    }
+    AgentState "1" *-- "0..6" Step : 顺序推进
     AgentState "1" *-- "*" ChatMessage : 模型上下文
     Step "1" o-- "0..4" ToolCall : 助手批次
-    Step "1" *-- "0..4" ToolResult : 观察结果
-    ToolResult ..> ToolCall : 按原 ID 对应
+    Step "1" *-- "0..4" ToolResult : 工具观察
+    ToolResult ..> ToolCall : 配对 tool_call_id
+    ToolResult ..> ChatMessage : 回填观察
+    RetailQueryResult ..> ToolResult : 投影为有界观察
+    AgentState "1" o-- "0..1" ExportCandidate : 商品导出候选
+    ExportCandidate --> RetailQueryResult : 完整商品查询
+    ExportCandidate ..> AnalysisFile : 构建 CSV
     RunControl "1" o-- "0..1" RunResult : 唯一终态
+    RunResult ..> RunCompleted : 成功分支
+    RunCompleted --> AnalysisFile
+    RunFinished --> RunResult : 终态载荷
+    RunWriter ..> RunPacket : 编码 SSE
+    RunPacket ..> RunFinished : 终态事件分支
 ```
 
 - `AgentState` 保存本轮模型消息、Step、私有续接和最多一个导出候选。 `Step` 一次关联一个逻辑 `model_call_id`，分类调用属于预备阶段。 `ToolCall` 沿用模型 DTO，Step 引用同一批调用。 `record_tool_result` 按原 ID 将结果登记到 Step，并追加相应的 tool 消息。查询全量结果只用于当前调用和导出候选，工具记录保留有界观察与摘要。
@@ -194,7 +466,7 @@ classDiagram
 2. `context.py` 放置代码内系统提示词与 Context Provider。首轮组装系统消息、最多 12 个已完成的可见问答对和当前问题。用户历史与问题总 UTF-8 上限 32 KiB，问题维持 8,000 字符。页面仅发送最近的完整问答对，超过输入限额时提示整理上下文。每轮继续检查既有 64 KiB 可见模型输入及 64 条消息上限。超限以 `context_limit` 结束，保留已完成的工具过程。
 3. 只有工作区匹配 Retail 绑定、模型的 tools 能力已验证、路由允许经营分析时，附上 `retail_sales`。模型调用选择已验证的流式能力，必要时沿用同步生成。Thinking 复用原选择规则与能力检查。闲聊或未开放工具时保留零工具的回答路径。提示词明确数据不可用时说明范围和缺口，模型选择区提供相应提示。
 4. 仅在正常协议终止、结果状态为 `completed` 时解释输出。有调用且 `finish_reason=tool_calls` 时，整批先检查结构、ID 和数量，再按原顺序运行。将原助手 `text + tool_calls` 保留为一条消息，每个调用追加一条观察消息。下一轮在同一绑定下带上该批新密封的 token。保持前缀、调用参数和公开 ID 不变，满足既有续接摘要校验。
-5. 现有适配器在 LLM 层拒绝未知工具和参数 Schema 错误。本期新增服务端内部模式 `agent_dispatch`，仅对该 Run 的生成阶段延后名称和参数语义校验。原模型 API 使用默认 `strict`。协议残缺、空或重复 ID、批次过大、`finish_reason` 与内容矛盾仍终止整轮，工具未执行。未知工具、日期错误、非许可维度、权限或查询错误按原 ID 回填固定错误对象。工具错误可由模型解释或继续推进；连接/执行资源清理未确认时立即收口。
+5. 现有适配器在 LLM 层拒绝未知工具和参数 Schema 错误。本期新增服务端内部模式 `agent_dispatch`，仅对该 Run 的生成阶段延后名称和参数语义校验。Provider 诊断使用默认 `strict`。协议残缺、空或重复 ID、批次过大、`finish_reason` 与内容矛盾仍终止整轮，工具未执行。未知工具、日期错误、非许可维度、权限或查询错误按原 ID 回填固定错误对象。工具错误可由模型解释或继续推进；连接/执行资源清理未确认时立即收口。
 6. 合法的 `stop` 结束且无工具调用、正文非空时产生候选 `finalAnswer`。中间正文只用于模型续接。最终回答、文件与步骤在终态裁决时一起提交。模型层可靠执行最多两次尝试，继承原有可重试判定。生成侧在内部消费进度信号以保留第四篇的已出内容重试约束，进度文本不上发给浏览器。
 
 提示词固定本期口径。比较任务先取渠道汇总，按实付金额变化绝对值选渠道，再使用同两段时窗查询该渠道 SPU，说明单位、时段、数据缺口和贡献排序。基于最新已发布合成数据回答，金额以分计算后转元展示。商品观察提供合计及排名预览，回答注明可从 CSV 查看其余记录。数据来源和权限由代码和配置确定。
@@ -294,11 +566,11 @@ Run 的阶段启动与注册、终止受理、终态写入都在无 `await` 的�
 
 ### 2.6 分析 Chat
 
-复用现有输入区、模型选择、同页追问、附件仅预览规则和模型诊断入口。在 [现有原型](../spec/visuals/chat-prototype.html) 的助手回复区下增加按 Step 分组的工具卡、回答区和文件卡。样式沿用现有分析页。模型 Trace 链接按各 Step 的 `modelCallId` 生成，Run ID 用于关联本轮。
+复用现有输入区、模型选择、同页追问、附件仅预览规则和模型诊断入口。在 [现有原型](../spec/visuals/chat-prototype.html) 的助手回复区展示简短的运行旁白、按执行顺序排列的工具卡、回答和文件卡。旁白由当前 Run 和工具状态决定。模型调用编号和观测编号用于从流事件、响应头与调用记录排查问题。
 
 发送时锁定当前轮，输入区显示「停止任务」。提前停止记在当前轮本地，收到 ID 后只发送一次终止 POST。单独保留原流。回执成功只更新「正在终止」，晚到回执按 Run ID 与本轮令牌丢弃。终止请求失败且原流还活跃时提示「终止请求未确认」并允许手动重试；原流仍决定最终结果。连接中断且没有终态时，显示失败或「终止结果待确认」，结束加载并保留已收到的工具过程，运行中的卡片按原因收口。
 
-分析过程运行时展开。第一次收到经完整性验证的成功终态时自动折叠一次，同时提交回答与文件卡。过程文本只作为显示数据。标题采用原生 button 和 `aria-expanded`，支持 Enter、空格；焦点位于隐藏区时移回标题。零工具直接展示回答。失败、已终止与清理待确认继续展示已收到的过程。
+分析过程运行时展开。第一次收到经完整性验证的成功终态时自动折叠一次，同时用 `react-markdown` 和 `remark-gfm` 渲染回答并展示文件卡。原始 HTML 跳过，追问历史保留 Markdown 原文。标题采用原生 button 和 `aria-expanded`，支持 Enter、空格；焦点位于隐藏区时移回标题。零工具直接展示回答。失败、已终止与清理待确认继续展示已收到的过程。
 
 当前页仅将成功问题与 `finalAnswer` 加入可见历史，重用 `DocumentSession` 的代际、权限版本和退场清理。文件只在成功状态下解码为 Blob，下载时创建短寿命对象 URL。重置、新建对话、退出、会话失效和范围切换时立即释放文件、URL、临时状态及请求句柄。原型下载名不作为真实文件名来源。
 
@@ -333,7 +605,7 @@ Run 的阶段启动与注册、终止受理、终态写入都在无 `await` 的�
 
 | 任务            | 文件与变更                                                                                                                                                                                          | 依赖      | 完成条件                                                                                                                        |
 | --------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------- | ------------------------------------------------------------------------------------------------------------------------------- |
-| T1 · 模型接缝   | 改 `apps/agent/src/compass_agent/routing/service.py`、`models/service.py`、`models/repository.py`、`llm/contracts.py`、`llm/litellm_chat.py` 与 `observability/observer.py`                         | —         | 原模型调用通过回归；内部模式可得到可分发批次，续接绑定与清理结果可测。AC-02、AC-04、AC-06                                       |
+| T1 · 模型接缝   | 改 `apps/agent/src/compass_agent/routing/service.py`、`models/service.py`、`models/repository.py`、`llm/contracts.py`、`llm/litellm_chat.py` 与 `observability/observer.py`                         | —         | 既有模型层与诊断通过回归；内部模式可得到可分发批次，续接绑定与清理结果可测。AC-02、AC-04、AC-06                                 |
 | T2 · Retail     | 新增 `apps/agent/src/compass_agent/runtime/retail.py`、`runtime/retail_sql.py` 与 `runtime/artifact.py`；改 `settings.py`                                                                           | —         | 固定 SQL、参数校验、只读身份、CSV 和有界取消通过受控及 PostgreSQL 验证。AC-01、AC-03、AC-10、AC-13、AC-15                       |
 | T3 · Run 与契约 | 新增 `runtime/executor.py`、`runtime/context.py`、`runtime/control.py`、`run_api.py`；改 Agent `main.py`、`schemas.py`、私有边界及契约导出脚本；生成 `contracts/` 和 `apps/web/src/generated/`      | T1、T2    | 首帧先于派发，派发前检查停止和期限，候选经提交前裁决形成唯一终态。断流统一收口，跨主体不泄露。AC-01～AC-05、AC-08、AC-11～AC-15 |
 | T4 · BFF        | 改 `apps/web/src/server/http/handler.ts`；新增 `server/http/analysis-run-handler.ts`、`server/analysis-agent-client.ts` 和 `contracts/analysis-run.ts`，复用现有私有 HTTP 设施                      | T3        | 启动和取消均完成 BFF 授权，验证首包、批次顺序、EOF 和文件。覆盖逐条、攒包与可选扩展转译，断流取消 fetch。AC-08、AC-11、AC-14    |
@@ -341,6 +613,6 @@ Run 的阶段启动与注册、终止受理、终态写入都在无 `await` 的�
 | T6 · 课堂与发布 | 改 `.env.example`、`deploy/compose/compose.yaml`、`apps/agent/README.md`、`apps/web/README.md`、`deploy/README.md`；新增 `docs/adr/0002-agent-execution-kernel.md` 与 `docs/lesson-15-agent-run.md` | T2～T5    | 课堂入口文档含架构、样本、只读接入、对照 SQL、正常和异常步骤，实际环境完成浏览器验收。AC-01、AC-06、AC-07                       |
 | T7 · 验证门禁   | 扩展 `apps/agent/tests/test_runtime.py`、`test_model_lifecycle.py` 与 `apps/web/tests/e2e/analysis-composer.spec.ts`；补 Run 执行/网络、Retail PG 和 Web BFF 契约用例                               | 随 T1～T6 | 覆盖所有 AC 的单元、真实 PostgreSQL 或浏览器路径；跨应用、部署与回归门禁通过。                                                  |
 
-现有测试覆盖单次模型调用、模型鉴权、原 Chat 和发布角色权限。新增验收需补真实样本的多轮依赖、文件、两种在途终止、终止竞态及清理失败。受控测试通过固定上游和屏障重放顺序，数据库慢查询从测试装配注入，沿同一只读身份与连接代码执行。测试观察角色单独连接 `pg_stat_activity`，产品路由不接收测试 SQL 或注入开关。
+现有测试覆盖模型层调用、诊断、鉴权和发布角色权限。Chat 回归统一使用 Run，并验证 Web 与 Agent 的旧单次推理 POST 返回 404。新增验收需补真实样本的多轮依赖、文件、两种在途终止、终止竞态及清理失败。受控测试通过固定上游和屏障重放顺序，数据库慢查询从测试装配注入，沿同一只读身份与连接代码执行。测试观察角色单独连接 `pg_stat_activity`，产品路由不接收测试 SQL 或注入开关。
 
 实施后从仓库根执行 `pnpm contracts`、`pnpm contracts:check`、`pnpm check`、`pnpm build`。浏览器入口为现有 `pnpm test:e2e -F web`；真实 Retail 专项在 T7 登记实际入口及必要配置。部署按现有 Compose 入口及 `pnpm smoke` 执行，课堂路径另用真实受限源和已配置的工具模型验收。设计阶段完成了发布包对照复算，并在临时 PostgreSQL 17 实例用课堂样本切片验证商品 SQL 的单段、对比和 RLS 隔离；同一环境验证 `cancel_safe`、回滚、关闭和后续查询。实际课堂发布库的接入、浏览器端到端和课程演示在实现后验收。

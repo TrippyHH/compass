@@ -837,11 +837,6 @@ class RoutedCallResponse(StrictModel):
     metrics: RoutingMetrics = Field(default_factory=RoutingMetrics)
 
 
-class RoutingStartEvent(StrictModel):
-    type: Literal["start"] = "start"
-    call_id: UUID
-
-
 class ClassificationEvent(StrictModel):
     type: Literal["classification_status"] = "classification_status"
     call_id: UUID
@@ -854,27 +849,6 @@ class RouteSelectedEvent(StrictModel):
     intent: Intent
     features: RoutingFeatures
     routing: ModelRoute
-
-
-class RoutingFinalEvent(RoutedCallResponse):
-    type: Literal["final"] = "final"
-
-
-class RoutedModelEvent(
-    RootModel[
-        Annotated[
-            RoutingStartEvent
-            | ClassificationEvent
-            | RouteSelectedEvent
-            | TextDeltaEvent
-            | ToolDeltaEvent
-            | ReasoningMetaEvent
-            | RoutingFinalEvent,
-            Field(discriminator="type"),
-        ]
-    ]
-):
-    pass
 
 
 type ReliabilityScenario = Literal[

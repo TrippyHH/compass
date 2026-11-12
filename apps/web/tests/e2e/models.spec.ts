@@ -255,7 +255,7 @@ test("Chat explicitly selects LLMs, preserves local history, stops output and cl
     await chat.getByLabel("分析问题").fill("你好");
     await chat.getByRole("button", { name: "发送消息", exact: true }).click();
     await expect(chat.locator(".model-chat-history")).toContainText("这是模型测试回复。");
-    await expect(chat.getByRole("button", { name: "停止生成", exact: true })).toHaveCount(0);
+    await expect(chat.getByRole("button", { name: "停止任务", exact: true })).toHaveCount(0);
     for (const width of [1440, 375]) {
       await chat.setViewportSize({ width, height: 1000 });
       await chat.screenshot({ path: `../../work/993/model-chat-${width}.png`, fullPage: true });
@@ -276,20 +276,24 @@ test("Chat explicitly selects LLMs, preserves local history, stops output and cl
     await expect(select.locator("option").filter({ hasText: `${prefix} Flash` })).toHaveCount(0);
     await select.selectOption({ label: `${prefix} Pro` });
     for (const [prompt, message] of [
-      ["E2E_AUTH_FAIL", "模型认证失败，请检查接入配置。"],
-      ["E2E_TRUNCATED", "输出中断，当前结果不完整。"],
+      ["E2E_AUTH_FAIL", "模型调用失败，本轮分析未完成。"],
+      ["E2E_TRUNCATED", "模型返回结果不完整，本轮分析未完成。"],
     ]) {
       await chat.getByLabel("分析问题").fill(prompt);
       await chat.getByRole("button", { name: "发送消息", exact: true }).click();
       await expect(chat.locator(".model-chat-turn").last()).toContainText(message);
-      await expect(chat.getByRole("button", { name: "停止生成", exact: true })).toHaveCount(0);
+      await expect(chat.getByRole("button", { name: "停止任务", exact: true })).toHaveCount(0);
     }
     expect(await chat.locator("body").textContent()).not.toContain("private upstream body");
     await chat.getByLabel("分析问题").fill("E2E_SLOW");
     await chat.getByRole("button", { name: "发送消息", exact: true }).click();
-    await expect(chat.getByRole("button", { name: "停止生成", exact: true })).toBeVisible();
-    await chat.getByRole("button", { name: "停止生成", exact: true }).click();
-    await expect(chat.locator(".model-chat-history")).toContainText("已停止");
+    await expect(
+      chat.locator(".model-chat-turn").last().locator(".analysis-model-step"),
+    ).toBeVisible();
+    const stop = chat.getByRole("button", { name: "停止任务", exact: true });
+    await expect(stop).toBeVisible();
+    await stop.click();
+    await expect(chat.locator(".model-chat-turn").last()).toContainText("已终止");
     await chat.getByLabel("分析问题").fill("E2E_SLOW 私密测试内容");
     await chat.getByRole("button", { name: "发送消息", exact: true }).click();
     await owner.query(
@@ -491,7 +495,7 @@ test("JEV System One preset accepts custom models and preserves credentials when
 });
 
 for (const completeInBackground of [false, true]) {
-  test(`app switching preserves chat and ${completeInBackground ? "background completion" : "streaming generation"} without a document reload`, async ({
+  test(`app switching preserves chat and ${completeInBackground ? "background completion" : "an active analysis run"} without a document reload`, async ({
     page,
     context,
   }) => {
@@ -500,44 +504,53 @@ for (const completeInBackground of [false, true]) {
     await add(context, "pro", alias);
     await active(page, "/t/yuanshan/w/zongbu/analysis");
     await page.getByLabel("选择 Chat 主模型").selectOption({ label: alias });
-    const calls: { input: { messages: { role: string; content: string }[] } }[] = [];
+    const calls: { question: string; history: { question: string; answer: string }[] }[] = [];
     let documents = 0;
     page.on("request", (request) => {
       if (request.isNavigationRequest()) documents++;
-      if (request.method() === "POST" && request.url().endsWith("/models/calls"))
+      if (request.method() === "POST" && request.url().endsWith("/analysis/runs"))
         calls.push(request.postDataJSON());
     });
     const send = async (question: string) => {
       await page.getByLabel("分析问题").fill(question);
       await page.getByRole("button", { name: "发送消息", exact: true }).click();
     };
+    const stop = page.getByRole("button", { name: "停止任务", exact: true });
+    const turns = page.locator(".model-chat-turn");
+    const current = turns.last();
+    const state = current.locator(".analysis-run-header").getByRole("status");
+    const answer = current.getByRole("region", { name: "最终回答" });
     await send("第一轮聊天记录");
-    await expect(page.getByRole("button", { name: "停止生成", exact: true })).toHaveCount(0);
-    await expect(page.locator(".model-chat-history")).toContainText("这是模型测试回复。");
+    await expect(answer).toContainText("这是模型测试回复。");
+    await expect(stop).toHaveCount(0);
     await page.evaluate(() =>
       Reflect.set(window, "retainedChat", document.querySelector(".model-chat-history")),
     );
     await observePageFlashes(page);
     await send("E2E_SLOW 切换 App 时继续生成");
-    await expect(page.locator(".model-prose").last()).toHaveText(/^这/);
-    const partial = await page.locator(".model-prose").last().textContent();
+    await expect(current).toHaveAttribute("data-run-id", /^[a-f0-9-]{36}$/);
+    const activeRun = await current.getAttribute("data-run-id");
+    await expect(state).toHaveText("执行中");
+    await expect(answer).toHaveCount(0);
     await setVisibility(page, "hidden");
     await expect(page.locator("[data-protected-root]")).toBeVisible();
     if (completeInBackground) {
-      await expect(page.locator(".model-chat-label").last()).toContainText("已完成");
-      await expect(page.locator(".model-chat-turn")).toHaveCount(2);
+      await expect(state).toHaveText("已完成");
+      await expect(turns).toHaveCount(2);
     }
     await setVisibility(page, "visible");
     await expect(page.locator("[data-protected-root]")).toBeVisible();
     if (!completeInBackground) {
-      await expect(page.getByRole("button", { name: "停止生成", exact: true })).toBeVisible();
-      await expect(page.locator(".model-prose").last()).toContainText(partial!);
+      await expect(stop).toBeVisible();
+      expect(await current.getAttribute("data-run-id")).toBe(activeRun);
       await setVisibility(page, "hidden");
       await setVisibility(page, "visible");
     }
-    await expect(page.locator(".model-chat-label").last()).toContainText("已完成");
-    await expect(page.getByRole("button", { name: "停止生成", exact: true })).toHaveCount(0);
-    await expect(page.locator(".model-chat-turn")).toHaveCount(2);
+    await expect(state).toHaveText("已完成");
+    await expect(answer).toContainText("这是模型测试回复。");
+    await expect(stop).toHaveCount(0);
+    await expect(turns).toHaveCount(2);
+    expect(await current.getAttribute("data-run-id")).toBe(activeRun);
     await expect(page.locator(".model-chat-history")).toContainText("第一轮聊天记录");
     expect(
       await page.evaluate(
@@ -545,16 +558,17 @@ for (const completeInBackground of [false, true]) {
       ),
     ).toBe(true);
     await send("继续第三轮聊天");
-    await expect(page.locator(".model-chat-turn")).toHaveCount(3);
-    await expect(page.getByRole("button", { name: "停止生成", exact: true })).toHaveCount(0);
+    await expect(turns).toHaveCount(3);
+    await expect(state).toHaveText("已完成");
+    await expect(stop).toHaveCount(0);
     expect(calls).toHaveLength(3);
-    expect(calls[2].input.messages.map((message) => message.role)).toEqual([
-      "user",
-      "assistant",
-      "user",
-      "assistant",
-      "user",
-    ]);
+    expect(calls[2]).toMatchObject({
+      question: "继续第三轮聊天",
+      history: [
+        { question: "第一轮聊天记录", answer: "这是模型测试回复。" },
+        { question: "E2E_SLOW 切换 App 时继续生成", answer: "这是模型测试回复。" },
+      ],
+    });
     await page.getByLabel("分析问题").fill("保留下一轮草稿");
     await setVisibility(page, "hidden");
     await setVisibility(page, "visible");

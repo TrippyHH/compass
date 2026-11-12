@@ -13,6 +13,7 @@
         "$TURBO_ROOT$/mai-specs/992-lesson-12-multi-model-routing/design/TECH_DESIGN.compact.html",
         "$TURBO_ROOT$/mai-specs/991-lesson-13-reliable-model-execution/design/TECH_DESIGN.html",
         "$TURBO_ROOT$/mai-specs/990-lesson-14-model-observability/design/TECH_DESIGN.html",
+        "$TURBO_ROOT$/mai-specs/989-lesson-15-agent-execution-kernel/design/TECH_DESIGN.html",
         "$TURBO_ROOT$/mai-specs/992-lesson-12-multi-model-routing/design/INTENT_TAXONOMY.html"
       ],
       "outputs": [
@@ -39,6 +40,7 @@
         "$TURBO_ROOT$/mai-specs/992-lesson-12-multi-model-routing/design/TECH_DESIGN.compact.html",
         "$TURBO_ROOT$/mai-specs/991-lesson-13-reliable-model-execution/design/TECH_DESIGN.html",
         "$TURBO_ROOT$/mai-specs/990-lesson-14-model-observability/design/TECH_DESIGN.html",
+        "$TURBO_ROOT$/mai-specs/989-lesson-15-agent-execution-kernel/design/TECH_DESIGN.html",
         "$TURBO_ROOT$/mai-specs/992-lesson-12-multi-model-routing/design/INTENT_TAXONOMY.html"
       ],
       "outputs": []

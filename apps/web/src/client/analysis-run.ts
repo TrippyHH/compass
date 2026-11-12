@@ -7,6 +7,7 @@ import {
   type RunEvent,
   type RunFinished,
 } from "../contracts/analysis-run";
+import { traceInfo, type TraceInfo } from "../contracts/trace-context";
 import { ApiError, type StreamRequestOptions } from "./request-scope";
 
 type MainModelSelection = components["schemas"]["MainModelSelection"];
@@ -63,7 +64,7 @@ export type AnalysisTurnTerminal =
 export type AnalysisStopState =
   "idle" | "waiting_for_run" | "requesting" | "accepted" | "already_terminal" | "unconfirmed";
 
-export type AnalysisTurnView = {
+export type AnalysisTurnView = TraceInfo & {
   id: string;
   requestId: string;
   runId?: string;
@@ -381,6 +382,9 @@ export class AnalysisRunClient {
           timeoutMs: 200000,
           inputLimitBytes: 64 * 1024,
           unavailableMessage: "Agent 运行服务暂时不可用，请稍后重试。",
+          onHeaders: (headers) => {
+            this.turn = { ...this.turn, ...traceInfo(headers) };
+          },
           consume: async (body, signal) => {
             for await (const { runId, event } of readRun(body, {
               requestId: this.turn.requestId,

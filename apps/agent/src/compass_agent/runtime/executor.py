@@ -208,7 +208,7 @@ class AgentExecutor:
                 state.messages.append(
                     ChatMessage(
                         role="assistant",
-                        content=result.text or None,
+                        content=result.text,
                         tool_calls=list(calls),
                     )
                 )

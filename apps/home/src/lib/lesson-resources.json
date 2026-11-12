@@ -56,5 +56,18 @@
         "href": "/resources/lessons/14/technical-design.html"
       }
     ]
+  },
+  {
+    "number": 15,
+    "title": "搭建 Agent 执行内核",
+    "description": "Agent Run、Retail 工具调用、流式响应与终止清理。",
+    "artifacts": [
+      {
+        "id": "technical-design",
+        "title": "技术方案 · 学员阅读版",
+        "source": "mai-specs/989-lesson-15-agent-execution-kernel/design/TECH_DESIGN.html",
+        "href": "/resources/lessons/15/technical-design.html"
+      }
+    ]
   }
 ]

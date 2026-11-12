@@ -106,23 +106,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/models/calls": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Chat */
-        post: operations["chat_v1_models_calls_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/v1/models/calls/{call_id}": {
         parameters: {
             query?: never;
@@ -807,8 +790,9 @@ export interface components {
              */
             stage: "jev" | "flash";
             /**
-             * @description discriminator enum property added by openapi-typescript
-             * @enum {string}
+             * Type
+             * @default classification_status
+             * @constant
              */
             type: "classification_status";
         };
@@ -1601,8 +1585,9 @@ export interface components {
             intent: components["schemas"]["Intent"];
             routing: components["schemas"]["ModelRoute"];
             /**
-             * @description discriminator enum property added by openapi-typescript
-             * @enum {string}
+             * Type
+             * @default route_selected
+             * @constant
              */
             type: "route_selected";
         };
@@ -1633,8 +1618,6 @@ export interface components {
              */
             status: "completed" | "failed" | "canceled" | "incomplete";
         };
-        /** RoutedModelEvent */
-        RoutedModelEvent: components["schemas"]["RoutingStartEvent"] | components["schemas"]["ClassificationEvent"] | components["schemas"]["RouteSelectedEvent"] | components["schemas"]["TextDeltaEvent"] | components["schemas"]["ToolDeltaEvent"] | components["schemas"]["ReasoningMetaEvent"] | components["schemas"]["RoutingFinalEvent"];
         /** RoutingFeatures */
         RoutingFeatures: {
             /**
@@ -1651,38 +1634,6 @@ export interface components {
             response_mode: "answer" | "clarify" | "refuse" | "handoff";
             /** Task Type */
             task_type: string;
-        };
-        /** RoutingFinalEvent */
-        RoutingFinalEvent: {
-            /**
-             * Call Id
-             * Format: uuid
-             */
-            call_id: string;
-            /**
-             * Error Code
-             * @default null
-             */
-            error_code: string | null;
-            /** @default null */
-            features: components["schemas"]["RoutingFeatures"] | null;
-            /** @default null */
-            intent: components["schemas"]["Intent"] | null;
-            metrics?: components["schemas"]["RoutingMetrics"];
-            /** @default null */
-            result: components["schemas"]["CallResponse"] | null;
-            /** @default null */
-            routing: components["schemas"]["ModelRoute"] | null;
-            /**
-             * Status
-             * @enum {string}
-             */
-            status: "completed" | "failed" | "canceled" | "incomplete";
-            /**
-             * @description discriminator enum property added by openapi-typescript
-             * @enum {string}
-             */
-            type: "final";
         };
         /** RoutingMetrics */
         RoutingMetrics: {
@@ -1708,19 +1659,6 @@ export interface components {
              * @default false
              */
             usage_complete: boolean;
-        };
-        /** RoutingStartEvent */
-        RoutingStartEvent: {
-            /**
-             * Call Id
-             * Format: uuid
-             */
-            call_id: string;
-            /**
-             * @description discriminator enum property added by openapi-typescript
-             * @enum {string}
-             */
-            type: "start";
         };
         /** RunCanceled */
         RunCanceled: {
@@ -2583,88 +2521,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AvailableModels"];
-                };
-            };
-            /** @description Unauthorized */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ModelErrorResponse"];
-                };
-            };
-            /** @description Forbidden */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ModelErrorResponse"];
-                };
-            };
-            /** @description Not Found */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ModelErrorResponse"];
-                };
-            };
-            /** @description Conflict */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ModelErrorResponse"];
-                };
-            };
-            /** @description Unprocessable Content */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ModelErrorResponse"];
-                };
-            };
-            /** @description Service Unavailable */
-            503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ModelErrorResponse"];
-                };
-            };
-        };
-    };
-    chat_v1_models_calls_post: {
-        parameters: {
-            query?: never;
-            header?: {
-                authorization?: string | null;
-                "x-compass-context"?: string | null;
-            };
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ChatCallInput"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["RoutedCallResponse"];
-                    "text/event-stream": string;
                 };
             };
             /** @description Unauthorized */

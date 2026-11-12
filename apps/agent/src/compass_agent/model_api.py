@@ -20,13 +20,11 @@ from compass_agent.models.lifecycle import root_task
 from compass_agent.models.repository import ModelRepository
 from compass_agent.models.secrets import SecretStore
 from compass_agent.models.service import ModelService
-from compass_agent.routing.service import RoutingService
 from compass_agent.schemas import (
     AvailableModels,
     CallRecordView,
     CallResponse,
     CatalogPage,
-    ChatCallInput,
     FinalEvent,
     ModelChangePage,
     ModelComparison,
@@ -37,9 +35,6 @@ from compass_agent.schemas import (
     ProviderPage,
     ProviderPatch,
     ProviderView,
-    RoutedCallResponse,
-    RoutingFinalEvent,
-    RoutingStartEvent,
     SavedProvider,
     ShowcaseCatalog,
     ShowcaseFinal,
@@ -389,82 +384,6 @@ async def test_model(
     return await invoke(request, service, context, body.call_id, provider_id, body.input)
 
 
-@router.post(
-    "/calls",
-    response_model=RoutedCallResponse,
-    responses={
-        200: {
-            "content": {
-                "text/event-stream": {
-                    "schema": {"type": "string", "description": "SSE ModelEvent records"}
-                }
-            }
-        }
-    },
-)
-async def chat(body: ChatCallInput, request: Request, context: Context, service: Service):
-    require(context, {"chat"}, "tenant")
-    start_observation(request, service, context, body.call_id)
-    routing = RoutingService(service)
-    if not body.input.stream:
-        task = root_task(request, observed_run(request, routing.run(body, context)))
-
-        async def watch():
-            while not await request.is_disconnected():
-                await asyncio.sleep(0.05)
-
-        watcher = asyncio.create_task(watch())
-        try:
-            done, _ = await asyncio.wait({task, watcher}, return_when=asyncio.FIRST_COMPLETED)
-            if watcher in done:
-                task.cancel()
-                raise asyncio.CancelledError()
-            return await task
-        finally:
-            watcher.cancel()
-            if not task.done():
-                task.cancel()
-            await asyncio.gather(task, watcher, return_exceptions=True)
-
-    async def events():
-        queue = asyncio.Queue(maxsize=16)
-
-        async def emit(event):
-            await queue.put(event)
-
-        runner = root_task(request, observed_run(request, routing.run(body, context, emit)))
-        pending = None
-        try:
-            yield encode_event(RoutingStartEvent(call_id=body.call_id))
-            while True:
-                pending = asyncio.create_task(queue.get())
-                done, _ = await asyncio.wait({runner, pending}, return_when=asyncio.FIRST_COMPLETED)
-                if pending in done:
-                    yield encode_event(pending.result())
-                    pending = None
-                    continue
-                pending.cancel()
-                await asyncio.gather(pending, return_exceptions=True)
-                pending = None
-                while not queue.empty():
-                    yield encode_event(queue.get_nowait())
-                result = runner.result()
-                yield encode_event(RoutingFinalEvent(**result.model_dump()))
-                break
-        finally:
-            if pending:
-                pending.cancel()
-            if not runner.done():
-                runner.cancel()
-            await asyncio.gather(runner, *([pending] if pending else []), return_exceptions=True)
-
-    return StreamingResponse(
-        events(),
-        media_type="text/event-stream",
-        headers={"Cache-Control": "private, no-store", "X-Accel-Buffering": "no"},
-    )
-
-
 @router.get("/calls/{call_id}", response_model=CallRecordView)
 def get_call(call_id: UUID, context: Context, service: Service):
     require(context, {"chat"}, "tenant")
@@ -503,10 +422,7 @@ class ModelBoundaryMiddleware:
         if scope["type"] != "http" or not private:
             return await self.app(scope, receive, send)
         limit = (
-            2 * 1048576
-            if scope["method"] == "POST"
-            and (scope["path"].endswith("/tests") or scope["path"].endswith("/calls"))
-            else 65536
+            2 * 1048576 if scope["method"] == "POST" and scope["path"].endswith("/tests") else 65536
         )
         body = bytearray()
         while True:

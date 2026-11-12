@@ -1,6 +1,6 @@
 # 两级意图分流与模型路由
 
-统一 `POST /v1/models/calls` 内部执行 JEV → Flash 分类兜底、字典特征提取、契约选模和一次现有 Runtime 推理。意图对象只有 `category_id`、`scene_id`；`intent/features/routing/result/metrics` 分层返回，分类不产生 Skill、工具或多步骤计划。
+`POST /v1/analysis/runs` 在 Agent Runtime 内调用路由服务，执行 JEV → Flash 分类兜底、字典特征提取和选模。内部意图对象包含 `category_id`、`scene_id`。`run.routed` 公开实际模型、场景和工具启用状态，后续模型根据上下文决定是否调用工具。
 
 `intent.py` 维护两题 JEV 与同结构 Flash 分类；`dictionary.py` 从只读 `scenes.json` 查特征；`config.py` 维护代码默认门槛/时限；`service.py` 完成模型选择与调用。`prompts.py` 的 `OFF_TOPIC_PROMPT` 专用于 SC-39 闲聊：固定调用 Flash 婉拒并引导业务数据任务，优先于用户业务主模型选择。
 

@@ -9,6 +9,8 @@ import type {
   AnalysisToolView,
   AnalysisTurnView,
 } from "@/client/analysis-run";
+import Markdown from "react-markdown";
+import remarkGfm from "remark-gfm";
 import { CallTrace } from "@/features/models/call-trace";
 
 type ReadyFile = Extract<AnalysisFileView, { status: "ready" }>;
@@ -261,7 +263,11 @@ export function AnalysisRunTurn({
                     <strong>第 {step.stepIndex} 轮</strong>
                     <span>模型调用 {step.modelCallId}</span>
                   </header>
-                  <CallTrace callId={step.modelCallId} />
+                  <CallTrace
+                    callId={step.modelCallId}
+                    traceId={turn.traceId}
+                    traceSampled={turn.traceSampled}
+                  />
                   {step.tools.map((tool) => (
                     <ToolCard key={tool.toolCallId} tool={tool} step={step} />
                   ))}
@@ -274,7 +280,9 @@ export function AnalysisRunTurn({
         {completed && (
           <section className="analysis-final-answer" aria-label="最终回答">
             <h3>最终回答</h3>
-            <pre className="model-prose">{completed.finalAnswer}</pre>
+            <div className="model-prose">
+              <Markdown remarkPlugins={[remarkGfm]}>{completed.finalAnswer}</Markdown>
+            </div>
             {readyFile && (
               <AnalysisFileCard file={readyFile} onDownload={() => onDownload(readyFile)} />
             )}
@@ -293,7 +301,11 @@ export function AnalysisRunTurn({
             {modelOnlySteps.map((step) => (
               <div className="analysis-model-step" key={step.stepId}>
                 <span>第 {step.stepIndex} 轮模型调用</span>
-                <CallTrace callId={step.modelCallId} />
+                <CallTrace
+                  callId={step.modelCallId}
+                  traceId={turn.traceId}
+                  traceSampled={turn.traceSampled}
+                />
               </div>
             ))}
           </section>

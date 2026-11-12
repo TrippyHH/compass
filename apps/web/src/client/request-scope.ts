@@ -15,6 +15,7 @@ export type DocumentPhase = "boot" | "active" | "retired";
 export type StreamRequestOptions<T> = {
   signal: AbortSignal;
   consume: (body: ReadableStream<Uint8Array>, signal: AbortSignal) => Promise<T>;
+  onHeaders?: (headers: Headers) => void;
   timeoutMs?: number;
   inputLimitBytes?: number;
   retainOnNotFound?: boolean;
@@ -406,6 +407,7 @@ export class DocumentSession {
       }
       if (!response.body)
         throw new ApiError(503, options.unavailableMessage ?? "运行任务未返回结果。");
+      options.onHeaders?.(response.headers);
       const result = await options.consume(response.body, controller.signal);
       this.assertCurrent(generation);
       if (controller.signal.aborted) throw new DOMException("运行读取已停止。", "AbortError");

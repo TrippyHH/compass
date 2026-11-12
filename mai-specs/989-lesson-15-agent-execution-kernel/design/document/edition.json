@@ -1,0 +1,89 @@
+{
+  "title": "Agent 执行内核",
+  "subtitle": "在分析 Chat 中跟踪和停止 Retail 多轮分析，获取回答与查询文件。",
+  "brand": "Compass",
+  "label": "《企业级Agent工程架构实战营》 · 第 15 课 · 架构设计与代码导读",
+  "topics": ["Agent Run", "ReAct", "SSE", "Retail"],
+  "source": "../TECH_DESIGN.md",
+  "guide": "guide.md",
+  "output": "../TECH_DESIGN.html",
+  "metrics": [
+    {
+      "value": "6",
+      "label": "个模型 Step / Run",
+      "detail": "每批最多 4 条工具调用"
+    },
+    {
+      "value": "8",
+      "label": "个活动 Run / 进程",
+      "detail": "超量在开流前返回 429"
+    },
+    {
+      "value": "180",
+      "label": "秒 / Run",
+      "detail": "从注册起计算的总期限"
+    },
+    {
+      "value": "200",
+      "label": "行 / CSV",
+      "detail": "单份文件最多 128 KiB"
+    }
+  ],
+  "code": {
+    "m1-runtime-overview": {
+      "file": "../TECH_DESIGN.md",
+      "contains": "accTitle: M1 Agent Runtime 完整类图",
+      "language": "mermaid"
+    },
+    "m1-runtime-execution": {
+      "file": "../TECH_DESIGN.md",
+      "contains": "accTitle: M1 执行组件与生命周期",
+      "language": "mermaid"
+    },
+    "m1-runtime-state": {
+      "file": "../TECH_DESIGN.md",
+      "contains": "accTitle: M1 Run 状态、工具观察与交付",
+      "language": "mermaid"
+    },
+    "runtime-types-code": {
+      "file": "../CODE_DESIGN.md",
+      "contains": "# 拟议 · runtime/context.py 与 runtime/executor.py",
+      "language": "python"
+    },
+    "run-control-code": {
+      "file": "../CODE_DESIGN.md",
+      "contains": "# 拟议 · runtime/control.py",
+      "language": "python"
+    },
+    "tool-batch-adapter": {
+      "file": "../CODE_DESIGN.md",
+      "contains": "# 拟议 · llm/contracts.py 与 llm/litellm_chat.py",
+      "language": "python"
+    },
+    "react-loop-code": {
+      "file": "../CODE_DESIGN.md",
+      "contains": "# 拟议 · runtime/executor.py",
+      "language": "python"
+    },
+    "retail-query": {
+      "file": "../CODE_DESIGN.md",
+      "contains": "WITH latest AS (",
+      "language": "sql"
+    },
+    "retail-cleanup": {
+      "file": "../CODE_DESIGN.md",
+      "contains": "# 拟议 · runtime/retail.py",
+      "language": "python"
+    },
+    "stream-integration-code": {
+      "file": "../CODE_DESIGN.md",
+      "contains": "// 拟议 · server/analysis-agent-client.ts 和 client/analysis-run.ts",
+      "language": "ts"
+    },
+    "chat-stop-code": {
+      "file": "../CODE_DESIGN.md",
+      "contains": "// 拟议 · client/analysis-run.ts",
+      "language": "ts"
+    }
+  }
+}

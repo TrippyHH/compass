@@ -151,6 +151,12 @@ export function AnalysisComposer({ payload }: { payload: PagePayload }) {
           if (active.current !== settled) return;
           active.current = null;
           setBusy(false);
+          const terminal = settled.snapshot.terminal;
+          if (terminal?.status === "failed" && terminal.errorCode === "model_unavailable") {
+            setProviderId("");
+            setQuestion(text);
+            setRetry((value) => value + 1);
+          }
           if (api.phase === "active") input.current?.focus();
         },
       });

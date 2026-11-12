@@ -1,4 +1,4 @@
-import { test, expect, type BrowserContext } from "@playwright/test";
+import { test, expect, type BrowserContext, type Locator, type Page } from "@playwright/test";
 
 const origin = `http://127.0.0.1:${process.env.WEB_TEST_PORT ?? 8110}`;
 const tenantId = "99500000-0000-4000-8000-000000000010";
@@ -11,7 +11,34 @@ async function login(context: BrowserContext, name: string) {
   expect(response.status(), await response.text()).toBe(200);
 }
 
-test("traces stay copyable through completion and cancellation, with admin-only cross-instance comparison", async ({
+function waitForRun(page: Page) {
+  return page.waitForResponse(
+    (r) => r.url().endsWith("/analysis/runs") && r.request().method() === "POST",
+  );
+}
+
+async function checkCallDetails(page: Page, turn: Locator, traceId: string) {
+  const detail = turn.locator(".model-call-trace");
+  await detail.locator("summary").click();
+  const callId = await detail.locator("code").first().innerText();
+  expect(callId).toMatch(/^[0-9a-f-]{36}$/);
+  await detail.getByRole("button", { name: "复制调用编号" }).click();
+  await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe(callId);
+  await expect(detail).toContainText("本轮已采样");
+  await detail.getByRole("button", { name: "复制观测编号" }).click();
+  await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe(traceId);
+  return callId;
+}
+
+async function callRecord(context: BrowserContext, callId: string) {
+  const response = await context.request.get(`/api/web/v1/models/calls/${callId}`, {
+    params: { tenantId, workspaceId },
+  });
+  expect(response.status(), await response.text()).toBe(200);
+  return response.json();
+}
+
+test("completed and canceled runs retain copyable trace and model-call IDs", async ({
   page,
   context,
   browser,
@@ -48,33 +75,35 @@ test("traces stay copyable through completion and cancellation, with admin-only 
   await login(context, "admin");
   await page.goto(`/t/${tenantId}/w/${workspaceId}/analysis`);
   await page.getByLabel("选择 Chat 主模型").selectOption(ids[1]);
-  const response = page.waitForResponse(
-    (r) => r.url().endsWith("/models/calls") && r.request().method() === "POST",
-  );
+  const response = waitForRun(page);
   await page.getByLabel("分析问题").fill("比较昨日销售额");
   await page.getByRole("button", { name: "发送消息", exact: true }).click();
-  const trace = (await response).headers()["x-compass-trace-id"];
+  const headers = (await response).headers();
+  const trace = headers["x-compass-trace-id"];
   expect(trace).toMatch(/^[0-9a-f]{32}$/);
-  await expect(page.locator(".model-chat-answer").last()).toContainText("已完成");
-  const detail = page.locator(".model-call-trace").last();
-  await detail.locator("summary").click();
-  await expect(detail).toContainText(trace);
-  await expect(detail).toContainText("本轮已采样");
+  expect(headers["x-compass-trace-sampled"]).toBe("1");
+  const turn = page.locator(".model-chat-turn").last();
+  await expect(turn.locator(".analysis-run-header")).toContainText("已完成");
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
-  await detail.getByRole("button", { name: "复制观测编号" }).click();
-  await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe(trace);
-  const slowResponse = page.waitForResponse(
-    (r) => r.url().endsWith("/models/calls") && r.request().method() === "POST",
-  );
+  const completedCallId = await checkCallDetails(page, turn, trace);
+  expect(await callRecord(context, completedCallId)).toMatchObject({
+    call_id: completedCallId,
+    status: "completed",
+  });
+  const slowResponse = waitForRun(page);
   await page.getByLabel("分析问题").fill("比较销售额 E2E_SLOW");
   await page.getByRole("button", { name: "发送消息", exact: true }).click();
   const slowTrace = (await slowResponse).headers()["x-compass-trace-id"];
-  await expect(page.locator(".model-call-trace").last()).toBeVisible();
-  await page.getByRole("button", { name: "停止生成", exact: true }).click();
-  await expect(page.locator(".model-chat-answer").last()).toContainText("已停止");
-  const canceled = page.locator(".model-call-trace").last();
-  await canceled.locator("summary").click();
-  await expect(canceled).toContainText(slowTrace);
+  expect(slowTrace).toMatch(/^[0-9a-f]{32}$/);
+  expect(slowTrace).not.toBe(trace);
+  await expect(turn.locator(".model-call-trace")).toBeVisible();
+  await page.getByRole("button", { name: "停止任务", exact: true }).click();
+  await expect(turn.locator(".analysis-run-header")).toContainText("已终止");
+  const canceledCallId = await checkCallDetails(page, turn, slowTrace);
+  expect(await callRecord(context, canceledCallId)).toMatchObject({
+    call_id: canceledCallId,
+    status: "canceled",
+  });
   await page.setViewportSize({ width: 375, height: 844 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(
     true,

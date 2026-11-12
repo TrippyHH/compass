@@ -3042,44 +3042,6 @@
       "title": "RoutedCallResponse",
       "type": "object"
     },
-    "RoutedModelEvent": {
-      "discriminator": {
-        "mapping": {
-          "classification_status": "#/$defs/ClassificationEvent",
-          "final": "#/$defs/RoutingFinalEvent",
-          "reasoning_meta": "#/$defs/ReasoningMetaEvent",
-          "route_selected": "#/$defs/RouteSelectedEvent",
-          "start": "#/$defs/RoutingStartEvent",
-          "text_delta": "#/$defs/TextDeltaEvent",
-          "tool_delta": "#/$defs/ToolDeltaEvent"
-        },
-        "propertyName": "type"
-      },
-      "oneOf": [
-        {
-          "$ref": "#/$defs/RoutingStartEvent"
-        },
-        {
-          "$ref": "#/$defs/ClassificationEvent"
-        },
-        {
-          "$ref": "#/$defs/RouteSelectedEvent"
-        },
-        {
-          "$ref": "#/$defs/TextDeltaEvent"
-        },
-        {
-          "$ref": "#/$defs/ToolDeltaEvent"
-        },
-        {
-          "$ref": "#/$defs/ReasoningMetaEvent"
-        },
-        {
-          "$ref": "#/$defs/RoutingFinalEvent"
-        }
-      ],
-      "title": "RoutedModelEvent"
-    },
     "RoutingFeatures": {
       "additionalProperties": false,
       "properties": {
@@ -3121,97 +3083,6 @@
         "response_mode"
       ],
       "title": "RoutingFeatures",
-      "type": "object"
-    },
-    "RoutingFinalEvent": {
-      "additionalProperties": false,
-      "properties": {
-        "call_id": {
-          "format": "uuid",
-          "title": "Call Id",
-          "type": "string"
-        },
-        "error_code": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Error Code"
-        },
-        "features": {
-          "anyOf": [
-            {
-              "$ref": "#/$defs/RoutingFeatures"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null
-        },
-        "intent": {
-          "anyOf": [
-            {
-              "$ref": "#/$defs/Intent"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null
-        },
-        "metrics": {
-          "$ref": "#/$defs/RoutingMetrics"
-        },
-        "result": {
-          "anyOf": [
-            {
-              "$ref": "#/$defs/CallResponse"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null
-        },
-        "routing": {
-          "anyOf": [
-            {
-              "$ref": "#/$defs/ModelRoute"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null
-        },
-        "status": {
-          "enum": [
-            "completed",
-            "failed",
-            "canceled",
-            "incomplete"
-          ],
-          "title": "Status",
-          "type": "string"
-        },
-        "type": {
-          "const": "final",
-          "default": "final",
-          "title": "Type",
-          "type": "string"
-        }
-      },
-      "required": [
-        "call_id",
-        "status"
-      ],
-      "title": "RoutingFinalEvent",
       "type": "object"
     },
     "RoutingMetrics": {
@@ -3265,27 +3136,6 @@
         }
       },
       "title": "RoutingMetrics",
-      "type": "object"
-    },
-    "RoutingStartEvent": {
-      "additionalProperties": false,
-      "properties": {
-        "call_id": {
-          "format": "uuid",
-          "title": "Call Id",
-          "type": "string"
-        },
-        "type": {
-          "const": "start",
-          "default": "start",
-          "title": "Type",
-          "type": "string"
-        }
-      },
-      "required": [
-        "call_id"
-      ],
-      "title": "RoutingStartEvent",
       "type": "object"
     },
     "RunCanceled": {
