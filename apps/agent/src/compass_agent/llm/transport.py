@@ -30,6 +30,7 @@ class CallResources:
         "clients",
         "total_bytes",
         "error_code",
+        "status_code",
         "wire_finish_reason",
         "wire_response_model",
         "wire_request_id",
@@ -42,6 +43,7 @@ class CallResources:
         self.clients: list[AsyncClosable] = []
         self.total_bytes = 0
         self.error_code: RuntimeErrorCode | None = None
+        self.status_code: int | None = None
         self.wire_finish_reason: str | None = None
         self.wire_response_model: str | None = None
         self.wire_request_id: str | None = None
@@ -49,9 +51,18 @@ class CallResources:
     def mark_sent(self) -> None:
         self.sent = True
 
+    def mark_not_sent(self) -> None:
+        """A confirmed connection failure never reached vendor processing."""
+
+        self.sent = False
+
     def mark_partial(self) -> None:
         self.sent = True
         self.has_partial = True
+
+    def record_status(self, status_code: int | None) -> None:
+        if isinstance(status_code, int):
+            self.status_code = status_code
 
     def register(self, client: AsyncClosable) -> None:
         self.clients.append(client)
@@ -61,15 +72,23 @@ class CallResources:
         if self.total_bytes > limit:
             raise RuntimeFailure("response_too_large")
 
-    async def close(self) -> None:
-        # Runtime bounds the complete cleanup operation to two seconds.
+    async def close(self) -> bool:
+        """Close every request-owned resource and report whether it was confirmed.
+
+        Runtime bounds the complete cleanup operation to two seconds. A failed or
+        timed-out close keeps the caller's capacity quarantined.
+        """
+
+        confirmed = True
         for client in reversed(self.clients):
             try:
                 async with asyncio.timeout(1):
                     await client.aclose()
             except Exception:
+                confirmed = False
                 continue
         self.clients.clear()
+        return confirmed
 
 
 class SingleAttemptTransport(httpx.AsyncBaseTransport):

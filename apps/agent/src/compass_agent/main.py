@@ -1,3 +1,5 @@
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 from typing import Annotated
 from uuid import uuid4
 
@@ -10,22 +12,23 @@ from sqlalchemy.orm import Session
 
 from compass_agent.database import DemoSale, get_engine, get_session
 from compass_agent.llm import catalog
+from compass_agent.llm.admission import ExecutionGate
 from compass_agent.llm.litellm_chat import LiteLLMChatAdapter
 from compass_agent.llm.runtime import Runtime
 from compass_agent.llm.systemone_decision import SystemOneDecisionAdapter
 from compass_agent.model_api import ModelAPIError, error_response
 from compass_agent.model_api import router as model_router
 from compass_agent.models.errors import ModelError
+from compass_agent.models.lifecycle import RootTaskRegistry
 from compass_agent.models.secrets import ModelContinuationCodec
 from compass_agent.models.service import ModelService
+from compass_agent.reliability.service import ReliabilityService
 from compass_agent.routing.dictionary import catalog as routing_catalog
 from compass_agent.schemas import DemoOverview, Health
 from compass_agent.settings import get_settings
 
-app = FastAPI(title="Compass Agent", version="0.1.0", description="Commerce analysis scaffold")
 
-
-def build_model_service() -> ModelService:
+def build_model_service(gate: ExecutionGate | None = None) -> ModelService:
     # Build the read-only catalogs once at startup so no call pays the import cost
     # and an invalid routing dictionary fails deployment instead of a request.
     catalog.records()
@@ -37,9 +40,41 @@ def build_model_service() -> ModelService:
             "systemone_decision": SystemOneDecisionAdapter(),
         }
     )
-    return ModelService(get_engine(), runtime)
+    return ModelService(get_engine(), runtime, gate=gate)
 
 
+@asynccontextmanager
+async def lifespan(application: FastAPI) -> AsyncIterator[None]:
+    settings = get_settings()
+    service = getattr(application.state, "model_service", None)
+    if service is None:
+        service = build_model_service()
+        application.state.model_service = service
+    # Production builds exactly one ModelService, so its gate is the process gate.
+    # Tests may inject a service; the lifespan then exposes the injected gate.
+    application.state.execution_gate = getattr(service, "gate", None) or ExecutionGate(
+        settings.compass_execution_capacity,
+        settings.compass_execution_inflight,
+    )
+    application.state.root_tasks = RootTaskRegistry()
+    application.state.reliability = ReliabilityService()
+    try:
+        yield
+    finally:
+        reliability = getattr(application.state, "reliability", None)
+        if reliability is not None:
+            await reliability.shutdown()
+        registry = getattr(application.state, "root_tasks", None)
+        if registry is not None:
+            await registry.close()
+
+
+app = FastAPI(
+    title="Compass Agent",
+    version="0.1.0",
+    description="Commerce analysis scaffold",
+    lifespan=lifespan,
+)
 app.state.model_service = build_model_service()
 app.include_router(model_router)
 
@@ -91,6 +126,9 @@ def readiness() -> Health:
         with get_engine().connect() as connection:
             connection.execute(text("SELECT 1 FROM demo_daily_sales LIMIT 1"))
             connection.execute(text("SELECT 1 FROM model_provider LIMIT 1"))
+            # Readiness follows the migration head: an unmigrated model_call would
+            # otherwise fail every call with an opaque internal error.
+            connection.execute(text("SELECT execution FROM model_call LIMIT 1"))
     except SQLAlchemyError as exc:
         raise HTTPException(status_code=503, detail="Database or migration unavailable") from exc
     return Health()

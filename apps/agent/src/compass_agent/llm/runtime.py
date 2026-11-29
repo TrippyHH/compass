@@ -21,7 +21,7 @@ from .contracts import (
     RuntimeResult,
     empty_output_for,
 )
-from .errors import RuntimeErrorInfo, RuntimeFailure
+from .errors import RuntimeErrorInfo, RuntimeFailure, classify_recovery
 from .transport import CallResources
 
 _KNOWN_ADAPTERS: frozenset[str] = frozenset({"litellm_chat", "systemone_decision"})
@@ -56,6 +56,7 @@ class Runtime:
         error: RuntimeErrorInfo | None = None
         canceled = False
         result_status = "completed"
+        cleanup_confirmed = True
 
         try:
             self._check_binding(request)
@@ -84,13 +85,26 @@ class Runtime:
         except Exception:
             error = RuntimeErrorInfo("internal_error")
         finally:
-            await self._cleanup(resources, request.policy.cleanup_timeout_s)
+            cleanup_confirmed = await self._cleanup(resources, request.policy.cleanup_timeout_s)
 
         if canceled:
             result_status = "canceled"
         elif error is not None:
             interrupted = error.code in {"stream_interrupted", "output_truncated"}
             result_status = "incomplete" if (resources.has_partial or interrupted) else "failed"
+
+        outcome_unknown = self._outcome_unknown(canceled, error, resources)
+        if error is not None:
+            error = RuntimeErrorInfo(
+                error.code,
+                classify_recovery(
+                    code=error.code,
+                    status_code=resources.status_code,
+                    sent=resources.sent,
+                    outcome_unknown=outcome_unknown,
+                    has_partial=resources.has_partial,
+                ),
+            )
 
         usage = progress.usage.model_copy(deep=True)
         validation = progress.validation.model_copy(deep=True)
@@ -110,11 +124,9 @@ class Runtime:
             upstream_request_id=progress.upstream_request_id or resources.wire_request_id,
             finish_reason=progress.finish_reason or resources.wire_finish_reason,
             error=error,
-            upstream_outcome_unknown=bool(
-                resources.sent
-                and (canceled or (error is not None and error.code in _UNKNOWN_OUTCOME_CODES))
-            ),
+            upstream_outcome_unknown=outcome_unknown,
             upstream_sent=resources.sent,
+            cleanup_confirmed=cleanup_confirmed,
         )
         if canceled:
             raise RuntimeCancelled(result)
@@ -175,20 +187,43 @@ class Runtime:
         )
 
     @staticmethod
-    async def _cleanup(resources: CallResources, timeout_s: float) -> None:
+    def _outcome_unknown(
+        canceled: bool,
+        error: RuntimeErrorInfo | None,
+        resources: CallResources,
+    ) -> bool:
+        """Whether a dispatched request may have been processed without a result.
+
+        A recorded HTTP status proves the vendor answered the rejection, so that
+        attempt is safe to repeat. Missing status plus a sent request is unknown.
+        """
+
+        if not resources.sent:
+            return False
+        if canceled:
+            return True
+        if error is None:
+            return False
+        if error.code == "model_timeout":
+            return True
+        if error.code in _UNKNOWN_OUTCOME_CODES and resources.status_code is None:
+            return True
+        return False
+
+    @staticmethod
+    async def _cleanup(resources: CallResources, timeout_s: float) -> bool:
         cleanup = asyncio.create_task(resources.close())
         deadline = time.monotonic() + timeout_s
         while True:
             remaining = deadline - time.monotonic()
             if remaining <= 0:
                 cleanup.cancel()
-                return
+                return False
             try:
-                await asyncio.wait_for(asyncio.shield(cleanup), remaining)
-                return
+                return bool(await asyncio.wait_for(asyncio.shield(cleanup), remaining))
             except TimeoutError:
                 cleanup.cancel()
-                return
+                return False
             except asyncio.CancelledError:
                 # Keep the parent cancellation pending, but finish cleanup within budget.
                 continue

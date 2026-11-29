@@ -17,6 +17,7 @@ import type {
   TestSummary,
 } from "@/contracts/models";
 import * as dto from "@/contracts/models";
+import { ReliabilityPanel } from "./reliability-panel";
 
 const KIND_LABEL: Record<string, string> = { llm: "生成模型", decision: "决策模型" };
 const CAPABILITY_LABEL: Record<string, string> = {
@@ -48,6 +49,8 @@ const ERROR_LABEL: Record<string, string> = {
   validation_failed: "请检查输入与参数组合。",
   internal_error: "调用未能完成，请稍后重试。",
   record_write_failed: "调用结果可能已产生，请按调用 ID 核对。",
+  runtime_overloaded: "当前执行容量已满，请稍后重试。",
+  resource_cleanup_failed: "执行资源清理未确认，本进程已隔离对应容量。",
 };
 
 function errorMessage(error: unknown): string {
@@ -421,6 +424,7 @@ function PlatformModels({ payload }: { payload: PagePayload }) {
         />
       )}
       {tester && <ModelTestPanel provider={tester} onClose={() => setTester(null)} />}
+      <ReliabilityPanel />
       <section className="panel">
         <h3>权限与边界</h3>
         <p className="muted">

@@ -15,6 +15,8 @@ from compass_agent.schemas import (
     ModelRoute,
     ProviderPage,
     ProviderView,
+    ReliabilityCatalog,
+    ReliabilityEvent,
     RoutedCallResponse,
     RoutedModelEvent,
     RoutingFeatures,
@@ -41,6 +43,8 @@ schemas = {
     "model-routing-metrics.schema.json": RoutingMetrics,
     "model-routed-call-response.schema.json": RoutedCallResponse,
     "model-routed-event.schema.json": RoutedModelEvent,
+    "model-reliability-catalog.schema.json": ReliabilityCatalog,
+    "model-reliability-event.schema.json": ReliabilityEvent,
 }
 for name, schema in [
     ("openapi.json", app.openapi()),

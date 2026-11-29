@@ -3,6 +3,7 @@
 -- empty -> 0001_demo_fixture; single migration transaction; recovery via verified backup/new database.
 -- source: migrations/versions/0001_demo_fixture.py (sha256 9513f1fcaa4a4f65d43e3942745c4e794dab30b10425d31be26c427dc379d1ac)
 -- source: migrations/versions/0002_model_runtime.py (sha256 3c101d5cc799930563ee8e11a3850ca130372119102242b56eecbf4da6e67b7b)
+-- source: migrations/versions/0003_model_call_execution.py (sha256 c9109bc190c9af798296a5b5f6752855b7d51aad0727e8f4a445982844a54a76)
 BEGIN;
 
 CREATE TABLE alembic_version (

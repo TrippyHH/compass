@@ -128,3 +128,6 @@ class ModelCall(Base):
     upstream_outcome_unknown: Mapped[bool] = mapped_column(
         Boolean, nullable=False, default=False, server_default=text("false")
     )
+    # Bounded attempt summary; null for rows written before lesson 13 and for
+    # calls that never reached the executor.
+    execution: Mapped[dict | None] = mapped_column(JSON)

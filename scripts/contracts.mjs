@@ -25,6 +25,8 @@ const schemaFiles = [
   "model-routing-metrics.schema.json",
   "model-routed-call-response.schema.json",
   "model-routed-event.schema.json",
+  "model-reliability-catalog.schema.json",
+  "model-reliability-event.schema.json",
 ];
 function run(cmd, args) {
   const options = { cwd: root, stdio: "inherit" };

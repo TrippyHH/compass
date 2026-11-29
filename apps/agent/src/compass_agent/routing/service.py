@@ -12,6 +12,7 @@ from starlette.concurrency import run_in_threadpool
 
 from compass_agent.llm import capabilities as capability_rules
 from compass_agent.llm.errors import RuntimeFailure
+from compass_agent.llm.policy import LogicalPolicy
 from compass_agent.models import RoutingGrant
 from compass_agent.models.errors import ModelError
 from compass_agent.models.repository import ProviderState
@@ -90,6 +91,12 @@ class RoutingService:
                 if kind == "classifier"
                 else None
             )
+            # Only the main generation may recover once. Classification and
+            # decisions stay single-attempt; the browser cannot raise this budget.
+            logical_policy = LogicalPolicy(
+                max_attempts=2 if role == "inference" and value.kind == "generate" else 1,
+                attempt_timeout_s=POLICY.parent_seconds,
+            )
             prepared = await self.models.prepare(
                 physical_id,
                 state.id,
@@ -97,8 +104,13 @@ class RoutingService:
                 context,
                 deadline_at=min(parent_deadline_at, stage_deadline_at),
                 grant=grant,
+                logical_policy=logical_policy,
             )
-            result = await self.models.run(prepared, emit=emit if role == "inference" else None)
+            result = await self.models.run(
+                prepared,
+                logical_policy=logical_policy,
+                emit=emit if role == "inference" else None,
+            )
             if kind == "classifier":
                 metrics.classification_calls.append(
                     CallOutcome.model_validate(

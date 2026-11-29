@@ -1,5 +1,161 @@
 {
   "$defs": {
+    "AttemptSummary": {
+      "additionalProperties": false,
+      "properties": {
+        "attempt_id": {
+          "format": "uuid",
+          "title": "Attempt Id",
+          "type": "string"
+        },
+        "binding_version": {
+          "title": "Binding Version",
+          "type": "integer"
+        },
+        "cleanup_confirmed": {
+          "title": "Cleanup Confirmed",
+          "type": "boolean"
+        },
+        "config_version": {
+          "title": "Config Version",
+          "type": "integer"
+        },
+        "duration_ms": {
+          "minimum": 0,
+          "title": "Duration Ms",
+          "type": "integer"
+        },
+        "error_code": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Error Code"
+        },
+        "number": {
+          "maximum": 2,
+          "minimum": 1,
+          "title": "Number",
+          "type": "integer"
+        },
+        "provider_id": {
+          "format": "uuid",
+          "title": "Provider Id",
+          "type": "string"
+        },
+        "sent": {
+          "title": "Sent",
+          "type": "boolean"
+        },
+        "started_at": {
+          "format": "date-time",
+          "title": "Started At",
+          "type": "string"
+        },
+        "status": {
+          "enum": [
+            "completed",
+            "failed",
+            "canceled",
+            "incomplete"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "upstream_outcome_unknown": {
+          "default": false,
+          "title": "Upstream Outcome Unknown",
+          "type": "boolean"
+        },
+        "upstream_request_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Upstream Request Id"
+        },
+        "usage": {
+          "$ref": "#/$defs/ModelUsage"
+        }
+      },
+      "required": [
+        "attempt_id",
+        "number",
+        "provider_id",
+        "config_version",
+        "binding_version",
+        "started_at",
+        "duration_ms",
+        "status",
+        "sent",
+        "cleanup_confirmed",
+        "usage"
+      ],
+      "title": "AttemptSummary",
+      "type": "object"
+    },
+    "ExecutionSummary": {
+      "additionalProperties": false,
+      "properties": {
+        "attempts": {
+          "items": {
+            "$ref": "#/$defs/AttemptSummary"
+          },
+          "maxItems": 2,
+          "title": "Attempts",
+          "type": "array"
+        },
+        "max_attempts": {
+          "enum": [
+            1,
+            2
+          ],
+          "title": "Max Attempts",
+          "type": "integer"
+        },
+        "queue_wait_ms": {
+          "minimum": 0,
+          "title": "Queue Wait Ms",
+          "type": "integer"
+        },
+        "stop_reason": {
+          "enum": [
+            "completed",
+            "non_retryable",
+            "attempts_exhausted",
+            "deadline_exceeded",
+            "canceled",
+            "overloaded",
+            "cleanup_unconfirmed"
+          ],
+          "title": "Stop Reason",
+          "type": "string"
+        },
+        "version": {
+          "const": 1,
+          "default": 1,
+          "title": "Version",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "max_attempts",
+        "queue_wait_ms",
+        "stop_reason"
+      ],
+      "title": "ExecutionSummary",
+      "type": "object"
+    },
     "ModelUsage": {
       "additionalProperties": false,
       "properties": {
@@ -83,6 +239,17 @@
         }
       ],
       "title": "Error Code"
+    },
+    "execution": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/ExecutionSummary"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
     },
     "finished_at": {
       "anyOf": [

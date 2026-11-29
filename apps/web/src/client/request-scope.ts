@@ -1,6 +1,6 @@
 import { sessionSchema } from "../contracts/page-schema";
 import type { PagePayload } from "../contracts/page";
-import type { ModelEvent, RoutedModelEvent } from "../contracts/models";
+import type { RoutedModelEvent } from "../contracts/models";
 
 export class ApiError extends Error {
   status: number;
@@ -361,7 +361,7 @@ export class DocumentSession {
     }
   }
 
-  modelRequest<E extends ModelEvent | RoutedModelEvent = RoutedModelEvent>(
+  modelRequest<E extends { type: string; call_id: string } = RoutedModelEvent>(
     path: string,
     body: unknown,
     callId: string,

@@ -1,6 +1,108 @@
 {
   "components": {
     "schemas": {
+      "AttemptSummary": {
+        "additionalProperties": false,
+        "properties": {
+          "attempt_id": {
+            "format": "uuid",
+            "title": "Attempt Id",
+            "type": "string"
+          },
+          "binding_version": {
+            "title": "Binding Version",
+            "type": "integer"
+          },
+          "cleanup_confirmed": {
+            "title": "Cleanup Confirmed",
+            "type": "boolean"
+          },
+          "config_version": {
+            "title": "Config Version",
+            "type": "integer"
+          },
+          "duration_ms": {
+            "minimum": 0.0,
+            "title": "Duration Ms",
+            "type": "integer"
+          },
+          "error_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error Code"
+          },
+          "number": {
+            "maximum": 2.0,
+            "minimum": 1.0,
+            "title": "Number",
+            "type": "integer"
+          },
+          "provider_id": {
+            "format": "uuid",
+            "title": "Provider Id",
+            "type": "string"
+          },
+          "sent": {
+            "title": "Sent",
+            "type": "boolean"
+          },
+          "started_at": {
+            "format": "date-time",
+            "title": "Started At",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "completed",
+              "failed",
+              "canceled",
+              "incomplete"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "upstream_outcome_unknown": {
+            "default": false,
+            "title": "Upstream Outcome Unknown",
+            "type": "boolean"
+          },
+          "upstream_request_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Upstream Request Id"
+          },
+          "usage": {
+            "$ref": "#/components/schemas/ModelUsage"
+          }
+        },
+        "required": [
+          "attempt_id",
+          "number",
+          "provider_id",
+          "config_version",
+          "binding_version",
+          "started_at",
+          "duration_ms",
+          "status",
+          "sent",
+          "cleanup_confirmed",
+          "usage"
+        ],
+        "title": "AttemptSummary",
+        "type": "object"
+      },
       "AvailableModel": {
         "additionalProperties": false,
         "properties": {
@@ -79,6 +181,16 @@
               }
             ],
             "title": "Error Code"
+          },
+          "execution": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ExecutionSummary"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "finish_reason": {
             "anyOf": [
@@ -192,6 +304,16 @@
               }
             ],
             "title": "Error Code"
+          },
+          "execution": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ExecutionSummary"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "finished_at": {
             "anyOf": [
@@ -327,6 +449,16 @@
               }
             ],
             "title": "Error Code"
+          },
+          "execution": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ExecutionSummary"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "finish_reason": {
             "anyOf": [
@@ -944,6 +1076,58 @@
           "days"
         ],
         "title": "DemoOverview",
+        "type": "object"
+      },
+      "ExecutionSummary": {
+        "additionalProperties": false,
+        "properties": {
+          "attempts": {
+            "items": {
+              "$ref": "#/components/schemas/AttemptSummary"
+            },
+            "maxItems": 2,
+            "title": "Attempts",
+            "type": "array"
+          },
+          "max_attempts": {
+            "enum": [
+              1,
+              2
+            ],
+            "title": "Max Attempts",
+            "type": "integer"
+          },
+          "queue_wait_ms": {
+            "minimum": 0.0,
+            "title": "Queue Wait Ms",
+            "type": "integer"
+          },
+          "stop_reason": {
+            "enum": [
+              "completed",
+              "non_retryable",
+              "attempts_exhausted",
+              "deadline_exceeded",
+              "canceled",
+              "overloaded",
+              "cleanup_unconfirmed"
+            ],
+            "title": "Stop Reason",
+            "type": "string"
+          },
+          "version": {
+            "const": 1,
+            "default": 1,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "max_attempts",
+          "queue_wait_ms",
+          "stop_reason"
+        ],
+        "title": "ExecutionSummary",
         "type": "object"
       },
       "GenerateInput": {
@@ -1711,6 +1895,101 @@
           "updated_at"
         ],
         "title": "ProviderView",
+        "type": "object"
+      },
+      "ReliabilityCatalog": {
+        "additionalProperties": false,
+        "properties": {
+          "capacity": {
+            "title": "Capacity",
+            "type": "integer"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ReliabilityScenario"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "max_calls": {
+            "title": "Max Calls",
+            "type": "integer"
+          },
+          "max_inflight": {
+            "title": "Max Inflight",
+            "type": "integer"
+          },
+          "max_seconds": {
+            "title": "Max Seconds",
+            "type": "integer"
+          },
+          "running": {
+            "default": false,
+            "title": "Running",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "items",
+          "capacity",
+          "max_inflight",
+          "max_calls",
+          "max_seconds"
+        ],
+        "title": "ReliabilityCatalog",
+        "type": "object"
+      },
+      "ReliabilityRunRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "call_id": {
+            "format": "uuid",
+            "title": "Call Id",
+            "type": "string"
+          },
+          "scenario": {
+            "maxLength": 60,
+            "minLength": 1,
+            "title": "Scenario",
+            "type": "string"
+          }
+        },
+        "required": [
+          "call_id",
+          "scenario"
+        ],
+        "title": "ReliabilityRunRequest",
+        "type": "object"
+      },
+      "ReliabilityScenario": {
+        "additionalProperties": false,
+        "properties": {
+          "expectation": {
+            "title": "Expectation",
+            "type": "string"
+          },
+          "id": {
+            "maxLength": 60,
+            "minLength": 1,
+            "title": "Id",
+            "type": "string"
+          },
+          "summary": {
+            "title": "Summary",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "summary",
+          "expectation"
+        ],
+        "title": "ReliabilityScenario",
         "type": "object"
       },
       "RoutedCallResponse": {
@@ -2735,6 +3014,102 @@
           }
         },
         "summary": "Test Provider",
+        "tags": [
+          "models"
+        ]
+      }
+    },
+    "/v1/models/reliability/runs": {
+      "post": {
+        "operationId": "reliability_run_v1_models_reliability_runs_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReliabilityRunRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Reliability Run",
+        "tags": [
+          "models"
+        ]
+      }
+    },
+    "/v1/models/reliability/runs/{call_id}/cancel": {
+      "post": {
+        "operationId": "reliability_cancel_v1_models_reliability_runs__call_id__cancel_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "call_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Call Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Reliability Cancel",
+        "tags": [
+          "models"
+        ]
+      }
+    },
+    "/v1/models/reliability/scenarios": {
+      "get": {
+        "operationId": "reliability_scenarios_v1_models_reliability_scenarios_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReliabilityCatalog"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Reliability Scenarios",
         "tags": [
           "models"
         ]

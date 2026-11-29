@@ -1,5 +1,16 @@
 # 脚手架验证记录
 
+## 2026-11-29 · 可靠模型执行与可靠性模拟
+
+[Feature 991 实施记录](../mai-specs/991-lesson-13-reliable-model-execution/IMPLEMENTATION.md)为本次证据真源。Agent 增加主生成两次同快照尝试、进程共享 K/N Gate、清理隔离、执行摘要与管理员可靠性模拟；Web 增加 BFF 中继、可靠性面板与 Chat 两阶段提交。
+
+- Agent：Ruff 与格式检查通过，Pyright 0 error；默认 pytest 148 passed / 1 skipped，设置专用 `compass_agent_l13_integration` 后 149 passed，0 skipped。覆盖 429/503 恢复、401 停止、已发送超时、已展示片段、Schema/断流、取槽后到期、退避超出期限、取消不归还他人槽、清理隔离、用量未知、路由分类次数不变、演示 shutdown 收束与 11 个模拟场景。
+- PostgreSQL 17：真实库验证 `0002 → 0003` 旧库升级保留既有 Provider 与调用且 `execution` 为 null；空库 `bootstrap.sql` 与 `0001 → 0003` 增量重放均得到版本 0003 与可空 JSON 列；`db:sql:check` 无漂移；连续两次 seed 后 `/readyz` 200。
+- 迁移就绪门禁：`/readyz` 现在读取 `model_call.execution`；0002 库返回 503，升级到 0003 后返回 200。本地 `compass` 运行库已从 0002 升至 0003，74 条旧调用保留；升级后 3 条真实 Chat 调用 completed 并写入执行摘要。升级前该库缺少 `execution` 列，模型调用会以 `internal_error` 结束并在页面显示“调用未能完成，请稍后重试。”，属于未执行迁移的部署缺口。
+- Web：ESLint 0 warning、TypeScript 与生产构建通过；Vitest 13 个文件 56 项通过，新增可靠性中继 5 项；`contracts:check` 无漂移。
+- 真实 HTTP：uvicorn 上目录返回 11 场景；recover_429 流为 `start → progress → final`，含两次尝试摘要；并发第二次提交 409、非法场景 422、停止 204 且原流交付 canceled final。
+- 未验证：浏览器视觉/窄屏截图、100 客户端 / 1,000 调用负载与容器部署未执行；全仓 `format:check` 仍被既有 `.claude/settings.json` 软链接内容阻断，`test:tooling` 仍有既有 Windows 临时目录失败，本次变更文件已单独格式化。
+
 ## 2026-11-24 · 两级意图分类与模型路由
 
 [Feature 992 实施记录](../mai-specs/992-lesson-12-multi-model-routing/IMPLEMENTATION.md)为本次证据真源。Agent 新增 `routing/` 薄应用服务、40 场景只读字典与字典导出脚本，统一 `models/calls` 完成 JEV → Flash 兜底 → 字典特征 → fixed/auto/SC-39 选模 → 一次 Runtime 推理；Web BFF 归一化新旧主模型选择并校验 routed JSON/SSE，Chat 展示分类、字典特征、实际模型、选择原因与分项消耗。

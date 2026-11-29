@@ -21,26 +21,65 @@ type RuntimeErrorCode = Literal[
     "continuation_invalid",
     "continuation_too_large",
     "response_too_large",
+    "runtime_overloaded",
+    "resource_cleanup_failed",
     "internal_error",
 ]
+
+type Recovery = Literal["not_sent_transient", "rejected_transient", "never"]
+
+RETRYABLE_CODES: frozenset[str] = frozenset({"model_rate_limited", "model_unavailable_upstream"})
+
+
+def classify_recovery(
+    *,
+    code: RuntimeErrorCode,
+    status_code: int | None,
+    sent: bool,
+    outcome_unknown: bool,
+    has_partial: bool,
+) -> Recovery:
+    """Decide whether the current attempt is safe to repeat.
+
+    Only confirmed-unsent transient connection failures and body-free 429/5xx
+    rejections may recover. A sent request with an unknown result, any exposed
+    fragment, or a non-retryable error is never repeated.
+    """
+
+    if outcome_unknown or has_partial:
+        return "never"
+    if code not in RETRYABLE_CODES:
+        return "never"
+    if status_code == 429 or (isinstance(status_code, int) and 500 <= status_code <= 599):
+        return "rejected_transient"
+    if sent is False and code == "model_unavailable_upstream":
+        return "not_sent_transient"
+    return "never"
 
 
 class RuntimeErrorInfo:
     """Safe, serialisable execution error information."""
 
-    __slots__ = ("code",)
+    __slots__ = ("code", "recovery")
+    code: RuntimeErrorCode
+    recovery: Recovery
 
-    def __init__(self, code: RuntimeErrorCode) -> None:
+    def __init__(self, code: RuntimeErrorCode, recovery: Recovery = "never") -> None:
         self.code = code
+        self.recovery = recovery
 
     def __repr__(self) -> str:
-        return f"RuntimeErrorInfo(code={self.code!r})"
+        return f"RuntimeErrorInfo(code={self.code!r}, recovery={self.recovery!r})"
 
     def __eq__(self, other: object) -> bool:
-        return isinstance(other, RuntimeErrorInfo) and other.code == self.code
+        return (
+            isinstance(other, RuntimeErrorInfo)
+            and other.code == self.code
+            and other.recovery == self.recovery
+        )
 
     def __hash__(self) -> int:
-        return hash(self.code)
+        return hash((self.code, self.recovery))
 
 
 class RuntimeFailure(Exception):

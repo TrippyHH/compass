@@ -13,6 +13,7 @@ from pydantic import Field, SecretStr
 from compass_agent.schemas import (
     DecisionAnswer,
     DecisionInput,
+    ExecutionSummary,
     GenerateInput,
     ModelUsage,
     OutputValidation,
@@ -26,7 +27,7 @@ from compass_agent.schemas import (
 )
 
 from .errors import RuntimeErrorCode, RuntimeErrorInfo, RuntimeFailure
-from .policy import CallPolicy, OutputLimits
+from .policy import CallPolicy, LogicalPolicy, OutputLimits
 from .transport import AsyncClosable, CallResources
 
 type ModelKind = Literal["llm", "decision"]
@@ -187,11 +188,18 @@ class RuntimeResult:
     error: RuntimeErrorInfo | None = None
     upstream_outcome_unknown: bool = False
     upstream_sent: bool = False
+    # Whether every request-owned resource was released within the cleanup budget.
+    cleanup_confirmed: bool = True
 
 
 class RuntimeCancelled(asyncio.CancelledError):
-    def __init__(self, result: RuntimeResult) -> None:
+    def __init__(
+        self,
+        result: RuntimeResult,
+        summary: ExecutionSummary | None = None,
+    ) -> None:
         self.result = result
+        self.summary = summary
         super().__init__("model call canceled")
 
 
@@ -210,6 +218,7 @@ __all__ = [
     "ExecutionRequest",
     "GenerationOutput",
     "InvocationContext",
+    "LogicalPolicy",
     "ModelInput",
     "ModelKind",
     "ModelOutput",

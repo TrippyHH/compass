@@ -314,6 +314,39 @@ class OutputValidation(StrictModel):
     paths: list[str] = Field(default_factory=list)
 
 
+class AttemptSummary(StrictModel):
+    attempt_id: UUID
+    number: int = Field(ge=1, le=2)
+    provider_id: UUID
+    config_version: int
+    binding_version: int
+    started_at: datetime
+    duration_ms: int = Field(ge=0)
+    status: Literal["completed", "failed", "canceled", "incomplete"]
+    error_code: str | None = None
+    upstream_request_id: str | None = None
+    upstream_outcome_unknown: bool = False
+    sent: bool
+    cleanup_confirmed: bool
+    usage: ModelUsage
+
+
+class ExecutionSummary(StrictModel):
+    version: Literal[1] = 1
+    max_attempts: Literal[1, 2]
+    queue_wait_ms: int = Field(ge=0)
+    stop_reason: Literal[
+        "completed",
+        "non_retryable",
+        "attempts_exhausted",
+        "deadline_exceeded",
+        "canceled",
+        "overloaded",
+        "cleanup_unconfirmed",
+    ]
+    attempts: list[AttemptSummary] = Field(default_factory=list, max_length=2)
+
+
 class DecisionAnswer(StrictModel):
     type: Literal["choice", "noul", "score"]
     choice: str | None = None
@@ -338,6 +371,7 @@ class CallOutcome(StrictModel):
     upstream_request_id: str | None = None
     finish_reason: str | None = None
     validation: OutputValidation = Field(default_factory=OutputValidation)
+    execution: ExecutionSummary | None = None
 
 
 class CallResponse(CallOutcome):
@@ -403,6 +437,7 @@ class CallRecordView(StrictModel):
     usage: ModelUsage
     error_code: str | None
     upstream_outcome_unknown: bool
+    execution: ExecutionSummary | None = None
 
 
 class StartEvent(StrictModel):
@@ -499,3 +534,99 @@ class ModelErrorDetail(StrictModel):
 
 class ModelErrorResponse(StrictModel):
     error: ModelErrorDetail
+
+
+class ReliabilityScenario(StrictModel):
+    id: str = Field(min_length=1, max_length=60)
+    title: str
+    summary: str
+    expectation: str
+
+
+class ReliabilityCatalog(StrictModel):
+    items: list[ReliabilityScenario]
+    capacity: int
+    max_inflight: int
+    max_calls: int
+    max_seconds: int
+    running: bool = False
+
+
+class ReliabilityRunRequest(StrictModel):
+    call_id: UUID
+    scenario: str = Field(min_length=1, max_length=60)
+
+
+class ShowcaseAttempt(StrictModel):
+    number: int = Field(ge=1, le=2)
+    status: Literal["completed", "failed", "canceled", "incomplete"]
+    error_code: str | None = None
+    sent: bool
+    cleanup_confirmed: bool
+    usage: ModelUsage
+
+
+class ShowcaseCall(StrictModel):
+    sequence: int = Field(ge=1, le=20)
+    label: str
+    status: Literal["completed", "failed", "canceled", "incomplete"]
+    stop_reason: str
+    attempts: list[ShowcaseAttempt] = Field(default_factory=list, max_length=2)
+    usage: ModelUsage
+    preview: str = ""
+    submitted: bool = False
+
+
+class ShowcaseCapacity(StrictModel):
+    capacity: int
+    max_inflight: int
+    peak_active: int
+    peak_inflight: int
+    quarantined: int
+    remaining: int
+
+
+class ShowcaseReport(StrictModel):
+    call_id: UUID
+    scenario: str
+    simulation: Literal[True] = True
+    status: Literal["completed", "failed", "canceled"]
+    started_at: datetime
+    duration_ms: int
+    calls: list[ShowcaseCall] = Field(default_factory=list, max_length=20)
+    capacity: ShowcaseCapacity
+    submitted_answers: list[str] = Field(default_factory=list, max_length=20)
+    note: str = ""
+
+
+class ReliabilityStartEvent(StrictModel):
+    type: Literal["start"] = "start"
+    call_id: UUID
+    scenario: str
+
+
+class ReliabilityProgressEvent(StrictModel):
+    type: Literal["progress"] = "progress"
+    call_id: UUID
+    sequence: int = Field(ge=1, le=200)
+    kind: Literal["call_started", "preview", "call_finished"]
+    label: str = ""
+    text: str = ""
+    call: ShowcaseCall | None = None
+
+
+class ReliabilityFinalEvent(StrictModel):
+    type: Literal["final"] = "final"
+    call_id: UUID
+    report: ShowcaseReport
+
+
+class ReliabilityEvent(
+    RootModel[
+        Annotated[
+            ReliabilityStartEvent | ReliabilityProgressEvent | ReliabilityFinalEvent,
+            Field(discriminator="type"),
+        ]
+    ]
+):
+    pass

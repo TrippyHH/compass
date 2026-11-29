@@ -57,7 +57,8 @@ def systemone_url(base_url: str) -> str:
     return target
 
 
-def _status_error(status: int) -> None:
+def _status_error(status: int, resources) -> None:
+    resources.record_status(status)
     if 200 <= status < 300:
         return
     if status in {401, 403}:
@@ -243,11 +244,14 @@ class SystemOneDecisionAdapter:
         resources.mark_sent()
         try:
             async with client.stream("POST", endpoint, headers=headers, json=payload) as response:
-                _status_error(response.status_code)
+                _status_error(response.status_code, resources)
                 body = await _read_body(response)
                 request_id = response.headers.get("x-request-id")
         except RuntimeFailure:
             raise
+        except (httpx.ConnectError, httpx.ConnectTimeout) as exc:
+            resources.mark_not_sent()
+            raise RuntimeFailure("model_unavailable_upstream") from exc
         except httpx.TimeoutException as exc:
             raise RuntimeFailure("model_timeout") from exc
         except httpx.HTTPError as exc:

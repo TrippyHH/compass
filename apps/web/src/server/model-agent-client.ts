@@ -11,6 +11,8 @@ import {
   parseProviderView,
   type FixedSelection,
   assertFixedRoute,
+  parseReliabilityCatalog,
+  parseReliabilityEvent,
   parseRoutedCallResponse,
   parseRoutedModelEvent,
 } from "../lib/model-contracts";
@@ -27,6 +29,9 @@ import type {
   ProviderPage,
   ProviderPatchInput,
   ProviderView,
+  ReliabilityCatalog,
+  ReliabilityEvent,
+  ReliabilityRunInput,
   RoutedCallResponse,
   SavedProvider,
   TestCallInput,
@@ -77,7 +82,7 @@ async function failure(response: Response): Promise<never> {
       "conflict",
       code === "call_already_exists"
         ? "该调用已存在，请按调用 ID 核对结果。"
-        : "配置已被更新，请重新加载并核对修改。",
+        : (message ?? "配置已被更新，请重新加载并核对修改。"),
       currentVersion,
     );
   }
@@ -238,6 +243,27 @@ export const modelAgentClient = {
   ): Promise<Response> {
     return send("/v1/models/calls", { context, body, signal, stream: true });
   },
+  reliabilityScenarios(context: AgentTrustedContext): Promise<ReliabilityCatalog> {
+    return json("/v1/models/reliability/scenarios", { context }, parseReliabilityCatalog);
+  },
+  openReliabilityRun(
+    context: AgentTrustedContext,
+    body: ReliabilityRunInput,
+    signal?: AbortSignal,
+  ): Promise<Response> {
+    return send("/v1/models/reliability/runs", { context, body, signal, stream: true });
+  },
+  async cancelReliabilityRun(
+    context: AgentTrustedContext,
+    callId: string,
+    signal?: AbortSignal,
+  ): Promise<void> {
+    await send("/v1/models/reliability/runs/" + callId + "/cancel", {
+      method: "POST",
+      context,
+      signal,
+    });
+  },
 };
 
 export function relayModelEvents(
@@ -309,6 +335,79 @@ export function relayModelEvents(
           }
         }
         if (buffer.trim()) throw new Error("Truncated model stream");
+        controller.close();
+      } catch (error) {
+        controller.error(error);
+        await reader.cancel().catch(() => undefined);
+      }
+    },
+    cancel(reason) {
+      return reader.cancel(reason);
+    },
+  });
+}
+
+export function relayReliabilityEvents(
+  upstream: Response,
+  callId: string,
+): ReadableStream<Uint8Array> {
+  const body = upstream.body;
+  if (!body) throw new ApplicationError("unavailable", "模型服务未返回流式响应。");
+  const reader = body.getReader();
+  const decoder = new TextDecoder();
+  const encoder = new TextEncoder();
+  let buffer = "";
+  let started = false;
+  let finalSeen = false;
+  let lastSequence = 0;
+  return new ReadableStream<Uint8Array>({
+    async start(controller) {
+      try {
+        for (;;) {
+          const { value, done } = await reader.read();
+          if (done) break;
+          buffer += decoder.decode(value, { stream: true }).replaceAll("\r\n", "\n");
+          if (buffer.length > MAX_FRAME_BYTES * 2)
+            throw new Error("Reliability stream buffer exceeded");
+          for (;;) {
+            const boundary = buffer.indexOf("\n\n");
+            if (boundary < 0) break;
+            const frame = buffer.slice(0, boundary);
+            buffer = buffer.slice(boundary + 2);
+            if (frame.length > MAX_FRAME_BYTES)
+              throw new Error("Reliability stream frame too large");
+            const data = frame
+              .split("\n")
+              .filter((line) => line.startsWith("data:"))
+              .map((line) => line.slice(5).trimStart())
+              .join("\n");
+            if (!data) continue;
+            let event: ReliabilityEvent;
+            try {
+              event = parseReliabilityEvent(JSON.parse(data));
+            } catch {
+              throw new Error("Invalid reliability event");
+            }
+            if (event.call_id !== callId) throw new Error("Mismatched reliability call id");
+            if (finalSeen) throw new Error("Reliability event after final");
+            if (!started) {
+              if (event.type !== "start")
+                throw new Error("Reliability stream must start with start");
+              started = true;
+            } else if (event.type === "start") {
+              throw new Error("Duplicate reliability start event");
+            }
+            if (event.type === "progress") {
+              if (event.sequence <= lastSequence)
+                throw new Error("Reliability sequence must increase");
+              lastSequence = event.sequence;
+            }
+            if (event.type === "final") finalSeen = true;
+            controller.enqueue(encoder.encode("data: " + JSON.stringify(event) + "\n\n"));
+          }
+        }
+        if (buffer.trim()) throw new Error("Truncated reliability stream");
+        if (!started || !finalSeen) throw new Error("Incomplete reliability stream");
         controller.close();
       } catch (error) {
         controller.error(error);

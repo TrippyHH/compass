@@ -115,6 +115,7 @@ class FakeLLM:
         self.flash_calls = 0
         self.inference_calls = 0
         self.requests = []
+        self.rejections: list[int] = []
 
     async def invoke(self, request, session) -> GenerationOutput:
         session.resources.mark_sent()
@@ -129,6 +130,9 @@ class FakeLLM:
             session.progress.normal_eof = True
             return GenerationOutput(text=self.flash_payload)
         self.inference_calls += 1
+        if self.rejections:
+            session.resources.record_status(self.rejections.pop(0))
+            raise RuntimeFailure("model_rate_limited")
         if self.inference_error:
             raise RuntimeFailure(self.inference_error)
         if getattr(request.input, "stream", False):
@@ -206,6 +210,30 @@ def call_body(call_id: str, selection: dict, content: str = "比较这两天的�
 
 def post_call(client: TestClient, body: dict):
     return client.post("/v1/models/calls", headers=tenant_headers(), json=body)
+
+
+def test_main_generation_retries_once_without_reclassifying(routed, monkeypatch) -> None:
+    client, llm, jev, _ = routed
+    ids = roles(client)
+    configure_routing(monkeypatch, mode="flash_only", flash=ids["flash"])
+    llm.rejections = [429]
+    call_id = str(uuid4())
+
+    response = post_call(client, call_body(call_id, {"mode": "fixed", "provider_id": ids["flash"]}))
+
+    assert response.status_code == 200, response.text
+    payload = response.json()
+    assert llm.flash_calls == 1
+    assert llm.inference_calls == 2
+    assert len(payload["metrics"]["classification_calls"]) == 1
+    assert payload["result"]["status"] == "completed"
+    execution = payload["result"]["execution"]
+    assert execution["max_attempts"] == 2
+    assert execution["stop_reason"] == "completed"
+    assert [attempt["number"] for attempt in execution["attempts"]] == [1, 2]
+    assert execution["attempts"][0]["error_code"] == "model_rate_limited"
+    assert execution["attempts"][1]["status"] == "completed"
+    assert jev.calls == 0
 
 
 def test_dictionary_is_deterministic_and_enforces_parent() -> None:

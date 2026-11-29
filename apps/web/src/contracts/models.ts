@@ -14,6 +14,25 @@ export type ModelRoute = components["schemas"]["ModelRoute"];
 export type RoutingMetrics = components["schemas"]["RoutingMetrics"];
 export type CallRecordView = components["schemas"]["CallRecordView"];
 export type ModelChangePage = components["schemas"]["ModelChangePage"];
+export type ReliabilityCatalog = components["schemas"]["ReliabilityCatalog"];
+export type ReliabilityScenario = ReliabilityCatalog["items"][number];
+export type ReliabilityRunRequest = components["schemas"]["ReliabilityRunRequest"];
+export type ExecutionSummary = NonNullable<CallResponse["execution"]>;
+export type AttemptSummary = NonNullable<ExecutionSummary["attempts"]>[number];
+export type ModelUsageView = AttemptSummary["usage"];
+export type TerminalStatus = "completed" | "failed" | "canceled" | "incomplete";
+export type ReliabilityScenarioId =
+  | "normal"
+  | "recover_429"
+  | "recover_503"
+  | "attempts_exhausted"
+  | "auth_stop"
+  | "sent_timeout"
+  | "stream_interrupted"
+  | "schema_reject"
+  | "cancel"
+  | "overload"
+  | "cleanup_quarantine";
 export type ProviderCapabilities = ProviderView["capabilities"];
 export type CatalogItem = CatalogPage["items"][number];
 export type AvailableModel = AvailableModels["items"][number];
@@ -77,6 +96,25 @@ export type AgentTrustedContext = {
   purpose: "manage" | "test" | "chat" | "module_read";
   scope: { kind: "platform" } | { kind: "tenant"; tenant_id: string; workspace_id: string };
 };
+
+export const reliabilityScenarioIds = [
+  "normal",
+  "recover_429",
+  "recover_503",
+  "attempts_exhausted",
+  "auth_stop",
+  "sent_timeout",
+  "stream_interrupted",
+  "schema_reject",
+  "cancel",
+  "overload",
+  "cleanup_quarantine",
+] as const;
+
+export const reliabilityRunRequest = z.strictObject({
+  call_id: z.uuid(),
+  scenario: z.enum(reliabilityScenarioIds),
+});
 
 export const uuid = z.uuid();
 const json = z.json();
@@ -254,3 +292,61 @@ export type MainModelSelection = z.infer<typeof mainModelSelection>;
 export type GenerateInput = z.infer<typeof generateInput>;
 export type DecisionInput = z.infer<typeof decisionInput>;
 export type ModelInput = z.infer<typeof modelInput>;
+export type ReliabilityRunInput = z.infer<typeof reliabilityRunRequest>;
+
+// Reliability stream DTOs mirror the Agent JSON Schema. They are declared here
+// because the run endpoint streams events instead of an OpenAPI response body.
+export type ShowcaseAttempt = {
+  number: number;
+  status: TerminalStatus;
+  error_code?: string | null;
+  sent: boolean;
+  cleanup_confirmed: boolean;
+  usage: ModelUsageView;
+};
+
+export type ShowcaseCall = {
+  sequence: number;
+  label: string;
+  status: TerminalStatus;
+  stop_reason: string;
+  attempts: ShowcaseAttempt[];
+  usage: ModelUsageView;
+  preview: string;
+  submitted: boolean;
+};
+
+export type ShowcaseCapacity = {
+  capacity: number;
+  max_inflight: number;
+  peak_active: number;
+  peak_inflight: number;
+  quarantined: number;
+  remaining: number;
+};
+
+export type ShowcaseReport = {
+  call_id: string;
+  scenario: string;
+  simulation: true;
+  status: "completed" | "failed" | "canceled";
+  started_at: string;
+  duration_ms: number;
+  calls: ShowcaseCall[];
+  capacity: ShowcaseCapacity;
+  submitted_answers: string[];
+  note: string;
+};
+
+export type ReliabilityEvent =
+  | { type: "start"; call_id: string; scenario: string }
+  | {
+      type: "progress";
+      call_id: string;
+      sequence: number;
+      kind: "call_started" | "preview" | "call_finished";
+      label: string;
+      text: string;
+      call?: ShowcaseCall | null;
+    }
+  | { type: "final"; call_id: string; report: ShowcaseReport };

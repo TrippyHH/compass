@@ -14,6 +14,7 @@ import type { PagePayload } from "@/contracts/page";
 import type {
   AvailableModel,
   AvailableModels,
+  ExecutionSummary,
   Intent,
   ModelRoute,
   RoutedModelEvent,
@@ -43,6 +44,8 @@ const ERROR_LABEL: Record<string, string> = {
   validation_failed: "请检查输入内容。",
   internal_error: "调用未能完成，请稍后重试。",
   record_write_failed: "调用结果可能已产生，请按调用 ID 核对。",
+  runtime_overloaded: "当前执行容量已满，请稍后重试。",
+  resource_cleanup_failed: "执行资源清理未确认，本进程已隔离对应容量。",
   intent_unavailable: "意图识别暂时不可用，请稍后重试。",
   intent_invalid: "意图识别结果无效，请调整问题后重试。",
   route_binding_missing: "当前没有满足任务要求的可用模型。",
@@ -56,6 +59,7 @@ type Turn = {
   status?: "running" | "completed" | "failed" | "canceled" | "incomplete";
   error?: string;
   usage?: { input_tokens?: number | null; output_tokens?: number | null } | null;
+  execution?: ExecutionSummary | null;
   inferenceMs?: number | null;
   intent?: Intent | null;
   features?: RoutingFeatures | null;
@@ -64,6 +68,23 @@ type Turn = {
 };
 
 const suggestions = ["上周经营表现", "解释指标变化", "预测未来销量", "分析一份文件"];
+
+const STOP_LABEL: Record<string, string> = {
+  completed: "完成",
+  non_retryable: "不可重试",
+  attempts_exhausted: "次数耗尽",
+  deadline_exceeded: "期限用尽",
+  canceled: "取消",
+  overloaded: "过载",
+  cleanup_unconfirmed: "清理未确认",
+};
+
+const STATUS_LABEL: Record<string, string> = {
+  completed: "成功",
+  failed: "失败",
+  canceled: "已停止",
+  incomplete: "未完成",
+};
 
 function formatSize(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`;
@@ -229,6 +250,9 @@ export function AnalysisComposer({ payload }: { payload: PagePayload }) {
       },
     };
     let received = "";
+    // The final event is staged; the answer is committed only after the whole
+    // stream has been read and its EOF was clean.
+    let pendingFinal: Extract<RoutedModelEvent, { type: "final" }> | undefined;
     try {
       const handle = api.modelRequest<RoutedModelEvent>(
         `models/calls?${params}`,
@@ -266,39 +290,48 @@ export function AnalysisComposer({ payload }: { payload: PagePayload }) {
           }
           if (event.type === "reasoning_meta")
             setAnnouncement("模型已启用 Thinking，仅展示公开执行信息。");
-          if (event.type === "final") {
-            const result = event.result;
-            update({
-              status: event.status,
-              text: received || result?.text || "",
-              error: event.error_code
-                ? (ERROR_LABEL[event.error_code] ?? "调用未能完成。")
-                : undefined,
-              usage: result?.usage ?? null,
-              inferenceMs: result?.duration_ms ?? null,
-              intent: event.intent ?? null,
-              features: event.features ?? null,
-              routing: event.routing ?? null,
-              metrics: event.metrics ?? null,
-            });
-            if (event.status === "incomplete")
-              setNotice("本次生成已中断，当前内容尚未完成。你可以重新发起请求。");
-            if (event.status === "failed" && event.error_code)
-              setError(ERROR_LABEL[event.error_code] ?? "调用未能完成，请稍后重试。");
-            setAnnouncement(event.status === "completed" ? "本轮回答已完成。" : "本轮调用已结束。");
-          }
+          if (event.type === "final") pendingFinal = event;
         },
       );
       streamHandle.current = handle;
       await handle.done;
+      if (!pendingFinal) throw new Error("模型响应缺少结束事件，本次回答未提交。");
+      const event = pendingFinal;
+      const result = event.result ?? undefined;
+      const completed = result?.status === "completed";
+      if ((event.status === "completed") !== completed)
+        throw new Error("路由结果与模型终态不一致，本次回答未提交。");
+      update({
+        status: event.status,
+        text: received || result?.text || "",
+        error: event.error_code ? (ERROR_LABEL[event.error_code] ?? "调用未能完成。") : undefined,
+        usage: result?.usage ?? null,
+        execution: result?.execution ?? null,
+        inferenceMs: result?.duration_ms ?? null,
+        intent: event.intent ?? null,
+        features: event.features ?? null,
+        routing: event.routing ?? null,
+        metrics: event.metrics ?? null,
+      });
+      if (event.status === "incomplete")
+        setNotice("本次生成已中断，当前内容尚未完成。你可以重新发起请求。");
+      if (event.status === "failed" && event.error_code)
+        setError(ERROR_LABEL[event.error_code] ?? "调用未能完成，请稍后重试。");
+      if (!result) {
+        // Classification failed before any main generation: keep the failed
+        // display and never add a synthetic model answer to the context.
+        setAnnouncement("本轮调用已结束。");
+        return;
+      }
+      setAnnouncement(event.status === "completed" ? "本轮回答已完成。" : "本轮调用已结束。");
     } catch (cause) {
       if (cause instanceof DOMException && cause.name === "AbortError") {
-        update({ status: "canceled" });
+        update({ status: "canceled", text: received });
         setNotice("已停止本次调用，已产生的用量仍可能计费。");
         setAnnouncement("已停止本次调用。");
       } else {
         const message = cause instanceof Error ? cause.message : "调用未能完成，请稍后重试。";
-        update({ status: "failed", error: message });
+        update({ status: received ? "incomplete" : "failed", text: received, error: message });
         setError(message);
       }
     } finally {
@@ -499,7 +532,40 @@ export function AnalysisComposer({ payload }: { payload: PagePayload }) {
                   <p className="muted chat-usage">
                     输入 {turn.usage.input_tokens ?? "未知"} · 输出{" "}
                     {turn.usage.output_tokens ?? "未知"}
+                    {turn.execution
+                      ? ` · 尝试 ${(turn.execution.attempts ?? []).length}/${turn.execution.max_attempts}`
+                      : ""}
                   </p>
+                )}
+                {turn.execution && (
+                  <details className="chat-details">
+                    <summary>执行摘要</summary>
+                    <dl className="chat-routing">
+                      <div>
+                        <dt>停止原因</dt>
+                        <dd>
+                          {STOP_LABEL[turn.execution.stop_reason] ?? turn.execution.stop_reason} ·
+                          排队 {turn.execution.queue_wait_ms}ms
+                        </dd>
+                      </div>
+                      <div>
+                        <dt>尝试</dt>
+                        <dd>
+                          {(turn.execution.attempts ?? []).length
+                            ? (turn.execution.attempts ?? [])
+                                .map(
+                                  (attempt) =>
+                                    `#${attempt.number} ${STATUS_LABEL[attempt.status] ?? attempt.status}` +
+                                    `（${attempt.error_code ?? "无错误"}，${usageText(attempt.usage)}，` +
+                                    `${attempt.duration_ms}ms，${attempt.sent ? "已发送" : "未发送"}，` +
+                                    `${attempt.cleanup_confirmed ? "已清理" : "清理未确认"}）`,
+                                )
+                                .join("；")
+                            : "无已执行尝试"}
+                        </dd>
+                      </div>
+                    </dl>
+                  </details>
                 )}
                 {(turn.routing || turn.intent) && (
                   <details className="chat-details">

@@ -3,7 +3,7 @@
   "databaseKey": "main",
   "feature": "993",
   "from": "empty",
-  "to": "0002_model_runtime",
+  "to": "0003_model_call_execution",
   "engine": "PostgreSQL 17",
   "tool": "Alembic 1.15 / SQLAlchemy 2.0",
   "sourceRevision": "working-tree; fixed by source SHA-256",
@@ -15,16 +15,20 @@
     {
       "source": "migrations/versions/0002_model_runtime.py",
       "sha256": "3c101d5cc799930563ee8e11a3850ca130372119102242b56eecbf4da6e67b7b"
+    },
+    {
+      "source": "migrations/versions/0003_model_call_execution.py",
+      "sha256": "c9109bc190c9af798296a5b5f6752855b7d51aad0727e8f4a445982844a54a76"
     }
   ],
   "bootstrap": "sql/bootstrap.sql",
-  "bootstrapSha256": "7635978afa23bd535b0592b0b3082105c017b60f1c6e81a9b9f610d1f37acf4c",
-  "incremental": "sql/upgrades/0001_demo_fixture__0002_model_runtime.sql",
-  "incrementalSha256": "e73d5a160dd56df4cf4b82809dceae11edf2937f90e1669c701269edc5cf2c1c",
+  "bootstrapSha256": "c843cd7e90c57be4a6f22a7890b450c029b730bfe885879773982716cc9fab00",
+  "incremental": "sql/upgrades/0001_demo_fixture__0003_model_call_execution.sql",
+  "incrementalSha256": "6c21fda69ab1ed07abc8d7911cc27e06f99f9ccbd3055caba94cce23dc9b1e35",
   "generate": "pnpm db:sql -F agent",
   "apply": "pnpm db:migrate -F agent",
   "prerequisites": "Owned agent/main database; DATABASE_URL only for offline SQL generation; apply with the Alembic migration entry",
   "transaction": "single transaction (PostgreSQL DDL)",
-  "dataImpact": "Adds model_provider, model_change and model_call; existing demo and business data are unchanged",
-  "recovery": "Restore a verified backup into a new owned database; verify alembic_version=0002 and runtime grants before switching"
+  "dataImpact": "Adds model_provider, model_change, model_call and the nullable model_call.execution summary; existing demo, business and model rows are unchanged",
+  "recovery": "Restore a verified backup into a new owned database; verify alembic_version=0003 and runtime grants before switching"
 }

@@ -1,0 +1,75 @@
+{
+  "$defs": {
+    "ReliabilityScenario": {
+      "additionalProperties": false,
+      "properties": {
+        "expectation": {
+          "title": "Expectation",
+          "type": "string"
+        },
+        "id": {
+          "maxLength": 60,
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "summary": {
+          "title": "Summary",
+          "type": "string"
+        },
+        "title": {
+          "title": "Title",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "title",
+        "summary",
+        "expectation"
+      ],
+      "title": "ReliabilityScenario",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "capacity": {
+      "title": "Capacity",
+      "type": "integer"
+    },
+    "items": {
+      "items": {
+        "$ref": "#/$defs/ReliabilityScenario"
+      },
+      "title": "Items",
+      "type": "array"
+    },
+    "max_calls": {
+      "title": "Max Calls",
+      "type": "integer"
+    },
+    "max_inflight": {
+      "title": "Max Inflight",
+      "type": "integer"
+    },
+    "max_seconds": {
+      "title": "Max Seconds",
+      "type": "integer"
+    },
+    "running": {
+      "default": false,
+      "title": "Running",
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "items",
+    "capacity",
+    "max_inflight",
+    "max_calls",
+    "max_seconds"
+  ],
+  "title": "ReliabilityCatalog",
+  "type": "object"
+}

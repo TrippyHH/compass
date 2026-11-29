@@ -1,0 +1,403 @@
+{
+  "$defs": {
+    "ModelUsage": {
+      "additionalProperties": false,
+      "properties": {
+        "input_tokens": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Input Tokens"
+        },
+        "output_tokens": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Output Tokens"
+        },
+        "reasoning_tokens": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Reasoning Tokens"
+        }
+      },
+      "title": "ModelUsage",
+      "type": "object"
+    },
+    "ReliabilityFinalEvent": {
+      "additionalProperties": false,
+      "properties": {
+        "call_id": {
+          "format": "uuid",
+          "title": "Call Id",
+          "type": "string"
+        },
+        "report": {
+          "$ref": "#/$defs/ShowcaseReport"
+        },
+        "type": {
+          "const": "final",
+          "default": "final",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "call_id",
+        "report"
+      ],
+      "title": "ReliabilityFinalEvent",
+      "type": "object"
+    },
+    "ReliabilityProgressEvent": {
+      "additionalProperties": false,
+      "properties": {
+        "call": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ShowcaseCall"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "call_id": {
+          "format": "uuid",
+          "title": "Call Id",
+          "type": "string"
+        },
+        "kind": {
+          "enum": [
+            "call_started",
+            "preview",
+            "call_finished"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "label": {
+          "default": "",
+          "title": "Label",
+          "type": "string"
+        },
+        "sequence": {
+          "maximum": 200,
+          "minimum": 1,
+          "title": "Sequence",
+          "type": "integer"
+        },
+        "text": {
+          "default": "",
+          "title": "Text",
+          "type": "string"
+        },
+        "type": {
+          "const": "progress",
+          "default": "progress",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "call_id",
+        "sequence",
+        "kind"
+      ],
+      "title": "ReliabilityProgressEvent",
+      "type": "object"
+    },
+    "ReliabilityStartEvent": {
+      "additionalProperties": false,
+      "properties": {
+        "call_id": {
+          "format": "uuid",
+          "title": "Call Id",
+          "type": "string"
+        },
+        "scenario": {
+          "title": "Scenario",
+          "type": "string"
+        },
+        "type": {
+          "const": "start",
+          "default": "start",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "call_id",
+        "scenario"
+      ],
+      "title": "ReliabilityStartEvent",
+      "type": "object"
+    },
+    "ShowcaseAttempt": {
+      "additionalProperties": false,
+      "properties": {
+        "cleanup_confirmed": {
+          "title": "Cleanup Confirmed",
+          "type": "boolean"
+        },
+        "error_code": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Error Code"
+        },
+        "number": {
+          "maximum": 2,
+          "minimum": 1,
+          "title": "Number",
+          "type": "integer"
+        },
+        "sent": {
+          "title": "Sent",
+          "type": "boolean"
+        },
+        "status": {
+          "enum": [
+            "completed",
+            "failed",
+            "canceled",
+            "incomplete"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "usage": {
+          "$ref": "#/$defs/ModelUsage"
+        }
+      },
+      "required": [
+        "number",
+        "status",
+        "sent",
+        "cleanup_confirmed",
+        "usage"
+      ],
+      "title": "ShowcaseAttempt",
+      "type": "object"
+    },
+    "ShowcaseCall": {
+      "additionalProperties": false,
+      "properties": {
+        "attempts": {
+          "items": {
+            "$ref": "#/$defs/ShowcaseAttempt"
+          },
+          "maxItems": 2,
+          "title": "Attempts",
+          "type": "array"
+        },
+        "label": {
+          "title": "Label",
+          "type": "string"
+        },
+        "preview": {
+          "default": "",
+          "title": "Preview",
+          "type": "string"
+        },
+        "sequence": {
+          "maximum": 20,
+          "minimum": 1,
+          "title": "Sequence",
+          "type": "integer"
+        },
+        "status": {
+          "enum": [
+            "completed",
+            "failed",
+            "canceled",
+            "incomplete"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "stop_reason": {
+          "title": "Stop Reason",
+          "type": "string"
+        },
+        "submitted": {
+          "default": false,
+          "title": "Submitted",
+          "type": "boolean"
+        },
+        "usage": {
+          "$ref": "#/$defs/ModelUsage"
+        }
+      },
+      "required": [
+        "sequence",
+        "label",
+        "status",
+        "stop_reason",
+        "usage"
+      ],
+      "title": "ShowcaseCall",
+      "type": "object"
+    },
+    "ShowcaseCapacity": {
+      "additionalProperties": false,
+      "properties": {
+        "capacity": {
+          "title": "Capacity",
+          "type": "integer"
+        },
+        "max_inflight": {
+          "title": "Max Inflight",
+          "type": "integer"
+        },
+        "peak_active": {
+          "title": "Peak Active",
+          "type": "integer"
+        },
+        "peak_inflight": {
+          "title": "Peak Inflight",
+          "type": "integer"
+        },
+        "quarantined": {
+          "title": "Quarantined",
+          "type": "integer"
+        },
+        "remaining": {
+          "title": "Remaining",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "capacity",
+        "max_inflight",
+        "peak_active",
+        "peak_inflight",
+        "quarantined",
+        "remaining"
+      ],
+      "title": "ShowcaseCapacity",
+      "type": "object"
+    },
+    "ShowcaseReport": {
+      "additionalProperties": false,
+      "properties": {
+        "call_id": {
+          "format": "uuid",
+          "title": "Call Id",
+          "type": "string"
+        },
+        "calls": {
+          "items": {
+            "$ref": "#/$defs/ShowcaseCall"
+          },
+          "maxItems": 20,
+          "title": "Calls",
+          "type": "array"
+        },
+        "capacity": {
+          "$ref": "#/$defs/ShowcaseCapacity"
+        },
+        "duration_ms": {
+          "title": "Duration Ms",
+          "type": "integer"
+        },
+        "note": {
+          "default": "",
+          "title": "Note",
+          "type": "string"
+        },
+        "scenario": {
+          "title": "Scenario",
+          "type": "string"
+        },
+        "simulation": {
+          "const": true,
+          "default": true,
+          "title": "Simulation",
+          "type": "boolean"
+        },
+        "started_at": {
+          "format": "date-time",
+          "title": "Started At",
+          "type": "string"
+        },
+        "status": {
+          "enum": [
+            "completed",
+            "failed",
+            "canceled"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "submitted_answers": {
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 20,
+          "title": "Submitted Answers",
+          "type": "array"
+        }
+      },
+      "required": [
+        "call_id",
+        "scenario",
+        "status",
+        "started_at",
+        "duration_ms",
+        "capacity"
+      ],
+      "title": "ShowcaseReport",
+      "type": "object"
+    }
+  },
+  "discriminator": {
+    "mapping": {
+      "final": "#/$defs/ReliabilityFinalEvent",
+      "progress": "#/$defs/ReliabilityProgressEvent",
+      "start": "#/$defs/ReliabilityStartEvent"
+    },
+    "propertyName": "type"
+  },
+  "oneOf": [
+    {
+      "$ref": "#/$defs/ReliabilityStartEvent"
+    },
+    {
+      "$ref": "#/$defs/ReliabilityProgressEvent"
+    },
+    {
+      "$ref": "#/$defs/ReliabilityFinalEvent"
+    }
+  ],
+  "title": "ReliabilityEvent"
+}

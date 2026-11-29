@@ -210,6 +210,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/models/reliability/runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Reliability Run */
+        post: operations["reliability_run_v1_models_reliability_runs_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/models/reliability/runs/{call_id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Reliability Cancel */
+        post: operations["reliability_cancel_v1_models_reliability_runs__call_id__cancel_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/models/reliability/scenarios": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Reliability Scenarios */
+        get: operations["reliability_scenarios_v1_models_reliability_scenarios_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/models/test-calls/{call_id}": {
         parameters: {
             query?: never;
@@ -231,6 +282,51 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** AttemptSummary */
+        AttemptSummary: {
+            /**
+             * Attempt Id
+             * Format: uuid
+             */
+            attempt_id: string;
+            /** Binding Version */
+            binding_version: number;
+            /** Cleanup Confirmed */
+            cleanup_confirmed: boolean;
+            /** Config Version */
+            config_version: number;
+            /** Duration Ms */
+            duration_ms: number;
+            /** Error Code */
+            error_code?: string | null;
+            /** Number */
+            number: number;
+            /**
+             * Provider Id
+             * Format: uuid
+             */
+            provider_id: string;
+            /** Sent */
+            sent: boolean;
+            /**
+             * Started At
+             * Format: date-time
+             */
+            started_at: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "completed" | "failed" | "canceled" | "incomplete";
+            /**
+             * Upstream Outcome Unknown
+             * @default false
+             */
+            upstream_outcome_unknown: boolean;
+            /** Upstream Request Id */
+            upstream_request_id?: string | null;
+            usage: components["schemas"]["ModelUsage"];
+        };
         /** AvailableModel */
         AvailableModel: {
             /** Alias */
@@ -267,6 +363,7 @@ export interface components {
             duration_ms: number;
             /** Error Code */
             error_code?: string | null;
+            execution?: components["schemas"]["ExecutionSummary"] | null;
             /** Finish Reason */
             finish_reason?: string | null;
             /**
@@ -308,6 +405,7 @@ export interface components {
             duration_ms: number | null;
             /** Error Code */
             error_code: string | null;
+            execution?: components["schemas"]["ExecutionSummary"] | null;
             /** Finished At */
             finished_at: string | null;
             /**
@@ -357,6 +455,7 @@ export interface components {
             duration_ms: number;
             /** Error Code */
             error_code?: string | null;
+            execution?: components["schemas"]["ExecutionSummary"] | null;
             /** Finish Reason */
             finish_reason?: string | null;
             /**
@@ -583,6 +682,29 @@ export interface components {
              * Format: date
              */
             start_date: string;
+        };
+        /** ExecutionSummary */
+        ExecutionSummary: {
+            /** Attempts */
+            attempts?: components["schemas"]["AttemptSummary"][];
+            /**
+             * Max Attempts
+             * @enum {integer}
+             */
+            max_attempts: 1 | 2;
+            /** Queue Wait Ms */
+            queue_wait_ms: number;
+            /**
+             * Stop Reason
+             * @enum {string}
+             */
+            stop_reason: "completed" | "non_retryable" | "attempts_exhausted" | "deadline_exceeded" | "canceled" | "overloaded" | "cleanup_unconfirmed";
+            /**
+             * Version
+             * @default 1
+             * @constant
+             */
+            version: 1;
         };
         /** GenerateInput */
         GenerateInput: {
@@ -888,6 +1010,45 @@ export interface components {
             vendor: string;
             /** Version */
             version: number;
+        };
+        /** ReliabilityCatalog */
+        ReliabilityCatalog: {
+            /** Capacity */
+            capacity: number;
+            /** Items */
+            items: components["schemas"]["ReliabilityScenario"][];
+            /** Max Calls */
+            max_calls: number;
+            /** Max Inflight */
+            max_inflight: number;
+            /** Max Seconds */
+            max_seconds: number;
+            /**
+             * Running
+             * @default false
+             */
+            running: boolean;
+        };
+        /** ReliabilityRunRequest */
+        ReliabilityRunRequest: {
+            /**
+             * Call Id
+             * Format: uuid
+             */
+            call_id: string;
+            /** Scenario */
+            scenario: string;
+        };
+        /** ReliabilityScenario */
+        ReliabilityScenario: {
+            /** Expectation */
+            expectation: string;
+            /** Id */
+            id: string;
+            /** Summary */
+            summary: string;
+            /** Title */
+            title: string;
         };
         /** RoutedCallResponse */
         RoutedCallResponse: {
@@ -1465,6 +1626,88 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reliability_run_v1_models_reliability_runs_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReliabilityRunRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reliability_cancel_v1_models_reliability_runs__call_id__cancel_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                call_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reliability_scenarios_v1_models_reliability_scenarios_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReliabilityCatalog"];
                 };
             };
         };

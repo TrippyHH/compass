@@ -74,7 +74,7 @@ def test_postgres_configuration_constraints_and_call_metadata() -> None:
     with engine.connect() as connection:
         row = connection.execute(
             text(
-                "SELECT status, config_version, binding_version, requested_model, usage "
+                "SELECT status, config_version, binding_version, requested_model, usage, execution "
                 "FROM model_call WHERE call_id = :call_id"
             ),
             {"call_id": response.call_id},
@@ -82,6 +82,10 @@ def test_postgres_configuration_constraints_and_call_metadata() -> None:
         assert row.status == "completed"
         assert row.requested_model == "deepseek-v4-pro"
         assert "ok" not in str(row.usage)
+        assert row.execution is not None
+        assert row.execution["stop_reason"] == "completed"
+        assert row.execution["attempts"][0]["status"] == "completed"
+        assert "ok" not in str(row.execution)
     with pytest.raises(IntegrityError):
         with engine.begin() as connection:
             connection.execute(

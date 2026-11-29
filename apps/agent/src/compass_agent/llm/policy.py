@@ -1,4 +1,12 @@
-"""Fixed single-attempt policy and output limits. Pure values only."""
+"""Fixed execution policies and output limits. Pure values only.
+
+Two layers are kept deliberately separate:
+
+- `LogicalPolicy` owns one logical model call and decides how many provider
+  attempts it may use.
+- `CallPolicy` describes exactly one attempt. It never authorises a retry, so the
+  Runtime and adapters stay single-shot.
+"""
 
 import time
 from dataclasses import dataclass, field
@@ -18,6 +26,25 @@ class OutputLimits:
 
 
 @dataclass(frozen=True, slots=True)
+class LogicalPolicy:
+    """Server-owned attempt budget for one logical call.
+
+    The browser cannot raise these values: routing stages choose them from the
+    server-side role. Classification, diagnostics and decisions use one attempt;
+    main generation uses at most two.
+    """
+
+    max_attempts: Literal[1, 2] = 1
+    attempt_timeout_s: float = 180.0
+
+    def __post_init__(self) -> None:
+        if self.max_attempts not in (1, 2):
+            raise ValueError("logical policy allows one or two attempts")
+        if not 0 < self.attempt_timeout_s <= 180:
+            raise ValueError("attempt timeout must be within 180 seconds")
+
+
+@dataclass(frozen=True, slots=True)
 class CallPolicy:
     started_monotonic: float
     deadline_monotonic: float
@@ -29,7 +56,7 @@ class CallPolicy:
 
     def __post_init__(self) -> None:
         if self.max_attempts != 1 or self.allow_fallback is not False:
-            raise ValueError("current runtime accepts one attempt without fallback")
+            raise ValueError("one attempt is executed without fallback")
         budget = self.deadline_monotonic - self.started_monotonic
         if not 0 < budget <= 180:
             raise ValueError("call duration must be within 180 seconds")

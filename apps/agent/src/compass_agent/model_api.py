@@ -10,11 +10,13 @@ from collections.abc import AsyncIterator
 from typing import Any
 from uuid import UUID, uuid4
 
-from fastapi import APIRouter, Depends, Query, Request
+from fastapi import APIRouter, Depends, Query, Request, Response
 from fastapi.responses import JSONResponse, StreamingResponse
 
 from compass_agent.models.errors import ModelError
+from compass_agent.models.lifecycle import RootTaskRegistry, ServiceClosing
 from compass_agent.models.service import ModelService, PreparedExecution
+from compass_agent.reliability.service import ReliabilityService
 from compass_agent.routing.service import RoutingService
 from compass_agent.schemas import (
     AvailableModels,
@@ -29,6 +31,10 @@ from compass_agent.schemas import (
     ProviderPage,
     ProviderPatch,
     ProviderView,
+    ReliabilityCatalog,
+    ReliabilityFinalEvent,
+    ReliabilityRunRequest,
+    ReliabilityStartEvent,
     RoutedCallResponse,
     RoutingFinalEvent,
     RoutingStartEvent,
@@ -98,7 +104,7 @@ class ModelAPIError(Exception):
 def error_response(error: ModelError) -> JSONResponse:
     api = ModelAPIError(
         error.code,
-        message=error.message if error.code in {"validation_failed"} else None,
+        message=error.message if error.code in {"validation_failed", "conflict"} else None,
         current_version=error.current_version,
     )
     return api_error_response(api)
@@ -192,6 +198,41 @@ def _service(request: Request) -> ModelService:
     return service
 
 
+def _roots(request: Request) -> RootTaskRegistry | None:
+    return getattr(request.app.state, "root_tasks", None)
+
+
+def _guard_roots(request: Request) -> None:
+    registry = _roots(request)
+    if registry is not None and registry.closing:
+        raise ModelAPIError("unavailable", message="模型服务正在关闭，请稍后重试。")
+
+
+def _start_root(request: Request, coro: Any) -> asyncio.Task[Any]:
+    registry = _roots(request)
+    try:
+        return registry.start(coro) if registry is not None else asyncio.create_task(coro)
+    except ServiceClosing as exc:
+        coro.close()
+        raise ModelAPIError("unavailable", message="模型服务正在关闭，请稍后重试。") from exc
+
+
+async def _await_root(request: Request, coro: Any) -> Any:
+    task = _start_root(request, coro)
+    try:
+        return await task
+    except asyncio.CancelledError:
+        task.cancel()
+        raise
+
+
+def _reliability(request: Request) -> ReliabilityService:
+    service = getattr(request.app.state, "reliability", None)
+    if service is None:
+        raise ModelAPIError("unavailable")
+    return service
+
+
 def _sse(event: Any) -> str:
     payload = event.model_dump(mode="json", exclude_none=True)
     return "data: " + json.dumps(payload, ensure_ascii=False, separators=(",", ":")) + "\n\n"
@@ -217,6 +258,7 @@ def _final(response: CallResponse) -> FinalEvent:
         upstream_request_id=response.upstream_request_id,
         finish_reason=response.finish_reason,
         validation=response.validation,
+        execution=response.execution,
         continuation_token=response.continuation_token,
     )
 
@@ -257,7 +299,7 @@ async def _stream(
         finally:
             await queue.put(None)
 
-    task = asyncio.create_task(produce())
+    task = _start_root(request, produce())
     try:
         yield _sse(
             StartEvent(
@@ -386,8 +428,12 @@ async def test_provider(
     service = _service(request)
     prepared = await service.prepare_test(provider_id, payload.call_id, payload.input, context)
     if isinstance(payload.input, GenerateInput) and payload.input.stream:
+        _guard_roots(request)
         return _streaming_response(prepared, service, request)
-    return await service.execute(prepared, disconnect=lambda: _wait_disconnect(request))
+    return await _await_root(
+        request,
+        service.execute(prepared, disconnect=lambda: _wait_disconnect(request)),
+    )
 
 
 def _routing_final(response: RoutedCallResponse) -> RoutingFinalEvent:
@@ -399,7 +445,10 @@ def _routing_failed(call_id: UUID, code: str) -> RoutingFinalEvent:
 
 
 async def _routing_stream(
-    payload: ChatCallInput, routing: RoutingService, context: TrustedContext
+    payload: ChatCallInput,
+    routing: RoutingService,
+    context: TrustedContext,
+    request: Request,
 ) -> AsyncIterator[str]:
     queue: asyncio.Queue[Any] = asyncio.Queue(maxsize=16)
 
@@ -417,7 +466,7 @@ async def _routing_stream(
         finally:
             await queue.put(None)
 
-    task = asyncio.create_task(produce())
+    task = _start_root(request, produce())
     try:
         yield _sse(RoutingStartEvent(call_id=payload.call_id))
         while True:
@@ -442,8 +491,9 @@ async def chat_call(
     _check_body(request)
     routing = RoutingService(_service(request))
     if payload.input.stream:
+        _guard_roots(request)
         return StreamingResponse(
-            _routing_stream(payload, routing, context),
+            _routing_stream(payload, routing, context, request),
             media_type="text/event-stream",
             headers={
                 **_headers(),
@@ -451,7 +501,93 @@ async def chat_call(
                 "Connection": "keep-alive",
             },
         )
-    return await routing.run(payload, context)
+    return await _await_root(request, routing.run(payload, context))
+
+
+async def _reliability_stream(
+    payload: ReliabilityRunRequest,
+    reliability: ReliabilityService,
+    active: Any,
+    request: Request,
+) -> AsyncIterator[str]:
+    queue: asyncio.Queue[Any] = asyncio.Queue(maxsize=64)
+
+    async def emit(event: Any) -> None:
+        await queue.put(event)
+
+    async def produce() -> None:
+        try:
+            report = await reliability.execute(active, emit)
+            await queue.put(ReliabilityFinalEvent(call_id=payload.call_id, report=report))
+        except asyncio.CancelledError:
+            raise
+        except Exception:
+            await queue.put(
+                ReliabilityFinalEvent(
+                    call_id=payload.call_id,
+                    report=reliability.failed_report(active, "演示执行失败。"),
+                )
+            )
+        finally:
+            await queue.put(None)
+
+    task = _start_root(request, produce())
+    try:
+        yield _sse(ReliabilityStartEvent(call_id=payload.call_id, scenario=payload.scenario))
+        while True:
+            item = await queue.get()
+            if item is None:
+                break
+            yield _sse(item)
+            if getattr(item, "type", "") == "final":
+                break
+    finally:
+        if not task.done():
+            task.cancel()
+        await asyncio.gather(task, return_exceptions=True)
+
+
+@router.get("/reliability/scenarios", response_model=ReliabilityCatalog)
+async def reliability_scenarios(
+    request: Request,
+    context: TrustedContext = Depends(platform_manage),
+) -> ReliabilityCatalog:
+    del context
+    return _reliability(request).catalog()
+
+
+@router.post("/reliability/runs")
+async def reliability_run(
+    request: Request,
+    payload: ReliabilityRunRequest,
+    context: TrustedContext = Depends(platform_manage),
+) -> StreamingResponse:
+    _check_body(request)
+    _guard_roots(request)
+    del context
+    reliability = _reliability(request)
+    active = reliability.begin(payload)
+    return StreamingResponse(
+        _reliability_stream(payload, reliability, active, request),
+        media_type="text/event-stream",
+        headers={
+            **_headers(),
+            "X-Accel-Buffering": "no",
+            "Connection": "keep-alive",
+        },
+    )
+
+
+@router.post("/reliability/runs/{call_id}/cancel", status_code=204)
+async def reliability_cancel(
+    request: Request,
+    call_id: UUID,
+    context: TrustedContext = Depends(platform_manage),
+) -> Response:
+    del context
+    if not _reliability(request).stop(call_id):
+        raise ModelAPIError("not_found", message="没有正在运行的可靠性演示。")
+    return Response(status_code=204, headers=_headers())
 
 
 @router.get("/calls/{call_id}", response_model=CallRecordView)

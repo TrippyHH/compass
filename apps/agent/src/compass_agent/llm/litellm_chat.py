@@ -35,6 +35,7 @@ from .contracts import (
     ModelOutput,
 )
 from .errors import RuntimeErrorCode, RuntimeFailure
+from .transport import CallResources
 
 Completion = Callable[..., Awaitable[Any]]
 
@@ -154,6 +155,30 @@ def _map_sdk_error(error: BaseException) -> RuntimeErrorCode:
     if "connection" in name:
         return "model_unavailable_upstream"
     return "internal_error"
+
+
+def _confirmed_unsent(error: BaseException) -> bool:
+    """Recognise connection failures raised before any request was delivered."""
+
+    seen: set[int] = set()
+    current: BaseException | None = error
+    while current is not None and id(current) not in seen:
+        seen.add(id(current))
+        name = type(current).__name__.casefold()
+        if name in {"connecterror", "connecttimeout", "apiconnectionerror", "connectionerror"}:
+            return True
+        if "connect" in name:
+            return True
+        current = current.__cause__ or current.__context__
+    return False
+
+
+def _record_failure(resources: CallResources, error: BaseException) -> None:
+    status = getattr(error, "status_code", None)
+    if isinstance(status, int):
+        resources.record_status(status)
+    elif _confirmed_unsent(error) and not resources.has_partial:
+        resources.mark_not_sent()
 
 
 class _StreamCloser:
@@ -386,6 +411,7 @@ class LiteLLMChatAdapter:
         except RuntimeFailure:
             raise
         except Exception as exc:
+            _record_failure(session.resources, exc)
             raise RuntimeFailure(_map_sdk_error(exc)) from exc
         progress.usage = _usage(_field(response, "usage"))
         progress.response_model = _field(response, "model")
@@ -446,6 +472,7 @@ class LiteLLMChatAdapter:
         except RuntimeFailure:
             raise
         except Exception as exc:
+            _record_failure(session.resources, exc)
             raise RuntimeFailure(_map_sdk_error(exc)) from exc
         session.resources.register(_StreamCloser(stream))
         try:
@@ -501,6 +528,7 @@ class LiteLLMChatAdapter:
         except RuntimeFailure:
             raise
         except Exception as exc:
+            _record_failure(session.resources, exc)
             raise RuntimeFailure(_map_sdk_error(exc)) from exc
         progress.normal_eof = finish_seen
         if not finish_seen:

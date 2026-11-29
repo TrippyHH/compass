@@ -20,6 +20,9 @@ class Settings(BaseSettings):
     compass_routing_jev_provider_id: str = ""
     compass_routing_flash_provider_id: str = ""
     compass_routing_pro_provider_id: str = ""
+    # Lesson 13 process-shared execution capacity: K provider slots, N logical calls.
+    compass_execution_capacity: int = 8
+    compass_execution_inflight: int = 32
 
 
 @lru_cache

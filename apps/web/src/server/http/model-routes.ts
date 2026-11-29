@@ -1,7 +1,7 @@
 import type { TransactionMode } from "../platform/db";
 import type { WebUseCases } from "../composition";
 import type { AgentTrustedContext } from "../../contracts/models";
-import { modelAgentClient, relayModelEvents } from "../model-agent-client";
+import { modelAgentClient, relayModelEvents, relayReliabilityEvents } from "../model-agent-client";
 import { assertFixedRoute } from "../../lib/model-contracts";
 import { reject } from "../platform/errors";
 import { privateHeaders } from "./responses";
@@ -168,6 +168,42 @@ export async function handleModelRoute(input: ModelRouteInput): Promise<Response
     return null;
   }
 
+  if (path[2] === "reliability") {
+    if (path.length === 4 && path[3] === "scenarios" && method === "GET") {
+      const authorized = await authorize(execute, token, {
+        kind: "platform",
+        purpose: "manage",
+      });
+      const value = await modelAgentClient.reliabilityScenarios(authorized.context);
+      return jsonResponse(value, authorized.revision);
+    }
+    if (path.length === 4 && path[3] === "runs" && method === "POST") {
+      const payload = dto.reliabilityRunRequest.parse(body);
+      const authorized = await authorize(execute, token, {
+        kind: "platform",
+        purpose: "manage",
+      });
+      const upstream = await modelAgentClient.openReliabilityRun(
+        authorized.context,
+        payload,
+        signalFor(request),
+      );
+      return streamResponse(relayReliabilityEvents(upstream, payload.call_id), authorized.revision);
+    }
+    if (path.length === 6 && path[3] === "runs" && path[5] === "cancel" && method === "POST") {
+      const callId = dto.uuid.parse(path[4]);
+      const authorized = await authorize(execute, token, {
+        kind: "platform",
+        purpose: "manage",
+      });
+      await modelAgentClient.cancelReliabilityRun(authorized.context, callId, signalFor(request));
+      return new Response(null, {
+        status: 204,
+        headers: { ...privateHeaders, "X-Compass-View-Revision": authorized.revision },
+      });
+    }
+    reject("not_found");
+  }
   if (path.length === 3) {
     if (path[2] === "catalog" && method === "GET") {
       const value = dto.catalogQuery.parse(query);

@@ -7,7 +7,7 @@ from compass_agent.main import app
 from compass_agent.seed import seed
 from compass_agent.settings import Settings
 from fastapi.testclient import TestClient
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, text
 from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import Session
 from sqlalchemy.pool import StaticPool
@@ -73,3 +73,23 @@ def test_readiness_fails_without_database() -> None:
     failure = OperationalError("SELECT", {}, Exception("unavailable"))
     with patch("compass_agent.main.get_engine", side_effect=failure), TestClient(app) as client:
         assert client.get("/readyz").status_code == 503
+
+
+def test_readiness_requires_the_execution_migration() -> None:
+    engine = create_engine(
+        "sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool
+    )
+    with engine.begin() as connection:
+        connection.execute(text("CREATE TABLE demo_daily_sales (day DATE)"))
+        connection.execute(text("CREATE TABLE model_provider (id TEXT)"))
+        connection.execute(text("CREATE TABLE model_call (call_id TEXT)"))
+    with patch("compass_agent.main.get_engine", return_value=engine), TestClient(app) as client:
+        assert client.get("/readyz").status_code == 503
+    engine.dispose()
+
+
+def test_readiness_accepts_the_migrated_schema(client: tuple[TestClient, Session]) -> None:
+    http, session = client
+    engine = session.get_bind()
+    with patch("compass_agent.main.get_engine", return_value=engine):
+        assert http.get("/readyz").status_code == 200

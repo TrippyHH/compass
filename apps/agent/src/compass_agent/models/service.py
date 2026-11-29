@@ -5,7 +5,7 @@ from __future__ import annotations
 import asyncio
 import time
 from collections.abc import Awaitable, Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from typing import Any
 from uuid import UUID
@@ -15,6 +15,7 @@ from sqlalchemy.engine import Engine
 
 from compass_agent.llm import capabilities as capability_rules
 from compass_agent.llm import catalog
+from compass_agent.llm.admission import ExecutionGate
 from compass_agent.llm.contracts import (
     ContinuationBinding,
     ExecutionRequest,
@@ -26,6 +27,8 @@ from compass_agent.llm.contracts import (
     RuntimeFailure,
     RuntimeResult,
 )
+from compass_agent.llm.executor import ExecutionOutcome, ReliableExecutor
+from compass_agent.llm.policy import LogicalPolicy
 from compass_agent.llm.runtime import Runtime
 from compass_agent.schemas import (
     AvailableModel,
@@ -35,6 +38,7 @@ from compass_agent.schemas import (
     CatalogPage,
     ChatCallInput,
     DecisionInput,
+    ExecutionSummary,
     GenerateInput,
     ModelChangePage,
     ModelChangeView,
@@ -49,6 +53,7 @@ from compass_agent.schemas import (
     TestSummary,
     TrustedContext,
 )
+from compass_agent.settings import get_settings
 
 from . import PreparedCall, RoutingGrant, secrets, validation
 from .errors import ModelError
@@ -74,6 +79,7 @@ class PreparedExecution:
     value: GenerateInput | DecisionInput
     purpose: str
     started_monotonic: float
+    logical_policy: LogicalPolicy = field(default_factory=LogicalPolicy)
 
 
 def _utcnow() -> datetime:
@@ -119,9 +125,20 @@ class ModelService:
         runtime: Runtime,
         *,
         repository: ModelRepository | None = None,
+        gate: ExecutionGate | None = None,
+        executor: ReliableExecutor | None = None,
     ) -> None:
         self._repository = repository or ModelRepository(engine)
-        self._runtime = runtime
+        settings = get_settings()
+        self._gate = gate or ExecutionGate(
+            capacity=settings.compass_execution_capacity,
+            max_inflight=settings.compass_execution_inflight,
+        )
+        self._executor = executor or ReliableExecutor(runtime, self._gate)
+
+    @property
+    def gate(self) -> ExecutionGate:
+        return self._gate
 
     # -- catalog and configuration ----------------------------------------
 
@@ -381,12 +398,14 @@ class ModelService:
         *,
         deadline_at: datetime | None = None,
         grant: RoutingGrant | None = None,
+        logical_policy: LogicalPolicy | None = None,
     ) -> PreparedExecution:
         """Prepare one leaf call for the routing service.
 
         deadline_at keeps the parent round budget; a classification stage passes
-        the smaller of the parent and stage deadlines. The grant authorizes only the
-        in-process classification provider and never widens browser input.
+        the smaller of the parent and stage deadlines. logical_policy is chosen by
+        the server-side stage and never by browser input. The grant authorizes only
+        the in-process classification provider and never widens browser input.
         """
 
         self._require_tenant(context, {"chat"})
@@ -398,16 +417,23 @@ class ModelService:
             purpose="chat",
             deadline_at=deadline_at,
             grant=grant,
+            logical_policy=logical_policy,
         )
 
     async def run(
         self,
         prepared: PreparedExecution,
         *,
+        logical_policy: LogicalPolicy | None = None,
         emit: Callable[[Any], Awaitable[None]] | None = None,
         disconnect: Callable[[], Awaitable[None]] | None = None,
     ) -> CallResponse:
-        return await self.execute(prepared, emit=emit, disconnect=disconnect)
+        return await self.execute(
+            prepared,
+            logical_policy=logical_policy,
+            emit=emit,
+            disconnect=disconnect,
+        )
 
     async def prepare_test(
         self,
@@ -444,6 +470,7 @@ class ModelService:
         purpose: str,
         deadline_at: datetime | None = None,
         grant: RoutingGrant | None = None,
+        logical_policy: LogicalPolicy | None = None,
     ) -> PreparedExecution:
         started_at = _utcnow()
         deadline_at = deadline_at or deadline_from(started_at)
@@ -515,24 +542,27 @@ class ModelService:
             value=value,
             purpose="test" if purpose == "test" else "chat",
             started_monotonic=started_monotonic,
+            logical_policy=logical_policy or LogicalPolicy(),
         )
 
     async def execute(
         self,
         prepared: PreparedExecution,
         *,
+        logical_policy: LogicalPolicy | None = None,
         emit: Callable[[Any], Awaitable[None]] | None = None,
         disconnect: Callable[[], Awaitable[None]] | None = None,
     ) -> CallResponse:
         request = prepared.request
         call_id = request.context.call_id
+        policy = logical_policy or prepared.logical_policy
         try:
-            result, host_canceled = await self._run_runtime(request, emit, disconnect)
+            outcome, host_canceled = await self._run_logical(request, policy, emit, disconnect)
         except asyncio.CancelledError:
-            result = _canceled_result(request, prepared.started_monotonic)
+            outcome = _canceled_outcome(request, prepared.started_monotonic, policy)
             host_canceled = True
-        recorded = await self._finish(call_id, result)
-        response = self._response(result, prepared.value, recorded)
+        recorded = await self._finish(call_id, outcome)
+        response = self._response(outcome.result, prepared.value, recorded, outcome.summary)
         if host_canceled:
             raise asyncio.CancelledError()
         return response
@@ -606,20 +636,21 @@ class ModelService:
                 if state.adapter != "litellm_chat":
                     raise ModelError("route_binding_missing", "Flash 分类角色绑定无效。")
 
-    async def _run_runtime(
+    async def _run_logical(
         self,
         request: ExecutionRequest,
+        logical_policy: LogicalPolicy,
         emit: Callable[[Any], Awaitable[None]] | None,
         disconnect: Callable[[], Awaitable[None]] | None,
-    ) -> tuple[RuntimeResult, bool]:
-        runtime_task = asyncio.create_task(self._runtime.invoke(request, emit))
+    ) -> tuple[ExecutionOutcome, bool]:
+        execution_task = asyncio.create_task(self._executor.execute(request, logical_policy, emit))
 
         async def _disconnect() -> None:
             assert disconnect is not None
             await disconnect()
 
         disconnect_task = asyncio.create_task(_disconnect()) if disconnect is not None else None
-        pending: set[asyncio.Task[Any]] = {runtime_task}
+        pending: set[asyncio.Task[Any]] = {execution_task}
         if disconnect_task is not None:
             pending.add(disconnect_task)
         canceled = False
@@ -628,23 +659,28 @@ class ModelService:
                 done, _ = await asyncio.wait(pending, return_when=asyncio.FIRST_COMPLETED)
             except asyncio.CancelledError:
                 canceled = True
-                runtime_task.cancel()
+                execution_task.cancel()
                 done = set()
-            if disconnect_task is not None and disconnect_task in done and not runtime_task.done():
-                runtime_task.cancel()
+            if (
+                disconnect_task is not None
+                and disconnect_task in done
+                and not execution_task.done()
+            ):
+                execution_task.cancel()
             if canceled or (disconnect_task is not None and disconnect_task in done):
-                result = await _collect_canceled(runtime_task)
-                return result, canceled
+                outcome = await _collect_canceled_outcome(execution_task)
+                return outcome, canceled
             try:
-                return runtime_task.result(), False
+                return execution_task.result(), False
             except RuntimeCancelled as exc:
-                return exc.result, False
+                return _outcome_from_cancelled(exc), False
         finally:
             if disconnect_task is not None:
                 disconnect_task.cancel()
                 await asyncio.gather(disconnect_task, return_exceptions=True)
 
-    async def _finish(self, call_id: UUID, result: RuntimeResult) -> bool:
+    async def _finish(self, call_id: UUID, outcome: ExecutionOutcome) -> bool:
+        result = outcome.result
         task = asyncio.create_task(
             asyncio.to_thread(
                 self._repository.finish_call,
@@ -656,6 +692,7 @@ class ModelService:
                 response_model=result.response_model,
                 upstream_request_id=result.upstream_request_id,
                 upstream_outcome_unknown=result.upstream_outcome_unknown,
+                execution=outcome.summary,
             )
         )
         try:
@@ -722,6 +759,7 @@ class ModelService:
             usage=row.usage,
             error_code=error_code,
             upstream_outcome_unknown=unknown,
+            execution=row.execution,
         )
 
     # -- mapping -----------------------------------------------------------
@@ -813,7 +851,10 @@ class ModelService:
 
     @staticmethod
     def _response(
-        result: RuntimeResult, value: GenerateInput | DecisionInput, recorded: bool
+        result: RuntimeResult,
+        value: GenerateInput | DecisionInput,
+        recorded: bool,
+        execution: ExecutionSummary | None = None,
     ) -> CallResponse:
         status = result.status
         error_code = result.error.code if result.error else None
@@ -854,6 +895,7 @@ class ModelService:
             tool_calls=tool_calls,
             answers=answers,
             continuation_token=token,
+            execution=execution,
         )
 
     @staticmethod
@@ -867,15 +909,27 @@ class ModelService:
             raise ModelError("forbidden")
 
 
-async def _collect_canceled(task: asyncio.Task[Any]) -> RuntimeResult:
+async def _collect_canceled_outcome(task: asyncio.Task[Any]) -> ExecutionOutcome:
     try:
-        result = await asyncio.wait_for(asyncio.shield(task), 2.0)
-        return result
+        outcome = await asyncio.wait_for(asyncio.shield(task), 2.0)
+        return outcome
     except RuntimeCancelled as exc:
-        return exc.result
+        return _outcome_from_cancelled(exc)
     except (asyncio.CancelledError, TimeoutError, Exception):
         pass
     raise asyncio.CancelledError()
+
+
+def _outcome_from_cancelled(exc: RuntimeCancelled) -> ExecutionOutcome:
+    summary = exc.summary
+    if summary is None:
+        summary = ExecutionSummary(
+            max_attempts=1,
+            queue_wait_ms=0,
+            stop_reason="canceled",
+            attempts=[],
+        )
+    return ExecutionOutcome(result=exc.result, summary=summary)
 
 
 def _key_digest(value: str | None) -> str | None:
@@ -886,9 +940,13 @@ def _key_digest(value: str | None) -> str | None:
     return hashlib.sha256(value.encode("utf-8")).hexdigest()
 
 
-def _canceled_result(request: ExecutionRequest, started: float) -> RuntimeResult:
+def _canceled_outcome(
+    request: ExecutionRequest,
+    started: float,
+    logical_policy: LogicalPolicy,
+) -> ExecutionOutcome:
     spec = request.access.spec
-    return RuntimeResult(
+    result = RuntimeResult(
         call_id=request.context.call_id,
         provider_id=spec.provider_id,
         config_version=spec.config_version,
@@ -902,6 +960,13 @@ def _canceled_result(request: ExecutionRequest, started: float) -> RuntimeResult
         upstream_outcome_unknown=True,
         upstream_sent=True,
     )
+    summary = ExecutionSummary(
+        max_attempts=logical_policy.max_attempts,
+        queue_wait_ms=0,
+        stop_reason="canceled",
+        attempts=[],
+    )
+    return ExecutionOutcome(result=result, summary=summary)
 
 
 def _empty_decision():

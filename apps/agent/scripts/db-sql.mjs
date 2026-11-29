@@ -10,6 +10,7 @@ const dbRoot = path.join(appRoot, "db", "main");
 const revisions = [
   { id: "0001", name: "0001_demo_fixture" },
   { id: "0002", name: "0002_model_runtime" },
+  { id: "0003", name: "0003_model_call_execution" },
 ];
 const head = revisions.at(-1);
 const engine = "PostgreSQL 17";
@@ -29,11 +30,10 @@ function runAlembic(range) {
   const python = process.env.COMPASS_AGENT_PYTHON;
   const stdout = python
     ? execFileSync(python, args, { cwd: appRoot, encoding: "utf8" })
-    : execFileSync(
-        "uv",
-        ["run", "--locked", "--package", "compass-agent", "python", ...args],
-        { cwd: appRoot, encoding: "utf8" },
-      );
+    : execFileSync("uv", ["run", "--locked", "--package", "compass-agent", "python", ...args], {
+        cwd: appRoot,
+        encoding: "utf8",
+      });
   return stdout.replace(/\r\n/g, "\n").trimEnd() + "\n";
 }
 
@@ -50,10 +50,7 @@ function header({ from, to, sources }) {
 export function buildArtifacts({ bootstrapBody, firstBody, upgradeBody }) {
   const sources = sourceDigests();
   const artifacts = new Map([
-    [
-      "bootstrap.sql",
-      header({ from: "empty", to: head.name, sources }) + bootstrapBody,
-    ],
+    ["bootstrap.sql", header({ from: "empty", to: head.name, sources }) + bootstrapBody],
     [
       `upgrades/empty__${revisions[0].name}.sql`,
       header({ from: "empty", to: revisions[0].name, sources }) + firstBody,
@@ -85,9 +82,9 @@ export function buildArtifacts({ bootstrapBody, firstBody, upgradeBody }) {
       "Owned agent/main database; DATABASE_URL only for offline SQL generation; apply with the Alembic migration entry",
     transaction: "single transaction (PostgreSQL DDL)",
     dataImpact:
-      "Adds model_provider, model_change and model_call; existing demo and business data are unchanged",
+      "Adds model_provider, model_change, model_call and the nullable model_call.execution summary; existing demo, business and model rows are unchanged",
     recovery:
-      "Restore a verified backup into a new owned database; verify alembic_version=0002 and runtime grants before switching",
+      "Restore a verified backup into a new owned database; verify alembic_version=0003 and runtime grants before switching",
   };
   artifacts.set("manifest.json", JSON.stringify(manifest, null, 2) + "\n");
   return { artifacts, manifest };
@@ -97,7 +94,7 @@ export function generateArtifacts() {
   return buildArtifacts({
     bootstrapBody: runAlembic("head"),
     firstBody: runAlembic(revisions[0].id),
-    upgradeBody: runAlembic(`${revisions[0].id}:${revisions[1].id}`),
+    upgradeBody: runAlembic(`${revisions[0].id}:${head.id}`),
   });
 }
 
@@ -120,13 +117,10 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   try {
     writeArtifacts(check);
     console.log(
-      check
-        ? "Agent SQL matches its migration source."
-        : "Agent SQL artifacts generated.",
+      check ? "Agent SQL matches its migration source." : "Agent SQL artifacts generated.",
     );
   } catch (error) {
     console.error(String(error.message).replace(/postgres(?:ql)?:\/\/\S+/g, "[redacted]"));
     process.exitCode = 1;
   }
 }
-

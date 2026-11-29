@@ -21,7 +21,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from compass_agent.llm.contracts import CallPolicy, ModelSpec
-from compass_agent.schemas import ModelUsage, TrustedContext
+from compass_agent.schemas import ExecutionSummary, ModelUsage, TrustedContext
 from compass_agent.settings import get_settings
 
 from . import secrets
@@ -125,6 +125,7 @@ class CallRow:
     error_code: str | None
     upstream_request_id: str | None
     upstream_outcome_unknown: bool
+    execution: ExecutionSummary | None
 
 
 @dataclass(frozen=True, slots=True)
@@ -181,6 +182,9 @@ def _state(row: ModelProvider) -> ProviderState:
 
 def _call_row(row: ModelCall) -> CallRow:
     usage = row.usage if isinstance(row.usage, dict) else {}
+    execution = (
+        ExecutionSummary.model_validate(row.execution) if isinstance(row.execution, dict) else None
+    )
     return CallRow(
         call_id=row.call_id,
         provider_id=row.provider_id,
@@ -202,6 +206,7 @@ def _call_row(row: ModelCall) -> CallRow:
         error_code=row.error_code,
         upstream_request_id=row.upstream_request_id,
         upstream_outcome_unknown=row.upstream_outcome_unknown,
+        execution=execution,
     )
 
 
@@ -613,6 +618,7 @@ class ModelRepository:
         response_model: str | None,
         upstream_request_id: str | None,
         upstream_outcome_unknown: bool,
+        execution: ExecutionSummary | None = None,
     ) -> bool:
         values = {
             "status": status,
@@ -622,6 +628,11 @@ class ModelRepository:
             "response_model": response_model,
             "upstream_request_id": upstream_request_id,
             "upstream_outcome_unknown": upstream_outcome_unknown,
+            "execution": (
+                execution.model_dump(mode="json", exclude_none=True)
+                if execution is not None
+                else None
+            ),
             "finished_at": utcnow(),
         }
         with self._write(statement_timeout="1800ms") as session:
