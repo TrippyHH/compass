@@ -35,6 +35,7 @@ pnpm db:migrate
 pnpm db:seed
 pnpm db:manage -F web -- create-user --login-name local.admin --display-name 本地管理员 --platform-admin true
 pnpm dev
+pnpm dev -F home -F web # 只启动前端
 ```
 
 打开 <http://127.0.0.1:3000/login> 使用刚创建的账号登录；Web 就绪后会自动打开该地址，设置 `WEB_DEV_OPEN_BROWSER=0` 可关闭。受管工具会提示隐藏输入密码。原链路演示位于 <http://127.0.0.1:3000/demo>。API 文档位于 <http://127.0.0.1:8000/docs>。在另一个终端执行 `pnpm smoke` 验证整个链路。停止开发服务使用 Ctrl+C；`pnpm db:down` 停止数据库并保留数据卷。
@@ -74,6 +75,8 @@ pnpm test:tooling    # 验证任务转发、工具链隔离与 Turbo 依赖图
 数据归属与 SQL 迁移遵循 [全项目规范](docs/database-migrations.md)：Web / BFF 负责账户、权限与通用配置等工程 CRUD；Agent 负责推理运行及相关状态；各 app 按逻辑数据库独立管理迁移、完整 SQL 与增量交付。Web 自有数据库使用独立迁移与 SQL 交付，见 [web/main](apps/web/db/main/README.md)。`pnpm db:migrate` 会运行 Web 与 Agent 已登记迁移；用 `-F web` 或 `-F agent` 明确选择目标。
 
 编码风格与排除范围见 [编码规范](docs/coding-style.md)：前端使用 ESLint + Prettier，Python 使用 Ruff，跨编辑器使用 EditorConfig。以 Compass 根目录打开 VS Code / Cursor 并安装推荐扩展后，保存时自动格式化；仅开发前端可使用 `pnpm format:frontend`，无需 Python。
+
+在 IDEA / PyCharm 里给 Agent、Memory、Worker 打断点调试的完整配置见 [本地 IDEA 调试指南](docs/idea-debug/README.md)。
 
 Claude Code 与 Codex 共用 [`.agents/hooks/`](.agents/hooks/README.md) 的 `PostToolUse` 配置，在编辑工具修改文件后自动执行单文件格式化。首次加载需重新开启会话；Codex 还需在 `/hooks` 中信任该 Hook。具体覆盖范围与客户端启用要求见 Hook 说明。
 
