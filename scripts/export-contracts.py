@@ -11,8 +11,10 @@ from compass_agent.schemas import (
     DemoOverview,
     Intent,
     ModelChangePage,
+    ModelComparison,
     ModelEvent,
     ModelRoute,
+    ObservabilityStatus,
     ProviderPage,
     ProviderView,
     ReliabilityCatalog,
@@ -45,6 +47,8 @@ schemas = {
     "model-routed-event.schema.json": RoutedModelEvent,
     "model-reliability-catalog.schema.json": ReliabilityCatalog,
     "model-reliability-event.schema.json": ReliabilityEvent,
+    "model-observability-status.schema.json": ObservabilityStatus,
+    "model-comparison.schema.json": ModelComparison,
 }
 for name, schema in [
     ("openapi.json", app.openapi()),

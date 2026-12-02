@@ -1,0 +1,105 @@
+{
+  "additionalProperties": false,
+  "description": "Per-process self-diagnostic; counts reset when the process restarts.",
+  "properties": {
+    "configured": {
+      "title": "Configured",
+      "type": "boolean"
+    },
+    "dropped_spans": {
+      "minimum": 0,
+      "title": "Dropped Spans",
+      "type": "integer"
+    },
+    "enabled": {
+      "title": "Enabled",
+      "type": "boolean"
+    },
+    "environment": {
+      "enum": [
+        "local",
+        "test",
+        "staging",
+        "production",
+        "showcase"
+      ],
+      "title": "Environment",
+      "type": "string"
+    },
+    "export_errors": {
+      "minimum": 0,
+      "title": "Export Errors",
+      "type": "integer"
+    },
+    "instance_id": {
+      "maxLength": 128,
+      "minLength": 1,
+      "title": "Instance Id",
+      "type": "string"
+    },
+    "last_export": {
+      "enum": [
+        "never",
+        "success",
+        "failure"
+      ],
+      "title": "Last Export",
+      "type": "string"
+    },
+    "mode": {
+      "enum": [
+        "disabled",
+        "unconfigured",
+        "metadata",
+        "content"
+      ],
+      "title": "Mode",
+      "type": "string"
+    },
+    "queue_capacity": {
+      "minimum": 0,
+      "title": "Queue Capacity",
+      "type": "integer"
+    },
+    "queue_depth": {
+      "minimum": 0,
+      "title": "Queue Depth",
+      "type": "integer"
+    },
+    "sample_ratio": {
+      "maximum": 1,
+      "minimum": 0,
+      "title": "Sample Ratio",
+      "type": "number"
+    },
+    "service_name": {
+      "maxLength": 120,
+      "minLength": 1,
+      "title": "Service Name",
+      "type": "string"
+    },
+    "service_version": {
+      "maxLength": 60,
+      "minLength": 1,
+      "title": "Service Version",
+      "type": "string"
+    }
+  },
+  "required": [
+    "enabled",
+    "configured",
+    "mode",
+    "environment",
+    "instance_id",
+    "service_name",
+    "service_version",
+    "sample_ratio",
+    "queue_depth",
+    "queue_capacity",
+    "dropped_spans",
+    "export_errors",
+    "last_export"
+  ],
+  "title": "ObservabilityStatus",
+  "type": "object"
+}

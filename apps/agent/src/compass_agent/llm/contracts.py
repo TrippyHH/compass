@@ -95,6 +95,12 @@ class ContinuationCodec(Protocol):
         ...
 
 
+class ObservationHook(Protocol):
+    """Optional first-visible hook; observation failures never affect execution."""
+
+    def mark_first_visible(self) -> None: ...
+
+
 @dataclass(frozen=True, slots=True)
 class InvocationContext:
     call_id: UUID
@@ -108,6 +114,7 @@ class ExecutionRequest:
     access: ProviderAccess
     input: ModelInput = field(repr=False)
     policy: CallPolicy
+    observation: ObservationHook | None = field(default=None, repr=False)
 
 
 @dataclass(frozen=True, slots=True)
@@ -149,12 +156,20 @@ class CallSession:
     resources: CallResources
     progress: ProviderProgress
     emit: DeltaSink | None = field(default=None, repr=False)
+    observation: ObservationHook | None = field(default=None, repr=False)
 
     async def publish(self, delta: RuntimeDelta) -> None:
         """Publish one already-normalised public delta under back-pressure."""
 
         if delta.type in {"text_delta", "tool_delta"}:
             self.resources.mark_partial()
+            # Capture first-visible before awaiting the sink: browser delivery time is
+            # not part of either first-fragment definition.
+            if self.observation is not None:
+                try:
+                    self.observation.mark_first_visible()
+                except Exception:
+                    pass
         if self.emit is not None:
             await self.emit(delta)
 
@@ -223,6 +238,7 @@ __all__ = [
     "ModelKind",
     "ModelOutput",
     "ModelSpec",
+    "ObservationHook",
     "OutputLimits",
     "ProviderAccess",
     "ProviderAdapter",

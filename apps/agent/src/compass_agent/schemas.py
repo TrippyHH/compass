@@ -557,6 +557,55 @@ class ReliabilityRunRequest(StrictModel):
     scenario: str = Field(min_length=1, max_length=60)
 
 
+class ObservabilityStatus(StrictModel):
+    """Per-process self-diagnostic; counts reset when the process restarts."""
+
+    enabled: bool
+    configured: bool
+    mode: Literal["disabled", "unconfigured", "metadata", "content"]
+    environment: Literal["local", "test", "staging", "production", "showcase"]
+    instance_id: str = Field(min_length=1, max_length=128)
+    service_name: str = Field(min_length=1, max_length=120)
+    service_version: str = Field(min_length=1, max_length=60)
+    sample_ratio: float = Field(ge=0, le=1)
+    queue_depth: int = Field(ge=0)
+    queue_capacity: int = Field(ge=0)
+    dropped_spans: int = Field(ge=0)
+    export_errors: int = Field(ge=0)
+    last_export: Literal["never", "success", "failure"]
+
+
+class ModelComparisonRow(StrictModel):
+    provider_id: UUID
+    model: str = Field(min_length=1, max_length=200)
+    logical_count: int | None = Field(default=None, ge=0)
+    completed: int | None = Field(default=None, ge=0)
+    failed: int | None = Field(default=None, ge=0)
+    canceled: int | None = Field(default=None, ge=0)
+    incomplete: int | None = Field(default=None, ge=0)
+    success_rate: float | None = Field(default=None, ge=0, le=1)
+    mean_duration_ms: float | None = Field(default=None, ge=0)
+    attempt_count: int | None = Field(default=None, ge=0)
+    known_input_tokens: int | None = Field(default=None, ge=0)
+    known_output_tokens: int | None = Field(default=None, ge=0)
+    unknown_usage_attempts: int | None = Field(default=None, ge=0)
+    known_estimated_usd: float | None = Field(default=None, ge=0)
+    unknown_cost_attempts: int | None = Field(default=None, ge=0)
+    data_state: Literal["complete", "partial", "unavailable"]
+
+
+class ModelComparison(StrictModel):
+    """Fixed read-only comparison; no arbitrary query shape crosses the boundary."""
+
+    window: Literal["1h", "24h", "7d"]
+    environment: Literal["local"]
+    from_timestamp: datetime
+    to_timestamp: datetime
+    sample_ratio: float = Field(ge=0, le=1)
+    data_state: Literal["complete", "partial", "unavailable"]
+    rows: list[ModelComparisonRow] = Field(max_length=2)
+
+
 class ShowcaseAttempt(StrictModel):
     number: int = Field(ge=1, le=2)
     status: Literal["completed", "failed", "canceled", "incomplete"]

@@ -1444,6 +1444,259 @@
         "title": "ModelChangeView",
         "type": "object"
       },
+      "ModelComparison": {
+        "additionalProperties": false,
+        "description": "Fixed read-only comparison; no arbitrary query shape crosses the boundary.",
+        "properties": {
+          "data_state": {
+            "enum": [
+              "complete",
+              "partial",
+              "unavailable"
+            ],
+            "title": "Data State",
+            "type": "string"
+          },
+          "environment": {
+            "const": "local",
+            "title": "Environment",
+            "type": "string"
+          },
+          "from_timestamp": {
+            "format": "date-time",
+            "title": "From Timestamp",
+            "type": "string"
+          },
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/ModelComparisonRow"
+            },
+            "maxItems": 2,
+            "title": "Rows",
+            "type": "array"
+          },
+          "sample_ratio": {
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Sample Ratio",
+            "type": "number"
+          },
+          "to_timestamp": {
+            "format": "date-time",
+            "title": "To Timestamp",
+            "type": "string"
+          },
+          "window": {
+            "enum": [
+              "1h",
+              "24h",
+              "7d"
+            ],
+            "title": "Window",
+            "type": "string"
+          }
+        },
+        "required": [
+          "window",
+          "environment",
+          "from_timestamp",
+          "to_timestamp",
+          "sample_ratio",
+          "data_state",
+          "rows"
+        ],
+        "title": "ModelComparison",
+        "type": "object"
+      },
+      "ModelComparisonRow": {
+        "additionalProperties": false,
+        "properties": {
+          "attempt_count": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Attempt Count"
+          },
+          "canceled": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Canceled"
+          },
+          "completed": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Completed"
+          },
+          "data_state": {
+            "enum": [
+              "complete",
+              "partial",
+              "unavailable"
+            ],
+            "title": "Data State",
+            "type": "string"
+          },
+          "failed": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Failed"
+          },
+          "incomplete": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Incomplete"
+          },
+          "known_estimated_usd": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Known Estimated Usd"
+          },
+          "known_input_tokens": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Known Input Tokens"
+          },
+          "known_output_tokens": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Known Output Tokens"
+          },
+          "logical_count": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Logical Count"
+          },
+          "mean_duration_ms": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mean Duration Ms"
+          },
+          "model": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Model",
+            "type": "string"
+          },
+          "provider_id": {
+            "format": "uuid",
+            "title": "Provider Id",
+            "type": "string"
+          },
+          "success_rate": {
+            "anyOf": [
+              {
+                "maximum": 1.0,
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Success Rate"
+          },
+          "unknown_cost_attempts": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unknown Cost Attempts"
+          },
+          "unknown_usage_attempts": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unknown Usage Attempts"
+          }
+        },
+        "required": [
+          "provider_id",
+          "model",
+          "data_state"
+        ],
+        "title": "ModelComparisonRow",
+        "type": "object"
+      },
       "ModelRoute": {
         "additionalProperties": false,
         "properties": {
@@ -1529,6 +1782,111 @@
           }
         },
         "title": "ModelUsage",
+        "type": "object"
+      },
+      "ObservabilityStatus": {
+        "additionalProperties": false,
+        "description": "Per-process self-diagnostic; counts reset when the process restarts.",
+        "properties": {
+          "configured": {
+            "title": "Configured",
+            "type": "boolean"
+          },
+          "dropped_spans": {
+            "minimum": 0.0,
+            "title": "Dropped Spans",
+            "type": "integer"
+          },
+          "enabled": {
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "environment": {
+            "enum": [
+              "local",
+              "test",
+              "staging",
+              "production",
+              "showcase"
+            ],
+            "title": "Environment",
+            "type": "string"
+          },
+          "export_errors": {
+            "minimum": 0.0,
+            "title": "Export Errors",
+            "type": "integer"
+          },
+          "instance_id": {
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Instance Id",
+            "type": "string"
+          },
+          "last_export": {
+            "enum": [
+              "never",
+              "success",
+              "failure"
+            ],
+            "title": "Last Export",
+            "type": "string"
+          },
+          "mode": {
+            "enum": [
+              "disabled",
+              "unconfigured",
+              "metadata",
+              "content"
+            ],
+            "title": "Mode",
+            "type": "string"
+          },
+          "queue_capacity": {
+            "minimum": 0.0,
+            "title": "Queue Capacity",
+            "type": "integer"
+          },
+          "queue_depth": {
+            "minimum": 0.0,
+            "title": "Queue Depth",
+            "type": "integer"
+          },
+          "sample_ratio": {
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Sample Ratio",
+            "type": "number"
+          },
+          "service_name": {
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Service Name",
+            "type": "string"
+          },
+          "service_version": {
+            "maxLength": 60,
+            "minLength": 1,
+            "title": "Service Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "enabled",
+          "configured",
+          "mode",
+          "environment",
+          "instance_id",
+          "service_name",
+          "service_version",
+          "sample_ratio",
+          "queue_depth",
+          "queue_capacity",
+          "dropped_spans",
+          "export_errors",
+          "last_export"
+        ],
+        "title": "ObservabilityStatus",
         "type": "object"
       },
       "OutputValidation": {
@@ -2650,6 +3008,92 @@
           }
         },
         "summary": "Catalog",
+        "tags": [
+          "models"
+        ]
+      }
+    },
+    "/v1/models/observability": {
+      "get": {
+        "description": "Per-instance export status; platform administrators only.",
+        "operationId": "observability_status_v1_models_observability_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ObservabilityStatus"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Observability Status",
+        "tags": [
+          "models"
+        ]
+      }
+    },
+    "/v1/models/observability/summary": {
+      "get": {
+        "description": "Fixed two-model comparison over 1h/24h/7d in the local environment.",
+        "operationId": "observability_summary_v1_models_observability_summary_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "provider_ids",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "items": {
+                    "format": "uuid",
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Provider Ids"
+            }
+          },
+          {
+            "in": "query",
+            "name": "window",
+            "required": false,
+            "schema": {
+              "default": "24h",
+              "title": "Window",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ModelComparison"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Observability Summary",
         "tags": [
           "models"
         ]

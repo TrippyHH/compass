@@ -52,7 +52,12 @@ class Runtime:
         started = time.monotonic()
         resources = CallResources()
         progress = ProviderProgress(output=empty_output_for(request.input))
-        session = CallSession(resources=resources, progress=progress, emit=emit)
+        session = CallSession(
+            resources=resources,
+            progress=progress,
+            emit=emit,
+            observation=request.observation,
+        )
         error: RuntimeErrorInfo | None = None
         canceled = False
         result_status = "completed"

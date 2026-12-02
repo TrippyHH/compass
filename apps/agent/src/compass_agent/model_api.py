@@ -16,6 +16,12 @@ from fastapi.responses import JSONResponse, StreamingResponse
 from compass_agent.models.errors import ModelError
 from compass_agent.models.lifecycle import RootTaskRegistry, ServiceClosing
 from compass_agent.models.service import ModelService, PreparedExecution
+from compass_agent.observability.handles import RequestObservation
+from compass_agent.observability.runtime import (
+    ObservabilityRuntime,
+    config_from_settings,
+)
+from compass_agent.observability.summary import ObservabilityQueryError, ProviderTarget
 from compass_agent.reliability.service import ReliabilityService
 from compass_agent.routing.service import RoutingService
 from compass_agent.schemas import (
@@ -27,6 +33,8 @@ from compass_agent.schemas import (
     FinalEvent,
     GenerateInput,
     ModelChangePage,
+    ModelComparison,
+    ObservabilityStatus,
     ProviderCreate,
     ProviderPage,
     ProviderPatch,
@@ -65,6 +73,7 @@ _STATUS = {
     "intent_invalid": 503,
     "route_binding_missing": 503,
     "record_write_failed": 503,
+    "observability_unavailable": 503,
 }
 
 _SAFE_MESSAGES = {
@@ -83,6 +92,7 @@ _SAFE_MESSAGES = {
     "intent_invalid": "意图识别结果无效，请调整问题后重试。",
     "route_binding_missing": "当前没有满足任务要求的可用模型。",
     "record_write_failed": "调用结果可能已产生，请按调用 ID 核对。",
+    "observability_unavailable": "暂时无法读取观测数据，请重试。",
 }
 
 
@@ -171,6 +181,12 @@ def platform_test(request: Request) -> TrustedContext:
     return _platform(request, {"test"})
 
 
+def platform_manage_only(request: Request) -> TrustedContext:
+    """Observation status and the fixed comparison are manage-only, not test."""
+
+    return _platform(request, {"manage"})
+
+
 def tenant_read(request: Request) -> TrustedContext:
     context = _context(request)
     if context.scope.kind != "tenant" or context.purpose not in {"module_read", "chat"}:
@@ -233,14 +249,101 @@ def _reliability(request: Request) -> ReliabilityService:
     return service
 
 
+def _observability(request: Request) -> ObservabilityRuntime | None:
+    return getattr(request.app.state, "observability", None)
+
+
+def _runtime_or_default(request: Request) -> ObservabilityRuntime:
+    runtime = _observability(request)
+    if runtime is not None:
+        return runtime
+    return ObservabilityRuntime(config_from_settings(get_settings()))
+
+
+def _begin_root(
+    request: Request,
+    *,
+    call_id: UUID,
+    context: Any,
+    purpose: str,
+    streamed: bool,
+    simulation: bool = False,
+) -> RequestObservation | None:
+    """Create the request root only after the service identity and scope passed."""
+
+    runtime = _observability(request)
+    if runtime is None:
+        return None
+    scope = context.scope
+    tenant_id = scope.tenant_id if scope.kind == "tenant" else None
+    workspace_id = scope.workspace_id if scope.kind == "tenant" else None
+    root = runtime.begin_request(
+        call_id=call_id,
+        purpose=purpose,
+        streamed=streamed,
+        tenant_id=tenant_id,
+        workspace_id=workspace_id,
+        actor_id=context.actor_user_id,
+        simulation=simulation,
+        carrier=request.headers,
+    )
+    if root is not None:
+        # The middleware copies these after the handler returns; they are also
+        # available for StreamingResponse headers before the body starts.
+        request.state.observation_headers = root.headers()
+    return root
+
+
+def _finish_root(
+    root: RequestObservation | None, status: str, error_code: str | None = None
+) -> None:
+    if root is None:
+        return
+    try:
+        root.finish(status=status, error_code=error_code)
+    except Exception:
+        return
+
+
+def _abandon_prepared(
+    prepared: PreparedExecution | None, status: str, error_code: str | None = None
+) -> None:
+    """End a logical span prepared by a handler that never reached execution."""
+
+    if prepared is None or prepared.logical is None:
+        return
+    try:
+        prepared.logical.finish(status=status, error_code=error_code)
+    except Exception:
+        return
+
+
 def _sse(event: Any) -> str:
     payload = event.model_dump(mode="json", exclude_none=True)
     return "data: " + json.dumps(payload, ensure_ascii=False, separators=(",", ":")) + "\n\n"
 
 
-async def _wait_disconnect(request: Request) -> None:
-    while not await request.is_disconnected():
-        await asyncio.sleep(0.2)
+async def _wait_disconnect(request: Request, stop: asyncio.Event) -> None:
+    """Poll for a client disconnect without depending on task cancellation.
+
+    Starlette runs is_disconnected inside an already-cancelled anyio scope, which
+    can swallow an external cancellation delivered while it is awaited. The caller
+    therefore signals a stop event; this coroutine exits at its next loop instead of
+    leaving a poller behind.
+    """
+
+    while not stop.is_set():
+        try:
+            if await request.is_disconnected():
+                return
+        except asyncio.CancelledError:
+            raise
+        except Exception:
+            return
+        try:
+            await asyncio.wait_for(stop.wait(), timeout=0.2)
+        except TimeoutError:
+            continue
 
 
 def _final(response: CallResponse) -> FinalEvent:
@@ -278,7 +381,10 @@ def _failed_final(prepared: PreparedExecution, code: str) -> FinalEvent:
 
 
 async def _stream(
-    prepared: PreparedExecution, service: ModelService, request: Request
+    prepared: PreparedExecution,
+    service: ModelService,
+    request: Request,
+    observation: RequestObservation | None = None,
 ) -> AsyncIterator[str]:
     queue: asyncio.Queue[Any] = asyncio.Queue(maxsize=16)
     spec = prepared.prepared.spec
@@ -289,12 +395,15 @@ async def _stream(
     async def produce() -> None:
         try:
             response = await service.execute(
-                prepared, emit=emit, disconnect=lambda: _wait_disconnect(request)
+                prepared, emit=emit, disconnect=lambda stop: _wait_disconnect(request, stop)
             )
+            _finish_root(observation, response.status, response.error_code)
             await queue.put(_final(response))
         except asyncio.CancelledError:
+            _finish_root(observation, "canceled")
             raise
         except Exception:
+            _finish_root(observation, "failed", "internal_error")
             await queue.put(_failed_final(prepared, "internal_error"))
         finally:
             await queue.put(None)
@@ -322,10 +431,13 @@ async def _stream(
 
 
 def _streaming_response(
-    prepared: PreparedExecution, service: ModelService, request: Request
+    prepared: PreparedExecution,
+    service: ModelService,
+    request: Request,
+    observation: RequestObservation | None = None,
 ) -> StreamingResponse:
     return StreamingResponse(
-        _stream(prepared, service, request),
+        _stream(prepared, service, request, observation),
         media_type="text/event-stream",
         headers={
             **_headers(),
@@ -426,14 +538,45 @@ async def test_provider(
 ) -> CallResponse | StreamingResponse:
     _check_body(request)
     service = _service(request)
-    prepared = await service.prepare_test(provider_id, payload.call_id, payload.input, context)
-    if isinstance(payload.input, GenerateInput) and payload.input.stream:
-        _guard_roots(request)
-        return _streaming_response(prepared, service, request)
-    return await _await_root(
+    streamed = isinstance(payload.input, GenerateInput) and payload.input.stream
+    root = _begin_root(
         request,
-        service.execute(prepared, disconnect=lambda: _wait_disconnect(request)),
+        call_id=payload.call_id,
+        context=context,
+        purpose="test",
+        streamed=streamed,
     )
+    prepared: PreparedExecution | None = None
+    try:
+        if streamed:
+            _guard_roots(request)
+        prepared = await service.prepare_test(
+            provider_id, payload.call_id, payload.input, context, observation=root
+        )
+        if streamed:
+            return _streaming_response(prepared, service, request, root)
+        response = await _await_root(
+            request,
+            service.execute(prepared, disconnect=lambda stop: _wait_disconnect(request, stop)),
+        )
+        _finish_root(root, response.status, response.error_code)
+        return response
+    except asyncio.CancelledError:
+        _abandon_prepared(prepared, "canceled")
+        _finish_root(root, "canceled")
+        raise
+    except ModelAPIError as exc:
+        _abandon_prepared(prepared, "failed", exc.code)
+        _finish_root(root, "failed", exc.code)
+        raise
+    except ModelError as exc:
+        _abandon_prepared(prepared, "failed", exc.code)
+        _finish_root(root, "failed", exc.code)
+        raise
+    except Exception:
+        _abandon_prepared(prepared, "failed", "internal_error")
+        _finish_root(root, "failed", "internal_error")
+        raise
 
 
 def _routing_final(response: RoutedCallResponse) -> RoutingFinalEvent:
@@ -449,6 +592,7 @@ async def _routing_stream(
     routing: RoutingService,
     context: TrustedContext,
     request: Request,
+    observation: RequestObservation | None = None,
 ) -> AsyncIterator[str]:
     queue: asyncio.Queue[Any] = asyncio.Queue(maxsize=16)
 
@@ -457,11 +601,14 @@ async def _routing_stream(
 
     async def produce() -> None:
         try:
-            response = await routing.run(payload, context, emit=emit)
+            response = await routing.run(payload, context, emit=emit, observation=observation)
+            _finish_root(observation, response.status, response.error_code)
             await queue.put(_routing_final(response))
         except asyncio.CancelledError:
+            _finish_root(observation, "canceled")
             raise
         except Exception:
+            _finish_root(observation, "failed", "internal_error")
             await queue.put(_routing_failed(payload.call_id, "internal_error"))
         finally:
             await queue.put(None)
@@ -490,18 +637,40 @@ async def chat_call(
 ) -> RoutedCallResponse | StreamingResponse:
     _check_body(request)
     routing = RoutingService(_service(request))
-    if payload.input.stream:
-        _guard_roots(request)
-        return StreamingResponse(
-            _routing_stream(payload, routing, context, request),
-            media_type="text/event-stream",
-            headers={
-                **_headers(),
-                "X-Accel-Buffering": "no",
-                "Connection": "keep-alive",
-            },
-        )
-    return await _await_root(request, routing.run(payload, context))
+    root = _begin_root(
+        request,
+        call_id=payload.call_id,
+        context=context,
+        purpose="chat",
+        streamed=payload.input.stream,
+    )
+    try:
+        if payload.input.stream:
+            _guard_roots(request)
+            return StreamingResponse(
+                _routing_stream(payload, routing, context, request, root),
+                media_type="text/event-stream",
+                headers={
+                    **_headers(),
+                    "X-Accel-Buffering": "no",
+                    "Connection": "keep-alive",
+                },
+            )
+        response = await _await_root(request, routing.run(payload, context, observation=root))
+        _finish_root(root, response.status, response.error_code)
+        return response
+    except asyncio.CancelledError:
+        _finish_root(root, "canceled")
+        raise
+    except ModelAPIError as exc:
+        _finish_root(root, "failed", exc.code)
+        raise
+    except ModelError as exc:
+        _finish_root(root, "failed", exc.code)
+        raise
+    except Exception:
+        _finish_root(root, "failed", "internal_error")
+        raise
 
 
 async def _reliability_stream(
@@ -509,6 +678,7 @@ async def _reliability_stream(
     reliability: ReliabilityService,
     active: Any,
     request: Request,
+    observation: RequestObservation | None = None,
 ) -> AsyncIterator[str]:
     queue: asyncio.Queue[Any] = asyncio.Queue(maxsize=64)
 
@@ -517,11 +687,14 @@ async def _reliability_stream(
 
     async def produce() -> None:
         try:
-            report = await reliability.execute(active, emit)
+            report = await reliability.execute(active, emit, observation=observation)
+            _finish_root(observation, report.status)
             await queue.put(ReliabilityFinalEvent(call_id=payload.call_id, report=report))
         except asyncio.CancelledError:
+            _finish_root(observation, "canceled")
             raise
         except Exception:
+            _finish_root(observation, "failed", "internal_error")
             await queue.put(
                 ReliabilityFinalEvent(
                     call_id=payload.call_id,
@@ -564,11 +737,22 @@ async def reliability_run(
 ) -> StreamingResponse:
     _check_body(request)
     _guard_roots(request)
-    del context
     reliability = _reliability(request)
-    active = reliability.begin(payload)
+    root = _begin_root(
+        request,
+        call_id=payload.call_id,
+        context=context,
+        purpose="manage",
+        streamed=True,
+        simulation=True,
+    )
+    try:
+        active = reliability.begin(payload)
+    except Exception as exc:
+        _finish_root(root, "failed", getattr(exc, "code", "internal_error"))
+        raise
     return StreamingResponse(
-        _reliability_stream(payload, reliability, active, request),
+        _reliability_stream(payload, reliability, active, request, root),
         media_type="text/event-stream",
         headers={
             **_headers(),
@@ -606,3 +790,48 @@ async def test_record(
     context: TrustedContext = Depends(platform_test),
 ) -> CallRecordView:
     return await _service(request).test_record(call_id, context)
+
+
+@router.get("/observability", response_model=ObservabilityStatus)
+async def observability_status(
+    request: Request,
+    context: TrustedContext = Depends(platform_manage_only),
+) -> ObservabilityStatus:
+    """Per-instance export status; platform administrators only."""
+
+    del context
+    return _runtime_or_default(request).status()
+
+
+@router.get("/observability/summary", response_model=ModelComparison)
+async def observability_summary(
+    request: Request,
+    provider_ids: list[UUID] | None = Query(default=None),
+    window: str = Query(default="24h"),
+    context: TrustedContext = Depends(platform_manage_only),
+) -> ModelComparison:
+    """Fixed two-model comparison over 1h/24h/7d in the local environment."""
+
+    del context
+    ids = list(provider_ids or [])
+    if len(ids) != 2 or ids[0] == ids[1]:
+        raise ModelAPIError("validation_failed", message="请选择两个不同的已配置模型。")
+    if window not in {"1h", "24h", "7d"}:
+        raise ModelAPIError("validation_failed", message="仅支持最近 1 小时、24 小时或 7 天。")
+    runtime = _observability(request)
+    if runtime is None or not runtime.configured:
+        raise ModelAPIError("observability_unavailable", message="暂时无法读取模型对比，请重试。")
+    service = _service(request)
+    targets: list[ProviderTarget] = []
+    for provider_id in ids:
+        try:
+            state = await asyncio.to_thread(service.repository.provider, provider_id)
+        except ModelError as exc:
+            raise ModelAPIError("not_found") from exc
+        targets.append(ProviderTarget(provider_id=state.id, model=state.api_model))
+    try:
+        return await runtime.comparison(targets, window)
+    except ObservabilityQueryError as exc:
+        raise ModelAPIError(
+            "observability_unavailable", message="暂时无法读取模型对比，请重试。"
+        ) from exc

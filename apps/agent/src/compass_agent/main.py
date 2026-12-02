@@ -22,13 +22,17 @@ from compass_agent.models.errors import ModelError
 from compass_agent.models.lifecycle import RootTaskRegistry
 from compass_agent.models.secrets import ModelContinuationCodec
 from compass_agent.models.service import ModelService
+from compass_agent.observability.runtime import ObservabilityRuntime, config_from_settings
 from compass_agent.reliability.service import ReliabilityService
 from compass_agent.routing.dictionary import catalog as routing_catalog
 from compass_agent.schemas import DemoOverview, Health
 from compass_agent.settings import get_settings
 
 
-def build_model_service(gate: ExecutionGate | None = None) -> ModelService:
+def build_model_service(
+    gate: ExecutionGate | None = None,
+    observability: ObservabilityRuntime | None = None,
+) -> ModelService:
     # Build the read-only catalogs once at startup so no call pays the import cost
     # and an invalid routing dictionary fails deployment instead of a request.
     catalog.records()
@@ -40,16 +44,22 @@ def build_model_service(gate: ExecutionGate | None = None) -> ModelService:
             "systemone_decision": SystemOneDecisionAdapter(),
         }
     )
-    return ModelService(get_engine(), runtime, gate=gate)
+    return ModelService(get_engine(), runtime, gate=gate, observability=observability)
 
 
 @asynccontextmanager
 async def lifespan(application: FastAPI) -> AsyncIterator[None]:
     settings = get_settings()
+    runtime = getattr(application.state, "observability", None)
+    if runtime is None:
+        runtime = ObservabilityRuntime(config_from_settings(settings))
+    application.state.observability = runtime
     service = getattr(application.state, "model_service", None)
     if service is None:
-        service = build_model_service()
+        service = build_model_service(observability=runtime)
         application.state.model_service = service
+    else:
+        service.attach_observability(runtime)
     # Production builds exactly one ModelService, so its gate is the process gate.
     # Tests may inject a service; the lifespan then exposes the injected gate.
     application.state.execution_gate = getattr(service, "gate", None) or ExecutionGate(
@@ -67,6 +77,9 @@ async def lifespan(application: FastAPI) -> AsyncIterator[None]:
         registry = getattr(application.state, "root_tasks", None)
         if registry is not None:
             await registry.close()
+        # Model roots settle first; observation shutdown then gets its own bounded
+        # budget and may drop queued spans instead of holding the process open.
+        await runtime.shutdown()
 
 
 app = FastAPI(
@@ -77,6 +90,16 @@ app = FastAPI(
 )
 app.state.model_service = build_model_service()
 app.include_router(model_router)
+
+
+@app.middleware("http")
+async def observation_response_headers(request: Request, call_next):
+    response = await call_next(request)
+    headers = getattr(request.state, "observation_headers", None)
+    if headers:
+        for key, value in headers.items():
+            response.headers[key] = value
+    return response
 
 
 @app.middleware("http")

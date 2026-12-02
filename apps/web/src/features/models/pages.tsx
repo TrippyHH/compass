@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { FlaskConical, Pencil, Play, Plus, RefreshCw, Search, Square } from "lucide-react";
 import { useDocumentSession } from "@/components/shell/session-boundary";
+import { CopyValue } from "@/components/ui/copy-value";
 import { Modal } from "@/components/ui/dialog";
 import type { PagePayload } from "@/contracts/page";
 import type {
@@ -17,6 +18,7 @@ import type {
   TestSummary,
 } from "@/contracts/models";
 import * as dto from "@/contracts/models";
+import { ObservabilityPanel } from "./observability-panel";
 import { ReliabilityPanel } from "./reliability-panel";
 
 const KIND_LABEL: Record<string, string> = { llm: "生成模型", decision: "决策模型" };
@@ -425,6 +427,7 @@ function PlatformModels({ payload }: { payload: PagePayload }) {
       )}
       {tester && <ModelTestPanel provider={tester} onClose={() => setTester(null)} />}
       <ReliabilityPanel />
+      <ObservabilityPanel />
       <section className="panel">
         <h3>权限与边界</h3>
         <p className="muted">
@@ -889,6 +892,11 @@ function ModelTestPanel({ provider, onClose }: { provider: ProviderView; onClose
   const [continuation, setContinuation] = useState<string | null>(null);
   const [toolResults, setToolResults] = useState<Record<string, string>>({});
   const [lastMessages, setLastMessages] = useState<dto.GenerateInput["messages"] | null>(null);
+  const [callId, setCallId] = useState("");
+  const [observation, setObservation] = useState<{
+    traceId: string | null;
+    sampled: boolean | null;
+  }>({ traceId: null, sampled: null });
   const stopRef = useRef<{ abort(): void } | null>(null);
 
   const capabilityBlocked = useMemo(() => {
@@ -963,6 +971,8 @@ function ModelTestPanel({ provider, onClose }: { provider: ProviderView; onClose
     resetResult();
     setRunning(true);
     const callId = crypto.randomUUID();
+    setCallId(callId);
+    setObservation({ traceId: null, sampled: null });
     const body = { call_id: callId, input };
     try {
       if (input.kind === "generate" && input.stream) {
@@ -989,6 +999,7 @@ function ModelTestPanel({ provider, onClose }: { provider: ProviderView; onClose
               setNotice("已启用 Thinking；仅展示公开的执行信息。");
             if (event.type === "final") applyFinal(event);
           },
+          (info) => setObservation({ traceId: info.traceId, sampled: info.sampled }),
         );
         stopRef.current = handle;
         await handle.done;
@@ -999,6 +1010,7 @@ function ModelTestPanel({ provider, onClose }: { provider: ProviderView; onClose
           "POST",
           body,
           190_000,
+          (info) => setObservation({ traceId: info.traceId, sampled: info.sampled }),
         );
         setText(response.text);
         setToolDrafts(
@@ -1255,6 +1267,40 @@ function ModelTestPanel({ provider, onClose }: { provider: ProviderView; onClose
             {responseModel && <span className="muted mono">{responseModel}</span>}
             {duration !== null && <span className="muted">{duration} ms</span>}
           </header>
+          {callId && (
+            <dl className="chat-routing">
+              <div>
+                <dt>调用编号</dt>
+                <dd>
+                  <span className="mono selection-value">{callId}</span>{" "}
+                  <CopyValue value={callId} name="复制调用编号" />
+                </dd>
+              </div>
+              <div>
+                <dt>观测编号</dt>
+                <dd>
+                  {observation.traceId ? (
+                    <>
+                      <span className="mono selection-value">{observation.traceId}</span>{" "}
+                      <CopyValue value={observation.traceId} name="复制观测编号" />
+                    </>
+                  ) : (
+                    "未启用"
+                  )}
+                </dd>
+              </div>
+              <div>
+                <dt>观测状态</dt>
+                <dd>
+                  {!observation.traceId
+                    ? "调用观测未启用。"
+                    : observation.sampled === false
+                      ? "本轮未采样，可使用调用编号联系管理员排查。"
+                      : "本轮已采样；观测数据可能稍后可见。"}
+                </dd>
+              </div>
+            </dl>
+          )}
           {usage && (
             <p className="muted">
               用量：输入 {usage.input_tokens ?? "未知"} · 输出 {usage.output_tokens ?? "未知"} ·

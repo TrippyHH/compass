@@ -28,7 +28,7 @@ pnpm dev -F web
 
 ## 模型路由与 Chat
 
-模型接入只有“管理与治理 → Agent 与能力 → 模型路由”一个页面入口：平台管理员在该页添加、编辑和测试模型；其他获权成员只读查看当前开放的生成模型摘要。BFF 通过 `/api/web/v1/platform/models/*`、`/models/available` 与 `/models/calls` 调用 Agent，浏览器不接触端点与凭据。
+模型接入只有“管理与治理 → Agent 与能力 → 模型路由”一个页面入口：平台管理员在该页添加、编辑和测试模型；其他获权成员只读查看当前开放的生成模型摘要。BFF 通过 `/api/web/v1/platform/models/*`、`/models/available` 与 `/models/calls` 调用 Agent，浏览器不接触端点与凭据。该页的“调用观测”小节经 `/platform/models/observability` 读取本实例状态，并经 `/platform/models/observability/summary` 读取固定双模型对比；两路由都先执行平台管理员鉴权，Langfuse 公开入口来自服务端 `COMPASS_LANGFUSE_PROJECT_URL`，浏览器不能提供跳转地址。Chat 与 Provider 测试的 `X-Compass-Trace-Id` / `X-Compass-Trace-Sampled` 只在正则校验后透传，浏览器提供的 trace 上下文不会被转发。
 
 分析 Chat 保留“指定模型 / 系统优化”；两者都只向 `/models/calls` 发送一次请求。服务端先做 JEV → Flash 兜底的两级分类，再由字典生成特征并选择本次主模型。BFF 接受旧顶层 `provider_id` 或新 `main_model` 并归一化为 `fixed`/`auto`，然后转发统一的 `intent/features/routing/result/metrics` 响应。
 

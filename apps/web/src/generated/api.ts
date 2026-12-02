@@ -123,6 +123,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/models/observability": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Observability Status
+         * @description Per-instance export status; platform administrators only.
+         */
+        get: operations["observability_status_v1_models_observability_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/models/observability/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Observability Summary
+         * @description Fixed two-model comparison over 1h/24h/7d in the local environment.
+         */
+        get: operations["observability_summary_v1_models_observability_summary_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/models/operations/{operation_id}": {
         parameters: {
             query?: never;
@@ -835,6 +875,82 @@ export interface components {
              */
             provider_id: string;
         };
+        /**
+         * ModelComparison
+         * @description Fixed read-only comparison; no arbitrary query shape crosses the boundary.
+         */
+        ModelComparison: {
+            /**
+             * Data State
+             * @enum {string}
+             */
+            data_state: "complete" | "partial" | "unavailable";
+            /**
+             * Environment
+             * @constant
+             */
+            environment: "local";
+            /**
+             * From Timestamp
+             * Format: date-time
+             */
+            from_timestamp: string;
+            /** Rows */
+            rows: components["schemas"]["ModelComparisonRow"][];
+            /** Sample Ratio */
+            sample_ratio: number;
+            /**
+             * To Timestamp
+             * Format: date-time
+             */
+            to_timestamp: string;
+            /**
+             * Window
+             * @enum {string}
+             */
+            window: "1h" | "24h" | "7d";
+        };
+        /** ModelComparisonRow */
+        ModelComparisonRow: {
+            /** Attempt Count */
+            attempt_count?: number | null;
+            /** Canceled */
+            canceled?: number | null;
+            /** Completed */
+            completed?: number | null;
+            /**
+             * Data State
+             * @enum {string}
+             */
+            data_state: "complete" | "partial" | "unavailable";
+            /** Failed */
+            failed?: number | null;
+            /** Incomplete */
+            incomplete?: number | null;
+            /** Known Estimated Usd */
+            known_estimated_usd?: number | null;
+            /** Known Input Tokens */
+            known_input_tokens?: number | null;
+            /** Known Output Tokens */
+            known_output_tokens?: number | null;
+            /** Logical Count */
+            logical_count?: number | null;
+            /** Mean Duration Ms */
+            mean_duration_ms?: number | null;
+            /** Model */
+            model: string;
+            /**
+             * Provider Id
+             * Format: uuid
+             */
+            provider_id: string;
+            /** Success Rate */
+            success_rate?: number | null;
+            /** Unknown Cost Attempts */
+            unknown_cost_attempts?: number | null;
+            /** Unknown Usage Attempts */
+            unknown_usage_attempts?: number | null;
+        };
         /** ModelRoute */
         ModelRoute: {
             /** Dictionary Version */
@@ -864,6 +980,47 @@ export interface components {
             output_tokens?: number | null;
             /** Reasoning Tokens */
             reasoning_tokens?: number | null;
+        };
+        /**
+         * ObservabilityStatus
+         * @description Per-process self-diagnostic; counts reset when the process restarts.
+         */
+        ObservabilityStatus: {
+            /** Configured */
+            configured: boolean;
+            /** Dropped Spans */
+            dropped_spans: number;
+            /** Enabled */
+            enabled: boolean;
+            /**
+             * Environment
+             * @enum {string}
+             */
+            environment: "local" | "test" | "staging" | "production" | "showcase";
+            /** Export Errors */
+            export_errors: number;
+            /** Instance Id */
+            instance_id: string;
+            /**
+             * Last Export
+             * @enum {string}
+             */
+            last_export: "never" | "success" | "failure";
+            /**
+             * Mode
+             * @enum {string}
+             */
+            mode: "disabled" | "unconfigured" | "metadata" | "content";
+            /** Queue Capacity */
+            queue_capacity: number;
+            /** Queue Depth */
+            queue_depth: number;
+            /** Sample Ratio */
+            sample_ratio: number;
+            /** Service Name */
+            service_name: string;
+            /** Service Version */
+            service_version: string;
         };
         /** OutputValidation */
         OutputValidation: {
@@ -1385,6 +1542,58 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CatalogPage"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    observability_status_v1_models_observability_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ObservabilityStatus"];
+                };
+            };
+        };
+    };
+    observability_summary_v1_models_observability_summary_get: {
+        parameters: {
+            query?: {
+                provider_ids?: string[] | null;
+                window?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelComparison"];
                 };
             };
             /** @description Validation Error */

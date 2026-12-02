@@ -1,5 +1,17 @@
 # 脚手架验证记录
 
+## 2026-12-02 · 模型调用可观测与运营治理
+
+[Feature 990 实施记录](../mai-specs/990-lesson-14-model-governance/IMPLEMENTATION.md)为本次证据真源。Agent 增加显式 OTel 句柄、安全字段白名单、受限正文采集、W3C 传播、有界导出与固定 Langfuse Metrics 对比；Web 增加响应头关联、调用信息复制、平台“调用观测”小节与固定对比表；部署侧增加独立 6 服务 Langfuse Compose 与运维脚本。
+
+- Agent：Ruff 与格式检查通过，Pyright 0 error；默认 pytest 180 passed / 1 skipped（PostgreSQL 集成未设置专用连接）。新增 30 项观测测试覆盖 trace/span 父子、重试 1 Logical/2 Attempt、取消保留编号、record_write_failed 提升根失败、首片段与非流式差异、未知用量/费用不写 0、正文哨兵与截断、GuardedExporter 丢弃未登记字段/事件/tracestate、导出失败计数、ParentBased 采样继承、固定 14 查询与 partial/unavailable。
+- Web：ESLint 0 warning、TypeScript 与生产构建通过；Vitest 14 个文件 62 项通过，新增观测 DTO、响应头过滤、固定对比查询与 Langfuse 入口校验 6 项；`contracts:check` 无漂移。
+- 部署实测：经 `127.0.0.1:7897` 代理拉取 6 个固定 tag@digest 镜像；观测栈六服务启动（Web 与四类存储 healthy，Worker running），Langfuse 4.75.0 健康、管理员登录、项目与 Key 初始化通过；`down` 保留 5 个卷，再次 `up` 后 59 条 observation 保留；恢复 Docker 原代理设置并重启后，使用缓存镜像离线启动成功。
+- 真实观测链路：一轮 Chat 产生 request/route/2 logical/wait/attempt/finalize 共 10 个 Span；429 恢复为 1 Logical/2 Attempt（首次 failed，第二次 completed）；401 单 Attempt 不重试；流式 Attempt 写 TTFT/completion_start，非流式不写；未知价格模型 cost_state=unknown 且 summary 的 `known_estimated_usd=null`；可信 traceparent 采样继承、非法头新建根、两个 Agent 实例 instance_id 独立；导出栈停止时 Chat 仍 completed 且状态 `export_errors=1/last_export=failure`，恢复后 success；正文关闭时哨兵在 observation 与 Agent 日志均 0 命中。
+- Web BFF 与固定对比：BFF 单元测试与 Agent 直连 14 查询实测通过；Langfuse v4 Metrics v2 使用单 `query` JSON、`aggregation_measure` 键与毫秒 latency。
+- 未验证：浏览器视觉与交互、Web BFF 管理入口端到端、512 队列/33 秒关闭压测、真实供应商价格与缓存细类、SystemOne 真实服务、v4 events_only 下 `/api/public/traces`（404，使用 v2 Observations 核对）、客户端断流时记录写被取消的边界。
+- 本次不改业务库结构，不新增迁移或 SQL。
+
 ## 2026-11-29 · 可靠模型执行与可靠性模拟
 
 [Feature 991 实施记录](../mai-specs/991-lesson-13-reliable-model-execution/IMPLEMENTATION.md)为本次证据真源。Agent 增加主生成两次同快照尝试、进程共享 K/N Gate、清理隔离、执行摘要与管理员可靠性模拟；Web 增加 BFF 中继、可靠性面板与 Chat 两阶段提交。

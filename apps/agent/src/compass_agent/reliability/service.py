@@ -136,6 +136,7 @@ class _ActiveRun:
     deadline: float
     stopping: bool = False
     children: set[asyncio.Task[Any]] = field(default_factory=set)
+    observation: Any = None
 
 
 class ReliabilityService:
@@ -210,7 +211,9 @@ class ReliabilityService:
         self,
         active: _ActiveRun,
         emit: Callable[[ReliabilityProgressEvent], Awaitable[None]],
+        observation: Any = None,
     ) -> ShowcaseReport:
+        active.observation = observation
         try:
             return await self._execute(active, emit)
         finally:
@@ -464,6 +467,23 @@ class ReliabilityService:
         runtime = Runtime({"litellm_chat": adapter, "systemone_decision": adapter})  # type: ignore[arg-type]
         executor = ReliableExecutor(runtime, gate)
         request, logical_policy = self._request(active, index, scenario)
+        logical = (
+            active.observation.logical(
+                stage="showcase",
+                call_id=str(request.context.call_id),
+                provider_id=str(request.access.spec.provider_id),
+                purpose="showcase",
+            )
+            if active.observation is not None
+            else None
+        )
+        if logical is not None:
+            logical.bind_model(
+                model=request.access.spec.api_model,
+                config_version=request.access.spec.config_version,
+                binding_version=request.access.spec.binding_version,
+                streamed=True,
+            )
 
         await progress("call_started", label, index=index)
 
@@ -473,8 +493,24 @@ class ReliabilityService:
             previews[index] = previews.get(index, "") + event.text
             await progress("preview", label, index=index, text=event.text)
 
-        outcome = await executor.execute(request, logical_policy, preview)
+        try:
+            outcome = await executor.execute(request, logical_policy, preview, logical)
+        except asyncio.CancelledError:
+            if logical is not None:
+                logical.finish(status="canceled")
+            raise
+        except Exception:
+            if logical is not None:
+                logical.finish(status="failed", error_code="internal_error")
+            raise
         call = self._finished_call(index, label, outcome, previews)
+        if logical is not None:
+            logical.finish(
+                status=outcome.result.status,
+                error_code=outcome.result.error.code if outcome.result.error else None,
+                summary=outcome.summary,
+                recorded=True,
+            )
         await progress("call_finished", label, index=index, call=call)
         return call
 

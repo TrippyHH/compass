@@ -7,7 +7,7 @@ import time
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
-from typing import Any
+from typing import TYPE_CHECKING, Any
 from uuid import UUID
 
 from pydantic import SecretStr
@@ -69,6 +69,10 @@ from .repository import (
     request_digest,
 )
 
+if TYPE_CHECKING:
+    from compass_agent.observability.handles import LogicalObservation, RequestObservation
+    from compass_agent.observability.runtime import ObservabilityRuntime
+
 TERMINAL_STATUSES = {"completed", "failed", "canceled", "incomplete"}
 
 
@@ -80,10 +84,19 @@ class PreparedExecution:
     purpose: str
     started_monotonic: float
     logical_policy: LogicalPolicy = field(default_factory=LogicalPolicy)
+    logical: LogicalObservation | None = None
 
 
 def _utcnow() -> datetime:
     return datetime.now(UTC)
+
+
+def _stage_name(purpose: str, grant: RoutingGrant | None) -> str:
+    if purpose == "test":
+        return "test"
+    if grant is not None and grant.stage in {"intent_jev", "intent_flash"}:
+        return grant.stage
+    return "inference"
 
 
 def _route(vendor: str, api_model: str) -> str:
@@ -127,8 +140,10 @@ class ModelService:
         repository: ModelRepository | None = None,
         gate: ExecutionGate | None = None,
         executor: ReliableExecutor | None = None,
+        observability: ObservabilityRuntime | None = None,
     ) -> None:
         self._repository = repository or ModelRepository(engine)
+        self._observability = observability
         settings = get_settings()
         self._gate = gate or ExecutionGate(
             capacity=settings.compass_execution_capacity,
@@ -139,6 +154,13 @@ class ModelService:
     @property
     def gate(self) -> ExecutionGate:
         return self._gate
+
+    @property
+    def observability(self) -> ObservabilityRuntime | None:
+        return self._observability
+
+    def attach_observability(self, runtime: ObservabilityRuntime | None) -> None:
+        self._observability = runtime
 
     # -- catalog and configuration ----------------------------------------
 
@@ -369,7 +391,7 @@ class ModelService:
         context: TrustedContext,
         *,
         emit: Callable[[Any], Awaitable[None]] | None = None,
-        disconnect: Callable[[], Awaitable[None]] | None = None,
+        disconnect: Callable[[asyncio.Event], Awaitable[None]] | None = None,
     ) -> CallResponse:
         prepared = await self.prepare_test(provider_id, command.call_id, command.input, context)
         return await self.execute(prepared, emit=emit, disconnect=disconnect)
@@ -380,7 +402,7 @@ class ModelService:
         context: TrustedContext,
         *,
         emit: Callable[[Any], Awaitable[None]] | None = None,
-        disconnect: Callable[[], Awaitable[None]] | None = None,
+        disconnect: Callable[[asyncio.Event], Awaitable[None]] | None = None,
     ) -> CallResponse:
         prepared = await self.prepare_chat(command, context)
         return await self.execute(prepared, emit=emit, disconnect=disconnect)
@@ -399,6 +421,8 @@ class ModelService:
         deadline_at: datetime | None = None,
         grant: RoutingGrant | None = None,
         logical_policy: LogicalPolicy | None = None,
+        observation: RequestObservation | None = None,
+        stage: str | None = None,
     ) -> PreparedExecution:
         """Prepare one leaf call for the routing service.
 
@@ -418,6 +442,8 @@ class ModelService:
             deadline_at=deadline_at,
             grant=grant,
             logical_policy=logical_policy,
+            observation=observation,
+            stage=stage,
         )
 
     async def run(
@@ -426,7 +452,7 @@ class ModelService:
         *,
         logical_policy: LogicalPolicy | None = None,
         emit: Callable[[Any], Awaitable[None]] | None = None,
-        disconnect: Callable[[], Awaitable[None]] | None = None,
+        disconnect: Callable[[asyncio.Event], Awaitable[None]] | None = None,
     ) -> CallResponse:
         return await self.execute(
             prepared,
@@ -441,12 +467,25 @@ class ModelService:
         call_id: UUID,
         value: GenerateInput | DecisionInput,
         context: TrustedContext,
+        *,
+        observation: RequestObservation | None = None,
     ) -> PreparedExecution:
         self._require_platform(context, {"test"})
-        return await self._prepare(provider_id, call_id, value, context, purpose="test")
+        return await self._prepare(
+            provider_id,
+            call_id,
+            value,
+            context,
+            purpose="test",
+            observation=observation,
+        )
 
     async def prepare_chat(
-        self, command: ChatCallInput, context: TrustedContext
+        self,
+        command: ChatCallInput,
+        context: TrustedContext,
+        *,
+        observation: RequestObservation | None = None,
     ) -> PreparedExecution:
         self._require_tenant(context, {"chat"})
         selection = command.selection()
@@ -458,6 +497,7 @@ class ModelService:
             command.input,
             context,
             purpose="chat",
+            observation=observation,
         )
 
     async def _prepare(
@@ -471,6 +511,8 @@ class ModelService:
         deadline_at: datetime | None = None,
         grant: RoutingGrant | None = None,
         logical_policy: LogicalPolicy | None = None,
+        observation: RequestObservation | None = None,
+        stage: str | None = None,
     ) -> PreparedExecution:
         started_at = _utcnow()
         deadline_at = deadline_at or deadline_from(started_at)
@@ -479,6 +521,18 @@ class ModelService:
         started_monotonic = time.monotonic()
         mode = "diagnostic" if purpose == "test" else "verified"
         holder: dict[str, Any] = {}
+        # The logical span starts before prepare: a preparation failure is a real
+        # zero-attempt logical call, not a missing observation.
+        logical = (
+            observation.logical(
+                stage=stage or _stage_name(purpose, grant),
+                call_id=str(call_id),
+                provider_id=str(provider_id),
+                purpose=purpose,
+            )
+            if observation is not None
+            else None
+        )
 
         def validate(state: ProviderState) -> None:
             self._validate_call_state(state, value, context, purpose, mode, call_id, grant)
@@ -505,7 +559,23 @@ class ModelService:
             deadline_at=deadline_at,
             validate=validate,
         )
-        spec, ciphertext, policy = await asyncio.to_thread(self._repository.place_call, command)
+        try:
+            spec, ciphertext, policy = await asyncio.to_thread(self._repository.place_call, command)
+        except ModelError as exc:
+            if logical is not None:
+                logical.finish(status="failed", error_code=exc.code)
+            raise
+        except BaseException:
+            if logical is not None:
+                logical.finish(status="failed", error_code="internal_error")
+            raise
+        if logical is not None:
+            logical.bind_model(
+                model=spec.api_model,
+                config_version=spec.config_version,
+                binding_version=spec.binding_version,
+                streamed=bool(getattr(value, "stream", False)),
+            )
         binding = ContinuationBinding(
             actor=context.actor_user_id,
             scope=context.scope,
@@ -543,6 +613,7 @@ class ModelService:
             purpose="test" if purpose == "test" else "chat",
             started_monotonic=started_monotonic,
             logical_policy=logical_policy or LogicalPolicy(),
+            logical=logical,
         )
 
     async def execute(
@@ -551,21 +622,37 @@ class ModelService:
         *,
         logical_policy: LogicalPolicy | None = None,
         emit: Callable[[Any], Awaitable[None]] | None = None,
-        disconnect: Callable[[], Awaitable[None]] | None = None,
+        disconnect: Callable[[asyncio.Event], Awaitable[None]] | None = None,
     ) -> CallResponse:
         request = prepared.request
         call_id = request.context.call_id
         policy = logical_policy or prepared.logical_policy
+        logical = prepared.logical
         try:
-            outcome, host_canceled = await self._run_logical(request, policy, emit, disconnect)
-        except asyncio.CancelledError:
-            outcome = _canceled_outcome(request, prepared.started_monotonic, policy)
-            host_canceled = True
-        recorded = await self._finish(call_id, outcome)
-        response = self._response(outcome.result, prepared.value, recorded, outcome.summary)
-        if host_canceled:
-            raise asyncio.CancelledError()
-        return response
+            try:
+                outcome, host_canceled = await self._run_logical(
+                    request, policy, emit, disconnect, logical
+                )
+            except asyncio.CancelledError:
+                outcome = _canceled_outcome(request, prepared.started_monotonic, policy)
+                host_canceled = True
+            recorded = await self._finish(call_id, outcome, logical)
+            response = self._response(outcome.result, prepared.value, recorded, outcome.summary)
+            if logical is not None:
+                # record_write_failed is authoritative: the logical span and the root fail
+                # even if the Runtime attempt succeeded.
+                logical.finish(
+                    status=response.status,
+                    error_code=response.error_code,
+                    summary=outcome.summary,
+                    recorded=recorded,
+                )
+            if host_canceled:
+                raise asyncio.CancelledError()
+            return response
+        finally:
+            if logical is not None and logical.active:
+                logical.finish(status="failed", error_code="internal_error")
 
     def _validate_call_state(
         self,
@@ -641,13 +728,17 @@ class ModelService:
         request: ExecutionRequest,
         logical_policy: LogicalPolicy,
         emit: Callable[[Any], Awaitable[None]] | None,
-        disconnect: Callable[[], Awaitable[None]] | None,
+        disconnect: Callable[[asyncio.Event], Awaitable[None]] | None,
+        logical: LogicalObservation | None = None,
     ) -> tuple[ExecutionOutcome, bool]:
-        execution_task = asyncio.create_task(self._executor.execute(request, logical_policy, emit))
+        execution_task = asyncio.create_task(
+            self._executor.execute(request, logical_policy, emit, logical)
+        )
+        stop = asyncio.Event()
 
         async def _disconnect() -> None:
             assert disconnect is not None
-            await disconnect()
+            await disconnect(stop)
 
         disconnect_task = asyncio.create_task(_disconnect()) if disconnect is not None else None
         pending: set[asyncio.Task[Any]] = {execution_task}
@@ -676,11 +767,21 @@ class ModelService:
                 return _outcome_from_cancelled(exc), False
         finally:
             if disconnect_task is not None:
+                # Signal first: the poller may swallow cancellation inside Starlette's
+                # cancelled anyio scope. It observes the event at its next iteration and
+                # exits on its own, so no unbounded await is needed here.
+                stop.set()
                 disconnect_task.cancel()
-                await asyncio.gather(disconnect_task, return_exceptions=True)
 
-    async def _finish(self, call_id: UUID, outcome: ExecutionOutcome) -> bool:
+    async def _finish(
+        self,
+        call_id: UUID,
+        outcome: ExecutionOutcome,
+        logical: LogicalObservation | None = None,
+    ) -> bool:
+        finalize = logical.finalize() if logical is not None else None
         result = outcome.result
+        recorded = False
         task = asyncio.create_task(
             asyncio.to_thread(
                 self._repository.finish_call,
@@ -697,16 +798,28 @@ class ModelService:
         )
         try:
             async with asyncio.timeout(2.0):
-                return await asyncio.shield(task)
+                recorded = await asyncio.shield(task)
         except TimeoutError:
             task.cancel()
-            return False
+            recorded = False
         except asyncio.CancelledError:
             try:
                 async with asyncio.timeout(2.0):
-                    return await asyncio.shield(task)
+                    recorded = await asyncio.shield(task)
+            except asyncio.CancelledError:
+                # The host request was cancelled again while the record write was in
+                # flight. Keep the finalize span bounded and let the caller's cancel
+                # path decide the response; the row may still be written by the task.
+                recorded = False
             except Exception:
-                return False
+                recorded = False
+        if finalize is not None:
+            finalize.finish(
+                status="completed" if recorded else "failed",
+                error_code=None if recorded else "record_write_failed",
+                extra={"recorded": recorded},
+            )
+        return recorded
 
     # -- reads -------------------------------------------------------------
 

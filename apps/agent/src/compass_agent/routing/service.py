@@ -5,7 +5,7 @@ from __future__ import annotations
 import asyncio
 from collections.abc import Awaitable, Callable
 from datetime import UTC, datetime, timedelta
-from typing import Any
+from typing import TYPE_CHECKING, Any
 from uuid import uuid5
 
 from starlette.concurrency import run_in_threadpool
@@ -31,6 +31,9 @@ from compass_agent.schemas import (
     RoutingFeatures,
 )
 from compass_agent.settings import get_settings
+
+if TYPE_CHECKING:
+    from compass_agent.observability.handles import RequestObservation
 
 FALLBACK_CODES = {
     "route_binding_missing",
@@ -65,12 +68,30 @@ class RoutingService:
         command,
         context,
         emit: Callable[[Any], Awaitable[None]] | None = None,
+        observation: RequestObservation | None = None,
     ) -> RoutedCallResponse:
         loop = asyncio.get_running_loop()
         started = loop.time()
         parent_deadline_at = datetime.now(UTC) + timedelta(seconds=POLICY.parent_seconds)
         response = RoutedCallResponse(call_id=command.call_id, status="failed")
         metrics = response.metrics
+        route = observation.route() if observation is not None else None
+        route_finished = False
+
+        def finish_route(*, status: str, error_code: str | None = None) -> None:
+            nonlocal route_finished
+            if route is None or route_finished:
+                return
+            route_finished = True
+            route.finish(status=status, error_code=error_code)
+
+        async def main_emit(event: Any) -> None:
+            # Root first-visible is captured before the public sink, so browser
+            # delivery time is not part of the metric.
+            if observation is not None and event.type in {"text_delta", "tool_delta"}:
+                observation.mark_first_visible()
+            if emit is not None:
+                await emit(event)
 
         async def stage(
             role: str,
@@ -105,11 +126,13 @@ class RoutingService:
                 deadline_at=min(parent_deadline_at, stage_deadline_at),
                 grant=grant,
                 logical_policy=logical_policy,
+                observation=observation,
+                stage=role,
             )
             result = await self.models.run(
                 prepared,
                 logical_policy=logical_policy,
-                emit=emit if role == "inference" else None,
+                emit=main_emit if role == "inference" else None,
             )
             if kind == "classifier":
                 metrics.classification_calls.append(
@@ -237,6 +260,32 @@ class RoutingService:
                     dictionary_version=catalog()[0],
                     routing_version=POLICY.version,
                 )
+                route_values = {
+                    "category_id": intent.category_id,
+                    "scene_id": intent.scene_id,
+                    "difficulty": features.difficulty,
+                    "mode": selection.mode,
+                    "provider_id": str(state.id),
+                    "model": state.api_model,
+                    "reason": reason,
+                    "dictionary_version": catalog()[0],
+                    "routing_version": POLICY.version,
+                }
+                if route is not None:
+                    route.set(**route_values)
+                if observation is not None:
+                    observation.set(
+                        route_mode=selection.mode,
+                        category_id=intent.category_id,
+                        scene_id=intent.scene_id,
+                        difficulty=features.difficulty,
+                        provider_id=str(state.id),
+                        model=state.api_model,
+                        route_reason=reason,
+                        dictionary_version=catalog()[0],
+                        routing_version=POLICY.version,
+                    )
+                finish_route(status="completed")
                 if emit:
                     await emit(
                         RouteSelectedEvent(
@@ -257,6 +306,7 @@ class RoutingService:
         except TimeoutError:
             response.error_code = "model_timeout"
         finally:
+            finish_route(status="failed", error_code=response.error_code or "route_unavailable")
             metrics.duration_ms = max(0, int((loop.time() - started) * 1000))
             usages = [item.usage for item in metrics.classification_calls]
             if response.result is not None:

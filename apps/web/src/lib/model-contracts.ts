@@ -5,6 +5,8 @@ import callRecordSchema from "../generated/model-call-record.schema.json";
 import callResponseSchema from "../generated/model-call-response.schema.json";
 import catalogPageSchema from "../generated/model-catalog-page.schema.json";
 import changePageSchema from "../generated/model-change-page.schema.json";
+import comparisonSchema from "../generated/model-comparison.schema.json";
+import observabilityStatusSchema from "../generated/model-observability-status.schema.json";
 import eventSchema from "../generated/model-event.schema.json";
 import providerPageSchema from "../generated/model-provider-page.schema.json";
 import providerViewSchema from "../generated/model-provider-view.schema.json";
@@ -19,7 +21,9 @@ import type {
   CallResponse,
   CatalogPage,
   ModelChangePage,
+  ModelComparison,
   ModelEvent,
+  ObservabilityStatus,
   ProviderPage,
   ProviderView,
   ReliabilityCatalog,
@@ -53,6 +57,8 @@ export const parseModelEvent = validator<ModelEvent>(eventSchema);
 export const parseRoutedModelEvent = validator<RoutedModelEvent>(routedEventSchema);
 export const parseReliabilityCatalog = validator<ReliabilityCatalog>(reliabilityCatalogSchema);
 export const parseReliabilityEvent = validator<ReliabilityEvent>(reliabilityEventSchema);
+export const parseObservabilityStatus = validator<ObservabilityStatus>(observabilityStatusSchema);
+export const parseModelComparison = validator<ModelComparison>(comparisonSchema);
 
 export type FixedSelection = { mode: "fixed" | "auto"; provider_id?: string | null };
 

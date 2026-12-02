@@ -13,13 +13,18 @@ export function jsonResponse<T>(
   revision?: string,
   status = 200,
   schema?: ZodType,
+  extraHeaders: Record<string, string> = {},
 ): Response {
   const parsed = schema?.safeParse(value);
   if (parsed && !parsed.success) throw new ApplicationError("unavailable", "响应校验失败。");
   const safe = parsed ? parsed.data : value;
   return Response.json(safe, {
     status,
-    headers: { ...privateHeaders, ...(revision ? { "X-Compass-View-Revision": revision } : {}) },
+    headers: {
+      ...privateHeaders,
+      ...(revision ? { "X-Compass-View-Revision": revision } : {}),
+      ...extraHeaders,
+    },
   });
 }
 export function errorResponse(error: unknown): Response {

@@ -1,0 +1,268 @@
+{
+  "$defs": {
+    "ModelComparisonRow": {
+      "additionalProperties": false,
+      "properties": {
+        "attempt_count": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Attempt Count"
+        },
+        "canceled": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Canceled"
+        },
+        "completed": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Completed"
+        },
+        "data_state": {
+          "enum": [
+            "complete",
+            "partial",
+            "unavailable"
+          ],
+          "title": "Data State",
+          "type": "string"
+        },
+        "failed": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Failed"
+        },
+        "incomplete": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Incomplete"
+        },
+        "known_estimated_usd": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Known Estimated Usd"
+        },
+        "known_input_tokens": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Known Input Tokens"
+        },
+        "known_output_tokens": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Known Output Tokens"
+        },
+        "logical_count": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Logical Count"
+        },
+        "mean_duration_ms": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Mean Duration Ms"
+        },
+        "model": {
+          "maxLength": 200,
+          "minLength": 1,
+          "title": "Model",
+          "type": "string"
+        },
+        "provider_id": {
+          "format": "uuid",
+          "title": "Provider Id",
+          "type": "string"
+        },
+        "success_rate": {
+          "anyOf": [
+            {
+              "maximum": 1,
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Success Rate"
+        },
+        "unknown_cost_attempts": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Unknown Cost Attempts"
+        },
+        "unknown_usage_attempts": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Unknown Usage Attempts"
+        }
+      },
+      "required": [
+        "provider_id",
+        "model",
+        "data_state"
+      ],
+      "title": "ModelComparisonRow",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "description": "Fixed read-only comparison; no arbitrary query shape crosses the boundary.",
+  "properties": {
+    "data_state": {
+      "enum": [
+        "complete",
+        "partial",
+        "unavailable"
+      ],
+      "title": "Data State",
+      "type": "string"
+    },
+    "environment": {
+      "const": "local",
+      "title": "Environment",
+      "type": "string"
+    },
+    "from_timestamp": {
+      "format": "date-time",
+      "title": "From Timestamp",
+      "type": "string"
+    },
+    "rows": {
+      "items": {
+        "$ref": "#/$defs/ModelComparisonRow"
+      },
+      "maxItems": 2,
+      "title": "Rows",
+      "type": "array"
+    },
+    "sample_ratio": {
+      "maximum": 1,
+      "minimum": 0,
+      "title": "Sample Ratio",
+      "type": "number"
+    },
+    "to_timestamp": {
+      "format": "date-time",
+      "title": "To Timestamp",
+      "type": "string"
+    },
+    "window": {
+      "enum": [
+        "1h",
+        "24h",
+        "7d"
+      ],
+      "title": "Window",
+      "type": "string"
+    }
+  },
+  "required": [
+    "window",
+    "environment",
+    "from_timestamp",
+    "to_timestamp",
+    "sample_ratio",
+    "data_state",
+    "rows"
+  ],
+  "title": "ModelComparison",
+  "type": "object"
+}

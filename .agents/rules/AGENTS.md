@@ -25,7 +25,7 @@
 | `apps/worker/`        | `src/compass_worker/` 后台进程脚手架，目前提供 asyncio 生命周期和信号退出。                                            |
 | `packages/`           | 共享包准入说明；达到复用条件后再提取代码。                                                                             |
 | `contracts/`          | 从 Agent DTO 和路由生成的 OpenAPI / JSON Schema。                                                                      |
-| `deploy/`             | `compose/` 本地服务编排、`containers/` 应用镜像、零售部署配置模板。                                                    |
+| `deploy/`             | `compose/` 本地服务编排（含独立观测栈）、`containers/` 应用镜像、零售部署配置模板；观测运维说明在 `observability/`。   |
 | `tools/data-seed/`    | 独立离线业务数据准备工具；生成、校验、导出、候选发布与零售迁移，纳入 workspace 检查。                                  |
 | `scripts/`            | 根任务编排、契约生成、workspace 边界检查、环境诊断、smoke 与数据工具入口。                                             |
 | `docs/`               | `adr/` 工程决策，以及编码规范、验证记录、业务数据操作说明。                                                            |
@@ -54,6 +54,7 @@
 | 契约生成与检查 | `pnpm contracts`；`pnpm contracts:check`                                                    | 前者更新生成文件，后者在临时目录重新生成并比对，无需数据库或运行中的 API。                                             |
 | 构建           | `pnpm build`；`pnpm build -F <短名>`                                                        | 构建 Next.js 与 Python 分发包；Web build / typecheck 自动先生成契约。                                                  |
 | 本机部署       | `pnpm run deploy [app]`；`pnpm deploy:status`；`pnpm deploy:logs [app]`；`pnpm deploy:down` | 省略 app 部署全部五个应用；仅本机 Docker，按序构建、迁移和验收，停止保留数据卷。                                       |
+| 观测栈         | `pnpm observability <init\|up\|status\|logs\|down>`                                         | 独立 Langfuse 6 服务栈；init 生成私有 `work/observability/*.env`，down 保留全部卷。                                    |
 | 链路检查       | `pnpm smoke`；`pnpm smoke --memory`                                                         | 需要已启动的 Web、Agent 与已迁移且已 seed 的数据库；后者另验证 Memory 健康检查。                                       |
 | 业务数据工具   | `pnpm data:seed <子命令>`                                                                   | 生成、校验、发布、回切和 SQL 导出参数见 [数据操作说明](../../docs/data-seeding.md)；发布会创建数据库 / schema 和账号。 |
 | 停止数据库     | `pnpm db:down`                                                                              | 保留数据卷；完整 app profile 的启停见 [部署说明](../../deploy/README.md)。                                             |
@@ -70,7 +71,7 @@
 - 演示接口只返回固定合成数据，需显式设置 `COMPASS_DEMO_ENABLED=true`；关闭时返回 404，不接收租户、SQL 或自由代码输入。
 - `db:seed` 必须保持幂等；空数据、数据库不可用或缺少迁移时不得报告查询成功。`/healthz` 只检查进程，Agent `/readyz` 检查数据库与初始表。
 - BFF 对上游数据做 JSON Schema 运行时校验；成功和失败响应均 `no-store`，上游失败或契约不兼容统一返回 503，隐藏内部错误详情。
-- 本地登录、数据库会话、租户与个人权限、设置和 Web 通知/审计已接入；LLM Runtime、平台模型路由、能力测试与分析 Chat 选模调用已接入（依赖服务凭据与模型加密密钥），第 13 课主生成有界重试、进程共享 K/N 容量、执行摘要与管理员可靠性模拟同属交付。OIDC、Run / SSE、业务工具执行、Sandbox 与 EvalOps 尚未交付；Memory 健康检查和 Worker 存活只代表脚手架入口可用，不能表述为记忆业务或任务消费已就绪。
+- 本地登录、数据库会话、租户与个人权限、设置和 Web 通知/审计已接入；LLM Runtime、平台模型路由、能力测试与分析 Chat 选模调用已接入（依赖服务凭据与模型加密密钥），第 13 课主生成有界重试、进程共享 K/N 容量、执行摘要与管理员可靠性模拟同属交付。第 14 课观测已交付：OTel 句柄与有界导出、响应头关联、平台自诊断、固定只读模型对比、Web 调用信息与观测小节、独立 Langfuse Compose 与运维脚本；本地 Langfuse 栈、真实 Trace/导出降级/双实例传播与固定对比已完成实测，浏览器视觉、BFF 管理入口与队列/关闭压测尚未执行。OIDC、Run / SSE、业务工具执行、Sandbox 与 EvalOps 尚未交付；Memory 健康检查和 Worker 存活只代表脚手架入口可用，不能表述为记忆业务或任务消费已就绪。
 - 涉及零售数据时遵守 [数据操作说明](../../docs/data-seeding.md)：保持可复现摘要与私有运行记录分离，保留旧库和旧活动清单；合成结果不用于宣称真实市场因果关系。
 
 ### 架构边界
@@ -111,22 +112,22 @@
 | DTO、路由或网络契约                       | `pnpm contracts` 后执行 `pnpm contracts:check`，运行 Agent 与 Web 的检查 / 测试，验证生成类型与运行时响应校验。                                                                                                                                                                           |
 | 应用数据库、迁移或 seed                   | 按 [数据库规范](../../docs/database-migrations.md)验证受影响 app 的空库安装、旧库升级、SQL 一致性、权限及恢复。现有 Agent 另执行 `pnpm db:migrate -F agent`、重复 `pnpm db:seed -F agent` 与 `pnpm smoke`；Web 执行已登记的专用 PostgreSQL 集成与浏览器入口，SQLite 不能替代 PostgreSQL。 |
 | 零售数据生成、发布或权限                  | `pnpm test -F data-seed` 与 `pnpm check`；发布 / 权限变更另设置专用 `COMPASS_RETAIL_TEST_ADMIN_URL` 后执行 `pnpm test:integration -F data-seed`，该测试会创建候选库与账号。                                                                                                               |
-| 容器与部署                                | 按部署说明构建并启动对应 profiles，运行 `pnpm smoke`；涉及 Memory 时使用 `pnpm smoke --memory`，Worker 另验证日志与正常信号退出。                                                                                                                                                         |
+| 容器与部署                                | 按部署说明构建并启动对应 profiles，运行 `pnpm smoke`；涉及 Memory 时使用 `pnpm smoke --memory`，Worker 另验证日志与正常信号退出。涉及观测栈时另用 `docker compose ... config` 校验 Compose，并执行 `pnpm observability init/up/status/down` 与 Langfuse 登录、Trace 检索、卷保留验收。    |
 
 CI 依次执行冻结安装、`pnpm check`、`pnpm build`、`pnpm run deploy` 五应用容器部署及内置 smoke。零售 PostgreSQL 集成测试在缺少专用凭据时跳过，跳过不能计作通过；报告实际执行结果与未验证项，不用历史验证记录代替本次证据。
 
 ## 6. 知识与参考
 
-| 内容                  | 查阅入口                                                                   |
-| --------------------- | -------------------------------------------------------------------------- |
-| 启动流程与项目边界    | [根 README](../../README.md)                                               |
-| 工程决策与历史背景    | [workspace ADR](../../docs/adr/0001-workspace.md)                          |
-| 编码规则与格式排除    | [编码规范](../../docs/coding-style.md)                                     |
-| 应用与共享包准入      | [应用说明](../../apps/README.md)、[共享包说明](../../packages/README.md)   |
-| HTTP 契约与任务编排   | [契约说明](../../contracts/README.md)、[工程脚本](../../scripts/README.md) |
-| 数据所有权与 SQL 迁移 | [全项目数据库规范](../../docs/database-migrations.md)                      |
-| 数据发布、权限与回切  | [业务数据操作说明](../../docs/data-seeding.md)                             |
-| 容器与验证证据        | [部署说明](../../deploy/README.md)、[验证记录](../../docs/verification.md) |
+| 内容                  | 查阅入口                                                                                                                       |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| 启动流程与项目边界    | [根 README](../../README.md)                                                                                                   |
+| 工程决策与历史背景    | [workspace ADR](../../docs/adr/0001-workspace.md)                                                                              |
+| 编码规则与格式排除    | [编码规范](../../docs/coding-style.md)                                                                                         |
+| 应用与共享包准入      | [应用说明](../../apps/README.md)、[共享包说明](../../packages/README.md)                                                       |
+| HTTP 契约与任务编排   | [契约说明](../../contracts/README.md)、[工程脚本](../../scripts/README.md)                                                     |
+| 数据所有权与 SQL 迁移 | [全项目数据库规范](../../docs/database-migrations.md)                                                                          |
+| 数据发布、权限与回切  | [业务数据操作说明](../../docs/data-seeding.md)                                                                                 |
+| 容器与验证证据        | [部署说明](../../deploy/README.md)、[观测栈说明](../../deploy/observability/README.md)、[验证记录](../../docs/verification.md) |
 
 ADR 的日期条目保留当时的实施背景；当前五应用结构见应用 README 与 `manifest.yml`。目标设计、历史验收与当前实现分别核对，发现契约冲突时记录差异。
 

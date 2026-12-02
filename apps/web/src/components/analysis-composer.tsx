@@ -21,6 +21,8 @@ import type {
   RoutingFeatures,
   RoutingMetrics,
 } from "@/contracts/models";
+import type { StreamObservation } from "@/client/request-scope";
+import { CopyValue } from "./ui/copy-value";
 import { categoryLabel, sceneLabel } from "@/lib/routing-labels";
 
 const AUTO_MODEL = "auto";
@@ -55,6 +57,9 @@ type Turn = {
   id: string;
   role: "user" | "assistant";
   text: string;
+  callId: string;
+  traceId?: string | null;
+  sampled?: boolean | null;
   alias?: string;
   status?: "running" | "completed" | "failed" | "canceled" | "incomplete";
   error?: string;
@@ -223,8 +228,15 @@ export function AnalysisComposer({ payload }: { payload: PagePayload }) {
     const alias = auto ? "系统优化" : (selected?.alias ?? "模型");
     setTurns((current) => [
       ...current,
-      { id: crypto.randomUUID(), role: "user", text: content },
-      { id: assistantId, role: "assistant", text: "", alias, status: "running" },
+      { id: crypto.randomUUID(), role: "user", text: content, callId: "" },
+      {
+        id: assistantId,
+        role: "assistant",
+        text: "",
+        alias,
+        callId,
+        status: "running",
+      },
     ]);
     setQuestion("");
     setSending(true);
@@ -292,6 +304,8 @@ export function AnalysisComposer({ payload }: { payload: PagePayload }) {
             setAnnouncement("模型已启用 Thinking，仅展示公开执行信息。");
           if (event.type === "final") pendingFinal = event;
         },
+        (observation: StreamObservation) =>
+          update({ traceId: observation.traceId, sampled: observation.sampled }),
       );
       streamHandle.current = handle;
       await handle.done;
@@ -537,6 +551,40 @@ export function AnalysisComposer({ payload }: { payload: PagePayload }) {
                       : ""}
                   </p>
                 )}
+                <details className="chat-details" open={turn.status === "running"}>
+                  <summary>调用信息</summary>
+                  <dl className="chat-routing">
+                    <div>
+                      <dt>调用编号</dt>
+                      <dd>
+                        <span className="mono selection-value">{turn.callId}</span>{" "}
+                        <CopyValue
+                          value={turn.callId}
+                          name="复制调用编号"
+                          label="复制"
+                          disabled={!turn.callId}
+                        />
+                      </dd>
+                    </div>
+                    <div>
+                      <dt>观测编号</dt>
+                      <dd>
+                        {turn.traceId ? (
+                          <>
+                            <span className="mono selection-value">{turn.traceId}</span>{" "}
+                            <CopyValue value={turn.traceId} name="复制观测编号" label="复制" />
+                          </>
+                        ) : (
+                          "未启用"
+                        )}
+                      </dd>
+                    </div>
+                    <div>
+                      <dt>观测状态</dt>
+                      <dd>{samplingNotice(turn)}</dd>
+                    </div>
+                  </dl>
+                </details>
                 {turn.execution && (
                   <details className="chat-details">
                     <summary>执行摘要</summary>
@@ -690,6 +738,12 @@ export function AnalysisComposer({ payload }: { payload: PagePayload }) {
       </p>
     </section>
   );
+}
+
+function samplingNotice(turn: Pick<Turn, "traceId" | "sampled">): string {
+  if (!turn.traceId) return "调用观测未启用。";
+  if (turn.sampled === false) return "本轮未采样，可使用调用编号联系管理员排查。";
+  return "本轮已采样；观测数据可能稍后可见。";
 }
 
 function KIND_LABEL(kind: string): string {

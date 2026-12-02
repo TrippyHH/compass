@@ -10,6 +10,18 @@ export class ApiError extends Error {
   }
 }
 export type DocumentPhase = "boot" | "active" | "retired";
+export type StreamObservation = { traceId: string | null; sampled: boolean | null };
+
+const TRACE_ID_PATTERN = /^[0-9a-f]{32}$/;
+
+function readObservation(response: Response): StreamObservation {
+  const traceId = response.headers.get("X-Compass-Trace-Id");
+  const sampled = response.headers.get("X-Compass-Trace-Sampled");
+  return {
+    traceId: traceId && TRACE_ID_PATTERN.test(traceId) ? traceId : null,
+    sampled: sampled === "0" ? false : sampled === "1" ? true : null,
+  };
+}
 const locationKey = () =>
   location.pathname + (location.search ? `?${new URLSearchParams(location.search)}` : "");
 export class DocumentSession {
@@ -318,7 +330,13 @@ export class DocumentSession {
     for (const url of this.urls) URL.revokeObjectURL(url);
     this.urls.clear();
   }
-  async request<T>(path: string, method = "GET", body?: unknown, timeoutMs = 15000): Promise<T> {
+  async request<T>(
+    path: string,
+    method = "GET",
+    body?: unknown,
+    timeoutMs = 15000,
+    onObservation?: (observation: StreamObservation) => void,
+  ): Promise<T> {
     const generation = this.generation;
     this.assertCurrent(generation);
     const controller = new AbortController();
@@ -347,6 +365,7 @@ export class DocumentSession {
         this.retire("权限配置已更新，正在重新加载。", locationKey());
         throw new ApiError(409, "页面正在重新加载。");
       }
+      onObservation?.(readObservation(response));
       const value =
         response.status === 204
           ? undefined
@@ -366,6 +385,7 @@ export class DocumentSession {
     body: unknown,
     callId: string,
     onEvent: (event: E) => void,
+    onObservation?: (observation: StreamObservation) => void,
   ): { done: Promise<void>; abort(): void } {
     const generation = this.generation;
     const controller = new AbortController();
@@ -398,6 +418,8 @@ export class DocumentSession {
           this.retire("权限配置已更新，正在重新加载。", locationKey());
           throw new ApiError(409, "页面正在重新加载。");
         }
+        // The ids arrive with the response headers, before the first stream frame.
+        onObservation?.(readObservation(response));
         if (!response.body) throw new ApiError(503, "模型服务未返回结果。");
         const reader = response.body.getReader();
         const decoder = new TextDecoder();

@@ -35,6 +35,7 @@
     "db:migrate": "node scripts/tasks.mjs db:migrate",
     "db:seed": "node scripts/tasks.mjs seed",
     "smoke": "node scripts/smoke.mjs",
+    "observability": "node scripts/observability.mjs",
     "dev:home": "pnpm dev --filter=home",
     "build:home": "pnpm build --filter=home",
     "data:seed": "node scripts/data-seed.mjs",

@@ -23,6 +23,19 @@ class Settings(BaseSettings):
     # Lesson 13 process-shared execution capacity: K provider slots, N logical calls.
     compass_execution_capacity: int = 8
     compass_execution_inflight: int = 32
+    # Lesson 14 observation: disabled by default; enabled without a backend degrades to
+    # an unconfigured NoOp instead of blocking startup. Invalid values fail startup only
+    # when observation is explicitly enabled.
+    compass_observability_enabled: bool = False
+    compass_observability_sample_ratio: float = 1.0
+    compass_langfuse_base_url: str = ""
+    compass_langfuse_public_key: str = ""
+    compass_langfuse_secret_key: str = ""
+    compass_observability_environment: str = "local"
+    # Unset keeps the environment default: content capture on for local, off elsewhere.
+    compass_observability_capture_content: bool | None = None
+    # Empty generates a random instance id once per process start.
+    compass_observability_instance_id: str = ""
 
 
 @lru_cache

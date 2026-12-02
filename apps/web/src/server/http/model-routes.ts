@@ -1,7 +1,14 @@
 import type { TransactionMode } from "../platform/db";
 import type { WebUseCases } from "../composition";
 import type { AgentTrustedContext } from "../../contracts/models";
-import { modelAgentClient, relayModelEvents, relayReliabilityEvents } from "../model-agent-client";
+import {
+  modelAgentClient,
+  observationHeaders,
+  readObservationHeaders,
+  relayModelEvents,
+  relayReliabilityEvents,
+} from "../model-agent-client";
+import { langfuseProjectUrl } from "../platform/observability";
 import { assertFixedRoute } from "../../lib/model-contracts";
 import { reject } from "../platform/errors";
 import { privateHeaders } from "./responses";
@@ -51,7 +58,11 @@ function tenantScope(query: Record<string, string>) {
   };
 }
 
-function streamResponse(stream: ReadableStream<Uint8Array>, revision: string): Response {
+function streamResponse(
+  stream: ReadableStream<Uint8Array>,
+  revision: string,
+  extraHeaders: Record<string, string> = {},
+): Response {
   return new Response(stream, {
     status: 200,
     headers: {
@@ -59,6 +70,7 @@ function streamResponse(stream: ReadableStream<Uint8Array>, revision: string): R
       "Content-Type": "text/event-stream; charset=utf-8",
       "X-Accel-Buffering": "no",
       "X-Compass-View-Revision": revision,
+      ...extraHeaders,
     },
   });
 }
@@ -102,9 +114,10 @@ export async function handleModelRoute(input: ModelRouteInput): Promise<Response
           return streamResponse(
             relayModelEvents(upstream, value.call_id, true, value.main_model),
             authorized.revision,
+            observationHeaders(readObservationHeaders(upstream)),
           );
         }
-        const response = await modelAgentClient.chatCall(
+        const { value: response, observation } = await modelAgentClient.chatCallWithObservation(
           authorized.context,
           value,
           signalFor(request),
@@ -114,7 +127,13 @@ export async function handleModelRoute(input: ModelRouteInput): Promise<Response
         } catch {
           reject("unavailable", "模型服务响应不符合契约。");
         }
-        return jsonResponse(response, authorized.revision);
+        return jsonResponse(
+          response,
+          authorized.revision,
+          200,
+          undefined,
+          observationHeaders(observation),
+        );
       }
       if (path.length === 3 && method === "GET") {
         const callId = dto.uuid.parse(path[2]);
@@ -168,6 +187,33 @@ export async function handleModelRoute(input: ModelRouteInput): Promise<Response
     return null;
   }
 
+  if (path[2] === "observability") {
+    if (path.length === 3 && method === "GET") {
+      if (Object.keys(query).length) reject("validation_failed");
+      const authorized = await authorize(execute, token, {
+        kind: "platform",
+        purpose: "manage",
+      });
+      const status = await modelAgentClient.observabilityStatus(authorized.context);
+      return jsonResponse({ ...status, langfuse_url: langfuseProjectUrl() }, authorized.revision);
+    }
+    if (path.length === 4 && path[3] === "summary" && method === "GET") {
+      const value = dto.comparisonQuery.parse(query);
+      const authorized = await authorize(execute, token, {
+        kind: "platform",
+        purpose: "manage",
+      });
+      const comparison = await modelAgentClient.observabilitySummary(
+        authorized.context,
+        value.provider_a,
+        value.provider_b,
+        value.window,
+      );
+      return jsonResponse(comparison, authorized.revision);
+    }
+    reject("not_found");
+  }
+
   if (path[2] === "reliability") {
     if (path.length === 4 && path[3] === "scenarios" && method === "GET") {
       const authorized = await authorize(execute, token, {
@@ -188,7 +234,11 @@ export async function handleModelRoute(input: ModelRouteInput): Promise<Response
         payload,
         signalFor(request),
       );
-      return streamResponse(relayReliabilityEvents(upstream, payload.call_id), authorized.revision);
+      return streamResponse(
+        relayReliabilityEvents(upstream, payload.call_id),
+        authorized.revision,
+        observationHeaders(readObservationHeaders(upstream)),
+      );
     }
     if (path.length === 6 && path[3] === "runs" && path[5] === "cancel" && method === "POST") {
       const callId = dto.uuid.parse(path[4]);
@@ -293,9 +343,13 @@ export async function handleModelRoute(input: ModelRouteInput): Promise<Response
           payload,
           signalFor(request),
         );
-        return streamResponse(relayModelEvents(upstream, payload.call_id), authorized.revision);
+        return streamResponse(
+          relayModelEvents(upstream, payload.call_id),
+          authorized.revision,
+          observationHeaders(readObservationHeaders(upstream)),
+        );
       }
-      const response = await modelAgentClient.testCall(
+      const { value: response, observation } = await modelAgentClient.testCallWithObservation(
         authorized.context,
         providerId,
         payload,
@@ -313,7 +367,13 @@ export async function handleModelRoute(input: ModelRouteInput): Promise<Response
           },
         }),
       );
-      return jsonResponse(response, authorized.revision);
+      return jsonResponse(
+        response,
+        authorized.revision,
+        200,
+        undefined,
+        observationHeaders(observation),
+      );
     }
     return null;
   }

@@ -19,7 +19,7 @@ from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
 from time import monotonic
-from typing import Literal
+from typing import TYPE_CHECKING, Literal
 from uuid import UUID, uuid4
 
 from compass_agent.schemas import (
@@ -42,6 +42,9 @@ from .contracts import (
 from .errors import RETRYABLE_CODES, RuntimeErrorInfo
 from .policy import LogicalPolicy
 from .runtime import Runtime
+
+if TYPE_CHECKING:
+    from compass_agent.observability.handles import AttemptObservation, LogicalObservation
 
 type StopReason = Literal[
     "completed",
@@ -229,6 +232,7 @@ class ReliableExecutor:
         request: ExecutionRequest,
         logical_policy: LogicalPolicy,
         emit: DeltaSink | None = None,
+        observation: LogicalObservation | None = None,
     ) -> ExecutionOutcome:
         run = LogicalRun(
             request=request,
@@ -238,6 +242,7 @@ class ReliableExecutor:
         deadline = request.policy.deadline_monotonic
         loop = asyncio.get_running_loop()
         content_exposed = False
+        streamed = bool(getattr(request.input, "stream", False))
 
         async def preview(event: RuntimeDelta) -> None:
             nonlocal content_exposed
@@ -257,15 +262,31 @@ class ReliableExecutor:
             for number in range(1, logical_policy.max_attempts + 1):
                 if loop.time() >= deadline:
                     return run.finish("deadline_exceeded", error_code="model_timeout")
+                wait = observation.wait(attempt_number=number) if observation is not None else None
                 queue_started = loop.time()
+                queue_status = "completed"
                 try:
                     async with asyncio.timeout_at(deadline):
                         await self.gate.acquire_slot()
+                except asyncio.CancelledError:
+                    queue_status = "canceled"
+                    raise
+                except TimeoutError:
+                    queue_status = "failed"
+                    raise
                 finally:
-                    run.queue_wait_ms += int((loop.time() - queue_started) * 1000)
+                    waited_ms = max(0, int((loop.time() - queue_started) * 1000))
+                    run.queue_wait_ms += waited_ms
+                    if wait is not None:
+                        wait.finish(
+                            status=queue_status,
+                            error_code="model_timeout" if queue_status == "failed" else None,
+                            extra={"queue_wait_ms": waited_ms},
+                        )
                 # From here on this attempt owns the slot; waiters that timed out
                 # or were cancelled never release it.
                 cleanup_confirmed = True
+                attempt_observation: AttemptObservation | None = None
                 try:
                     attempt_started = loop.time()
                     if attempt_started >= deadline:
@@ -281,6 +302,19 @@ class ReliableExecutor:
                     invocation = replace(request, policy=policy)
                     attempt_id = uuid4()
                     started_at = datetime.now(UTC)
+                    if observation is not None:
+                        attempt_observation = observation.attempt(
+                            attempt_id=str(attempt_id),
+                            number=number,
+                            provider_id=str(request.access.spec.provider_id),
+                            model=request.access.spec.api_model,
+                            requested_model=request.access.spec.api_model,
+                            config_version=request.access.spec.config_version,
+                            binding_version=request.access.spec.binding_version,
+                            streamed=streamed,
+                        )
+                        if attempt_observation is not None:
+                            invocation = replace(invocation, observation=attempt_observation)
                     cleanup_confirmed = False
                     try:
                         result = await self.runtime.invoke(
@@ -289,10 +323,14 @@ class ReliableExecutor:
                     except RuntimeCancelled as exc:
                         cleanup_confirmed = exc.result.cleanup_confirmed
                         run.observe(attempt_id, number, exc.result, started_at)
+                        _finish_attempt(observation, attempt_observation, request, exc.result)
                         raise
                     cleanup_confirmed = result.cleanup_confirmed
                     run.observe(attempt_id, number, result, started_at)
+                    _finish_attempt(observation, attempt_observation, request, result)
                 finally:
+                    if attempt_observation is not None:
+                        attempt_observation.abandon()
                     self.gate.finish_attempt(cleanup_confirmed=cleanup_confirmed)
 
                 if not cleanup_confirmed:
@@ -307,8 +345,26 @@ class ReliableExecutor:
                 delay = self.jitter(0.1, 0.3)
                 if loop.time() + delay + 0.010 >= deadline:
                     return run.finish("deadline_exceeded", error_code="model_timeout")
-                async with asyncio.timeout_at(deadline):
-                    await self._sleep(delay)
+                backoff = (
+                    observation.backoff(attempt_number=number) if observation is not None else None
+                )
+                backoff_status = "completed"
+                try:
+                    async with asyncio.timeout_at(deadline):
+                        await self._sleep(delay)
+                except asyncio.CancelledError:
+                    backoff_status = "canceled"
+                    raise
+                except TimeoutError:
+                    backoff_status = "failed"
+                    raise
+                finally:
+                    if backoff is not None:
+                        backoff.finish(
+                            status=backoff_status,
+                            error_code="model_timeout" if backoff_status == "failed" else None,
+                            extra={"delay_ms": max(0, int(delay * 1000))},
+                        )
 
             raise AssertionError("attempt policy must contain at least one attempt")
         except RuntimeCancelled:
@@ -321,6 +377,27 @@ class ReliableExecutor:
             return run.finish("deadline_exceeded", error_code="model_timeout")
         finally:
             self.gate.leave()
+
+
+def _finish_attempt(
+    observation: LogicalObservation | None,
+    attempt_observation: AttemptObservation | None,
+    request: ExecutionRequest,
+    result: RuntimeResult,
+) -> None:
+    """End one attempt span and feed its known/unknown cost into the logical call."""
+
+    if observation is None or attempt_observation is None:
+        return
+    try:
+        attempt_observation.finish(
+            result,
+            input_value=request.input,
+            capture_content=observation.capture_content,
+        )
+        observation.record_attempt(attempt_observation)
+    except Exception:
+        return
 
 
 __all__ = [

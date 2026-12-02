@@ -14,6 +14,13 @@ export type ModelRoute = components["schemas"]["ModelRoute"];
 export type RoutingMetrics = components["schemas"]["RoutingMetrics"];
 export type CallRecordView = components["schemas"]["CallRecordView"];
 export type ModelChangePage = components["schemas"]["ModelChangePage"];
+export type ObservabilityStatus = components["schemas"]["ObservabilityStatus"];
+export type ModelComparison = components["schemas"]["ModelComparison"];
+export type ModelComparisonRow = ModelComparison["rows"][number];
+export type ObservationMode = ObservabilityStatus["mode"];
+export type ModelComparisonWindow = ModelComparison["window"];
+// The public project URL is fixed server-side and is never part of the Agent DTO.
+export type ObservabilityPanelStatus = ObservabilityStatus & { langfuse_url: string | null };
 export type ReliabilityCatalog = components["schemas"]["ReliabilityCatalog"];
 export type ReliabilityScenario = ReliabilityCatalog["items"][number];
 export type ReliabilityRunRequest = components["schemas"]["ReliabilityRunRequest"];
@@ -132,6 +139,19 @@ export const modelQuery = z.strictObject({
 export const catalogQuery = modelQuery.extend({
   vendor: z.string().trim().max(100).optional(),
 });
+
+export const modelComparisonWindows = ["1h", "24h", "7d"] as const;
+
+export const comparisonQuery = z
+  .strictObject({
+    provider_a: z.uuid(),
+    provider_b: z.uuid(),
+    window: z.enum(modelComparisonWindows).default("24h"),
+  })
+  .refine((value) => value.provider_a !== value.provider_b, {
+    message: "请选择两个不同的模型。",
+    path: ["provider_b"],
+  });
 
 const toolFunction = z.strictObject({
   name: z
@@ -283,6 +303,7 @@ export const providerPatch = z
 
 export type ModelQuery = z.infer<typeof modelQuery>;
 export type CatalogQuery = z.infer<typeof catalogQuery>;
+export type ComparisonQuery = z.infer<typeof comparisonQuery>;
 export type ProviderCreateInput = z.infer<typeof providerCreate>;
 export type ProviderPatchInput = z.infer<typeof providerPatch>;
 export type TestCallInput = z.infer<typeof testCallInput>;

@@ -57,6 +57,8 @@ _RESERVED_CONNECTION_KEYS = frozenset(
         "client",
         "clients",
         "callbacks",
+        "success_callback",
+        "failure_callback",
         "logger",
         "retry_policy",
         "mock_response",
@@ -389,6 +391,18 @@ class LiteLLMChatAdapter:
             params["reasoning_effort"] = input_value.reasoning_effort or "high"
         elif spec.vendor == "deepseek":
             params["extra_body"] = {"thinking": {"type": "disabled"}}
+        # Per-call dynamic callbacks only; the global callback list is never touched.
+        callback_factory: Any = getattr(request.observation, "callbacks", None)
+        if callable(callback_factory):
+            try:
+                pair: Any = callback_factory()
+                success, failure = pair if isinstance(pair, tuple) else ([], [])
+            except Exception:
+                success, failure = [], []
+            if success:
+                params["success_callback"] = success
+            if failure:
+                params["failure_callback"] = failure
         return params
 
     async def _call_sdk(self, **params: Any) -> Any:
@@ -396,6 +410,10 @@ class LiteLLMChatAdapter:
             return await self._completion_fn(**params)
         import litellm
 
+        # No automatic Langfuse/OTel integration and no message logging: the explicit
+        # observation handles are the only export path.
+        litellm.turn_off_message_logging = True
+        litellm.suppress_debug_info = True
         return await litellm.acompletion(**params)
 
     async def _complete(
@@ -415,6 +433,7 @@ class LiteLLMChatAdapter:
             raise RuntimeFailure(_map_sdk_error(exc)) from exc
         progress.usage = _usage(_field(response, "usage"))
         progress.response_model = _field(response, "model")
+        self._estimate_cost(request, response, params)
         choices = _field(response, "choices") or []
         if not choices:
             raise RuntimeFailure("provider_protocol_error")
@@ -435,6 +454,28 @@ class LiteLLMChatAdapter:
             tool_calls=tool_calls,
             private_reasoning=str(_field(message, "reasoning_content") or ""),
         )
+
+    @staticmethod
+    def _estimate_cost(request: ExecutionRequest, response: object, params: dict) -> None:
+        """Compute one local, offline-safe estimate when the SDK callback is absent.
+
+        The callback remains authoritative when it returns first. This fallback only
+        runs for a non-stream response with a normalised result, never performs a
+        network lookup and never changes the attempt outcome.
+        """
+
+        record = getattr(request.observation, "record_cost", None)
+        if not callable(record):
+            return
+        try:
+            from litellm import completion_cost
+
+            cost = completion_cost(
+                completion_response=response, model=str(params.get("model") or "")
+            )
+            record(cost, source="sdk_local")
+        except Exception:
+            return
 
     @staticmethod
     def _complete_tools(input_value: GenerateInput, raw_tools: list) -> tuple[ToolCall, ...]:

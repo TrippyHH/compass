@@ -5,7 +5,9 @@ import {
   parseCallResponse,
   parseCatalogPage,
   parseModelChangePage,
+  parseModelComparison,
   parseModelEvent,
+  parseObservabilityStatus,
   parseProvider,
   parseProviderPage,
   parseProviderView,
@@ -25,6 +27,9 @@ import type {
   CatalogPage,
   ChatCallInput,
   ModelChangePage,
+  ModelComparison,
+  ModelComparisonWindow,
+  ObservabilityStatus,
   ProviderCreateInput,
   ProviderPage,
   ProviderPatchInput,
@@ -123,6 +128,53 @@ async function send(
   return response;
 }
 
+export type ObservationHeaders = { traceId: string | null; sampled: boolean | null };
+
+const TRACE_ID_PATTERN = /^[0-9a-f]{32}$/;
+
+/** Only a 32-character lowercase hex id and a 0/1 flag may leave the BFF. */
+export function readObservationHeaders(upstream: Response): ObservationHeaders {
+  const traceId = upstream.headers.get("X-Compass-Trace-Id");
+  const sampled = upstream.headers.get("X-Compass-Trace-Sampled");
+  return {
+    traceId: traceId && TRACE_ID_PATTERN.test(traceId) ? traceId : null,
+    sampled: sampled === "0" ? false : sampled === "1" ? true : null,
+  };
+}
+
+export function observationHeaders(observation: ObservationHeaders): Record<string, string> {
+  const headers: Record<string, string> = {};
+  if (observation.traceId) headers["X-Compass-Trace-Id"] = observation.traceId;
+  if (observation.sampled !== null)
+    headers["X-Compass-Trace-Sampled"] = observation.sampled ? "1" : "0";
+  return headers;
+}
+
+async function jsonWithObservation<T>(
+  path: string,
+  init: {
+    method?: string;
+    context: AgentTrustedContext;
+    body?: unknown;
+    signal?: AbortSignal;
+  },
+  parse: (value: unknown) => T,
+): Promise<{ value: T; observation: ObservationHeaders }> {
+  const response = await send(path, init);
+  const observation = readObservationHeaders(response);
+  let value: unknown;
+  try {
+    value = await response.json();
+  } catch {
+    throw new ApplicationError("unavailable", "模型服务返回了无法解析的响应。");
+  }
+  try {
+    return { value: parse(value), observation };
+  } catch {
+    throw new ApplicationError("unavailable", "模型服务响应不符合契约。");
+  }
+}
+
 async function json<T>(
   path: string,
   init: {
@@ -133,18 +185,7 @@ async function json<T>(
   },
   parse: (value: unknown) => T,
 ): Promise<T> {
-  const response = await send(path, init);
-  let value: unknown;
-  try {
-    value = await response.json();
-  } catch {
-    throw new ApplicationError("unavailable", "模型服务返回了无法解析的响应。");
-  }
-  try {
-    return parse(value);
-  } catch {
-    throw new ApplicationError("unavailable", "模型服务响应不符合契约。");
-  }
+  return (await jsonWithObservation(path, init, parse)).value;
 }
 
 function query(params: Record<string, string | number | undefined>): string {
@@ -216,12 +257,35 @@ export const modelAgentClient = {
       parseCallResponse,
     );
   },
+  testCallWithObservation(
+    context: AgentTrustedContext,
+    providerId: string,
+    body: TestCallInput,
+    signal?: AbortSignal,
+  ): Promise<{ value: CallResponse; observation: ObservationHeaders }> {
+    return jsonWithObservation(
+      `/v1/models/providers/${providerId}/tests`,
+      { context, body, signal },
+      parseCallResponse,
+    );
+  },
   chatCall(
     context: AgentTrustedContext,
     body: ChatCallInput,
     signal?: AbortSignal,
   ): Promise<RoutedCallResponse> {
     return json("/v1/models/calls", { context, body, signal }, parseRoutedCallResponse);
+  },
+  chatCallWithObservation(
+    context: AgentTrustedContext,
+    body: ChatCallInput,
+    signal?: AbortSignal,
+  ): Promise<{ value: RoutedCallResponse; observation: ObservationHeaders }> {
+    return jsonWithObservation(
+      "/v1/models/calls",
+      { context, body, signal },
+      parseRoutedCallResponse,
+    );
   },
   openTestStream(
     context: AgentTrustedContext,
@@ -242,6 +306,24 @@ export const modelAgentClient = {
     signal?: AbortSignal,
   ): Promise<Response> {
     return send("/v1/models/calls", { context, body, signal, stream: true });
+  },
+  observabilityStatus(context: AgentTrustedContext): Promise<ObservabilityStatus> {
+    return json("/v1/models/observability", { context }, parseObservabilityStatus);
+  },
+  observabilitySummary(
+    context: AgentTrustedContext,
+    providerA: string,
+    providerB: string,
+    window: ModelComparisonWindow,
+  ): Promise<ModelComparison> {
+    const search = new URLSearchParams({ window });
+    search.append("provider_ids", providerA);
+    search.append("provider_ids", providerB);
+    return json(
+      `/v1/models/observability/summary?${search.toString()}`,
+      { context },
+      parseModelComparison,
+    );
   },
   reliabilityScenarios(context: AgentTrustedContext): Promise<ReliabilityCatalog> {
     return json("/v1/models/reliability/scenarios", { context }, parseReliabilityCatalog);

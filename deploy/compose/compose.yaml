@@ -51,6 +51,10 @@ services:
     build:
       context: ../..
       dockerfile: deploy/containers/agent.Dockerfile
+    # Optional private observation settings written by `pnpm observability init`.
+    env_file:
+      - path: ../../work/observability/agent.env
+        required: false
     environment:
       DATABASE_URL: postgresql+psycopg://compass:compass_local_only@postgres:5432/compass
       COMPASS_DEMO_ENABLED: "true"
@@ -92,6 +96,10 @@ services:
       dockerfile: deploy/containers/web.Dockerfile
       args:
         COMPASS_NPM_REGISTRY: ${COMPASS_NPM_REGISTRY:-https://registry.npmjs.org/}
+    # Optional fixed public Langfuse project entry; contains no credentials.
+    env_file:
+      - path: ../../work/observability/web.env
+        required: false
     environment:
       AGENT_API_URL: http://agent:8000
       COMPASS_DEMO_ENABLED: "true"

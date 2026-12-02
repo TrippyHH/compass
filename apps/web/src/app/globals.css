@@ -2094,6 +2094,10 @@ dd {
   margin: 0;
   overflow-wrap: anywhere;
 }
+.selection-value {
+  overflow-wrap: anywhere;
+  word-break: break-all;
+}
 .chat-main .analysis-composer {
   margin-top: 8px;
 }
