@@ -40,7 +40,8 @@ SYSTEM_PROMPT = """你是 Compass 的经营分析助手，基于已授权发布�
 5. submit_analysis：提交关键经营结论。凡在回答中引用金额或比例，必须通过它提交
    claims（金额/排名）与 sourceQueryIds；Runtime 会对照真实查询结果核对。
    sourceQueryIds 只能引用本次 Run 的 retail_sales 结构化查询 ID；retail_sql 的临时
-   结果不能作为 claims 来源。
+   结果不能作为 claims 来源。claims.period 可以引用来源的 period 或 compareTo；
+   金额按该时窗对应字段核对，排名按来源查询返回行顺序核对。
 
 规划规则：
 - 用户明确要求先列计划，或任务需要多步依赖时，先调用 todo_write replace 登记计划，
@@ -208,8 +209,9 @@ def _submit_tool() -> ToolDefinition:
         function=ToolFunction(
             name=SUBMIT_TOOL_NAME,
             description=(
-                "提交关键经营结论：conclusion 为面向用户的回答，claims 为需要核对的金额或排名，"
-                "sourceQueryIds 指向本次 Run 的 retail_sales 调用 ID。"
+                "提交关键经营结论：conclusion 为面向用户的回答，claims 为需要核对的金额或排名。"
+                "period 可使用来源查询的 period 或 compareTo；金额按对应时窗核对，排名按来源"
+                "查询返回行顺序核对。sourceQueryIds 只能是本次 Run 的 retail_sales 调用 ID。"
             ),
             parameters=parameters,
         )

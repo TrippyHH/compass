@@ -552,6 +552,73 @@ def test_conclusion_amount_mismatch_then_corrected() -> None:
     assert verifications[0].layer == "tool_result"
 
 
+def test_compare_period_claims_use_compare_amounts() -> None:
+    channel_args = {"dimension": "channel", "period": PERIOD, "compareTo": COMPARE}
+    script = [
+        response(tool_calls=[tool_call("c1", channel_args)], finish_reason="tool_calls"),
+        response(
+            tool_calls=[
+                submit(
+                    "本周渠道实付与排名。",
+                    [
+                        {
+                            "kind": "total_amount",
+                            "amountCent": 1423596,
+                            "period": COMPARE,
+                        },
+                        {
+                            "kind": "channel_amount",
+                            "channelCode": "POS",
+                            "amountCent": 543596,
+                            "period": COMPARE,
+                        },
+                        {
+                            "kind": "channel_ranking",
+                            "ranking": ["POS", "TMALL"],
+                            "period": COMPARE,
+                        },
+                    ],
+                    ["c1"],
+                )
+            ],
+            finish_reason="tool_calls",
+        ),
+    ]
+    harness = Harness(script)
+    result = harness.run()
+    assert isinstance(result, RunCompleted)
+    assert len(result.verified) == 3
+
+
+def test_period_mismatch_lists_available_windows() -> None:
+    channel_args = {"dimension": "channel", "period": PERIOD, "compareTo": COMPARE}
+    script = [
+        response(tool_calls=[tool_call("c1", channel_args)], finish_reason="tool_calls"),
+        response(
+            tool_calls=[
+                submit(
+                    "错误时窗。",
+                    [
+                        {
+                            "kind": "total_amount",
+                            "amountCent": 1,
+                            "period": {"start": "2025-01-01", "end": "2025-01-08"},
+                        }
+                    ],
+                    ["c1"],
+                )
+            ],
+            finish_reason="tool_calls",
+        ),
+        response(text="已核对来源时窗。"),
+    ]
+    harness = Harness(script)
+    harness.run()
+    verification = [event for event in harness.events if event.type == "verification.finished"][0]
+    assert "可用时窗" in verification.reason
+    assert "2025-11-24~2025-12-01" in verification.reason
+
+
 def test_conclusion_source_query_must_exist() -> None:
     channel_args = {"dimension": "channel", "period": PERIOD}
     script = [

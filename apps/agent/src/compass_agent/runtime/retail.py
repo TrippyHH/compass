@@ -442,9 +442,10 @@ class RetailService:
         return confirmed
 
 
-def observation_payload(result: RetailQueryResult) -> str:
+def observation_payload(result: RetailQueryResult, tool_call_id: str | None = None) -> str:
     payload: dict = {
         "tool": TOOL_NAME,
+        "toolCallId": tool_call_id,
         "status": result.status,
         "dimension": result.dimension,
         "unit": "CNY cent",

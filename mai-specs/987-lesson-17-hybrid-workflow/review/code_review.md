@@ -23,7 +23,7 @@
 - 资产保存按租户/工作区/用户过滤，跨主体 404；同源码去重；改名/启停用 metadata_revision 冲突 409。
 - 保存邀请只在新增脚本核验成功且 status=ok 时创建；复用、缺数、失败不创建；过期返回 404。
 - Node runner 不读取父进程环境（Windows 仅保留系统变量）；帧/源/子任务上限；非法脚本/未知 profile 拒绝。
-- M1/M2 旧路径保持：Agent 全量 257 passed / 1 skipped，Web 84 passed。
+- M1/M2 旧路径保持：Agent 全量 259 passed / 1 skipped，Web 84 passed。
 - 未验证：真实 Retail/模型、浏览器、重启复用、工具入口、完整节点类型。
 
 ## 剩余风险

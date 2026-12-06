@@ -30,7 +30,7 @@
 
 | 检查 | 结果 |
 | --- | --- |
-| Agent pytest | 257 passed / 1 skipped |
+| Agent pytest | 259 passed / 1 skipped |
 | Web vitest | 84 passed（16 文件） |
 | Agent/Web lint/typecheck | 通过 |
 | Agent/Web build | 通过（wheel/sdist、Next 16 生产构建） |
@@ -44,4 +44,4 @@
 
 ## 失败终态诊断修复（2026-12-06）
 
-连续失败停止时，StopPolicy 记录最后一次失败原因并写入 RunFailed.message；Verifier 对未知 sourceQueryIds 返回可用 retail_sales 调用 ID，并提示 retail_sql 结果不能作为 claims 来源；Web 失败文案优先展示服务端原因。这样页面不再只剩“连续执行失败，本次分析已停止”。
+连续失败停止时，StopPolicy 记录最后一次失败原因并写入 RunFailed.message；Verifier 对未知 sourceQueryIds 返回可用 retail_sales 调用 ID，并提示 retail_sql 结果不能作为 claims 来源；claims.period 可匹配来源的基准或对比时窗，金额按 paidCent/comparePaidCent 核对，排名错误给出期望顺序；观察结果新增 toolCallId；Web 失败文案优先展示服务端原因。这样页面不再只剩“连续执行失败，本次分析已停止”。

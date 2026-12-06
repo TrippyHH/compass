@@ -2,13 +2,13 @@
 
 ## 2026-12-06 · 失败终态可诊断
 
-分析 Run 连续三次 `submit_analysis` 来源校验失败后，终态只显示“连续执行失败，本次分析已停止”，无法定位原因。现在 `StopPolicy` 在 `consecutive_failures` 消息中附带最后一次失败原因；`Verifier` 的来源校验失败会列出本次 Run 可用的真实 `retail_sales` 调用 ID，并明确 `retail_sql` 结果不能作为 claims 来源；Web 失败文案优先展示服务端具体原因。Agent 257 passed / 1 skipped，Web 22 项 analysis-run 测试通过。
+分析 Run 连续三次 `submit_analysis` 来源校验失败后，终态只显示“连续执行失败，本次分析已停止”，无法定位原因。现在 `StopPolicy` 在 `consecutive_failures` 消息中附带最后一次失败原因；`Verifier` 的来源校验失败会列出本次 Run 可用的真实 `retail_sales` 调用 ID，并明确 `retail_sql` 结果不能作为 claims 来源；claims.period 现在可引用来源的基准或对比时窗，金额按对应字段核对，排名错误会给出期望顺序；观察结果包含 `toolCallId`，Web 失败文案优先展示服务端具体原因。Agent 259 passed / 1 skipped，Web 22 项 analysis-run 测试通过。
 
 ## 2026-12-06 · 第 17 课混合编排（MVP 切片）
 
 [Feature 987 实施记录](../mai-specs/987-lesson-17-hybrid-workflow/IMPLEMENTATION.md)与[方案评审](../mai-specs/987-lesson-17-hybrid-workflow/review/design_review.md)为本次证据真源。新增 Agent 工作流资产表 0004、资产/邀请 API、Node vm 脚本 runner、三个 Retail 场景、RunWaiting 与 execution.node；Web 增加三预设、保存/等待卡、执行树与 Workflow 资产页。
 
-- Agent：Agent 257 passed / 1 skipped（既有 PostgreSQL 集成跳过）；Ruff/Pyright 通过；迁移链与 SQL 生成检查通过。
+- Agent：Agent 259 passed / 1 skipped（既有 PostgreSQL 集成跳过）；Ruff/Pyright 通过；迁移链与 SQL 生成检查通过。
 - Web：Vitest 84 passed（16 文件）；lint/typecheck/build 通过。
 - 未验证：真实发布 Retail、真实模型、重启后复用、浏览器三预设/390px/键盘；Node vm 与确定性 SubAgent 属课程方案的课堂替代实现。
 

@@ -192,16 +192,20 @@ class Verifier:
                 return VerificationResult.failed(
                     "conclusion", "schema", "claim.period 不是有效日期区间。"
                 )
-            candidates = [
-                source
-                for source in sources
-                if source.period.start == period[0] and source.period.end == period[1]
-            ]
+            candidates: list[tuple[retail.RetailQueryResult, str]] = []
+            for source in sources:
+                basis = _basis(source, period)
+                if basis is not None:
+                    candidates.append((source, basis))
             if not candidates:
+                available = _available_periods(sources)
                 return VerificationResult.failed(
                     "conclusion",
                     "rule",
-                    "没有与声明时窗匹配的来源查询。",
+                    (
+                        f"声明时窗 {period[0].isoformat()} 至 {period[1].isoformat()} "
+                        f"与来源查询不匹配。可用时窗：{available}。"
+                    )[:400],
                     reason_code="period_mismatch",
                 )
             failure = _check_claim(claim, candidates)
@@ -243,30 +247,60 @@ def _period(period: ClaimPeriod) -> tuple[date, date]:
     return start, end
 
 
-def _check_claim(claim: ClaimInput, candidates: list[retail.RetailQueryResult]) -> str | None:
+def _basis(source: retail.RetailQueryResult, period: tuple[date, date]) -> str | None:
+    if source.period.start == period[0] and source.period.end == period[1]:
+        return "base"
+    compare = source.compare
+    if compare is not None and compare.start == period[0] and compare.end == period[1]:
+        return "compare"
+    return None
+
+
+def _available_periods(sources: list[retail.RetailQueryResult]) -> str:
+    labels: set[str] = set()
+    for source in sources:
+        labels.add(f"{source.period.start.isoformat()}~{source.period.end.isoformat()}")
+        if source.compare is not None:
+            labels.add(f"{source.compare.start.isoformat()}~{source.compare.end.isoformat()}")
+    return "、".join(sorted(labels)[:8]) or "无"
+
+
+def _check_claim(
+    claim: ClaimInput, candidates: list[tuple[retail.RetailQueryResult, str]]
+) -> str | None:
     if claim.kind == "total_amount":
-        for source in candidates:
+        for source, basis in candidates:
             if source.dimension == "product":
                 continue
-            if source.total_paid_cent == claim.amount_cent:
+            value = source.total_compare_paid_cent if basis == "compare" else source.total_paid_cent
+            if value is not None and value == claim.amount_cent:
                 return None
-        return "声明总额与来源查询的合计不一致。"
+        return "声明总额与来源查询对应时窗的合计不一致。"
     if claim.kind in {"channel_amount", "product_amount"}:
         dimension = "channel" if claim.kind == "channel_amount" else "product"
-        for source in candidates:
+        for source, basis in candidates:
             if source.dimension != dimension:
                 continue
             for row in source.rows:
-                if row.code == claim.channel_code and row.paid_cent == claim.amount_cent:
+                if row.code != claim.channel_code:
+                    continue
+                value = row.compare_paid_cent if basis == "compare" else row.paid_cent
+                if value is not None and value == claim.amount_cent:
                     return None
         return f"声明金额与来源查询中的 {claim.channel_code} 不一致。"
     dimension = "channel" if claim.kind == "channel_ranking" else "product"
-    for source in candidates:
+    expected: list[str] | None = None
+    for source, _basis_name in candidates:
         if source.dimension != dimension:
             continue
         expected = [row.code for row in source.rows[: len(claim.ranking or [])]]
         if expected == list(claim.ranking or []):
             return None
+    if expected is not None:
+        return (
+            "声明排名与来源查询返回行顺序不一致。"
+            f"期望：{'、'.join(expected)}（排名按来源查询行顺序核对）。"
+        )
     return "声明排名与来源查询返回的顺序不一致。"
 
 

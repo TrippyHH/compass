@@ -763,7 +763,7 @@ class AgentExecutor:
             ) from exc
         if not control.cleanup_confirmed:
             raise RunStopped("cleanup")
-        observation = retail.observation_payload(result)
+        observation = retail.observation_payload(result, call.id)
         state.record_tool_result(
             step,
             call,
