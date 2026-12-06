@@ -23,7 +23,7 @@
 - 批次整批预检，任一待审零派发；serial/parallel 结果按原顺序。
 - Python 临时目录自动删除，Artifact 字节保留；PNG 签名/大小/数量校验。
 - `RunWaiting` 二选一 validator；Web 审批卡与 Artifact 图通过类型/测试。
-- Agent 270 passed / 2 skipped（另真实 Sandbox 测试 1 passed）；Web 86 passed；lint/typecheck 通过。
+- Agent 270 passed / 2 skipped（另真实 Sandbox 测试 1 passed）；Web 88 passed；lint/typecheck 通过。
 
 ## 未验证
 

@@ -63,7 +63,7 @@ group("data", "数据与语义", "workspace", "module.admin.data", [
   ["data-documents", "知识文档", "admin/data/documents"],
 ]);
 group("capabilities", "Agent 与能力", "workspace", "module.admin.capabilities", [
-  ["capabilities-agent", "主 Agent", "admin/capabilities/agent"],
+  ["capabilities-agent", "主 Agent", "admin/capabilities/agent", "implemented"],
   ["capabilities-tools", "工具策略", "admin/capabilities/tools"],
   ["capabilities-skills", "Skill 与流程", "admin/capabilities/skills"],
   ["capabilities-models", "模型路由", "admin/capabilities/models", "implemented"],

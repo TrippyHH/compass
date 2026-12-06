@@ -2931,15 +2931,36 @@ dd {
   font-size: 12px;
 }
 .execution-tree .execution-tree {
-  margin-top: 4px;
+  margin-top: 2px;
+  padding-left: 14px;
+}
+.execution-heading {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 0 4px 6px;
+  color: var(--muted);
+  font-size: 11px;
+}
+.execution-heading strong {
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 600;
 }
 .execution-tree li {
   display: grid;
   grid-template-columns: 58px minmax(0, 1fr);
+  align-items: start;
   gap: 2px 8px;
   padding: 4px 6px;
   border-radius: 7px;
   border: 1px solid transparent;
+}
+.execution-tree li > .execution-tree {
+  grid-column: 1 / -1;
+  padding-left: 14px;
+  margin-top: 2px;
 }
 .execution-tree li[data-status="running"] {
   border-color: #c7d6c3;
@@ -3201,4 +3222,24 @@ dd {
   font-size: 11px;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
+}
+
+
+/* 主 Agent 运行策略（治理页） */
+.runtime-policy .form-grid label {
+  display: grid;
+  gap: 6px;
+  align-content: start;
+}
+.runtime-policy .form-grid input[type="number"] {
+  max-width: 180px;
+}
+.runtime-policy .inline-switch {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+}
+.runtime-policy .actions {
+  margin-top: 16px;
 }

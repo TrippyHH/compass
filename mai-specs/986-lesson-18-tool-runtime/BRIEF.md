@@ -29,6 +29,8 @@
 - `python_analysis` 在启用时通过 OpenSandbox SDK 创建独立 Docker Sandbox，写入固定 runner/输入并执行；结束 `destroy()`，Artifact 字节在 Run 内登记。未启用时保留本地子进程用于无 Docker 的单元测试。
 - `apply_budget` 为 external_write + approval_required：Dispatcher 在调用 handler 前抛审批，Executor 提交 `RunWaiting`，零副作用。
 - 批次支持 serial/parallel 与失败停止/继续；本切片只接入 Dispatcher 单元测试，Agent 主循环仍串行派发。
+- 分析对话不再暴露计划/轮次/时限；复杂任务由 Agent 的多步入口自动列计划，轮次/时限进入“主 Agent”治理页默认策略。
+- 执行树嵌套列表跨列展示，工作流与 SubAgent 统一位于“分析过程”标题下。
 - OpenSandbox 使用本机 Docker runtime；NFS-Ganesha、MCP、持久审批/恢复不实现。
 
 ## 交付范围

@@ -1,5 +1,13 @@
 # 脚手架验证记录
 
+## 2026-12-06 · 分析过程展示与运行策略配置
+
+分析对话移除“先列计划/轮次/时限”控件；复杂任务由 `plan_request` 的多步标记自动触发 plan-and-execute，简单任务直接回答。执行树修复嵌套 `ul` 落入 58px 标签列导致的竖排，统一使用“分析过程”标题展示工作流与 SubAgent。轮次/时限移至“主 Agent”治理页，默认 6 轮/180 秒，可按租户/工作空间在浏览器保存；未配置时沿用默认。
+
+- Agent：270 passed / 2 skipped；Ruff/Pyright 通过。
+- Web：88 passed（16 文件）；lint/typecheck/build 通过。
+- 说明：治理页当前为浏览器本地策略，租户级数据库持久化仍需后续治理配置接入。
+
 ## 2026-12-06 · 第 18 课 OpenSandbox 与工作流 Selector 验证
 
 Agent（127.0.0.1:8000）与 Web（127.0.0.1:3000）启动，`/healthz`、`/readyz`、登录页正常；本机 OpenSandbox Server（127.0.0.1:8080）`/health` 返回 healthy。通过真实 Docker Sandbox 执行 Python、生成 PNG 并由 Agent ArtifactStore 登记，随后 `destroy()` 确认容器删除；测试在 Windows Selector 事件循环下通过。Agent/Web 验证后已停止，3000/8000 端口释放。
@@ -7,7 +15,7 @@ Agent（127.0.0.1:8000）与 Web（127.0.0.1:3000）启动，`/healthz`、`/read
 - OpenSandbox：`opensandbox==1.2.0`、`tools/sandbox.py`、`deploy/sandbox/`；每次调用独立容器，失败分类为 `sandbox_unavailable` / `analysis_timeout` / `sandbox_cleanup_unconfirmed`。
 - 工作流 Selector：`asyncio.create_subprocess_exec` 在 Windows Selector 抛 `NotImplementedError`，已改为线程封装的 `subprocess.Popen/run`；工作流与 Python 分析均有 Selector 回归测试。
 - Agent：270 passed / 2 skipped（Sandbox 集成测试需 `COMPASS_SANDBOX_TEST=1`）；真实 Sandbox 测试 1 passed；Ruff/Pyright 通过。
-- Web：86 passed（16 文件）；lint/typecheck/build 通过。
+- Web：88 passed（16 文件）；lint/typecheck/build 通过。
 - 未验证：NFS-Ganesha/跨进程 Artifact、MCP、审批批准/恢复、真实发布 Retail、浏览器/390px。
 - 明确限制：当前是 Docker 计算 Sandbox，不是 NFS 持久卷；Artifact 仍是 Run 内登记字节。
 

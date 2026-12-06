@@ -12,7 +12,7 @@
 | Artifact | `tools/artifacts.py`、`RunCompleted.artifacts` |
 | 审批等待 | `RunWaiting.approval`、`RunApprovalView` |
 | Executor | 注册工具分派、Artifact 终态、审批 RunAbort |
-| Web | Artifact 图片卡、审批等待卡、契约类型 |
+| Web | Artifact 图片卡、审批等待卡、契约类型、主 Agent 运行策略页 |
 | 测试 | `test_tools.py`、`test_autonomy.py`、Web `analysis-run.test.ts` |
 
 ## 设计偏差
@@ -29,13 +29,17 @@
 | 检查 | 结果 |
 | --- | --- |
 | Agent pytest | 270 passed / 2 skipped（Sandbox 集成测试需 `COMPASS_SANDBOX_TEST=1`） |
-| Web vitest | 86 passed（16 文件） |
+| Web vitest | 88 passed（16 文件） |
 | Agent/Web lint/typecheck | 通过 |
 | Agent 离线 wheel/sdist | 通过 |
 | Web build | 通过（Next 16 生产构建） |
 | 契约/SQL/工作区 | 通过 |
 | 真实 OpenSandbox | 通过：Docker 创建、Python 执行、PNG 登记、容器销毁；需本机 OpenSandbox Server |
 | NFS/MCP/真实 Retail/浏览器 | 未执行 |
+
+## UI 调整（2026-12-06）
+
+分析对话移除计划/轮次/时限控件；复杂问题的多步标记自动触发计划。执行树修复嵌套列表竖排并统一置于“分析过程”标题下。轮次/时限移至 `capabilities-agent` 治理页，默认 6 轮/180 秒；当前按租户/工作空间保存在浏览器，租户级持久化待接入。
 
 ## 未完成
 

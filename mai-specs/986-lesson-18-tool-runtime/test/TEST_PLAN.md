@@ -13,6 +13,8 @@
 | 执行器 apply_budget 等待且零 Retail 调用 | `test_apply_budget_through_executor_returns_waiting_without_side_effect` | 通过 |
 | 执行器 python 工具与终态 Artifact | `test_python_tool_registers_artifact_through_executor` | 通过 |
 | Web 审批等待/Artifact 契约 | `analysis-run.test.ts` | 通过 |
+| 运行策略默认/按范围保存 | `runtime-policy.test.ts` | 通过 |
+| 分析过程/治理页 UI | Web build + lint/typecheck | 通过（无浏览器截图验收） |
 
 ## AC 状态
 

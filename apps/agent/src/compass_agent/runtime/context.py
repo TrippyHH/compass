@@ -277,10 +277,17 @@ _PLAN_HINTS = (
 
 
 def plan_request(question: str) -> bool:
-    """识别用户明确的“先列计划”要求；不把普通“计划”字样当作强制。"""
+    """识别显式计划要求，以及明显需要多步依赖的分析任务。
+
+    对话不再暴露“先列计划”开关；复杂任务由这一个确定性入口自动触发
+    plan-and-execute，简单查询仍直接回答。治理策略仍可强制 required。
+    """
 
     lowered = question.lower()
-    return any(hint in lowered for hint in _PLAN_HINTS)
+    if any(hint in lowered for hint in _PLAN_HINTS):
+        return True
+    multi_step = ("拆解", "核对", "复核", "比较", "对比", "分别", "两周", "多个", "贡献", "然后")
+    return sum(marker in lowered for marker in multi_step) >= 2
 
 
 def initial_messages(

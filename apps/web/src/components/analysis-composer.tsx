@@ -30,6 +30,7 @@ import {
 } from "@/client/analysis-run";
 import { AnalysisRunTurn } from "./analysis-run-turn";
 import { AnalysisPlanBar } from "./analysis-plan-bar";
+import { readRuntimePolicy } from "@/features/runtime/runtime-policy";
 import { AnalysisAdhocPanel } from "./analysis-adhoc";
 
 const AUTO_MODEL = "auto";
@@ -43,28 +44,24 @@ type Showcase = "dynamic_workflow" | "budget_proposal" | "weekly_review";
 const suggestions: {
   label: string;
   text: string;
-  plan: "auto" | "required";
   showcase?: Showcase;
 }[] = [
   {
     label: "渠道异动诊断",
     text: "找出 2025-11-17 至 2025-11-23 和 2025-11-24 至 2025-11-30 两周实付额变化最大的渠道，拆解前三项商品贡献，并由另一个分析任务核对日期、统计范围和变化方向。",
-    plan: "auto",
     showcase: "dynamic_workflow",
   },
   {
     label: "广告预算提案",
     text: "为课堂演示活动生成广告预算调整提案，比较 2025-11-17 至 2025-11-23 和 2025-11-24 至 2025-11-30 两周的渠道实付变化。",
-    plan: "auto",
     showcase: "budget_proposal",
   },
   {
     label: "每周经营复盘",
     text: "按标准复盘方法生成两周对比的例会周报，基准周 2025-11-17 至 2025-11-23，本周 2025-11-24 至 2025-11-30。",
-    plan: "auto",
     showcase: "weekly_review",
   },
-  { label: "上周经营表现", text: "上周经营表现", plan: "auto" },
+  { label: "上周经营表现", text: "上周经营表现" },
 ];
 
 function formatSize(bytes: number): string {
@@ -114,9 +111,6 @@ export function AnalysisComposer({ payload }: { payload: PagePayload }) {
   const [notice, setNotice] = useState("");
   const [files, setFiles] = useState<File[]>([]);
   const [announcement, setAnnouncement] = useState("");
-  const [planMode, setPlanMode] = useState<"auto" | "required">("auto");
-  const [maxSteps, setMaxSteps] = useState<number | null>(6);
-  const [timeoutSeconds, setTimeoutSeconds] = useState<number | null>(180);
   const [completedPlan, setCompletedPlan] = useState<PlanView | null>(null);
   const [adhocOpen, setAdhocOpen] = useState(false);
   const [showcase, setShowcase] = useState<Showcase | null>(null);
@@ -340,6 +334,8 @@ export function AnalysisComposer({ payload }: { payload: PagePayload }) {
     };
     activeRef.current = active;
     // BFF 用范围做权限校验，但不会把 tenantId/workspaceId 透传给 Agent。
+    // 轮次/时限来自“主 Agent 运行策略”的默认值；对话不再暴露这些控件。
+    const runtimePolicy = readRuntimePolicy(scope.tenantId, scope.workspaceId);
     const body = {
       tenantId: scope.tenantId,
       workspaceId: scope.workspaceId,
@@ -350,9 +346,9 @@ export function AnalysisComposer({ payload }: { payload: PagePayload }) {
         ? { mode: "auto" as const }
         : { mode: "fixed" as const, provider_id: selected?.id },
       constraints: {
-        plan: planMode,
-        max_steps: maxSteps,
-        timeout_seconds: timeoutSeconds,
+        plan: "auto" as const,
+        max_steps: runtimePolicy.max_steps,
+        timeout_seconds: runtimePolicy.timeout_seconds,
       },
       showcase,
     };
@@ -499,58 +495,6 @@ export function AnalysisComposer({ payload }: { payload: PagePayload }) {
             ))}
           </select>
         </label>
-        <div className="analysis-settings" aria-label="本次运行设置">
-          <button
-            type="button"
-            className="setting-toggle"
-            aria-pressed={planMode === "required"}
-            title="要求模型先登记计划再执行"
-            onClick={() => setPlanMode((value) => (value === "required" ? "auto" : "required"))}
-            disabled={running}
-          >
-            先列计划
-          </button>
-          <label>
-            轮次
-            <input
-              type="number"
-              min={1}
-              value={maxSteps ?? ""}
-              aria-label="最大轮次"
-              disabled={running || maxSteps === null}
-              onChange={(event) => setMaxSteps(Math.max(1, Number(event.target.value) || 1))}
-            />
-            <input
-              type="checkbox"
-              className="setting-unlimited"
-              checked={maxSteps === null}
-              aria-label="轮次不限"
-              disabled={running}
-              onChange={(event) => setMaxSteps(event.target.checked ? null : 6)}
-            />
-            不限
-          </label>
-          <label>
-            时限
-            <input
-              type="number"
-              min={1}
-              value={timeoutSeconds ?? ""}
-              aria-label="执行时限（秒）"
-              disabled={running || timeoutSeconds === null}
-              onChange={(event) => setTimeoutSeconds(Math.max(1, Number(event.target.value) || 1))}
-            />
-            <input
-              type="checkbox"
-              className="setting-unlimited"
-              checked={timeoutSeconds === null}
-              aria-label="时限不限"
-              disabled={running}
-              onChange={(event) => setTimeoutSeconds(event.target.checked ? null : 180)}
-            />
-            不限
-          </label>
-        </div>
         <input
           ref={fileInput}
           type="file"
@@ -684,7 +628,6 @@ export function AnalysisComposer({ payload }: { payload: PagePayload }) {
               key={suggestion.label}
               onClick={() => {
                 setQuestion(suggestion.text);
-                setPlanMode(suggestion.plan);
                 setShowcase(suggestion.showcase ?? null);
                 api.setDirty(true);
                 input.current?.focus();

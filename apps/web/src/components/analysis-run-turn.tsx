@@ -488,7 +488,11 @@ function ExecutionTree({ nodes }: { nodes: RunExecutionNodeView[] }) {
     );
   }
   return (
-    <section className="analysis-execution" aria-label="执行过程">
+    <section className="analysis-execution" aria-label="分析过程">
+      <div className="execution-heading">
+        <strong>分析过程</strong>
+        <span>工作流 · SubAgent</span>
+      </div>
       {render(null, 0)}
     </section>
   );
