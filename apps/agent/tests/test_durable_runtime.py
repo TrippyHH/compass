@@ -57,7 +57,7 @@ def test_start_and_finish_completed_run(store) -> None:
 def test_wait_decision_is_idempotent_and_conflicts(store) -> None:
     ctx = context()
     run_id = uuid4()
-    store.start(ctx, run_id=run_id, request_id=uuid4(), question="调整预算")
+    session_id = store.start(ctx, run_id=run_id, request_id=uuid4(), question="调整预算")
     approval = RunApprovalView(
         approval_id=uuid4(),
         tool_name="apply_budget",
@@ -73,10 +73,36 @@ def test_wait_decision_is_idempotent_and_conflicts(store) -> None:
     approved = store.decide(ctx, run_id, "approve")
     assert approved.status == "approved"
     assert "已批准" in approved.message
+    detail = store.get_session(ctx, session_id)
+    assert detail.runs[0].status == "completed"
+    assert detail.messages[-1].role == "assistant"
     assert store.decide(ctx, run_id, "approve").status == "approved"
     with pytest.raises(DurableRunError) as conflict:
         store.decide(ctx, run_id, "reject")
     assert conflict.value.code == "conflict"
+
+
+def test_session_continuation_appends_run_and_uses_history(store) -> None:
+    ctx = context()
+    first = uuid4()
+    session_id = store.start(ctx, run_id=first, request_id=uuid4(), question="第一问")
+    store.finish(
+        first,
+        RunCompleted(final_answer="第一答", file=AnalysisFileNone()),
+        [],
+    )
+    second = uuid4()
+    store.start(
+        ctx,
+        run_id=second,
+        request_id=uuid4(),
+        question="第二问",
+        session_id=session_id,
+    )
+    assert store.history(ctx, session_id) == [("第一问", "第一答")]
+    detail = store.get_session(ctx, session_id)
+    assert len(detail.runs) == 2
+    assert [item.content for item in detail.messages] == ["第一问", "第一答", "第二问"]
 
 
 def test_other_owner_cannot_read_session(store) -> None:

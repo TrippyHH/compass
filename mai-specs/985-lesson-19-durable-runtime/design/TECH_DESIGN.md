@@ -47,12 +47,14 @@ POST /v1/analysis/runs/{run_id}/decision
 ```
 
 - 拒绝/批准只消费一次；相反决定返回 409；过期返回错误并标记 expired。
-- **限制**：没有恢复执行、没有 Checkpoint/权限复核、没有受控动作效果；批准按钮不会自动接续原 Run。
-- 等待期间资源已由执行器释放；Web 仅展示状态。
+- 决定后把原 Run 收口为 completed，写入最终助手消息；审批不重跑已完成步骤，也不执行真实副作用。
+- **限制**：没有动作执行/效果幂等、权限复核或 Checkpoint 接续；批准只表示分支关闭。
+- 等待期间资源已由执行器释放；Web 展示决定结果。
 
 ## 5. 刷新与恢复
 
 - 刷新后 Web 读取 Session 列表，点击历史会话回放持久事件与终态；不触发模型/工具/Workflow。
+- 新一轮请求携带 RunStarted 返回的 session_id；Agent 从消息表构建历史，并复用同一 Session。
 - 进程重启后 PostgreSQL 数据可读，但 **活跃 Run/流/Checkpoint 不恢复**；Redis Streams 与 Outbox 未交付。
 - 事件只在终态批量写库，运行中刷新可能看不到未提交进度；这是本切片的明确限制。
 

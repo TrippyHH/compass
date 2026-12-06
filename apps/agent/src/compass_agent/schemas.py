@@ -711,6 +711,7 @@ class AnalysisRunStart(StrictModel):
 
     request_id: UUID
     question: str = Field(min_length=1, max_length=8000)
+    session_id: UUID | None = None
     history: list[AnalysisHistoryItem] = Field(default_factory=list, max_length=12)
     selection: MainModelSelection
     constraints: AnalysisConstraints = Field(default_factory=AnalysisConstraints)
@@ -722,6 +723,7 @@ class RunStarted(StrictModel):
 
     type: Literal["run.started"] = "run.started"
     status: Literal["running"] = "running"
+    session_id: UUID | None = None
     model: str = ""
     tools_enabled: bool = False
     plan_mode: Literal["auto", "required"] = "auto"

@@ -211,6 +211,7 @@ export async function handleAnalysisRunRoute(
       authorized.context,
       {
         request_id: value.request_id,
+        session_id: value.session_id ?? null,
         question: value.question,
         history: value.history,
         selection: value.selection,

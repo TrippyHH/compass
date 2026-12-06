@@ -66,6 +66,7 @@ async function failure(response: Response): Promise<never> {
 
 export type AgentRunStartBody = {
   request_id: string;
+  session_id?: string | null;
   question: string;
   history: { question: string; answer: string }[];
   selection: { mode: "fixed" | "auto"; provider_id?: string };

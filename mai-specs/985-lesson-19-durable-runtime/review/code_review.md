@@ -12,7 +12,7 @@
 | --- | --- | --- | --- |
 | P1 | 无 Redis Streams/Outbox | `run_api.py` 仅终态写库 | 断线/运行中刷新未交付 |
 | P1 | 无 Checkpoint/Resume | `runtime/store.py` | 重启不能接续 |
-| P1 | 决定不执行动作 | `decide` | 仅记录 approved/rejected |
+| P1 | 决定只收口，不执行实际动作 | `decide` | 写 completed/助手消息，不写业务副作用 |
 | P2 | 同 requestId 冲突而非重放 | `DurableRuns.start` | 不产生第二个 Run，但没有重放 |
 | P2 | Web 历史列表未浏览器验收 | `analysis-composer.tsx` | 构建/路由测试通过 |
 
@@ -24,4 +24,4 @@
 
 ## 未验证
 
-Redis、重启恢复、旧库升级、浏览器 390px、审批后接续。
+Redis、重启恢复、旧库升级、浏览器 390px、实际动作执行/效果幂等。

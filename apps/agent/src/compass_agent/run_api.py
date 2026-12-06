@@ -178,6 +178,7 @@ async def _stream(
     runner: asyncio.Task[Any],
     control: RunControl,
     constraints: AnalysisConstraints,
+    session_id: UUID | None = None,
 ) -> AsyncIterator[str]:
     """SSE 生成器：先发 run.started，再按序转发进度，最后发唯一终态。"""
 
@@ -203,6 +204,7 @@ async def _stream(
             run_id=run_id,
             seq=sequence,
             event=RunStarted(
+                session_id=session_id,
                 plan_mode=constraints.plan,
                 max_steps=constraints.max_steps,
                 timeout_seconds=constraints.timeout_seconds,
@@ -259,6 +261,7 @@ async def start_run(
                 run_id=control.id,
                 request_id=payload.request_id,
                 question=payload.question,
+                session_id=payload.session_id,
             )
         except DurableRunError as exc:
             registry.finish(control)
@@ -280,10 +283,17 @@ async def start_run(
         registry.finish(control)
         raise
     queue: asyncio.Queue[Any] = asyncio.Queue(maxsize=QUEUE_EVENTS)
+    history = [(item.question, item.answer) for item in payload.history]
+    if durable is not None and payload.session_id is not None:
+        try:
+            history = durable.history(context, payload.session_id)
+        except DurableRunError as exc:
+            registry.finish(control)
+            raise ModelAPIError(exc.code, message=exc.message) from exc
     command = RunCommand(
         request_id=payload.request_id,
         question=payload.question,
-        history=tuple((item.question, item.answer) for item in payload.history),
+        history=tuple(history),
         selection=payload.selection,
         constraints=constraints,
         showcase=payload.showcase,
@@ -316,6 +326,7 @@ async def start_run(
             runner=runner,
             control=control,
             constraints=constraints,
+            session_id=session_id,
         ),
         media_type="text/event-stream",
         headers={

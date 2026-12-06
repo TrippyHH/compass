@@ -651,6 +651,8 @@ export interface components {
              */
             request_id: string;
             selection: components["schemas"]["MainModelSelection"];
+            /** Session Id */
+            session_id?: string | null;
             /** Showcase */
             showcase?: ("dynamic_workflow" | "budget_proposal" | "weekly_review") | null;
         };

@@ -18,21 +18,21 @@
 1. 无 Redis Streams/Outbox；终态批量写 SQL。
 2. 无 Checkpoint/Resume/Retry/Attempt 全量。
 3. 决定只记录批准/拒绝，不接续原 Run，不执行动作。
-4. 同一 requestId 返回冲突，不重放。
+4. 同一 requestId 返回冲突，不重放；同 Session 追问复用 session_id 和服务端历史。
 5. 历史列表最近 50 个，无稳定 URL/分页。
-6. Web 历史回放未做浏览器验收。
+6. Web 历史列表、审批按钮和回放未做浏览器验收。
 
 ## 验证
 
 | 检查 | 结果 |
 | --- | --- |
-| Agent pytest | 273 passed / 2 skipped |
+| Agent pytest | 274 passed / 2 skipped |
 | Web vitest | 89 passed（16 文件） |
 | Agent/Web lint/typecheck | 通过 |
 | Web build | 通过 |
 | SQL/契约/工作区 | 通过 |
 | 真 PostgreSQL 动态 Run | completed，Session 可读 |
-| 真 PostgreSQL 预算等待 | waiting → approved（无接续） |
+| 真 PostgreSQL 预算等待 | waiting → approved → completed（不执行实际副作用） |
 
 ## 未完成
 

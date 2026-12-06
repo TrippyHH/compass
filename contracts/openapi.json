@@ -281,6 +281,18 @@
           "selection": {
             "$ref": "#/components/schemas/MainModelSelection"
           },
+          "session_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Session Id"
+          },
           "showcase": {
             "anyOf": [
               {

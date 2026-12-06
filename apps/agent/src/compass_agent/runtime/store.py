@@ -69,6 +69,7 @@ class DurableRuns:
         run_id: UUID,
         request_id: UUID,
         question: str,
+        session_id: UUID | None = None,
     ) -> UUID:
         tenant_id, workspace_id, owner_id = _scope(context)
         with self._session() as session:
@@ -86,26 +87,47 @@ class DurableRuns:
                     raise DurableRunError("request_conflict", "请求编号已被其他会话使用。")
                 # 本切片不重放已受理 Run；拒绝同一 request_id 再起一个执行。
                 raise DurableRunError("request_conflict", "请求已受理，请从历史会话查看。")
-            title = question.strip().replace("\n", " ")[:40] or "未命名分析"
-            analysis = AnalysisSession(
-                session_id=uuid4(),
-                tenant_id=tenant_id,
-                workspace_id=workspace_id,
-                owner_user_id=owner_id,
-                title=title,
-                status="active",
-                created_at=datetime.now(UTC),
-                updated_at=datetime.now(UTC),
-            )
-            session.add(analysis)
-            session.flush()
+            if session_id is not None:
+                analysis = session.scalar(
+                    select(AnalysisSession).where(
+                        AnalysisSession.session_id == session_id,
+                        AnalysisSession.tenant_id == tenant_id,
+                        AnalysisSession.workspace_id == workspace_id,
+                        AnalysisSession.owner_user_id == owner_id,
+                    )
+                )
+                if analysis is None:
+                    raise DurableRunError("not_found", "未找到可继续的分析会话。")
+                last = session.scalar(
+                    select(AnalysisMessage.sequence)
+                    .where(AnalysisMessage.session_id == session_id)
+                    .order_by(AnalysisMessage.sequence.desc())
+                    .limit(1)
+                )
+                sequence = (last or 0) + 1
+                analysis.updated_at = datetime.now(UTC)
+            else:
+                title = question.strip().replace("\n", " ")[:40] or "未命名分析"
+                analysis = AnalysisSession(
+                    session_id=uuid4(),
+                    tenant_id=tenant_id,
+                    workspace_id=workspace_id,
+                    owner_user_id=owner_id,
+                    title=title,
+                    status="active",
+                    created_at=datetime.now(UTC),
+                    updated_at=datetime.now(UTC),
+                )
+                session.add(analysis)
+                session.flush()
+                sequence = 1
             session.add(
                 AnalysisMessage(
                     message_id=uuid4(),
                     session_id=analysis.session_id,
                     role="user",
                     content=question,
-                    sequence=1,
+                    sequence=sequence,
                     meta={},
                     created_at=datetime.now(UTC),
                 )
@@ -129,6 +151,36 @@ class DurableRuns:
                 session.rollback()
                 raise DurableRunError("request_conflict", "请求编号已被使用。") from exc
             return analysis.session_id
+
+    def history(self, context: TrustedContext, session_id: UUID) -> list[tuple[str, str]]:
+        tenant_id, workspace_id, owner_id = _scope(context)
+        with self._session() as session:
+            analysis = session.scalar(
+                select(AnalysisSession).where(
+                    AnalysisSession.session_id == session_id,
+                    AnalysisSession.tenant_id == tenant_id,
+                    AnalysisSession.workspace_id == workspace_id,
+                    AnalysisSession.owner_user_id == owner_id,
+                )
+            )
+            if analysis is None:
+                raise DurableRunError("not_found", "未找到该分析会话。")
+            rows = list(
+                session.scalars(
+                    select(AnalysisMessage)
+                    .where(AnalysisMessage.session_id == session_id)
+                    .order_by(AnalysisMessage.sequence)
+                )
+            )
+            pairs: list[tuple[str, str]] = []
+            question: str | None = None
+            for item in rows:
+                if item.role == "user":
+                    question = item.content
+                elif question is not None:
+                    pairs.append((question, item.content))
+                    question = None
+            return pairs
 
     def finish(self, run_id: UUID, result, events: list) -> None:
         with self._session() as session:
@@ -320,13 +372,45 @@ class DurableRuns:
             wait.status = target
             wait.decision = target
             wait.decided_at = now
+            analysis = session.get(AnalysisSession, run.session_id)
+            answer = (
+                "已批准该动作。课堂不写入实际预算，分析已收口。"
+                if decision == "approve"
+                else "已拒绝该动作，分析已收口。"
+            )
+            run.status = "completed"
+            run.result = {
+                "status": "completed",
+                "final_answer": answer,
+                "file": {"status": "none"},
+            }
+            run.updated_at = now
+            if analysis is not None:
+                analysis.updated_at = now
+            last = session.scalar(
+                select(AnalysisMessage.sequence)
+                .where(AnalysisMessage.session_id == run.session_id)
+                .order_by(AnalysisMessage.sequence.desc())
+                .limit(1)
+            )
+            session.add(
+                AnalysisMessage(
+                    message_id=uuid4(),
+                    session_id=run.session_id,
+                    role="assistant",
+                    content=answer,
+                    sequence=(last or 0) + 1,
+                    meta={"run_id": str(run_id), "decision": decision},
+                    created_at=now,
+                )
+            )
             session.commit()
             label = "已批准" if decision == "approve" else "已拒绝"
             return RunDecisionView(
                 run_id=run_id,
                 wait_id=wait.wait_id,
                 status=cast(Literal["approved", "rejected", "expired"], wait.status),
-                message=f"{label}，执行接续尚未在本切片启用。",
+                message=f"{label}，分析已收口；课堂不执行实际副作用。",
             )
 
 

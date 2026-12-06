@@ -17,6 +17,7 @@ export const analysisRunStart = z
     tenantId: uuid,
     workspaceId: uuid,
     request_id: uuid,
+    session_id: uuid.nullable().optional(),
     question: z.string().trim().min(1).max(8000),
     history: z
       .array(
@@ -220,6 +221,7 @@ export type RunEvent =
   | {
       type: "run.started";
       status: "running";
+      session_id?: string | null;
       model: string;
       tools_enabled: boolean;
       plan_mode?: "auto" | "required";

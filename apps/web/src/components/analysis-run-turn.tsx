@@ -95,6 +95,7 @@ export function AnalysisRunTurn({
   tenantId,
   workspaceId,
   onDownload,
+  onDecision,
 }: {
   state: RunTurnState;
   alias: string;
@@ -102,10 +103,13 @@ export function AnalysisRunTurn({
   tenantId: string;
   workspaceId: string;
   onDownload: (file: Extract<AnalysisFile, { status: "ready" }>) => void;
+  onDecision?: (runId: string, decision: "approve" | "reject") => Promise<void>;
 }) {
   // 过程区默认展开；收到首个完整成功终态时自动折叠一次，之后由用户控制。
   const [open, setOpen] = useState(true);
   const [now, setNow] = useState(() => Date.now());
+  const [deciding, setDeciding] = useState(false);
+  const [decisionError, setDecisionError] = useState("");
   const toggle = useRef<HTMLButtonElement>(null);
   const content = useRef<HTMLDivElement>(null);
   const collapsed = useRef(false);
@@ -122,6 +126,19 @@ export function AnalysisRunTurn({
           : "";
   const answer = useProgressiveAnswer(state.finalAnswer);
   const seconds = elapsedSeconds(state, now);
+
+  async function decide(runId: string, decision: "approve" | "reject") {
+    if (!onDecision || deciding) return;
+    setDeciding(true);
+    setDecisionError("");
+    try {
+      await onDecision(runId, decision);
+    } catch (cause) {
+      setDecisionError(cause instanceof Error ? cause.message : "提交失败，请重试。");
+    } finally {
+      setDeciding(false);
+    }
+  }
   const handoff = state.result?.status === "handoff" ? state.result : null;
   const waiting = state.result?.status === "waiting" ? state.result : null;
   const artifacts = state.result?.status === "completed" ? (state.result.artifacts ?? []) : [];
@@ -251,6 +268,26 @@ export function AnalysisRunTurn({
           <small className="muted">
             审批编号 {waiting.approval.approval_id} · {waiting.approval.reason}
           </small>
+          {onDecision && (
+            <div className="actions">
+              <button
+                type="button"
+                disabled={deciding}
+                onClick={() => void decide(waiting.run_id, "approve")}
+              >
+                批准并继续
+              </button>
+              <button
+                type="button"
+                className="secondary"
+                disabled={deciding}
+                onClick={() => void decide(waiting.run_id, "reject")}
+              >
+                拒绝
+              </button>
+            </div>
+          )}
+          {decisionError && <p className="notice">{decisionError}</p>}
         </section>
       )}
 
@@ -272,6 +309,26 @@ export function AnalysisRunTurn({
             提案编号 {waiting.proposal.proposal_id} · 渠道 {waiting.proposal.channel_code} ·
             本课不会写入实际预算
           </small>
+          {onDecision && (
+            <div className="actions">
+              <button
+                type="button"
+                disabled={deciding}
+                onClick={() => void decide(waiting.run_id, "approve")}
+              >
+                批准并继续
+              </button>
+              <button
+                type="button"
+                className="secondary"
+                disabled={deciding}
+                onClick={() => void decide(waiting.run_id, "reject")}
+              >
+                拒绝
+              </button>
+            </div>
+          )}
+          {decisionError && <p className="notice">{decisionError}</p>}
         </section>
       )}
 

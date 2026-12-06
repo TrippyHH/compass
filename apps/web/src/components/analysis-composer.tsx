@@ -409,6 +409,7 @@ export function AnalysisComposer({ payload }: { payload: PagePayload }) {
       tenantId: scope.tenantId,
       workspaceId: scope.workspaceId,
       request_id: requestId,
+      session_id: activeSession,
       question: content,
       history,
       selection: auto
@@ -428,7 +429,10 @@ export function AnalysisComposer({ payload }: { payload: PagePayload }) {
       (packet) => {
         updateRun(assistantId, (state) => applyRunEvent(state, packet));
         const event = packet.event;
-        if (event.type === "run.started") setAnnouncement("正在分析…");
+        if (event.type === "run.started") {
+          if (event.session_id) setActiveSession(event.session_id);
+          setAnnouncement("正在分析…");
+        }
         if (event.type === "tool.started") setAnnouncement(`正在${event.summary || "查询数据"}…`);
         if (event.type === "run.finished") {
           if (event.result.status === "completed" && event.result.plan?.total) {
@@ -482,6 +486,21 @@ export function AnalysisComposer({ payload }: { payload: PagePayload }) {
     if (composing.current || event.nativeEvent.isComposing) return;
     event.preventDefault();
     if (!sending) void send();
+  }
+
+  async function decideRun(runId: string, decision: "approve" | "reject") {
+    await api.request(
+      `analysis/runs/${runId}/decision?tenantId=${scope.tenantId}&workspaceId=${scope.workspaceId}`,
+      "POST",
+      { decision },
+    );
+    await refreshSessions();
+    const items = await api.request<AnalysisSessionView[]>(
+      `analysis/sessions?tenantId=${scope.tenantId}&workspaceId=${scope.workspaceId}`,
+    );
+    const target = activeSession ?? items[0]?.session_id;
+    if (target) await loadSession(target);
+    setNotice(decision === "approve" ? "已批准，分析已收口。" : "已拒绝，分析已收口。");
   }
 
   function downloadFile(file: Extract<AnalysisFile, { status: "ready" }>) {
@@ -652,6 +671,7 @@ export function AnalysisComposer({ payload }: { payload: PagePayload }) {
                 tenantId={scope.tenantId ?? ""}
                 workspaceId={scope.workspaceId ?? ""}
                 onDownload={downloadFile}
+                onDecision={decideRun}
               />
             ),
           )}

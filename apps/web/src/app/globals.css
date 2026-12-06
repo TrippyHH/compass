@@ -3290,3 +3290,7 @@ dd {
   border-color: var(--primary);
   background: #eef4ed;
 }
+
+.budget-waiting .actions {
+  margin-top: 8px;
+}

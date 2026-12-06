@@ -5,14 +5,14 @@
 [Feature 985 实施记录](../mai-specs/985-lesson-19-durable-runtime/IMPLEMENTATION.md)与[测试计划](../mai-specs/985-lesson-19-durable-runtime/test/TEST_PLAN.md)为本次证据真源。Agent 0005 新增 `analysis_session`、`analysis_message`、`analysis_run`、`analysis_wait`；Run 启动/终态写 Session/Message/Run/事件，`RunWaiting` 写等待点；新增会话列表/详情与决定 API，Web 增加历史会话列表和事件回放。
 
 - 真 PostgreSQL：动态 Run `3bfc551c-267e-43da-a8de-76107fa66f1b` completed，Session `6985a254-7d56-418b-9723-2b874feae716` 可读；预算 Run `5b2d7677-af26-4e26-8e7f-7d018c128bd3` waiting → approved（仅记录，不接续）。
-- Agent 273 passed / 2 skipped；Web 89 passed；lint/typecheck/build、契约与 SQL 检查通过。
+- Agent 274 passed / 2 skipped；Web 89 passed；lint/typecheck/build、契约与 SQL 检查通过。
 - 未交付：Redis Streams/Outbox、Checkpoint/Resume/Retry、Step/Attempt 全量、审批后动作执行/效果幂等、浏览器验收。
 
 ## 2026-12-06 · 分析过程展示与运行策略配置
 
 分析对话移除“先列计划/轮次/时限”控件；复杂任务由 `plan_request` 的多步标记自动触发 plan-and-execute，简单任务直接回答。执行树修复嵌套 `ul` 落入 58px 标签列导致的竖排，统一使用“分析过程”标题展示工作流与 SubAgent。轮次/时限移至“主 Agent”治理页，默认 6 轮/180 秒，可按租户/工作空间在浏览器保存；未配置时沿用默认。
 
-- Agent：273 passed / 2 skipped；Ruff/Pyright 通过。
+- Agent：274 passed / 2 skipped；Ruff/Pyright 通过。
 - Web：89 passed（16 文件）；lint/typecheck/build 通过。
 - 说明：治理页当前为浏览器本地策略，租户级数据库持久化仍需后续治理配置接入。
 
@@ -22,7 +22,7 @@ Agent（127.0.0.1:8000）与 Web（127.0.0.1:3000）启动，`/healthz`、`/read
 
 - OpenSandbox：`opensandbox==1.2.0`、`tools/sandbox.py`、`deploy/sandbox/`；每次调用独立容器，失败分类为 `sandbox_unavailable` / `analysis_timeout` / `sandbox_cleanup_unconfirmed`。
 - 工作流 Selector：`asyncio.create_subprocess_exec` 在 Windows Selector 抛 `NotImplementedError`，已改为线程封装的 `subprocess.Popen/run`；工作流与 Python 分析均有 Selector 回归测试。
-- Agent：273 passed / 2 skipped（Sandbox 集成测试需 `COMPASS_SANDBOX_TEST=1`）；真实 Sandbox 测试 1 passed；Ruff/Pyright 通过。
+- Agent：274 passed / 2 skipped（Sandbox 集成测试需 `COMPASS_SANDBOX_TEST=1`）；真实 Sandbox 测试 1 passed；Ruff/Pyright 通过。
 - Web：89 passed（16 文件）；lint/typecheck/build 通过。
 - 未验证：NFS-Ganesha/跨进程 Artifact、MCP、审批批准/恢复、真实发布 Retail、浏览器/390px。
 - 明确限制：当前是 Docker 计算 Sandbox，不是 NFS 持久卷；Artifact 仍是 Run 内登记字节。

@@ -4,7 +4,7 @@
 
 ## 结论
 
-**有条件通过（PostgreSQL 持久化切片）**。Session/Message/Run/Wait、列表/详情与决定记录可运行；Redis Streams、Checkpoint/Resume、Attempt 全量、审批后接续未交付，不能宣称 AC-01～AC-08、AC-11～AC-19 完成。
+**有条件通过（PostgreSQL 持久化切片）**。Session/Message/Run/Wait、列表/详情、同 Session 追问与决定收口可运行；Redis Streams、Checkpoint/Resume、Attempt 全量、审批后接续未交付，不能宣称 AC-01～AC-08、AC-11～AC-19 完成。
 
 ## 发现
 
@@ -21,7 +21,7 @@
 ## 复核条件
 
 1. 交付说明与测试计划逐项列出未满足 AC。
-2. 禁止把“决定已记录”描述为“审批后接续执行”。
+2. 禁止把“决定后收口”描述为“执行了实际副作用或接续原执行位置”。
 3. 未跑 Redis/重启/真实旧库升级前保持待验。
 
 ## AC 摘要

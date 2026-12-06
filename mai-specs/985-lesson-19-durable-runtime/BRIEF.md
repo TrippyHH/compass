@@ -31,4 +31,4 @@
 
 ## 当前验收
 
-Agent 存储/API 单测、Web 会话路由测试、真实 PostgreSQL 服务验证：动态 Run 完成并生成 Session，预算 Run 等待后记录批准，Session 列表/详情可读。刷新页面通过历史列表重新加载；完整 UI 语义与 Redis/重启接续待验。
+Agent 存储/API 单测、Web 会话路由测试、真实 PostgreSQL 服务验证：动态 Run 完成并生成 Session，预算 Run 等待→批准后收口，同一 Session 追问生成第二个 Run，列表/详情可读。Redis/Checkpoint/重启接续与完整 UI 语义待验。
