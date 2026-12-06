@@ -2,7 +2,14 @@
   "version": 1,
   "tools": [
     "codex",
-    "cursor"
+    "claudecode",
+    "cursor",
+    "copilot",
+    "mcode",
+    "qoder",
+    "qodercn",
+    "dsh",
+    "antigravity"
   ],
   "skills": [
     "my-create-feature",
