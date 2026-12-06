@@ -15,6 +15,8 @@ import type { AvailableModel, AvailableModels } from "@/contracts/models";
 import type {
   AnalysisCancelAck,
   AnalysisFile,
+  AnalysisSessionDetail,
+  AnalysisSessionView,
   PlanView,
   RunPacket,
 } from "@/contracts/analysis-run";
@@ -114,6 +116,8 @@ export function AnalysisComposer({ payload }: { payload: PagePayload }) {
   const [completedPlan, setCompletedPlan] = useState<PlanView | null>(null);
   const [adhocOpen, setAdhocOpen] = useState(false);
   const [showcase, setShowcase] = useState<Showcase | null>(null);
+  const [sessions, setSessions] = useState<AnalysisSessionView[]>([]);
+  const [activeSession, setActiveSession] = useState<string | null>(null);
   const activeRef = useRef<{
     assistantId: string;
     requestId: string;
@@ -123,9 +127,74 @@ export function AnalysisComposer({ payload }: { payload: PagePayload }) {
     abort: () => void;
   } | null>(null);
   const composing = useRef(false);
+  const scope = payload.session.scope;
+
+  const refreshSessions = useCallback(async () => {
+    if (!scope.tenantId || !scope.workspaceId) return;
+    try {
+      const items = await api.request<AnalysisSessionView[]>(
+        `analysis/sessions?tenantId=${scope.tenantId}&workspaceId=${scope.workspaceId}`,
+      );
+      setSessions(items);
+    } catch {
+      // 历史列表失败不阻断新分析。
+    }
+  }, [api, scope.tenantId, scope.workspaceId]);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => void refreshSessions(), 0);
+    return () => window.clearTimeout(timer);
+  }, [refreshSessions]);
+
+  async function loadSession(sessionId: string) {
+    if (sending) return;
+    try {
+      const detail = await api.request<AnalysisSessionDetail>(
+        `analysis/sessions/${sessionId}?tenantId=${scope.tenantId}&workspaceId=${scope.workspaceId}`,
+      );
+      const restored: Turn[] = [];
+      for (const run of detail.runs) {
+        let state = beginRun(run.request_id);
+        run.events.forEach((event, index) => {
+          state = applyRunEvent(state, {
+            protocol: "compass.run",
+            version: 1,
+            request_id: run.request_id,
+            run_id: run.run_id,
+            seq: index + 1,
+            event,
+          });
+        });
+        if (run.result) {
+          state = applyRunEvent(state, {
+            protocol: "compass.run",
+            version: 1,
+            request_id: run.request_id,
+            run_id: run.run_id,
+            seq: run.events.length + 1,
+            event: { type: "run.finished", result: run.result },
+          });
+        }
+        restored.push({ id: crypto.randomUUID(), role: "user", text: run.question });
+        restored.push({
+          id: crypto.randomUUID(),
+          role: "assistant",
+          run: state,
+          alias: "历史分析",
+          traceId: null,
+        });
+      }
+      setTurns(restored);
+      setContextStart(0);
+      setActiveSession(sessionId);
+      setCompletedPlan(null);
+      setAnnouncement("已加载历史分析会话。");
+    } catch {
+      setError("历史会话加载失败，请重试。");
+    }
+  }
   const planHide = useRef<number | null>(null);
   const canInvoke = payload.session.capabilities.includes("models.invoke");
-  const scope = payload.session.scope;
   const auto = modelId === AUTO_MODEL;
 
   const loadModels = useCallback(async () => {
@@ -403,6 +472,7 @@ export function AnalysisComposer({ payload }: { payload: PagePayload }) {
     } finally {
       setSending(false);
       activeRef.current = null;
+      void refreshSessions();
     }
   }
 
@@ -607,6 +677,48 @@ export function AnalysisComposer({ payload }: { payload: PagePayload }) {
           workspaceId={scope.workspaceId}
           onClose={() => setAdhocOpen(false)}
         />
+      )}
+      {sessions.length > 0 && (
+        <section className="analysis-history" aria-label="分析会话">
+          <header>
+            <strong>分析会话</strong>
+            <button
+              type="button"
+              className="secondary compact"
+              onClick={() => {
+                setTurns([]);
+                setActiveSession(null);
+                setContextStart(0);
+              }}
+              disabled={sending}
+            >
+              新建对话
+            </button>
+          </header>
+          <div className="analysis-history-list">
+            {sessions.map((item) => (
+              <button
+                type="button"
+                key={item.session_id}
+                className="analysis-history-item"
+                data-active={item.session_id === activeSession}
+                onClick={() => void loadSession(item.session_id)}
+                disabled={sending}
+              >
+                <span>{item.title}</span>
+                <small>
+                  {item.last_run_status === "waiting"
+                    ? "等待确认"
+                    : item.last_run_status === "completed"
+                      ? "已完成"
+                      : item.last_run_status === "failed"
+                        ? "失败"
+                        : "进行中"}
+                </small>
+              </button>
+            ))}
+          </div>
+        </section>
       )}
       <div className="composer-dock">
         {visiblePlan && <AnalysisPlanBar plan={visiblePlan} />}

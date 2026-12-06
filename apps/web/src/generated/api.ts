@@ -118,6 +118,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/analysis/runs/{run_id}/decision": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Decide Run */
+        post: operations["decide_run_v1_analysis_runs__run_id__decision_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/analysis/sessions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Sessions */
+        get: operations["list_sessions_v1_analysis_sessions_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/analysis/sessions/{session_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Session */
+        get: operations["get_session_v1_analysis_sessions__session_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/analysis/workflows": {
         parameters: {
             query?: never;
@@ -562,6 +613,28 @@ export interface components {
             /** Question */
             question: string;
         };
+        /** AnalysisMessageView */
+        AnalysisMessageView: {
+            /** Content */
+            content: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Message Id
+             * Format: uuid
+             */
+            message_id: string;
+            /**
+             * Role
+             * @enum {string}
+             */
+            role: "user" | "assistant";
+            /** Sequence */
+            sequence: number;
+        };
         /**
          * AnalysisRunStart
          * @description BFF 传给 Agent 的启动入参；浏览器提交的租户/空间范围不会进入 Agent。
@@ -580,6 +653,76 @@ export interface components {
             selection: components["schemas"]["MainModelSelection"];
             /** Showcase */
             showcase?: ("dynamic_workflow" | "budget_proposal" | "weekly_review") | null;
+        };
+        /** AnalysisRunView */
+        AnalysisRunView: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Events */
+            events?: {
+                [key: string]: unknown;
+            }[];
+            /** Question */
+            question: string;
+            /**
+             * Request Id
+             * Format: uuid
+             */
+            request_id: string;
+            /** Result */
+            result?: {
+                [key: string]: unknown;
+            } | null;
+            /**
+             * Run Id
+             * Format: uuid
+             */
+            run_id: string;
+            /** Status */
+            status: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
+        /** AnalysisSessionDetail */
+        AnalysisSessionDetail: {
+            /** Messages */
+            messages: components["schemas"]["AnalysisMessageView"][];
+            /** Runs */
+            runs: components["schemas"]["AnalysisRunView"][];
+            session: components["schemas"]["AnalysisSessionView"];
+        };
+        /** AnalysisSessionView */
+        AnalysisSessionView: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Last Run Status */
+            last_run_status?: string | null;
+            /**
+             * Session Id
+             * Format: uuid
+             */
+            session_id: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "active" | "archived";
+            /** Title */
+            title: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
         };
         /** AttemptSummary */
         AttemptSummary: {
@@ -1425,6 +1568,34 @@ export interface components {
         };
         /** RootModel[Union[AnalysisCancelAccepted, AnalysisCancelAlreadyTerminal]] */
         RootModel_Union_AnalysisCancelAccepted__AnalysisCancelAlreadyTerminal__: components["schemas"]["AnalysisCancelAccepted"] | components["schemas"]["AnalysisCancelAlreadyTerminal"];
+        /** RunDecisionRequest */
+        RunDecisionRequest: {
+            /**
+             * Decision
+             * @enum {string}
+             */
+            decision: "approve" | "reject";
+        };
+        /** RunDecisionView */
+        RunDecisionView: {
+            /** Message */
+            message: string;
+            /**
+             * Run Id
+             * Format: uuid
+             */
+            run_id: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "approved" | "rejected" | "expired";
+            /**
+             * Wait Id
+             * Format: uuid
+             */
+            wait_id: string;
+        };
         /** SavedProvider */
         SavedProvider: {
             /**
@@ -1778,6 +1949,92 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RootModel_Union_AnalysisCancelAccepted__AnalysisCancelAlreadyTerminal__"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    decide_run_v1_analysis_runs__run_id__decision_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RunDecisionRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunDecisionView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_sessions_v1_analysis_sessions_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AnalysisSessionView"][];
+                };
+            };
+        };
+    };
+    get_session_v1_analysis_sessions__session_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AnalysisSessionDetail"];
                 };
             };
             /** @description Validation Error */

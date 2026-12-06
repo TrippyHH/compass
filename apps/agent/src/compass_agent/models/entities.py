@@ -185,3 +185,106 @@ class WorkflowAsset(Base):
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, default=utcnow, onupdate=utcnow
     )
+
+
+class AnalysisSession(Base):
+    __tablename__ = "analysis_session"
+    __table_args__ = (
+        Index(
+            "ix_analysis_session_scope_updated",
+            "tenant_id",
+            "workspace_id",
+            "owner_user_id",
+            "updated_at",
+        ),
+        CheckConstraint("status IN ('active', 'archived')", name="ck_analysis_session_status"),
+    )
+
+    session_id: Mapped[UUID] = mapped_column(Uuid, primary_key=True)
+    tenant_id: Mapped[UUID] = mapped_column(Uuid, nullable=False)
+    workspace_id: Mapped[UUID] = mapped_column(Uuid, nullable=False)
+    owner_user_id: Mapped[UUID] = mapped_column(Uuid, nullable=False)
+    title: Mapped[str] = mapped_column(String(200), nullable=False)
+    status: Mapped[str] = mapped_column(String(16), nullable=False, default="active")
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=utcnow
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=utcnow, onupdate=utcnow
+    )
+
+
+class AnalysisMessage(Base):
+    __tablename__ = "analysis_message"
+    __table_args__ = (
+        UniqueConstraint("session_id", "sequence", name="ux_analysis_message_sequence"),
+        Index("ix_analysis_message_session", "session_id", "sequence"),
+    )
+
+    message_id: Mapped[UUID] = mapped_column(Uuid, primary_key=True)
+    session_id: Mapped[UUID] = mapped_column(
+        Uuid, ForeignKey("analysis_session.session_id", ondelete="CASCADE"), nullable=False
+    )
+    role: Mapped[str] = mapped_column(String(16), nullable=False)
+    content: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    sequence: Mapped[int] = mapped_column(Integer, nullable=False)
+    meta: Mapped[dict] = mapped_column(JSON, nullable=False, default=dict)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=utcnow
+    )
+
+
+class AnalysisRun(Base):
+    __tablename__ = "analysis_run"
+    __table_args__ = (
+        UniqueConstraint("request_id", name="ux_analysis_run_request"),
+        Index("ix_analysis_run_session", "session_id", "created_at"),
+        Index("ix_analysis_run_status", "status", "updated_at"),
+        CheckConstraint(
+            "status IN ('running','waiting','paused','cancelling','completed','failed','canceled')",
+            name="ck_analysis_run_status",
+        ),
+    )
+
+    run_id: Mapped[UUID] = mapped_column(Uuid, primary_key=True)
+    session_id: Mapped[UUID] = mapped_column(
+        Uuid, ForeignKey("analysis_session.session_id", ondelete="CASCADE"), nullable=False
+    )
+    request_id: Mapped[UUID] = mapped_column(Uuid, nullable=False)
+    question: Mapped[str] = mapped_column(Text, nullable=False)
+    status: Mapped[str] = mapped_column(String(16), nullable=False, default="running")
+    result: Mapped[dict | None] = mapped_column(JSON)
+    events: Mapped[list] = mapped_column(JSON, nullable=False, default=list)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=utcnow
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=utcnow, onupdate=utcnow
+    )
+
+
+class AnalysisWait(Base):
+    __tablename__ = "analysis_wait"
+    __table_args__ = (
+        UniqueConstraint("run_id", name="ux_analysis_wait_run"),
+        Index("ix_analysis_wait_status_expiry", "status", "expires_at"),
+        CheckConstraint(
+            "status IN ('pending','approved','rejected','expired')",
+            name="ck_analysis_wait_status",
+        ),
+    )
+
+    wait_id: Mapped[UUID] = mapped_column(Uuid, primary_key=True)
+    run_id: Mapped[UUID] = mapped_column(
+        Uuid, ForeignKey("analysis_run.run_id", ondelete="CASCADE"), nullable=False
+    )
+    status: Mapped[str] = mapped_column(String(16), nullable=False, default="pending")
+    proposal: Mapped[dict | None] = mapped_column(JSON)
+    approval: Mapped[dict | None] = mapped_column(JSON)
+    message: Mapped[str] = mapped_column(String(400), nullable=False, default="")
+    decision: Mapped[str | None] = mapped_column(String(16))
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    decided_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=utcnow
+    )

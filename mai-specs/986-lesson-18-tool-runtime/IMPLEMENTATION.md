@@ -28,8 +28,8 @@
 
 | 检查 | 结果 |
 | --- | --- |
-| Agent pytest | 270 passed / 2 skipped（Sandbox 集成测试需 `COMPASS_SANDBOX_TEST=1`） |
-| Web vitest | 88 passed（16 文件） |
+| Agent pytest | 273 passed / 2 skipped（Sandbox 集成测试需 `COMPASS_SANDBOX_TEST=1`） |
+| Web vitest | 89 passed（16 文件） |
 | Agent/Web lint/typecheck | 通过 |
 | Agent 离线 wheel/sdist | 通过 |
 | Web build | 通过（Next 16 生产构建） |

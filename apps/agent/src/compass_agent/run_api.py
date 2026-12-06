@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import logging
 from collections.abc import AsyncIterator
 from typing import Any
 from uuid import UUID
@@ -35,6 +36,7 @@ from compass_agent.runtime.control import (
     RunRegistry,
 )
 from compass_agent.runtime.executor import AgentExecutor, RunCommand, message_for
+from compass_agent.runtime.store import DurableRunError, DurableRuns
 from compass_agent.schemas import (
     AdhocQueryRequest,
     AdhocQueryResponse,
@@ -43,7 +45,11 @@ from compass_agent.schemas import (
     AnalysisCancelAlreadyTerminal,
     AnalysisConstraints,
     AnalysisRunStart,
+    AnalysisSessionDetail,
+    AnalysisSessionView,
     RetailCatalog,
+    RunDecisionRequest,
+    RunDecisionView,
     RunFailed,
     RunFinished,
     RunPacket,
@@ -56,6 +62,7 @@ router = APIRouter(prefix="/v1/analysis", tags=["analysis"])
 
 # 20 轮 × 多工具的事件量可达数百；队列满时丢弃展示事件，计划/终态另有兜底。
 QUEUE_EVENTS = 512
+_LOG = logging.getLogger(__name__)
 
 
 def _owner(context: TrustedContext) -> OwnerKey:
@@ -76,6 +83,14 @@ def _registry(request: Request) -> RunRegistry:
     if registry is None:
         raise ModelAPIError("unavailable", message="分析执行器尚未就绪。")
     return registry
+
+
+def _durable(request: Request) -> DurableRuns | None:
+    return getattr(request.app.state, "durable_runs", None)
+
+
+def _session_id_header(session_id: UUID) -> dict[str, str]:
+    return {"X-Compass-Session-Id": str(session_id)}
 
 
 def _executor(request: Request) -> AgentExecutor:
@@ -118,10 +133,14 @@ async def _produce(
     registry: RunRegistry,
     queue: asyncio.Queue[Any],
     observation: Any | None,
+    durable: DurableRuns | None = None,
 ) -> None:
     """Run 生产任务：执行、收口唯一终态、登记摘要并投递结束哨兵。"""
 
+    events: list[Any] = []
+
     async def emit(event: Any) -> None:
+        events.append(event)
         _put(queue, event)
 
     result: Any = None
@@ -140,6 +159,12 @@ async def _produce(
                 "internal_error", message_for("internal_error")
             )
         registry.finish(control)
+        if durable is not None:
+            try:
+                durable.finish(control.id, result, events)
+            except Exception:
+                # 持久化失败不能改变已提交的执行终态；页面仍可从内存收到结果。
+                pass
         _finish_root(observation, getattr(result, "status", "failed"))
         _put(queue, None)
 
@@ -217,6 +242,7 @@ async def start_run(
     # 用户在问题里明确要求先列计划时，与页面开关等价，事件与执行器用同一口径。
     if constraints.plan == "auto" and plan_request(payload.question):
         constraints = constraints.model_copy(update={"plan": "required"})
+    durable = _durable(request)
     try:
         control = registry.register(
             _owner(context),
@@ -225,6 +251,22 @@ async def start_run(
         )
     except RunCapacityExceeded as exc:
         raise ModelAPIError("too_many_runs", message="当前分析任务较多，请稍后重试。") from exc
+    session_id: UUID | None = None
+    if durable is not None:
+        try:
+            session_id = durable.start(
+                context,
+                run_id=control.id,
+                request_id=payload.request_id,
+                question=payload.question,
+            )
+        except DurableRunError as exc:
+            registry.finish(control)
+            raise ModelAPIError(exc.code, message=exc.message) from exc
+        except Exception:
+            # 持久化不可用时不能阻断执行；事件仍会实时返回，但本 Run 不进入历史。
+            _LOG.exception("durable session start failed")
+            durable = None
     executor = _executor(request)
     try:
         observation = _begin_root(
@@ -257,6 +299,7 @@ async def start_run(
                 registry=registry,
                 queue=queue,
                 observation=observation,
+                durable=durable,
             ),
         )
     except BaseException:
@@ -280,6 +323,7 @@ async def start_run(
             "X-Accel-Buffering": "no",
             "Connection": "keep-alive",
             "X-Compass-Run-Id": str(control.id),
+            **(_session_id_header(session_id) if session_id else {}),
         },
     )
 
@@ -348,3 +392,46 @@ async def retail_query(
         return await _executor(request).adhoc.query(context, payload.sql)
     except adhoc.AdhocError as exc:
         raise ModelAPIError(exc.code, message=exc.message) from exc
+
+
+@router.get("/sessions", response_model=list[AnalysisSessionView])
+def list_sessions(
+    request: Request, context: TrustedContext = Depends(tenant_chat)
+) -> list[AnalysisSessionView]:
+    durable = _durable(request)
+    if durable is None:
+        return []
+    try:
+        return durable.list_sessions(context)
+    except DurableRunError as exc:
+        raise ModelAPIError(exc.code, message=exc.message) from exc
+
+
+@router.get("/sessions/{session_id}", response_model=AnalysisSessionDetail)
+def get_session(
+    request: Request, session_id: UUID, context: TrustedContext = Depends(tenant_chat)
+) -> AnalysisSessionDetail:
+    durable = _durable(request)
+    if durable is None:
+        raise ModelAPIError("not_found", message="当前未启用持久会话。")
+    try:
+        return durable.get_session(context, session_id)
+    except DurableRunError as exc:
+        raise ModelAPIError(exc.code, message=exc.message) from exc
+
+
+@router.post("/runs/{run_id}/decision", response_model=RunDecisionView)
+def decide_run(
+    request: Request,
+    run_id: UUID,
+    payload: RunDecisionRequest,
+    context: TrustedContext = Depends(tenant_chat),
+) -> RunDecisionView:
+    durable = _durable(request)
+    if durable is None:
+        raise ModelAPIError("not_found", message="当前未启用持久审批。")
+    try:
+        return durable.decide(context, run_id, payload.decision)
+    except DurableRunError as exc:
+        code = exc.code if exc.code in {"not_found", "conflict"} else "conflict"
+        raise ModelAPIError(code, message=exc.message) from exc

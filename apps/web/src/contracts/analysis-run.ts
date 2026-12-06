@@ -436,3 +436,44 @@ export const workflowDraftConfirm = z.strictObject({
   workspaceId: uuid,
   name: z.string().trim().min(1).max(80),
 });
+
+export type AnalysisSessionView = {
+  session_id: string;
+  title: string;
+  status: "active" | "archived";
+  last_run_status?: string | null;
+  created_at: string;
+  updated_at: string;
+};
+
+export type AnalysisMessageView = {
+  message_id: string;
+  role: "user" | "assistant";
+  content: string;
+  sequence: number;
+  created_at: string;
+};
+
+export type AnalysisRunView = {
+  run_id: string;
+  request_id: string;
+  question: string;
+  status: string;
+  result?: RunResult | null;
+  events: RunPacket["event"][];
+  created_at: string;
+  updated_at: string;
+};
+
+export type AnalysisSessionDetail = {
+  session: AnalysisSessionView;
+  messages: AnalysisMessageView[];
+  runs: AnalysisRunView[];
+};
+
+export type RunDecisionView = {
+  run_id: string;
+  wait_id: string;
+  status: "approved" | "rejected" | "expired";
+  message: string;
+};

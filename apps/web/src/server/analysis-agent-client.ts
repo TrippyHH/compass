@@ -10,6 +10,9 @@ import {
 } from "../contracts/analysis-run";
 import type {
   AdhocQueryResponse,
+  AnalysisSessionDetail,
+  AnalysisSessionView,
+  RunDecisionView,
   AnalysisCancelAck,
   RetailCatalog,
   RunPacket,
@@ -164,6 +167,46 @@ export const analysisAgentClient = {
     const parsed = adhocQueryResponseSchema.safeParse(value);
     if (!parsed.success) throw new ApplicationError("unavailable", "临时查数结果不符合契约。");
     return parsed.data;
+  },
+
+  async listSessions(
+    context: AgentTrustedContext,
+    signal: AbortSignal,
+  ): Promise<AnalysisSessionView[]> {
+    const response = await send("/v1/analysis/sessions", {
+      method: "GET",
+      context,
+      signal,
+    });
+    return (await response.json()) as AnalysisSessionView[];
+  },
+
+  async getSession(
+    context: AgentTrustedContext,
+    sessionId: string,
+    signal: AbortSignal,
+  ): Promise<AnalysisSessionDetail> {
+    const response = await send(`/v1/analysis/sessions/${sessionId}`, {
+      method: "GET",
+      context,
+      signal,
+    });
+    return (await response.json()) as AnalysisSessionDetail;
+  },
+
+  async decideRun(
+    context: AgentTrustedContext,
+    runId: string,
+    decision: "approve" | "reject",
+    signal: AbortSignal,
+  ): Promise<RunDecisionView> {
+    const response = await send(`/v1/analysis/runs/${runId}/decision`, {
+      method: "POST",
+      context,
+      body: { decision },
+      signal,
+    });
+    return (await response.json()) as RunDecisionView;
   },
 
   async listWorkflows(

@@ -8,6 +8,7 @@ Agent Runtime 与推理业务应用。FastAPI + SQLAlchemy + psycopg + Alembic�
 
 - `/healthz`：进程存活，无数据库依赖。
 - `/readyz`：数据库、演示表与模型表可用性；未迁移时返回 503。
+- `GET /v1/analysis/sessions`、`GET /v1/analysis/sessions/{id}`：当前主体的持久分析会话、消息与 Run 事件；`POST /v1/analysis/runs/{id}/decision`：记录 HITL 批准/拒绝（本切片不接续执行）。
 - `/v1/demo/overview`：固定合成数据聚合；默认关闭，启用后仍只读。
 - `/v1/models/*`：平台模型目录、Provider 管理、能力测试、调用记录与观测；契约见 [schemas.py](src/compass_agent/schemas.py) 与 [model_api.py](src/compass_agent/model_api.py)。
 - `POST /v1/analysis/runs`：唯一分析推理入口。一次请求创建一个 Run，在同一 ReAct 循环中推进模型与工具（轮次可配到 20 以上或选择不限）；模型可调用 `retail_sales`、`todo_write`、`submit_analysis`、`retail_catalog`、`retail_sql`，返回 `compass.run` v1 SSE。入参 `constraints` 控制 plan=auto/required、轮次与时限（默认 6 / 180 秒，正整数或 null=不限）；`POST /v1/analysis/runs/{run_id}/cancel` 只回执，原流返回清理后的唯一终态。实现见 [runtime/](src/compass_agent/runtime/) 与 [run_api.py](src/compass_agent/run_api.py)，课堂说明见 [docs/lesson-16-autonomous-execution.md](../../docs/lesson-16-autonomous-execution.md)。
@@ -79,9 +80,9 @@ uv add --package compass-agent httpx cryptography jsonschema litellm-core==1.106
 
 ## 数据库
 
-迁移唯一源为 [migrations/versions](migrations/versions/)：0001 演示样本不可改写，0002 新增 `model_provider`、`model_change`、`model_call`，0003 为 `model_call` 追加可空 `execution` 摘要，0004 新增 `workflow_asset`。运行、迁移和完整/增量 SQL 的说明见 [agent/main](db/main/README.md)。
+迁移唯一源为 [migrations/versions](migrations/versions/)：0001 演示样本不可改写，0002 新增 `model_provider`、`model_change`、`model_call`，0003 为 `model_call` 追加可空 `execution` 摘要，0004 新增 `workflow_asset`，0005 新增 `analysis_session`、`analysis_message`、`analysis_run`、`analysis_wait`。运行、迁移和完整/增量 SQL 的说明见 [agent/main](db/main/README.md)。
 
-升级到第 17 课后必须先执行 `pnpm db:migrate -F agent`。应用不会在启动时隐式迁移；资产接口需要 0004，缺少 `workflow_asset` 时保存/列表不可用，但普通分析与三场景执行仍可运行。
+升级到第 19 课后必须先执行 `pnpm db:migrate -F agent`。应用不会在启动时隐式迁移；资产接口需要 0004，缺少 `workflow_asset` 时保存/列表不可用，但普通分析与三场景执行仍可运行。
 
 ```bash
 pnpm db:migrate -F agent

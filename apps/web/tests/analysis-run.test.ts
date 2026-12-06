@@ -346,6 +346,28 @@ describe("analysis run BFF route", () => {
     vi.unstubAllEnvs();
   });
 
+  it("forwards session list and detail with owner scope", async () => {
+    vi.stubEnv("COMPASS_AGENT_SERVICE_TOKEN", "service-token");
+    const fetchMock = vi.fn(async () => Response.json([]));
+    vi.stubGlobal("fetch", fetchMock);
+    const response = await handleAnalysisRunRoute({
+      request: new Request(
+        `http://127.0.0.1:3000/api/web/v1/analysis/sessions?tenantId=${TENANT}&workspaceId=${WORKSPACE}`,
+      ),
+      token: "session-token",
+      method: "GET",
+      path: ["analysis", "sessions"],
+      body: undefined,
+      execute: executeFor({ scopes: [] }),
+    });
+    expect(response?.status).toBe(200);
+    expect(await response?.json()).toEqual([]);
+    const [url] = fetchMock.mock.calls[0] as unknown as [string];
+    expect(url).toContain("/v1/analysis/sessions");
+    vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
+  });
+
   it("rejects unauthorized callers before any upstream request", async () => {
     const fetchMock = vi.fn();
     vi.stubGlobal("fetch", fetchMock);

@@ -212,6 +212,46 @@
         "title": "AnalysisHistoryItem",
         "type": "object"
       },
+      "AnalysisMessageView": {
+        "additionalProperties": false,
+        "properties": {
+          "content": {
+            "title": "Content",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "message_id": {
+            "format": "uuid",
+            "title": "Message Id",
+            "type": "string"
+          },
+          "role": {
+            "enum": [
+              "user",
+              "assistant"
+            ],
+            "title": "Role",
+            "type": "string"
+          },
+          "sequence": {
+            "title": "Sequence",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "message_id",
+          "role",
+          "content",
+          "sequence",
+          "created_at"
+        ],
+        "title": "AnalysisMessageView",
+        "type": "object"
+      },
       "AnalysisRunStart": {
         "additionalProperties": false,
         "description": "BFF 传给 Agent 的启动入参；浏览器提交的租户/空间范围不会进入 Agent。",
@@ -264,6 +304,150 @@
           "selection"
         ],
         "title": "AnalysisRunStart",
+        "type": "object"
+      },
+      "AnalysisRunView": {
+        "additionalProperties": false,
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "events": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Events",
+            "type": "array"
+          },
+          "question": {
+            "title": "Question",
+            "type": "string"
+          },
+          "request_id": {
+            "format": "uuid",
+            "title": "Request Id",
+            "type": "string"
+          },
+          "result": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Result"
+          },
+          "run_id": {
+            "format": "uuid",
+            "title": "Run Id",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "run_id",
+          "request_id",
+          "question",
+          "status",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "AnalysisRunView",
+        "type": "object"
+      },
+      "AnalysisSessionDetail": {
+        "additionalProperties": false,
+        "properties": {
+          "messages": {
+            "items": {
+              "$ref": "#/components/schemas/AnalysisMessageView"
+            },
+            "title": "Messages",
+            "type": "array"
+          },
+          "runs": {
+            "items": {
+              "$ref": "#/components/schemas/AnalysisRunView"
+            },
+            "title": "Runs",
+            "type": "array"
+          },
+          "session": {
+            "$ref": "#/components/schemas/AnalysisSessionView"
+          }
+        },
+        "required": [
+          "session",
+          "messages",
+          "runs"
+        ],
+        "title": "AnalysisSessionDetail",
+        "type": "object"
+      },
+      "AnalysisSessionView": {
+        "additionalProperties": false,
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "last_run_status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Run Status"
+          },
+          "session_id": {
+            "format": "uuid",
+            "title": "Session Id",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "active",
+              "archived"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "session_id",
+          "title",
+          "status",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "AnalysisSessionView",
         "type": "object"
       },
       "AttemptSummary": {
@@ -2494,6 +2678,60 @@
         ],
         "title": "RootModel[Union[AnalysisCancelAccepted, AnalysisCancelAlreadyTerminal]]"
       },
+      "RunDecisionRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "decision": {
+            "enum": [
+              "approve",
+              "reject"
+            ],
+            "title": "Decision",
+            "type": "string"
+          }
+        },
+        "required": [
+          "decision"
+        ],
+        "title": "RunDecisionRequest",
+        "type": "object"
+      },
+      "RunDecisionView": {
+        "additionalProperties": false,
+        "properties": {
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "run_id": {
+            "format": "uuid",
+            "title": "Run Id",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "approved",
+              "rejected",
+              "expired"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "wait_id": {
+            "format": "uuid",
+            "title": "Wait Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "run_id",
+          "wait_id",
+          "status",
+          "message"
+        ],
+        "title": "RunDecisionView",
+        "type": "object"
+      },
       "SavedProvider": {
         "additionalProperties": false,
         "properties": {
@@ -3133,6 +3371,127 @@
           }
         },
         "summary": "Cancel Run",
+        "tags": [
+          "analysis"
+        ]
+      }
+    },
+    "/v1/analysis/runs/{run_id}/decision": {
+      "post": {
+        "operationId": "decide_run_v1_analysis_runs__run_id__decision_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Run Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RunDecisionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunDecisionView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Decide Run",
+        "tags": [
+          "analysis"
+        ]
+      }
+    },
+    "/v1/analysis/sessions": {
+      "get": {
+        "operationId": "list_sessions_v1_analysis_sessions_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/AnalysisSessionView"
+                  },
+                  "title": "Response List Sessions V1 Analysis Sessions Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Sessions",
+        "tags": [
+          "analysis"
+        ]
+      }
+    },
+    "/v1/analysis/sessions/{session_id}": {
+      "get": {
+        "operationId": "get_session_v1_analysis_sessions__session_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Session Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AnalysisSessionDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Session",
         "tags": [
           "analysis"
         ]

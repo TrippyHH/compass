@@ -1201,3 +1201,48 @@ class AdhocQueryResponse(StrictModel):
     row_count: int = Field(ge=0, le=50)
     truncated: bool = False
     duration_ms: int = Field(default=0, ge=0)
+
+
+class AnalysisSessionView(StrictModel):
+    session_id: UUID
+    title: str
+    status: Literal["active", "archived"]
+    last_run_status: str | None = None
+    created_at: datetime
+    updated_at: datetime
+
+
+class AnalysisMessageView(StrictModel):
+    message_id: UUID
+    role: Literal["user", "assistant"]
+    content: str
+    sequence: int
+    created_at: datetime
+
+
+class AnalysisRunView(StrictModel):
+    run_id: UUID
+    request_id: UUID
+    question: str
+    status: str
+    result: dict | None = None
+    events: list[dict] = Field(default_factory=list)
+    created_at: datetime
+    updated_at: datetime
+
+
+class AnalysisSessionDetail(StrictModel):
+    session: AnalysisSessionView
+    messages: list[AnalysisMessageView]
+    runs: list[AnalysisRunView]
+
+
+class RunDecisionRequest(StrictModel):
+    decision: Literal["approve", "reject"]
+
+
+class RunDecisionView(StrictModel):
+    run_id: UUID
+    wait_id: UUID
+    status: Literal["approved", "rejected", "expired"]
+    message: str

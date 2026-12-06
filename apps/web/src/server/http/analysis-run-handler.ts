@@ -36,8 +36,11 @@ export function isAnalysisRunRoute(path: string[]): boolean {
   if (path[1] === "retail" && path.length === 3)
     return path[2] === "catalog" || path[2] === "query";
   if (path[1] === "workflows") return path.length <= 5;
+  if (path[1] === "sessions") return path.length === 2 || path.length === 3;
   if (path[1] !== "runs") return false;
-  return path.length === 2 || (path.length === 4 && path[3] === "cancel");
+  return (
+    path.length === 2 || (path.length === 4 && (path[3] === "cancel" || path[3] === "decision"))
+  );
 }
 
 /** 复用模型权限服务：有效工作区 + module.analysis + models.invoke。 */
@@ -65,6 +68,56 @@ export async function handleAnalysisRunRoute(
 
   const { request, token, method, path, body, execute } = input;
   if (!isAnalysisRunRoute(path)) return null;
+
+  if (path[1] === "sessions") {
+    const url = new URL(request.url);
+    const scope = analysisRetailScope.parse({
+      tenantId: url.searchParams.get("tenantId"),
+      workspaceId: url.searchParams.get("workspaceId"),
+    });
+    const authorized = await authorize(execute, token, scope.tenantId, scope.workspaceId);
+    if (path.length === 2) {
+      if (method !== "GET") return null;
+      return jsonResponse(
+        await analysisAgentClient.listSessions(authorized.context, signalFor(request, 10_000)),
+        authorized.revision,
+      );
+    }
+    if (path.length === 3 && method === "GET") {
+      const sessionId = dto.uuid.parse(path[2]);
+      return jsonResponse(
+        await analysisAgentClient.getSession(
+          authorized.context,
+          sessionId,
+          signalFor(request, 10_000),
+        ),
+        authorized.revision,
+      );
+    }
+    return null;
+  }
+
+  if (path[1] === "runs" && path.length === 4 && path[3] === "decision") {
+    if (method !== "POST") return null;
+    const url = new URL(request.url);
+    const scope = analysisRetailScope.parse({
+      tenantId: url.searchParams.get("tenantId"),
+      workspaceId: url.searchParams.get("workspaceId"),
+    });
+    const decision = (body as { decision?: unknown } | null)?.decision;
+    if (decision !== "approve" && decision !== "reject") reject("validation_failed");
+    const authorized = await authorize(execute, token, scope.tenantId, scope.workspaceId);
+    const runId = dto.uuid.parse(path[2]);
+    return jsonResponse(
+      await analysisAgentClient.decideRun(
+        authorized.context,
+        runId,
+        decision,
+        signalFor(request, 10_000),
+      ),
+      authorized.revision,
+    );
+  }
 
   if (path[1] === "workflows") {
     if (path.length === 2) {

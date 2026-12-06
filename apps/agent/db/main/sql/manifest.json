@@ -1,9 +1,9 @@
 {
   "owner": "agent",
   "databaseKey": "main",
-  "feature": "987",
+  "feature": "985",
   "from": "empty",
-  "to": "0004_workflow_assets",
+  "to": "0005_durable_runtime",
   "engine": "PostgreSQL 17",
   "tool": "Alembic 1.15 / SQLAlchemy 2.0",
   "sourceRevision": "working-tree; fixed by source SHA-256",
@@ -23,16 +23,20 @@
     {
       "source": "migrations/versions/0004_workflow_assets.py",
       "sha256": "cbf2f5ddc591111f6d122bb855373ffa18d0d84fac2d3e4385f16a0ccee4b841"
+    },
+    {
+      "source": "migrations/versions/0005_durable_runtime.py",
+      "sha256": "4c55e266411671829215da3fe8134d2e4ea0dfaa9781fb873a304a90ecb73f16"
     }
   ],
   "bootstrap": "sql/bootstrap.sql",
-  "bootstrapSha256": "49179f10d074ee10e33a2b683fb9a077ae8a24c07196149127432324c907003a",
-  "incremental": "sql/upgrades/0001_demo_fixture__0004_workflow_assets.sql",
-  "incrementalSha256": "773076ecd281696bbe1e9ebb00aad972c671760e47e8dcd497356b7b07f7ae32",
+  "bootstrapSha256": "a3682d8cb79bab080c5564a43b3468117de7970403c1199ad423465032a02c90",
+  "incremental": "sql/upgrades/0001_demo_fixture__0005_durable_runtime.sql",
+  "incrementalSha256": "f6f930c7526728ee02ac9ea1262bb193f78610a3d015f77269b6787aaf33c5eb",
   "generate": "pnpm db:sql -F agent",
   "apply": "pnpm db:migrate -F agent",
   "prerequisites": "Owned agent/main database; DATABASE_URL only for offline SQL generation; apply with the Alembic migration entry",
   "transaction": "single transaction (PostgreSQL DDL)",
-  "dataImpact": "Adds workflow_asset for owner-scoped workflow sources; existing demo, business and model rows are unchanged",
-  "recovery": "Restore a verified backup into a new owned database; verify alembic_version=0004 and runtime grants before switching"
+  "dataImpact": "Adds analysis_session, analysis_message, analysis_run and analysis_wait for durable sessions and HITL waits; existing demo, business, model and workflow rows are unchanged",
+  "recovery": "Restore a verified backup into a new owned database; verify alembic_version=0005 and runtime grants before switching"
 }

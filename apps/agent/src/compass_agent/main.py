@@ -29,6 +29,7 @@ from compass_agent.run_api import router as run_router
 from compass_agent.runtime.control import RunRegistry
 from compass_agent.runtime.executor import build_executor
 from compass_agent.runtime.retail import RetailService, load_retail_config
+from compass_agent.runtime.store import DurableRuns
 from compass_agent.schemas import DemoOverview, Health
 from compass_agent.settings import get_settings
 from compass_agent.workflow_api import router as workflow_router
@@ -75,6 +76,8 @@ async def lifespan(application: FastAPI) -> AsyncIterator[None]:
         settings.compass_execution_inflight,
     )
     application.state.root_tasks = RootTaskRegistry()
+    if getattr(application.state, "durable_runs", None) is None:
+        application.state.durable_runs = DurableRuns(get_engine())
     application.state.reliability = ReliabilityService()
     # Retail 配置失败只禁用工具；随后装配 Run 执行器与活动 Run 注册表。
     application.state.retail = RetailService(load_retail_config(settings))

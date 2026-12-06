@@ -228,11 +228,11 @@ def test_python_analysis_timeout_is_rejected(monkeypatch) -> None:
     import compass_agent.tools.runtime as runtime
 
     async def scenario():
-        monkeypatch.setattr(runtime, "ANALYSIS_TIMEOUT", 1.0)
+        monkeypatch.setattr(runtime, "ANALYSIS_TIMEOUT", 3.0)
         _, dispatcher = runtime.build_tool_runtime()
         with pytest.raises(ToolRejected) as timeout:
             await dispatcher.dispatch(
-                call("python_analysis", {"code": "import time; time.sleep(4)", "data": {}}),
+                call("python_analysis", {"code": "import time; time.sleep(8)", "data": {}}),
                 invocation(),
             )
         assert timeout.value.code == "analysis_timeout"
