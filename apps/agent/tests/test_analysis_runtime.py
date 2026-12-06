@@ -11,7 +11,7 @@ from compass_agent.llm.contracts import ModelSpec
 from compass_agent.main import app
 from compass_agent.routing.service import SelectedRoute
 from compass_agent.runtime import artifact, retail
-from compass_agent.runtime.context import AgentDefinition
+from compass_agent.runtime.context import AgentDefinition, initial_messages
 from compass_agent.runtime.control import (
     OwnerKey,
     RunCapacityExceeded,
@@ -172,21 +172,25 @@ def product_result() -> retail.RetailQueryResult:
 
 
 class Harness:
-    def __init__(self, script, *, results=None):
+    def __init__(self, script, *, results=None, binding: bool = True):
         self.tenant_id = uuid4()
         self.workspace_id = uuid4()
         self.context = context_for(tenant_id=self.tenant_id, workspace_id=self.workspace_id)
         self.control = RunControl(owner=owner_for(self.context))
         self.models = FakeModels(script)
         self.route_calls: list[dict] = []
-        self.bindings = retail.RetailBinding(
-            tenant_id=self.tenant_id,
-            workspace_id=self.workspace_id,
-            retail_tenant_id=101,
-            release="retail-dev-test",
-            digest=DIGEST,
-            role="retail_a_east",
-            schema="core",
+        self.bindings = (
+            retail.RetailBinding(
+                tenant_id=self.tenant_id,
+                workspace_id=self.workspace_id,
+                retail_tenant_id=101,
+                release="retail-dev-test",
+                digest=DIGEST,
+                role="retail_a_east",
+                schema="core",
+            )
+            if binding
+            else None
         )
         self.query_calls: list[retail.PreparedRetailCall] = []
         self.results = results or {}
@@ -200,7 +204,11 @@ class Harness:
             return self.results.get(prepared.params.dimension, channel_result())
 
         self.retail = retail.RetailService(
-            retail.RetailConfig(binding=self.bindings, dsn="postgresql://readonly/test", error=None)
+            retail.RetailConfig(
+                binding=self.bindings,
+                dsn="postgresql://readonly/test" if binding else None,
+                error=None,
+            )
         )
         self.executor = AgentExecutor(
             definition=AgentDefinition(),
@@ -468,8 +476,14 @@ def test_retail_prepare_rejects_before_any_connection(arguments: str, code: str)
 def test_retail_config_is_empty_or_complete() -> None:
     from compass_agent.settings import Settings
 
-    assert retail.load_retail_config(Settings()).enabled is False
-    partial = retail.load_retail_config(Settings(compass_retail_run_scope='{"tenant_id":"x"}'))
+    empty = Settings(compass_retail_run_scope="", compass_retail_run_readonly_dsn=SecretStr(""))
+    assert retail.load_retail_config(empty).enabled is False
+    partial = retail.load_retail_config(
+        Settings(
+            compass_retail_run_scope='{"tenant_id":"x"}',
+            compass_retail_run_readonly_dsn=SecretStr(""),
+        )
+    )
     assert partial.error == "retail_config_incomplete"
     scope = json.dumps(
         {
@@ -677,3 +691,37 @@ def test_expired_run_commits_timeout() -> None:
     result = control.commit(RunCompleted(final_answer="late", file=AnalysisFileNone()))
     assert result.status == "failed"
     assert result.error_code == "run_timeout"
+
+
+def test_prompt_marks_missing_retail_tool() -> None:
+    messages = initial_messages(
+        AgentDefinition(), question="比较渠道", history=[], off_topic=False, tools_available=False
+    )
+    assert "未接入零售数据查询工具" in (messages[0].content or "")
+    assert "<tool_call>" in (messages[0].content or "")
+    with_tools = initial_messages(
+        AgentDefinition(), question="比较渠道", history=[], off_topic=False, tools_available=True
+    )
+    assert "未接入零售数据查询工具" not in (with_tools[0].content or "")
+
+
+def test_no_binding_uses_no_tools_and_guarded_prompt() -> None:
+    harness = Harness(
+        [response(text="当前未接入零售数据查询工具，无法查询经营数据。")], binding=False
+    )
+    result = harness.run()
+    assert isinstance(result, RunCompleted)
+    assert harness.query_calls == []
+    generate = harness.models.inputs[-1]
+    assert generate.tools == []
+    assert "未接入零售数据查询工具" in (generate.messages[0].content or "")
+
+
+def test_tool_call_markup_in_text_is_not_committed() -> None:
+    harness = Harness(
+        [response(text='<tool_call name="retail_sales">{"dimension":"channel"}</tool_call>')]
+    )
+    result = harness.run()
+    assert isinstance(result, RunFailed)
+    assert result.error_code == "provider_protocol_error"
+    assert harness.query_calls == []

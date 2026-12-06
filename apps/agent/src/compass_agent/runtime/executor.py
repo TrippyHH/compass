@@ -8,6 +8,7 @@ ToolCall 顺序执行并把结果按原调用 ID 回填，然后进入下一轮�
 from __future__ import annotations
 
 import asyncio
+import re
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
@@ -54,9 +55,13 @@ ERROR_LABELS = {
     "record_write_failed": "调用结果可能已产生，请按调用 ID 核对。",
     "response_too_large": "本次回答超过长度上限，未提交结果。",
     "empty_output": "模型没有返回有效回答。",
+    "provider_protocol_error": "模型没有按协议返回工具调用，请更换支持工具调用的模型。",
 }
 
 Emit = Callable[[RunPacketEvent], Awaitable[None]]
+
+# 部分模型会把工具调用写成正文 HTML/XML 标记；这类文本不能当作最终回答提交。
+_TOOL_CALL_TEXT = re.compile(r"<tool_call\b", re.IGNORECASE)
 
 
 def message_for(code: str) -> str:
@@ -217,13 +222,15 @@ class AgentExecutor:
         )
         # Run 不向浏览器转发 token；stream 仅决定模型层内部读取方式。
         stream = capabilities.stream.state == "supported"
-        if selected.off_topic:
-            initial = context_module.initial_messages(
-                self.definition,
-                question=command.question,
-                history=list(command.history),
-                off_topic=True,
-            )
+        # 工具是否挂载会改变系统提示词：未绑定 Retail 时明确告知模型不能查询，
+        # 避免它输出伪工具调用文本并被当作最终回答。
+        initial = context_module.initial_messages(
+            self.definition,
+            question=command.question,
+            history=list(command.history),
+            off_topic=selected.off_topic,
+            tools_available=tools_enabled,
+        )
         state = AgentState(messages=initial)
         tool = self.definition.tool_definition()
 
@@ -322,8 +329,20 @@ class AgentExecutor:
                 step.status = "completed"
                 continue
 
-            # 走到这里说明模型正常结束且没有工具调用，正文就是候选最终回答。
+            # 走到这里说明模型正常结束且没有结构化工具调用，正文是候选最终回答。
             answer = response.text.strip()
+            if _TOOL_CALL_TEXT.search(answer):
+                step.status = "failed"
+                return control.commit(
+                    RunFailed(
+                        error_code="provider_protocol_error",
+                        message=(
+                            "模型返回了工具调用文本，但本次运行未挂载零售工具。"
+                            if not tools_enabled
+                            else "模型未按协议返回结构化工具调用。"
+                        ),
+                    )
+                )
             if not answer:
                 step.status = "failed"
                 return control.commit(

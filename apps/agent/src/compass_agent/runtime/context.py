@@ -88,20 +88,29 @@ def _tool_parameters() -> dict:
     }
 
 
+NO_TOOLS_SUFFIX = (
+    "\n\n本次运行未接入零售数据查询工具：不要输出 <tool_call>、函数调用标记或伪造查询结果。"
+    "如果问题需要经营数据，请说明当前无法查询，并请用户确认数据范围或联系管理员完成 Retail 绑定。"
+)
+
+
 def initial_messages(
     definition: AgentDefinition,
     *,
     question: str,
     history: list[tuple[str, str]],
     off_topic: bool,
+    tools_available: bool = True,
 ) -> list[ChatMessage]:
-    """组装系统提示词、有界已完成历史和当前问题。"""
+    """组装系统提示词、有界已完成历史和当前问题。
 
-    messages: list[ChatMessage] = [
-        ChatMessage(
-            role="system", content=OFF_TOPIC_PROMPT if off_topic else definition.system_prompt
-        )
-    ]
+    工具未挂载时追加明确限制，防止模型照着提示词伪造工具调用文本。
+    """
+
+    system_prompt = OFF_TOPIC_PROMPT if off_topic else definition.system_prompt
+    if not off_topic and not tools_available:
+        system_prompt += NO_TOOLS_SUFFIX
+    messages: list[ChatMessage] = [ChatMessage(role="system", content=system_prompt)]
     for item_question, item_answer in history[-MAX_HISTORY_PAIRS:]:
         messages.append(ChatMessage(role="user", content=item_question))
         messages.append(ChatMessage(role="assistant", content=item_answer))
