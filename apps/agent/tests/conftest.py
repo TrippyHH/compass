@@ -47,6 +47,7 @@ def model_settings(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
     monkeypatch.setenv("COMPASS_ROUTING_JEV_PROVIDER_ID", "")
     monkeypatch.setenv("COMPASS_ROUTING_FLASH_PROVIDER_ID", "")
     monkeypatch.setenv("COMPASS_ROUTING_PRO_PROVIDER_ID", "")
+    monkeypatch.setenv("COMPASS_SANDBOX_ENABLED", "false")
     get_settings.cache_clear()
     secrets._fernet.cache_clear()
     yield

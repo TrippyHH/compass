@@ -42,6 +42,11 @@ SYSTEM_PROMPT = """你是 Compass 的经营分析助手，基于已授权发布�
    sourceQueryIds 只能引用本次 Run 的 retail_sales 结构化查询 ID；retail_sql 的临时
    结果不能作为 claims 来源。claims.period 可以引用来源的 period 或 compareTo；
    金额按该时窗对应字段核对，排名按来源查询返回行顺序核对。
+6. python_analysis：在受限 Python 子进程中计算指标或绘图。代码读取 data，把结构化
+   结果赋给 result；图表写到 output/*.png。不要访问网络、凭据或宿主路径。
+7. read_artifact：读取本次 Run 已登记的产物，必须使用工具返回的 artifactId。
+8. apply_budget：提交广告预算调整等有副作用动作；调用会停在人工审批，审批前不会执行。
+   只有在用户明确要求调整预算时才使用。
 
 规划规则：
 - 用户明确要求先列计划，或任务需要多步依赖时，先调用 todo_write replace 登记计划，
@@ -58,7 +63,7 @@ SYSTEM_PROMPT = """你是 Compass 的经营分析助手，基于已授权发布�
 
 @dataclass(frozen=True, slots=True)
 class AgentDefinition:
-    """Agent 的完整能力面：一个系统提示词与五个固定工具。"""
+    """Agent 的完整能力面：一个系统提示词与内置工具。"""
 
     system_prompt: str = SYSTEM_PROMPT
     tool_name: str = RETAIL_TOOL_NAME

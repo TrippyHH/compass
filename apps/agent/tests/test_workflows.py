@@ -1,5 +1,6 @@
 import asyncio
 import base64
+import os
 import shutil
 from datetime import date
 from typing import Any, cast
@@ -354,3 +355,24 @@ def test_workflow_api_assets_and_drafts(engine) -> None:
     finally:
         app.state.workflow_assets = previous_assets
         app.state.workflow_drafts = previous_drafts
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="Node is not installed")
+def test_runner_works_on_windows_selector_loop() -> None:
+    policy_type = getattr(asyncio, "WindowsSelectorEventLoopPolicy", None)
+    if os.name != "nt" or policy_type is None:
+        pytest.skip("Windows Selector loop only")
+
+    async def scenario():
+        async def dispatch(profile: str, value: dict) -> dict:
+            raise AssertionError("no child expected")
+
+        return await execute_script("return { status: 'ok', evidenceRefs: [] };", {}, dispatch)
+
+    old = asyncio.get_event_loop_policy()
+    asyncio.set_event_loop_policy(policy_type())
+    try:
+        value = asyncio.run(scenario())
+    finally:
+        asyncio.set_event_loop_policy(old)
+    assert value == {"status": "ok", "evidenceRefs": []}

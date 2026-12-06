@@ -30,6 +30,7 @@ from compass_agent.schemas import (
     RunCompleted,
     RunFailed,
     RunHandoff,
+    RunWaiting,
     TenantScope,
     ToolCall,
     ToolCallFunction,
@@ -1326,3 +1327,68 @@ def test_budget_showcase_commits_waiting_terminal() -> None:
     assert result.status == "waiting"
     assert result.proposal.channel_code == "POS"
     assert harness.models.prepared == []
+
+
+def test_apply_budget_through_executor_returns_waiting_without_side_effect() -> None:
+    harness = Harness(
+        [
+            response(
+                tool_calls=[tool_call("budget-1", {"adjustmentCent": -5000}, name="apply_budget")],
+                finish_reason="tool_calls",
+            )
+        ]
+    )
+    result = harness.run()
+    assert isinstance(result, RunWaiting)
+    assert result.approval is not None
+    assert result.approval.tool_name == "apply_budget"
+    assert harness.query_calls == []
+
+
+def test_python_tool_registers_artifact_through_executor() -> None:
+    encoded = (
+        "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8"
+        "/x8AAusB9Y9Zl1sAAAAASUVORK5CYII="
+    )
+    code = (
+        "import base64\n"
+        "from pathlib import Path\n"
+        'result = {"sum": sum(data["values"])}\n'
+        'Path("output").mkdir(exist_ok=True)\n'
+        f'Path("output/chart.png").write_bytes(base64.b64decode("{encoded}"))\n'
+    )
+    harness = Harness(
+        [
+            response(
+                tool_calls=[
+                    tool_call(
+                        "py-1",
+                        {"code": code, "data": {"values": [1, 2, 3]}},
+                        name="python_analysis",
+                    )
+                ],
+                finish_reason="tool_calls",
+            ),
+            response(text="计算完成。"),
+        ]
+    )
+    result = harness.run()
+    assert isinstance(result, RunCompleted)
+    assert len(result.artifacts) == 1
+    assert result.artifacts[0].media_type == "image/png"
+    assert "python_analysis" in [tool.function.name for tool in harness.models.inputs[-1].tools]
+
+
+def test_workflow_start_failure_returns_specific_code() -> None:
+    from compass_agent.workflows.service import WorkflowFlowError
+
+    class FailingWorkflows(StubWorkflows):
+        async def run_dynamic(self, context, control, periods, *, asset=None, emit=None):
+            raise WorkflowFlowError("runner_unavailable", "工作流运行器不可用。")
+
+    harness = Harness([], showcase="dynamic_workflow")
+    harness.executor.workflows = FailingWorkflows(None)  # type: ignore[assignment]
+    result = harness.run("渠道异动并拆解商品贡献")
+    assert isinstance(result, RunFailed)
+    assert result.error_code == "runner_unavailable"
+    assert "运行器不可用" in result.message

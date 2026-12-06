@@ -8,6 +8,8 @@
 from __future__ import annotations
 
 import asyncio
+import json
+import logging
 import re
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
@@ -29,6 +31,7 @@ from compass_agent.schemas import (
     GenerateInput,
     MainModelSelection,
     ProductRow,
+    RunApprovalView,
     RunCompleted,
     RunFailed,
     RunHandoff,
@@ -41,6 +44,9 @@ from compass_agent.schemas import (
     TrustedContext,
 )
 from compass_agent.settings import get_settings
+from compass_agent.tools.artifacts import ArtifactStore
+from compass_agent.tools.contracts import ApprovalRequired, ToolInvocation, ToolRejected
+from compass_agent.tools.runtime import build_tool_runtime
 from compass_agent.workflows.profiles import (
     direct_budget_intent,
     parse_periods,
@@ -64,6 +70,7 @@ from .stop_policy import StopConfig, StopDecision, StopPolicy
 from .verifier import Verifier
 
 MAX_REPLY_CHARS = 32_768
+_LOG = logging.getLogger(__name__)
 MAX_CALLS_PER_STEP = 6
 TOOL_ARGUMENT_PREVIEW = 2048
 TOOL_RESULT_PREVIEW = 1024
@@ -144,6 +151,7 @@ class AgentState:
     continuation_token: str | None = None
     export: artifact.ExportCandidate | None = None
     last_answer: str | None = None
+    artifact_store: ArtifactStore = field(default_factory=ArtifactStore)
 
     def start_step(self) -> Step:
         step = Step(index=len(self.steps) + 1)
@@ -160,7 +168,7 @@ class AgentState:
 class RunAbort(Exception):
     """执行器内部用于终止循环并提交指定终态。"""
 
-    def __init__(self, result: RunCompleted | RunFailed | RunHandoff) -> None:
+    def __init__(self, result: RunCompleted | RunFailed | RunHandoff | RunWaiting) -> None:
         self.result = result
         super().__init__(getattr(result, "status", "failed"))
 
@@ -182,6 +190,7 @@ class AgentExecutor:
         stop_config: StopConfig | None = None,
         execution_timeout: float = 45.0,
         workflows: HybridWorkflows | None = None,
+        tool_registry: Any | None = None,
     ) -> None:
         self.definition = definition
         self.models = models
@@ -194,6 +203,13 @@ class AgentExecutor:
         self.stop_config = stop_config or StopConfig()
         self.execution_timeout = max(1.0, execution_timeout)
         self.workflows = workflows
+        if tool_registry is None:
+            tool_registry, self.tool_dispatcher = build_tool_runtime()
+        else:
+            from compass_agent.tools.dispatcher import ToolDispatcher
+
+            self.tool_dispatcher = ToolDispatcher(tool_registry)
+        self.tool_registry = tool_registry
 
     async def run(
         self,
@@ -300,6 +316,8 @@ class AgentExecutor:
         )
         state = AgentState(messages=initial)
         tools = self.definition.autonomy_tools() if tools_enabled else []
+        if tools_enabled:
+            tools = tools + self.tool_registry.definitions()
 
         limits = BudgetLimits(
             max_steps=command.constraints.max_steps,
@@ -493,6 +511,7 @@ class AgentExecutor:
                     budget=extra["budget"],
                     products=_products(state),
                     verified=extra["verified"],
+                    artifacts=state.artifact_store.views(),
                 )
             )
 
@@ -519,7 +538,16 @@ class AgentExecutor:
                 showcase = "dynamic_workflow"
         if showcase is None:
             return None
-        periods = parse_periods(command.question)
+        try:
+            periods = parse_periods(command.question)
+        except ValueError:
+            return control.commit(
+                RunFailed(
+                    error_code="invalid_period",
+                    message="问题中的日期范围无法解析，请使用 YYYY-MM-DD。",
+                    stop_reason="invalid_period",
+                )
+            )
 
         async def run() -> Any:
             if showcase == "budget_proposal":
@@ -538,12 +566,25 @@ class AgentExecutor:
             outcome = await control.perform(
                 run, timeout=min(180.0, max(30.0, control.remaining_seconds()))
             )
+        except WorkflowFlowError as exc:
+            return control.commit(
+                RunFailed(error_code=exc.code, message=exc.message, stop_reason=exc.code)
+            )
         except ExecutionTimeout:
             return control.commit(
                 RunFailed(
                     error_code="execution_timeout",
                     message=message_for("execution_timeout"),
                     stop_reason="execution_timeout",
+                )
+            )
+        except Exception as exc:
+            _LOG.exception("hybrid workflow failed")
+            return control.commit(
+                RunFailed(
+                    error_code="workflow_failed",
+                    message=f"工作流启动失败（{type(exc).__name__}），请检查 Agent 运行日志。",
+                    stop_reason="workflow_failed",
                 )
             )
         if outcome.proposal is not None and outcome.wait_id is not None:
@@ -580,6 +621,17 @@ class AgentExecutor:
         emit: Emit,
     ) -> None:
         name = call.function.name
+        if name in self.tool_registry.names:
+            await self._dispatch_registered(
+                call=call,
+                step=step,
+                state=state,
+                context=context,
+                control=control,
+                controlled=controlled,
+                emit=emit,
+            )
+            return
         if name in {TODO_TOOL, SUBMIT_TOOL}:
             await _safe_emit(
                 emit,
@@ -616,6 +668,7 @@ class AgentExecutor:
                         budget=extra["budget"],
                         products=_products(state),
                         verified=list(obs.conclusion.claims),
+                        artifacts=state.artifact_store.views(),
                     )
                 )
             await self._run_controlled(call, step, state, controlled, emit, obs)
@@ -670,6 +723,109 @@ class AgentExecutor:
             await self._run_catalog(call, step, state, context, control, controlled, emit)
             return
         await self._run_sql(call, step, state, context, control, controlled, emit)
+
+    async def _dispatch_registered(
+        self,
+        *,
+        call: ToolCall,
+        step: Step,
+        state: AgentState,
+        context: TrustedContext,
+        control: RunControl,
+        controlled: ControlledRun,
+        emit: Emit,
+    ) -> None:
+        summary = "Python 分析" if call.function.name == "python_analysis" else call.function.name
+        await _safe_emit(
+            emit,
+            RunToolStarted(
+                step_id=step.id,
+                tool_call_id=call.id,
+                tool_name=call.function.name,
+                summary=summary,
+                arguments=_preview(call.function.arguments, TOOL_ARGUMENT_PREVIEW),
+            ),
+        )
+        invocation = ToolInvocation(
+            run_id=control.id,
+            step_id=step.id,
+            tool_call_id=call.id,
+            context=context,
+            control=control,
+            budget=controlled.budget,
+            artifacts=state.artifact_store,
+        )
+        try:
+            outcome = await self.tool_dispatcher.dispatch(call, invocation)
+        except BudgetExhausted as exc:
+            raise RunAbort(self._budget_result(controlled, exc)) from exc
+        except ApprovalRequired as exc:
+            proposal = exc.proposal
+            raise RunAbort(
+                RunWaiting(
+                    run_id=control.id,
+                    wait_id=proposal.approval_id,
+                    approval=RunApprovalView(
+                        approval_id=proposal.approval_id,
+                        tool_name=proposal.tool_name,
+                        effect=proposal.effect,
+                        arguments_preview=proposal.arguments_preview,
+                        reason=proposal.reason,
+                    ),
+                    message="等待人工批准后执行",
+                )
+            ) from exc
+        except ToolRejected as exc:
+            observation = json.dumps(
+                {
+                    "tool": call.function.name,
+                    "status": "error",
+                    "errorCode": exc.code,
+                    "message": exc.message[:400],
+                },
+                ensure_ascii=False,
+                separators=(",", ":"),
+            )
+            await self._emit_tool(
+                emit, step, call, "error", exc.message, code=exc.code, preview=observation
+            )
+            state.record_tool_result(
+                step, call, ToolResult(call.id, "error", observation, exc.code)
+            )
+            decision = controlled.stop.record_failure(f"{call.function.name}: {exc.message}")
+            if decision is not None:
+                controlled.pending_stop = decision
+            return
+        payload = {
+            "tool": call.function.name,
+            "status": outcome.status,
+            "data": outcome.data,
+            "artifacts": [
+                item.model_dump(mode="json", exclude={"content_base64"})
+                for item in outcome.artifacts
+            ],
+            "errorCode": outcome.error_code,
+        }
+        text = json.dumps(payload, ensure_ascii=False, separators=(",", ":"))[:8192]
+        status: Literal["ok", "empty", "error"] = outcome.status
+        state.record_tool_result(step, call, ToolResult(call.id, status, text, outcome.error_code))
+        await self._emit_tool(
+            emit,
+            step,
+            call,
+            status,
+            f"{summary}完成" if status == "ok" else summary,
+            code=outcome.error_code,
+            preview=text,
+        )
+        decision = controlled.stop.record_call(
+            call.function.name,
+            call.function.arguments,
+            ok=status != "error",
+            reason=outcome.error_code or "工具执行失败",
+        )
+        if decision is not None:
+            controlled.pending_stop = decision
 
     async def _run_controlled(
         self,

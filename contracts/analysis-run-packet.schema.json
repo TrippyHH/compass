@@ -81,6 +81,82 @@
       "title": "AnalysisFileUnavailable",
       "type": "object"
     },
+    "ArtifactView": {
+      "additionalProperties": false,
+      "description": "Run-scoped registered artifact; content is bounded and may be redacted later.",
+      "properties": {
+        "artifact_id": {
+          "format": "uuid",
+          "title": "Artifact Id",
+          "type": "string"
+        },
+        "content_base64": {
+          "default": "",
+          "maxLength": 4194304,
+          "title": "Content Base64",
+          "type": "string"
+        },
+        "media_type": {
+          "maxLength": 80,
+          "minLength": 1,
+          "title": "Media Type",
+          "type": "string"
+        },
+        "name": {
+          "maxLength": 120,
+          "minLength": 1,
+          "title": "Name",
+          "type": "string"
+        },
+        "sha256": {
+          "maxLength": 64,
+          "minLength": 64,
+          "title": "Sha256",
+          "type": "string"
+        },
+        "size": {
+          "maximum": 2097152,
+          "minimum": 1,
+          "title": "Size",
+          "type": "integer"
+        },
+        "step_id": {
+          "anyOf": [
+            {
+              "format": "uuid",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Step Id"
+        },
+        "tool_call_id": {
+          "anyOf": [
+            {
+              "maxLength": 200,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Tool Call Id"
+        }
+      },
+      "required": [
+        "artifact_id",
+        "name",
+        "media_type",
+        "size",
+        "sha256"
+      ],
+      "title": "ArtifactView",
+      "type": "object"
+    },
     "BudgetUpdated": {
       "additionalProperties": false,
       "description": "预算快照；每步结算后与拒绝派发时发出。",
@@ -516,6 +592,57 @@
       "title": "ProposalPeriod",
       "type": "object"
     },
+    "RunApprovalView": {
+      "additionalProperties": false,
+      "properties": {
+        "approval_id": {
+          "format": "uuid",
+          "title": "Approval Id",
+          "type": "string"
+        },
+        "arguments_preview": {
+          "default": "",
+          "maxLength": 800,
+          "title": "Arguments Preview",
+          "type": "string"
+        },
+        "effect": {
+          "enum": [
+            "read_only",
+            "local_artifact",
+            "external_write",
+            "unknown"
+          ],
+          "title": "Effect",
+          "type": "string"
+        },
+        "policy": {
+          "const": "approval_required",
+          "default": "approval_required",
+          "title": "Policy",
+          "type": "string"
+        },
+        "reason": {
+          "default": "该工具需要人工批准后才能执行。",
+          "maxLength": 400,
+          "title": "Reason",
+          "type": "string"
+        },
+        "tool_name": {
+          "maxLength": 64,
+          "minLength": 1,
+          "title": "Tool Name",
+          "type": "string"
+        }
+      },
+      "required": [
+        "approval_id",
+        "tool_name",
+        "effect"
+      ],
+      "title": "RunApprovalView",
+      "type": "object"
+    },
     "RunCanceled": {
       "additionalProperties": false,
       "description": "用户终止、断流或进程关闭后的唯一终止终态。",
@@ -577,6 +704,14 @@
       "additionalProperties": false,
       "description": "唯一成功终态：必须带最终回答、文件状态与预算摘要。",
       "properties": {
+        "artifacts": {
+          "items": {
+            "$ref": "#/$defs/ArtifactView"
+          },
+          "maxItems": 8,
+          "title": "Artifacts",
+          "type": "array"
+        },
         "budget": {
           "$ref": "#/$defs/BudgetView"
         },
@@ -1259,8 +1394,19 @@
     },
     "RunWaiting": {
       "additionalProperties": false,
-      "description": "固定提案停在人工决策点；外层 Run 的唯一终态。",
+      "description": "人工决策点；外层 Run 的唯一终态。budget proposal 与工具审批二选一。",
       "properties": {
+        "approval": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RunApprovalView"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
         "message": {
           "default": "等待人工决策",
           "maxLength": 400,
@@ -1268,7 +1414,15 @@
           "type": "string"
         },
         "proposal": {
-          "$ref": "#/$defs/RunProposalView"
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RunProposalView"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
         },
         "run_id": {
           "format": "uuid",
@@ -1289,8 +1443,7 @@
       },
       "required": [
         "run_id",
-        "wait_id",
-        "proposal"
+        "wait_id"
       ],
       "title": "RunWaiting",
       "type": "object"

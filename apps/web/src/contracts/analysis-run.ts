@@ -142,6 +142,26 @@ export type WorkflowSaveOfferView = {
   entry_contract: string;
 };
 
+export type ArtifactView = {
+  artifact_id: string;
+  name: string;
+  media_type: string;
+  size: number;
+  sha256: string;
+  step_id?: string | null;
+  tool_call_id?: string | null;
+  content_base64?: string;
+};
+
+export type RunApprovalView = {
+  approval_id: string;
+  tool_name: string;
+  effect: "read_only" | "local_artifact" | "external_write" | "unknown";
+  arguments_preview: string;
+  reason: string;
+  policy: "approval_required";
+};
+
 export type RunProposalView = {
   proposal_id: string;
   revision: number;
@@ -166,6 +186,7 @@ export type RunResult =
       verified?: VerifiedClaimView[];
       workflow?: WorkflowUseView | null;
       draft?: WorkflowSaveOfferView | null;
+      artifacts?: ArtifactView[];
     }
   | {
       status: "failed";
@@ -181,7 +202,8 @@ export type RunResult =
       status: "waiting";
       run_id: string;
       wait_id: string;
-      proposal: RunProposalView;
+      proposal?: RunProposalView | null;
+      approval?: RunApprovalView | null;
       message: string;
     }
   | {

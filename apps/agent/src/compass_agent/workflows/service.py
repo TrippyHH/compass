@@ -215,7 +215,16 @@ class HybridWorkflows:
                 summary=exc.code,
                 workflow=workflow,
             )
-            raise WorkflowFlowError(exc.code, "工作流脚本未能完成。") from exc
+            message = {
+                "runner_unavailable": (
+                    "工作流运行器不可用：请确认 Agent 运行环境已安装 Node 24，"
+                    "或设置 COMPASS_NODE_BINARY。"
+                ),
+                "runner_exited": "工作流运行器异常退出，请检查 Node 版本与运行日志。",
+                "script_timeout": "工作流脚本执行超过时限。",
+                "invalid_script": "工作流脚本语法无效。",
+            }.get(exc.code, f"工作流脚本未能完成（{exc.code}）。")
+            raise WorkflowFlowError(exc.code, message) from exc
         status, report, evidence = self._verify(contract, value, run_context)
         await self._node(
             emit,

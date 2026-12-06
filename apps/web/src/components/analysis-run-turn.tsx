@@ -36,6 +36,9 @@ const TOOL_LABEL: Record<string, string> = {
   retail_sql: "临时查数",
   todo_write: "更新计划",
   submit_analysis: "关键结论",
+  python_analysis: "Python 分析",
+  read_artifact: "读取产物",
+  apply_budget: "预算动作",
 };
 
 function ToolIcon({ status }: { status: RunToolView["status"] }) {
@@ -121,6 +124,7 @@ export function AnalysisRunTurn({
   const seconds = elapsedSeconds(state, now);
   const handoff = state.result?.status === "handoff" ? state.result : null;
   const waiting = state.result?.status === "waiting" ? state.result : null;
+  const artifacts = state.result?.status === "completed" ? (state.result.artifacts ?? []) : [];
 
   useEffect(() => {
     if (!running) return;
@@ -234,7 +238,23 @@ export function AnalysisRunTurn({
         </div>
       )}
 
-      {waiting && (
+      {waiting?.approval && (
+        <section className="budget-waiting approval-waiting" aria-label="等待工具审批">
+          <header>
+            <strong>等待人工批准：{waiting.approval.tool_name}</strong>
+            <span className="status-pill">等待人工决策</span>
+          </header>
+          <p>副作用级别：{waiting.approval.effect}；执行器尚未派发该工具。</p>
+          {waiting.approval.arguments_preview && (
+            <pre className="approval-preview">{waiting.approval.arguments_preview}</pre>
+          )}
+          <small className="muted">
+            审批编号 {waiting.approval.approval_id} · {waiting.approval.reason}
+          </small>
+        </section>
+      )}
+
+      {waiting?.proposal && (
         <section className="budget-waiting" aria-label="等待人工决策">
           <header>
             <strong>{waiting.proposal.title}</strong>
@@ -252,6 +272,32 @@ export function AnalysisRunTurn({
             提案编号 {waiting.proposal.proposal_id} · 渠道 {waiting.proposal.channel_code} ·
             本课不会写入实际预算
           </small>
+        </section>
+      )}
+
+      {artifacts.length > 0 && (
+        <section className="analysis-artifacts" aria-label="分析产物">
+          <h3>分析产物</h3>
+          <div className="artifact-grid">
+            {artifacts.map((artifact) => (
+              <figure key={artifact.artifact_id}>
+                {artifact.media_type === "image/png" && artifact.content_base64 ? (
+                  // Data URL 只来自已校验的本次 Run 产物，不执行脚本或远程 URL。
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    src={`data:${artifact.media_type};base64,${artifact.content_base64}`}
+                    alt={artifact.name}
+                  />
+                ) : (
+                  <div className="artifact-placeholder" aria-hidden />
+                )}
+                <figcaption>
+                  {artifact.name} · {(artifact.size / 1024).toFixed(1)} KiB ·{" "}
+                  <code>{artifact.sha256.slice(0, 12)}</code>
+                </figcaption>
+              </figure>
+            ))}
+          </div>
         </section>
       )}
 

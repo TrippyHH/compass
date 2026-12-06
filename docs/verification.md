@@ -1,5 +1,16 @@
 # 脚手架验证记录
 
+## 2026-12-06 · 第 18 课 OpenSandbox 与工作流 Selector 验证
+
+Agent（127.0.0.1:8000）与 Web（127.0.0.1:3000）启动，`/healthz`、`/readyz`、登录页正常；本机 OpenSandbox Server（127.0.0.1:8080）`/health` 返回 healthy。通过真实 Docker Sandbox 执行 Python、生成 PNG 并由 Agent ArtifactStore 登记，随后 `destroy()` 确认容器删除；测试在 Windows Selector 事件循环下通过。Agent/Web 验证后已停止，3000/8000 端口释放。
+
+- OpenSandbox：`opensandbox==1.2.0`、`tools/sandbox.py`、`deploy/sandbox/`；每次调用独立容器，失败分类为 `sandbox_unavailable` / `analysis_timeout` / `sandbox_cleanup_unconfirmed`。
+- 工作流 Selector：`asyncio.create_subprocess_exec` 在 Windows Selector 抛 `NotImplementedError`，已改为线程封装的 `subprocess.Popen/run`；工作流与 Python 分析均有 Selector 回归测试。
+- Agent：270 passed / 2 skipped（Sandbox 集成测试需 `COMPASS_SANDBOX_TEST=1`）；真实 Sandbox 测试 1 passed；Ruff/Pyright 通过。
+- Web：86 passed（16 文件）；lint/typecheck/build 通过。
+- 未验证：NFS-Ganesha/跨进程 Artifact、MCP、审批批准/恢复、真实发布 Retail、浏览器/390px。
+- 明确限制：当前是 Docker 计算 Sandbox，不是 NFS 持久卷；Artifact 仍是 Run 内登记字节。
+
 ## 2026-12-06 · 失败终态可诊断
 
 分析 Run 连续三次 `submit_analysis` 来源校验失败后，终态只显示“连续执行失败，本次分析已停止”，无法定位原因。现在 `StopPolicy` 在 `consecutive_failures` 消息中附带最后一次失败原因；`Verifier` 的来源校验失败会列出本次 Run 可用的真实 `retail_sales` 调用 ID，并明确 `retail_sql` 结果不能作为 claims 来源；claims.period 现在可引用来源的基准或对比时窗，金额按对应字段核对，排名错误会给出期望顺序；观察结果包含 `toolCallId`，Web 失败文案优先展示服务端具体原因。Agent 259 passed / 1 skipped，Web 22 项 analysis-run 测试通过。

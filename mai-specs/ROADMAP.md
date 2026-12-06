@@ -16,6 +16,7 @@
 | 996  | [RAG 业务知识文档数据生产](996-rag-knowledge-document-seeding/BRIEF.md)        | standard | P1     | 23 篇文档已生成，附 206 条原句引用、101 个章节片段与 14 个演示案例；离线检查通过，待业务审阅，向量接入未执行。                                                                               |
 | 994  | [本机 Docker 确定性部署入口](994-local-docker-deploy/BRIEF.md)                 | simple   | P1     | 命令、隔离测试与构建已交付；本机 Docker I/O 异常，真实容器验收待完成。                                                                                                                       |
 | 992  | [第 12 课：两级意图分流与模型路由](992-lesson-12-multi-model-routing/BRIEF.md) | standard | P1     | 分类、字典特征、fixed/auto/SC-39 选模与统一响应已实现，Agent/Web 检查与构建通过；真实 JEV/Flash/Pro 联调、专用 PostgreSQL 集成测试与 1440/375px 浏览器验收通过，768px 与键盘逐项验收待补充。 |
+| 986 | [第 18 课：统一工具执行、MCP 与 Sandbox](986-lesson-18-tool-runtime/BRIEF.md) | standard | P1 | M4 垂直切片：工具注册/策略/派发、Python 子进程、Artifact 登记读取、审批等待与 Web 展示已交付；OpenSandbox/NFS、MCP、审批恢复与真实环境验收未完成。 |
 | 987 | [第 17 课：从自主循环到混合编排](987-lesson-17-hybrid-workflow/BRIEF.md) | standard | P1 | 三场景垂直切片、工作流资产/保存邀请/管理页、固定提案等待与基础执行树已交付；Node vm/确定性 SubAgent 替代课程 QuickJS/模型子任务，真实环境与完整 AC-07/11/15 待验。 |
 | 988 | [第 16 课：从 ReAct 到 Plan-and-Execute 建立受控自主执行](988-lesson-16-autonomous-harness/BRIEF.md) | standard | P1 | Todo 规划、三层验证、四维预算、停止与人工移交、受控临时查数及 Chat 计划浮条已交付；Agent 245 项、Web 79 项测试与构建/契约通过，真实模型、发布库与浏览器验收待环境。 |
 | 989 | [第 15 课：从 LLM Runtime 到 Agent Runtime 搭建执行内核](989-lesson-15-agent-runtime/BRIEF.md) | standard | P1 | Run/BFF/Chat/契约/文档已交付；Agent 198 项、Web 71 项测试与受控上游/独立 Retail 库/浏览器联调通过，真实发布库 a_east 与真实模型工具调用待环境。 |

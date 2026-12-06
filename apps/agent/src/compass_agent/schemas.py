@@ -760,6 +760,19 @@ class RunToolFinished(StrictModel):
     preview: str = Field(default="", max_length=1024)
 
 
+class ArtifactView(StrictModel):
+    """Run-scoped registered artifact; content is bounded and may be redacted later."""
+
+    artifact_id: UUID
+    name: str = Field(min_length=1, max_length=120)
+    media_type: str = Field(min_length=1, max_length=80)
+    size: int = Field(ge=1, le=2 * 1024 * 1024)
+    sha256: str = Field(min_length=64, max_length=64)
+    step_id: UUID | None = None
+    tool_call_id: str | None = Field(default=None, max_length=200)
+    content_base64: str = Field(default="", max_length=4 * 1024 * 1024)
+
+
 class PlanItemView(StrictModel):
     """计划中的一个事项；status 由 Runtime 维护，模型只能申请转换。"""
 
@@ -931,14 +944,30 @@ class RunProposalView(StrictModel):
     evidence_summary: str = Field(default="", max_length=1000)
 
 
+class RunApprovalView(StrictModel):
+    approval_id: UUID
+    tool_name: str = Field(min_length=1, max_length=64)
+    effect: Literal["read_only", "local_artifact", "external_write", "unknown"]
+    arguments_preview: str = Field(default="", max_length=800)
+    reason: str = Field(default="该工具需要人工批准后才能执行。", max_length=400)
+    policy: Literal["approval_required"] = "approval_required"
+
+
 class RunWaiting(StrictModel):
-    """固定提案停在人工决策点；外层 Run 的唯一终态。"""
+    """人工决策点；外层 Run 的唯一终态。budget proposal 与工具审批二选一。"""
 
     status: Literal["waiting"] = "waiting"
     run_id: UUID
     wait_id: UUID
-    proposal: RunProposalView
+    proposal: RunProposalView | None = None
+    approval: RunApprovalView | None = None
     message: str = Field(default="等待人工决策", max_length=400)
+
+    @model_validator(mode="after")
+    def require_one(self):
+        if self.proposal is None and self.approval is None:
+            raise ValueError("waiting requires a proposal or approval")
+        return self
 
 
 class ExecutionWorkflowView(StrictModel):
@@ -1028,6 +1057,7 @@ class RunCompleted(StrictModel):
     verified: list[VerifiedClaimView] = Field(default_factory=list, max_length=12)
     workflow: WorkflowUseView | None = None
     draft: WorkflowSaveOfferView | None = None
+    artifacts: list[ArtifactView] = Field(default_factory=list, max_length=8)
 
 
 class RunFailed(StrictModel):

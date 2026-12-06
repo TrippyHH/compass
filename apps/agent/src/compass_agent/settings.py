@@ -50,6 +50,12 @@ class Settings(BaseSettings):
     compass_autonomy_handoff_on: str = "evidence_conflict"
     compass_adhoc_max_rows: int = 50
     compass_adhoc_max_bytes: int = 4096
+    # 第 18 课：Python 分析优先走 OpenSandbox；默认关闭以保持无 Docker 的单元测试可运行。
+    compass_sandbox_enabled: bool = False
+    compass_sandbox_domain: str = "localhost:8080"
+    compass_sandbox_image: str = "python:3.12"
+    compass_sandbox_timeout_s: int = 30
+    compass_sandbox_ready_timeout_s: int = 30
 
 
 @lru_cache

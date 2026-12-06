@@ -10,6 +10,7 @@ import asyncio
 import json
 import os
 import shutil
+import subprocess
 from collections.abc import Awaitable, Callable
 from pathlib import Path
 from typing import Any
@@ -37,6 +38,25 @@ class WorkflowScriptError(Exception):
 Dispatch = Callable[[str, dict], Awaitable[Any]]
 
 
+def _node_path() -> str | None:
+    configured = os.environ.get("COMPASS_NODE_BINARY")
+    if configured and Path(configured).is_file():
+        return configured
+    found = shutil.which("node")
+    if found:
+        return found
+    if os.name == "nt":
+        candidates = [
+            Path(os.environ.get("ProgramFiles", r"C:\Program Files")) / "nodejs" / "node.exe",
+            Path(os.environ.get("LOCALAPPDATA", "")) / "Programs" / "nodejs" / "node.exe",
+            Path(r"C:\Program Files\nodejs\node.exe"),
+        ]
+        for candidate in candidates:
+            if candidate.is_file():
+                return str(candidate)
+    return None
+
+
 def _node_env() -> dict[str, str]:
     # Keep the child free of secrets while retaining the Windows system variables
     # Node needs to start (empty env breaks DLL loading on Windows).
@@ -58,22 +78,24 @@ async def execute_script(
     timeout: float = 60.0,
     runner: Path | None = None,
 ) -> Any:
-    node = shutil.which("node")
+    node = _node_path()
     path = runner or RUNNER
     if not node or not path.is_file():
         raise WorkflowScriptError("runner_unavailable")
-    try:
-        process = await asyncio.create_subprocess_exec(
-            node,
-            "--max-old-space-size=64",
-            str(path),
-            stdin=asyncio.subprocess.PIPE,
-            stdout=asyncio.subprocess.PIPE,
-            stderr=asyncio.subprocess.DEVNULL,
+
+    def spawn() -> subprocess.Popen[bytes]:
+        return subprocess.Popen(
+            [node, "--max-old-space-size=64", str(path)],
+            stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.DEVNULL,
             cwd=str(path.parent),
             env=_node_env(),
-            limit=FRAME_BYTES,
+            bufsize=0,
         )
+
+    try:
+        process = await asyncio.to_thread(spawn)
     except OSError as exc:
         raise WorkflowScriptError("runner_unavailable") from exc
     assert process.stdin is not None and process.stdout is not None
@@ -85,9 +107,13 @@ async def execute_script(
         line = json.dumps(message, ensure_ascii=False, allow_nan=False).encode() + b"\n"
         if len(line) >= FRAME_BYTES:
             raise WorkflowScriptError("workflow_frame_limit")
-        async with write_lock:
+
+        def write() -> None:
             writer.write(line)
-            await writer.drain()
+            writer.flush()
+
+        async with write_lock:
+            await asyncio.to_thread(write)
 
     async def answer(request_id: int, profile: str, value: Any) -> None:
         try:
@@ -115,7 +141,9 @@ async def execute_script(
             if remaining <= 0:
                 raise WorkflowScriptError("script_timeout")
             try:
-                raw = await asyncio.wait_for(process.stdout.readline(), timeout=remaining)
+                raw = await asyncio.wait_for(
+                    asyncio.to_thread(process.stdout.readline), timeout=remaining
+                )
             except TimeoutError as exc:
                 raise WorkflowScriptError("script_timeout") from exc
             if not raw:
@@ -146,11 +174,17 @@ async def execute_script(
             task.cancel()
         if tasks:
             await asyncio.gather(*tasks, return_exceptions=True)
-        if process.returncode is None:
+        try:
+            writer.close()
+        except OSError:
+            pass
+        if process.poll() is None:
             process.kill()
         try:
-            await asyncio.wait_for(process.wait(), timeout=3.0)
-        except TimeoutError:
+            await asyncio.to_thread(process.wait, 3.0)
+        except subprocess.TimeoutExpired:
+            process.kill()
+        except OSError:
             pass
 
 

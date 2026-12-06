@@ -163,6 +163,58 @@ describe("analysis run contracts", () => {
 });
 
 describe("analysis run state", () => {
+  it("marks a tool approval wait without a budget proposal", () => {
+    const waiting = packet(4, {
+      type: "run.finished",
+      result: {
+        status: "waiting",
+        run_id: RUN_ID,
+        wait_id: "55555555-5555-4555-8555-555555555555",
+        approval: {
+          approval_id: "66666666-6666-4666-8666-666666666666",
+          tool_name: "apply_budget",
+          effect: "external_write",
+          arguments_preview: '{"adjustmentCent":-5000}',
+          reason: "该工具需要人工批准后才能执行。",
+          policy: "approval_required",
+        },
+        message: "等待人工批准后执行",
+      },
+    });
+    let state = beginRun(REQUEST_ID);
+    state = applyRunEvent(state, started);
+    state = applyRunEvent(state, waiting);
+    expect(state.phase).toBe("waiting");
+    expect(state.result?.status).toBe("waiting");
+    expect(runStatusLabel(state.phase)).toBe("等待人工决策");
+  });
+
+  it("keeps registered artifacts on the completed result", () => {
+    const artifactPacket = packet(4, {
+      type: "run.finished",
+      result: {
+        status: "completed",
+        final_answer: "图表已生成。",
+        file: { status: "none" },
+        artifacts: [
+          {
+            artifact_id: "77777777-7777-4777-8777-777777777777",
+            name: "chart.png",
+            media_type: "image/png",
+            size: 68,
+            sha256: "a".repeat(64),
+            content_base64: "iVBORw0KGgo=",
+          },
+        ],
+      },
+    });
+    let state = beginRun(REQUEST_ID);
+    state = applyRunEvent(state, started);
+    state = applyRunEvent(state, artifactPacket);
+    expect(state.result?.status).toBe("completed");
+    expect(state.result?.status === "completed" ? state.result.artifacts : []).toHaveLength(1);
+  });
+
   it("tracks tools, final answer and file by run", () => {
     let state = beginRun(REQUEST_ID);
     state = applyRunEvent(state, started);
