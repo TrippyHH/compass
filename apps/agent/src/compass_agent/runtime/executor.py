@@ -330,7 +330,8 @@ class AgentExecutor:
                     selected.state.id,
                     payload,
                     context,
-                    deadline_at=datetime.now(UTC) + timedelta(seconds=control.remaining_seconds()),
+                    deadline_at=datetime.now(UTC)
+                    + timedelta(seconds=min(180.0, control.remaining_seconds())),
                     logical_policy=logical,
                     observation=observation,
                     stage="inference",

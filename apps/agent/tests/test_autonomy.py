@@ -210,13 +210,14 @@ class Harness:
         stop_config: StopConfig | None = None,
         constraints: AnalysisConstraints | None = None,
         execution_timeout: float = 5.0,
+        deadline_seconds: float | None = 180,
         models: FakeModels | None = None,
         adhoc_service: adhoc.AdhocQueryService | None = None,
     ) -> None:
         self.tenant_id = uuid4()
         self.workspace_id = uuid4()
         self.context = context_for(tenant_id=self.tenant_id, workspace_id=self.workspace_id)
-        self.control = RunControl(owner=owner_for(self.context), deadline_seconds=180)
+        self.control = RunControl(owner=owner_for(self.context), deadline_seconds=deadline_seconds)
         self.models = models or FakeModels(script)
         self.results = results or {}
         self.query_script = list(query_script or [])
@@ -1139,6 +1140,7 @@ def test_unlimited_rounds_can_exceed_twenty_steps() -> None:
         script,
         constraints=AnalysisConstraints(max_steps=None, timeout_seconds=None),
         limits=BudgetLimits(max_steps=None, max_tool_calls=40, max_tokens=10_000_000),
+        deadline_seconds=None,
     )
     result = harness.run()
     assert isinstance(result, RunCompleted)
