@@ -9,7 +9,6 @@ import {
   relayReliabilityEvents,
 } from "../model-agent-client";
 import { langfuseProjectUrl } from "../platform/observability";
-import { assertFixedRoute } from "../../lib/model-contracts";
 import { reject } from "../platform/errors";
 import { privateHeaders } from "./responses";
 import { jsonResponse } from "./responses";
@@ -32,8 +31,12 @@ export type ModelRouteInput = {
 };
 
 export function isModelRoute(path: string[]): boolean {
-  if (path[0] === "models")
-    return ["available", "calls"].includes(path[1] ?? "") && path.length <= 3;
+  if (path[0] === "models") {
+    if (path[1] === "available") return path.length === 2;
+    // The old single-shot POST is gone; only the call record read remains.
+    if (path[1] === "calls") return path.length === 3;
+    return false;
+  }
   return path[0] === "platform" && path[1] === "models";
 }
 
@@ -96,45 +99,6 @@ export async function handleModelRoute(input: ModelRouteInput): Promise<Response
       return jsonResponse(value, authorized.revision);
     }
     if (path[1] === "calls") {
-      if (path.length === 2 && method === "POST") {
-        const value = dto.normalizeChatCall(dto.chatCallRequest.parse(body));
-        const scope = tenantScope(query);
-        const authorized = await authorize(
-          execute,
-          token,
-          { kind: "tenant", purpose: "chat" },
-          scope,
-        );
-        if (value.input.stream) {
-          const upstream = await modelAgentClient.openChatStream(
-            authorized.context,
-            value,
-            signalFor(request),
-          );
-          return streamResponse(
-            relayModelEvents(upstream, value.call_id, true, value.main_model),
-            authorized.revision,
-            observationHeaders(readObservationHeaders(upstream)),
-          );
-        }
-        const { value: response, observation } = await modelAgentClient.chatCallWithObservation(
-          authorized.context,
-          value,
-          signalFor(request),
-        );
-        try {
-          assertFixedRoute(response, value.main_model);
-        } catch {
-          reject("unavailable", "模型服务响应不符合契约。");
-        }
-        return jsonResponse(
-          response,
-          authorized.revision,
-          200,
-          undefined,
-          observationHeaders(observation),
-        );
-      }
       if (path.length === 3 && method === "GET") {
         const callId = dto.uuid.parse(path[2]);
         const scope = tenantScope(query);

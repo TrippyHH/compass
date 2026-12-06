@@ -9,8 +9,9 @@ Agent Runtime 与推理业务应用。FastAPI + SQLAlchemy + psycopg + Alembic�
 - `/healthz`：进程存活，无数据库依赖。
 - `/readyz`：数据库、演示表与模型表可用性；未迁移时返回 503。
 - `/v1/demo/overview`：固定合成数据聚合；默认关闭，启用后仍只读。
-- `/v1/models/*`：平台模型目录、Provider 管理、能力测试与统一分析 Chat 调用；契约见 [schemas.py](src/compass_agent/schemas.py) 与 [model_api.py](src/compass_agent/model_api.py)。
-- `POST /v1/models/calls`：每轮一次请求，服务端依次完成两级分类、字典特征、fixed/auto/SC-39 选模和主模型推理；主生成最多两次尝试，响应分层返回 `intent/features/routing/result/metrics`。路由实现与边界见 [routing/README.md](src/compass_agent/routing/README.md)。
+- `/v1/models/*`：平台模型目录、Provider 管理、能力测试、调用记录与观测；契约见 [schemas.py](src/compass_agent/schemas.py) 与 [model_api.py](src/compass_agent/model_api.py)。
+- `POST /v1/analysis/runs`：第 15 课唯一分析推理入口。一次请求创建一个 Run，顺序推进最多 6 个 Step 的模型与固定 `retail_sales` 工具调用，返回 `compass.run` v1 SSE；`POST /v1/analysis/runs/{run_id}/cancel` 只回执，原流返回清理后的唯一终态。实现见 [runtime/](src/compass_agent/runtime/) 与 [run_api.py](src/compass_agent/run_api.py)，课堂说明见 [docs/lesson-15-agent-run.md](../../docs/lesson-15-agent-run.md)。
+- 旧单次推理 `POST /v1/models/calls` 已下线并返回 404；`GET /v1/models/calls/{call_id}` 调用记录读取保留。
 - `GET /v1/models/reliability/scenarios`、`POST /v1/models/reliability/runs`、`POST /v1/models/reliability/runs/{call_id}/cancel`：平台管理员可靠性模拟；隔离 Gate 与内置模拟供应商复用生产 Runtime、输出校验和 ReliableExecutor，不访问真实厂商、不写正式调用表。
 - `GET /v1/models/observability`：当前实例的观测自诊断（启用/配置模式、采样率、队列深度/容量、丢弃与导出失败计数、最近导出结果）；平台管理员专用，`private, no-store`。
 - `GET /v1/models/observability/summary`：固定只读模型对比，仅接受两个不同 Provider UUID 和 `1h/24h/7d` 窗口；由服务端项目 Key 调用 Langfuse 公开 Metrics API，14 个固定聚合查询，未知用量/费用以 `null` 和 `data_state` 表示。
@@ -22,29 +23,31 @@ Agent Runtime 与推理业务应用。FastAPI + SQLAlchemy + psycopg + Alembic�
 
 ## 配置
 
-| 配置                                    | 用途                                        | 缺失行为                     |
-| --------------------------------------- | ------------------------------------------- | ---------------------------- |
-| `DATABASE_URL`                          | Agent 运行库                                | 依赖数据库的操作拒绝         |
-| `COMPASS_AGENT_SERVICE_TOKEN`           | BFF → Agent 服务身份                        | 模型接口返回 503             |
-| `COMPASS_MODEL_ENCRYPTION_KEY`          | 凭据与续接密文保护（Fernet 信封）           | 不能保存或调用模型           |
-| `COMPASS_MODEL_ALLOWED_ORIGINS`         | 精确 HTTPS origin 白名单，逗号分隔          | 默认 DeepSeek 与 JEV 官方    |
-| `COMPASS_MODEL_ALLOW_LOCAL_HTTP`        | 本地回环 HTTP 诊断                          | 默认允许 loopback，仅本地    |
-| `COMPASS_ROUTING_MODE`                  | `jev_with_flash` / `flash_only`             | 默认 `jev_with_flash`        |
-| `COMPASS_ROUTING_JEV_PROVIDER_ID`       | JEV 两题分类角色                            | 不可用时 Flash 兜底          |
-| `COMPASS_ROUTING_FLASH_PROVIDER_ID`     | Flash 分类兜底、auto L1/待定与 SC-39 主模型 | 明确 `route_binding_missing` |
-| `COMPASS_ROUTING_PRO_PROVIDER_ID`       | auto L2/L3 主模型角色                       | 明确 `route_binding_missing` |
-| `COMPASS_EXECUTION_CAPACITY`            | 进程共享执行槽 K（默认 8）                  | 启动时拒绝非法容量           |
-| `COMPASS_EXECUTION_INFLIGHT`            | 进程逻辑调用名额 N（默认 32）               | 启动时拒绝非法容量           |
-| `COMPASS_OBSERVABILITY_ENABLED`         | 调用观测开关                                | 默认关闭，NoOp 且无网络      |
-| `COMPASS_OBSERVABILITY_SAMPLE_RATIO`    | 根采样率 0–1                                | 显式启用时非法值阻止启动     |
-| `COMPASS_LANGFUSE_BASE_URL`             | 固定 Langfuse 地址（Docker/本机）           | 启用时为空显示 unconfigured  |
-| `COMPASS_LANGFUSE_PUBLIC_KEY`           | 项目公开 Key（仅服务端）                    | 缺一项即 NoOp + unconfigured |
-| `COMPASS_LANGFUSE_SECRET_KEY`           | 项目密钥（仅服务端，不落日志）              | 缺一项即 NoOp + unconfigured |
-| `COMPASS_OBSERVABILITY_ENVIRONMENT`     | local/test/staging/production/showcase      | 非法值在显式启用时阻止启动   |
-| `COMPASS_OBSERVABILITY_CAPTURE_CONTENT` | 受限正文采集；留空按环境默认                | local 默认开，其他环境默认关 |
-| `COMPASS_OBSERVABILITY_INSTANCE_ID`     | 实例标识                                    | 留空生成启动 UUID            |
-| `COMPASS_DEMO_ENABLED`                  | 演示接口开关                                | 返回 404                     |
-| `LITELLM_LOCAL_MODEL_COST_MAP`          | SDK 离线目录                                | 由部署环境在导入 SDK 前设置  |
+| 配置                                    | 用途                                                                               | 缺失行为                     |
+| --------------------------------------- | ---------------------------------------------------------------------------------- | ---------------------------- |
+| `DATABASE_URL`                          | Agent 运行库                                                                       | 依赖数据库的操作拒绝         |
+| `COMPASS_AGENT_SERVICE_TOKEN`           | BFF → Agent 服务身份                                                               | 模型接口返回 503             |
+| `COMPASS_MODEL_ENCRYPTION_KEY`          | 凭据与续接密文保护（Fernet 信封）                                                  | 不能保存或调用模型           |
+| `COMPASS_MODEL_ALLOWED_ORIGINS`         | 精确 HTTPS origin 白名单，逗号分隔                                                 | 默认 DeepSeek 与 JEV 官方    |
+| `COMPASS_MODEL_ALLOW_LOCAL_HTTP`        | 本地回环 HTTP 诊断                                                                 | 默认允许 loopback，仅本地    |
+| `COMPASS_ROUTING_MODE`                  | `jev_with_flash` / `flash_only`                                                    | 默认 `jev_with_flash`        |
+| `COMPASS_ROUTING_JEV_PROVIDER_ID`       | JEV 两题分类角色                                                                   | 不可用时 Flash 兜底          |
+| `COMPASS_ROUTING_FLASH_PROVIDER_ID`     | Flash 分类兜底、auto L1/待定与 SC-39 主模型                                        | 明确 `route_binding_missing` |
+| `COMPASS_ROUTING_PRO_PROVIDER_ID`       | auto L2/L3 主模型角色                                                              | 明确 `route_binding_missing` |
+| `COMPASS_RETAIL_RUN_SCOPE`              | Retail 课堂绑定 JSON（Web 租户/空间、零售租户号、release、摘要、只读角色、schema） | 与 DSN 任一为空时零工具 Chat |
+| `COMPASS_RETAIL_RUN_READONLY_DSN`       | 专用受限只读连接，只连所选发布源                                                   | 与绑定成对校验，失败禁用工具 |
+| `COMPASS_EXECUTION_CAPACITY`            | 进程共享执行槽 K（默认 8）                                                         | 启动时拒绝非法容量           |
+| `COMPASS_EXECUTION_INFLIGHT`            | 进程逻辑调用名额 N（默认 32）                                                      | 启动时拒绝非法容量           |
+| `COMPASS_OBSERVABILITY_ENABLED`         | 调用观测开关                                                                       | 默认关闭，NoOp 且无网络      |
+| `COMPASS_OBSERVABILITY_SAMPLE_RATIO`    | 根采样率 0–1                                                                       | 显式启用时非法值阻止启动     |
+| `COMPASS_LANGFUSE_BASE_URL`             | 固定 Langfuse 地址（Docker/本机）                                                  | 启用时为空显示 unconfigured  |
+| `COMPASS_LANGFUSE_PUBLIC_KEY`           | 项目公开 Key（仅服务端）                                                           | 缺一项即 NoOp + unconfigured |
+| `COMPASS_LANGFUSE_SECRET_KEY`           | 项目密钥（仅服务端，不落日志）                                                     | 缺一项即 NoOp + unconfigured |
+| `COMPASS_OBSERVABILITY_ENVIRONMENT`     | local/test/staging/production/showcase                                             | 非法值在显式启用时阻止启动   |
+| `COMPASS_OBSERVABILITY_CAPTURE_CONTENT` | 受限正文采集；留空按环境默认                                                       | local 默认开，其他环境默认关 |
+| `COMPASS_OBSERVABILITY_INSTANCE_ID`     | 实例标识                                                                           | 留空生成启动 UUID            |
+| `COMPASS_DEMO_ENABLED`                  | 演示接口开关                                                                       | 返回 404                     |
+| `LITELLM_LOCAL_MODEL_COST_MAP`          | SDK 离线目录                                                                       | 由部署环境在导入 SDK 前设置  |
 
 调用观测依赖已声明的 `opentelemetry-sdk==1.45.2` 与 `opentelemetry-exporter-otlp-proto-http==1.45.2`，由 `uv.lock` 固定。模型执行还需要 `httpx`、`cryptography`、`jsonschema` 与 `litellm-core 1.106.6`；当前开发环境已安装这些包，但离线环境无法刷新 `uv.lock`，因此 `pyproject.toml` 暂未声明。在有网络的环境执行：
 

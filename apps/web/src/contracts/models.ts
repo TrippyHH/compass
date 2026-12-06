@@ -7,11 +7,40 @@ export type CatalogPage = components["schemas"]["CatalogPage"];
 export type SavedProvider = components["schemas"]["SavedProvider"];
 export type AvailableModels = components["schemas"]["AvailableModels"];
 export type CallResponse = components["schemas"]["CallResponse"];
-export type RoutedCallResponse = components["schemas"]["RoutedCallResponse"];
-export type Intent = components["schemas"]["Intent"];
-export type RoutingFeatures = components["schemas"]["RoutingFeatures"];
-export type ModelRoute = components["schemas"]["ModelRoute"];
-export type RoutingMetrics = components["schemas"]["RoutingMetrics"];
+// Legacy routed-call shapes. The single-shot POST is gone, but the provider
+// diagnostic relay and its regression tests still validate these events.
+export type Intent = { category_id: string; scene_id: string };
+export type RoutingFeatures = {
+  task_type: string;
+  difficulty: "L1" | "L2" | "L3" | "undetermined";
+  response_mode: "answer" | "clarify" | "refuse" | "handoff";
+  required_capabilities: string[];
+};
+export type ModelRoute = {
+  mode: "fixed" | "auto";
+  provider_id: string;
+  model: string;
+  reason: string;
+  dictionary_version: string;
+  routing_version: string;
+};
+export type RoutingMetrics = {
+  classifier_source?: "jev" | "flash" | null;
+  fallback_reason?: string | null;
+  classification_calls: CallOutcome[];
+  duration_ms: number;
+  usage_complete: boolean;
+};
+export type RoutedCallResponse = {
+  call_id: string;
+  status: TerminalStatus;
+  error_code?: string | null;
+  intent?: Intent | null;
+  features?: RoutingFeatures | null;
+  routing?: ModelRoute | null;
+  result?: CallResponse | null;
+  metrics: RoutingMetrics;
+};
 export type CallRecordView = components["schemas"]["CallRecordView"];
 export type ModelChangePage = components["schemas"]["ModelChangePage"];
 export type ObservabilityStatus = components["schemas"]["ObservabilityStatus"];
@@ -230,37 +259,6 @@ export const mainModelSelection = z
       });
   });
 
-export const chatCallRequest = z
-  .strictObject({
-    call_id: uuid,
-    provider_id: uuid.optional(),
-    main_model: mainModelSelection.optional(),
-    input: generateInput,
-  })
-  .superRefine((value, context) => {
-    if ((value.provider_id === undefined) === (value.main_model === undefined))
-      context.addIssue({
-        code: "custom",
-        path: ["main_model"],
-        message: "provide either provider_id or main_model",
-      });
-  });
-
-export const chatCallInput = z.strictObject({
-  call_id: uuid,
-  main_model: mainModelSelection,
-  input: generateInput,
-});
-
-export function normalizeChatCall(value: ChatCallRequest): ChatCallInput {
-  const selection = value.main_model ?? { mode: "fixed" as const, provider_id: value.provider_id };
-  return chatCallInput.parse({
-    call_id: value.call_id,
-    main_model: selection,
-    input: value.input,
-  });
-}
-
 export const providerCreate = z.strictObject({
   operation_id: uuid,
   catalog_id: z.string().min(1).max(200),
@@ -307,8 +305,6 @@ export type ComparisonQuery = z.infer<typeof comparisonQuery>;
 export type ProviderCreateInput = z.infer<typeof providerCreate>;
 export type ProviderPatchInput = z.infer<typeof providerPatch>;
 export type TestCallInput = z.infer<typeof testCallInput>;
-export type ChatCallRequest = z.infer<typeof chatCallRequest>;
-export type ChatCallInput = z.infer<typeof chatCallInput>;
 export type MainModelSelection = z.infer<typeof mainModelSelection>;
 export type GenerateInput = z.infer<typeof generateInput>;
 export type DecisionInput = z.infer<typeof decisionInput>;

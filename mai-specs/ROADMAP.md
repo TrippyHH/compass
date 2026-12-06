@@ -16,6 +16,7 @@
 | 996  | [RAG 业务知识文档数据生产](996-rag-knowledge-document-seeding/BRIEF.md)        | standard | P1     | 23 篇文档已生成，附 206 条原句引用、101 个章节片段与 14 个演示案例；离线检查通过，待业务审阅，向量接入未执行。                                                                               |
 | 994  | [本机 Docker 确定性部署入口](994-local-docker-deploy/BRIEF.md)                 | simple   | P1     | 命令、隔离测试与构建已交付；本机 Docker I/O 异常，真实容器验收待完成。                                                                                                                       |
 | 992  | [第 12 课：两级意图分流与模型路由](992-lesson-12-multi-model-routing/BRIEF.md) | standard | P1     | 分类、字典特征、fixed/auto/SC-39 选模与统一响应已实现，Agent/Web 检查与构建通过；真实 JEV/Flash/Pro 联调、专用 PostgreSQL 集成测试与 1440/375px 浏览器验收通过，768px 与键盘逐项验收待补充。 |
+| 989 | [第 15 课：从 LLM Runtime 到 Agent Runtime 搭建执行内核](989-lesson-15-agent-runtime/BRIEF.md) | standard | P1 | Run/BFF/Chat/契约/文档已交付；Agent 198 项、Web 71 项测试与受控上游/独立 Retail 库/浏览器联调通过，真实发布库 a_east 与真实模型工具调用待环境。 |
 
 ## 已完成
 

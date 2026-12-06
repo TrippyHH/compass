@@ -9,6 +9,8 @@ import { pnpmSpawnSync } from "./pnpm-spawn.mjs";
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const temp = mkdtempSync(path.join(tmpdir(), "compass-contracts-"));
 const schemaFiles = [
+  "analysis-cancel-ack.schema.json",
+  "analysis-run-packet.schema.json",
   "demo-overview.schema.json",
   "model-available.schema.json",
   "model-call-record.schema.json",

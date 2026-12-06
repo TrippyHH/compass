@@ -460,13 +460,115 @@ export class DocumentSession {
       abort: () => controller.abort(),
     };
   }
-  download(blob: Blob) {
+  /**
+   * 读取 Agent Run 的 SSE：与模型事件不同，信封带 request_id/run_id/seq。
+   * 页面再次校验关联与顺序；任何缺终态、乱序或错配都按失败收口。
+   */
+  runRequest<
+    E extends { request_id: string; run_id: string; seq: number; event: { type: string } },
+  >(
+    path: string,
+    body: unknown,
+    requestId: string,
+    onEvent: (event: E) => void,
+    onRunId?: (runId: string) => void,
+    onObservation?: (observation: StreamObservation) => void,
+  ): { done: Promise<void>; abort(): void } {
+    const generation = this.generation;
+    const controller = new AbortController();
+    this.controllers.add(controller);
+    const done = (async () => {
+      this.assertCurrent(generation);
+      try {
+        const response = await fetch(`/api/web/v1/${path}`, {
+          method: "POST",
+          cache: "no-store",
+          credentials: "same-origin",
+          signal: controller.signal,
+          headers: { "Content-Type": "application/json", "X-CSRF-Token": this.csrf },
+          body: JSON.stringify(body),
+        });
+        this.assertCurrent(generation);
+        if (!response.ok) {
+          const error = await response.json().catch(() => ({}));
+          this.assertCurrent(generation);
+          if (response.status === 401) this.retire("登录已失效。", "/login");
+          if (response.status === 403 || response.status === 404)
+            this.retire("访问范围已变化，请重新加载。", locationKey());
+          if (response.status === 409) this.retire("分析状态已变化，请重新加载。", locationKey());
+          throw new ApiError(
+            response.status,
+            error.error?.message ?? "分析任务未能启动，请稍后重试。",
+          );
+        }
+        if (response.headers.get("X-Compass-View-Revision") !== this.payload.session.viewRevision) {
+          this.retire("权限配置已更新，正在重新加载。", locationKey());
+          throw new ApiError(409, "页面正在重新加载。");
+        }
+        onObservation?.(readObservation(response));
+        if (!response.body) throw new ApiError(503, "分析服务未返回进度流。");
+        const reader = response.body.getReader();
+        const decoder = new TextDecoder();
+        let buffer = "";
+        let runId: string | null = null;
+        let expectedSeq = 0;
+        let finalSeen = false;
+        for (;;) {
+          const { value, done: finished } = await reader.read();
+          if (finished) break;
+          if (controller.signal.aborted || generation !== this.generation) break;
+          buffer += decoder.decode(value, { stream: true });
+          for (;;) {
+            const boundary = buffer.indexOf("\n\n");
+            if (boundary < 0) break;
+            const frame = buffer.slice(0, boundary);
+            buffer = buffer.slice(boundary + 2);
+            const data = frame
+              .split("\n")
+              .filter((line) => line.startsWith("data:"))
+              .map((line) => line.slice(5).trimStart())
+              .join("\n");
+            if (!data) continue;
+            const event = JSON.parse(data) as E;
+            // 只接受本次请求、本次 Run 且序号连续的事件。
+            if (event.request_id !== requestId)
+              throw new ApiError(503, "分析响应与本次请求不匹配。");
+            if (runId === null) {
+              runId = event.run_id;
+              onRunId?.(runId);
+            } else if (event.run_id !== runId) {
+              throw new ApiError(503, "分析响应关联了多个任务。");
+            }
+            if (event.seq !== expectedSeq + 1) throw new ApiError(503, "分析进度顺序无效。");
+            expectedSeq = event.seq;
+            // 唯一终态之后不允许再有事件；页面据此区分完整结束与断流。
+            if (finalSeen) throw new ApiError(503, "分析响应在结束后继续输出。");
+            if (event.event.type === "run.finished") finalSeen = true;
+            this.assertCurrent(generation);
+            onEvent(event);
+          }
+        }
+        // 没有终态的 EOF 不能当作成功；保留已收到的工具过程并提示待确认。
+        if (!finalSeen && !controller.signal.aborted)
+          throw new ApiError(503, "分析连接中断，本次结果待确认。");
+      } finally {
+        this.controllers.delete(controller);
+      }
+    })();
+    return {
+      done,
+      abort: () => controller.abort(),
+    };
+  }
+
+  /** 创建短寿命对象 URL 并下载；退出/重置时统一回收。 */
+  download(blob: Blob, filename = "compass-audit.csv") {
     this.assertCurrent(this.generation);
     const url = URL.createObjectURL(blob);
     this.urls.add(url);
     const a = document.createElement("a");
     a.href = url;
-    a.download = "compass-audit.csv";
+    a.download = filename;
     a.click();
     setTimeout(() => {
       URL.revokeObjectURL(url);

@@ -1,6 +1,6 @@
 # Web / BFF
 
-Next.js App Router + React + TypeScript。UI 与 BFF 在一个 Node 服务中部署。已交付 [Feature 995](../../mai-specs/995-web-management-foundation/README.md) 的本地账号、数据库会话、租户与工作区、直接成员、固定模板和个人权限、个人设置、通知与审计，以及原型完整导航框架；并交付 [Feature 993](../../mai-specs/993-lesson-11-llm-runtime/BRIEF.md) 的平台模型路由、能力测试与分析 Chat 选模调用，以及 [Feature 992](../../mai-specs/992-lesson-12-multi-model-routing/BRIEF.md) 的两级分类、字典特征与 fixed/auto 路由。报告、看板、插件、定时及 Agent/Memory 其余管理保留明确空页。
+Next.js App Router + React + TypeScript。UI 与 BFF 在一个 Node 服务中部署。已交付 [Feature 989](../../mai-specs/989-lesson-15-agent-runtime/BRIEF.md) 的多轮 Agent Run、工具卡、文件与终止，以及 [Feature 995](../../mai-specs/995-web-management-foundation/README.md) 的本地账号、数据库会话、租户与工作区、直接成员、固定模板和个人权限、个人设置、通知与审计，以及原型完整导航框架；并交付 [Feature 993](../../mai-specs/993-lesson-11-llm-runtime/BRIEF.md) 的平台模型路由、能力测试与分析 Chat 选模调用，以及 [Feature 992](../../mai-specs/992-lesson-12-multi-model-routing/BRIEF.md) 的两级分类、字典特征与 fixed/auto 路由。报告、看板、插件、定时及 Agent/Memory 其余管理保留明确空页。
 
 ## 启动与账号
 
@@ -28,14 +28,14 @@ pnpm dev -F web
 
 ## 模型路由与 Chat
 
-模型接入只有“管理与治理 → Agent 与能力 → 模型路由”一个页面入口：平台管理员在该页添加、编辑和测试模型；其他获权成员只读查看当前开放的生成模型摘要。BFF 通过 `/api/web/v1/platform/models/*`、`/models/available` 与 `/models/calls` 调用 Agent，浏览器不接触端点与凭据。该页的“调用观测”小节经 `/platform/models/observability` 读取本实例状态，并经 `/platform/models/observability/summary` 读取固定双模型对比；两路由都先执行平台管理员鉴权，Langfuse 公开入口来自服务端 `COMPASS_LANGFUSE_PROJECT_URL`，浏览器不能提供跳转地址。Chat 与 Provider 测试的 `X-Compass-Trace-Id` / `X-Compass-Trace-Sampled` 只在正则校验后透传，浏览器提供的 trace 上下文不会被转发。
+模型接入只有“管理与治理 → Agent 与能力 → 模型路由”一个页面入口：平台管理员在该页添加、编辑和测试模型；其他获权成员只读查看当前开放的生成模型摘要。BFF 通过 `/api/web/v1/platform/models/*`、`/models/available` 与 `/analysis/runs` 调用 Agent，浏览器不接触端点与凭据。该页的“调用观测”小节经 `/platform/models/observability` 读取本实例状态，并经 `/platform/models/observability/summary` 读取固定双模型对比；两路由都先执行平台管理员鉴权，Langfuse 公开入口来自服务端 `COMPASS_LANGFUSE_PROJECT_URL`，浏览器不能提供跳转地址。Chat 与 Provider 测试的 `X-Compass-Trace-Id` / `X-Compass-Trace-Sampled` 只在正则校验后透传，浏览器提供的 trace 上下文不会被转发。
 
-分析 Chat 保留“指定模型 / 系统优化”；两者都只向 `/models/calls` 发送一次请求。服务端先做 JEV → Flash 兜底的两级分类，再由字典生成特征并选择本次主模型。BFF 接受旧顶层 `provider_id` 或新 `main_model` 并归一化为 `fixed`/`auto`，然后转发统一的 `intent/features/routing/result/metrics` 响应。
+分析 Chat 保留“指定模型 / 系统优化”。第 15 课起，一次发送只创建一个 Agent Run：BFF 校验会话、空间、`module.analysis` 与 `models.invoke`，剥离范围参数后调用 `POST /v1/analysis/runs`，校验 `compass.run` v1 信封、请求/运行 ID、递增 `seq`、唯一终态与干净 EOF，再按包重编号转发。旧 `POST /models/calls` 已下线返回 404；`GET /models/calls/{id}` 记录读取保留。
 
 - 管理接口只接受平台管理员；Chat 调用要求当前空间有效、`module.analysis` 与 `models.invoke` 两项权限。`models.invoke` 为独立可授权动作，升级不向旧成员静默授予；新分析师模板包含该动作。
 - 保存配置需要 `COMPASS_AGENT_SERVICE_TOKEN`；Agent 同时需要 `COMPASS_MODEL_ENCRYPTION_KEY`。缺少时模型接口返回明确不可用，Web 基础功能仍可运行。
-- 模型测试与 Chat 使用 POST + fetch 读取 SSE，BFF 校验每个事件、call_id、final 唯一性与单帧大小，未知事件会关闭流并显示“未完成”。统一 Chat 事件为 `start → classification_status/route_selected → text_delta → final`；分类兜底时显示“正在使用备用分类模型识别任务”，停止会中断在途分类或推理。
-- Chat 回复下方展示分类、字典特征、实际模型、命中规则、字典/契约版本和分类/推理分项消耗；“查看选择原因”可展开。指定模型时向支持 Thinking 的模型传递 `thinking=true`、`reasoning_effort=high`；系统优化不预判模型，使用不启用 Thinking 的通用输入。附件仅保留在本页内存，最多 10 个，暂不发送给模型。
+- Chat 使用 POST + fetch 读取 SSE。Run 事件为 `run.started → step.started → tool.started/tool.finished → run.finished`；BFF 校验每个包、Run ID、顺序、单帧大小与唯一终态，非法包或提前 EOF 会关闭流并显示“结果待确认”。终止使用独立 `POST /analysis/runs/{id}/cancel`，原流继续等待服务器终态；若在首个包前点击停止，页面记住意图，取得 Run ID 后只提交一次。
+- 助手回复按执行顺序展示工具卡，标题“分析过程”是带 `aria-expanded` 的原生按钮，支持 Enter/空格；收到完整成功终态时自动折叠一次，焦点在隐藏区时回到按钮。最终回答用 `react-markdown` + `remark-gfm` 渲染并跳过原始 HTML；文件卡只在本 Run 成功终态解码为 Blob，下载使用短寿命对象 URL。终止、失败与清理待确认保留已收到的过程，不提交回答和文件。追问只带入已完成的问题与 `finalAnswer`；新建对话、退出或切空间立即释放文件与请求句柄。附件仅保留在本页内存，最多 10 个，暂不发送给模型。
 - Web 迁移 `0003_model_invocation_permission` 只调整权限 CHECK 上限与允许值；页面与会话状态不写入服务端历史。
 
 ## 工程边界

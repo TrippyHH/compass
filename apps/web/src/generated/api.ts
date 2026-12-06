@@ -38,6 +38,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/analysis/runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start Run
+         * @description 创建 Run 并立即返回 SSE；注册表满时在开流前返回 429。
+         */
+        post: operations["start_run_v1_analysis_runs_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/analysis/runs/{run_id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cancel Run
+         * @description 受理终止：活动 Run 返回 202，已结束返回 200，非所有者统一 404。
+         */
+        post: operations["cancel_run_v1_analysis_runs__run_id__cancel_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/demo/overview": {
         parameters: {
             query?: never;
@@ -66,23 +106,6 @@ export interface paths {
         get: operations["available_v1_models_available_get"];
         put?: never;
         post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/models/calls": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Chat Call */
-        post: operations["chat_call_v1_models_calls_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -322,6 +345,71 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /**
+         * AnalysisCancelAccepted
+         * @description 202：终止已受理，原进度流稍后返回清理后的终态。
+         */
+        AnalysisCancelAccepted: {
+            /**
+             * Run Id
+             * Format: uuid
+             */
+            run_id: string;
+            /**
+             * Status
+             * @default accepted
+             * @constant
+             */
+            status: "accepted";
+        };
+        /**
+         * AnalysisCancelAlreadyTerminal
+         * @description 200：Run 已结束，返回已提交的终态，不再触发清理。
+         */
+        AnalysisCancelAlreadyTerminal: {
+            /**
+             * Run Id
+             * Format: uuid
+             */
+            run_id: string;
+            /**
+             * Status
+             * @default already_terminal
+             * @constant
+             */
+            status: "already_terminal";
+            /**
+             * Terminal Status
+             * @enum {string}
+             */
+            terminal_status: "completed" | "failed" | "canceled" | "cleanup_unconfirmed";
+        };
+        /**
+         * AnalysisHistoryItem
+         * @description 当前页面保留的一对已完成问题和最终回答。
+         */
+        AnalysisHistoryItem: {
+            /** Answer */
+            answer: string;
+            /** Question */
+            question: string;
+        };
+        /**
+         * AnalysisRunStart
+         * @description BFF 传给 Agent 的启动入参；浏览器提交的租户/空间范围不会进入 Agent。
+         */
+        AnalysisRunStart: {
+            /** History */
+            history?: components["schemas"]["AnalysisHistoryItem"][];
+            /** Question */
+            question: string;
+            /**
+             * Request Id
+             * Format: uuid
+             */
+            request_id: string;
+            selection: components["schemas"]["MainModelSelection"];
+        };
         /** AttemptSummary */
         AttemptSummary: {
             /**
@@ -389,46 +477,6 @@ export interface components {
         AvailableModels: {
             /** Items */
             items: components["schemas"]["AvailableModel"][];
-        };
-        /** CallOutcome */
-        CallOutcome: {
-            /**
-             * Call Id
-             * Format: uuid
-             */
-            call_id: string;
-            /** Config Version */
-            config_version: number;
-            /** Duration Ms */
-            duration_ms: number;
-            /** Error Code */
-            error_code?: string | null;
-            execution?: components["schemas"]["ExecutionSummary"] | null;
-            /** Finish Reason */
-            finish_reason?: string | null;
-            /**
-             * Provider Id
-             * Format: uuid
-             */
-            provider_id: string;
-            /** Requested Model */
-            requested_model: string;
-            /** Response Model */
-            response_model?: string | null;
-            /**
-             * Status
-             * @enum {string}
-             */
-            status: "completed" | "failed" | "canceled" | "incomplete";
-            /**
-             * Upstream Outcome Unknown
-             * @default false
-             */
-            upstream_outcome_unknown: boolean;
-            /** Upstream Request Id */
-            upstream_request_id?: string | null;
-            usage?: components["schemas"]["ModelUsage"];
-            validation?: components["schemas"]["OutputValidation"];
         };
         /** CallRecordView */
         CallRecordView: {
@@ -588,18 +636,6 @@ export interface components {
             sdk_version: string;
             /** Total */
             total: number;
-        };
-        /** ChatCallInput */
-        ChatCallInput: {
-            /**
-             * Call Id
-             * Format: uuid
-             */
-            call_id: string;
-            input: components["schemas"]["GenerateInput"];
-            main_model?: components["schemas"]["MainModelSelection"] | null;
-            /** Provider Id */
-            provider_id?: string | null;
         };
         /** ChatMessage */
         ChatMessage: {
@@ -807,13 +843,6 @@ export interface components {
              */
             status: "ok";
         };
-        /** Intent */
-        Intent: {
-            /** Category Id */
-            category_id: string;
-            /** Scene Id */
-            scene_id: string;
-        };
         /** MainModelSelection */
         MainModelSelection: {
             /**
@@ -950,27 +979,6 @@ export interface components {
             unknown_cost_attempts?: number | null;
             /** Unknown Usage Attempts */
             unknown_usage_attempts?: number | null;
-        };
-        /** ModelRoute */
-        ModelRoute: {
-            /** Dictionary Version */
-            dictionary_version: string;
-            /**
-             * Mode
-             * @enum {string}
-             */
-            mode: "fixed" | "auto";
-            /** Model */
-            model: string;
-            /**
-             * Provider Id
-             * Format: uuid
-             */
-            provider_id: string;
-            /** Reason */
-            reason: string;
-            /** Routing Version */
-            routing_version: string;
         };
         /** ModelUsage */
         ModelUsage: {
@@ -1207,62 +1215,8 @@ export interface components {
             /** Title */
             title: string;
         };
-        /** RoutedCallResponse */
-        RoutedCallResponse: {
-            /**
-             * Call Id
-             * Format: uuid
-             */
-            call_id: string;
-            /** Error Code */
-            error_code?: string | null;
-            features?: components["schemas"]["RoutingFeatures"] | null;
-            intent?: components["schemas"]["Intent"] | null;
-            metrics?: components["schemas"]["RoutingMetrics"];
-            result?: components["schemas"]["CallResponse"] | null;
-            routing?: components["schemas"]["ModelRoute"] | null;
-            /**
-             * Status
-             * @enum {string}
-             */
-            status: "completed" | "failed" | "canceled" | "incomplete";
-        };
-        /** RoutingFeatures */
-        RoutingFeatures: {
-            /**
-             * Difficulty
-             * @enum {string}
-             */
-            difficulty: "L1" | "L2" | "L3" | "undetermined";
-            /** Required Capabilities */
-            required_capabilities?: string[];
-            /**
-             * Response Mode
-             * @enum {string}
-             */
-            response_mode: "answer" | "clarify" | "refuse" | "handoff";
-            /** Task Type */
-            task_type: string;
-        };
-        /** RoutingMetrics */
-        RoutingMetrics: {
-            /** Classification Calls */
-            classification_calls?: components["schemas"]["CallOutcome"][];
-            /** Classifier Source */
-            classifier_source?: ("jev" | "flash") | null;
-            /**
-             * Duration Ms
-             * @default 0
-             */
-            duration_ms: number;
-            /** Fallback Reason */
-            fallback_reason?: string | null;
-            /**
-             * Usage Complete
-             * @default false
-             */
-            usage_complete: boolean;
-        };
+        /** RootModel[Union[AnalysisCancelAccepted, AnalysisCancelAlreadyTerminal]] */
+        RootModel_Union_AnalysisCancelAccepted__AnalysisCancelAlreadyTerminal__: components["schemas"]["AnalysisCancelAccepted"] | components["schemas"]["AnalysisCancelAlreadyTerminal"];
         /** SavedProvider */
         SavedProvider: {
             /**
@@ -1417,6 +1371,70 @@ export interface operations {
             };
         };
     };
+    start_run_v1_analysis_runs_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AnalysisRunStart"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    cancel_run_v1_analysis_runs__run_id__cancel_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RootModel_Union_AnalysisCancelAccepted__AnalysisCancelAlreadyTerminal__"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     demo_overview: {
         parameters: {
             query?: never;
@@ -1453,39 +1471,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AvailableModels"];
-                };
-            };
-        };
-    };
-    chat_call_v1_models_calls_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ChatCallInput"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["RoutedCallResponse"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

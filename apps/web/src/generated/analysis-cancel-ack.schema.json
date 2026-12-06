@@ -1,0 +1,68 @@
+{
+  "$defs": {
+    "AnalysisCancelAccepted": {
+      "additionalProperties": false,
+      "description": "202：终止已受理，原进度流稍后返回清理后的终态。",
+      "properties": {
+        "run_id": {
+          "format": "uuid",
+          "title": "Run Id",
+          "type": "string"
+        },
+        "status": {
+          "const": "accepted",
+          "default": "accepted",
+          "title": "Status",
+          "type": "string"
+        }
+      },
+      "required": [
+        "run_id"
+      ],
+      "title": "AnalysisCancelAccepted",
+      "type": "object"
+    },
+    "AnalysisCancelAlreadyTerminal": {
+      "additionalProperties": false,
+      "description": "200：Run 已结束，返回已提交的终态，不再触发清理。",
+      "properties": {
+        "run_id": {
+          "format": "uuid",
+          "title": "Run Id",
+          "type": "string"
+        },
+        "status": {
+          "const": "already_terminal",
+          "default": "already_terminal",
+          "title": "Status",
+          "type": "string"
+        },
+        "terminal_status": {
+          "enum": [
+            "completed",
+            "failed",
+            "canceled",
+            "cleanup_unconfirmed"
+          ],
+          "title": "Terminal Status",
+          "type": "string"
+        }
+      },
+      "required": [
+        "run_id",
+        "terminal_status"
+      ],
+      "title": "AnalysisCancelAlreadyTerminal",
+      "type": "object"
+    }
+  },
+  "anyOf": [
+    {
+      "$ref": "#/$defs/AnalysisCancelAccepted"
+    },
+    {
+      "$ref": "#/$defs/AnalysisCancelAlreadyTerminal"
+    }
+  ],
+  "title": "RootModel[Union[AnalysisCancelAccepted, AnalysisCancelAlreadyTerminal]]"
+}

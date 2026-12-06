@@ -11,85 +11,27 @@ import {
 import { ArrowUp, Paperclip, Plus, RotateCcw, Square, Trash2 } from "lucide-react";
 import { useDocumentSession } from "./shell/session-boundary";
 import type { PagePayload } from "@/contracts/page";
-import type {
-  AvailableModel,
-  AvailableModels,
-  ExecutionSummary,
-  Intent,
-  ModelRoute,
-  RoutedModelEvent,
-  RoutingFeatures,
-  RoutingMetrics,
-} from "@/contracts/models";
+import type { AvailableModel, AvailableModels } from "@/contracts/models";
+import type { AnalysisCancelAck, AnalysisFile, RunPacket } from "@/contracts/analysis-run";
 import type { StreamObservation } from "@/client/request-scope";
-import { CopyValue } from "./ui/copy-value";
-import { categoryLabel, sceneLabel } from "@/lib/routing-labels";
+import {
+  applyCancelAck,
+  applyRunEvent,
+  beginRun,
+  failRun,
+  markCancelFailed,
+  markStopping,
+  type RunTurnState,
+} from "@/client/analysis-run";
+import { AnalysisRunTurn } from "./analysis-run-turn";
 
 const AUTO_MODEL = "auto";
-const FALLBACK_NOTICE = "正在使用备用分类模型识别任务。";
-const NOT_CLASSIFIED = "意图识别尚未执行。";
 
-const ERROR_LABEL: Record<string, string> = {
-  model_authentication_failed: "模型认证失败，请检查 API Key 与接入权限。",
-  model_rate_limited: "调用过于频繁，请稍后重试。",
-  model_timeout: "本次调用已超时，请检查服务状态或稍后重试。",
-  model_unavailable: "当前模型已不可用，请重新选择。",
-  model_unavailable_upstream: "供应商暂时不可用，请稍后重试。",
-  stream_interrupted: "输出未完成。你可以检查当前结果后重新发送。",
-  output_truncated: "输出被截断，结果未完整返回。",
-  model_refused: "模型拒绝了本次请求。",
-  empty_output: "模型没有返回内容。",
-  invalid_json: "输出不是有效 JSON。",
-  schema_validation_failed: "输出不符合指定结构。",
-  capability_not_supported: "当前模型不支持本任务要求的能力，请选择其他模型。",
-  provider_protocol_error: "供应商返回了无法识别的响应。",
-  validation_failed: "请检查输入内容。",
-  internal_error: "调用未能完成，请稍后重试。",
-  record_write_failed: "调用结果可能已产生，请按调用 ID 核对。",
-  runtime_overloaded: "当前执行容量已满，请稍后重试。",
-  resource_cleanup_failed: "执行资源清理未确认，本进程已隔离对应容量。",
-  intent_unavailable: "意图识别暂时不可用，请稍后重试。",
-  intent_invalid: "意图识别结果无效，请调整问题后重试。",
-  route_binding_missing: "当前没有满足任务要求的可用模型。",
-};
-
-type Turn = {
-  id: string;
-  role: "user" | "assistant";
-  text: string;
-  callId: string;
-  traceId?: string | null;
-  sampled?: boolean | null;
-  alias?: string;
-  status?: "running" | "completed" | "failed" | "canceled" | "incomplete";
-  error?: string;
-  usage?: { input_tokens?: number | null; output_tokens?: number | null } | null;
-  execution?: ExecutionSummary | null;
-  inferenceMs?: number | null;
-  intent?: Intent | null;
-  features?: RoutingFeatures | null;
-  routing?: ModelRoute | null;
-  metrics?: RoutingMetrics | null;
-};
+type Turn =
+  | { id: string; role: "user"; text: string }
+  | { id: string; role: "assistant"; run: RunTurnState; alias: string; traceId: string | null };
 
 const suggestions = ["上周经营表现", "解释指标变化", "预测未来销量", "分析一份文件"];
-
-const STOP_LABEL: Record<string, string> = {
-  completed: "完成",
-  non_retryable: "不可重试",
-  attempts_exhausted: "次数耗尽",
-  deadline_exceeded: "期限用尽",
-  canceled: "取消",
-  overloaded: "过载",
-  cleanup_unconfirmed: "清理未确认",
-};
-
-const STATUS_LABEL: Record<string, string> = {
-  completed: "成功",
-  failed: "失败",
-  canceled: "已停止",
-  incomplete: "未完成",
-};
 
 function formatSize(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`;
@@ -97,14 +39,29 @@ function formatSize(bytes: number): string {
   return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
 }
 
-function usageText(usage?: { input_tokens?: number | null; output_tokens?: number | null } | null) {
-  if (!usage) return "未知";
-  return `输入 ${usage.input_tokens ?? "未知"} · 输出 ${usage.output_tokens ?? "未知"}`;
+/** 只把已完成的问题与最终回答带入追问历史，工具过程不进入模型上下文。 */
+function historyFrom(turns: Turn[], start: number): { question: string; answer: string }[] {
+  const pairs: { question: string; answer: string }[] = [];
+  let question: string | null = null;
+  for (const turn of turns.slice(start)) {
+    if (turn.role === "user") {
+      question = turn.text;
+      continue;
+    }
+    if (turn.run.phase === "completed" && turn.run.finalAnswer && question) {
+      pairs.push({ question, answer: turn.run.finalAnswer });
+      question = null;
+    }
+  }
+  return pairs.slice(-12);
 }
 
-function classifierText(metrics?: RoutingMetrics | null): string {
-  if (!metrics?.classifier_source) return "未执行";
-  return metrics.classifier_source === "jev" ? "JEV 主路" : "Flash 兜底";
+/** 把服务端 Base64 CSV 解码成当前页短寿命 Blob。 */
+function decodeFile(file: Extract<AnalysisFile, { status: "ready" }>): Blob {
+  const binary = atob(file.content_base64);
+  const bytes = new Uint8Array(binary.length);
+  for (let index = 0; index < binary.length; index += 1) bytes[index] = binary.charCodeAt(index);
+  return new Blob([bytes], { type: "text/csv;charset=utf-8" });
 }
 
 export function AnalysisComposer({ payload }: { payload: PagePayload }) {
@@ -123,7 +80,14 @@ export function AnalysisComposer({ payload }: { payload: PagePayload }) {
   const [notice, setNotice] = useState("");
   const [files, setFiles] = useState<File[]>([]);
   const [announcement, setAnnouncement] = useState("");
-  const streamHandle = useRef<{ abort(): void } | null>(null);
+  const activeRef = useRef<{
+    assistantId: string;
+    requestId: string;
+    runId: string | null;
+    stopIntent: boolean;
+    cancelSent: boolean;
+    abort: () => void;
+  } | null>(null);
   const composing = useRef(false);
   const canInvoke = payload.session.capabilities.includes("models.invoke");
   const scope = payload.session.scope;
@@ -150,7 +114,8 @@ export function AnalysisComposer({ payload }: { payload: PagePayload }) {
   }, [loadModels]);
   useEffect(
     () => () => {
-      streamHandle.current?.abort();
+      activeRef.current?.abort();
+      activeRef.current = null;
     },
     [],
   );
@@ -207,6 +172,53 @@ export function AnalysisComposer({ payload }: { payload: PagePayload }) {
     });
   }
 
+  /** 用函数式更新定位到当前助手轮次，避免并发事件覆盖旧状态。 */
+  function updateRun(assistantId: string, update: (state: RunTurnState) => RunTurnState) {
+    setTurns((current) =>
+      current.map((turn) =>
+        turn.id === assistantId && turn.role === "assistant"
+          ? { ...turn, run: update(turn.run) }
+          : turn,
+      ),
+    );
+  }
+
+  /** 提交一次终止请求；同一 Run 只发送一次，失败后允许重试。 */
+  async function submitCancel(runId: string, assistantId: string) {
+    const active = activeRef.current;
+    if (!active || active.cancelSent) return;
+    active.cancelSent = true;
+    try {
+      const ack = await api.request<AnalysisCancelAck>(
+        `analysis/runs/${runId}/cancel`,
+        "POST",
+        { tenantId: scope.tenantId, workspaceId: scope.workspaceId },
+        10_000,
+      );
+      updateRun(assistantId, (state) => applyCancelAck(state, ack));
+      setAnnouncement(ack.status === "accepted" ? "已受理终止，正在清理。" : "本次分析已结束。");
+    } catch (cause) {
+      if (cause instanceof DOMException && cause.name === "AbortError") return;
+      updateRun(assistantId, markCancelFailed);
+      setNotice("终止请求未确认，原进度仍会决定最终结果。你可以再次点击停止。");
+      active.cancelSent = false;
+    }
+  }
+
+  /**
+   * 点击“停止任务”：不中断原进度流，只记录终止意图并提交独立 POST；
+   * 若 Run ID 尚未到达，则等首包到达后补发一次。
+   */
+  function stop() {
+    const active = activeRef.current;
+    if (!active) return;
+    active.stopIntent = true;
+    updateRun(active.assistantId, markStopping);
+    setAnnouncement("正在终止本次分析…");
+    if (active.runId) void submitCancel(active.runId, active.assistantId);
+  }
+
+  /** 发送一条消息：锁住当前轮，创建 Run 并持续消费 SSE。 */
   async function send() {
     if (running || (!selected && !auto)) return;
     const content = question.trim();
@@ -215,154 +227,120 @@ export function AnalysisComposer({ payload }: { payload: PagePayload }) {
       setError("附件暂不支持发送给模型，请移除附件后发送文字。");
       return;
     }
+    if (!scope.tenantId || !scope.workspaceId) {
+      setError("当前页面缺少租户或工作区范围，请重新加载。");
+      return;
+    }
     setError("");
     setNotice("");
-    const history = turns
-      .slice(contextStart)
-      .filter((turn) => turn.text.trim() && (turn.role === "user" || turn.status === "completed"))
-      .map((turn) => ({ role: turn.role, content: turn.text }));
-    const messages = [...history, { role: "user" as const, content }];
+    // 每个请求生成独立 request_id；一次发送只创建一个 Run。
+    const history = historyFrom(turns, contextStart);
     const assistantId = crypto.randomUUID();
-    const callId = crypto.randomUUID();
-    const supportsThinking = !auto && selected?.capabilities.thinking.state === "supported";
+    const requestId = crypto.randomUUID();
     const alias = auto ? "系统优化" : (selected?.alias ?? "模型");
     setTurns((current) => [
       ...current,
-      { id: crypto.randomUUID(), role: "user", text: content, callId: "" },
+      { id: crypto.randomUUID(), role: "user", text: content },
       {
         id: assistantId,
         role: "assistant",
-        text: "",
+        run: beginRun(requestId),
         alias,
-        callId,
-        status: "running",
+        traceId: null,
       },
     ]);
     setQuestion("");
     setSending(true);
-    setAnnouncement("正在识别任务…");
-    const update = (patch: Partial<Turn>) =>
-      setTurns((current) =>
-        current.map((turn) => (turn.id === assistantId ? { ...turn, ...patch } : turn)),
-      );
-    const params = new URLSearchParams();
-    if (scope.tenantId) params.set("tenantId", scope.tenantId);
-    if (scope.workspaceId) params.set("workspaceId", scope.workspaceId);
+    setAnnouncement("正在创建分析任务…");
+    const active: {
+      assistantId: string;
+      requestId: string;
+      runId: string | null;
+      stopIntent: boolean;
+      cancelSent: boolean;
+      abort: () => void;
+    } = {
+      assistantId,
+      requestId,
+      runId: null,
+      stopIntent: false,
+      cancelSent: false,
+      abort: () => {},
+    };
+    activeRef.current = active;
+    // BFF 用范围做权限校验，但不会把 tenantId/workspaceId 透传给 Agent。
     const body = {
-      call_id: callId,
-      main_model: auto
+      tenantId: scope.tenantId,
+      workspaceId: scope.workspaceId,
+      request_id: requestId,
+      question: content,
+      history,
+      selection: auto
         ? { mode: "auto" as const }
         : { mode: "fixed" as const, provider_id: selected?.id },
-      input: {
-        messages,
-        stream: true,
-        thinking: supportsThinking,
-        reasoning_effort: supportsThinking ? "high" : null,
-        max_tokens: 8192,
-      },
     };
-    let received = "";
-    // The final event is staged; the answer is committed only after the whole
-    // stream has been read and its EOF was clean.
-    let pendingFinal: Extract<RoutedModelEvent, { type: "final" }> | undefined;
+    const handle = api.runRequest<RunPacket>(
+      "analysis/runs",
+      body,
+      requestId,
+      (packet) => {
+        updateRun(assistantId, (state) => applyRunEvent(state, packet));
+        const event = packet.event;
+        if (event.type === "run.started") setAnnouncement("正在分析…");
+        if (event.type === "tool.started") setAnnouncement(`正在${event.summary || "查询数据"}…`);
+        if (event.type === "run.finished") {
+          if (event.result.status === "completed")
+            setAnnouncement("本轮分析已完成，可展开分析过程查看工具调用。");
+          else if (event.result.status === "canceled") setAnnouncement("本次分析已终止。");
+          else setAnnouncement("本轮分析已结束。");
+        }
+      },
+      // 首包到达后记录 Run ID；如果用户提前点了停止，这里补发唯一一次终止。
+      (runId) => {
+        active.runId = runId;
+        if (active.stopIntent) void submitCancel(runId, assistantId);
+      },
+      (observation: StreamObservation) =>
+        setTurns((current) =>
+          current.map((turn) =>
+            turn.id === assistantId && turn.role === "assistant"
+              ? { ...turn, traceId: observation.traceId }
+              : turn,
+          ),
+        ),
+    );
+    active.abort = handle.abort;
     try {
-      const handle = api.modelRequest<RoutedModelEvent>(
-        `models/calls?${params}`,
-        body,
-        callId,
-        (event) => {
-          if (event.type === "start") {
-            setAnnouncement("正在识别任务…");
-          }
-          if (event.type === "classification_status") {
-            if (event.stage === "flash") {
-              setNotice(FALLBACK_NOTICE);
-              setAnnouncement(FALLBACK_NOTICE);
-            } else {
-              setAnnouncement("正在识别任务…");
-            }
-          }
-          if (event.type === "route_selected") {
-            setNotice("");
-            update({
-              alias: event.routing.model,
-              intent: event.intent,
-              features: event.features,
-              routing: event.routing,
-            });
-            setAnnouncement(
-              `任务已识别：${categoryLabel(event.intent.category_id)} / ${sceneLabel(
-                event.intent.scene_id,
-              )}。`,
-            );
-          }
-          if (event.type === "text_delta") {
-            received += event.text;
-            update({ text: received });
-          }
-          if (event.type === "reasoning_meta")
-            setAnnouncement("模型已启用 Thinking，仅展示公开执行信息。");
-          if (event.type === "final") pendingFinal = event;
-        },
-        (observation: StreamObservation) =>
-          update({ traceId: observation.traceId, sampled: observation.sampled }),
-      );
-      streamHandle.current = handle;
       await handle.done;
-      if (!pendingFinal) throw new Error("模型响应缺少结束事件，本次回答未提交。");
-      const event = pendingFinal;
-      const result = event.result ?? undefined;
-      const completed = result?.status === "completed";
-      if ((event.status === "completed") !== completed)
-        throw new Error("路由结果与模型终态不一致，本次回答未提交。");
-      update({
-        status: event.status,
-        text: received || result?.text || "",
-        error: event.error_code ? (ERROR_LABEL[event.error_code] ?? "调用未能完成。") : undefined,
-        usage: result?.usage ?? null,
-        execution: result?.execution ?? null,
-        inferenceMs: result?.duration_ms ?? null,
-        intent: event.intent ?? null,
-        features: event.features ?? null,
-        routing: event.routing ?? null,
-        metrics: event.metrics ?? null,
-      });
-      if (event.status === "incomplete")
-        setNotice("本次生成已中断，当前内容尚未完成。你可以重新发起请求。");
-      if (event.status === "failed" && event.error_code)
-        setError(ERROR_LABEL[event.error_code] ?? "调用未能完成，请稍后重试。");
-      if (!result) {
-        // Classification failed before any main generation: keep the failed
-        // display and never add a synthetic model answer to the context.
-        setAnnouncement("本轮调用已结束。");
-        return;
-      }
-      setAnnouncement(event.status === "completed" ? "本轮回答已完成。" : "本轮调用已结束。");
     } catch (cause) {
+      // 断流不覆盖已收到的工具过程；只结束加载并提示结果待确认。
       if (cause instanceof DOMException && cause.name === "AbortError") {
-        update({ status: "canceled", text: received });
-        setNotice("已停止本次调用，已产生的用量仍可能计费。");
-        setAnnouncement("已停止本次调用。");
+        updateRun(assistantId, (state) => failRun(state, "连接已关闭，本次结果待确认。"));
       } else {
-        const message = cause instanceof Error ? cause.message : "调用未能完成，请稍后重试。";
-        update({ status: received ? "incomplete" : "failed", text: received, error: message });
+        const message = cause instanceof Error ? cause.message : "分析连接中断，本次结果待确认。";
+        updateRun(assistantId, (state) => failRun(state, message));
         setError(message);
       }
     } finally {
       setSending(false);
-      streamHandle.current = null;
+      activeRef.current = null;
     }
   }
 
-  function stop() {
-    streamHandle.current?.abort();
-  }
-
+  /** Enter 发送、Shift+Enter 换行；输入法组合期间不触发发送。 */
   function onKeyDown(event: KeyboardEvent<HTMLTextAreaElement>) {
     if (event.key !== "Enter" || event.shiftKey) return;
     if (composing.current || event.nativeEvent.isComposing) return;
     event.preventDefault();
     if (!sending) void send();
+  }
+
+  function downloadFile(file: Extract<AnalysisFile, { status: "ready" }>) {
+    try {
+      api.download(decodeFile(file), file.name);
+    } catch {
+      setError("文件下载失败，请重新发起分析。");
+    }
   }
 
   const sendDisabled =
@@ -462,8 +440,8 @@ export function AnalysisComposer({ payload }: { payload: PagePayload }) {
           type="button"
           className={running ? "composer-send stop" : "composer-send"}
           disabled={running ? false : sendDisabled}
-          aria-label={running ? "停止调用" : "发送分析"}
-          title={disabledReason || (running ? "停止调用" : "发送分析")}
+          aria-label={running ? "停止任务" : "发送分析"}
+          title={disabledReason || (running ? "停止任务" : "发送分析")}
           onClick={running ? stop : () => void send()}
         >
           {running ? <Square size={18} /> : <ArrowUp size={21} />}
@@ -496,7 +474,7 @@ export function AnalysisComposer({ payload }: { payload: PagePayload }) {
           <h2>
             每个好问题，<em>都有迹可循。</em>
           </h2>
-          <p>选择系统优化或指定主模型后发送问题，系统先识别任务再完成回答。</p>
+          <p>选择系统优化或指定主模型后发送问题，系统会按轮推进查询并给出最终回答。</p>
         </div>
       )}
       {turns.length > 0 && (
@@ -507,196 +485,13 @@ export function AnalysisComposer({ payload }: { payload: PagePayload }) {
                 <div className="chat-bubble">{turn.text}</div>
               </article>
             ) : (
-              <article className="chat-message assistant" key={turn.id}>
-                <header>
-                  <span className="model-badge">{turn.alias ?? "模型"}</span>
-                  <span className="muted">
-                    {
-                      {
-                        running: "正在生成",
-                        completed: "已完成",
-                        failed: "失败",
-                        canceled: "已停止",
-                        incomplete: "未完成",
-                      }[turn.status ?? "running"]
-                    }
-                  </span>
-                </header>
-                {turn.intent ? (
-                  <p className="chat-classification muted">
-                    分类：{categoryLabel(turn.intent.category_id)} /{" "}
-                    {sceneLabel(turn.intent.scene_id)}
-                    {turn.features
-                      ? ` · 任务类型 ${turn.features.task_type} · 难度 ${turn.features.difficulty}`
-                      : ""}
-                  </p>
-                ) : turn.status === "running" ? (
-                  <p className="chat-classification muted">{NOT_CLASSIFIED}</p>
-                ) : null}
-                <div className="chat-bubble">
-                  {turn.text ||
-                    (turn.status === "running" ? <span className="typing">…</span> : null)}
-                </div>
-                {turn.error && (
-                  <p role="alert" className="error">
-                    {turn.error}
-                  </p>
-                )}
-                {turn.usage && (
-                  <p className="muted chat-usage">
-                    输入 {turn.usage.input_tokens ?? "未知"} · 输出{" "}
-                    {turn.usage.output_tokens ?? "未知"}
-                    {turn.execution
-                      ? ` · 尝试 ${(turn.execution.attempts ?? []).length}/${turn.execution.max_attempts}`
-                      : ""}
-                  </p>
-                )}
-                <details className="chat-details" open={turn.status === "running"}>
-                  <summary>调用信息</summary>
-                  <dl className="chat-routing">
-                    <div>
-                      <dt>调用编号</dt>
-                      <dd>
-                        <span className="mono selection-value">{turn.callId}</span>{" "}
-                        <CopyValue
-                          value={turn.callId}
-                          name="复制调用编号"
-                          label="复制"
-                          disabled={!turn.callId}
-                        />
-                      </dd>
-                    </div>
-                    <div>
-                      <dt>观测编号</dt>
-                      <dd>
-                        {turn.traceId ? (
-                          <>
-                            <span className="mono selection-value">{turn.traceId}</span>{" "}
-                            <CopyValue value={turn.traceId} name="复制观测编号" label="复制" />
-                          </>
-                        ) : (
-                          "未启用"
-                        )}
-                      </dd>
-                    </div>
-                    <div>
-                      <dt>观测状态</dt>
-                      <dd>{samplingNotice(turn)}</dd>
-                    </div>
-                  </dl>
-                </details>
-                {turn.execution && (
-                  <details className="chat-details">
-                    <summary>执行摘要</summary>
-                    <dl className="chat-routing">
-                      <div>
-                        <dt>停止原因</dt>
-                        <dd>
-                          {STOP_LABEL[turn.execution.stop_reason] ?? turn.execution.stop_reason} ·
-                          排队 {turn.execution.queue_wait_ms}ms
-                        </dd>
-                      </div>
-                      <div>
-                        <dt>尝试</dt>
-                        <dd>
-                          {(turn.execution.attempts ?? []).length
-                            ? (turn.execution.attempts ?? [])
-                                .map(
-                                  (attempt) =>
-                                    `#${attempt.number} ${STATUS_LABEL[attempt.status] ?? attempt.status}` +
-                                    `（${attempt.error_code ?? "无错误"}，${usageText(attempt.usage)}，` +
-                                    `${attempt.duration_ms}ms，${attempt.sent ? "已发送" : "未发送"}，` +
-                                    `${attempt.cleanup_confirmed ? "已清理" : "清理未确认"}）`,
-                                )
-                                .join("；")
-                            : "无已执行尝试"}
-                        </dd>
-                      </div>
-                    </dl>
-                  </details>
-                )}
-                {(turn.routing || turn.intent) && (
-                  <details className="chat-details">
-                    <summary>查看选择原因</summary>
-                    <dl className="chat-routing">
-                      {turn.intent && (
-                        <div>
-                          <dt>分类</dt>
-                          <dd>
-                            {categoryLabel(turn.intent.category_id)} /{" "}
-                            {sceneLabel(turn.intent.scene_id)}{" "}
-                            <span className="muted">
-                              （{turn.intent.category_id} / {turn.intent.scene_id}）
-                            </span>
-                          </dd>
-                        </div>
-                      )}
-                      {turn.features && (
-                        <div>
-                          <dt>字典特征</dt>
-                          <dd>
-                            任务类型 {turn.features.task_type} · 难度 {turn.features.difficulty} ·
-                            响应方式 {turn.features.response_mode}
-                            {turn.features.required_capabilities?.length
-                              ? ` · 必需能力 ${turn.features.required_capabilities.join("、")}`
-                              : ""}
-                          </dd>
-                        </div>
-                      )}
-                      {turn.routing && (
-                        <>
-                          <div>
-                            <dt>本次推理</dt>
-                            <dd>
-                              {turn.routing.model} · Provider {turn.routing.provider_id}
-                            </dd>
-                          </div>
-                          <div>
-                            <dt>选模规则</dt>
-                            <dd>
-                              {turn.routing.reason} ·{" "}
-                              {turn.routing.mode === "auto" ? "系统优化" : "指定模型"}
-                            </dd>
-                          </div>
-                          <div>
-                            <dt>版本</dt>
-                            <dd>
-                              字典 {turn.routing.dictionary_version} · 契约{" "}
-                              {turn.routing.routing_version}
-                            </dd>
-                          </div>
-                        </>
-                      )}
-                      <div>
-                        <dt>分类来源</dt>
-                        <dd>
-                          {classifierText(turn.metrics)}
-                          {turn.metrics?.fallback_reason
-                            ? ` · 兜底原因 ${turn.metrics.fallback_reason}`
-                            : ""}
-                        </dd>
-                      </div>
-                      <div>
-                        <dt>分项消耗</dt>
-                        <dd>
-                          分类{" "}
-                          {turn.metrics?.classification_calls?.length
-                            ? turn.metrics.classification_calls
-                                .map(
-                                  (call, index) =>
-                                    `#${index + 1} ${call.status}（${usageText(call.usage)}，${call.duration_ms}ms）`,
-                                )
-                                .join("；")
-                            : "未执行"}{" "}
-                          · 推理 {usageText(turn.usage)}（{turn.inferenceMs ?? "未知"}ms）· 总耗时{" "}
-                          {turn.metrics?.duration_ms ?? 0}ms
-                          {turn.metrics?.usage_complete ? "" : " · 部分用量未知"}
-                        </dd>
-                      </div>
-                    </dl>
-                  </details>
-                )}
-              </article>
+              <AnalysisRunTurn
+                key={turn.id}
+                state={turn.run}
+                alias={turn.alias}
+                traceId={turn.traceId}
+                onDownload={downloadFile}
+              />
             ),
           )}
         </div>
@@ -738,12 +533,6 @@ export function AnalysisComposer({ payload }: { payload: PagePayload }) {
       </p>
     </section>
   );
-}
-
-function samplingNotice(turn: Pick<Turn, "traceId" | "sampled">): string {
-  if (!turn.traceId) return "调用观测未启用。";
-  if (turn.sampled === false) return "本轮未采样，可使用调用编号联系管理员排查。";
-  return "本轮已采样；观测数据可能稍后可见。";
 }
 
 function KIND_LABEL(kind: string): string {

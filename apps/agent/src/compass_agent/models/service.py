@@ -423,6 +423,7 @@ class ModelService:
         logical_policy: LogicalPolicy | None = None,
         observation: RequestObservation | None = None,
         stage: str | None = None,
+        capability_mode: str | None = None,
     ) -> PreparedExecution:
         """Prepare one leaf call for the routing service.
 
@@ -444,6 +445,7 @@ class ModelService:
             logical_policy=logical_policy,
             observation=observation,
             stage=stage,
+            capability_mode=capability_mode,
         )
 
     async def run(
@@ -513,13 +515,15 @@ class ModelService:
         logical_policy: LogicalPolicy | None = None,
         observation: RequestObservation | None = None,
         stage: str | None = None,
+        capability_mode: str | None = None,
     ) -> PreparedExecution:
         started_at = _utcnow()
         deadline_at = deadline_at or deadline_from(started_at)
         if deadline_at <= started_at:
             raise ModelError("model_timeout", "本次调用已超过父时限。")
         started_monotonic = time.monotonic()
-        mode = "diagnostic" if purpose == "test" else "verified"
+        # 默认按用途选择 verified/diagnostic；Agent Run 显式传入 agent_dispatch。
+        mode = capability_mode or ("diagnostic" if purpose == "test" else "verified")
         holder: dict[str, Any] = {}
         # The logical span starts before prepare: a preparation failure is a real
         # zero-attempt logical call, not a missing observation.

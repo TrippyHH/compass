@@ -33,7 +33,9 @@ from .transport import AsyncClosable, CallResources
 type ModelKind = Literal["llm", "decision"]
 type AdapterKind = Literal["litellm_chat", "systemone_decision"]
 type TerminalStatus = Literal["completed", "failed", "canceled", "incomplete"]
-type CapabilityMode = Literal["verified", "diagnostic"]
+# verified：对外保证能力；diagnostic：管理端诊断；agent_dispatch：仅 Run 使用，
+# 工具名称与参数的语义校验延后到执行器，以便按原调用 ID 回填错误。
+type CapabilityMode = Literal["verified", "diagnostic", "agent_dispatch"]
 type ModelInput = Annotated[GenerateInput | DecisionInput, Field(discriminator="kind")]
 type RuntimeDelta = TextDeltaEvent | ToolDeltaEvent | ReasoningMetaEvent
 type DeltaSink = Callable[[RuntimeDelta], Awaitable[None]]

@@ -58,7 +58,9 @@ class CallPolicy:
         if self.max_attempts != 1 or self.allow_fallback is not False:
             raise ValueError("one attempt is executed without fallback")
         budget = self.deadline_monotonic - self.started_monotonic
-        if not 0 < budget <= 180:
+        # Monotonic addition is not exactly reversible; ignore a sub-microsecond
+        # rounding overshoot while keeping the fixed 180-second ceiling.
+        if not 0 < budget <= 180 + 1e-6:
             raise ValueError("call duration must be within 180 seconds")
 
     @property

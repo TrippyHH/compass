@@ -57,6 +57,8 @@ Feature 998 的 [离线工具](../tools/data-seed/README.md) 复用同一 Postgr
 
 同库保留旧数据的对照模式使用 [retail-schema.example.json](retail-schema.example.json) 与 `publish-schema`；新 schema 使用独立装载角色和状态目录，详见业务数据说明的“语义版本与旧数据对照”。
 
+第 15 课的分析 Chat 需要 Agent 侧 Retail 绑定：Compose 的 `agent` 服务从根 `.env` 读取 `COMPASS_RETAIL_RUN_SCOPE` 与 `COMPASS_RETAIL_RUN_READONLY_DSN`，两者都为空时 Chat 仍可用但没有 `retail_sales` 工具。绑定必须指向已发布样本与专用只读角色；配置、对照 SQL 与课堂步骤见 [docs/lesson-15-agent-run.md](../docs/lesson-15-agent-run.md)。
+
 ## Web 独立部署
 
 ```bash

@@ -1,0 +1,486 @@
+{
+  "$defs": {
+    "AnalysisFileNone": {
+      "additionalProperties": false,
+      "description": "本次 Run 没有导出候选（例如只查了渠道或闲聊）。",
+      "properties": {
+        "status": {
+          "const": "none",
+          "default": "none",
+          "title": "Status",
+          "type": "string"
+        }
+      },
+      "title": "AnalysisFileNone",
+      "type": "object"
+    },
+    "AnalysisFileReady": {
+      "additionalProperties": false,
+      "description": "随成功终态返回的一份有界 CSV；内容为 Base64。",
+      "properties": {
+        "content_base64": {
+          "maxLength": 180000,
+          "minLength": 1,
+          "title": "Content Base64",
+          "type": "string"
+        },
+        "media_type": {
+          "const": "text/csv",
+          "default": "text/csv",
+          "title": "Media Type",
+          "type": "string"
+        },
+        "name": {
+          "maxLength": 120,
+          "minLength": 1,
+          "title": "Name",
+          "type": "string"
+        },
+        "size": {
+          "maximum": 131072,
+          "minimum": 1,
+          "title": "Size",
+          "type": "integer"
+        },
+        "status": {
+          "const": "ready",
+          "default": "ready",
+          "title": "Status",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "size",
+        "content_base64"
+      ],
+      "title": "AnalysisFileReady",
+      "type": "object"
+    },
+    "AnalysisFileUnavailable": {
+      "additionalProperties": false,
+      "description": "有导出意图但文件不可用；有效最终回答仍可提交。",
+      "properties": {
+        "reason": {
+          "default": "no_product_result",
+          "enum": [
+            "export_failed",
+            "export_too_large",
+            "no_product_result"
+          ],
+          "title": "Reason",
+          "type": "string"
+        },
+        "status": {
+          "const": "unavailable",
+          "default": "unavailable",
+          "title": "Status",
+          "type": "string"
+        }
+      },
+      "title": "AnalysisFileUnavailable",
+      "type": "object"
+    },
+    "RunCanceled": {
+      "additionalProperties": false,
+      "description": "用户终止、断流或进程关闭后的唯一终止终态。",
+      "properties": {
+        "message": {
+          "default": "",
+          "maxLength": 400,
+          "title": "Message",
+          "type": "string"
+        },
+        "reason": {
+          "default": "user",
+          "enum": [
+            "user",
+            "disconnect",
+            "shutdown"
+          ],
+          "title": "Reason",
+          "type": "string"
+        },
+        "status": {
+          "const": "canceled",
+          "default": "canceled",
+          "title": "Status",
+          "type": "string"
+        }
+      },
+      "title": "RunCanceled",
+      "type": "object"
+    },
+    "RunCleanupUnconfirmed": {
+      "additionalProperties": false,
+      "description": "无法确认执行资源已退出时返回，提示页面结果待确认。",
+      "properties": {
+        "error_code": {
+          "default": "resource_cleanup_failed",
+          "maxLength": 80,
+          "minLength": 1,
+          "title": "Error Code",
+          "type": "string"
+        },
+        "message": {
+          "default": "",
+          "maxLength": 400,
+          "title": "Message",
+          "type": "string"
+        },
+        "status": {
+          "const": "cleanup_unconfirmed",
+          "default": "cleanup_unconfirmed",
+          "title": "Status",
+          "type": "string"
+        }
+      },
+      "title": "RunCleanupUnconfirmed",
+      "type": "object"
+    },
+    "RunCompleted": {
+      "additionalProperties": false,
+      "description": "唯一成功终态：必须带最终回答和文件状态。",
+      "properties": {
+        "file": {
+          "discriminator": {
+            "mapping": {
+              "none": "#/$defs/AnalysisFileNone",
+              "ready": "#/$defs/AnalysisFileReady",
+              "unavailable": "#/$defs/AnalysisFileUnavailable"
+            },
+            "propertyName": "status"
+          },
+          "oneOf": [
+            {
+              "$ref": "#/$defs/AnalysisFileNone"
+            },
+            {
+              "$ref": "#/$defs/AnalysisFileUnavailable"
+            },
+            {
+              "$ref": "#/$defs/AnalysisFileReady"
+            }
+          ],
+          "title": "File"
+        },
+        "final_answer": {
+          "maxLength": 32768,
+          "minLength": 1,
+          "title": "Final Answer",
+          "type": "string"
+        },
+        "status": {
+          "const": "completed",
+          "default": "completed",
+          "title": "Status",
+          "type": "string"
+        }
+      },
+      "required": [
+        "final_answer",
+        "file"
+      ],
+      "title": "RunCompleted",
+      "type": "object"
+    },
+    "RunFailed": {
+      "additionalProperties": false,
+      "description": "执行失败终态；error_code 是安全枚举，message 面向用户。",
+      "properties": {
+        "error_code": {
+          "maxLength": 80,
+          "minLength": 1,
+          "title": "Error Code",
+          "type": "string"
+        },
+        "message": {
+          "default": "",
+          "maxLength": 400,
+          "title": "Message",
+          "type": "string"
+        },
+        "status": {
+          "const": "failed",
+          "default": "failed",
+          "title": "Status",
+          "type": "string"
+        }
+      },
+      "required": [
+        "error_code"
+      ],
+      "title": "RunFailed",
+      "type": "object"
+    },
+    "RunFinished": {
+      "additionalProperties": false,
+      "description": "最后一条事件，携带唯一终态；同一次 Run 只允许出现一次。",
+      "properties": {
+        "result": {
+          "discriminator": {
+            "mapping": {
+              "canceled": "#/$defs/RunCanceled",
+              "cleanup_unconfirmed": "#/$defs/RunCleanupUnconfirmed",
+              "completed": "#/$defs/RunCompleted",
+              "failed": "#/$defs/RunFailed"
+            },
+            "propertyName": "status"
+          },
+          "oneOf": [
+            {
+              "$ref": "#/$defs/RunCompleted"
+            },
+            {
+              "$ref": "#/$defs/RunFailed"
+            },
+            {
+              "$ref": "#/$defs/RunCanceled"
+            },
+            {
+              "$ref": "#/$defs/RunCleanupUnconfirmed"
+            }
+          ],
+          "title": "Result"
+        },
+        "type": {
+          "const": "run.finished",
+          "default": "run.finished",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "result"
+      ],
+      "title": "RunFinished",
+      "type": "object"
+    },
+    "RunStarted": {
+      "additionalProperties": false,
+      "description": "首帧：在分类、推理和工具派发之前发出，浏览器据此拿到 Run ID。",
+      "properties": {
+        "model": {
+          "default": "",
+          "title": "Model",
+          "type": "string"
+        },
+        "status": {
+          "const": "running",
+          "default": "running",
+          "title": "Status",
+          "type": "string"
+        },
+        "tools_enabled": {
+          "default": false,
+          "title": "Tools Enabled",
+          "type": "boolean"
+        },
+        "type": {
+          "const": "run.started",
+          "default": "run.started",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "title": "RunStarted",
+      "type": "object"
+    },
+    "RunStepStarted": {
+      "additionalProperties": false,
+      "description": "一个 Step 开始；index 从 1 开始，最多 6。",
+      "properties": {
+        "index": {
+          "maximum": 6,
+          "minimum": 1,
+          "title": "Index",
+          "type": "integer"
+        },
+        "step_id": {
+          "format": "uuid",
+          "title": "Step Id",
+          "type": "string"
+        },
+        "type": {
+          "const": "step.started",
+          "default": "step.started",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "step_id",
+        "index"
+      ],
+      "title": "RunStepStarted",
+      "type": "object"
+    },
+    "RunToolFinished": {
+      "additionalProperties": false,
+      "description": "工具调用结束；ok/empty/error 三态必须可区分。",
+      "properties": {
+        "error_code": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Error Code"
+        },
+        "status": {
+          "enum": [
+            "ok",
+            "empty",
+            "error"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "step_id": {
+          "format": "uuid",
+          "title": "Step Id",
+          "type": "string"
+        },
+        "summary": {
+          "default": "",
+          "title": "Summary",
+          "type": "string"
+        },
+        "tool_call_id": {
+          "maxLength": 200,
+          "minLength": 1,
+          "title": "Tool Call Id",
+          "type": "string"
+        },
+        "type": {
+          "const": "tool.finished",
+          "default": "tool.finished",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "step_id",
+        "tool_call_id",
+        "status"
+      ],
+      "title": "RunToolFinished",
+      "type": "object"
+    },
+    "RunToolStarted": {
+      "additionalProperties": false,
+      "description": "工具调用开始；同一 tool_call_id 的卡片由后续 finished 事件更新。",
+      "properties": {
+        "step_id": {
+          "format": "uuid",
+          "title": "Step Id",
+          "type": "string"
+        },
+        "summary": {
+          "default": "",
+          "title": "Summary",
+          "type": "string"
+        },
+        "tool_call_id": {
+          "maxLength": 200,
+          "minLength": 1,
+          "title": "Tool Call Id",
+          "type": "string"
+        },
+        "tool_name": {
+          "maxLength": 64,
+          "minLength": 1,
+          "title": "Tool Name",
+          "type": "string"
+        },
+        "type": {
+          "const": "tool.started",
+          "default": "tool.started",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "step_id",
+        "tool_call_id",
+        "tool_name"
+      ],
+      "title": "RunToolStarted",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "description": "Agent、BFF、Chat 共用的 compass.run v1 SSE 信封。",
+  "properties": {
+    "event": {
+      "discriminator": {
+        "mapping": {
+          "run.finished": "#/$defs/RunFinished",
+          "run.started": "#/$defs/RunStarted",
+          "step.started": "#/$defs/RunStepStarted",
+          "tool.finished": "#/$defs/RunToolFinished",
+          "tool.started": "#/$defs/RunToolStarted"
+        },
+        "propertyName": "type"
+      },
+      "oneOf": [
+        {
+          "$ref": "#/$defs/RunStarted"
+        },
+        {
+          "$ref": "#/$defs/RunStepStarted"
+        },
+        {
+          "$ref": "#/$defs/RunToolStarted"
+        },
+        {
+          "$ref": "#/$defs/RunToolFinished"
+        },
+        {
+          "$ref": "#/$defs/RunFinished"
+        }
+      ],
+      "title": "Event"
+    },
+    "protocol": {
+      "const": "compass.run",
+      "default": "compass.run",
+      "title": "Protocol",
+      "type": "string"
+    },
+    "request_id": {
+      "format": "uuid",
+      "title": "Request Id",
+      "type": "string"
+    },
+    "run_id": {
+      "format": "uuid",
+      "title": "Run Id",
+      "type": "string"
+    },
+    "seq": {
+      "maximum": 256,
+      "minimum": 1,
+      "title": "Seq",
+      "type": "integer"
+    },
+    "version": {
+      "const": 1,
+      "default": 1,
+      "title": "Version",
+      "type": "integer"
+    }
+  },
+  "required": [
+    "request_id",
+    "run_id",
+    "seq",
+    "event"
+  ],
+  "title": "RunPacket",
+  "type": "object"
+}

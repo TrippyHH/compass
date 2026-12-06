@@ -1,6 +1,7 @@
 from functools import lru_cache
 from typing import Literal
 
+from pydantic import SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -36,6 +37,10 @@ class Settings(BaseSettings):
     compass_observability_capture_content: bool | None = None
     # Empty generates a random instance id once per process start.
     compass_observability_instance_id: str = ""
+    # Lesson 15 Retail Run binding: one exact Web tenant/workspace pair, one
+    # published release and its restricted read-only role. Empty disables tools.
+    compass_retail_run_scope: str = ""
+    compass_retail_run_readonly_dsn: SecretStr = SecretStr("")
 
 
 @lru_cache

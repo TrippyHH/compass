@@ -1,0 +1,200 @@
+import "server-only";
+import { ApplicationError } from "./platform/errors";
+import { parseAnalysisCancelAck, parseRunPacket } from "../lib/analysis-run-contracts";
+import type { AnalysisCancelAck, RunPacket } from "../contracts/analysis-run";
+import type { AgentTrustedContext } from "../contracts/models";
+
+// 启动流总等待 195 秒（浏览器 200 秒）；单帧上限覆盖 Base64 CSV 与正常事件。
+const TIMEOUT_MS = 195_000;
+const MAX_FRAME_BYTES = 2 * 1024 * 1024;
+
+function baseUrl(): string {
+  return (process.env.AGENT_API_URL ?? "http://127.0.0.1:8000").replace(/\/$/, "");
+}
+
+function serviceToken(): string {
+  const token = process.env.COMPASS_AGENT_SERVICE_TOKEN;
+  if (!token) throw new ApplicationError("unavailable", "分析服务尚未配置。");
+  return token;
+}
+
+function headers(context: AgentTrustedContext, body: boolean): HeadersInit {
+  return {
+    Authorization: `Bearer ${serviceToken()}`,
+    "X-Compass-Context": Buffer.from(JSON.stringify(context), "utf8").toString("base64url"),
+    ...(body ? { "Content-Type": "application/json" } : {}),
+  };
+}
+
+/** 把 Agent 的 HTTP 失败映射为 BFF 统一错误，隐藏上游细节。 */
+async function failure(response: Response): Promise<never> {
+  let message: string | undefined;
+  try {
+    const payload = (await response.json()) as { error?: { message?: string } };
+    message = payload.error?.message;
+  } catch {
+    message = undefined;
+  }
+  if (response.status === 403) throw new ApplicationError("forbidden", "当前账号无权发起分析。");
+  if (response.status === 404) throw new ApplicationError("not_found", "未找到可访问的分析任务。");
+  if (response.status === 422)
+    throw new ApplicationError("validation_failed", message ?? "请检查分析任务的输入。");
+  if (response.status === 429)
+    throw new ApplicationError("rate_limited", message ?? "分析任务较多，请稍后重试。");
+  throw new ApplicationError("unavailable", "分析服务暂时不可用，请稍后重试。");
+}
+
+export type AgentRunStartBody = {
+  request_id: string;
+  question: string;
+  history: { question: string; answer: string }[];
+  selection: { mode: "fixed" | "auto"; provider_id?: string };
+};
+
+async function send(
+  path: string,
+  init: {
+    method?: string;
+    context: AgentTrustedContext;
+    body?: unknown;
+    signal?: AbortSignal;
+  },
+): Promise<Response> {
+  let response: Response;
+  try {
+    response = await fetch(`${baseUrl()}${path}`, {
+      method: init.method ?? "POST",
+      headers: headers(init.context, init.body !== undefined),
+      body: init.body === undefined ? undefined : JSON.stringify(init.body),
+      cache: "no-store",
+      redirect: "error",
+      signal: init.signal ?? AbortSignal.timeout(TIMEOUT_MS),
+    });
+  } catch {
+    throw new ApplicationError("unavailable", "分析服务暂时不可用，请稍后重试。");
+  }
+  if (!response.ok) await failure(response);
+  return response;
+}
+
+/**
+ * BFF 到 Agent 的最小客户端。启动流原样返回，终止回执先做 JSON Schema 校验；
+ * 协议/顺序/终态校验在 `relayRunPackets` 中逐包完成。
+ */
+export const analysisAgentClient = {
+  async openRun(
+    context: AgentTrustedContext,
+    body: AgentRunStartBody,
+    signal: AbortSignal,
+  ): Promise<Response> {
+    const response = await send("/v1/analysis/runs", { context, body, signal });
+    if (!response.headers.get("content-type")?.startsWith("text/event-stream"))
+      throw new ApplicationError("unavailable", "分析服务未返回进度流。");
+    return response;
+  },
+
+  async cancelRun(
+    context: AgentTrustedContext,
+    runId: string,
+    signal: AbortSignal,
+  ): Promise<AnalysisCancelAck> {
+    const response = await send(`/v1/analysis/runs/${runId}/cancel`, {
+      context,
+      body: {},
+      signal,
+    });
+    let value: unknown;
+    try {
+      value = await response.json();
+    } catch {
+      throw new ApplicationError("unavailable", "分析服务返回了无法解析的终止回执。");
+    }
+    try {
+      return parseAnalysisCancelAck(value);
+    } catch {
+      throw new ApplicationError("unavailable", "分析服务终止回执不符合契约。");
+    }
+  },
+};
+
+/**
+ * 校验 Agent SSE 并转发给浏览器。
+ *
+ * 规则：首包必须是 run.started；request_id/run_id 固定；seq 从 1 严格递增；
+ * 终态只出现一次且之后不能再有包；EOF 必须干净。转发时按包重新编号，
+ * 浏览器无需信任 Agent 的原始序号。
+ */
+export function relayRunPackets(upstream: Response, requestId: string): ReadableStream<Uint8Array> {
+  const body = upstream.body;
+  if (!body) throw new ApplicationError("unavailable", "分析服务未返回进度流。");
+  const reader = body.getReader();
+  const decoder = new TextDecoder();
+  const encoder = new TextEncoder();
+  let buffer = "";
+  let runId: string | null = null;
+  let expectedSeq = 0;
+  let outSeq = 0;
+  let started = false;
+  let finished = false;
+  return new ReadableStream<Uint8Array>({
+    async start(controller) {
+      try {
+        for (;;) {
+          const { value, done } = await reader.read();
+          if (done) break;
+          buffer += decoder.decode(value, { stream: true }).replaceAll("\r\n", "\n");
+          if (buffer.length > MAX_FRAME_BYTES * 2) throw new Error("Run stream buffer exceeded");
+          for (;;) {
+            const boundary = buffer.indexOf("\n\n");
+            if (boundary < 0) break;
+            const frame = buffer.slice(0, boundary);
+            buffer = buffer.slice(boundary + 2);
+            if (frame.length > MAX_FRAME_BYTES) throw new Error("Run stream frame too large");
+            const data = frame
+              .split("\n")
+              .filter((line) => line.startsWith("data:"))
+              .map((line) => line.slice(5).trimStart())
+              .join("\n");
+            if (!data) continue;
+            let packet: RunPacket;
+            try {
+              packet = parseRunPacket(JSON.parse(data));
+            } catch {
+              throw new Error("Invalid run packet");
+            }
+            if (packet.protocol !== "compass.run" || packet.version !== 1)
+              throw new Error("Unsupported run protocol");
+            if (packet.request_id !== requestId) throw new Error("Mismatched run request id");
+            if (runId === null) runId = packet.run_id;
+            else if (packet.run_id !== runId) throw new Error("Mismatched run id");
+            // 顺序错误、重复终态或包类型不合法都直接中止下游流，页面按失败收口。
+            if (packet.seq !== expectedSeq + 1) throw new Error("Run sequence must increase");
+            expectedSeq = packet.seq;
+            if (finished) throw new Error("Run packet after terminal");
+            if (!started) {
+              if (packet.event.type !== "run.started")
+                throw new Error("Run stream must start with run.started");
+              started = true;
+            } else if (packet.event.type === "run.started") {
+              throw new Error("Duplicate run.started");
+            }
+            if (packet.event.type === "run.finished") finished = true;
+            outSeq += 1;
+            const forwarded: RunPacket = { ...packet, seq: outSeq };
+            controller.enqueue(encoder.encode(`data: ${JSON.stringify(forwarded)}\n\n`));
+          }
+        }
+        // 只有干净 EOF 且已收到唯一终态才算完整；否则页面显示“结果待确认”。
+        if (buffer.trim()) throw new Error("Truncated run stream");
+        if (!started || !finished) throw new Error("Incomplete run stream");
+        controller.close();
+      } catch (error) {
+        controller.error(error);
+        await reader.cancel().catch(() => undefined);
+      }
+    },
+    cancel(reason) {
+      return reader.cancel(reason);
+    },
+  });
+}

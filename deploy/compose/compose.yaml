@@ -58,6 +58,9 @@ services:
     environment:
       DATABASE_URL: postgresql+psycopg://compass:compass_local_only@postgres:5432/compass
       COMPASS_DEMO_ENABLED: "true"
+      # Lesson 15 Retail Run binding; empty keeps Chat available without tools.
+      COMPASS_RETAIL_RUN_SCOPE: ${COMPASS_RETAIL_RUN_SCOPE:-}
+      COMPASS_RETAIL_RUN_READONLY_DSN: ${COMPASS_RETAIL_RUN_READONLY_DSN:-}
     ports:
       - "127.0.0.1:8000:8000"
     depends_on:

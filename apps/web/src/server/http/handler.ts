@@ -21,6 +21,7 @@ import {
 } from "./security";
 import { errorResponse, jsonResponse, privateHeaders, readJson } from "./responses";
 import { handleModelRoute, isModelRoute } from "./model-routes";
+import { handleAnalysisRunRoute, isAnalysisRunRoute } from "./analysis-run-handler";
 import type { TransactionMode } from "../platform/db";
 
 const empty = z.strictObject({});
@@ -109,6 +110,17 @@ async function dispatchWebRequest(request: Request): Promise<Response> {
           })
         : jsonResponse(result.value, result.viewRevision, status, schema);
     };
+    if (isAnalysisRunRoute(path)) {
+      const response = await handleAnalysisRunRoute({
+        request,
+        token,
+        method,
+        path,
+        body: input,
+        execute,
+      });
+      if (response) return response;
+    }
     if (modelPath) {
       const response = await handleModelRoute({
         request,

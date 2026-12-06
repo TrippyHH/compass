@@ -215,28 +215,43 @@ class _ToolAccumulator:
         if arguments:
             item["arguments"] += arguments
 
-    def finalize(self, declared: list) -> tuple[ToolCall, ...]:
-        schema_module = _jsonschema()
+    def finalize(self, declared: list, *, strict: bool = True) -> tuple[ToolCall, ...]:
+        """校验一次工具调用批次。
+
+        strict 保持公共诊断契约：未知工具或 Schema 不符会终止整次调用；
+        agent_dispatch 把语义校验延后给 Run 分发器，使未知工具/坏参数也能按
+        原调用 ID 回填观察。缺失/重复 ID 或名称、超大批次等协议问题始终失败。
+        """
+
+        schema_module = _jsonschema() if strict else None
         by_name = {tool.function.name: tool for tool in declared}
+        if len(self.items) > 4:
+            raise RuntimeFailure("invalid_tool_arguments")
         calls: list[ToolCall] = []
+        seen: set[str] = set()
         for index in sorted(self.items):
             item = self.items[index]
             name = str(item["name"])
             identifier = str(item["id"])
             arguments = str(item["arguments"])
-            tool = by_name.get(name)
-            if tool is None or not identifier:
+            if not identifier or not name or identifier in seen:
                 raise RuntimeFailure("invalid_tool_arguments")
-            try:
-                parsed = json.loads(arguments or "{}")
-            except ValueError as exc:
-                raise RuntimeFailure("invalid_tool_arguments") from exc
-            if not isinstance(parsed, dict):
-                raise RuntimeFailure("invalid_tool_arguments")
-            try:
-                schema_module.Draft202012Validator(tool.function.parameters).validate(parsed)
-            except (schema_module.SchemaError, schema_module.ValidationError) as exc:
-                raise RuntimeFailure("invalid_tool_arguments") from exc
+            seen.add(identifier)
+            if strict:
+                assert schema_module is not None
+                tool = by_name.get(name)
+                if tool is None:
+                    raise RuntimeFailure("invalid_tool_arguments")
+                try:
+                    parsed = json.loads(arguments or "{}")
+                except ValueError as exc:
+                    raise RuntimeFailure("invalid_tool_arguments") from exc
+                if not isinstance(parsed, dict):
+                    raise RuntimeFailure("invalid_tool_arguments")
+                try:
+                    schema_module.Draft202012Validator(tool.function.parameters).validate(parsed)
+                except (schema_module.SchemaError, schema_module.ValidationError) as exc:
+                    raise RuntimeFailure("invalid_tool_arguments") from exc
             calls.append(
                 ToolCall(id=identifier, function=ToolCallFunction(name=name, arguments=arguments))
             )
@@ -382,6 +397,9 @@ class LiteLLMChatAdapter:
             params["stream_options"] = {"include_usage": True}
         if input_value.tools:
             params["tools"] = [tool.model_dump(mode="json") for tool in input_value.tools]
+            # 当前 LiteLLM 构建在携带 tools 时会先导入可选 MCP 网关；我们的工具只是
+            # 普通函数 Schema，因此跳过该处理器，避免引入无关的 mcp 依赖。
+            params["_skip_mcp_handler"] = True
         if input_value.output_format != "text":
             params["response_format"] = {"type": "json_object"}
             params["messages"] = _with_json_instruction(messages, input_value.output_schema)
@@ -447,7 +465,7 @@ class LiteLLMChatAdapter:
         tool_calls = (
             ()
             if progress.finish_reason in {"length", "content_filter"}
-            else self._complete_tools(input_value, raw_tools)
+            else self._complete_tools(input_value, raw_tools, self._strict_tools(request))
         )
         return _Draft(
             text=_text_of(_field(message, "content")),
@@ -478,7 +496,14 @@ class LiteLLMChatAdapter:
             return
 
     @staticmethod
-    def _complete_tools(input_value: GenerateInput, raw_tools: list) -> tuple[ToolCall, ...]:
+    def _strict_tools(request: ExecutionRequest) -> bool:
+        # Run 的主生成延后工具语义校验；其他调用保持严格模式。
+        return request.context.capability_mode != "agent_dispatch"
+
+    @staticmethod
+    def _complete_tools(
+        input_value: GenerateInput, raw_tools: list, strict: bool = True
+    ) -> tuple[ToolCall, ...]:
         if not raw_tools:
             return ()
         accumulator = _ToolAccumulator()
@@ -490,7 +515,7 @@ class LiteLLMChatAdapter:
                 _field(function, "name"),
                 _field(function, "arguments"),
             )
-        return accumulator.finalize(input_value.tools)
+        return accumulator.finalize(input_value.tools, strict=strict)
 
     async def _stream(
         self,
@@ -575,7 +600,7 @@ class LiteLLMChatAdapter:
         if not finish_seen:
             raise RuntimeFailure("stream_interrupted")
         tool_calls = (
-            tools.finalize(input_value.tools)
+            tools.finalize(input_value.tools, strict=self._strict_tools(request))
             if tools.items and progress.finish_reason not in {"length", "content_filter"}
             else ()
         )

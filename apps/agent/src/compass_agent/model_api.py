@@ -23,13 +23,11 @@ from compass_agent.observability.runtime import (
 )
 from compass_agent.observability.summary import ObservabilityQueryError, ProviderTarget
 from compass_agent.reliability.service import ReliabilityService
-from compass_agent.routing.service import RoutingService
 from compass_agent.schemas import (
     AvailableModels,
     CallRecordView,
     CallResponse,
     CatalogPage,
-    ChatCallInput,
     FinalEvent,
     GenerateInput,
     ModelChangePage,
@@ -43,9 +41,6 @@ from compass_agent.schemas import (
     ReliabilityFinalEvent,
     ReliabilityRunRequest,
     ReliabilityStartEvent,
-    RoutedCallResponse,
-    RoutingFinalEvent,
-    RoutingStartEvent,
     SavedProvider,
     StartEvent,
     TestCallInput,
@@ -74,6 +69,7 @@ _STATUS = {
     "route_binding_missing": 503,
     "record_write_failed": 503,
     "observability_unavailable": 503,
+    "too_many_runs": 429,
 }
 
 _SAFE_MESSAGES = {
@@ -93,6 +89,7 @@ _SAFE_MESSAGES = {
     "route_binding_missing": "当前没有满足任务要求的可用模型。",
     "record_write_failed": "调用结果可能已产生，请按调用 ID 核对。",
     "observability_unavailable": "暂时无法读取观测数据，请重试。",
+    "too_many_runs": "当前分析任务较多，请稍后重试。",
 }
 
 
@@ -575,100 +572,6 @@ async def test_provider(
         raise
     except Exception:
         _abandon_prepared(prepared, "failed", "internal_error")
-        _finish_root(root, "failed", "internal_error")
-        raise
-
-
-def _routing_final(response: RoutedCallResponse) -> RoutingFinalEvent:
-    return RoutingFinalEvent.model_validate({**response.model_dump(), "type": "final"})
-
-
-def _routing_failed(call_id: UUID, code: str) -> RoutingFinalEvent:
-    return RoutingFinalEvent(call_id=call_id, status="failed", error_code=code)
-
-
-async def _routing_stream(
-    payload: ChatCallInput,
-    routing: RoutingService,
-    context: TrustedContext,
-    request: Request,
-    observation: RequestObservation | None = None,
-) -> AsyncIterator[str]:
-    queue: asyncio.Queue[Any] = asyncio.Queue(maxsize=16)
-
-    async def emit(event: Any) -> None:
-        await queue.put(event)
-
-    async def produce() -> None:
-        try:
-            response = await routing.run(payload, context, emit=emit, observation=observation)
-            _finish_root(observation, response.status, response.error_code)
-            await queue.put(_routing_final(response))
-        except asyncio.CancelledError:
-            _finish_root(observation, "canceled")
-            raise
-        except Exception:
-            _finish_root(observation, "failed", "internal_error")
-            await queue.put(_routing_failed(payload.call_id, "internal_error"))
-        finally:
-            await queue.put(None)
-
-    task = _start_root(request, produce())
-    try:
-        yield _sse(RoutingStartEvent(call_id=payload.call_id))
-        while True:
-            item = await queue.get()
-            if item is None:
-                break
-            yield _sse(item)
-            if getattr(item, "type", "") == "final":
-                break
-    finally:
-        if not task.done():
-            task.cancel()
-        await asyncio.gather(task, return_exceptions=True)
-
-
-@router.post("/calls", response_model=RoutedCallResponse)
-async def chat_call(
-    request: Request,
-    payload: ChatCallInput,
-    context: TrustedContext = Depends(tenant_chat),
-) -> RoutedCallResponse | StreamingResponse:
-    _check_body(request)
-    routing = RoutingService(_service(request))
-    root = _begin_root(
-        request,
-        call_id=payload.call_id,
-        context=context,
-        purpose="chat",
-        streamed=payload.input.stream,
-    )
-    try:
-        if payload.input.stream:
-            _guard_roots(request)
-            return StreamingResponse(
-                _routing_stream(payload, routing, context, request, root),
-                media_type="text/event-stream",
-                headers={
-                    **_headers(),
-                    "X-Accel-Buffering": "no",
-                    "Connection": "keep-alive",
-                },
-            )
-        response = await _await_root(request, routing.run(payload, context, observation=root))
-        _finish_root(root, response.status, response.error_code)
-        return response
-    except asyncio.CancelledError:
-        _finish_root(root, "canceled")
-        raise
-    except ModelAPIError as exc:
-        _finish_root(root, "failed", exc.code)
-        raise
-    except ModelError as exc:
-        _finish_root(root, "failed", exc.code)
-        raise
-    except Exception:
         _finish_root(root, "failed", "internal_error")
         raise
 

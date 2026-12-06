@@ -679,3 +679,172 @@ class ReliabilityEvent(
     ]
 ):
     pass
+
+
+# -- 第 15 课：分析 Run 契约 ------------------------------------------------
+# 字段统一使用 snake_case，与既有 Compass DTO 一致；BFF 与浏览器共用这些
+# 定义生成的 JSON Schema。事件类型使用 "run.started" 等带点名称，便于区分
+# Run 进度与旧的单次模型事件。
+
+
+class AnalysisHistoryItem(StrictModel):
+    """当前页面保留的一对已完成问题和最终回答。"""
+
+    question: str = Field(min_length=1, max_length=8000)
+    answer: str = Field(min_length=1, max_length=32768)
+
+
+class AnalysisRunStart(StrictModel):
+    """BFF 传给 Agent 的启动入参；浏览器提交的租户/空间范围不会进入 Agent。"""
+
+    request_id: UUID
+    question: str = Field(min_length=1, max_length=8000)
+    history: list[AnalysisHistoryItem] = Field(default_factory=list, max_length=12)
+    selection: MainModelSelection
+
+
+class RunStarted(StrictModel):
+    """首帧：在分类、推理和工具派发之前发出，浏览器据此拿到 Run ID。"""
+
+    type: Literal["run.started"] = "run.started"
+    status: Literal["running"] = "running"
+    model: str = ""
+    tools_enabled: bool = False
+
+
+class RunStepStarted(StrictModel):
+    """一个 Step 开始；index 从 1 开始，最多 6。"""
+
+    type: Literal["step.started"] = "step.started"
+    step_id: UUID
+    index: int = Field(ge=1, le=6)
+
+
+class RunToolStarted(StrictModel):
+    """工具调用开始；同一 tool_call_id 的卡片由后续 finished 事件更新。"""
+
+    type: Literal["tool.started"] = "tool.started"
+    step_id: UUID
+    tool_call_id: str = Field(min_length=1, max_length=200)
+    tool_name: str = Field(min_length=1, max_length=64)
+    summary: str = ""
+
+
+class RunToolFinished(StrictModel):
+    """工具调用结束；ok/empty/error 三态必须可区分。"""
+
+    type: Literal["tool.finished"] = "tool.finished"
+    step_id: UUID
+    tool_call_id: str = Field(min_length=1, max_length=200)
+    status: Literal["ok", "empty", "error"]
+    summary: str = ""
+    error_code: str | None = None
+
+
+class AnalysisFileNone(StrictModel):
+    """本次 Run 没有导出候选（例如只查了渠道或闲聊）。"""
+
+    status: Literal["none"] = "none"
+
+
+class AnalysisFileUnavailable(StrictModel):
+    """有导出意图但文件不可用；有效最终回答仍可提交。"""
+
+    status: Literal["unavailable"] = "unavailable"
+    reason: Literal["export_failed", "export_too_large", "no_product_result"] = "no_product_result"
+
+
+class AnalysisFileReady(StrictModel):
+    """随成功终态返回的一份有界 CSV；内容为 Base64。"""
+
+    status: Literal["ready"] = "ready"
+    name: str = Field(min_length=1, max_length=120)
+    media_type: Literal["text/csv"] = "text/csv"
+    size: int = Field(ge=1, le=131072)
+    content_base64: str = Field(min_length=1, max_length=180000)
+
+
+AnalysisFile = Annotated[
+    AnalysisFileNone | AnalysisFileUnavailable | AnalysisFileReady,
+    Field(discriminator="status"),
+]
+
+
+class RunCompleted(StrictModel):
+    """唯一成功终态：必须带最终回答和文件状态。"""
+
+    status: Literal["completed"] = "completed"
+    final_answer: str = Field(min_length=1, max_length=32768)
+    file: AnalysisFile
+
+
+class RunFailed(StrictModel):
+    """执行失败终态；error_code 是安全枚举，message 面向用户。"""
+
+    status: Literal["failed"] = "failed"
+    error_code: str = Field(min_length=1, max_length=80)
+    message: str = Field(default="", max_length=400)
+
+
+class RunCanceled(StrictModel):
+    """用户终止、断流或进程关闭后的唯一终止终态。"""
+
+    status: Literal["canceled"] = "canceled"
+    reason: Literal["user", "disconnect", "shutdown"] = "user"
+    message: str = Field(default="", max_length=400)
+
+
+class RunCleanupUnconfirmed(StrictModel):
+    """无法确认执行资源已退出时返回，提示页面结果待确认。"""
+
+    status: Literal["cleanup_unconfirmed"] = "cleanup_unconfirmed"
+    error_code: str = Field(default="resource_cleanup_failed", min_length=1, max_length=80)
+    message: str = Field(default="", max_length=400)
+
+
+RunResult = Annotated[
+    RunCompleted | RunFailed | RunCanceled | RunCleanupUnconfirmed,
+    Field(discriminator="status"),
+]
+
+
+class RunFinished(StrictModel):
+    """最后一条事件，携带唯一终态；同一次 Run 只允许出现一次。"""
+
+    type: Literal["run.finished"] = "run.finished"
+    result: RunResult
+
+
+RunPacketEvent = Annotated[
+    RunStarted | RunStepStarted | RunToolStarted | RunToolFinished | RunFinished,
+    Field(discriminator="type"),
+]
+
+
+class RunPacket(StrictModel):
+    """Agent、BFF、Chat 共用的 compass.run v1 SSE 信封。"""
+
+    protocol: Literal["compass.run"] = "compass.run"
+    version: Literal[1] = 1
+    request_id: UUID
+    run_id: UUID
+    seq: int = Field(ge=1, le=256)
+    event: RunPacketEvent
+
+
+class AnalysisCancelAccepted(StrictModel):
+    """202：终止已受理，原进度流稍后返回清理后的终态。"""
+
+    run_id: UUID
+    status: Literal["accepted"] = "accepted"
+
+
+class AnalysisCancelAlreadyTerminal(StrictModel):
+    """200：Run 已结束，返回已提交的终态，不再触发清理。"""
+
+    run_id: UUID
+    status: Literal["already_terminal"] = "already_terminal"
+    terminal_status: Literal["completed", "failed", "canceled", "cleanup_unconfirmed"]
+
+
+AnalysisCancelAck = RootModel[AnalysisCancelAccepted | AnalysisCancelAlreadyTerminal]

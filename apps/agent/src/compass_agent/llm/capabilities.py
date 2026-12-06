@@ -109,6 +109,8 @@ def _reject(code: str = "capability_not_supported") -> None:
 
 
 def _require(capability_value: Capability, mode: str, label: str) -> None:
+    # agent_dispatch 是 Run 专用内部模式：仍做能力门禁，但 unknown 状态交给
+    # 执行器处理；执行器只会在工具能力为 supported 时显式挂载工具。
     if capability_value.state == "unsupported":
         _reject()
     if capability_value.state == "unknown" and mode == "verified":

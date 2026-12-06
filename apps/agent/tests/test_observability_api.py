@@ -16,7 +16,9 @@ from compass_agent.models.service import ModelService
 from compass_agent.observability.config import ObservabilityConfig
 from compass_agent.observability.runtime import ObservabilityRuntime
 from compass_agent.schemas import (
+    AnalysisFileNone,
     PlatformScope,
+    RunCompleted,
     TenantScope,
     TextDeltaEvent,
     TrustedContext,
@@ -130,22 +132,30 @@ def observed(engine):
         app.state.observability = previous_observation
 
 
-def test_chat_response_carries_trace_headers_and_emits_root(observed, monkeypatch) -> None:
+class StubRunExecutor:
+    async def run(self, command, context, control, emit, observation=None):
+        return control.commit(RunCompleted(final_answer="hi", file=AnalysisFileNone()))
+
+
+def run_payload() -> dict:
+    return {
+        "request_id": str(uuid4()),
+        "question": "hi",
+        "history": [],
+        "selection": {"mode": "auto"},
+    }
+
+
+def observed_client(observed):
     client = observed
-    created = client.post(
-        "/v1/models/providers", headers=platform_headers("manage"), json=flash_payload()
-    )
-    assert created.status_code == 201
-    configure_flash(monkeypatch, created.json()["provider_id"])
-    response = client.post(
-        "/v1/models/calls",
-        headers=tenant_headers("chat"),
-        json={
-            "call_id": str(uuid4()),
-            "main_model": {"mode": "auto"},
-            "input": {"messages": [{"role": "user", "content": "hi"}], "stream": False},
-        },
-    )
+    client.app.state.agent_executor = StubRunExecutor()
+    return client
+
+
+def test_run_response_carries_trace_headers_and_emits_root(observed) -> None:
+    client = observed_client(observed)
+    payload = run_payload()
+    response = client.post("/v1/analysis/runs", headers=tenant_headers("chat"), json=payload)
     assert response.status_code == 200
     trace_id = response.headers.get("X-Compass-Trace-Id")
     assert trace_id and TRACE_RE.match(trace_id)
@@ -153,44 +163,31 @@ def test_chat_response_carries_trace_headers_and_emits_root(observed, monkeypatc
     spans = client.exporter.get_finished_spans()
     names = [span.name for span in spans]
     assert "compass.request" in names
-    assert "compass.logical" in names
-    assert "compass.attempt" in names
     request_span = next(span for span in spans if span.name == "compass.request")
     assert request_span.attributes["langfuse.observation.metadata.purpose"] == "chat"
     assert request_span.attributes["langfuse.observation.metadata.sampled"] is True
     assert request_span.attributes["langfuse.observation.metadata.status"] == "completed"
-    assert request_span.attributes["langfuse.trace.metadata.call_id"] == response.json()["call_id"]
+    assert request_span.attributes["langfuse.trace.metadata.call_id"] == payload["request_id"]
     assert request_span.get_span_context().trace_id == int(trace_id, 16)
 
 
-def test_streaming_chat_carries_headers_and_completes_trace(observed, monkeypatch) -> None:
-    client = observed
-    created = client.post(
-        "/v1/models/providers", headers=platform_headers("manage"), json=flash_payload()
-    )
-    assert created.status_code == 201
-    configure_flash(monkeypatch, created.json()["provider_id"])
+def test_streaming_run_carries_headers_and_completes_trace(observed) -> None:
+    client = observed_client(observed)
     with client.stream(
         "POST",
-        "/v1/models/calls",
+        "/v1/analysis/runs",
         headers=tenant_headers("chat"),
-        json={
-            "call_id": str(uuid4()),
-            "main_model": {"mode": "auto"},
-            "input": {"messages": [{"role": "user", "content": "hi"}], "stream": True},
-        },
+        json=run_payload(),
     ) as response:
         assert response.status_code == 200
         trace_id = response.headers.get("X-Compass-Trace-Id")
         assert trace_id and TRACE_RE.match(trace_id)
         assert response.headers.get("X-Compass-Trace-Sampled") == "1"
         body = "".join(response.iter_text())
-    assert "event" not in body or body.startswith("data:")
-    assert '"text_delta"' in body
+    assert '"run.finished"' in body
     spans = client.exporter.get_finished_spans()
     request_span = next(span for span in spans if span.name == "compass.request")
     assert request_span.attributes["langfuse.observation.metadata.streamed"] is True
-    assert request_span.attributes["langfuse.observation.metadata.first_visible_ms"] >= 0
 
 
 def test_observation_status_is_platform_only_and_no_store(observed) -> None:

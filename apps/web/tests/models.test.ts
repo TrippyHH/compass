@@ -7,7 +7,7 @@ import {
   parseRoutedCallResponse,
   parseRoutedModelEvent,
 } from "@/lib/model-contracts";
-import { chatCallRequest, normalizeChatCall, providerCreate } from "@/contracts/models";
+import { providerCreate } from "@/contracts/models";
 
 const capabilities = {
   sync: { state: "supported", reason: "" },
@@ -185,28 +185,6 @@ describe("model response contracts", () => {
         type: "start",
         call_id: provider.id,
         provider_id: provider.id,
-      }),
-    ).toThrow();
-  });
-
-  it("normalises a legacy provider_id into fixed and keeps auto provider-free", () => {
-    const base = {
-      call_id: provider.id,
-      input: { messages: [{ role: "user", content: "比较渠道汇总" }] },
-    };
-    const legacy = normalizeChatCall(chatCallRequest.parse({ ...base, provider_id: provider.id }));
-    expect(legacy.main_model).toEqual({ mode: "fixed", provider_id: provider.id });
-    const auto = normalizeChatCall(
-      chatCallRequest.parse({ ...base, main_model: { mode: "auto" } }),
-    );
-    expect(auto.main_model.mode).toBe("auto");
-    expect(auto.main_model.provider_id).toBeUndefined();
-    expect(() => chatCallRequest.parse(base)).toThrow();
-    expect(() =>
-      chatCallRequest.parse({
-        ...base,
-        provider_id: provider.id,
-        main_model: { mode: "fixed", provider_id: provider.id },
       }),
     ).toThrow();
   });

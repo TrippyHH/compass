@@ -15,7 +15,6 @@ import {
   assertFixedRoute,
   parseReliabilityCatalog,
   parseReliabilityEvent,
-  parseRoutedCallResponse,
   parseRoutedModelEvent,
 } from "../lib/model-contracts";
 import { ApplicationError } from "./platform/errors";
@@ -25,7 +24,6 @@ import type {
   CallRecordView,
   CallResponse,
   CatalogPage,
-  ChatCallInput,
   ModelChangePage,
   ModelComparison,
   ModelComparisonWindow,
@@ -37,7 +35,6 @@ import type {
   ReliabilityCatalog,
   ReliabilityEvent,
   ReliabilityRunInput,
-  RoutedCallResponse,
   SavedProvider,
   TestCallInput,
 } from "../contracts/models";
@@ -269,24 +266,6 @@ export const modelAgentClient = {
       parseCallResponse,
     );
   },
-  chatCall(
-    context: AgentTrustedContext,
-    body: ChatCallInput,
-    signal?: AbortSignal,
-  ): Promise<RoutedCallResponse> {
-    return json("/v1/models/calls", { context, body, signal }, parseRoutedCallResponse);
-  },
-  chatCallWithObservation(
-    context: AgentTrustedContext,
-    body: ChatCallInput,
-    signal?: AbortSignal,
-  ): Promise<{ value: RoutedCallResponse; observation: ObservationHeaders }> {
-    return jsonWithObservation(
-      "/v1/models/calls",
-      { context, body, signal },
-      parseRoutedCallResponse,
-    );
-  },
   openTestStream(
     context: AgentTrustedContext,
     providerId: string,
@@ -299,13 +278,6 @@ export const modelAgentClient = {
       signal,
       stream: true,
     });
-  },
-  openChatStream(
-    context: AgentTrustedContext,
-    body: ChatCallInput,
-    signal?: AbortSignal,
-  ): Promise<Response> {
-    return send("/v1/models/calls", { context, body, signal, stream: true });
   },
   observabilityStatus(context: AgentTrustedContext): Promise<ObservabilityStatus> {
     return json("/v1/models/observability", { context }, parseObservabilityStatus);

@@ -600,10 +600,15 @@ class ModelRepository:
                 sdk_model=row.sdk_model,
                 api_base=row.base_url,
             )
+            # Float conversion of the datetime budget can land a few nanoseconds
+            # above the fixed ceiling; clamp instead of rejecting a valid call.
+            budget = min(
+                CALL_BUDGET_SECONDS,
+                max(0.001, (command.deadline_at - command.started_at).total_seconds()),
+            )
             policy = CallPolicy(
                 started_monotonic=command.started_monotonic,
-                deadline_monotonic=command.started_monotonic
-                + (command.deadline_at - command.started_at).total_seconds(),
+                deadline_monotonic=command.started_monotonic + budget,
             )
             return spec, row.api_key_ciphertext, policy
 

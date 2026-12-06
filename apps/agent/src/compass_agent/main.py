@@ -25,6 +25,10 @@ from compass_agent.models.service import ModelService
 from compass_agent.observability.runtime import ObservabilityRuntime, config_from_settings
 from compass_agent.reliability.service import ReliabilityService
 from compass_agent.routing.dictionary import catalog as routing_catalog
+from compass_agent.run_api import router as run_router
+from compass_agent.runtime.control import RunRegistry
+from compass_agent.runtime.executor import build_executor
+from compass_agent.runtime.retail import RetailService, load_retail_config
 from compass_agent.schemas import DemoOverview, Health
 from compass_agent.settings import get_settings
 
@@ -68,15 +72,30 @@ async def lifespan(application: FastAPI) -> AsyncIterator[None]:
     )
     application.state.root_tasks = RootTaskRegistry()
     application.state.reliability = ReliabilityService()
+    # Retail 配置失败只禁用工具；随后装配 Run 执行器与活动 Run 注册表。
+    application.state.retail = RetailService(load_retail_config(settings))
+    executor = getattr(application.state, "agent_executor", None)
+    if executor is None:
+        executor = build_executor(service, application.state.retail)
+        application.state.agent_executor = executor
+    # 测试可能注入注册表；上一个 lifespan 已关闭的注册表不能复用。
+    run_registry = getattr(application.state, "run_registry", None)
+    if run_registry is None or run_registry.closed:
+        run_registry = RunRegistry()
+        application.state.run_registry = run_registry
     try:
         yield
     finally:
         reliability = getattr(application.state, "reliability", None)
         if reliability is not None:
             await reliability.shutdown()
-        registry = getattr(application.state, "root_tasks", None)
+        # 先让活动 Run 停止并在有界窗口内清理，再关闭根任务与观测。
+        registry = getattr(application.state, "run_registry", None)
         if registry is not None:
             await registry.close()
+        root_tasks = getattr(application.state, "root_tasks", None)
+        if root_tasks is not None:
+            await root_tasks.close()
         # Model roots settle first; observation shutdown then gets its own bounded
         # budget and may drop queued spans instead of holding the process open.
         await runtime.shutdown()
@@ -90,6 +109,7 @@ app = FastAPI(
 )
 app.state.model_service = build_model_service()
 app.include_router(model_router)
+app.include_router(run_router)
 
 
 @app.middleware("http")

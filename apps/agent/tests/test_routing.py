@@ -1,3 +1,4 @@
+import asyncio
 import base64
 import json
 from typing import Literal
@@ -17,7 +18,9 @@ from compass_agent.routing.dictionary import (
     scenes,
     validate_intent,
 )
+from compass_agent.routing.service import RoutingService
 from compass_agent.schemas import (
+    ChatCallInput,
     DecisionAnswer,
     OutputValidation,
     PlatformScope,
@@ -208,8 +211,33 @@ def call_body(call_id: str, selection: dict, content: str = "比较这两天的�
     }
 
 
+class _Response:
+    """Shape the in-process routing result like the removed POST response."""
+
+    status_code = 200
+
+    def __init__(self, payload: dict) -> None:
+        self._payload = payload
+        self.text = json.dumps(payload)
+
+    def json(self) -> dict:
+        return self._payload
+
+
 def post_call(client: TestClient, body: dict):
-    return client.post("/v1/models/calls", headers=tenant_headers(), json=body)
+    command = ChatCallInput.model_validate(body)
+    context = TrustedContext(
+        actor_user_id=uuid4(),
+        scope=TenantScope(kind="tenant", tenant_id=uuid4(), workspace_id=uuid4()),
+        purpose="chat",
+    )
+    service = app.state.model_service
+
+    async def go():
+        return await RoutingService(service).run(command, context)
+
+    response = asyncio.run(go())
+    return _Response(response.model_dump(mode="json"))
 
 
 def test_main_generation_retries_once_without_reclassifying(routed, monkeypatch) -> None:
@@ -503,43 +531,40 @@ def test_inference_failure_is_not_retried_or_replaced(routed, monkeypatch) -> No
 
 
 def test_stream_reports_classification_then_route_then_final(routed, monkeypatch) -> None:
-    client, llm, jev, _ = routed
+    client, llm, jev, service = routed
     ids = roles(client)
     configure_routing(
         monkeypatch, mode="jev_with_flash", jev=ids["jev"], flash=ids["flash"], pro=ids["pro"]
     )
     jev.answers = jev_answers("SC-03")
-    call_id = str(uuid4())
-    events: list[dict] = []
-    with client.stream(
-        "POST",
-        "/v1/models/calls",
-        headers=tenant_headers(),
-        json={
-            "call_id": call_id,
-            "main_model": {"mode": "auto"},
-            "input": {"messages": [{"role": "user", "content": "多维诊断"}], "stream": True},
-        },
-    ) as response:
-        assert response.status_code == 200
-        for line in response.iter_lines():
-            if line.startswith("data: "):
-                events.append(json.loads(line[6:]))
-    types = [event["type"] for event in events]
-    assert types[0] == "start"
-    assert types[1] == "classification_status"
-    assert types[1:3] == ["classification_status", "route_selected"]
+    command = ChatCallInput.model_validate(
+        call_body(str(uuid4()), {"mode": "auto"}, "多维诊断")
+        | {"input": {"messages": [{"role": "user", "content": "多维诊断"}], "stream": True}}
+    )
+    context = TrustedContext(
+        actor_user_id=uuid4(),
+        scope=TenantScope(kind="tenant", tenant_id=uuid4(), workspace_id=uuid4()),
+        purpose="chat",
+    )
+    events: list = []
+
+    async def emit(event) -> None:
+        events.append(event)
+
+    async def go():
+        return await RoutingService(service).run(command, context, emit=emit)
+
+    response = asyncio.run(go())
+    types = [event.type for event in events]
+    assert types[0] == "classification_status"
+    assert "route_selected" in types
     assert "text_delta" in types
-    assert types.count("final") == 1
-    assert types[-1] == "final"
-    assert "provider_id" not in events[0]
-    route = events[2]
-    assert route["routing"]["provider_id"] == ids["pro"]
-    final = events[-1]
-    assert final["status"] == "completed"
-    assert final["intent"]["scene_id"] == "SC-03"
-    assert final["result"]["text"] == "这是一次受控回答。"
-    assert final["metrics"]["classifier_source"] == "jev"
+    route = next(event for event in events if event.type == "route_selected")
+    assert str(route.routing.provider_id) == ids["pro"]
+    assert response.status == "completed"
+    assert response.intent is not None and response.intent.scene_id == "SC-03"
+    assert response.result is not None and response.result.text == "这是一次受控回答。"
+    assert response.metrics.classifier_source == "jev"
 
 
 def test_undetermined_scene_auto_uses_flash_clarify_response(routed, monkeypatch) -> None:
