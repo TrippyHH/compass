@@ -118,6 +118,75 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/analysis/workflows": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Assets */
+        get: operations["list_assets_v1_analysis_workflows_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/analysis/workflows/drafts/{draft_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Draft */
+        get: operations["get_draft_v1_analysis_workflows_drafts__draft_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/analysis/workflows/drafts/{draft_id}/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Confirm Draft */
+        post: operations["confirm_draft_v1_analysis_workflows_drafts__draft_id__confirm_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/analysis/workflows/{asset_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Asset */
+        get: operations["get_asset_v1_analysis_workflows__asset_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Patch Asset */
+        patch: operations["patch_asset_v1_analysis_workflows__asset_id__patch"];
+        trace?: never;
+    };
     "/v1/demo/overview": {
         parameters: {
             query?: never;
@@ -459,7 +528,7 @@ export interface components {
              * Terminal Status
              * @enum {string}
              */
-            terminal_status: "completed" | "failed" | "canceled" | "cleanup_unconfirmed" | "handoff";
+            terminal_status: "completed" | "failed" | "canceled" | "cleanup_unconfirmed" | "handoff" | "waiting";
         };
         /**
          * AnalysisConstraints
@@ -509,6 +578,8 @@ export interface components {
              */
             request_id: string;
             selection: components["schemas"]["MainModelSelection"];
+            /** Showcase */
+            showcase?: ("dynamic_workflow" | "budget_proposal" | "weekly_review") | null;
         };
         /** AttemptSummary */
         AttemptSummary: {
@@ -1459,6 +1530,101 @@ export interface components {
             /** Error Type */
             type: string;
         };
+        /** WorkflowAssetPage */
+        WorkflowAssetPage: {
+            /** Items */
+            items?: components["schemas"]["WorkflowAssetView"][];
+            /** Next Cursor */
+            next_cursor?: string | null;
+        };
+        /** WorkflowAssetPatch */
+        WorkflowAssetPatch: {
+            /** Metadata Revision */
+            metadata_revision: number;
+            /** Name */
+            name?: string | null;
+            /** Status */
+            status?: ("active" | "disabled") | null;
+        };
+        /** WorkflowAssetView */
+        WorkflowAssetView: {
+            /**
+             * Asset Id
+             * Format: uuid
+             */
+            asset_id: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Definition Version
+             * @default 1
+             */
+            definition_version: number;
+            /** Entry Contract */
+            entry_contract: string;
+            /** Metadata Revision */
+            metadata_revision: number;
+            /** Name */
+            name: string;
+            /**
+             * Runner Api Version
+             * @default 1
+             */
+            runner_api_version: number;
+            /** Script Source */
+            script_source: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "active" | "disabled";
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
+        /** WorkflowDraftConfirm */
+        WorkflowDraftConfirm: {
+            /** Name */
+            name: string;
+        };
+        /** WorkflowDraftView */
+        WorkflowDraftView: {
+            /** Args */
+            args: {
+                [key: string]: unknown;
+            };
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Draft Id
+             * Format: uuid
+             */
+            draft_id: string;
+            /** Entry Contract */
+            entry_contract: string;
+            /**
+             * Expires At
+             * Format: date-time
+             */
+            expires_at: string;
+            /** Name */
+            name: string;
+            /** Script Source */
+            script_source: string;
+            /**
+             * Summary
+             * @default
+             */
+            summary: string;
+        };
     };
     responses: never;
     parameters: never;
@@ -1612,6 +1778,171 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RootModel_Union_AnalysisCancelAccepted__AnalysisCancelAlreadyTerminal__"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_assets_v1_analysis_workflows_get: {
+        parameters: {
+            query?: {
+                active_only?: boolean;
+                cursor?: string | null;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkflowAssetPage"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_draft_v1_analysis_workflows_drafts__draft_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                draft_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkflowDraftView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    confirm_draft_v1_analysis_workflows_drafts__draft_id__confirm_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                draft_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkflowDraftConfirm"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkflowAssetView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_asset_v1_analysis_workflows__asset_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                asset_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkflowAssetView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    patch_asset_v1_analysis_workflows__asset_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                asset_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkflowAssetPatch"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkflowAssetView"];
                 };
             };
             /** @description Validation Error */

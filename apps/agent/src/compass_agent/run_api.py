@@ -244,6 +244,7 @@ async def start_run(
         history=tuple((item.question, item.answer) for item in payload.history),
         selection=payload.selection,
         constraints=constraints,
+        showcase=payload.showcase,
     )
     try:
         runner = _start_root(

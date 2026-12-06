@@ -38,16 +38,33 @@ type Turn =
   | { id: string; role: "user"; text: string }
   | { id: string; role: "assistant"; run: RunTurnState; alias: string; traceId: string | null };
 
-const suggestions = [
+type Showcase = "dynamic_workflow" | "budget_proposal" | "weekly_review";
+
+const suggestions: {
+  label: string;
+  text: string;
+  plan: "auto" | "required";
+  showcase?: Showcase;
+}[] = [
   {
-    label: "先列计划 · 渠道与商品诊断",
-    text: "请先列出执行计划，再比较 2025-11-17 至 2025-11-24 与 2025-11-24 至 2025-12-01 的渠道实付金额，并对变化最大的渠道做商品明细诊断。",
-    plan: "required" as const,
+    label: "渠道异动诊断",
+    text: "找出 2025-11-17 至 2025-11-23 和 2025-11-24 至 2025-11-30 两周实付额变化最大的渠道，拆解前三项商品贡献，并由另一个分析任务核对日期、统计范围和变化方向。",
+    plan: "auto",
+    showcase: "dynamic_workflow",
   },
-  { label: "上周经营表现", text: "上周经营表现", plan: "auto" as const },
-  { label: "解释指标变化", text: "解释指标变化", plan: "auto" as const },
-  { label: "预测未来销量", text: "预测未来销量", plan: "auto" as const },
-  { label: "分析一份文件", text: "分析一份文件", plan: "auto" as const },
+  {
+    label: "广告预算提案",
+    text: "为课堂演示活动生成广告预算调整提案，比较 2025-11-17 至 2025-11-23 和 2025-11-24 至 2025-11-30 两周的渠道实付变化。",
+    plan: "auto",
+    showcase: "budget_proposal",
+  },
+  {
+    label: "每周经营复盘",
+    text: "按标准复盘方法生成两周对比的例会周报，基准周 2025-11-17 至 2025-11-23，本周 2025-11-24 至 2025-11-30。",
+    plan: "auto",
+    showcase: "weekly_review",
+  },
+  { label: "上周经营表现", text: "上周经营表现", plan: "auto" },
 ];
 
 function formatSize(bytes: number): string {
@@ -102,6 +119,7 @@ export function AnalysisComposer({ payload }: { payload: PagePayload }) {
   const [timeoutSeconds, setTimeoutSeconds] = useState<number | null>(180);
   const [completedPlan, setCompletedPlan] = useState<PlanView | null>(null);
   const [adhocOpen, setAdhocOpen] = useState(false);
+  const [showcase, setShowcase] = useState<Showcase | null>(null);
   const activeRef = useRef<{
     assistantId: string;
     requestId: string;
@@ -202,6 +220,7 @@ export function AnalysisComposer({ payload }: { payload: PagePayload }) {
     clearPlanHide();
     setCompletedPlan(null);
     setAdhocOpen(false);
+    setShowcase(null);
     setAnnouncement("已开始新对话。");
     input.current?.focus();
   }
@@ -301,6 +320,7 @@ export function AnalysisComposer({ payload }: { payload: PagePayload }) {
       },
     ]);
     setQuestion("");
+    setShowcase(null);
     setSending(true);
     setAnnouncement("正在创建分析任务…");
     const active: {
@@ -334,6 +354,7 @@ export function AnalysisComposer({ payload }: { payload: PagePayload }) {
         max_steps: maxSteps,
         timeout_seconds: timeoutSeconds,
       },
+      showcase,
     };
     const handle = api.runRequest<RunPacket>(
       "analysis/runs",
@@ -614,6 +635,8 @@ export function AnalysisComposer({ payload }: { payload: PagePayload }) {
                 state={turn.run}
                 alias={turn.alias}
                 traceId={turn.traceId}
+                tenantId={scope.tenantId ?? ""}
+                workspaceId={scope.workspaceId ?? ""}
                 onDownload={downloadFile}
               />
             ),
@@ -643,6 +666,14 @@ export function AnalysisComposer({ payload }: { payload: PagePayload }) {
       )}
       <div className="composer-dock">
         {visiblePlan && <AnalysisPlanBar plan={visiblePlan} />}
+        {showcase && (
+          <div className="showcase-chip">
+            已选流程：{suggestions.find((item) => item.showcase === showcase)?.label}
+            <button type="button" onClick={() => setShowcase(null)}>
+              清除选择
+            </button>
+          </div>
+        )}
         {composer}
       </div>
       {turns.length === 0 && (
@@ -654,6 +685,7 @@ export function AnalysisComposer({ payload }: { payload: PagePayload }) {
               onClick={() => {
                 setQuestion(suggestion.text);
                 setPlanMode(suggestion.plan);
+                setShowcase(suggestion.showcase ?? null);
                 api.setDirty(true);
                 input.current?.focus();
               }}

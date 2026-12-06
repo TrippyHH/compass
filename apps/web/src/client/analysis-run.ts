@@ -9,6 +9,8 @@ import type {
   RunResult,
   VerificationLayer,
   VerifiedClaimView,
+  WorkflowSaveOfferView,
+  WorkflowUseView,
 } from "../contracts/analysis-run";
 
 // 页面侧 Run 状态机：只由 SSE 事件与取消回执推进，不在组件里散落判断。
@@ -20,7 +22,8 @@ export type RunPhase =
   | "failed"
   | "canceled"
   | "cleanup_unconfirmed"
-  | "handoff";
+  | "handoff"
+  | "waiting";
 
 export type RunToolView = {
   id: string;
@@ -43,6 +46,32 @@ export type RunVerificationView = {
 
 export type RunCancelState = "idle" | "accepted" | "already_terminal" | "failed";
 
+export type RunExecutionNodeView = {
+  id: string;
+  parentId: string | null;
+  kind: "model" | "narration" | "tool" | "workflow" | "skill" | "subagent" | "group";
+  status:
+    | "preparing"
+    | "running"
+    | "completed"
+    | "empty"
+    | "failed"
+    | "canceled"
+    | "waiting"
+    | "incomplete";
+  title: string;
+  summary: string;
+  startedAtMs: number;
+  endedAtMs: number | null;
+  workflowMode?: "generated" | "reused" | "fixed" | null;
+  workflowName?: string | null;
+  workflowVersion?: number | null;
+  subagentName?: string | null;
+  scheduling?: "sequential" | "parallel" | null;
+  dependsOn: string[];
+  preview: string;
+};
+
 export type RunTurnState = {
   requestId: string;
   runId: string | null;
@@ -58,6 +87,9 @@ export type RunTurnState = {
   products: ProductRow[];
   verified: VerifiedClaimView[];
   verification: RunVerificationView | null;
+  execution: RunExecutionNodeView[];
+  workflow: WorkflowUseView | null;
+  draft: WorkflowSaveOfferView | null;
   startedAt: number;
   finishedAt: number | null;
   stopIntent: boolean;
@@ -83,6 +115,9 @@ export function beginRun(requestId: string, startedAt: number = Date.now()): Run
     products: [],
     verified: [],
     verification: null,
+    execution: [],
+    workflow: null,
+    draft: null,
     startedAt,
     finishedAt: null,
     stopIntent: false,
@@ -110,12 +145,19 @@ export function runStatusLabel(phase: RunPhase): string {
       return "终止结果待确认";
     case "handoff":
       return "需要人工处理";
+    case "waiting":
+      return "等待人工决策";
   }
 }
 
 /** 用户点击停止后立即进入“正在终止”，但保留已收到的工具卡与计划。 */
 export function markStopping(state: RunTurnState): RunTurnState {
-  if (state.phase === "completed" || state.phase === "failed" || state.phase === "handoff")
+  if (
+    state.phase === "completed" ||
+    state.phase === "failed" ||
+    state.phase === "handoff" ||
+    state.phase === "waiting"
+  )
     return state;
   return {
     ...state,
@@ -177,6 +219,31 @@ export function applyRunEvent(state: RunTurnState, packet: RunPacket): RunTurnSt
   if (event.type === "budget.updated") {
     return { ...state, runId, budget: event.budget };
   }
+  if (event.type === "execution.node") {
+    const node: RunExecutionNodeView = {
+      id: event.id,
+      parentId: event.parent_id ?? null,
+      kind: event.kind,
+      status: event.status,
+      title: event.title,
+      summary: event.summary,
+      startedAtMs: event.started_at_ms,
+      endedAtMs: event.ended_at_ms ?? null,
+      workflowMode: event.workflow?.mode ?? null,
+      workflowName: event.workflow?.name ?? null,
+      workflowVersion: event.workflow?.definition_version ?? null,
+      subagentName: event.subagent?.name ?? null,
+      scheduling: event.scheduling?.mode ?? null,
+      dependsOn: event.depends_on ?? [],
+      preview: event.preview ?? "",
+    };
+    const index = state.execution.findIndex((item) => item.id === event.id);
+    const execution =
+      index < 0
+        ? [...state.execution, node]
+        : state.execution.map((item, position) => (position === index ? node : item));
+    return { ...state, runId, execution };
+  }
   if (event.type === "tool.started") {
     const next: RunToolView = {
       id: event.tool_call_id,
@@ -231,8 +298,22 @@ function finishRun(state: RunTurnState, runId: string, result: RunResult): RunTu
       budget: result.budget ?? state.budget,
       products: result.products ?? [],
       verified: result.verified ?? [],
+      workflow: result.workflow ?? null,
+      draft: result.draft ?? null,
       finishedAt,
       notice: "",
+    };
+  }
+  if (result.status === "waiting") {
+    return {
+      ...state,
+      runId,
+      phase: "waiting",
+      tools: runningTools,
+      result,
+      file: null,
+      finishedAt,
+      notice: result.message || "等待人工决策",
     };
   }
   if (result.status === "handoff") {
@@ -353,6 +434,7 @@ export function runErrorText(result: RunResult | null): string {
   if (result.status === "cleanup_unconfirmed") return "执行资源清理未确认，本次结果待确认。";
   if (result.status === "handoff")
     return result.message || "本次分析需要人工介入，控制权已交还调用方。";
+  if (result.status === "waiting") return "";
   return ERROR_LABELS[result.error_code] || result.message || "本次分析未能完成，请稍后重试。";
 }
 

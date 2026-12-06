@@ -36,10 +36,17 @@ from compass_agent.schemas import (
     RunStepStarted,
     RunToolFinished,
     RunToolStarted,
+    RunWaiting,
     ToolCall,
     TrustedContext,
 )
 from compass_agent.settings import get_settings
+from compass_agent.workflows.profiles import (
+    direct_budget_intent,
+    parse_periods,
+    weekly_intent,
+)
+from compass_agent.workflows.service import HybridWorkflows, WorkflowFlowError
 
 from . import adhoc, artifact, retail
 from . import context as context_module
@@ -103,6 +110,7 @@ class RunCommand:
     history: tuple[tuple[str, str], ...]
     selection: MainModelSelection
     constraints: AnalysisConstraints = field(default_factory=AnalysisConstraints)
+    showcase: str | None = None
 
 
 @dataclass(slots=True)
@@ -173,6 +181,7 @@ class AgentExecutor:
         budget_limits: BudgetLimits | None = None,
         stop_config: StopConfig | None = None,
         execution_timeout: float = 45.0,
+        workflows: HybridWorkflows | None = None,
     ) -> None:
         self.definition = definition
         self.models = models
@@ -184,6 +193,7 @@ class AgentExecutor:
         self.budget_limits = budget_limits or BudgetLimits()
         self.stop_config = stop_config or StopConfig()
         self.execution_timeout = max(1.0, execution_timeout)
+        self.workflows = workflows
 
     async def run(
         self,
@@ -243,6 +253,18 @@ class AgentExecutor:
         if context_module.context_bytes(initial) > context_module.MAX_INPUT_BYTES:
             return control.commit(
                 RunFailed(error_code="context_limit", message=message_for("context_limit"))
+            )
+        try:
+            hybrid = await self._run_hybrid(command, context, control, emit)
+            if hybrid is not None:
+                return hybrid
+        except RunStopped:
+            raise
+        except WorkflowFlowError as exc:
+            return control.commit(RunFailed(error_code=exc.code, message=exc.message))
+        except Exception:
+            return control.commit(
+                RunFailed(error_code="internal_error", message=message_for("internal_error"))
             )
         selection_input = GenerateInput(messages=initial)
         try:
@@ -474,6 +496,73 @@ class AgentExecutor:
                 )
             )
 
+    async def _run_hybrid(
+        self,
+        command: RunCommand,
+        context: TrustedContext,
+        control: RunControl,
+        emit: Emit,
+    ) -> Any | None:
+        workflows = self.workflows
+        if workflows is None:
+            return None
+        showcase = command.showcase
+        if showcase is None:
+            if direct_budget_intent(command.question):
+                showcase = "budget_proposal"
+            elif weekly_intent(command.question):
+                showcase = "weekly_review"
+            elif (
+                all(marker in command.question for marker in ("渠道", "商品", "复核"))
+                and workflows.find_asset(context) is not None
+            ):
+                showcase = "dynamic_workflow"
+        if showcase is None:
+            return None
+        periods = parse_periods(command.question)
+
+        async def run() -> Any:
+            if showcase == "budget_proposal":
+                return await workflows.run_budget(context, control, periods, emit=emit)
+            if showcase == "weekly_review":
+                return await workflows.run_weekly(context, control, periods, emit=emit)
+            return await workflows.run_dynamic(
+                context,
+                control,
+                periods,
+                asset=workflows.find_asset(context),
+                emit=emit,
+            )
+
+        try:
+            outcome = await control.perform(
+                run, timeout=min(180.0, max(30.0, control.remaining_seconds()))
+            )
+        except ExecutionTimeout:
+            return control.commit(
+                RunFailed(
+                    error_code="execution_timeout",
+                    message=message_for("execution_timeout"),
+                    stop_reason="execution_timeout",
+                )
+            )
+        if outcome.proposal is not None and outcome.wait_id is not None:
+            return control.commit(
+                RunWaiting(
+                    run_id=control.id,
+                    wait_id=outcome.wait_id,
+                    proposal=outcome.proposal,
+                )
+            )
+        return control.commit(
+            RunCompleted(
+                final_answer=outcome.report,
+                file=AnalysisFileNone(),
+                workflow=outcome.workflow,
+                draft=outcome.draft,
+            )
+        )
+
     # -- 工具分派 ---------------------------------------------------------
 
     async def _dispatch(
@@ -698,7 +787,10 @@ class AgentExecutor:
             ),
         )
         decision = controlled.stop.record_call(
-            call.function.name, call.function.arguments, ok=result.status != "error"
+            call.function.name,
+            call.function.arguments,
+            ok=result.status != "error",
+            reason=result.error_code or f"{call.function.name} 查询失败",
         )
         if decision is not None:
             controlled.pending_stop = decision
@@ -896,7 +988,10 @@ def _record_ad_hoc(
 
     if status != "error" or code in EXECUTION_FAILURES:
         decision = controlled.stop.record_call(
-            call.function.name, call.function.arguments, ok=status != "error"
+            call.function.name,
+            call.function.arguments,
+            ok=status != "error",
+            reason=code or f"{call.function.name} 执行失败",
         )
         if decision is not None:
             controlled.pending_stop = decision
@@ -1021,7 +1116,12 @@ async def _safe_emit(emit: Emit, event: RunPacketEvent) -> None:
         return
 
 
-def build_executor(models: Any, retail_service: retail.RetailService) -> AgentExecutor:
+def build_executor(
+    models: Any,
+    retail_service: retail.RetailService,
+    *,
+    workflows: HybridWorkflows | None = None,
+) -> AgentExecutor:
     """生产装配：代码内定义 + 既有模型服务 + 路由服务 + Retail 服务。"""
 
     settings = get_settings()
@@ -1047,6 +1147,7 @@ def build_executor(models: Any, retail_service: retail.RetailService) -> AgentEx
         budget_limits=limits,
         stop_config=StopConfig(handoff_on=handoff),
         execution_timeout=settings.compass_autonomy_execution_timeout_s,
+        workflows=workflows,
     )
 
 

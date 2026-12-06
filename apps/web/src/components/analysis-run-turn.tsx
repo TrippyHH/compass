@@ -19,6 +19,8 @@ import {
   type RunTurnState,
 } from "@/client/analysis-run";
 import { CopyValue } from "./ui/copy-value";
+import { WorkflowSaveCard } from "./workflow-save-card";
+import type { RunExecutionNodeView } from "@/client/analysis-run";
 
 // 工具卡状态文案；卡片只按 tool_call_id 更新，不重新排序。
 const TOOL_STATUS: Record<RunToolView["status"], string> = {
@@ -87,11 +89,15 @@ export function AnalysisRunTurn({
   state,
   alias,
   traceId,
+  tenantId,
+  workspaceId,
   onDownload,
 }: {
   state: RunTurnState;
   alias: string;
   traceId?: string | null;
+  tenantId: string;
+  workspaceId: string;
   onDownload: (file: Extract<AnalysisFile, { status: "ready" }>) => void;
 }) {
   // 过程区默认展开；收到首个完整成功终态时自动折叠一次，之后由用户控制。
@@ -103,9 +109,18 @@ export function AnalysisRunTurn({
   const error = state.errorText || runErrorText(state.result);
   const readyFile = state.file?.status === "ready" ? state.file : null;
   const running = ["starting", "running", "stopping"].includes(state.phase);
+  const workflowLabel =
+    state.workflow?.mode === "reused"
+      ? `已复用「${state.workflow.name ?? "工作流"}」v${state.workflow.definition_version ?? 1}`
+      : state.workflow?.mode === "generated"
+        ? "本次生成工作流"
+        : state.workflow?.mode === "fixed"
+          ? `固定流程 · ${state.workflow.name ?? ""}`
+          : "";
   const answer = useProgressiveAnswer(state.finalAnswer);
   const seconds = elapsedSeconds(state, now);
   const handoff = state.result?.status === "handoff" ? state.result : null;
+  const waiting = state.result?.status === "waiting" ? state.result : null;
 
   useEffect(() => {
     if (!running) return;
@@ -126,6 +141,7 @@ export function AnalysisRunTurn({
       <header>
         <span className="model-badge">{alias}</span>
         <span className="muted">{runStatusLabel(state.phase)}</span>
+        {workflowLabel && <span className="muted workflow-badge">{workflowLabel}</span>}
         {state.finishedAt && <span className="muted">用时 {seconds} 秒</span>}
         <span className="visually-hidden" role="status">
           {runStatusLabel(state.phase)}
@@ -147,6 +163,8 @@ export function AnalysisRunTurn({
           核验未通过（{state.verification.layer ?? "rule"}）：{state.verification.reason}
         </p>
       )}
+
+      {state.execution.length > 0 && <ExecutionTree nodes={state.execution} />}
 
       {state.tools.length > 0 && (
         <section className="analysis-process">
@@ -214,6 +232,27 @@ export function AnalysisRunTurn({
           </div>
           {!answer.complete && <span className="visually-hidden">{state.finalAnswer}</span>}
         </div>
+      )}
+
+      {waiting && (
+        <section className="budget-waiting" aria-label="等待人工决策">
+          <header>
+            <strong>{waiting.proposal.title}</strong>
+            <span className="status-pill">等待人工决策</span>
+          </header>
+          <p>
+            候选调整额：
+            {(waiting.proposal.adjustment_cent / 100).toLocaleString("zh-CN", {
+              minimumFractionDigits: 2,
+            })}{" "}
+            元 · 上限 {(waiting.proposal.max_adjustment_cent / 100).toLocaleString("zh-CN")} 元
+          </p>
+          <p className="muted">{waiting.proposal.evidence_summary}</p>
+          <small className="muted">
+            提案编号 {waiting.proposal.proposal_id} · 渠道 {waiting.proposal.channel_code} ·
+            本课不会写入实际预算
+          </small>
+        </section>
       )}
 
       {state.products.length > 0 && (
@@ -300,6 +339,14 @@ export function AnalysisRunTurn({
           {error}
         </p>
       )}
+      {state.draft && state.phase === "completed" && (
+        <WorkflowSaveCard
+          draftId={state.draft.draft_id}
+          tenantId={tenantId}
+          workspaceId={workspaceId}
+          onSaved={() => undefined}
+        />
+      )}
       {state.notice && <p className="notice">{state.notice}</p>}
       {state.phase === "stopping" && <p className="muted">正在终止，保留已收到的工具过程。</p>}
 
@@ -370,4 +417,45 @@ export function AnalysisRunTurn({
       </details>
     </article>
   );
+}
+
+function ExecutionTree({ nodes }: { nodes: RunExecutionNodeView[] }) {
+  const children = new Map<string | null, RunExecutionNodeView[]>();
+  for (const node of nodes) {
+    const key = node.parentId ?? null;
+    children.set(key, [...(children.get(key) ?? []), node]);
+  }
+  function render(parent: string | null, depth: number) {
+    const items = children.get(parent) ?? [];
+    if (!items.length) return null;
+    return (
+      <ul className="execution-tree" data-depth={depth}>
+        {items.map((node) => (
+          <li key={node.id} data-status={node.status} data-kind={node.kind}>
+            <span className="execution-kind">{kindLabel(node.kind)}</span>
+            <span className="execution-title">{node.title}</span>
+            <small className="muted">{node.summary}</small>
+            {render(node.id, depth + 1)}
+          </li>
+        ))}
+      </ul>
+    );
+  }
+  return (
+    <section className="analysis-execution" aria-label="执行过程">
+      {render(null, 0)}
+    </section>
+  );
+}
+
+function kindLabel(kind: RunExecutionNodeView["kind"]): string {
+  return {
+    model: "模型",
+    narration: "旁白",
+    tool: "工具",
+    workflow: "工作流",
+    skill: "Skill",
+    subagent: "SubAgent",
+    group: "并行组",
+  }[kind];
 }

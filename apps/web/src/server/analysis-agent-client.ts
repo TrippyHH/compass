@@ -1,12 +1,21 @@
 import "server-only";
 import { ApplicationError } from "./platform/errors";
 import { parseAnalysisCancelAck, parseRunPacket } from "../lib/analysis-run-contracts";
-import { adhocQueryResponseSchema, retailCatalogSchema } from "../contracts/analysis-run";
+import {
+  adhocQueryResponseSchema,
+  retailCatalogSchema,
+  workflowAssetPageSchema,
+  workflowAssetViewSchema,
+  workflowDraftViewSchema,
+} from "../contracts/analysis-run";
 import type {
   AdhocQueryResponse,
   AnalysisCancelAck,
   RetailCatalog,
   RunPacket,
+  WorkflowAssetPage,
+  WorkflowAssetView,
+  WorkflowDraftView,
 } from "../contracts/analysis-run";
 import type { AgentTrustedContext } from "../contracts/models";
 
@@ -62,7 +71,24 @@ export type AgentRunStartBody = {
     max_steps: number | null;
     timeout_seconds: number | null;
   };
+  showcase?: "dynamic_workflow" | "budget_proposal" | "weekly_review" | null;
 };
+
+async function parseWorkflow<T>(
+  response: Response,
+  schema: { safeParse(value: unknown): { success: true; data: T } | { success: false } },
+  label: string,
+): Promise<T> {
+  let value: unknown;
+  try {
+    value = await response.json();
+  } catch {
+    throw new ApplicationError("unavailable", `分析服务返回了无法解析的${label}。`);
+  }
+  const parsed = schema.safeParse(value);
+  if (!parsed.success) throw new ApplicationError("unavailable", `${label}不符合契约。`);
+  return parsed.data;
+}
 
 async function send(
   path: string,
@@ -138,6 +164,74 @@ export const analysisAgentClient = {
     const parsed = adhocQueryResponseSchema.safeParse(value);
     if (!parsed.success) throw new ApplicationError("unavailable", "临时查数结果不符合契约。");
     return parsed.data;
+  },
+
+  async listWorkflows(
+    context: AgentTrustedContext,
+    params: URLSearchParams,
+    signal: AbortSignal,
+  ): Promise<WorkflowAssetPage> {
+    const response = await send(`/v1/analysis/workflows?${params}`, {
+      method: "GET",
+      context,
+      signal,
+    });
+    return parseWorkflow(response, workflowAssetPageSchema, "工作流列表");
+  },
+
+  async getWorkflow(
+    context: AgentTrustedContext,
+    assetId: string,
+    signal: AbortSignal,
+  ): Promise<WorkflowAssetView> {
+    const response = await send(`/v1/analysis/workflows/${assetId}`, {
+      method: "GET",
+      context,
+      signal,
+    });
+    return parseWorkflow(response, workflowAssetViewSchema, "工作流资产");
+  },
+
+  async patchWorkflow(
+    context: AgentTrustedContext,
+    assetId: string,
+    body: unknown,
+    signal: AbortSignal,
+  ): Promise<WorkflowAssetView> {
+    const response = await send(`/v1/analysis/workflows/${assetId}`, {
+      method: "PATCH",
+      context,
+      body,
+      signal,
+    });
+    return parseWorkflow(response, workflowAssetViewSchema, "工作流资产");
+  },
+
+  async getDraft(
+    context: AgentTrustedContext,
+    draftId: string,
+    signal: AbortSignal,
+  ): Promise<WorkflowDraftView> {
+    const response = await send(`/v1/analysis/workflows/drafts/${draftId}`, {
+      method: "GET",
+      context,
+      signal,
+    });
+    return parseWorkflow(response, workflowDraftViewSchema, "保存邀请");
+  },
+
+  async confirmDraft(
+    context: AgentTrustedContext,
+    draftId: string,
+    name: string,
+    signal: AbortSignal,
+  ): Promise<WorkflowAssetView> {
+    const response = await send(`/v1/analysis/workflows/drafts/${draftId}/confirm`, {
+      context,
+      body: { name },
+      signal,
+    });
+    return parseWorkflow(response, workflowAssetViewSchema, "工作流资产");
   },
 
   async cancelRun(

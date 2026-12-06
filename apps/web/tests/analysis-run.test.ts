@@ -13,6 +13,7 @@ import {
   failRun,
   markStopping,
   runErrorText,
+  runStatusLabel,
 } from "../src/client/analysis-run";
 import type { RunPacket } from "../src/contracts/analysis-run";
 
@@ -311,6 +312,30 @@ describe("analysis run BFF route", () => {
     ).rejects.toBeInstanceOf(ApplicationError);
     expect(fetchMock).not.toHaveBeenCalled();
     vi.unstubAllGlobals();
+  });
+
+  it("forwards the owner-scoped workflow list", async () => {
+    vi.stubEnv("COMPASS_AGENT_SERVICE_TOKEN", "service-token");
+    const fetchMock = vi.fn(async () => Response.json({ items: [], next_cursor: null }));
+    vi.stubGlobal("fetch", fetchMock);
+    const response = await handleAnalysisRunRoute({
+      request: new Request(
+        `http://127.0.0.1:3000/api/web/v1/analysis/workflows?tenantId=${TENANT}&workspaceId=${WORKSPACE}&active_only=true`,
+        { method: "GET" },
+      ),
+      token: "session-token",
+      method: "GET",
+      path: ["analysis", "workflows"],
+      body: undefined,
+      execute: executeFor({ scopes: [] }),
+    });
+    expect(response?.status).toBe(200);
+    expect(await response?.json()).toEqual({ items: [], next_cursor: null });
+    const [url] = fetchMock.mock.calls[0] as unknown as [string];
+    expect(url).toContain("/v1/analysis/workflows");
+    expect(url).toContain("active_only");
+    vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
   });
 
   it("returns the cancel acknowledgement status", async () => {
@@ -638,5 +663,109 @@ describe("analysis retail BFF routes", () => {
     expect(JSON.parse(String(init.body))).toEqual({ sql: "select 1" });
     vi.unstubAllGlobals();
     vi.unstubAllEnvs();
+  });
+});
+
+describe("hybrid workflow contracts and state", () => {
+  it("accepts a showcase and defaults it to null", () => {
+    const base = {
+      tenantId: "11111111-1111-4111-8111-111111111111",
+      workspaceId: "22222222-2222-4222-8222-222222222222",
+      request_id: REQUEST_ID,
+      question: "渠道诊断",
+      history: [],
+      selection: { mode: "auto" },
+    };
+    expect(analysisRunStart.parse(base).showcase).toBeNull();
+    expect(analysisRunStart.parse({ ...base, showcase: "dynamic_workflow" }).showcase).toBe(
+      "dynamic_workflow",
+    );
+    expect(() => analysisRunStart.parse({ ...base, showcase: "unknown" })).toThrow();
+  });
+
+  it("merges execution nodes by id and keeps a waiting terminal", () => {
+    let state = beginRun(REQUEST_ID);
+    state = applyRunEvent(state, started);
+    state = applyRunEvent(
+      state,
+      packet(2, {
+        type: "execution.node",
+        id: "wf-1",
+        revision: 1,
+        kind: "workflow",
+        status: "running",
+        title: "渠道异动诊断",
+        summary: "执行中",
+        started_at_ms: 1,
+        depends_on: [],
+      }),
+    );
+    state = applyRunEvent(
+      state,
+      packet(3, {
+        type: "execution.node",
+        id: "wf-1",
+        revision: 2,
+        kind: "workflow",
+        status: "completed",
+        title: "渠道异动诊断",
+        summary: "完成",
+        started_at_ms: 1,
+        ended_at_ms: 2,
+        depends_on: [],
+      }),
+    );
+    expect(state.execution).toHaveLength(1);
+    expect(state.execution[0].status).toBe("completed");
+    state = applyRunEvent(
+      state,
+      packet(4, {
+        type: "run.finished",
+        result: {
+          status: "waiting",
+          run_id: RUN_ID,
+          wait_id: "55555555-5555-4555-8555-555555555555",
+          proposal: {
+            proposal_id: "66666666-6666-4666-8666-666666666666",
+            revision: 1,
+            title: "预算提案",
+            activity: "课堂演示活动",
+            adjustment_cent: -5000,
+            max_adjustment_cent: 10000,
+            baseline: { start: "2025-11-17", end: "2025-11-24" },
+            current: { start: "2025-11-24", end: "2025-12-01" },
+            channel_code: "POS",
+            evidence_summary: "POS 下滑",
+          },
+          message: "等待人工决策",
+        },
+      }),
+    );
+    expect(state.phase).toBe("waiting");
+    expect(runStatusLabel(state.phase)).toContain("人工");
+    expect(runErrorText(state.result)).toBe("");
+  });
+
+  it("keeps the save offer and workflow on success", () => {
+    let state = beginRun(REQUEST_ID);
+    state = applyRunEvent(
+      state,
+      packet(2, {
+        type: "run.finished",
+        result: {
+          status: "completed",
+          final_answer: "报告",
+          file: { status: "none" },
+          workflow: { mode: "generated", name: "渠道异动诊断", definition_version: 1 },
+          draft: {
+            draft_id: "77777777-7777-4777-8777-777777777777",
+            name: "渠道异动诊断",
+            entry_contract: "channel_attribution@1",
+          },
+        },
+      }),
+    );
+    expect(state.workflow?.mode).toBe("generated");
+    expect(state.draft?.draft_id).toBe("77777777-7777-4777-8777-777777777777");
   });
 });

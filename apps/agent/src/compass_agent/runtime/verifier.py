@@ -171,10 +171,15 @@ class Verifier:
         for query_id in payload.source_query_ids:
             source = results.get(query_id)
             if source is None or source.status == "error":
+                available = sorted(results)[:8]
+                hint = ", ".join(available) if available else "无（请先调用 retail_sales）"
                 return VerificationResult.failed(
                     "conclusion",
                     "rule",
-                    f"来源查询 {query_id} 不存在或未成功，不能作为结论依据。",
+                    (
+                        f"来源查询 {query_id} 不存在或未成功。sourceQueryIds 必须是本次 "
+                        f"retail_sales 调用 ID；可用来源：{hint}。"
+                    )[:400],
                     reason_code="source_query_invalid",
                 )
             sources.append(source)

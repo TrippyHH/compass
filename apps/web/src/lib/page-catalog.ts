@@ -34,6 +34,7 @@ group("reports", "报告空间", "workspace", "module.reports", [
 ]);
 group("plugins", "插件", "workspace", "module.plugins", [
   ["plugins-all", "全部插件", "plugins"],
+  ["plugins-workflows", "Workflow", "plugins/workflows"],
   ["plugins-skills", "Skill", "plugins/skills"],
   ["plugins-prompts", "Prompt", "plugins/prompts"],
   ["plugins-agents", "Agent", "plugins/agents"],

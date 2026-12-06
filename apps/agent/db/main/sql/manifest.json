@@ -1,9 +1,9 @@
 {
   "owner": "agent",
   "databaseKey": "main",
-  "feature": "993",
+  "feature": "987",
   "from": "empty",
-  "to": "0003_model_call_execution",
+  "to": "0004_workflow_assets",
   "engine": "PostgreSQL 17",
   "tool": "Alembic 1.15 / SQLAlchemy 2.0",
   "sourceRevision": "working-tree; fixed by source SHA-256",
@@ -19,16 +19,20 @@
     {
       "source": "migrations/versions/0003_model_call_execution.py",
       "sha256": "c9109bc190c9af798296a5b5f6752855b7d51aad0727e8f4a445982844a54a76"
+    },
+    {
+      "source": "migrations/versions/0004_workflow_assets.py",
+      "sha256": "cbf2f5ddc591111f6d122bb855373ffa18d0d84fac2d3e4385f16a0ccee4b841"
     }
   ],
   "bootstrap": "sql/bootstrap.sql",
-  "bootstrapSha256": "c843cd7e90c57be4a6f22a7890b450c029b730bfe885879773982716cc9fab00",
-  "incremental": "sql/upgrades/0001_demo_fixture__0003_model_call_execution.sql",
-  "incrementalSha256": "6c21fda69ab1ed07abc8d7911cc27e06f99f9ccbd3055caba94cce23dc9b1e35",
+  "bootstrapSha256": "49179f10d074ee10e33a2b683fb9a077ae8a24c07196149127432324c907003a",
+  "incremental": "sql/upgrades/0001_demo_fixture__0004_workflow_assets.sql",
+  "incrementalSha256": "773076ecd281696bbe1e9ebb00aad972c671760e47e8dcd497356b7b07f7ae32",
   "generate": "pnpm db:sql -F agent",
   "apply": "pnpm db:migrate -F agent",
   "prerequisites": "Owned agent/main database; DATABASE_URL only for offline SQL generation; apply with the Alembic migration entry",
   "transaction": "single transaction (PostgreSQL DDL)",
-  "dataImpact": "Adds model_provider, model_change, model_call and the nullable model_call.execution summary; existing demo, business and model rows are unchanged",
-  "recovery": "Restore a verified backup into a new owned database; verify alembic_version=0003 and runtime grants before switching"
+  "dataImpact": "Adds workflow_asset for owner-scoped workflow sources; existing demo, business and model rows are unchanged",
+  "recovery": "Restore a verified backup into a new owned database; verify alembic_version=0004 and runtime grants before switching"
 }

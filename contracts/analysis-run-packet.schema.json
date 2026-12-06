@@ -170,6 +170,123 @@
       "title": "BudgetView",
       "type": "object"
     },
+    "ExecutionSchedulingView": {
+      "additionalProperties": false,
+      "properties": {
+        "group_id": {
+          "anyOf": [
+            {
+              "maxLength": 64,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Group Id"
+        },
+        "mode": {
+          "enum": [
+            "sequential",
+            "parallel"
+          ],
+          "title": "Mode",
+          "type": "string"
+        }
+      },
+      "required": [
+        "mode"
+      ],
+      "title": "ExecutionSchedulingView",
+      "type": "object"
+    },
+    "ExecutionSubAgentView": {
+      "additionalProperties": false,
+      "properties": {
+        "child_run_id": {
+          "anyOf": [
+            {
+              "format": "uuid",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Child Run Id"
+        },
+        "name": {
+          "maxLength": 80,
+          "minLength": 1,
+          "title": "Name",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name"
+      ],
+      "title": "ExecutionSubAgentView",
+      "type": "object"
+    },
+    "ExecutionWorkflowView": {
+      "additionalProperties": false,
+      "properties": {
+        "asset_id": {
+          "anyOf": [
+            {
+              "format": "uuid",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Asset Id"
+        },
+        "definition_version": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Definition Version"
+        },
+        "mode": {
+          "enum": [
+            "generated",
+            "reused",
+            "fixed"
+          ],
+          "title": "Mode",
+          "type": "string"
+        },
+        "name": {
+          "anyOf": [
+            {
+              "maxLength": 80,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Name"
+        }
+      },
+      "required": [
+        "mode"
+      ],
+      "title": "ExecutionWorkflowView",
+      "type": "object"
+    },
     "PlanItemView": {
       "additionalProperties": false,
       "description": "计划中的一个事项；status 由 Runtime 维护，模型只能申请转换。",
@@ -380,6 +497,25 @@
       "title": "ProductRow",
       "type": "object"
     },
+    "ProposalPeriod": {
+      "additionalProperties": false,
+      "properties": {
+        "end": {
+          "title": "End",
+          "type": "string"
+        },
+        "start": {
+          "title": "Start",
+          "type": "string"
+        }
+      },
+      "required": [
+        "start",
+        "end"
+      ],
+      "title": "ProposalPeriod",
+      "type": "object"
+    },
     "RunCanceled": {
       "additionalProperties": false,
       "description": "用户终止、断流或进程关闭后的唯一终止终态。",
@@ -444,6 +580,17 @@
         "budget": {
           "$ref": "#/$defs/BudgetView"
         },
+        "draft": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/WorkflowSaveOfferView"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
         "file": {
           "discriminator": {
             "mapping": {
@@ -504,6 +651,17 @@
           "maxItems": 12,
           "title": "Verified",
           "type": "array"
+        },
+        "workflow": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/WorkflowUseView"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
         }
       },
       "required": [
@@ -511,6 +669,156 @@
         "file"
       ],
       "title": "RunCompleted",
+      "type": "object"
+    },
+    "RunExecutionNode": {
+      "additionalProperties": false,
+      "description": "统一执行节点快照；同一 id 后续 revision 覆盖展示。",
+      "properties": {
+        "depends_on": {
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 16,
+          "title": "Depends On",
+          "type": "array"
+        },
+        "ended_at_ms": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Ended At Ms"
+        },
+        "id": {
+          "maxLength": 80,
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "kind": {
+          "enum": [
+            "model",
+            "narration",
+            "tool",
+            "workflow",
+            "skill",
+            "subagent",
+            "group"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "parent_id": {
+          "anyOf": [
+            {
+              "maxLength": 80,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Parent Id"
+        },
+        "preview": {
+          "default": "",
+          "maxLength": 1024,
+          "title": "Preview",
+          "type": "string"
+        },
+        "revision": {
+          "minimum": 1,
+          "title": "Revision",
+          "type": "integer"
+        },
+        "scheduling": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ExecutionSchedulingView"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "started_at_ms": {
+          "minimum": 0,
+          "title": "Started At Ms",
+          "type": "integer"
+        },
+        "status": {
+          "enum": [
+            "preparing",
+            "running",
+            "completed",
+            "empty",
+            "failed",
+            "canceled",
+            "waiting",
+            "incomplete"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "subagent": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ExecutionSubAgentView"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "summary": {
+          "default": "",
+          "maxLength": 1000,
+          "title": "Summary",
+          "type": "string"
+        },
+        "title": {
+          "maxLength": 200,
+          "minLength": 1,
+          "title": "Title",
+          "type": "string"
+        },
+        "type": {
+          "const": "execution.node",
+          "default": "execution.node",
+          "title": "Type",
+          "type": "string"
+        },
+        "workflow": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ExecutionWorkflowView"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "id",
+        "revision",
+        "kind",
+        "status",
+        "title",
+        "started_at_ms"
+      ],
+      "title": "RunExecutionNode",
       "type": "object"
     },
     "RunFailed": {
@@ -580,7 +888,8 @@
               "cleanup_unconfirmed": "#/$defs/RunCleanupUnconfirmed",
               "completed": "#/$defs/RunCompleted",
               "failed": "#/$defs/RunFailed",
-              "handoff": "#/$defs/RunHandoff"
+              "handoff": "#/$defs/RunHandoff",
+              "waiting": "#/$defs/RunWaiting"
             },
             "propertyName": "status"
           },
@@ -599,6 +908,9 @@
             },
             {
               "$ref": "#/$defs/RunHandoff"
+            },
+            {
+              "$ref": "#/$defs/RunWaiting"
             }
           ],
           "title": "Result"
@@ -675,6 +987,72 @@
         }
       },
       "title": "RunHandoff",
+      "type": "object"
+    },
+    "RunProposalView": {
+      "additionalProperties": false,
+      "properties": {
+        "activity": {
+          "maxLength": 120,
+          "minLength": 1,
+          "title": "Activity",
+          "type": "string"
+        },
+        "adjustment_cent": {
+          "title": "Adjustment Cent",
+          "type": "integer"
+        },
+        "baseline": {
+          "$ref": "#/$defs/ProposalPeriod"
+        },
+        "channel_code": {
+          "maxLength": 24,
+          "minLength": 1,
+          "title": "Channel Code",
+          "type": "string"
+        },
+        "current": {
+          "$ref": "#/$defs/ProposalPeriod"
+        },
+        "evidence_summary": {
+          "default": "",
+          "maxLength": 1000,
+          "title": "Evidence Summary",
+          "type": "string"
+        },
+        "max_adjustment_cent": {
+          "minimum": 0,
+          "title": "Max Adjustment Cent",
+          "type": "integer"
+        },
+        "proposal_id": {
+          "format": "uuid",
+          "title": "Proposal Id",
+          "type": "string"
+        },
+        "revision": {
+          "default": 1,
+          "title": "Revision",
+          "type": "integer"
+        },
+        "title": {
+          "maxLength": 200,
+          "minLength": 1,
+          "title": "Title",
+          "type": "string"
+        }
+      },
+      "required": [
+        "proposal_id",
+        "title",
+        "activity",
+        "adjustment_cent",
+        "max_adjustment_cent",
+        "baseline",
+        "current",
+        "channel_code"
+      ],
+      "title": "RunProposalView",
       "type": "object"
     },
     "RunStarted": {
@@ -879,6 +1257,44 @@
       "title": "RunToolStarted",
       "type": "object"
     },
+    "RunWaiting": {
+      "additionalProperties": false,
+      "description": "固定提案停在人工决策点；外层 Run 的唯一终态。",
+      "properties": {
+        "message": {
+          "default": "等待人工决策",
+          "maxLength": 400,
+          "title": "Message",
+          "type": "string"
+        },
+        "proposal": {
+          "$ref": "#/$defs/RunProposalView"
+        },
+        "run_id": {
+          "format": "uuid",
+          "title": "Run Id",
+          "type": "string"
+        },
+        "status": {
+          "const": "waiting",
+          "default": "waiting",
+          "title": "Status",
+          "type": "string"
+        },
+        "wait_id": {
+          "format": "uuid",
+          "title": "Wait Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "run_id",
+        "wait_id",
+        "proposal"
+      ],
+      "title": "RunWaiting",
+      "type": "object"
+    },
     "VerificationFinished": {
       "additionalProperties": false,
       "description": "一次独立验证的结果；层级用于区分规则、结构和真实工具结果。",
@@ -1021,6 +1437,107 @@
       ],
       "title": "VerifiedStepView",
       "type": "object"
+    },
+    "WorkflowSaveOfferView": {
+      "additionalProperties": false,
+      "description": "成功终态携带的保存邀请引用；详情由独立接口读取。",
+      "properties": {
+        "draft_id": {
+          "format": "uuid",
+          "title": "Draft Id",
+          "type": "string"
+        },
+        "entry_contract": {
+          "maxLength": 64,
+          "minLength": 1,
+          "title": "Entry Contract",
+          "type": "string"
+        },
+        "name": {
+          "maxLength": 80,
+          "minLength": 1,
+          "title": "Name",
+          "type": "string"
+        }
+      },
+      "required": [
+        "draft_id",
+        "name",
+        "entry_contract"
+      ],
+      "title": "WorkflowSaveOfferView",
+      "type": "object"
+    },
+    "WorkflowUseView": {
+      "additionalProperties": false,
+      "description": "本次 Run 实际使用的工作流来源。",
+      "properties": {
+        "asset_id": {
+          "anyOf": [
+            {
+              "format": "uuid",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Asset Id"
+        },
+        "definition_version": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Definition Version"
+        },
+        "entry_contract": {
+          "anyOf": [
+            {
+              "maxLength": 64,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Entry Contract"
+        },
+        "mode": {
+          "enum": [
+            "generated",
+            "reused",
+            "fixed"
+          ],
+          "title": "Mode",
+          "type": "string"
+        },
+        "name": {
+          "anyOf": [
+            {
+              "maxLength": 80,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Name"
+        }
+      },
+      "required": [
+        "mode"
+      ],
+      "title": "WorkflowUseView",
+      "type": "object"
     }
   },
   "additionalProperties": false,
@@ -1030,6 +1547,7 @@
       "discriminator": {
         "mapping": {
           "budget.updated": "#/$defs/BudgetUpdated",
+          "execution.node": "#/$defs/RunExecutionNode",
           "plan.updated": "#/$defs/PlanUpdated",
           "run.finished": "#/$defs/RunFinished",
           "run.started": "#/$defs/RunStarted",
@@ -1061,6 +1579,9 @@
         },
         {
           "$ref": "#/$defs/BudgetUpdated"
+        },
+        {
+          "$ref": "#/$defs/RunExecutionNode"
         },
         {
           "$ref": "#/$defs/RunFinished"

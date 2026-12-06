@@ -11,6 +11,7 @@ const revisions = [
   { id: "0001", name: "0001_demo_fixture" },
   { id: "0002", name: "0002_model_runtime" },
   { id: "0003", name: "0003_model_call_execution" },
+  { id: "0004", name: "0004_workflow_assets" },
 ];
 const head = revisions.at(-1);
 const engine = "PostgreSQL 17";
@@ -34,7 +35,14 @@ function runAlembic(range) {
         cwd: appRoot,
         encoding: "utf8",
       });
-  return stdout.replace(/\r\n/g, "\n").trimEnd() + "\n";
+  return (
+    stdout
+      .replace(/\r\n/g, "\n")
+      .split("\n")
+      .map((line) => line.replace(/[ \t]+$/, ""))
+      .join("\n")
+      .trimEnd() + "\n"
+  );
 }
 
 function header({ from, to, sources }) {
@@ -65,7 +73,7 @@ export function buildArtifacts({ bootstrapBody, firstBody, upgradeBody }) {
   const manifest = {
     owner: "agent",
     databaseKey: "main",
-    feature: "993",
+    feature: "987",
     from: "empty",
     to: head.name,
     engine,
@@ -82,9 +90,9 @@ export function buildArtifacts({ bootstrapBody, firstBody, upgradeBody }) {
       "Owned agent/main database; DATABASE_URL only for offline SQL generation; apply with the Alembic migration entry",
     transaction: "single transaction (PostgreSQL DDL)",
     dataImpact:
-      "Adds model_provider, model_change, model_call and the nullable model_call.execution summary; existing demo, business and model rows are unchanged",
+      "Adds workflow_asset for owner-scoped workflow sources; existing demo, business and model rows are unchanged",
     recovery:
-      "Restore a verified backup into a new owned database; verify alembic_version=0003 and runtime grants before switching",
+      "Restore a verified backup into a new owned database; verify alembic_version=0004 and runtime grants before switching",
   };
   artifacts.set("manifest.json", JSON.stringify(manifest, null, 2) + "\n");
   return { artifacts, manifest };

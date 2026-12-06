@@ -4,12 +4,15 @@ import { OrganizationPages } from "@/features/organization/pages";
 import { PersonalPages, GovernancePages } from "@/features/personal/pages";
 import { AnalysisComposer } from "./analysis-composer";
 import { ModelsPages } from "@/features/models/pages";
+import { WorkflowPages } from "@/features/plugins/workflows";
 import { Blocks } from "lucide-react";
 export function ProductContent({ payload }: { payload: PagePayload }) {
   const { page } = payload;
   const content =
     page.section === "analysis" ? (
       <AnalysisComposer payload={payload} />
+    ) : page.id === "plugins-workflows" ? (
+      <WorkflowPages payload={payload} />
     ) : page.id === "capabilities-models" ? (
       <ModelsPages payload={payload} />
     ) : page.kind === "placeholder" ? (

@@ -40,6 +40,7 @@ class StopPolicy:
         self._consecutive_failures = 0
         self._steps_without_progress = 0
         self._calls: dict[str, int] = {}
+        self._last_failure = ""
 
     def before_step(self) -> StopDecision | None:
         if self._steps_without_progress >= self.config.max_steps_without_progress:
@@ -74,32 +75,41 @@ class StopPolicy:
             )
         return None
 
-    def record_call(self, tool_name: str, arguments: str, *, ok: bool) -> StopDecision | None:
+    def record_call(
+        self, tool_name: str, arguments: str, *, ok: bool, reason: str = ""
+    ) -> StopDecision | None:
         signature = _signature(tool_name, arguments)
         self._calls[signature] = self._calls.get(signature, 0) + 1
         if ok:
             self.record_step_success()
             return None
-        return self.record_failure()
+        return self.record_failure(reason or tool_name)
 
-    def record_failure(self) -> StopDecision | None:
+    def record_failure(self, reason: str = "") -> StopDecision | None:
         self._consecutive_failures += 1
+        if reason:
+            self._last_failure = reason[:300]
         if self._consecutive_failures >= self.config.max_consecutive_failures:
+            detail = f"最后一次失败原因：{self._last_failure}。" if self._last_failure else ""
             return StopDecision(
                 "consecutive_failures",
-                f"连续 {self._consecutive_failures} 次失败，已停止。",
+                f"连续 {self._consecutive_failures} 次失败，已停止。{detail}",
             )
         return None
 
     def record_verification(
-        self, *, ok: bool, reason_code: str | None = None
+        self,
+        *,
+        ok: bool,
+        reason_code: str | None = None,
+        reason: str = "",
     ) -> StopDecision | None:
         if ok:
             self.record_step_success()
             return None
         if reason_code is not None and reason_code in self.config.handoff_on:
             return StopDecision("manual_review", "证据冲突需要人工介入，已交还控制权。")
-        return self.record_failure()
+        return self.record_failure(reason or reason_code or "验证未通过")
 
     def handoff(self, message: str = "") -> StopDecision:
         return StopDecision("manual_review", message or "验证结果需要人工介入，已交还控制权。")

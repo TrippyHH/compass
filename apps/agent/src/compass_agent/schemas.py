@@ -703,6 +703,9 @@ class AnalysisConstraints(StrictModel):
     timeout_seconds: int | None = Field(default=180, ge=1)
 
 
+Showcase = Literal["dynamic_workflow", "budget_proposal", "weekly_review"]
+
+
 class AnalysisRunStart(StrictModel):
     """BFF 传给 Agent 的启动入参；浏览器提交的租户/空间范围不会进入 Agent。"""
 
@@ -711,6 +714,7 @@ class AnalysisRunStart(StrictModel):
     history: list[AnalysisHistoryItem] = Field(default_factory=list, max_length=12)
     selection: MainModelSelection
     constraints: AnalysisConstraints = Field(default_factory=AnalysisConstraints)
+    showcase: Showcase | None = None
 
 
 class RunStarted(StrictModel):
@@ -846,6 +850,143 @@ class VerifiedStepView(StrictModel):
     summary: str = Field(default="", max_length=200)
 
 
+class WorkflowUseView(StrictModel):
+    """本次 Run 实际使用的工作流来源。"""
+
+    mode: Literal["generated", "reused", "fixed"]
+    asset_id: UUID | None = None
+    name: str | None = Field(default=None, max_length=80)
+    definition_version: int | None = None
+    entry_contract: str | None = Field(default=None, max_length=64)
+
+
+class WorkflowSaveOfferView(StrictModel):
+    """成功终态携带的保存邀请引用；详情由独立接口读取。"""
+
+    draft_id: UUID
+    name: str = Field(min_length=1, max_length=80)
+    entry_contract: str = Field(min_length=1, max_length=64)
+
+
+class WorkflowAssetView(StrictModel):
+    asset_id: UUID
+    name: str = Field(min_length=1, max_length=80)
+    status: Literal["active", "disabled"]
+    definition_version: int = 1
+    runner_api_version: int = 1
+    entry_contract: str = Field(min_length=1, max_length=64)
+    script_source: str = Field(min_length=1, max_length=16384)
+    metadata_revision: int = Field(ge=1)
+    created_at: datetime
+    updated_at: datetime
+
+
+class WorkflowAssetPage(StrictModel):
+    items: list[WorkflowAssetView] = Field(default_factory=list, max_length=20)
+    next_cursor: str | None = None
+
+
+class WorkflowAssetPatch(StrictModel):
+    name: str | None = Field(default=None, min_length=1, max_length=80)
+    status: Literal["active", "disabled"] | None = None
+    metadata_revision: int = Field(ge=1)
+
+    @model_validator(mode="after")
+    def validate_patch(self):
+        if self.name is None and self.status is None:
+            raise ValueError("name or status is required")
+        return self
+
+
+class WorkflowDraftView(StrictModel):
+    draft_id: UUID
+    name: str = Field(min_length=1, max_length=80)
+    entry_contract: str = Field(min_length=1, max_length=64)
+    script_source: str = Field(min_length=1, max_length=16384)
+    args: dict
+    summary: str = Field(default="", max_length=2000)
+    created_at: datetime
+    expires_at: datetime
+
+
+class WorkflowDraftConfirm(StrictModel):
+    name: str = Field(min_length=1, max_length=80)
+
+
+class ProposalPeriod(StrictModel):
+    start: str
+    end: str
+
+
+class RunProposalView(StrictModel):
+    proposal_id: UUID
+    revision: int = 1
+    title: str = Field(min_length=1, max_length=200)
+    activity: str = Field(min_length=1, max_length=120)
+    adjustment_cent: int
+    max_adjustment_cent: int = Field(ge=0)
+    baseline: ProposalPeriod
+    current: ProposalPeriod
+    channel_code: str = Field(min_length=1, max_length=24)
+    evidence_summary: str = Field(default="", max_length=1000)
+
+
+class RunWaiting(StrictModel):
+    """固定提案停在人工决策点；外层 Run 的唯一终态。"""
+
+    status: Literal["waiting"] = "waiting"
+    run_id: UUID
+    wait_id: UUID
+    proposal: RunProposalView
+    message: str = Field(default="等待人工决策", max_length=400)
+
+
+class ExecutionWorkflowView(StrictModel):
+    mode: Literal["generated", "reused", "fixed"]
+    asset_id: UUID | None = None
+    name: str | None = Field(default=None, max_length=80)
+    definition_version: int | None = None
+
+
+class ExecutionSubAgentView(StrictModel):
+    name: str = Field(min_length=1, max_length=80)
+    child_run_id: UUID | None = None
+
+
+class ExecutionSchedulingView(StrictModel):
+    mode: Literal["sequential", "parallel"]
+    group_id: str | None = Field(default=None, max_length=64)
+
+
+class RunExecutionNode(StrictModel):
+    """统一执行节点快照；同一 id 后续 revision 覆盖展示。"""
+
+    type: Literal["execution.node"] = "execution.node"
+    id: str = Field(min_length=1, max_length=80)
+    parent_id: str | None = Field(default=None, max_length=80)
+    revision: int = Field(ge=1)
+    kind: Literal["model", "narration", "tool", "workflow", "skill", "subagent", "group"]
+    status: Literal[
+        "preparing",
+        "running",
+        "completed",
+        "empty",
+        "failed",
+        "canceled",
+        "waiting",
+        "incomplete",
+    ]
+    title: str = Field(min_length=1, max_length=200)
+    summary: str = Field(default="", max_length=1000)
+    started_at_ms: int = Field(ge=0)
+    ended_at_ms: int | None = Field(default=None, ge=0)
+    workflow: ExecutionWorkflowView | None = None
+    subagent: ExecutionSubAgentView | None = None
+    scheduling: ExecutionSchedulingView | None = None
+    depends_on: list[str] = Field(default_factory=list, max_length=16)
+    preview: str = Field(default="", max_length=1024)
+
+
 class AnalysisFileNone(StrictModel):
     """本次 Run 没有导出候选（例如只查了渠道或闲聊）。"""
 
@@ -885,6 +1026,8 @@ class RunCompleted(StrictModel):
     budget: BudgetView = Field(default_factory=BudgetView)
     products: list[ProductRow] = Field(default_factory=list, max_length=50)
     verified: list[VerifiedClaimView] = Field(default_factory=list, max_length=12)
+    workflow: WorkflowUseView | None = None
+    draft: WorkflowSaveOfferView | None = None
 
 
 class RunFailed(StrictModel):
@@ -927,7 +1070,7 @@ class RunCleanupUnconfirmed(StrictModel):
 
 
 RunResult = Annotated[
-    RunCompleted | RunFailed | RunCanceled | RunCleanupUnconfirmed | RunHandoff,
+    RunCompleted | RunFailed | RunCanceled | RunCleanupUnconfirmed | RunHandoff | RunWaiting,
     Field(discriminator="status"),
 ]
 
@@ -947,6 +1090,7 @@ RunPacketEvent = Annotated[
     | PlanUpdated
     | VerificationFinished
     | BudgetUpdated
+    | RunExecutionNode
     | RunFinished,
     Field(discriminator="type"),
 ]
@@ -975,7 +1119,9 @@ class AnalysisCancelAlreadyTerminal(StrictModel):
 
     run_id: UUID
     status: Literal["already_terminal"] = "already_terminal"
-    terminal_status: Literal["completed", "failed", "canceled", "cleanup_unconfirmed", "handoff"]
+    terminal_status: Literal[
+        "completed", "failed", "canceled", "cleanup_unconfirmed", "handoff", "waiting"
+    ]
 
 
 AnalysisCancelAck = RootModel[AnalysisCancelAccepted | AnalysisCancelAlreadyTerminal]

@@ -211,6 +211,7 @@ class Harness:
         constraints: AnalysisConstraints | None = None,
         execution_timeout: float = 5.0,
         deadline_seconds: float | None = 180,
+        showcase: str | None = None,
         models: FakeModels | None = None,
         adhoc_service: adhoc.AdhocQueryService | None = None,
     ) -> None:
@@ -224,6 +225,7 @@ class Harness:
         self.query_calls: list[retail.PreparedRetailCall] = []
         self.route_calls: list[dict] = []
         self.constraints = constraints or AnalysisConstraints()
+        self.showcase = showcase
         bindings = (
             retail.RetailBinding(
                 tenant_id=self.tenant_id,
@@ -279,6 +281,7 @@ class Harness:
             history=(),
             selection=MainModelSelection(mode="fixed", provider_id=PROVIDER_ID),
             constraints=self.constraints,
+            showcase=self.showcase,
         )
 
     def run(self, question: str = "比较两段渠道"):
@@ -571,6 +574,8 @@ def test_conclusion_source_query_must_exist() -> None:
     verification = [event for event in harness.events if event.type == "verification.finished"][0]
     assert verification.layer == "rule"
     assert verification.reason_code == "source_query_invalid"
+    assert "可用来源" in verification.reason
+    assert "c1" in verification.reason
 
 
 def test_plain_answer_with_money_requires_submit_analysis() -> None:
@@ -684,6 +689,8 @@ def test_consecutive_execution_failures_stop() -> None:
     result = harness.run()
     assert isinstance(result, RunFailed)
     assert result.stop_reason == "consecutive_failures"
+    assert "最后一次失败原因" in result.message
+    assert "query_failed" in result.message
     assert len(harness.query_calls) == 3
 
 
@@ -1178,3 +1185,77 @@ def test_adhoc_tool_timeout_is_distinct_from_cancel() -> None:
     assert isinstance(result, RunFailed)
     assert result.error_code == "execution_timeout"
     assert result.stop_reason == "execution_timeout"
+
+
+class StubWorkflows:
+    def __init__(self, outcome):
+        self.outcome = outcome
+        self.calls = 0
+
+    def find_asset(self, context):
+        return None
+
+    async def run_weekly(self, context, control, periods, *, emit=None):
+        self.calls += 1
+        return self.outcome
+
+    async def run_dynamic(self, context, control, periods, *, asset=None, emit=None):
+        self.calls += 1
+        return self.outcome
+
+    async def run_budget(self, context, control, periods, *, emit=None):
+        self.calls += 1
+        return self.outcome
+
+
+def test_weekly_showcase_bypasses_model_loop() -> None:
+    from compass_agent.schemas import WorkflowUseView
+    from compass_agent.workflows.service import WorkflowOutcome
+
+    outcome = WorkflowOutcome(
+        status="ok",
+        report="## 本周概览\n- 测试",
+        workflow=WorkflowUseView(mode="fixed", name="weekly_retail_review@1"),
+        args={},
+        entry_contract="weekly_retail_review@1",
+        source="",
+    )
+    harness = Harness([], showcase="weekly_review")
+    harness.executor.workflows = StubWorkflows(outcome)  # type: ignore[assignment]
+    result = harness.run("按标准复盘方法生成周报")
+    assert isinstance(result, RunCompleted)
+    assert result.final_answer.startswith("## 本周概览")
+    assert result.workflow is not None and result.workflow.mode == "fixed"
+    assert harness.models.prepared == []
+
+
+def test_budget_showcase_commits_waiting_terminal() -> None:
+    from compass_agent.schemas import ProposalPeriod, RunProposalView, WorkflowUseView
+    from compass_agent.workflows.service import WorkflowOutcome
+
+    proposal = RunProposalView(
+        proposal_id=uuid4(),
+        title="课堂演示活动广告预算调整",
+        activity="课堂演示活动",
+        adjustment_cent=-5000,
+        max_adjustment_cent=10000,
+        baseline=ProposalPeriod(start="2025-11-17", end="2025-11-24"),
+        current=ProposalPeriod(start="2025-11-24", end="2025-12-01"),
+        channel_code="POS",
+    )
+    outcome = WorkflowOutcome(
+        status="ok",
+        report="提案",
+        workflow=WorkflowUseView(mode="fixed", name="budget_proposal@1"),
+        args={},
+        entry_contract="budget_proposal@1",
+        source="",
+        proposal=proposal,
+        wait_id=uuid4(),
+    )
+    harness = Harness([], showcase="budget_proposal")
+    harness.executor.workflows = StubWorkflows(outcome)  # type: ignore[assignment]
+    result = harness.run("生成广告预算调整提案")
+    assert result.status == "waiting"
+    assert result.proposal.channel_code == "POS"
+    assert harness.models.prepared == []

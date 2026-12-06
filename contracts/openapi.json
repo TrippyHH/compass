@@ -131,7 +131,8 @@
               "failed",
               "canceled",
               "cleanup_unconfirmed",
-              "handoff"
+              "handoff",
+              "waiting"
             ],
             "title": "Terminal Status",
             "type": "string"
@@ -239,6 +240,22 @@
           },
           "selection": {
             "$ref": "#/components/schemas/MainModelSelection"
+          },
+          "showcase": {
+            "anyOf": [
+              {
+                "enum": [
+                  "dynamic_workflow",
+                  "budget_proposal",
+                  "weekly_review"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Showcase"
           }
         },
         "required": [
@@ -2709,6 +2726,224 @@
         ],
         "title": "ValidationError",
         "type": "object"
+      },
+      "WorkflowAssetPage": {
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/WorkflowAssetView"
+            },
+            "maxItems": 20,
+            "title": "Items",
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          }
+        },
+        "title": "WorkflowAssetPage",
+        "type": "object"
+      },
+      "WorkflowAssetPatch": {
+        "additionalProperties": false,
+        "properties": {
+          "metadata_revision": {
+            "minimum": 1.0,
+            "title": "Metadata Revision",
+            "type": "integer"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "maxLength": 80,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "status": {
+            "anyOf": [
+              {
+                "enum": [
+                  "active",
+                  "disabled"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Status"
+          }
+        },
+        "required": [
+          "metadata_revision"
+        ],
+        "title": "WorkflowAssetPatch",
+        "type": "object"
+      },
+      "WorkflowAssetView": {
+        "additionalProperties": false,
+        "properties": {
+          "asset_id": {
+            "format": "uuid",
+            "title": "Asset Id",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "definition_version": {
+            "default": 1,
+            "title": "Definition Version",
+            "type": "integer"
+          },
+          "entry_contract": {
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Entry Contract",
+            "type": "string"
+          },
+          "metadata_revision": {
+            "minimum": 1.0,
+            "title": "Metadata Revision",
+            "type": "integer"
+          },
+          "name": {
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "runner_api_version": {
+            "default": 1,
+            "title": "Runner Api Version",
+            "type": "integer"
+          },
+          "script_source": {
+            "maxLength": 16384,
+            "minLength": 1,
+            "title": "Script Source",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "active",
+              "disabled"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "asset_id",
+          "name",
+          "status",
+          "entry_contract",
+          "script_source",
+          "metadata_revision",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "WorkflowAssetView",
+        "type": "object"
+      },
+      "WorkflowDraftConfirm": {
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "WorkflowDraftConfirm",
+        "type": "object"
+      },
+      "WorkflowDraftView": {
+        "additionalProperties": false,
+        "properties": {
+          "args": {
+            "additionalProperties": true,
+            "title": "Args",
+            "type": "object"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "draft_id": {
+            "format": "uuid",
+            "title": "Draft Id",
+            "type": "string"
+          },
+          "entry_contract": {
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Entry Contract",
+            "type": "string"
+          },
+          "expires_at": {
+            "format": "date-time",
+            "title": "Expires At",
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "script_source": {
+            "maxLength": 16384,
+            "minLength": 1,
+            "title": "Script Source",
+            "type": "string"
+          },
+          "summary": {
+            "default": "",
+            "maxLength": 2000,
+            "title": "Summary",
+            "type": "string"
+          }
+        },
+        "required": [
+          "draft_id",
+          "name",
+          "entry_contract",
+          "script_source",
+          "args",
+          "created_at",
+          "expires_at"
+        ],
+        "title": "WorkflowDraftView",
+        "type": "object"
       }
     }
   },
@@ -2900,6 +3135,268 @@
         "summary": "Cancel Run",
         "tags": [
           "analysis"
+        ]
+      }
+    },
+    "/v1/analysis/workflows": {
+      "get": {
+        "operationId": "list_assets_v1_analysis_workflows_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "active_only",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Active Only",
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 200,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "maximum": 20,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkflowAssetPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Assets",
+        "tags": [
+          "workflows"
+        ]
+      }
+    },
+    "/v1/analysis/workflows/drafts/{draft_id}": {
+      "get": {
+        "operationId": "get_draft_v1_analysis_workflows_drafts__draft_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "draft_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Draft Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkflowDraftView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Draft",
+        "tags": [
+          "workflows"
+        ]
+      }
+    },
+    "/v1/analysis/workflows/drafts/{draft_id}/confirm": {
+      "post": {
+        "operationId": "confirm_draft_v1_analysis_workflows_drafts__draft_id__confirm_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "draft_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Draft Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WorkflowDraftConfirm"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkflowAssetView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Confirm Draft",
+        "tags": [
+          "workflows"
+        ]
+      }
+    },
+    "/v1/analysis/workflows/{asset_id}": {
+      "get": {
+        "operationId": "get_asset_v1_analysis_workflows__asset_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "asset_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Asset Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkflowAssetView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Asset",
+        "tags": [
+          "workflows"
+        ]
+      },
+      "patch": {
+        "operationId": "patch_asset_v1_analysis_workflows__asset_id__patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "asset_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Asset Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WorkflowAssetPatch"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkflowAssetView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Patch Asset",
+        "tags": [
+          "workflows"
         ]
       }
     },

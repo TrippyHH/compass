@@ -11,6 +11,8 @@ Agent Runtime 与推理业务应用。FastAPI + SQLAlchemy + psycopg + Alembic�
 - `/v1/demo/overview`：固定合成数据聚合；默认关闭，启用后仍只读。
 - `/v1/models/*`：平台模型目录、Provider 管理、能力测试、调用记录与观测；契约见 [schemas.py](src/compass_agent/schemas.py) 与 [model_api.py](src/compass_agent/model_api.py)。
 - `POST /v1/analysis/runs`：唯一分析推理入口。一次请求创建一个 Run，在同一 ReAct 循环中推进模型与工具（轮次可配到 20 以上或选择不限）；模型可调用 `retail_sales`、`todo_write`、`submit_analysis`、`retail_catalog`、`retail_sql`，返回 `compass.run` v1 SSE。入参 `constraints` 控制 plan=auto/required、轮次与时限（默认 6 / 180 秒，正整数或 null=不限）；`POST /v1/analysis/runs/{run_id}/cancel` 只回执，原流返回清理后的唯一终态。实现见 [runtime/](src/compass_agent/runtime/) 与 [run_api.py](src/compass_agent/run_api.py)，课堂说明见 [docs/lesson-16-autonomous-execution.md](../../docs/lesson-16-autonomous-execution.md)。
+- `GET /v1/analysis/workflows`、`GET/PATCH /v1/analysis/workflows/{asset_id}`、`GET /v1/analysis/workflows/drafts/{draft_id}`、`POST .../drafts/{draft_id}/confirm`：当前主体的工作流资产、源码、改名/启停和 30 分钟保存邀请。资产按租户/工作区/用户隔离，同源码去重。
+- 第 17 课三个 Chat 预设：`showcase=dynamic_workflow` 执行 JS 工作流并调度渠道/商品/复核 profile；`budget_proposal` 进入固定待审；`weekly_review` 运行内置复盘 Skill 脚本。JS 在独立 Node 进程的 `vm` 中运行，Host 只开放 `args`、`agent`、`parallel`。
 - `GET /v1/analysis/retail/catalog`、`POST /v1/analysis/retail/query`：受控临时查数。精确绑定租户/空间与专用只读角色；目录只返回绑定 schema 的表与字段，查询只允许单条 `SELECT/WITH`，最多 50 行、4 KiB、32 列、5 秒语句超时。
 - 旧单次推理 `POST /v1/models/calls` 已下线并返回 404；`GET /v1/models/calls/{call_id}` 调用记录读取保留。
 - `GET /v1/models/reliability/scenarios`、`POST /v1/models/reliability/runs`、`POST /v1/models/reliability/runs/{call_id}/cancel`：平台管理员可靠性模拟；隔离 Gate 与内置模拟供应商复用生产 Runtime、输出校验和 ReliableExecutor，不访问真实厂商、不写正式调用表。
@@ -76,9 +78,9 @@ uv add --package compass-agent httpx cryptography jsonschema litellm-core==1.106
 
 ## 数据库
 
-迁移唯一源为 [migrations/versions](migrations/versions/)：0001 演示样本不可改写，0002 新增 `model_provider`、`model_change`、`model_call`，0003 为 `model_call` 追加可空 `execution` 摘要。运行、迁移和完整/增量 SQL 的说明见 [agent/main](db/main/README.md)。
+迁移唯一源为 [migrations/versions](migrations/versions/)：0001 演示样本不可改写，0002 新增 `model_provider`、`model_change`、`model_call`，0003 为 `model_call` 追加可空 `execution` 摘要，0004 新增 `workflow_asset`。运行、迁移和完整/增量 SQL 的说明见 [agent/main](db/main/README.md)。
 
-升级到第 13 课后必须先执行 `pnpm db:migrate -F agent`。应用不会在启动时隐式迁移；数据库仍为 0002 时 `/readyz` 返回 503（`execution` 列缺失），模型调用也会因缺少该列失败。
+升级到第 17 课后必须先执行 `pnpm db:migrate -F agent`。应用不会在启动时隐式迁移；资产接口需要 0004，缺少 `workflow_asset` 时保存/列表不可用，但普通分析与三场景执行仍可运行。
 
 ```bash
 pnpm db:migrate -F agent
@@ -96,6 +98,8 @@ pnpm lint -F agent
 pnpm typecheck -F agent
 pnpm test -F agent
 ```
+
+第 17 课的 JS runner 需要本地 `node`（workspace 已固定 Node 24）；Agent 镜像通过构建阶段复制 Node 二进制。
 
 单元测试使用内存 SQLite 与注入的 Fake Adapter，覆盖 Runtime 生命周期、取消、单次出站、能力拒绝、配置幂等与版本冲突、密钥往返、SSE 事件与调用元记录。路由测试另覆盖 JEV/Flash 分类、字典特征、fixed/auto/SC-39 选模、分类兜底与派生调用 ID。第 16 课另有 `tests/test_autonomy.py`，覆盖计划版本/依赖/环、步骤与结论验证、四维预算、停止策略、人工移交、临时查数 SQL 防护与端点。
 

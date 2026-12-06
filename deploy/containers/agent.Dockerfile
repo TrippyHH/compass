@@ -1,6 +1,9 @@
+FROM node:24-bookworm-slim AS node
 FROM ghcr.io/astral-sh/uv:0.13.0 AS uv
 FROM ghcr.io/astral-sh/uv:python3.13-bookworm-slim@sha256:531f855bda2c73cd6ef67d56b733b357cea384185b3022bd09f05e002cd144ca
 COPY --from=uv /uv /usr/local/bin/uv
+# The classroom workflow runner executes bounded JS in a separate Node process.
+COPY --from=node /usr/local/bin/node /usr/local/bin/node
 WORKDIR /app
 ENV UV_COMPILE_BYTECODE=1 UV_LINK_MODE=copy UV_PYTHON_DOWNLOADS=never
 COPY pyproject.toml uv.lock ./

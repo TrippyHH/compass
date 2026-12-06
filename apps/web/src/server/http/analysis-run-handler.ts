@@ -8,6 +8,8 @@ import {
   analysisCancelRequest,
   analysisRetailScope,
   analysisRunStart,
+  workflowAssetPatch,
+  workflowDraftConfirm,
 } from "../../contracts/analysis-run";
 import { reject } from "../platform/errors";
 import { jsonResponse, privateHeaders } from "./responses";
@@ -33,6 +35,7 @@ export function isAnalysisRunRoute(path: string[]): boolean {
   if (path[0] !== "analysis") return false;
   if (path[1] === "retail" && path.length === 3)
     return path[2] === "catalog" || path[2] === "query";
+  if (path[1] === "workflows") return path.length <= 5;
   if (path[1] !== "runs") return false;
   return path.length === 2 || (path.length === 4 && path[3] === "cancel");
 }
@@ -63,6 +66,89 @@ export async function handleAnalysisRunRoute(
   const { request, token, method, path, body, execute } = input;
   if (!isAnalysisRunRoute(path)) return null;
 
+  if (path[1] === "workflows") {
+    if (path.length === 2) {
+      if (method !== "GET") return null;
+      const url = new URL(request.url);
+      const scope = analysisRetailScope.parse({
+        tenantId: url.searchParams.get("tenantId"),
+        workspaceId: url.searchParams.get("workspaceId"),
+      });
+      const authorized = await authorize(execute, token, scope.tenantId, scope.workspaceId);
+      const params = new URLSearchParams();
+      for (const key of ["active_only", "cursor", "limit"]) {
+        const value = url.searchParams.get(key);
+        if (value !== null) params.set(key, value);
+      }
+      const page = await analysisAgentClient.listWorkflows(
+        authorized.context,
+        params,
+        signalFor(request, 10_000),
+      );
+      return jsonResponse(page, authorized.revision);
+    }
+    if (path.length === 3) {
+      const assetId = dto.uuid.parse(path[2]);
+      if (method === "GET") {
+        const url = new URL(request.url);
+        const scope = analysisRetailScope.parse({
+          tenantId: url.searchParams.get("tenantId"),
+          workspaceId: url.searchParams.get("workspaceId"),
+        });
+        const authorized = await authorize(execute, token, scope.tenantId, scope.workspaceId);
+        const value = await analysisAgentClient.getWorkflow(
+          authorized.context,
+          assetId,
+          signalFor(request, 10_000),
+        );
+        return jsonResponse(value, authorized.revision);
+      }
+      if (method === "PATCH") {
+        const value = workflowAssetPatch.parse(body);
+        const { tenantId, workspaceId, ...patch } = value;
+        const authorized = await authorize(execute, token, tenantId, workspaceId);
+        const updated = await analysisAgentClient.patchWorkflow(
+          authorized.context,
+          assetId,
+          patch,
+          signalFor(request, 10_000),
+        );
+        return jsonResponse(updated, authorized.revision);
+      }
+      return null;
+    }
+    if (path.length === 4 && path[2] === "drafts") {
+      if (method !== "GET") return null;
+      const draftId = dto.uuid.parse(path[3]);
+      const url = new URL(request.url);
+      const scope = analysisRetailScope.parse({
+        tenantId: url.searchParams.get("tenantId"),
+        workspaceId: url.searchParams.get("workspaceId"),
+      });
+      const authorized = await authorize(execute, token, scope.tenantId, scope.workspaceId);
+      const value = await analysisAgentClient.getDraft(
+        authorized.context,
+        draftId,
+        signalFor(request, 10_000),
+      );
+      return jsonResponse(value, authorized.revision);
+    }
+    if (path.length === 5 && path[2] === "drafts" && path[4] === "confirm") {
+      if (method !== "POST") return null;
+      const draftId = dto.uuid.parse(path[3]);
+      const value = workflowDraftConfirm.parse(body);
+      const authorized = await authorize(execute, token, value.tenantId, value.workspaceId);
+      const asset = await analysisAgentClient.confirmDraft(
+        authorized.context,
+        draftId,
+        value.name,
+        signalFor(request, 10_000),
+      );
+      return jsonResponse(asset, authorized.revision);
+    }
+    return null;
+  }
+
   if (path.length === 2) {
     if (method !== "POST") return null;
     const value = analysisRunStart.parse(body);
@@ -76,6 +162,7 @@ export async function handleAnalysisRunRoute(
         history: value.history,
         selection: value.selection,
         constraints: value.constraints,
+        showcase: value.showcase,
       },
       signalFor(request, 195_000),
     );

@@ -39,6 +39,8 @@ SYSTEM_PROMPT = """你是 Compass 的经营分析助手，基于已授权发布�
 4. retail_sql：执行一条只读 SELECT（最多 50 行），用于核对明细，不替代 retail_sales。
 5. submit_analysis：提交关键经营结论。凡在回答中引用金额或比例，必须通过它提交
    claims（金额/排名）与 sourceQueryIds；Runtime 会对照真实查询结果核对。
+   sourceQueryIds 只能引用本次 Run 的 retail_sales 结构化查询 ID；retail_sql 的临时
+   结果不能作为 claims 来源。
 
 规划规则：
 - 用户明确要求先列计划，或任务需要多步依赖时，先调用 todo_write replace 登记计划，

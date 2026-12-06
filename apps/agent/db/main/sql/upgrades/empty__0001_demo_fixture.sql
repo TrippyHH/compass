@@ -4,21 +4,22 @@
 -- source: migrations/versions/0001_demo_fixture.py (sha256 9513f1fcaa4a4f65d43e3942745c4e794dab30b10425d31be26c427dc379d1ac)
 -- source: migrations/versions/0002_model_runtime.py (sha256 3c101d5cc799930563ee8e11a3850ca130372119102242b56eecbf4da6e67b7b)
 -- source: migrations/versions/0003_model_call_execution.py (sha256 c9109bc190c9af798296a5b5f6752855b7d51aad0727e8f4a445982844a54a76)
+-- source: migrations/versions/0004_workflow_assets.py (sha256 cbf2f5ddc591111f6d122bb855373ffa18d0d84fac2d3e4385f16a0ccee4b841)
 BEGIN;
 
 CREATE TABLE alembic_version (
-    version_num VARCHAR(32) NOT NULL, 
+    version_num VARCHAR(32) NOT NULL,
     CONSTRAINT alembic_version_pkc PRIMARY KEY (version_num)
 );
 
 -- Running upgrade  -> 0001
 
 CREATE TABLE demo_daily_sales (
-    day DATE NOT NULL, 
-    revenue_minor INTEGER NOT NULL, 
-    orders INTEGER NOT NULL, 
-    PRIMARY KEY (day), 
-    CONSTRAINT ck_demo_revenue_nonnegative CHECK (revenue_minor >= 0), 
+    day DATE NOT NULL,
+    revenue_minor INTEGER NOT NULL,
+    orders INTEGER NOT NULL,
+    PRIMARY KEY (day),
+    CONSTRAINT ck_demo_revenue_nonnegative CHECK (revenue_minor >= 0),
     CONSTRAINT ck_demo_orders_nonnegative CHECK (orders >= 0)
 );
 

@@ -18,7 +18,7 @@ def test_manifest_checksums_match_delivered_files() -> None:
     assert manifest["owner"] == "agent"
     assert manifest["databaseKey"] == "main"
     assert manifest["from"] == "empty"
-    assert manifest["to"] == "0003_model_call_execution"
+    assert manifest["to"] == "0004_workflow_assets"
     bootstrap = DB_ROOT / manifest["bootstrap"]
     incremental = DB_ROOT / manifest["incremental"]
     assert hashlib.sha256(bootstrap.read_bytes()).hexdigest() == manifest["bootstrapSha256"]
@@ -36,11 +36,11 @@ def test_migration_chain_is_linear_and_matches_manifest() -> None:
     config.set_main_option("script_location", str(APP_ROOT / "migrations"))
     script = ScriptDirectory.from_config(config)
     heads = script.get_heads()
-    assert heads == ["0003"]
+    assert heads == ["0004"]
     revisions = [revision.revision for revision in script.walk_revisions()]
-    assert revisions == ["0003", "0002", "0001"]
-    assert script.get_revision("0003").down_revision == "0002"
-    assert script.get_revision("0003").revision == "0003"
+    assert revisions == ["0004", "0003", "0002", "0001"]
+    assert script.get_revision("0004").down_revision == "0003"
+    assert script.get_revision("0004").revision == "0004"
 
 
 def test_generation_entry_is_registered() -> None:

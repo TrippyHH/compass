@@ -209,7 +209,9 @@ class ControlledRun:
 
     def _record_verification(self, verification: VerificationResult) -> None:
         decision = self.stop.record_verification(
-            ok=verification.ok, reason_code=verification.reason_code
+            ok=verification.ok,
+            reason_code=verification.reason_code,
+            reason=verification.reason,
         )
         if decision is not None:
             self.pending_stop = decision

@@ -31,6 +31,10 @@ from compass_agent.runtime.executor import build_executor
 from compass_agent.runtime.retail import RetailService, load_retail_config
 from compass_agent.schemas import DemoOverview, Health
 from compass_agent.settings import get_settings
+from compass_agent.workflow_api import router as workflow_router
+from compass_agent.workflows.assets import WorkflowAssets
+from compass_agent.workflows.drafts import WorkflowDrafts
+from compass_agent.workflows.service import HybridWorkflows
 
 
 def build_model_service(
@@ -74,9 +78,21 @@ async def lifespan(application: FastAPI) -> AsyncIterator[None]:
     application.state.reliability = ReliabilityService()
     # Retail 配置失败只禁用工具；随后装配 Run 执行器与活动 Run 注册表。
     application.state.retail = RetailService(load_retail_config(settings))
+    if getattr(application.state, "workflow_assets", None) is None:
+        application.state.workflow_assets = WorkflowAssets(get_engine())
+    if getattr(application.state, "workflow_drafts", None) is None:
+        application.state.workflow_drafts = WorkflowDrafts()
+    workflows = getattr(application.state, "workflows", None)
+    if workflows is None:
+        workflows = HybridWorkflows(
+            assets=application.state.workflow_assets,
+            drafts=application.state.workflow_drafts,
+            retail_service=application.state.retail,
+        )
+        application.state.workflows = workflows
     executor = getattr(application.state, "agent_executor", None)
     if executor is None:
-        executor = build_executor(service, application.state.retail)
+        executor = build_executor(service, application.state.retail, workflows=workflows)
         application.state.agent_executor = executor
     # 测试可能注入注册表；上一个 lifespan 已关闭的注册表不能复用。
     run_registry = getattr(application.state, "run_registry", None)
@@ -110,6 +126,7 @@ app = FastAPI(
 app.state.model_service = build_model_service()
 app.include_router(model_router)
 app.include_router(run_router)
+app.include_router(workflow_router)
 
 
 @app.middleware("http")

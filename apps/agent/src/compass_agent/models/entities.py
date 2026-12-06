@@ -13,8 +13,10 @@ from sqlalchemy import (
     ForeignKey,
     Index,
     Integer,
+    LargeBinary,
     String,
     Text,
+    UniqueConstraint,
     Uuid,
     text,
 )
@@ -131,3 +133,55 @@ class ModelCall(Base):
     # Bounded attempt summary; null for rows written before lesson 13 and for
     # calls that never reached the executor.
     execution: Mapped[dict | None] = mapped_column(JSON)
+
+
+class WorkflowAsset(Base):
+    """Owner-scoped immutable workflow source with versioned metadata."""
+
+    __tablename__ = "workflow_asset"
+    __table_args__ = (
+        CheckConstraint("length(name) > 0", name="ck_workflow_asset_name"),
+        CheckConstraint("status IN ('active', 'disabled')", name="ck_workflow_asset_status"),
+        CheckConstraint(
+            "definition_version = 1 AND runner_api_version = 1",
+            name="ck_workflow_asset_versions",
+        ),
+        CheckConstraint("length(entry_contract) > 0", name="ck_workflow_asset_contract"),
+        CheckConstraint("metadata_revision >= 1", name="ck_workflow_asset_metadata_revision"),
+        UniqueConstraint(
+            "tenant_id",
+            "workspace_id",
+            "owner_user_id",
+            "runner_api_version",
+            "entry_contract",
+            "script_sha256",
+            name="uq_workflow_asset_scope_script",
+        ),
+        Index(
+            "ix_workflow_asset_scope_updated",
+            "tenant_id",
+            "workspace_id",
+            "owner_user_id",
+            "updated_at",
+            "asset_id",
+        ),
+    )
+
+    asset_id: Mapped[UUID] = mapped_column(Uuid, primary_key=True)
+    tenant_id: Mapped[UUID] = mapped_column(Uuid, nullable=False)
+    workspace_id: Mapped[UUID] = mapped_column(Uuid, nullable=False)
+    owner_user_id: Mapped[UUID] = mapped_column(Uuid, nullable=False)
+    name: Mapped[str] = mapped_column(String(80), nullable=False)
+    status: Mapped[str] = mapped_column(String(16), nullable=False, default="active")
+    definition_version: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+    runner_api_version: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+    entry_contract: Mapped[str] = mapped_column(String(64), nullable=False)
+    script_source: Mapped[str] = mapped_column(Text, nullable=False)
+    script_sha256: Mapped[bytes] = mapped_column(LargeBinary, nullable=False)
+    metadata_revision: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=utcnow
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=utcnow, onupdate=utcnow
+    )

@@ -29,6 +29,10 @@ export const analysisRunStart = z
       .default([]),
     selection: mainModelSelection,
     constraints: analysisConstraints,
+    showcase: z
+      .enum(["dynamic_workflow", "budget_proposal", "weekly_review"])
+      .nullable()
+      .default(null),
   })
   // 历史与问题总字节数上限与 Agent 的 32 KiB 口径一致，超限在 BFF 前拒绝。
   .superRefine((value, context) => {
@@ -124,6 +128,33 @@ export type VerifiedStepView = {
 
 export type VerificationLayer = "rule" | "schema" | "tool_result";
 
+export type WorkflowUseView = {
+  mode: "generated" | "reused" | "fixed";
+  asset_id?: string | null;
+  name?: string | null;
+  definition_version?: number | null;
+  entry_contract?: string | null;
+};
+
+export type WorkflowSaveOfferView = {
+  draft_id: string;
+  name: string;
+  entry_contract: string;
+};
+
+export type RunProposalView = {
+  proposal_id: string;
+  revision: number;
+  title: string;
+  activity: string;
+  adjustment_cent: number;
+  max_adjustment_cent: number;
+  baseline: { start: string; end: string };
+  current: { start: string; end: string };
+  channel_code: string;
+  evidence_summary: string;
+};
+
 export type RunResult =
   | {
       status: "completed";
@@ -133,6 +164,8 @@ export type RunResult =
       budget?: BudgetView;
       products?: ProductRow[];
       verified?: VerifiedClaimView[];
+      workflow?: WorkflowUseView | null;
+      draft?: WorkflowSaveOfferView | null;
     }
   | {
       status: "failed";
@@ -144,6 +177,13 @@ export type RunResult =
     }
   | { status: "canceled"; reason: "user" | "disconnect" | "shutdown"; message: string }
   | { status: "cleanup_unconfirmed"; error_code: string; message: string }
+  | {
+      status: "waiting";
+      run_id: string;
+      wait_id: string;
+      proposal: RunProposalView;
+      message: string;
+    }
   | {
       status: "handoff";
       reason: "manual_review";
@@ -199,6 +239,36 @@ export type RunEvent =
       reason_code?: string | null;
     }
   | { type: "budget.updated"; budget: BudgetView }
+  | {
+      type: "execution.node";
+      id: string;
+      parent_id?: string | null;
+      revision: number;
+      kind: "model" | "narration" | "tool" | "workflow" | "skill" | "subagent" | "group";
+      status:
+        | "preparing"
+        | "running"
+        | "completed"
+        | "empty"
+        | "failed"
+        | "canceled"
+        | "waiting"
+        | "incomplete";
+      title: string;
+      summary: string;
+      started_at_ms: number;
+      ended_at_ms?: number | null;
+      workflow?: {
+        mode: "generated" | "reused" | "fixed";
+        asset_id?: string | null;
+        name?: string | null;
+        definition_version?: number | null;
+      } | null;
+      subagent?: { name: string; child_run_id?: string | null } | null;
+      scheduling?: { mode: "sequential" | "parallel"; group_id?: string | null } | null;
+      depends_on: string[];
+      preview?: string;
+    }
   | { type: "run.finished"; result: RunResult };
 
 export type RunPacket = {
@@ -215,7 +285,8 @@ export type AnalysisCancelAck =
   | {
       run_id: string;
       status: "already_terminal";
-      terminal_status: "completed" | "failed" | "canceled" | "cleanup_unconfirmed" | "handoff";
+      terminal_status:
+        "completed" | "failed" | "canceled" | "cleanup_unconfirmed" | "handoff" | "waiting";
     };
 
 export type RetailColumn = { name: string; data_type: string };
@@ -271,3 +342,75 @@ export type AdhocQueryResponse = {
   truncated: boolean;
   duration_ms: number;
 };
+
+export type WorkflowAssetView = {
+  asset_id: string;
+  name: string;
+  status: "active" | "disabled";
+  definition_version: number;
+  runner_api_version: number;
+  entry_contract: string;
+  script_source: string;
+  metadata_revision: number;
+  created_at: string;
+  updated_at: string;
+};
+
+export type WorkflowAssetPage = {
+  items: WorkflowAssetView[];
+  next_cursor?: string | null;
+};
+
+export type WorkflowDraftView = {
+  draft_id: string;
+  name: string;
+  entry_contract: string;
+  script_source: string;
+  args: Record<string, unknown>;
+  summary: string;
+  created_at: string;
+  expires_at: string;
+};
+
+export const workflowAssetViewSchema = z.strictObject({
+  asset_id: uuid,
+  name: z.string().min(1).max(80),
+  status: z.enum(["active", "disabled"]),
+  definition_version: z.number().int().min(1),
+  runner_api_version: z.number().int().min(1),
+  entry_contract: z.string().min(1).max(64),
+  script_source: z.string().min(1).max(16384),
+  metadata_revision: z.number().int().min(1),
+  created_at: z.string(),
+  updated_at: z.string(),
+});
+
+export const workflowAssetPageSchema = z.strictObject({
+  items: z.array(workflowAssetViewSchema).max(20),
+  next_cursor: z.string().nullable().optional(),
+});
+
+export const workflowDraftViewSchema = z.strictObject({
+  draft_id: uuid,
+  name: z.string().min(1).max(80),
+  entry_contract: z.string().min(1).max(64),
+  script_source: z.string().min(1).max(16384),
+  args: z.record(z.string(), z.unknown()),
+  summary: z.string(),
+  created_at: z.string(),
+  expires_at: z.string(),
+});
+
+export const workflowAssetPatch = z.strictObject({
+  tenantId: uuid,
+  workspaceId: uuid,
+  name: z.string().trim().min(1).max(80).optional(),
+  status: z.enum(["active", "disabled"]).optional(),
+  metadata_revision: z.number().int().min(1),
+});
+
+export const workflowDraftConfirm = z.strictObject({
+  tenantId: uuid,
+  workspaceId: uuid,
+  name: z.string().trim().min(1).max(80),
+});

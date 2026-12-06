@@ -44,7 +44,7 @@ class TerminalRunSummary:
 
     run_id: UUID
     owner: OwnerKey
-    status: Literal["completed", "failed", "canceled", "cleanup_unconfirmed", "handoff"]
+    status: Literal["completed", "failed", "canceled", "cleanup_unconfirmed", "handoff", "waiting"]
     expires_at: float
 
 
