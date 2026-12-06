@@ -1,7 +1,13 @@
 import "server-only";
 import { ApplicationError } from "./platform/errors";
 import { parseAnalysisCancelAck, parseRunPacket } from "../lib/analysis-run-contracts";
-import type { AnalysisCancelAck, RunPacket } from "../contracts/analysis-run";
+import { adhocQueryResponseSchema, retailCatalogSchema } from "../contracts/analysis-run";
+import type {
+  AdhocQueryResponse,
+  AnalysisCancelAck,
+  RetailCatalog,
+  RunPacket,
+} from "../contracts/analysis-run";
 import type { AgentTrustedContext } from "../contracts/models";
 
 // 启动流总等待 195 秒（浏览器 200 秒）；单帧上限覆盖 Base64 CSV 与正常事件。
@@ -37,6 +43,8 @@ async function failure(response: Response): Promise<never> {
   }
   if (response.status === 403) throw new ApplicationError("forbidden", "当前账号无权发起分析。");
   if (response.status === 404) throw new ApplicationError("not_found", "未找到可访问的分析任务。");
+  if (response.status === 409)
+    throw new ApplicationError("conflict", message ?? "当前工作区没有可用的零售只读连接。");
   if (response.status === 422)
     throw new ApplicationError("validation_failed", message ?? "请检查分析任务的输入。");
   if (response.status === 429)
@@ -49,6 +57,11 @@ export type AgentRunStartBody = {
   question: string;
   history: { question: string; answer: string }[];
   selection: { mode: "fixed" | "auto"; provider_id?: string };
+  constraints: {
+    plan: "auto" | "required";
+    max_steps: number | null;
+    timeout_seconds: number | null;
+  };
 };
 
 async function send(
@@ -91,6 +104,40 @@ export const analysisAgentClient = {
     if (!response.headers.get("content-type")?.startsWith("text/event-stream"))
       throw new ApplicationError("unavailable", "分析服务未返回进度流。");
     return response;
+  },
+
+  async retailCatalog(context: AgentTrustedContext, signal: AbortSignal): Promise<RetailCatalog> {
+    const response = await send("/v1/analysis/retail/catalog", { context, signal });
+    let value: unknown;
+    try {
+      value = await response.json();
+    } catch {
+      throw new ApplicationError("unavailable", "分析服务返回了无法解析的目录。");
+    }
+    const parsed = retailCatalogSchema.safeParse(value);
+    if (!parsed.success) throw new ApplicationError("unavailable", "零售授权目录不符合契约。");
+    return parsed.data;
+  },
+
+  async retailQuery(
+    context: AgentTrustedContext,
+    sql: string,
+    signal: AbortSignal,
+  ): Promise<AdhocQueryResponse> {
+    const response = await send("/v1/analysis/retail/query", {
+      context,
+      body: { sql },
+      signal,
+    });
+    let value: unknown;
+    try {
+      value = await response.json();
+    } catch {
+      throw new ApplicationError("unavailable", "分析服务返回了无法解析的查询结果。");
+    }
+    const parsed = adhocQueryResponseSchema.safeParse(value);
+    if (!parsed.success) throw new ApplicationError("unavailable", "临时查数结果不符合契约。");
+    return parsed.data;
   },
 
   async cancelRun(

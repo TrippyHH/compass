@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import type { AnalysisFile } from "@/contracts/analysis-run";
 import {
+  elapsedSeconds,
   runErrorText,
   runStatusLabel,
   type RunToolView,
@@ -27,11 +28,59 @@ const TOOL_STATUS: Record<RunToolView["status"], string> = {
   error: "查询失败",
 };
 
+const TOOL_LABEL: Record<string, string> = {
+  retail_sales: "零售查询",
+  retail_catalog: "授权目录",
+  retail_sql: "临时查数",
+  todo_write: "更新计划",
+  submit_analysis: "关键结论",
+};
+
 function ToolIcon({ status }: { status: RunToolView["status"] }) {
   if (status === "running") return <Loader2 size={14} className="spin" aria-hidden />;
   if (status === "ok") return <Check size={14} aria-hidden />;
   if (status === "error") return <AlertTriangle size={14} aria-hidden />;
   return <CircleDashed size={14} aria-hidden />;
+}
+
+function formatCents(value: number | null | undefined): string {
+  if (value === null || value === undefined) return "—";
+  return (value / 100).toLocaleString("zh-CN", {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  });
+}
+
+/** 已确认回答按字符渐进呈现；完整文本同时提供给读屏。 */
+function useProgressiveAnswer(answer: string | null): { text: string; complete: boolean } {
+  const [reveal, setReveal] = useState<{ value: string | null; count: number }>({
+    value: answer,
+    count: answer ? Math.min(120, answer.length) : 0,
+  });
+  // 新回答到达时在渲染期重置展示进度，避免 effect 内同步 setState。
+  if (reveal.value !== answer) {
+    setReveal({ value: answer, count: answer ? Math.min(120, answer.length) : 0 });
+  }
+  const complete = !answer || reveal.count >= answer.length;
+  useEffect(() => {
+    if (complete || !answer) return;
+    const reduced =
+      typeof window !== "undefined" &&
+      window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    if (reduced) {
+      const timer = window.setTimeout(() => setReveal({ value: answer, count: answer.length }), 0);
+      return () => window.clearTimeout(timer);
+    }
+    const timer = window.setInterval(() => {
+      setReveal((current) =>
+        current.value === answer
+          ? { value: answer, count: Math.min(answer.length, current.count + 90) }
+          : current,
+      );
+    }, 24);
+    return () => window.clearInterval(timer);
+  }, [answer, complete]);
+  return { text: answer ? answer.slice(0, reveal.count) : "", complete };
 }
 
 export function AnalysisRunTurn({
@@ -47,11 +96,22 @@ export function AnalysisRunTurn({
 }) {
   // 过程区默认展开；收到首个完整成功终态时自动折叠一次，之后由用户控制。
   const [open, setOpen] = useState(true);
+  const [now, setNow] = useState(() => Date.now());
   const toggle = useRef<HTMLButtonElement>(null);
   const content = useRef<HTMLDivElement>(null);
   const collapsed = useRef(false);
   const error = state.errorText || runErrorText(state.result);
   const readyFile = state.file?.status === "ready" ? state.file : null;
+  const running = ["starting", "running", "stopping"].includes(state.phase);
+  const answer = useProgressiveAnswer(state.finalAnswer);
+  const seconds = elapsedSeconds(state, now);
+  const handoff = state.result?.status === "handoff" ? state.result : null;
+
+  useEffect(() => {
+    if (!running) return;
+    const timer = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => window.clearInterval(timer);
+  }, [running]);
 
   // 自动折叠只发生一次；若焦点正在被隐藏的内容里，先把焦点移回切换按钮。
   useEffect(() => {
@@ -61,13 +121,12 @@ export function AnalysisRunTurn({
     setOpen(false);
   }, [state.phase, state.finalAnswer]);
 
-  const running = ["starting", "running", "stopping"].includes(state.phase);
-
   return (
     <article className="chat-message assistant analysis-run" aria-busy={running}>
       <header>
         <span className="model-badge">{alias}</span>
         <span className="muted">{runStatusLabel(state.phase)}</span>
+        {state.finishedAt && <span className="muted">用时 {seconds} 秒</span>}
         <span className="visually-hidden" role="status">
           {runStatusLabel(state.phase)}
         </span>
@@ -78,8 +137,14 @@ export function AnalysisRunTurn({
           {state.phase === "stopping"
             ? "正在停止后续派发并清理执行资源…"
             : state.steps
-              ? `分析进行中，已推进 ${state.steps} 步。`
+              ? `分析进行中，已推进 ${state.steps} 步，用时 ${seconds} 秒。`
               : "正在创建分析任务…"}
+        </p>
+      )}
+
+      {state.verification?.status === "failed" && running && (
+        <p className="muted analysis-verification">
+          核验未通过（{state.verification.layer ?? "rule"}）：{state.verification.reason}
         </p>
       )}
 
@@ -95,7 +160,7 @@ export function AnalysisRunTurn({
           >
             <span aria-hidden>{open ? "▾" : "▸"}</span> 分析过程
             <small className="muted">
-              {state.tools.length} 次查询 · {runStatusLabel(state.phase)}
+              {state.tools.length} 次动作 · 用时 {seconds} 秒 · {runStatusLabel(state.phase)}
             </small>
           </button>
           {open && (
@@ -103,13 +168,34 @@ export function AnalysisRunTurn({
               <ol className="tool-list">
                 {state.tools.map((tool) => (
                   <li key={tool.id} className="tool-card" data-status={tool.status}>
-                    <span className="tool-status">
-                      <ToolIcon status={tool.status} />
-                      {TOOL_STATUS[tool.status]}
-                    </span>
-                    <span className="tool-name">{tool.name}</span>
-                    <span className="tool-summary">{tool.summary}</span>
-                    {tool.errorCode && <small className="tool-error">{tool.errorCode}</small>}
+                    <details>
+                      <summary>
+                        <span className="tool-status">
+                          <ToolIcon status={tool.status} />
+                          {TOOL_STATUS[tool.status]}
+                        </span>
+                        <span className="tool-name">{TOOL_LABEL[tool.name] ?? tool.name}</span>
+                        <span className="tool-summary">{tool.summary}</span>
+                        {tool.errorCode && <small className="tool-error">{tool.errorCode}</small>}
+                      </summary>
+                      <div className="tool-detail">
+                        {tool.arguments && (
+                          <div>
+                            <span className="muted">入参</span>
+                            <pre>{tool.arguments}</pre>
+                          </div>
+                        )}
+                        {tool.preview && (
+                          <div>
+                            <span className="muted">结果预览</span>
+                            <pre>{tool.preview}</pre>
+                          </div>
+                        )}
+                        {!tool.arguments && !tool.preview && (
+                          <p className="muted">这次动作没有可展示的入参或结果预览。</p>
+                        )}
+                      </div>
+                    </details>
                   </li>
                 ))}
               </ol>
@@ -121,10 +207,60 @@ export function AnalysisRunTurn({
       {/* 最终回答单独以 Markdown 渲染；skipHtml 保证原始 HTML 不会被执行。 */}
       {state.finalAnswer && (
         <div className="analysis-answer markdown-body">
-          <ReactMarkdown remarkPlugins={[remarkGfm]} skipHtml>
-            {state.finalAnswer}
-          </ReactMarkdown>
+          <div aria-hidden={!answer.complete}>
+            <ReactMarkdown remarkPlugins={[remarkGfm]} skipHtml>
+              {answer.text}
+            </ReactMarkdown>
+          </div>
+          {!answer.complete && <span className="visually-hidden">{state.finalAnswer}</span>}
         </div>
+      )}
+
+      {state.products.length > 0 && (
+        <section className="product-contribution" aria-label="商品贡献明细">
+          <h3>商品贡献</h3>
+          <div className="product-table-scroll">
+            <table>
+              <thead>
+                <tr>
+                  <th scope="col">商品</th>
+                  <th scope="col">SPU 编码</th>
+                  <th scope="col">实付（元）</th>
+                  <th scope="col">较基准段</th>
+                </tr>
+              </thead>
+              <tbody>
+                {state.products.map((product) => (
+                  <tr key={`${product.channel_code}-${product.spu_code}`}>
+                    <td>{product.name}</td>
+                    <td>
+                      <code>{product.spu_code}</code>
+                    </td>
+                    <td>{formatCents(product.paid_cent)}</td>
+                    <td>{formatCents(product.delta_cent)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      )}
+
+      {handoff && (
+        <section className="analysis-handoff" aria-label="人工处理">
+          <p>{handoff.message || "本次分析需要人工介入。"}</p>
+          {(handoff.verified_steps?.length ?? 0) > 0 && (
+            <ul>
+              {handoff.verified_steps?.map((step) => (
+                <li key={step.todo_id}>
+                  <Check size={13} aria-hidden /> {step.title}
+                  {step.summary ? `：${step.summary}` : ""}
+                </li>
+              ))}
+            </ul>
+          )}
+          {handoff.partial_answer && <p className="muted">已有草案：{handoff.partial_answer}</p>}
+        </section>
       )}
 
       {/* 只有成功终态携带的 ready 文件才生成下载入口。 */}
@@ -203,6 +339,33 @@ export function AnalysisRunTurn({
               )}
             </dd>
           </div>
+          {state.budget && (
+            <div>
+              <dt>执行预算</dt>
+              <dd>
+                {state.budget.steps_used}/{state.budget.steps_limit ?? "不限"} 步 ·{" "}
+                {state.budget.tool_calls_used}/{state.budget.tool_calls_limit} 次工具 ·{" "}
+                {state.budget.tokens_used.toLocaleString("zh-CN")} Token
+                {state.budget.unknown_usage_calls
+                  ? `（${state.budget.unknown_usage_calls} 次用量未上报）`
+                  : ""}
+              </dd>
+            </div>
+          )}
+          {state.plan && (
+            <div>
+              <dt>计划版本</dt>
+              <dd>
+                v{state.plan.version} · {state.plan.completed}/{state.plan.total} 已完成
+              </dd>
+            </div>
+          )}
+          {state.verified.length > 0 && (
+            <div>
+              <dt>已核验结论</dt>
+              <dd>{state.verified.map((claim) => claim.detail).join("；")}</dd>
+            </div>
+          )}
         </dl>
       </details>
     </article>

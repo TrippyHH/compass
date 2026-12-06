@@ -55,7 +55,11 @@ let root: HTMLElement;
 let navigation: { push: (path: string) => void; refresh: () => void };
 
 beforeEach(() => {
-  root = { hidden: false, inert: false } as unknown as HTMLElement;
+  root = {
+    hidden: false,
+    inert: false,
+    style: { visibility: "" },
+  } as unknown as HTMLElement;
   navigation = { push: vi.fn(), refresh: vi.fn() };
   vi.stubGlobal("document", {
     visibilityState: "visible",
@@ -89,12 +93,14 @@ function activeSession() {
 }
 
 describe("background suspension", () => {
-  it("covers the document without retiring it", () => {
+  it("covers the document without collapsing its layout", () => {
     const session = activeSession();
     session.suspend();
     expect(session.suspended).toBe(true);
     expect(session.phase).toBe("active");
-    expect(root.hidden).toBe(true);
+    // display:none would reset the document scroll to top; visibility keeps the geometry.
+    expect(root.hidden).toBe(false);
+    expect(root.style.visibility).toBe("hidden");
     expect(root.inert).toBe(true);
   });
 
@@ -110,27 +116,35 @@ describe("background suspension", () => {
     expect(session.suspended).toBe(false);
     expect(session.phase).toBe("active");
     expect(root.hidden).toBe(false);
+    expect(root.style.visibility).toBe("");
+    expect(root.inert).toBe(false);
     expect(session.message).toBe("");
     expect(fetchMock).toHaveBeenCalledTimes(1);
     expect(String(fetchMock.mock.calls[0]?.[0])).toContain("/api/web/v1/session");
     expect(navigation.refresh).not.toHaveBeenCalled();
-    expect((location.replace as unknown as ReturnType<typeof vi.fn>)).not.toHaveBeenCalled();
+    expect(location.replace as unknown as ReturnType<typeof vi.fn>).not.toHaveBeenCalled();
   });
 
   it("retires and reloads when the probe cannot confirm the session", async () => {
-    vi.stubGlobal("fetch", vi.fn(async () => {
-      throw new Error("offline");
-    }));
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => {
+        throw new Error("offline");
+      }),
+    );
     const session = activeSession();
     session.suspend();
     await session.resume();
     expect(session.phase).toBe("retired");
-    expect(root.hidden).toBe(true);
+    expect(root.style.visibility).toBe("hidden");
     expect(location.replace).toHaveBeenCalledWith(VIEW_KEY);
   });
 
   it("retires when the authorization revision changed while backgrounded", async () => {
-    vi.stubGlobal("fetch", vi.fn(async () => respond(sessionBody(OTHER_REVISION))));
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => respond(sessionBody(OTHER_REVISION))),
+    );
     const session = activeSession();
     session.suspend();
     await session.resume();
@@ -139,11 +153,38 @@ describe("background suspension", () => {
   });
 
   it("retires when another session took over", async () => {
-    vi.stubGlobal("fetch", vi.fn(async () => respond(sessionBody(REVISION, OTHER_SESSION_ID))));
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => respond(sessionBody(REVISION, OTHER_SESSION_ID))),
+    );
     const session = activeSession();
     session.suspend();
     await session.resume();
     expect(session.phase).toBe("retired");
+  });
+
+  it("restores the previous visibility for the root and sensitive portals", async () => {
+    root.style.visibility = "visible";
+    const portal = {
+      hidden: false,
+      inert: false,
+      style: { visibility: "visible" },
+    } as unknown as HTMLElement;
+    (document as unknown as { querySelectorAll: () => HTMLElement[] }).querySelectorAll = () => [
+      portal,
+    ];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => respond(sessionBody())),
+    );
+    const session = activeSession();
+    session.suspend();
+    expect(portal.style.visibility).toBe("hidden");
+    expect(portal.inert).toBe(true);
+    await session.resume();
+    expect(root.style.visibility).toBe("visible");
+    expect(portal.style.visibility).toBe("visible");
+    expect(portal.inert).toBe(false);
   });
 
   it("ignores suspension outside the active phase", () => {

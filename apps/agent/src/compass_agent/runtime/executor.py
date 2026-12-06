@@ -1,8 +1,8 @@
-"""顺序 ReAct 执行器：复用既有模型层，固定只挂一个 Retail 查询工具。
+"""顺序 ReAct 执行器：在同一循环中支持直接行动与受控 Todo 规划。
 
-一个 Run 内最多推进 6 个 Step；每个 Step 一次逻辑模型调用，模型返回的一批
-ToolCall 顺序执行并把结果按原调用 ID 回填，然后进入下一轮，直到得到最终回答
-或进入明确的失败/终止终态。这里不负责 Run 状态裁决，只通过 `RunControl` 提交。
+每个 Step 一次逻辑模型调用；模型返回的一批 ToolCall 顺序执行并把结果按原
+调用 ID 回填。计划、验证、预算与停止由 `ControlledRun` 协调，这里只负责
+编排、派发与终态提交。
 """
 
 from __future__ import annotations
@@ -20,14 +20,18 @@ from compass_agent.llm.policy import LogicalPolicy
 from compass_agent.models.errors import ModelError
 from compass_agent.routing.service import RoutingService, SelectedRoute
 from compass_agent.schemas import (
+    AnalysisConstraints,
     AnalysisFile,
     AnalysisFileNone,
     AnalysisFileUnavailable,
+    BudgetUpdated,
     ChatMessage,
     GenerateInput,
     MainModelSelection,
+    ProductRow,
     RunCompleted,
     RunFailed,
+    RunHandoff,
     RunPacketEvent,
     RunStepStarted,
     RunToolFinished,
@@ -37,18 +41,31 @@ from compass_agent.schemas import (
 )
 from compass_agent.settings import get_settings
 
-from . import artifact, retail
+from . import adhoc, artifact, retail
 from . import context as context_module
-from .control import RunControl, RunStopped
+from .budget import AutonomyBudget, BudgetExhausted, BudgetLimits
+from .control import ExecutionTimeout, RunControl, RunStopped
+from .controlled_run import (
+    BUSINESS_TOOLS,
+    SUBMIT_TOOL,
+    TODO_TOOL,
+    ControlledRun,
+    Observation,
+)
+from .plan import ExecutionPlan
+from .stop_policy import StopConfig, StopDecision, StopPolicy
+from .verifier import Verifier
 
-# 单次 Run 的硬上限；与页面的 180 秒总期限共同防止失控循环。
-MAX_STEPS = 6
 MAX_REPLY_CHARS = 32_768
+MAX_CALLS_PER_STEP = 6
+TOOL_ARGUMENT_PREVIEW = 2048
+TOOL_RESULT_PREVIEW = 1024
 
 ERROR_LABELS = {
     "context_limit": "当前对话超出上下文上限，请新建对话后重试。",
     "step_limit": "本次分析超过最大轮次，已停止。",
     "run_timeout": "本次分析已超过执行期限。",
+    "execution_timeout": "单次模型或工具执行超时，本次分析已停止。",
     "model_timeout": "模型调用超时，本次分析未完成。",
     "tool_unavailable": "零售数据查询当前不可用。",
     "internal_error": "本次分析未能完成，请稍后重试。",
@@ -56,6 +73,15 @@ ERROR_LABELS = {
     "response_too_large": "本次回答超过长度上限，未提交结果。",
     "empty_output": "模型没有返回有效回答。",
     "provider_protocol_error": "模型没有按协议返回工具调用，请更换支持工具调用的模型。",
+    "step_budget_exhausted": "本次分析超过最大轮次，已停止。",
+    "tool_budget_exhausted": "本次分析超过工具调用上限，已停止。",
+    "token_budget_exhausted": "本次分析超过 Token 上限，已停止。",
+    "cost_budget_exhausted": "本次分析超过费用上限，已停止。",
+    "consecutive_failures": "连续执行失败，本次分析已停止。",
+    "repeated_call": "检测到重复调用，本次分析已停止。",
+    "no_progress": "连续多步没有进展，本次分析已停止。",
+    "unverified_conclusion": "关键结论未通过核验，本次分析未提交结果。",
+    "manual_review": "本次分析需要人工介入，已交还控制权。",
 }
 
 Emit = Callable[[RunPacketEvent], Awaitable[None]]
@@ -76,6 +102,7 @@ class RunCommand:
     question: str
     history: tuple[tuple[str, str], ...]
     selection: MainModelSelection
+    constraints: AnalysisConstraints = field(default_factory=AnalysisConstraints)
 
 
 @dataclass(slots=True)
@@ -102,16 +129,13 @@ class Step:
 
 @dataclass(slots=True)
 class AgentState:
-    """当前 Run 私有的模型消息、Step、续接 token 与导出候选。
-
-    只由 Run 主协程写入；`continuation_token` 来自上一轮工具批次，用于跨轮
-    续接供应商私有状态；`export` 始终指向最近一次成功且非空的商品查询。
-    """
+    """当前 Run 私有的模型消息、Step、续接 token 与导出候选。"""
 
     messages: list[ChatMessage]
     steps: list[Step] = field(default_factory=list)
     continuation_token: str | None = None
     export: artifact.ExportCandidate | None = None
+    last_answer: str | None = None
 
     def start_step(self) -> Step:
         step = Step(index=len(self.steps) + 1)
@@ -125,8 +149,16 @@ class AgentState:
         )
 
 
+class RunAbort(Exception):
+    """执行器内部用于终止循环并提交指定终态。"""
+
+    def __init__(self, result: RunCompleted | RunFailed | RunHandoff) -> None:
+        self.result = result
+        super().__init__(getattr(result, "status", "failed"))
+
+
 class AgentExecutor:
-    """按请求装配的执行器；外部模型、Retail 查询均可注入以便受控测试。"""
+    """按请求装配的执行器；外部模型、Retail 查询与临时查数均可注入。"""
 
     def __init__(
         self,
@@ -135,17 +167,23 @@ class AgentExecutor:
         models: Any,
         routing: RoutingService,
         retail_service: retail.RetailService,
-        max_steps: int = MAX_STEPS,
         route_selector: Callable[..., Awaitable[SelectedRoute]] | None = None,
         retail_query: Callable[..., Awaitable[retail.RetailQueryResult]] | None = None,
+        adhoc_service: adhoc.AdhocQueryService | None = None,
+        budget_limits: BudgetLimits | None = None,
+        stop_config: StopConfig | None = None,
+        execution_timeout: float = 45.0,
     ) -> None:
         self.definition = definition
         self.models = models
         self.routing = routing
         self.retail = retail_service
-        self.max_steps = max_steps
         self._select = route_selector or routing.select_route
         self._query_retail = retail_query or retail_service.query
+        self.adhoc = adhoc_service or adhoc.AdhocQueryService(retail_service)
+        self.budget_limits = budget_limits or BudgetLimits()
+        self.stop_config = stop_config or StopConfig()
+        self.execution_timeout = max(1.0, execution_timeout)
 
     async def run(
         self,
@@ -159,6 +197,8 @@ class AgentExecutor:
 
         try:
             return await self._run(command, context, control, emit, observation)
+        except RunAbort as exc:
+            return control.commit(exc.result)
         except RunStopped:
             return control.commit(RunFailed(error_code="canceled", message="本次分析已终止。"))
         except asyncio.CancelledError:
@@ -169,6 +209,14 @@ class AgentExecutor:
             )
         except ModelError as exc:
             return control.commit(RunFailed(error_code=exc.code, message=exc.message))
+        except BudgetExhausted as exc:
+            return control.commit(
+                RunFailed(
+                    error_code=exc.code,
+                    message=message_for(exc.code),
+                    stop_reason=exc.code,
+                )
+            )
         except Exception:
             return control.commit(
                 RunFailed(error_code="internal_error", message=message_for("internal_error"))
@@ -182,20 +230,21 @@ class AgentExecutor:
         emit: Emit,
         observation: Any | None,
     ) -> Any:
-        # 首轮组装代码内系统提示词、最多 12 个已完成问答对和当前问题。
-        # 先做总字节检查，避免超限输入进入模型层后才失败。
+        plan_required = command.constraints.plan == "required" or context_module.plan_request(
+            command.question
+        )
         initial = context_module.initial_messages(
             self.definition,
             question=command.question,
             history=list(command.history),
             off_topic=False,
+            plan_required=plan_required,
         )
         if context_module.context_bytes(initial) > context_module.MAX_INPUT_BYTES:
             return control.commit(
                 RunFailed(error_code="context_limit", message=message_for("context_limit"))
             )
         selection_input = GenerateInput(messages=initial)
-        # 分类与选模也占用同一个 Run 期限；停止请求同样会取消这次调用。
         try:
             selected = await control.perform(
                 lambda: self._select(
@@ -211,8 +260,6 @@ class AgentExecutor:
         except ModelError as exc:
             return control.commit(RunFailed(error_code=exc.code, message=exc.message))
 
-        # 只有“可信范围匹配绑定 + 非闲聊 + 模型工具能力已验证”三者同时成立
-        # 才挂工具；否则保留零工具回答路径，保证 Chat 在未配置 Retail 时可用。
         binding = self.retail.binding_for(context)
         capabilities = capability_rules.resolve(self.models.spec_for(selected.state))
         tools_enabled = (
@@ -220,43 +267,59 @@ class AgentExecutor:
             and not selected.off_topic
             and capabilities.tools.state == "supported"
         )
-        # Run 不向浏览器转发 token；stream 仅决定模型层内部读取方式。
         stream = capabilities.stream.state == "supported"
-        # 工具是否挂载会改变系统提示词：未绑定 Retail 时明确告知模型不能查询，
-        # 避免它输出伪工具调用文本并被当作最终回答。
         initial = context_module.initial_messages(
             self.definition,
             question=command.question,
             history=list(command.history),
             off_topic=selected.off_topic,
             tools_available=tools_enabled,
+            plan_required=plan_required and tools_enabled,
         )
         state = AgentState(messages=initial)
-        tool = self.definition.tool_definition()
+        tools = self.definition.autonomy_tools() if tools_enabled else []
 
-        for _ in range(self.max_steps):
-            # 每轮模型调用前都做一次停止/期限检查，避免在停止后继续派发。
+        limits = BudgetLimits(
+            max_steps=command.constraints.max_steps,
+            max_tool_calls=self.budget_limits.max_tool_calls,
+            max_tokens=self.budget_limits.max_tokens,
+            max_cost_micros=self.budget_limits.max_cost_micros,
+            micros_per_1k_tokens=self.budget_limits.micros_per_1k_tokens,
+            default_max_tokens=self.budget_limits.default_max_tokens,
+        )
+        controlled = ControlledRun(
+            plan=ExecutionPlan(),
+            budget=AutonomyBudget(limits),
+            stop=StopPolicy(self.stop_config),
+            verifier=Verifier(),
+            emit=emit,
+        )
+
+        while True:
             control.ensure()
+            decision = controlled.stop.before_step()
+            if decision is not None:
+                raise RunAbort(self._stop_result(controlled, decision, state))
+            try:
+                controlled.budget.admit_step()
+            except BudgetExhausted as exc:
+                raise RunAbort(self._budget_result(controlled, exc)) from exc
+            controlled.stop.begin_step()
             step = state.start_step()
             await _safe_emit(emit, RunStepStarted(step_id=step.id, index=step.index))
+            generate = self._generate(state, tools, stream)
+            reservation = None
             try:
-                generate = context_module.generate_input(
-                    messages=state.messages,
-                    continuation_token=state.continuation_token,
-                    tools_enabled=tools_enabled,
-                    tool=tool,
-                    stream=stream,
+                reservation = controlled.budget.reserve_model(
+                    len(generate.model_dump_json().encode("utf-8"))
                 )
-            except Exception:
-                return control.commit(
-                    RunFailed(error_code="context_limit", message=message_for("context_limit"))
-                )
-            # 主生成最多两次尝试；单次上限取既有 180 秒与 Run 剩余时间的较小值。
+            except BudgetExhausted as exc:
+                raise RunAbort(self._budget_result(controlled, exc)) from exc
             policy = LogicalPolicy(
-                max_attempts=2, attempt_timeout_s=max(1.0, min(180.0, control.remaining_seconds()))
+                max_attempts=2,
+                attempt_timeout_s=max(1.0, min(180.0, control.remaining_seconds())),
             )
 
-            # 通过默认参数绑定当前循环变量，避免闭包捕获后续轮次的 step/generate。
             async def invoke(
                 step_id: UUID = step.model_call_id,
                 payload: GenerateInput = generate,
@@ -276,23 +339,40 @@ class AgentExecutor:
                 return await self.models.run(prepared, logical_policy=logical)
 
             try:
-                response = await control.perform(invoke)
-            except ModelError as exc:
+                response = await control.perform(invoke, timeout=self.execution_timeout)
+            except ExecutionTimeout as exc:
+                # 超时可能已产生上游消耗；按缺失用量保留预留，避免少计。
+                controlled.budget.settle_model(reservation, None)
                 step.status = "failed"
-                return control.commit(RunFailed(error_code=exc.code, message=exc.message))
+                raise RunAbort(
+                    controlled.failure(
+                        "execution_timeout",
+                        message_for("execution_timeout"),
+                        stop_reason="execution_timeout",
+                    )
+                ) from exc
             except RunStopped:
+                if reservation is not None:
+                    controlled.budget.release_model(reservation)
                 step.status = "failed"
                 raise
+            except ModelError as exc:
+                if reservation is not None:
+                    controlled.budget.release_model(reservation)
+                step.status = "failed"
+                return control.commit(RunFailed(error_code=exc.code, message=exc.message))
+
+            controlled.budget.settle_model(reservation, getattr(response, "usage", None))
+            await _safe_emit(emit, BudgetUpdated(budget=controlled.budget.snapshot()))
 
             if response.status != "completed":
                 step.status = "failed"
                 code = response.error_code or "model_failed"
                 return control.commit(RunFailed(error_code=code, message=message_for(code)))
 
-            # 只有正常协议终止且确实带工具调用才进入工具轮；其余情况走最终回答。
             calls = list(response.tool_calls)
             if response.finish_reason == "tool_calls" and calls:
-                if len(calls) > 4:
+                if len(calls) > MAX_CALLS_PER_STEP:
                     step.status = "failed"
                     return control.commit(
                         RunFailed(
@@ -301,8 +381,6 @@ class AgentExecutor:
                         )
                     )
                 step.tool_calls = calls
-                # 助手消息（文本 + 全部 tool_calls）必须整体保留，
-                # 下一轮再做续接时前缀摘要才能与模型层封存的内容一致。
                 state.messages.append(
                     ChatMessage(
                         role="assistant",
@@ -310,27 +388,31 @@ class AgentExecutor:
                         tool_calls=calls,
                     )
                 )
-                # 同一批调用按模型给出的顺序执行；每条执行前再次检查停止。
                 for call in calls:
                     control.ensure()
-                    await _handle_tool(
+                    pending = controlled.consume_stop()
+                    if pending is not None:
+                        raise RunAbort(self._stop_result(controlled, pending, state))
+                    await self._dispatch(
                         call=call,
                         step=step,
                         state=state,
                         binding=binding,
                         tools_enabled=tools_enabled,
+                        plan_required=plan_required and tools_enabled,
                         context=context,
                         control=control,
-                        query=self._query_retail,
+                        controlled=controlled,
                         emit=emit,
                     )
-                # 用本轮模型返回的私有 token 进入下一轮；观察消息已按原 ID 回填。
+                    pending = controlled.consume_stop()
+                    if pending is not None:
+                        raise RunAbort(self._stop_result(controlled, pending, state))
                 state.continuation_token = response.continuation_token
                 step.status = "completed"
                 continue
 
-            # 走到这里说明模型正常结束且没有结构化工具调用，正文是候选最终回答。
-            answer = response.text.strip()
+            answer = (response.text or "").strip()
             if _TOOL_CALL_TEXT.search(answer):
                 step.status = "failed"
                 return control.commit(
@@ -356,84 +438,485 @@ class AgentExecutor:
                         message=message_for("response_too_large"),
                     )
                 )
+            state.last_answer = answer
+            verification = controlled.verify_plain(answer)
+            if not verification.ok:
+                controlled.record_verification(verification)
+                await controlled.emit_verification(verification)
+                state.messages.append(ChatMessage(role="assistant", content=answer))
+                state.messages.append(
+                    ChatMessage(
+                        role="user",
+                        content=(
+                            "你的回答包含需要核对的金额或比例。请调用 submit_analysis，"
+                            "在 claims 中声明金额或排名，并用 sourceQueryIds 指向本次 Run 的 "
+                            "retail_sales 调用 ID；不要直接重复未经核对的数字。"
+                        ),
+                    )
+                )
+                state.continuation_token = response.continuation_token
+                step.status = "completed"
+                pending = controlled.consume_stop()
+                if pending is not None:
+                    raise RunAbort(self._stop_result(controlled, pending, state))
+                continue
             step.status = "completed"
-            file = _file(control.id, state)
-            return control.commit(RunCompleted(final_answer=answer, file=file))
+            extra = controlled.terminal_extra()
+            return control.commit(
+                RunCompleted(
+                    final_answer=answer,
+                    file=_file(control.id, state),
+                    plan=extra["plan"],
+                    budget=extra["budget"],
+                    products=_products(state),
+                    verified=extra["verified"],
+                )
+            )
 
-        # 达到最大轮次仍未得到最终回答，按明确失败收口，避免无限循环。
-        return control.commit(RunFailed(error_code="step_limit", message=message_for("step_limit")))
+    # -- 工具分派 ---------------------------------------------------------
 
+    async def _dispatch(
+        self,
+        *,
+        call: ToolCall,
+        step: Step,
+        state: AgentState,
+        binding: retail.RetailBinding | None,
+        tools_enabled: bool,
+        plan_required: bool,
+        context: TrustedContext,
+        control: RunControl,
+        controlled: ControlledRun,
+        emit: Emit,
+    ) -> None:
+        name = call.function.name
+        if name in {TODO_TOOL, SUBMIT_TOOL}:
+            await _safe_emit(
+                emit,
+                RunToolStarted(
+                    step_id=step.id,
+                    tool_call_id=call.id,
+                    tool_name=name,
+                    summary="更新计划" if name == TODO_TOOL else "提交关键结论",
+                    arguments=_preview(call.function.arguments, TOOL_ARGUMENT_PREVIEW),
+                ),
+            )
+        if name == TODO_TOOL:
+            await self._run_controlled(
+                call,
+                step,
+                state,
+                controlled,
+                emit,
+                await controlled.handle_todo(call, step=step.index),
+            )
+            return
+        if name == SUBMIT_TOOL:
+            obs = await controlled.handle_submit(call)
+            if obs.conclusion is not None:
+                await self._emit_tool(
+                    emit, step, call, "ok", "关键结论已通过核验。", preview=obs.observation
+                )
+                extra = controlled.terminal_extra()
+                raise RunAbort(
+                    RunCompleted(
+                        final_answer=obs.conclusion.conclusion,
+                        file=_file(control.id, state),
+                        plan=extra["plan"],
+                        budget=extra["budget"],
+                        products=_products(state),
+                        verified=list(obs.conclusion.claims),
+                    )
+                )
+            await self._run_controlled(call, step, state, controlled, emit, obs)
+            return
 
-async def _handle_tool(
-    *,
-    call: ToolCall,
-    step: Step,
-    state: AgentState,
-    binding: retail.RetailBinding | None,
-    tools_enabled: bool,
-    context: TrustedContext,
-    control: RunControl,
-    query: Callable[..., Awaitable[retail.RetailQueryResult]],
-    emit: Emit,
-) -> None:
-    """校验并执行一条 ToolCall；失败也按原调用 ID 写回可解释的观察结果。"""
+        blocked = controlled.business_block(plan_required=plan_required)
+        if blocked is not None:
+            code, message = blocked
+            observation = _error_observation(name, code, message)
+            await self._emit_tool(
+                emit, step, call, "error", message, code=code, preview=observation
+            )
+            state.record_tool_result(step, call, ToolResult(call.id, "error", observation, code))
+            # 计划/参数层面的拒绝交给 no_progress 兜底，不直接计为执行失败。
+            return
 
-    prepared = None
-    error: retail.RetailToolError | None = None
-    try:
-        prepared = retail.prepare_retail_call(call, binding if tools_enabled else None)
-    except retail.RetailToolError as exc:
-        error = exc
-    await _safe_emit(
-        emit,
-        RunToolStarted(
-            step_id=step.id,
-            tool_call_id=call.id,
-            tool_name=call.function.name,
-            summary=_summary(prepared.params) if prepared is not None else "零售查询",
-        ),
-    )
-    # 名称/参数/绑定校验失败时不访问数据库，但仍向模型回填类型化错误。
-    if prepared is None:
-        assert error is not None
-        observation = retail.error_observation(error.code)
-        state.record_tool_result(step, call, ToolResult(call.id, "error", observation, error.code))
+        signature = call.function.arguments
+        decision = controlled.stop.check_call(name, signature)
+        if decision is not None:
+            observation = _error_observation(name, "repeated_call", decision.message)
+            await self._emit_tool(
+                emit,
+                step,
+                call,
+                "error",
+                decision.message,
+                code="repeated_call",
+                preview=observation,
+            )
+            state.record_tool_result(
+                step, call, ToolResult(call.id, "error", observation, "repeated_call")
+            )
+            controlled.pending_stop = decision
+            return
+
+        if name not in BUSINESS_TOOLS:
+            observation = _error_observation(name, "unknown_tool", "只支持已注册的只读工具。")
+            await self._emit_tool(
+                emit, step, call, "error", "未知工具", code="unknown_tool", preview=observation
+            )
+            state.record_tool_result(
+                step, call, ToolResult(call.id, "error", observation, "unknown_tool")
+            )
+            return
+
+        if name == "retail_sales":
+            await self._run_retail(
+                call, step, state, binding, tools_enabled, context, control, controlled, emit
+            )
+            return
+        if name == context_module.CATALOG_TOOL_NAME:
+            await self._run_catalog(call, step, state, context, control, controlled, emit)
+            return
+        await self._run_sql(call, step, state, context, control, controlled, emit)
+
+    async def _run_controlled(
+        self,
+        call: ToolCall,
+        step: Step,
+        state: AgentState,
+        controlled: ControlledRun,
+        emit: Emit,
+        observation: Observation,
+    ) -> None:
+        status: Literal["ok", "empty", "error"] = "ok" if observation.status == "ok" else "error"
+        await self._emit_tool(
+            emit,
+            step,
+            call,
+            status,
+            _tool_summary(call.function.name, observation),
+            code=observation.error_code,
+            preview=observation.observation,
+        )
+        state.record_tool_result(
+            step,
+            call,
+            ToolResult(call.id, status, observation.observation, observation.error_code),
+        )
+
+    async def _run_retail(
+        self,
+        call: ToolCall,
+        step: Step,
+        state: AgentState,
+        binding: retail.RetailBinding | None,
+        tools_enabled: bool,
+        context: TrustedContext,
+        control: RunControl,
+        controlled: ControlledRun,
+        emit: Emit,
+    ) -> None:
+        prepared = None
+        error: retail.RetailToolError | None = None
+        try:
+            prepared = retail.prepare_retail_call(call, binding if tools_enabled else None)
+        except retail.RetailToolError as exc:
+            error = exc
+        await _safe_emit(
+            emit,
+            RunToolStarted(
+                step_id=step.id,
+                tool_call_id=call.id,
+                tool_name=call.function.name,
+                summary=_summary(prepared.params) if prepared is not None else "零售查询",
+                arguments=_preview(call.function.arguments, TOOL_ARGUMENT_PREVIEW),
+            ),
+        )
+        if prepared is None:
+            assert error is not None
+            observation = retail.error_observation(error.code)
+            state.record_tool_result(
+                step, call, ToolResult(call.id, "error", observation, error.code)
+            )
+            await _safe_emit(
+                emit,
+                RunToolFinished(
+                    step_id=step.id,
+                    tool_call_id=call.id,
+                    status="error",
+                    summary=f"查询未执行（{error.code}）。",
+                    error_code=error.code,
+                    preview=observation,
+                ),
+            )
+            return
+        try:
+            controlled.budget.admit_tool()
+        except BudgetExhausted as exc:
+            raise RunAbort(self._budget_result(controlled, exc)) from exc
+        try:
+            result = await control.perform(
+                lambda: self._query_retail(prepared, control), timeout=self.execution_timeout
+            )
+        except ExecutionTimeout as exc:
+            controlled.pending_stop = StopDecision(
+                "execution_timeout", message_for("execution_timeout")
+            )
+            raise RunAbort(
+                controlled.failure(
+                    "execution_timeout",
+                    message_for("execution_timeout"),
+                    stop_reason="execution_timeout",
+                )
+            ) from exc
+        if not control.cleanup_confirmed:
+            raise RunStopped("cleanup")
+        observation = retail.observation_payload(result)
+        state.record_tool_result(
+            step,
+            call,
+            ToolResult(call.id, result.status, observation, result.error_code),
+        )
+        controlled.register_query(call, result)
+        controlled.note_result(call.id, call.function.name, result.status)
+        if result.dimension == "product" and result.status == "ok":
+            state.export = artifact.ExportCandidate(
+                step_id=step.id, tool_call_id=call.id, result=result
+            )
         await _safe_emit(
             emit,
             RunToolFinished(
                 step_id=step.id,
                 tool_call_id=call.id,
-                status="error",
-                summary=f"查询未执行（{error.code}）。",
-                error_code=error.code,
+                status=result.status,
+                summary=retail.safe_summary(result),
+                error_code=result.error_code,
+                preview=_preview(observation, TOOL_RESULT_PREVIEW),
             ),
         )
-        return
-    # 查询独占连接；取消时由 Retail 服务发送 cancel_safe 并回报清理状态。
-    result = await control.perform(lambda: query(prepared, control))
-    if not control.cleanup_confirmed:
-        raise RunStopped("cleanup")
-    observation = retail.observation_payload(result)
-    state.record_tool_result(
-        step,
-        call,
-        ToolResult(call.id, result.status, observation, result.error_code),
-    )
-    # 只有成功且非空的商品拆分才成为 CSV 候选；后一次成功覆盖前一次。
-    if result.dimension == "product" and result.status == "ok":
-        state.export = artifact.ExportCandidate(
-            step_id=step.id, tool_call_id=call.id, result=result
+        decision = controlled.stop.record_call(
+            call.function.name, call.function.arguments, ok=result.status != "error"
         )
-    await _safe_emit(
-        emit,
-        RunToolFinished(
-            step_id=step.id,
-            tool_call_id=call.id,
-            status=result.status,
-            summary=retail.safe_summary(result),
-            error_code=result.error_code,
-        ),
-    )
+        if decision is not None:
+            controlled.pending_stop = decision
+
+    async def _run_catalog(
+        self,
+        call: ToolCall,
+        step: Step,
+        state: AgentState,
+        context: TrustedContext,
+        control: RunControl,
+        controlled: ControlledRun,
+        emit: Emit,
+    ) -> None:
+        await _safe_emit(
+            emit,
+            RunToolStarted(
+                step_id=step.id,
+                tool_call_id=call.id,
+                tool_name=call.function.name,
+                summary="授权目录",
+                arguments=_preview(call.function.arguments, TOOL_ARGUMENT_PREVIEW),
+            ),
+        )
+        try:
+            self.adhoc.binding_for(context)
+            try:
+                controlled.budget.admit_tool()
+            except BudgetExhausted as exc:
+                raise RunAbort(self._budget_result(controlled, exc)) from exc
+            catalog = await control.perform(
+                lambda: self.adhoc.catalog(context), timeout=self.execution_timeout
+            )
+            observation = _catalog_observation(catalog)
+            status: Literal["ok", "empty", "error"] = "ok" if catalog.tables else "empty"
+            summary = f"授权目录：{len(catalog.tables)} 张表"
+            code = None
+        except ExecutionTimeout as exc:
+            raise RunAbort(
+                controlled.failure(
+                    "execution_timeout",
+                    message_for("execution_timeout"),
+                    stop_reason="execution_timeout",
+                )
+            ) from exc
+        except adhoc.AdhocError as exc:
+            observation = _error_observation(call.function.name, exc.code, exc.message)
+            status = "error"
+            summary = exc.message
+            code = exc.code
+        state.record_tool_result(step, call, ToolResult(call.id, status, observation, code))
+        controlled.note_result(call.id, call.function.name, status)
+        await _safe_emit(
+            emit,
+            RunToolFinished(
+                step_id=step.id,
+                tool_call_id=call.id,
+                status=status,
+                summary=summary,
+                error_code=code,
+                preview=_preview(observation, TOOL_RESULT_PREVIEW),
+            ),
+        )
+        _record_ad_hoc(controlled, call, status, code)
+
+    async def _run_sql(
+        self,
+        call: ToolCall,
+        step: Step,
+        state: AgentState,
+        context: TrustedContext,
+        control: RunControl,
+        controlled: ControlledRun,
+        emit: Emit,
+    ) -> None:
+        await _safe_emit(
+            emit,
+            RunToolStarted(
+                step_id=step.id,
+                tool_call_id=call.id,
+                tool_name=call.function.name,
+                summary="临时只读查询",
+                arguments=_preview(call.function.arguments, TOOL_ARGUMENT_PREVIEW),
+            ),
+        )
+        try:
+            arguments = _decode_arguments(call.function.arguments)
+            sql = arguments.get("sql")
+            if not isinstance(sql, str):
+                raise adhoc.AdhocError("invalid_sql", "sql 需要是文本。")
+            self.adhoc.binding_for(context)
+            body = adhoc.validate_sql(sql)
+            try:
+                controlled.budget.admit_tool()
+            except BudgetExhausted as exc:
+                raise RunAbort(self._budget_result(controlled, exc)) from exc
+            result = await control.perform(
+                lambda: self.adhoc.query(context, body), timeout=self.execution_timeout
+            )
+            observation = _sql_observation(result)
+            status = "ok" if result.rows else "empty"
+            summary = f"返回 {result.row_count} 行"
+            code = None
+        except ExecutionTimeout as exc:
+            raise RunAbort(
+                controlled.failure(
+                    "execution_timeout",
+                    message_for("execution_timeout"),
+                    stop_reason="execution_timeout",
+                )
+            ) from exc
+        except adhoc.AdhocError as exc:
+            observation = _error_observation(call.function.name, exc.code, exc.message)
+            status = "error"
+            summary = exc.message
+            code = exc.code
+        except retail.RetailToolError as exc:
+            observation = _error_observation(call.function.name, exc.code, exc.message)
+            status = "error"
+            summary = exc.message
+            code = exc.code
+        state.record_tool_result(step, call, ToolResult(call.id, status, observation, code))
+        controlled.note_result(call.id, call.function.name, status)
+        await _safe_emit(
+            emit,
+            RunToolFinished(
+                step_id=step.id,
+                tool_call_id=call.id,
+                status=status,
+                summary=summary,
+                error_code=code,
+                preview=_preview(observation, TOOL_RESULT_PREVIEW),
+            ),
+        )
+        _record_ad_hoc(controlled, call, status, code)
+
+    # -- 终态 -------------------------------------------------------------
+
+    def _stop_result(
+        self, controlled: ControlledRun, decision: StopDecision, state: AgentState
+    ) -> Any:
+        if decision.reason == "manual_review":
+            return controlled.handoff(decision.message, partial_answer=state.last_answer)
+        return controlled.failure(decision.reason, decision.message, stop_reason=decision.reason)
+
+    @staticmethod
+    def _budget_result(controlled: ControlledRun, exc: BudgetExhausted) -> RunFailed:
+        return controlled.failure(exc.code, exc.message, stop_reason=exc.code)
+
+    @staticmethod
+    def _generate(state: AgentState, tools: list[Any], stream: bool) -> GenerateInput:
+        return context_module.generate_input(
+            messages=state.messages,
+            continuation_token=state.continuation_token,
+            tools=tools,
+            stream=stream,
+        )
+
+    async def _emit_tool(
+        self,
+        emit: Emit,
+        step: Step,
+        call: ToolCall,
+        status: Literal["ok", "empty", "error"],
+        summary: str,
+        *,
+        code: str | None = None,
+        preview: str = "",
+    ) -> None:
+        await _safe_emit(
+            emit,
+            RunToolFinished(
+                step_id=step.id,
+                tool_call_id=call.id,
+                status=status,
+                summary=summary[:400],
+                error_code=code,
+                preview=_preview(preview, TOOL_RESULT_PREVIEW),
+            ),
+        )
+
+
+EXECUTION_FAILURES = frozenset(
+    {"query_failed", "result_limit", "identity_rejected", "tool_unavailable"}
+)
+
+
+def _record_ad_hoc(
+    controlled: ControlledRun,
+    call: ToolCall,
+    status: Literal["ok", "empty", "error"],
+    code: str | None,
+) -> None:
+    """只有真正的执行失败计入连续失败；参数/权限前置拒绝交给无进展规则。"""
+
+    if status != "error" or code in EXECUTION_FAILURES:
+        decision = controlled.stop.record_call(
+            call.function.name, call.function.arguments, ok=status != "error"
+        )
+        if decision is not None:
+            controlled.pending_stop = decision
+
+
+def _decode_arguments(raw: str) -> dict:
+    import json
+
+    try:
+        value = json.loads(raw or "{}")
+    except ValueError as exc:
+        raise retail.RetailToolError("invalid_arguments", "工具参数不是有效 JSON。") from exc
+    if not isinstance(value, dict):
+        raise retail.RetailToolError("invalid_arguments", "工具参数必须是对象。")
+    return value
+
+
+def _tool_summary(name: str, observation: Observation) -> str:
+    if observation.status == "ok":
+        return "计划已更新" if name == TODO_TOOL else "关键结论已通过核验"
+    return observation.error_code or "受控动作未通过"
 
 
 def _summary(params: retail.RetailParams) -> str:
@@ -445,8 +928,6 @@ def _summary(params: retail.RetailParams) -> str:
 
 
 def _file(run_id: UUID, state: AgentState) -> AnalysisFile:
-    """把导出候选转换为终态文件；没有候选时明确返回 none。"""
-
     if state.export is None:
         return AnalysisFileNone()
     try:
@@ -455,8 +936,84 @@ def _file(run_id: UUID, state: AgentState) -> AnalysisFile:
         return AnalysisFileUnavailable(reason="export_failed")
 
 
+def _products(state: AgentState) -> list[ProductRow]:
+    if state.export is None or state.export.result.status != "ok":
+        return []
+    result = state.export.result
+    if result.dimension != "product" or not result.channel_code:
+        return []
+    return [
+        ProductRow(
+            spu_code=row.code[:40] or "UNKNOWN",
+            name=row.name[:120] or "未命名商品",
+            channel_code=result.channel_code,
+            paid_cent=row.paid_cent,
+            compare_paid_cent=row.compare_paid_cent,
+            delta_cent=row.delta_cent,
+        )
+        for row in result.rows[:50]
+    ]
+
+
+def _preview(text: str, limit: int) -> str:
+    return (text or "")[:limit]
+
+
+def _error_observation(tool: str, code: str, message: str) -> str:
+    import json
+
+    return json.dumps(
+        {"tool": tool, "status": "error", "errorCode": code, "message": message[:400]},
+        ensure_ascii=False,
+        separators=(",", ":"),
+    )
+
+
+def _catalog_observation(catalog: Any) -> str:
+    import json
+
+    payload = {
+        "tool": context_module.CATALOG_TOOL_NAME,
+        "status": "ok",
+        "schema": catalog.schema_name,
+        "release": catalog.release,
+        "tables": [
+            {
+                "name": table.name,
+                "columns": [
+                    {"name": column.name, "type": column.data_type} for column in table.columns
+                ],
+            }
+            for table in catalog.tables
+        ],
+        "truncated": catalog.truncated,
+    }
+    text = json.dumps(payload, ensure_ascii=False, separators=(",", ":"))
+    while len(text.encode("utf-8")) > 4096 and payload["tables"]:
+        payload["tables"] = payload["tables"][:-1]
+        text = json.dumps(payload, ensure_ascii=False, separators=(",", ":"))
+    return text
+
+
+def _sql_observation(result: Any) -> str:
+    import json
+
+    payload = {
+        "tool": context_module.SQL_TOOL_NAME,
+        "status": "ok",
+        "columns": [{"name": column.name, "type": column.data_type} for column in result.columns],
+        "rows": result.rows,
+        "rowCount": result.row_count,
+        "truncated": result.truncated,
+    }
+    text = json.dumps(payload, ensure_ascii=False, separators=(",", ":"))
+    while len(text.encode("utf-8")) > 4096 and payload["rows"]:
+        payload["rows"] = payload["rows"][:-1]
+        text = json.dumps(payload, ensure_ascii=False, separators=(",", ":"))
+    return text
+
+
 async def _safe_emit(emit: Emit, event: RunPacketEvent) -> None:
-    # 进度只是展示信息，发送失败不能影响 Run 的执行与终态。
     try:
         await emit(event)
     except Exception:
@@ -467,17 +1024,35 @@ def build_executor(models: Any, retail_service: retail.RetailService) -> AgentEx
     """生产装配：代码内定义 + 既有模型服务 + 路由服务 + Retail 服务。"""
 
     settings = get_settings()
+    handoff = frozenset(
+        item.strip() for item in settings.compass_autonomy_handoff_on.split(",") if item.strip()
+    )
+    limits = BudgetLimits(
+        max_tool_calls=settings.compass_autonomy_max_tool_calls,
+        max_tokens=settings.compass_autonomy_token_budget,
+        max_cost_micros=settings.compass_autonomy_cost_budget_micros,
+        micros_per_1k_tokens=settings.compass_autonomy_micros_per_1k_tokens,
+    )
     return AgentExecutor(
         definition=context_module.AgentDefinition(),
         models=models,
         routing=RoutingService(models, settings),
         retail_service=retail_service,
+        adhoc_service=adhoc.AdhocQueryService(
+            retail_service,
+            max_rows=settings.compass_adhoc_max_rows,
+            max_bytes=settings.compass_adhoc_max_bytes,
+        ),
+        budget_limits=limits,
+        stop_config=StopConfig(handoff_on=handoff),
+        execution_timeout=settings.compass_autonomy_execution_timeout_s,
     )
 
 
 __all__ = [
     "AgentExecutor",
     "AgentState",
+    "RunAbort",
     "RunCommand",
     "Step",
     "ToolResult",

@@ -42,7 +42,8 @@
             "completed",
             "failed",
             "canceled",
-            "cleanup_unconfirmed"
+            "cleanup_unconfirmed",
+            "handoff"
           ],
           "title": "Terminal Status",
           "type": "string"

@@ -1,6 +1,93 @@
 {
   "components": {
     "schemas": {
+      "AdhocQueryColumn": {
+        "additionalProperties": false,
+        "properties": {
+          "data_type": {
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Data Type",
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 63,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "data_type"
+        ],
+        "title": "AdhocQueryColumn",
+        "type": "object"
+      },
+      "AdhocQueryRequest": {
+        "additionalProperties": false,
+        "description": "浏览器或模型提交的一条只读 SQL。",
+        "properties": {
+          "sql": {
+            "maxLength": 8000,
+            "minLength": 1,
+            "title": "Sql",
+            "type": "string"
+          }
+        },
+        "required": [
+          "sql"
+        ],
+        "title": "AdhocQueryRequest",
+        "type": "object"
+      },
+      "AdhocQueryResponse": {
+        "additionalProperties": false,
+        "description": "受限单条 SELECT 的结果；行与内容都有上限。",
+        "properties": {
+          "columns": {
+            "items": {
+              "$ref": "#/components/schemas/AdhocQueryColumn"
+            },
+            "maxItems": 32,
+            "title": "Columns",
+            "type": "array"
+          },
+          "duration_ms": {
+            "default": 0,
+            "minimum": 0.0,
+            "title": "Duration Ms",
+            "type": "integer"
+          },
+          "row_count": {
+            "maximum": 50.0,
+            "minimum": 0.0,
+            "title": "Row Count",
+            "type": "integer"
+          },
+          "rows": {
+            "items": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "maxItems": 50,
+            "title": "Rows",
+            "type": "array"
+          },
+          "truncated": {
+            "default": false,
+            "title": "Truncated",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "row_count"
+        ],
+        "title": "AdhocQueryResponse",
+        "type": "object"
+      },
       "AnalysisCancelAccepted": {
         "additionalProperties": false,
         "description": "202：终止已受理，原进度流稍后返回清理后的终态。",
@@ -43,7 +130,8 @@
               "completed",
               "failed",
               "canceled",
-              "cleanup_unconfirmed"
+              "cleanup_unconfirmed",
+              "handoff"
             ],
             "title": "Terminal Status",
             "type": "string"
@@ -54,6 +142,49 @@
           "terminal_status"
         ],
         "title": "AnalysisCancelAlreadyTerminal",
+        "type": "object"
+      },
+      "AnalysisConstraints": {
+        "additionalProperties": false,
+        "description": "一次 Run 的轮次、期限与计划要求；省略时沿用服务端默认。",
+        "properties": {
+          "max_steps": {
+            "anyOf": [
+              {
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": 6,
+            "title": "Max Steps"
+          },
+          "plan": {
+            "default": "auto",
+            "enum": [
+              "auto",
+              "required"
+            ],
+            "title": "Plan",
+            "type": "string"
+          },
+          "timeout_seconds": {
+            "anyOf": [
+              {
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": 180,
+            "title": "Timeout Seconds"
+          }
+        },
+        "title": "AnalysisConstraints",
         "type": "object"
       },
       "AnalysisHistoryItem": {
@@ -84,6 +215,9 @@
         "additionalProperties": false,
         "description": "BFF 传给 Agent 的启动入参；浏览器提交的租户/空间范围不会进入 Agent。",
         "properties": {
+          "constraints": {
+            "$ref": "#/components/schemas/AnalysisConstraints"
+          },
           "history": {
             "items": {
               "$ref": "#/components/schemas/AnalysisHistoryItem"
@@ -2246,6 +2380,92 @@
         "title": "ReliabilityScenario",
         "type": "object"
       },
+      "RetailCatalog": {
+        "additionalProperties": false,
+        "description": "当前零售连接在绑定 schema 内可见的表与字段。",
+        "properties": {
+          "release": {
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Release",
+            "type": "string"
+          },
+          "schema_name": {
+            "maxLength": 63,
+            "minLength": 1,
+            "title": "Schema Name",
+            "type": "string"
+          },
+          "tables": {
+            "items": {
+              "$ref": "#/components/schemas/RetailTable"
+            },
+            "maxItems": 40,
+            "title": "Tables",
+            "type": "array"
+          },
+          "truncated": {
+            "default": false,
+            "title": "Truncated",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "schema_name",
+          "release"
+        ],
+        "title": "RetailCatalog",
+        "type": "object"
+      },
+      "RetailColumn": {
+        "additionalProperties": false,
+        "description": "授权范围内的一张表的字段。",
+        "properties": {
+          "data_type": {
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Data Type",
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 63,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "data_type"
+        ],
+        "title": "RetailColumn",
+        "type": "object"
+      },
+      "RetailTable": {
+        "additionalProperties": false,
+        "description": "授权范围内的一张表及其字段。",
+        "properties": {
+          "columns": {
+            "items": {
+              "$ref": "#/components/schemas/RetailColumn"
+            },
+            "maxItems": 80,
+            "title": "Columns",
+            "type": "array"
+          },
+          "name": {
+            "maxLength": 63,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "RetailTable",
+        "type": "object"
+      },
       "RootModel_Union_AnalysisCancelAccepted__AnalysisCancelAlreadyTerminal__": {
         "anyOf": [
           {
@@ -2533,6 +2753,70 @@
           }
         },
         "summary": "Readiness"
+      }
+    },
+    "/v1/analysis/retail/catalog": {
+      "get": {
+        "description": "列出当前 Retail 只读连接授权的表与字段。",
+        "operationId": "retail_catalog_v1_analysis_retail_catalog_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RetailCatalog"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Retail Catalog",
+        "tags": [
+          "analysis"
+        ]
+      }
+    },
+    "/v1/analysis/retail/query": {
+      "post": {
+        "description": "执行一条受控只读 SELECT；写操作、多语句与越权访问被拒绝。",
+        "operationId": "retail_query_v1_analysis_retail_query_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdhocQueryRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdhocQueryResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Retail Query",
+        "tags": [
+          "analysis"
+        ]
       }
     },
     "/v1/analysis/runs": {

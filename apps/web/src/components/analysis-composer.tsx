@@ -12,7 +12,12 @@ import { ArrowUp, Paperclip, Plus, RotateCcw, Square, Trash2 } from "lucide-reac
 import { useDocumentSession } from "./shell/session-boundary";
 import type { PagePayload } from "@/contracts/page";
 import type { AvailableModel, AvailableModels } from "@/contracts/models";
-import type { AnalysisCancelAck, AnalysisFile, RunPacket } from "@/contracts/analysis-run";
+import type {
+  AnalysisCancelAck,
+  AnalysisFile,
+  PlanView,
+  RunPacket,
+} from "@/contracts/analysis-run";
 import type { StreamObservation } from "@/client/request-scope";
 import {
   applyCancelAck,
@@ -24,6 +29,8 @@ import {
   type RunTurnState,
 } from "@/client/analysis-run";
 import { AnalysisRunTurn } from "./analysis-run-turn";
+import { AnalysisPlanBar } from "./analysis-plan-bar";
+import { AnalysisAdhocPanel } from "./analysis-adhoc";
 
 const AUTO_MODEL = "auto";
 
@@ -31,7 +38,17 @@ type Turn =
   | { id: string; role: "user"; text: string }
   | { id: string; role: "assistant"; run: RunTurnState; alias: string; traceId: string | null };
 
-const suggestions = ["上周经营表现", "解释指标变化", "预测未来销量", "分析一份文件"];
+const suggestions = [
+  {
+    label: "先列计划 · 渠道与商品诊断",
+    text: "请先列出执行计划，再比较 2025-11-17 至 2025-11-24 与 2025-11-24 至 2025-12-01 的渠道实付金额，并对变化最大的渠道做商品明细诊断。",
+    plan: "required" as const,
+  },
+  { label: "上周经营表现", text: "上周经营表现", plan: "auto" as const },
+  { label: "解释指标变化", text: "解释指标变化", plan: "auto" as const },
+  { label: "预测未来销量", text: "预测未来销量", plan: "auto" as const },
+  { label: "分析一份文件", text: "分析一份文件", plan: "auto" as const },
+];
 
 function formatSize(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`;
@@ -80,6 +97,11 @@ export function AnalysisComposer({ payload }: { payload: PagePayload }) {
   const [notice, setNotice] = useState("");
   const [files, setFiles] = useState<File[]>([]);
   const [announcement, setAnnouncement] = useState("");
+  const [planMode, setPlanMode] = useState<"auto" | "required">("auto");
+  const [maxSteps, setMaxSteps] = useState<number | null>(6);
+  const [timeoutSeconds, setTimeoutSeconds] = useState<number | null>(180);
+  const [completedPlan, setCompletedPlan] = useState<PlanView | null>(null);
+  const [adhocOpen, setAdhocOpen] = useState(false);
   const activeRef = useRef<{
     assistantId: string;
     requestId: string;
@@ -89,6 +111,7 @@ export function AnalysisComposer({ payload }: { payload: PagePayload }) {
     abort: () => void;
   } | null>(null);
   const composing = useRef(false);
+  const planHide = useRef<number | null>(null);
   const canInvoke = payload.session.capabilities.includes("models.invoke");
   const scope = payload.session.scope;
   const auto = modelId === AUTO_MODEL;
@@ -120,6 +143,24 @@ export function AnalysisComposer({ payload }: { payload: PagePayload }) {
     [],
   );
 
+  // 活动计划只在当前进行中的 Run 上显示；完成后短暂保留再隐藏。
+  const lastAssistant = [...turns].reverse().find((turn) => turn.role === "assistant");
+  const activePlan =
+    lastAssistant?.role === "assistant" &&
+    ["starting", "running", "stopping"].includes(lastAssistant.run.phase)
+      ? lastAssistant.run.plan
+      : null;
+  const visiblePlan = activePlan ?? completedPlan;
+
+  // 切换工作区时收起计划与临时查数：在渲染期按 key 重置，避免 effect 级联渲染。
+  const scopeKey = `${scope.tenantId ?? ""}:${scope.workspaceId ?? ""}`;
+  const [activeScope, setActiveScope] = useState(scopeKey);
+  if (activeScope !== scopeKey) {
+    setActiveScope(scopeKey);
+    setCompletedPlan(null);
+    setAdhocOpen(false);
+  }
+
   const selected: AvailableModel | null = useMemo(
     () => (auto ? null : (models?.items.find((item) => item.id === modelId) ?? null)),
     [auto, modelId, models],
@@ -143,6 +184,11 @@ export function AnalysisComposer({ payload }: { payload: PagePayload }) {
     }
   }
 
+  function clearPlanHide() {
+    if (planHide.current !== null) window.clearTimeout(planHide.current);
+    planHide.current = null;
+  }
+
   function newConversation() {
     if (running) return;
     if (turns.length && !window.confirm("开始新对话？当前对话仍会保留在本页，刷新后不会保存。"))
@@ -153,6 +199,9 @@ export function AnalysisComposer({ payload }: { payload: PagePayload }) {
     setError("");
     setNotice("");
     setFiles([]);
+    clearPlanHide();
+    setCompletedPlan(null);
+    setAdhocOpen(false);
     setAnnouncement("已开始新对话。");
     input.current?.focus();
   }
@@ -233,6 +282,8 @@ export function AnalysisComposer({ payload }: { payload: PagePayload }) {
     }
     setError("");
     setNotice("");
+    clearPlanHide();
+    setCompletedPlan(null);
     // 每个请求生成独立 request_id；一次发送只创建一个 Run。
     const history = historyFrom(turns, contextStart);
     const assistantId = crypto.randomUUID();
@@ -278,6 +329,11 @@ export function AnalysisComposer({ payload }: { payload: PagePayload }) {
       selection: auto
         ? { mode: "auto" as const }
         : { mode: "fixed" as const, provider_id: selected?.id },
+      constraints: {
+        plan: planMode,
+        max_steps: maxSteps,
+        timeout_seconds: timeoutSeconds,
+      },
     };
     const handle = api.runRequest<RunPacket>(
       "analysis/runs",
@@ -289,6 +345,12 @@ export function AnalysisComposer({ payload }: { payload: PagePayload }) {
         if (event.type === "run.started") setAnnouncement("正在分析…");
         if (event.type === "tool.started") setAnnouncement(`正在${event.summary || "查询数据"}…`);
         if (event.type === "run.finished") {
+          if (event.result.status === "completed" && event.result.plan?.total) {
+            // 完成态短暂保留后再隐藏；下一次运行或切换范围会立即清除。
+            setCompletedPlan(event.result.plan);
+            clearPlanHide();
+            planHide.current = window.setTimeout(() => setCompletedPlan(null), 2000);
+          }
           if (event.result.status === "completed")
             setAnnouncement("本轮分析已完成，可展开分析过程查看工具调用。");
           else if (event.result.status === "canceled") setAnnouncement("本次分析已终止。");
@@ -416,6 +478,58 @@ export function AnalysisComposer({ payload }: { payload: PagePayload }) {
             ))}
           </select>
         </label>
+        <div className="analysis-settings" aria-label="本次运行设置">
+          <button
+            type="button"
+            className="setting-toggle"
+            aria-pressed={planMode === "required"}
+            title="要求模型先登记计划再执行"
+            onClick={() => setPlanMode((value) => (value === "required" ? "auto" : "required"))}
+            disabled={running}
+          >
+            先列计划
+          </button>
+          <label>
+            轮次
+            <input
+              type="number"
+              min={1}
+              value={maxSteps ?? ""}
+              aria-label="最大轮次"
+              disabled={running || maxSteps === null}
+              onChange={(event) => setMaxSteps(Math.max(1, Number(event.target.value) || 1))}
+            />
+            <input
+              type="checkbox"
+              className="setting-unlimited"
+              checked={maxSteps === null}
+              aria-label="轮次不限"
+              disabled={running}
+              onChange={(event) => setMaxSteps(event.target.checked ? null : 6)}
+            />
+            不限
+          </label>
+          <label>
+            时限
+            <input
+              type="number"
+              min={1}
+              value={timeoutSeconds ?? ""}
+              aria-label="执行时限（秒）"
+              disabled={running || timeoutSeconds === null}
+              onChange={(event) => setTimeoutSeconds(Math.max(1, Number(event.target.value) || 1))}
+            />
+            <input
+              type="checkbox"
+              className="setting-unlimited"
+              checked={timeoutSeconds === null}
+              aria-label="时限不限"
+              disabled={running}
+              onChange={(event) => setTimeoutSeconds(event.target.checked ? null : 180)}
+            />
+            不限
+          </label>
+        </div>
         <input
           ref={fileInput}
           type="file"
@@ -465,9 +579,19 @@ export function AnalysisComposer({ payload }: { payload: PagePayload }) {
             <span className="muted">本页对话不写入服务端，刷新后不会保留。</span>
           )}
         </div>
-        <button className="secondary compact" onClick={newConversation} disabled={running}>
-          <RotateCcw size={14} /> 新建对话
-        </button>
+        <div className="chat-head-actions">
+          <button
+            type="button"
+            className="secondary compact"
+            onClick={() => setAdhocOpen(true)}
+            disabled={!canInvoke}
+          >
+            临时查数
+          </button>
+          <button className="secondary compact" onClick={newConversation} disabled={running}>
+            <RotateCcw size={14} /> 新建对话
+          </button>
+        </div>
       </div>
       {turns.length === 0 && (
         <div className="analysis-intro">
@@ -510,20 +634,31 @@ export function AnalysisComposer({ payload }: { payload: PagePayload }) {
           </button>
         </p>
       )}
-      {composer}
+      {adhocOpen && scope.tenantId && scope.workspaceId && (
+        <AnalysisAdhocPanel
+          tenantId={scope.tenantId}
+          workspaceId={scope.workspaceId}
+          onClose={() => setAdhocOpen(false)}
+        />
+      )}
+      <div className="composer-dock">
+        {visiblePlan && <AnalysisPlanBar plan={visiblePlan} />}
+        {composer}
+      </div>
       {turns.length === 0 && (
         <div className="analysis-suggestions">
           {suggestions.map((suggestion) => (
             <button
               className="secondary"
-              key={suggestion}
+              key={suggestion.label}
               onClick={() => {
-                setQuestion(suggestion);
+                setQuestion(suggestion.text);
+                setPlanMode(suggestion.plan);
                 api.setDirty(true);
                 input.current?.focus();
               }}
             >
-              {suggestion}
+              {suggestion.label}
             </button>
           ))}
         </div>

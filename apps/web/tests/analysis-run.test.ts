@@ -9,6 +9,7 @@ import {
   applyCancelAck,
   applyRunEvent,
   beginRun,
+  elapsedSeconds,
   failRun,
   markStopping,
   runErrorText,
@@ -330,6 +331,311 @@ describe("analysis run BFF route", () => {
     expect(await response?.json()).toEqual({ run_id: RUN_ID, status: "accepted" });
     const [, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
     expect(JSON.parse(String(init.body))).toEqual({});
+    vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
+  });
+});
+
+const PLAN = {
+  version: 1,
+  active_id: "T1",
+  items: [
+    { id: "T1", title: "查询渠道", status: "in_progress" as const, depends_on: [] },
+    { id: "T2", title: "拆解商品", status: "pending" as const, depends_on: ["T1"] },
+  ],
+  total: 2,
+  completed: 0,
+};
+
+const BUDGET = {
+  steps_limit: 20,
+  steps_used: 3,
+  tool_calls_limit: 40,
+  tool_calls_used: 2,
+  tokens_limit: 160000,
+  tokens_used: 900,
+  cost_micros_limit: 500000,
+  cost_micros_used: 0,
+  unknown_usage_calls: 0,
+};
+
+describe("analysis autonomy events", () => {
+  it("tracks plan, verification and budget snapshots", () => {
+    let state = beginRun(REQUEST_ID, 1_000);
+    state = applyRunEvent(state, started);
+    expect(state.planMode).toBe("auto");
+    state = applyRunEvent(
+      state,
+      packet(2, { type: "plan.updated", accepted: true, version: 1, plan: PLAN, message: "" }),
+    );
+    expect(state.plan?.version).toBe(1);
+    expect(state.plan?.active_id).toBe("T1");
+    state = applyRunEvent(
+      state,
+      packet(3, {
+        type: "verification.finished",
+        target: "conclusion",
+        status: "failed",
+        layer: "tool_result",
+        reason: "金额不一致",
+        reason_code: "claim_mismatch",
+      }),
+    );
+    expect(state.verification?.layer).toBe("tool_result");
+    expect(state.verification?.reasonCode).toBe("claim_mismatch");
+    state = applyRunEvent(state, packet(4, { type: "budget.updated", budget: BUDGET }));
+    expect(state.budget?.tool_calls_used).toBe(2);
+  });
+
+  it("keeps the plan, products and verified claims on success", () => {
+    let state = beginRun(REQUEST_ID, 1_000);
+    state = applyRunEvent(
+      state,
+      packet(2, {
+        type: "run.finished",
+        result: {
+          status: "completed",
+          final_answer: "POS 贡献最大",
+          file: { status: "none" },
+          plan: PLAN,
+          budget: BUDGET,
+          products: [
+            {
+              spu_code: "SPU3",
+              name: "跑步鞋",
+              channel_code: "POS",
+              paid_cent: 100000,
+              delta_cent: 511199,
+            },
+          ],
+          verified: [{ kind: "total_amount", source_query_ids: ["c1"], detail: "合计 100000 分" }],
+        },
+      }),
+    );
+    expect(state.phase).toBe("completed");
+    expect(state.plan?.total).toBe(2);
+    expect(state.products[0].spu_code).toBe("SPU3");
+    expect(state.verified).toHaveLength(1);
+    expect(state.finishedAt).not.toBeNull();
+    expect(elapsedSeconds(state)).toBeGreaterThanOrEqual(0);
+  });
+
+  it("treats handoff as a distinct terminal with verified steps", () => {
+    let state = beginRun(REQUEST_ID);
+    state = applyRunEvent(
+      state,
+      packet(2, {
+        type: "run.finished",
+        result: {
+          status: "handoff",
+          reason: "manual_review",
+          message: "证据冲突需要人工核对。",
+          verified_steps: [{ todo_id: "T1", title: "查询渠道", summary: "已完成并核验" }],
+        },
+      }),
+    );
+    expect(state.phase).toBe("handoff");
+    expect(state.result?.status).toBe("handoff");
+    expect(runErrorText(state.result)).toContain("人工");
+  });
+
+  it("relays new autonomy events in order", async () => {
+    const output = await read(
+      relayRunPackets(
+        upstream([
+          frame(started),
+          frame(
+            packet(2, {
+              type: "plan.updated",
+              accepted: true,
+              version: 1,
+              plan: PLAN,
+              message: "计划已接受。",
+            }),
+          ),
+          frame(
+            packet(3, {
+              type: "verification.finished",
+              target: "step",
+              status: "ok",
+              layer: null,
+              tool_call_id: "call-1",
+              reason: "",
+            }),
+          ),
+          frame(packet(4, { type: "budget.updated", budget: BUDGET })),
+          frame(packet(5, finished.event)),
+        ]),
+        REQUEST_ID,
+      ),
+    );
+    expect(output.map((item) => item.event.type)).toEqual([
+      "run.started",
+      "plan.updated",
+      "verification.finished",
+      "budget.updated",
+      "run.finished",
+    ]);
+  });
+
+  it("applies run constraints defaults and bounds", () => {
+    const parsed = analysisRunStart.parse({
+      tenantId: "11111111-1111-4111-8111-111111111111",
+      workspaceId: "22222222-2222-4222-8222-222222222222",
+      request_id: REQUEST_ID,
+      question: "比较两周",
+      history: [],
+      selection: { mode: "auto" },
+    });
+    expect(parsed.constraints).toEqual({ plan: "auto", max_steps: 6, timeout_seconds: 180 });
+    const unlimited = analysisRunStart.parse({
+      tenantId: "11111111-1111-4111-8111-111111111111",
+      workspaceId: "22222222-2222-4222-8222-222222222222",
+      request_id: REQUEST_ID,
+      question: "比较两周",
+      history: [],
+      selection: { mode: "auto" },
+      constraints: { plan: "required", max_steps: null, timeout_seconds: null },
+    });
+    expect(unlimited.constraints.max_steps).toBeNull();
+    expect(unlimited.constraints.timeout_seconds).toBeNull();
+    const large = analysisRunStart.parse({
+      tenantId: "11111111-1111-4111-8111-111111111111",
+      workspaceId: "22222222-2222-4222-8222-222222222222",
+      request_id: REQUEST_ID,
+      question: "比较两周",
+      history: [],
+      selection: { mode: "auto" },
+      constraints: { plan: "auto", max_steps: 500, timeout_seconds: 3600 },
+    });
+    expect(large.constraints.max_steps).toBe(500);
+    expect(() =>
+      analysisRunStart.parse({
+        tenantId: "11111111-1111-4111-8111-111111111111",
+        workspaceId: "22222222-2222-4222-8222-222222222222",
+        request_id: REQUEST_ID,
+        question: "比较两周",
+        history: [],
+        selection: { mode: "auto" },
+        constraints: { plan: "required", max_steps: 0, timeout_seconds: 180 },
+      }),
+    ).toThrow();
+  });
+
+  it("reports budget exhaustion with a distinct message", () => {
+    expect(
+      runErrorText({ status: "failed", error_code: "token_budget_exhausted", message: "" }),
+    ).toContain("Token");
+    expect(
+      runErrorText({ status: "failed", error_code: "evidence_conflict", message: "" }),
+    ).toContain("请稍后重试");
+  });
+});
+
+describe("analysis retail BFF routes", () => {
+  const TENANT = "11111111-1111-4111-8111-111111111111";
+  const WORKSPACE = "22222222-2222-4222-8222-222222222222";
+
+  function execute(scope: { tenantId: string; workspaceId: string }) {
+    return (async (
+      _token: string,
+      _mode: string,
+      work: (services: unknown) => Promise<unknown>,
+    ) => {
+      const value = await work({
+        models: {
+          authorize: async () => ({
+            actor_user_id: "actor",
+            purpose: "chat",
+            scope: { kind: "tenant", tenant_id: scope.tenantId, workspace_id: scope.workspaceId },
+          }),
+        },
+      });
+      return { value, viewRevision: "rev-1" };
+    }) as never;
+  }
+
+  it("forwards run constraints without browser scope", async () => {
+    vi.stubEnv("COMPASS_AGENT_SERVICE_TOKEN", "service-token");
+    const fetchMock = vi.fn(
+      async () => new Response("", { headers: { "content-type": "text/event-stream" } }),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    await handleAnalysisRunRoute({
+      request: new Request("http://127.0.0.1:3000/api/web/v1/analysis/runs", { method: "POST" }),
+      token: "session-token",
+      method: "POST",
+      path: ["analysis", "runs"],
+      body: {
+        tenantId: TENANT,
+        workspaceId: WORKSPACE,
+        request_id: REQUEST_ID,
+        question: "先列计划",
+        history: [],
+        selection: { mode: "auto" },
+        constraints: { plan: "required", max_steps: 20, timeout_seconds: 90 },
+      },
+      execute: execute({ tenantId: TENANT, workspaceId: WORKSPACE }),
+    });
+    const [, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
+    const forwarded = JSON.parse(String(init.body));
+    expect(forwarded.constraints).toEqual({ plan: "required", max_steps: 20, timeout_seconds: 90 });
+    expect(forwarded).not.toHaveProperty("tenantId");
+    vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
+  });
+
+  it("relays the authorized retail catalog and ad-hoc query", async () => {
+    vi.stubEnv("COMPASS_AGENT_SERVICE_TOKEN", "service-token");
+    const catalog = {
+      schema_name: "core",
+      release: "retail-dev-test",
+      tables: [{ name: "channel", columns: [{ name: "channel_code", data_type: "varchar" }] }],
+      truncated: false,
+    };
+    const rows = {
+      columns: [{ name: "channel_code", data_type: "varchar" }],
+      rows: [["POS"]],
+      row_count: 1,
+      truncated: false,
+      duration_ms: 4,
+    };
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(Response.json(catalog))
+      .mockResolvedValueOnce(Response.json(rows));
+    vi.stubGlobal("fetch", fetchMock);
+    const params = new URLSearchParams({ tenantId: TENANT, workspaceId: WORKSPACE });
+    const catalogResponse = await handleAnalysisRunRoute({
+      request: new Request(
+        `http://127.0.0.1:3000/api/web/v1/analysis/retail/catalog?${params.toString()}`,
+        { method: "GET" },
+      ),
+      token: "session-token",
+      method: "GET",
+      path: ["analysis", "retail", "catalog"],
+      body: undefined,
+      execute: execute({ tenantId: TENANT, workspaceId: WORKSPACE }),
+    });
+    expect(catalogResponse?.status).toBe(200);
+    expect(catalogResponse?.headers.get("cache-control")).toBe("private, no-store");
+    expect((await catalogResponse?.json()).tables[0].name).toBe("channel");
+
+    const queryResponse = await handleAnalysisRunRoute({
+      request: new Request("http://127.0.0.1:3000/api/web/v1/analysis/retail/query", {
+        method: "POST",
+      }),
+      token: "session-token",
+      method: "POST",
+      path: ["analysis", "retail", "query"],
+      body: { tenantId: TENANT, workspaceId: WORKSPACE, sql: "select 1" },
+      execute: execute({ tenantId: TENANT, workspaceId: WORKSPACE }),
+    });
+    expect(queryResponse?.status).toBe(200);
+    expect((await queryResponse?.json()).rows).toEqual([["POS"]]);
+    const [url, init] = fetchMock.mock.calls[1] as unknown as [string, RequestInit];
+    expect(url).toContain("/v1/analysis/retail/query");
+    expect(JSON.parse(String(init.body))).toEqual({ sql: "select 1" });
     vi.unstubAllGlobals();
     vi.unstubAllEnvs();
   });

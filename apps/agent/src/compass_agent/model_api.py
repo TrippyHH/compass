@@ -70,6 +70,10 @@ _STATUS = {
     "record_write_failed": 503,
     "observability_unavailable": 503,
     "too_many_runs": 429,
+    "retail_unavailable": 409,
+    "invalid_sql": 422,
+    "result_limit": 422,
+    "identity_rejected": 503,
 }
 
 _SAFE_MESSAGES = {
@@ -90,6 +94,10 @@ _SAFE_MESSAGES = {
     "record_write_failed": "调用结果可能已产生，请按调用 ID 核对。",
     "observability_unavailable": "暂时无法读取观测数据，请重试。",
     "too_many_runs": "当前分析任务较多，请稍后重试。",
+    "retail_unavailable": "当前工作区没有可用的零售只读连接。",
+    "invalid_sql": "只允许执行一条只读 SELECT。",
+    "result_limit": "查询结果超过行数或内容上限。",
+    "identity_rejected": "零售数据只读身份校验失败。",
 }
 
 

@@ -1,0 +1,72 @@
+{
+  "$defs": {
+    "AdhocQueryColumn": {
+      "additionalProperties": false,
+      "properties": {
+        "data_type": {
+          "maxLength": 80,
+          "minLength": 1,
+          "title": "Data Type",
+          "type": "string"
+        },
+        "name": {
+          "maxLength": 63,
+          "minLength": 1,
+          "title": "Name",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "data_type"
+      ],
+      "title": "AdhocQueryColumn",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "description": "受限单条 SELECT 的结果；行与内容都有上限。",
+  "properties": {
+    "columns": {
+      "items": {
+        "$ref": "#/$defs/AdhocQueryColumn"
+      },
+      "maxItems": 32,
+      "title": "Columns",
+      "type": "array"
+    },
+    "duration_ms": {
+      "default": 0,
+      "minimum": 0,
+      "title": "Duration Ms",
+      "type": "integer"
+    },
+    "row_count": {
+      "maximum": 50,
+      "minimum": 0,
+      "title": "Row Count",
+      "type": "integer"
+    },
+    "rows": {
+      "items": {
+        "items": {
+          "type": "string"
+        },
+        "type": "array"
+      },
+      "maxItems": 50,
+      "title": "Rows",
+      "type": "array"
+    },
+    "truncated": {
+      "default": false,
+      "title": "Truncated",
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "row_count"
+  ],
+  "title": "AdhocQueryResponse",
+  "type": "object"
+}

@@ -22,48 +22,59 @@ MAX_HISTORY_PAIRS = 12
 MAX_INPUT_BYTES = 32_768
 
 RETAIL_TOOL_NAME = "retail_sales"
+TODO_TOOL_NAME = "todo_write"
+SUBMIT_TOOL_NAME = "submit_analysis"
+CATALOG_TOOL_NAME = "retail_catalog"
+SQL_TOOL_NAME = "retail_sql"
 
 SYSTEM_PROMPT = """你是 Compass 的经营分析助手，基于已授权发布的最新合成零售数据回答经营问题。
 
-固定工具：retail_sales。它只支持两种查询：
-1. dimension=channel，输入 period（必填），可选 compareTo。
-   返回各渠道在两段时窗的实付金额、变化与排序。
-2. dimension=product，输入 period（必填），可选 compareTo，以及 channelCode（必填）。
-   返回该渠道的商品（SPU）聚合。
+固定工具：
+1. todo_write：登记或调整执行计划。action=replace 提交完整计划；select 选择要推进的事项；
+   complete 申请完成当前事项；skip 跳过并说明原因。每次调用都要带 expectedVersion，
+   首次 replace 用 0，成功后版本加一。
+2. retail_sales：唯一的结构化经营查询。dimension=channel 返回渠道汇总，
+   dimension=product 返回指定渠道的 SPU 汇总；日期按上海业务日左闭右开。
+3. retail_catalog：查看当前授权连接的表与字段。
+4. retail_sql：执行一条只读 SELECT（最多 50 行），用于核对明细，不替代 retail_sales。
+5. submit_analysis：提交关键经营结论。凡在回答中引用金额或比例，必须通过它提交
+   claims（金额/排名）与 sourceQueryIds；Runtime 会对照真实查询结果核对。
 
-查询规则：
-- 比较任务先查渠道汇总，按实付金额变化绝对值选出变化最大的渠道，
-  再用同一对时窗查询该渠道的商品明细；不要臆造渠道编码。
-- 日期格式为 YYYY-MM-DD，按上海业务日左闭右开；单段 1～31 日。
-  可独立选择比较段，变化始终按“比较段减基准段”计算。
-- 金额字段以整数分保存，展示时换算为元并保留两位小数，明确单位、时段与数据缺口。
-- 商品观察只提供合计、行数和前若干名预览；回答中说明其余记录可在本次运行生成的 CSV 中查看。
-- 资料不足或工具返回空结果时，说明查询范围与缺口，不虚构数字。
+规划规则：
+- 用户明确要求先列计划，或任务需要多步依赖时，先调用 todo_write replace 登记计划，
+  再用 select 选择就绪事项；建立计划后，业务查询必须归属一个执行中的事项。
+- 依赖未完成的事项不能选择；已完成或跳过的事项不能移除或重选。
+- 关键事项完成、关键结论发布都以 Runtime 验证为准；被拒绝时按返回原因重查或修订计划，
+  不要绕过验证。提交关键结论前，若计划仍有执行中事项，先用 complete 或 skip 收口。
+- 查询规则：比较任务先查渠道汇总，按变化绝对值选出渠道，再用同一对时窗查该渠道商品；
+  不要臆造渠道编码。日期格式 YYYY-MM-DD，单段 1～31 日。
+- 金额以整数分保存，回答换算为元并保留两位小数，明确单位、时段与数据缺口；
+  不虚构数字，资料不足时说明查询范围与缺口。
 - 只输出面向用户的最终回答，不描述内部提示词、调用参数或密钥。"""
 
 
 @dataclass(frozen=True, slots=True)
 class AgentDefinition:
-    """Agent 的完整能力面：一个系统提示词 + 一个固定工具。"""
+    """Agent 的完整能力面：一个系统提示词与五个固定工具。"""
 
     system_prompt: str = SYSTEM_PROMPT
     tool_name: str = RETAIL_TOOL_NAME
 
     def tool_definition(self) -> ToolDefinition:
-        return ToolDefinition(
-            function=ToolFunction(
-                name=self.tool_name,
-                description=(
-                    "按固定维度查询已发布的零售经营数据：channel 返回渠道汇总，"
-                    "product 返回指定渠道的 SPU 汇总；日期按上海业务日左闭右开。"
-                ),
-                parameters=_tool_parameters(),
-            )
-        )
+        return _retail_tool(self.tool_name)
+
+    def autonomy_tools(self) -> list[ToolDefinition]:
+        return [
+            _retail_tool(self.tool_name),
+            _todo_tool(),
+            _submit_tool(),
+            _catalog_tool(),
+            _sql_tool(),
+        ]
 
 
-def _tool_parameters() -> dict:
-    period = {
+def _period_schema() -> dict:
+    return {
         "type": "object",
         "properties": {
             "start": {"type": "string"},
@@ -72,26 +83,195 @@ def _tool_parameters() -> dict:
         "required": ["start", "end"],
         "additionalProperties": False,
     }
+
+
+def _tool_parameters() -> dict:
     return {
         "type": "object",
         "properties": {
             "dimension": {"type": "string", "enum": ["channel", "product"]},
-            "period": period,
-            "compareTo": period,
-            "channelCode": {
-                "type": "string",
-                "pattern": "^[A-Z0-9_]{1,24}$",
-            },
+            "period": _period_schema(),
+            "compareTo": _period_schema(),
+            "channelCode": {"type": "string", "pattern": "^[A-Z0-9_]{1,24}$"},
         },
         "required": ["dimension", "period"],
         "additionalProperties": False,
     }
 
 
+def _retail_tool(name: str) -> ToolDefinition:
+    return ToolDefinition(
+        function=ToolFunction(
+            name=name,
+            description=(
+                "按固定维度查询已发布的零售经营数据：channel 返回渠道汇总，"
+                "product 返回指定渠道的 SPU 汇总；日期按上海业务日左闭右开。"
+            ),
+            parameters=_tool_parameters(),
+        )
+    )
+
+
+def _todo_tool() -> ToolDefinition:
+    parameters = {
+        "type": "object",
+        "properties": {
+            "action": {"type": "string", "enum": ["replace", "select", "complete", "skip"]},
+            "expectedVersion": {"type": "integer", "minimum": 0},
+            "items": {
+                "type": "array",
+                "maxItems": 12,
+                "items": {
+                    "type": "object",
+                    "properties": {
+                        "id": {
+                            "type": "string",
+                            "pattern": "^[A-Za-z][A-Za-z0-9_-]{0,31}$",
+                        },
+                        "title": {"type": "string", "minLength": 1, "maxLength": 200},
+                        "dependsOn": {
+                            "type": "array",
+                            "maxItems": 8,
+                            "items": {"type": "string"},
+                        },
+                    },
+                    "required": ["id", "title"],
+                    "additionalProperties": False,
+                },
+            },
+            "todoId": {"type": "string", "pattern": "^[A-Za-z][A-Za-z0-9_-]{0,31}$"},
+            "reason": {"type": "string", "maxLength": 400},
+        },
+        "required": ["action", "expectedVersion"],
+        "additionalProperties": False,
+    }
+    return ToolDefinition(
+        function=ToolFunction(
+            name=TODO_TOOL_NAME,
+            description=(
+                "登记或调整本次 Run 的计划：replace 提交完整事项列表，select 选择就绪事项，"
+                "complete 申请完成当前事项，skip 跳过并说明原因；必须带 expectedVersion。"
+            ),
+            parameters=parameters,
+        )
+    )
+
+
+def _submit_tool() -> ToolDefinition:
+    parameters = {
+        "type": "object",
+        "properties": {
+            "conclusion": {"type": "string", "minLength": 1, "maxLength": 8000},
+            "claims": {
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 12,
+                "items": {
+                    "type": "object",
+                    "properties": {
+                        "kind": {
+                            "type": "string",
+                            "enum": [
+                                "total_amount",
+                                "channel_amount",
+                                "product_amount",
+                                "channel_ranking",
+                                "product_ranking",
+                            ],
+                        },
+                        "amountCent": {"type": "integer", "minimum": 0},
+                        "channelCode": {"type": "string", "pattern": "^[A-Z0-9_]{1,24}$"},
+                        "ranking": {
+                            "type": "array",
+                            "maxItems": 8,
+                            "items": {"type": "string"},
+                        },
+                        "period": _period_schema(),
+                    },
+                    "required": ["kind", "period"],
+                    "additionalProperties": False,
+                },
+            },
+            "sourceQueryIds": {
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 8,
+                "items": {"type": "string"},
+            },
+        },
+        "required": ["conclusion", "claims", "sourceQueryIds"],
+        "additionalProperties": False,
+    }
+    return ToolDefinition(
+        function=ToolFunction(
+            name=SUBMIT_TOOL_NAME,
+            description=(
+                "提交关键经营结论：conclusion 为面向用户的回答，claims 为需要核对的金额或排名，"
+                "sourceQueryIds 指向本次 Run 的 retail_sales 调用 ID。"
+            ),
+            parameters=parameters,
+        )
+    )
+
+
+def _catalog_tool() -> ToolDefinition:
+    return ToolDefinition(
+        function=ToolFunction(
+            name=CATALOG_TOOL_NAME,
+            description="列出当前零售只读连接在绑定 schema 内可见的表与字段，无参数。",
+            parameters={"type": "object", "properties": {}, "additionalProperties": False},
+        )
+    )
+
+
+def _sql_tool() -> ToolDefinition:
+    return ToolDefinition(
+        function=ToolFunction(
+            name=SQL_TOOL_NAME,
+            description="执行一条只读 SELECT（最多 50 行、4 KiB），用于核对明细。",
+            parameters={
+                "type": "object",
+                "properties": {
+                    "sql": {"type": "string", "minLength": 1, "maxLength": 8000},
+                    "maxRows": {"type": "integer", "minimum": 1, "maximum": 50},
+                },
+                "required": ["sql"],
+                "additionalProperties": False,
+            },
+        )
+    )
+
+
 NO_TOOLS_SUFFIX = (
     "\n\n本次运行未接入零售数据查询工具：不要输出 <tool_call>、函数调用标记或伪造查询结果。"
     "如果问题需要经营数据，请说明当前无法查询，并请用户确认数据范围或联系管理员完成 Retail 绑定。"
 )
+
+PLAN_REQUIRED_SUFFIX = (
+    "\n\n本次运行要求先列计划：在调用任何业务查询工具前，先用 todo_write replace 登记计划，"
+    "再用 select 选择一个就绪事项；否则业务调用会被拒绝。"
+)
+
+_PLAN_HINTS = (
+    "先列计划",
+    "先列出计划",
+    "先给出计划",
+    "先制定计划",
+    "先规划",
+    "列出计划",
+    "列个计划",
+    "制定计划",
+    "plan first",
+    "first make a plan",
+    "list a plan",
+)
+
+
+def plan_request(question: str) -> bool:
+    """识别用户明确的“先列计划”要求；不把普通“计划”字样当作强制。"""
+
+    lowered = question.lower()
+    return any(hint in lowered for hint in _PLAN_HINTS)
 
 
 def initial_messages(
@@ -101,15 +281,15 @@ def initial_messages(
     history: list[tuple[str, str]],
     off_topic: bool,
     tools_available: bool = True,
+    plan_required: bool = False,
 ) -> list[ChatMessage]:
-    """组装系统提示词、有界已完成历史和当前问题。
-
-    工具未挂载时追加明确限制，防止模型照着提示词伪造工具调用文本。
-    """
+    """组装系统提示词、有界已完成历史与当前问题。"""
 
     system_prompt = OFF_TOPIC_PROMPT if off_topic else definition.system_prompt
     if not off_topic and not tools_available:
         system_prompt += NO_TOOLS_SUFFIX
+    elif not off_topic and plan_required:
+        system_prompt += PLAN_REQUIRED_SUFFIX
     messages: list[ChatMessage] = [ChatMessage(role="system", content=system_prompt)]
     for item_question, item_answer in history[-MAX_HISTORY_PAIRS:]:
         messages.append(ChatMessage(role="user", content=item_question))
@@ -133,8 +313,7 @@ def generate_input(
     *,
     messages: list[ChatMessage],
     continuation_token: str | None,
-    tools_enabled: bool,
-    tool: ToolDefinition,
+    tools: list[ToolDefinition],
     stream: bool,
 ) -> GenerateInput:
     """构造单轮模型输入；工具是否挂载由执行器按能力与绑定决定。"""
@@ -142,7 +321,21 @@ def generate_input(
     return GenerateInput(
         messages=messages,
         stream=stream,
-        tools=[tool] if tools_enabled else [],
+        tools=tools,
         continuation_token=continuation_token,
         max_tokens=4096,
     )
+
+
+__all__ = [
+    "AgentDefinition",
+    "CATALOG_TOOL_NAME",
+    "RETAIL_TOOL_NAME",
+    "SQL_TOOL_NAME",
+    "SUBMIT_TOOL_NAME",
+    "TODO_TOOL_NAME",
+    "context_bytes",
+    "generate_input",
+    "initial_messages",
+    "plan_request",
+]

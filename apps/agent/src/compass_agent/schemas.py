@@ -694,6 +694,15 @@ class AnalysisHistoryItem(StrictModel):
     answer: str = Field(min_length=1, max_length=32768)
 
 
+class AnalysisConstraints(StrictModel):
+    """一次 Run 的轮次、期限与计划要求；省略时沿用服务端默认。"""
+
+    plan: Literal["auto", "required"] = "auto"
+    # None 表示不限制轮次/时限；仍受工具、Token、费用与停止策略约束。
+    max_steps: int | None = Field(default=6, ge=1)
+    timeout_seconds: int | None = Field(default=180, ge=1)
+
+
 class AnalysisRunStart(StrictModel):
     """BFF 传给 Agent 的启动入参；浏览器提交的租户/空间范围不会进入 Agent。"""
 
@@ -701,6 +710,7 @@ class AnalysisRunStart(StrictModel):
     question: str = Field(min_length=1, max_length=8000)
     history: list[AnalysisHistoryItem] = Field(default_factory=list, max_length=12)
     selection: MainModelSelection
+    constraints: AnalysisConstraints = Field(default_factory=AnalysisConstraints)
 
 
 class RunStarted(StrictModel):
@@ -710,14 +720,17 @@ class RunStarted(StrictModel):
     status: Literal["running"] = "running"
     model: str = ""
     tools_enabled: bool = False
+    plan_mode: Literal["auto", "required"] = "auto"
+    max_steps: int | None = Field(default=6, ge=1)
+    timeout_seconds: int | None = Field(default=180, ge=1)
 
 
 class RunStepStarted(StrictModel):
-    """一个 Step 开始；index 从 1 开始，最多 6。"""
+    """一个 Step 开始；index 从 1 开始，最多 20。"""
 
     type: Literal["step.started"] = "step.started"
     step_id: UUID
-    index: int = Field(ge=1, le=6)
+    index: int = Field(ge=1)
 
 
 class RunToolStarted(StrictModel):
@@ -728,6 +741,7 @@ class RunToolStarted(StrictModel):
     tool_call_id: str = Field(min_length=1, max_length=200)
     tool_name: str = Field(min_length=1, max_length=64)
     summary: str = ""
+    arguments: str = Field(default="", max_length=2048)
 
 
 class RunToolFinished(StrictModel):
@@ -739,6 +753,97 @@ class RunToolFinished(StrictModel):
     status: Literal["ok", "empty", "error"]
     summary: str = ""
     error_code: str | None = None
+    preview: str = Field(default="", max_length=1024)
+
+
+class PlanItemView(StrictModel):
+    """计划中的一个事项；status 由 Runtime 维护，模型只能申请转换。"""
+
+    id: str = Field(pattern=r"^[A-Za-z][A-Za-z0-9_-]{0,31}$")
+    title: str = Field(min_length=1, max_length=200)
+    status: Literal["pending", "in_progress", "completed", "skipped", "failed"]
+    depends_on: list[str] = Field(default_factory=list, max_length=8)
+    reason: str | None = Field(default=None, max_length=400)
+
+
+class PlanView(StrictModel):
+    """当前 Run 的计划快照；version 0 表示尚未接受计划。"""
+
+    version: int = Field(ge=0)
+    active_id: str | None = None
+    items: list[PlanItemView] = Field(default_factory=list, max_length=12)
+    total: int = Field(ge=0, le=12)
+    completed: int = Field(ge=0, le=12)
+
+
+class PlanUpdated(StrictModel):
+    """计划被接受或拒绝；拒绝时 plan 仍是上一个有效版本。"""
+
+    type: Literal["plan.updated"] = "plan.updated"
+    accepted: bool
+    version: int = Field(ge=0)
+    plan: PlanView | None = None
+    message: str = Field(default="", max_length=400)
+
+
+class VerificationFinished(StrictModel):
+    """一次独立验证的结果；层级用于区分规则、结构和真实工具结果。"""
+
+    type: Literal["verification.finished"] = "verification.finished"
+    target: Literal["step", "conclusion"]
+    status: Literal["ok", "failed"]
+    layer: Literal["rule", "schema", "tool_result"] | None = None
+    tool_call_id: str | None = None
+    reason: str = Field(default="", max_length=400)
+    reason_code: str | None = Field(default=None, max_length=80)
+
+
+class BudgetView(StrictModel):
+    """当前 Run 的预算消耗与剩余约束；只用于展示和终态诊断。"""
+
+    steps_limit: int | None = Field(default=20, ge=0)
+    steps_used: int = Field(default=0, ge=0)
+    tool_calls_limit: int = Field(default=40, ge=0)
+    tool_calls_used: int = Field(default=0, ge=0)
+    tokens_limit: int = Field(default=160_000, ge=0)
+    tokens_used: int = Field(default=0, ge=0)
+    cost_micros_limit: int = Field(default=500_000, ge=0)
+    cost_micros_used: int = Field(default=0, ge=0)
+    unknown_usage_calls: int = Field(default=0, ge=0)
+
+
+class BudgetUpdated(StrictModel):
+    """预算快照；每步结算后与拒绝派发时发出。"""
+
+    type: Literal["budget.updated"] = "budget.updated"
+    budget: BudgetView
+
+
+class ProductRow(StrictModel):
+    """成功终态携带的商品贡献行；用于同时展示品名与 SPU 编码。"""
+
+    spu_code: str = Field(min_length=1, max_length=40)
+    name: str = Field(min_length=1, max_length=120)
+    channel_code: str = Field(min_length=1, max_length=24)
+    paid_cent: int
+    compare_paid_cent: int | None = None
+    delta_cent: int | None = None
+
+
+class VerifiedClaimView(StrictModel):
+    """已通过核对的结论声明；source_query_ids 指向本 Run 的真实查询。"""
+
+    kind: str = Field(min_length=1, max_length=40)
+    source_query_ids: list[str] = Field(default_factory=list, max_length=8)
+    detail: str = Field(default="", max_length=200)
+
+
+class VerifiedStepView(StrictModel):
+    """人工移交时保留的已验证步骤摘要。"""
+
+    todo_id: str = Field(min_length=1, max_length=32)
+    title: str = Field(min_length=1, max_length=200)
+    summary: str = Field(default="", max_length=200)
 
 
 class AnalysisFileNone(StrictModel):
@@ -771,19 +876,38 @@ AnalysisFile = Annotated[
 
 
 class RunCompleted(StrictModel):
-    """唯一成功终态：必须带最终回答和文件状态。"""
+    """唯一成功终态：必须带最终回答、文件状态与预算摘要。"""
 
     status: Literal["completed"] = "completed"
     final_answer: str = Field(min_length=1, max_length=32768)
     file: AnalysisFile
+    plan: PlanView | None = None
+    budget: BudgetView = Field(default_factory=BudgetView)
+    products: list[ProductRow] = Field(default_factory=list, max_length=50)
+    verified: list[VerifiedClaimView] = Field(default_factory=list, max_length=12)
 
 
 class RunFailed(StrictModel):
-    """执行失败终态；error_code 是安全枚举，message 面向用户。"""
+    """执行失败终态；error_code 是安全枚举，stop_reason 给出可区分的停止条件。"""
 
     status: Literal["failed"] = "failed"
     error_code: str = Field(min_length=1, max_length=80)
     message: str = Field(default="", max_length=400)
+    stop_reason: str | None = Field(default=None, max_length=80)
+    plan: PlanView | None = None
+    budget: BudgetView = Field(default_factory=BudgetView)
+
+
+class RunHandoff(StrictModel):
+    """需要人工介入：交还控制权并保留已有验证结果，不再派发模型或工具。"""
+
+    status: Literal["handoff"] = "handoff"
+    reason: Literal["manual_review"] = "manual_review"
+    message: str = Field(default="", max_length=400)
+    plan: PlanView | None = None
+    budget: BudgetView = Field(default_factory=BudgetView)
+    verified_steps: list[VerifiedStepView] = Field(default_factory=list, max_length=12)
+    partial_answer: str | None = Field(default=None, max_length=32768)
 
 
 class RunCanceled(StrictModel):
@@ -803,7 +927,7 @@ class RunCleanupUnconfirmed(StrictModel):
 
 
 RunResult = Annotated[
-    RunCompleted | RunFailed | RunCanceled | RunCleanupUnconfirmed,
+    RunCompleted | RunFailed | RunCanceled | RunCleanupUnconfirmed | RunHandoff,
     Field(discriminator="status"),
 ]
 
@@ -816,7 +940,14 @@ class RunFinished(StrictModel):
 
 
 RunPacketEvent = Annotated[
-    RunStarted | RunStepStarted | RunToolStarted | RunToolFinished | RunFinished,
+    RunStarted
+    | RunStepStarted
+    | RunToolStarted
+    | RunToolFinished
+    | PlanUpdated
+    | VerificationFinished
+    | BudgetUpdated
+    | RunFinished,
     Field(discriminator="type"),
 ]
 
@@ -828,7 +959,7 @@ class RunPacket(StrictModel):
     version: Literal[1] = 1
     request_id: UUID
     run_id: UUID
-    seq: int = Field(ge=1, le=256)
+    seq: int = Field(ge=1)
     event: RunPacketEvent
 
 
@@ -844,7 +975,53 @@ class AnalysisCancelAlreadyTerminal(StrictModel):
 
     run_id: UUID
     status: Literal["already_terminal"] = "already_terminal"
-    terminal_status: Literal["completed", "failed", "canceled", "cleanup_unconfirmed"]
+    terminal_status: Literal["completed", "failed", "canceled", "cleanup_unconfirmed", "handoff"]
 
 
 AnalysisCancelAck = RootModel[AnalysisCancelAccepted | AnalysisCancelAlreadyTerminal]
+
+# -- 受控 Retail 临时查数 -------------------------------------------------------
+
+
+class RetailColumn(StrictModel):
+    """授权范围内的一张表的字段。"""
+
+    name: str = Field(min_length=1, max_length=63)
+    data_type: str = Field(min_length=1, max_length=80)
+
+
+class RetailTable(StrictModel):
+    """授权范围内的一张表及其字段。"""
+
+    name: str = Field(min_length=1, max_length=63)
+    columns: list[RetailColumn] = Field(default_factory=list, max_length=80)
+
+
+class RetailCatalog(StrictModel):
+    """当前零售连接在绑定 schema 内可见的表与字段。"""
+
+    schema_name: str = Field(min_length=1, max_length=63)
+    release: str = Field(min_length=1, max_length=80)
+    tables: list[RetailTable] = Field(default_factory=list, max_length=40)
+    truncated: bool = False
+
+
+class AdhocQueryRequest(StrictModel):
+    """浏览器或模型提交的一条只读 SQL。"""
+
+    sql: str = Field(min_length=1, max_length=8000)
+
+
+class AdhocQueryColumn(StrictModel):
+    name: str = Field(min_length=1, max_length=63)
+    data_type: str = Field(min_length=1, max_length=80)
+
+
+class AdhocQueryResponse(StrictModel):
+    """受限单条 SELECT 的结果；行与内容都有上限。"""
+
+    columns: list[AdhocQueryColumn] = Field(default_factory=list, max_length=32)
+    rows: list[list[str]] = Field(default_factory=list, max_length=50)
+    row_count: int = Field(ge=0, le=50)
+    truncated: bool = False
+    duration_ms: int = Field(default=0, ge=0)

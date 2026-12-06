@@ -129,7 +129,7 @@ function SessionBoundary({ frame }: { frame: Frame }) {
         </main>
       )}
       {covered && (
-        <main className="safe-state" role="status" aria-live="polite">
+        <main className="safe-state session-cover" role="status" aria-live="polite">
           <div className="brand-mark">C</div>
           <h1>Compass</h1>
           <p>{session.message}</p>
@@ -138,8 +138,10 @@ function SessionBoundary({ frame }: { frame: Frame }) {
       <div
         data-protected-root
         ref={(element) => session.attach(element)}
-        hidden={!visibleShell || covered}
+        // 后台遮蔽只能隐藏可见性：hidden/display:none 会塌陷文档高度并丢失滚动位置。
+        hidden={!visibleShell}
         inert={!visibleShell || covered}
+        aria-hidden={covered || undefined}
         onSubmitCapture={submit}
         onInputCapture={(event) => {
           const target = event.target as HTMLElement;

@@ -3,7 +3,12 @@ import type { WebUseCases } from "../composition";
 import type { AgentTrustedContext } from "../../contracts/models";
 import { analysisAgentClient, relayRunPackets } from "../analysis-agent-client";
 import { observationHeaders, readObservationHeaders } from "../model-agent-client";
-import { analysisCancelRequest, analysisRunStart } from "../../contracts/analysis-run";
+import {
+  analysisAdhocRequest,
+  analysisCancelRequest,
+  analysisRetailScope,
+  analysisRunStart,
+} from "../../contracts/analysis-run";
 import { reject } from "../platform/errors";
 import { jsonResponse, privateHeaders } from "./responses";
 import * as dto from "../../contracts/models";
@@ -23,9 +28,12 @@ export type AnalysisRunRouteInput = {
   execute: Execute;
 };
 
-/** 识别分析 Run 的两个路由：启动与终止。 */
+/** 识别分析 Run 的启动/终止与受控临时查数路由。 */
 export function isAnalysisRunRoute(path: string[]): boolean {
-  if (path[0] !== "analysis" || path[1] !== "runs") return false;
+  if (path[0] !== "analysis") return false;
+  if (path[1] === "retail" && path.length === 3)
+    return path[2] === "catalog" || path[2] === "query";
+  if (path[1] !== "runs") return false;
   return path.length === 2 || (path.length === 4 && path[3] === "cancel");
 }
 
@@ -67,6 +75,7 @@ export async function handleAnalysisRunRoute(
         question: value.question,
         history: value.history,
         selection: value.selection,
+        constraints: value.constraints,
       },
       signalFor(request, 195_000),
     );
@@ -81,6 +90,33 @@ export async function handleAnalysisRunRoute(
         ...observationHeaders(readObservationHeaders(upstream)),
       },
     });
+  }
+
+  if (path[1] === "retail" && path[2] === "catalog") {
+    if (method !== "GET") return null;
+    const url = new URL(request.url);
+    const scope = analysisRetailScope.parse({
+      tenantId: url.searchParams.get("tenantId"),
+      workspaceId: url.searchParams.get("workspaceId"),
+    });
+    const authorized = await authorize(execute, token, scope.tenantId, scope.workspaceId);
+    const catalog = await analysisAgentClient.retailCatalog(
+      authorized.context,
+      signalFor(request, 10_000),
+    );
+    return jsonResponse(catalog, authorized.revision);
+  }
+
+  if (path[1] === "retail" && path[2] === "query") {
+    if (method !== "POST") return null;
+    const value = analysisAdhocRequest.parse(body);
+    const authorized = await authorize(execute, token, value.tenantId, value.workspaceId);
+    const result = await analysisAgentClient.retailQuery(
+      authorized.context,
+      value.sql,
+      signalFor(request, 20_000),
+    );
+    return jsonResponse(result, authorized.revision);
   }
 
   if (path.length === 4 && path[3] === "cancel") {

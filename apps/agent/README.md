@@ -10,7 +10,8 @@ Agent Runtime 与推理业务应用。FastAPI + SQLAlchemy + psycopg + Alembic�
 - `/readyz`：数据库、演示表与模型表可用性；未迁移时返回 503。
 - `/v1/demo/overview`：固定合成数据聚合；默认关闭，启用后仍只读。
 - `/v1/models/*`：平台模型目录、Provider 管理、能力测试、调用记录与观测；契约见 [schemas.py](src/compass_agent/schemas.py) 与 [model_api.py](src/compass_agent/model_api.py)。
-- `POST /v1/analysis/runs`：第 15 课唯一分析推理入口。一次请求创建一个 Run，顺序推进最多 6 个 Step 的模型与固定 `retail_sales` 工具调用，返回 `compass.run` v1 SSE；`POST /v1/analysis/runs/{run_id}/cancel` 只回执，原流返回清理后的唯一终态。实现见 [runtime/](src/compass_agent/runtime/) 与 [run_api.py](src/compass_agent/run_api.py)，课堂说明见 [docs/lesson-15-agent-run.md](../../docs/lesson-15-agent-run.md)。
+- `POST /v1/analysis/runs`：唯一分析推理入口。一次请求创建一个 Run，在同一 ReAct 循环中推进模型与工具（轮次可配到 20 以上或选择不限）；模型可调用 `retail_sales`、`todo_write`、`submit_analysis`、`retail_catalog`、`retail_sql`，返回 `compass.run` v1 SSE。入参 `constraints` 控制 plan=auto/required、轮次与时限（默认 6 / 180 秒，正整数或 null=不限）；`POST /v1/analysis/runs/{run_id}/cancel` 只回执，原流返回清理后的唯一终态。实现见 [runtime/](src/compass_agent/runtime/) 与 [run_api.py](src/compass_agent/run_api.py)，课堂说明见 [docs/lesson-16-autonomous-execution.md](../../docs/lesson-16-autonomous-execution.md)。
+- `GET /v1/analysis/retail/catalog`、`POST /v1/analysis/retail/query`：受控临时查数。精确绑定租户/空间与专用只读角色；目录只返回绑定 schema 的表与字段，查询只允许单条 `SELECT/WITH`，最多 50 行、4 KiB、32 列、5 秒语句超时。
 - 旧单次推理 `POST /v1/models/calls` 已下线并返回 404；`GET /v1/models/calls/{call_id}` 调用记录读取保留。
 - `GET /v1/models/reliability/scenarios`、`POST /v1/models/reliability/runs`、`POST /v1/models/reliability/runs/{call_id}/cancel`：平台管理员可靠性模拟；隔离 Gate 与内置模拟供应商复用生产 Runtime、输出校验和 ReliableExecutor，不访问真实厂商、不写正式调用表。
 - `GET /v1/models/observability`：当前实例的观测自诊断（启用/配置模式、采样率、队列深度/容量、丢弃与导出失败计数、最近导出结果）；平台管理员专用，`private, no-store`。
@@ -36,6 +37,13 @@ Agent Runtime 与推理业务应用。FastAPI + SQLAlchemy + psycopg + Alembic�
 | `COMPASS_ROUTING_PRO_PROVIDER_ID`       | auto L2/L3 主模型角色                                                              | 明确 `route_binding_missing` |
 | `COMPASS_RETAIL_RUN_SCOPE`              | Retail 课堂绑定 JSON（Web 租户/空间、零售租户号、release、摘要、只读角色、schema） | 与 DSN 任一为空时零工具 Chat |
 | `COMPASS_RETAIL_RUN_READONLY_DSN`       | 专用受限只读连接，只连所选发布源                                                   | 与绑定成对校验，失败禁用工具 |
+| `COMPASS_AUTONOMY_MAX_TOOL_CALLS`       | 业务工具与临时查数次数上限                                                         | 默认 40                      |
+| `COMPASS_AUTONOMY_TOKEN_BUDGET`         | Run Token 上限（含预留）                                                           | 默认 160000                  |
+| `COMPASS_AUTONOMY_COST_BUDGET_MICROS`   | Run 费用上限（微美元）                                                             | 默认 500000                  |
+| `COMPASS_AUTONOMY_MICROS_PER_1K_TOKENS` | 费用估算单价；0 表示不启用费用限制                                                 | 默认 0                       |
+| `COMPASS_AUTONOMY_EXECUTION_TIMEOUT_S`  | 单次模型/工具执行超时                                                              | 默认 45 秒                   |
+| `COMPASS_AUTONOMY_HANDOFF_ON`           | 触发人工移交的验证原因，逗号分隔                                                   | 默认 evidence_conflict       |
+| `COMPASS_ADHOC_MAX_ROWS` / `..._BYTES`  | 临时查数结果行数与内容上限                                                         | 默认 50 / 4096               |
 | `COMPASS_EXECUTION_CAPACITY`            | 进程共享执行槽 K（默认 8）                                                         | 启动时拒绝非法容量           |
 | `COMPASS_EXECUTION_INFLIGHT`            | 进程逻辑调用名额 N（默认 32）                                                      | 启动时拒绝非法容量           |
 | `COMPASS_OBSERVABILITY_ENABLED`         | 调用观测开关                                                                       | 默认关闭，NoOp 且无网络      |
@@ -89,7 +97,7 @@ pnpm typecheck -F agent
 pnpm test -F agent
 ```
 
-单元测试使用内存 SQLite 与注入的 Fake Adapter，覆盖 Runtime 生命周期、取消、单次出站、能力拒绝、配置幂等与版本冲突、密钥往返、SSE 事件与调用元记录。路由测试另覆盖 JEV/Flash 分类、字典特征、fixed/auto/SC-39 选模、分类兜底与派生调用 ID。
+单元测试使用内存 SQLite 与注入的 Fake Adapter，覆盖 Runtime 生命周期、取消、单次出站、能力拒绝、配置幂等与版本冲突、密钥往返、SSE 事件与调用元记录。路由测试另覆盖 JEV/Flash 分类、字典特征、fixed/auto/SC-39 选模、分类兜底与派生调用 ID。第 16 课另有 `tests/test_autonomy.py`，覆盖计划版本/依赖/环、步骤与结论验证、四维预算、停止策略、人工移交、临时查数 SQL 防护与端点。
 
 PostgreSQL 集成测试会先删除并重建目标库的 ORM 表，必须指向专用测试库，不能使用 `compass` 运行库。Compose 的 PostgreSQL 已暴露在 `127.0.0.1:55432`，可复用同一容器创建测试库：
 

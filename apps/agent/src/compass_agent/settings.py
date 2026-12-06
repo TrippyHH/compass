@@ -41,6 +41,15 @@ class Settings(BaseSettings):
     # published release and its restricted read-only role. Empty disables tools.
     compass_retail_run_scope: str = ""
     compass_retail_run_readonly_dsn: SecretStr = SecretStr("")
+    # 第 16 课受控自主执行：Run 级硬上限与单次执行超时。
+    compass_autonomy_max_tool_calls: int = 40
+    compass_autonomy_token_budget: int = 160_000
+    compass_autonomy_cost_budget_micros: int = 500_000
+    compass_autonomy_micros_per_1k_tokens: int = 0
+    compass_autonomy_execution_timeout_s: float = 45.0
+    compass_autonomy_handoff_on: str = "evidence_conflict"
+    compass_adhoc_max_rows: int = 50
+    compass_adhoc_max_bytes: int = 4096
 
 
 @lru_cache

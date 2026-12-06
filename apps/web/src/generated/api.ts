@@ -38,6 +38,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/analysis/retail/catalog": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Retail Catalog
+         * @description 列出当前 Retail 只读连接授权的表与字段。
+         */
+        get: operations["retail_catalog_v1_analysis_retail_catalog_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/analysis/retail/query": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Retail Query
+         * @description 执行一条受控只读 SELECT；写操作、多语句与越权访问被拒绝。
+         */
+        post: operations["retail_query_v1_analysis_retail_query_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/analysis/runs": {
         parameters: {
             query?: never;
@@ -345,6 +385,43 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** AdhocQueryColumn */
+        AdhocQueryColumn: {
+            /** Data Type */
+            data_type: string;
+            /** Name */
+            name: string;
+        };
+        /**
+         * AdhocQueryRequest
+         * @description 浏览器或模型提交的一条只读 SQL。
+         */
+        AdhocQueryRequest: {
+            /** Sql */
+            sql: string;
+        };
+        /**
+         * AdhocQueryResponse
+         * @description 受限单条 SELECT 的结果；行与内容都有上限。
+         */
+        AdhocQueryResponse: {
+            /** Columns */
+            columns?: components["schemas"]["AdhocQueryColumn"][];
+            /**
+             * Duration Ms
+             * @default 0
+             */
+            duration_ms: number;
+            /** Row Count */
+            row_count: number;
+            /** Rows */
+            rows?: string[][];
+            /**
+             * Truncated
+             * @default false
+             */
+            truncated: boolean;
+        };
         /**
          * AnalysisCancelAccepted
          * @description 202：终止已受理，原进度流稍后返回清理后的终态。
@@ -382,7 +459,29 @@ export interface components {
              * Terminal Status
              * @enum {string}
              */
-            terminal_status: "completed" | "failed" | "canceled" | "cleanup_unconfirmed";
+            terminal_status: "completed" | "failed" | "canceled" | "cleanup_unconfirmed" | "handoff";
+        };
+        /**
+         * AnalysisConstraints
+         * @description 一次 Run 的轮次、期限与计划要求；省略时沿用服务端默认。
+         */
+        AnalysisConstraints: {
+            /**
+             * Max Steps
+             * @default 6
+             */
+            max_steps: number | null;
+            /**
+             * Plan
+             * @default auto
+             * @enum {string}
+             */
+            plan: "auto" | "required";
+            /**
+             * Timeout Seconds
+             * @default 180
+             */
+            timeout_seconds: number | null;
         };
         /**
          * AnalysisHistoryItem
@@ -399,6 +498,7 @@ export interface components {
          * @description BFF 传给 Agent 的启动入参；浏览器提交的租户/空间范围不会进入 Agent。
          */
         AnalysisRunStart: {
+            constraints?: components["schemas"]["AnalysisConstraints"];
             /** History */
             history?: components["schemas"]["AnalysisHistoryItem"][];
             /** Question */
@@ -1215,6 +1315,43 @@ export interface components {
             /** Title */
             title: string;
         };
+        /**
+         * RetailCatalog
+         * @description 当前零售连接在绑定 schema 内可见的表与字段。
+         */
+        RetailCatalog: {
+            /** Release */
+            release: string;
+            /** Schema Name */
+            schema_name: string;
+            /** Tables */
+            tables?: components["schemas"]["RetailTable"][];
+            /**
+             * Truncated
+             * @default false
+             */
+            truncated: boolean;
+        };
+        /**
+         * RetailColumn
+         * @description 授权范围内的一张表的字段。
+         */
+        RetailColumn: {
+            /** Data Type */
+            data_type: string;
+            /** Name */
+            name: string;
+        };
+        /**
+         * RetailTable
+         * @description 授权范围内的一张表及其字段。
+         */
+        RetailTable: {
+            /** Columns */
+            columns?: components["schemas"]["RetailColumn"][];
+            /** Name */
+            name: string;
+        };
         /** RootModel[Union[AnalysisCancelAccepted, AnalysisCancelAlreadyTerminal]] */
         RootModel_Union_AnalysisCancelAccepted__AnalysisCancelAlreadyTerminal__: components["schemas"]["AnalysisCancelAccepted"] | components["schemas"]["AnalysisCancelAlreadyTerminal"];
         /** SavedProvider */
@@ -1367,6 +1504,59 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Health"];
+                };
+            };
+        };
+    };
+    retail_catalog_v1_analysis_retail_catalog_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RetailCatalog"];
+                };
+            };
+        };
+    };
+    retail_query_v1_analysis_retail_query_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AdhocQueryRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdhocQueryResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

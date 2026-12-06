@@ -1,14 +1,26 @@
 import type {
   AnalysisCancelAck,
   AnalysisFile,
+  BudgetView,
+  PlanView,
+  ProductRow,
   RunEvent,
   RunPacket,
   RunResult,
+  VerificationLayer,
+  VerifiedClaimView,
 } from "../contracts/analysis-run";
 
 // 页面侧 Run 状态机：只由 SSE 事件与取消回执推进，不在组件里散落判断。
 export type RunPhase =
-  "starting" | "running" | "stopping" | "completed" | "failed" | "canceled" | "cleanup_unconfirmed";
+  | "starting"
+  | "running"
+  | "stopping"
+  | "completed"
+  | "failed"
+  | "canceled"
+  | "cleanup_unconfirmed"
+  | "handoff";
 
 export type RunToolView = {
   id: string;
@@ -17,6 +29,16 @@ export type RunToolView = {
   summary: string;
   status: "running" | "ok" | "empty" | "error";
   errorCode?: string | null;
+  arguments?: string;
+  preview?: string;
+};
+
+export type RunVerificationView = {
+  target: "step" | "conclusion";
+  status: "ok" | "failed";
+  layer: VerificationLayer | null;
+  reason: string;
+  reasonCode?: string | null;
 };
 
 export type RunCancelState = "idle" | "accepted" | "already_terminal" | "failed";
@@ -30,6 +52,14 @@ export type RunTurnState = {
   finalAnswer: string | null;
   file: AnalysisFile | null;
   result: RunResult | null;
+  plan: PlanView | null;
+  planMode: "auto" | "required";
+  budget: BudgetView | null;
+  products: ProductRow[];
+  verified: VerifiedClaimView[];
+  verification: RunVerificationView | null;
+  startedAt: number;
+  finishedAt: number | null;
   stopIntent: boolean;
   cancel: RunCancelState;
   notice: string;
@@ -37,7 +67,7 @@ export type RunTurnState = {
 };
 
 /** 新建一个“正在创建”的 Run 视图；runId 在首包到达后才写入。 */
-export function beginRun(requestId: string): RunTurnState {
+export function beginRun(requestId: string, startedAt: number = Date.now()): RunTurnState {
   return {
     requestId,
     runId: null,
@@ -47,6 +77,14 @@ export function beginRun(requestId: string): RunTurnState {
     finalAnswer: null,
     file: null,
     result: null,
+    plan: null,
+    planMode: "auto",
+    budget: null,
+    products: [],
+    verified: [],
+    verification: null,
+    startedAt,
+    finishedAt: null,
     stopIntent: false,
     cancel: "idle",
     notice: "",
@@ -70,12 +108,15 @@ export function runStatusLabel(phase: RunPhase): string {
       return "已终止";
     case "cleanup_unconfirmed":
       return "终止结果待确认";
+    case "handoff":
+      return "需要人工处理";
   }
 }
 
-/** 用户点击停止后立即进入“正在终止”，但保留已收到的工具卡。 */
+/** 用户点击停止后立即进入“正在终止”，但保留已收到的工具卡与计划。 */
 export function markStopping(state: RunTurnState): RunTurnState {
-  if (state.phase === "completed" || state.phase === "failed") return state;
+  if (state.phase === "completed" || state.phase === "failed" || state.phase === "handoff")
+    return state;
   return {
     ...state,
     stopIntent: true,
@@ -109,11 +150,32 @@ export function applyRunEvent(state: RunTurnState, packet: RunPacket): RunTurnSt
     return {
       ...state,
       runId,
+      planMode: event.plan_mode ?? "auto",
       phase: state.phase === "starting" ? "running" : state.phase,
     };
   }
   if (event.type === "step.started") {
     return { ...state, runId, steps: Math.max(state.steps, event.index) };
+  }
+  if (event.type === "plan.updated") {
+    // 拒绝时服务端携带上一个有效计划；首包拒绝可能没有计划。
+    return { ...state, runId, plan: event.plan ?? state.plan };
+  }
+  if (event.type === "verification.finished") {
+    return {
+      ...state,
+      runId,
+      verification: {
+        target: event.target,
+        status: event.status,
+        layer: event.layer ?? null,
+        reason: event.reason,
+        reasonCode: event.reason_code ?? null,
+      },
+    };
+  }
+  if (event.type === "budget.updated") {
+    return { ...state, runId, budget: event.budget };
   }
   if (event.type === "tool.started") {
     const next: RunToolView = {
@@ -122,6 +184,7 @@ export function applyRunEvent(state: RunTurnState, packet: RunPacket): RunTurnSt
       stepId: event.step_id,
       summary: event.summary,
       status: "running",
+      arguments: event.arguments,
     };
     const index = state.tools.findIndex((tool) => tool.id === event.tool_call_id);
     const tools =
@@ -138,6 +201,7 @@ export function applyRunEvent(state: RunTurnState, packet: RunPacket): RunTurnSt
             status: event.status,
             summary: event.summary || tool.summary,
             errorCode: event.error_code ?? null,
+            preview: event.preview ?? "",
           }
         : tool,
     );
@@ -153,6 +217,7 @@ function finishRun(state: RunTurnState, runId: string, result: RunResult): RunTu
       ? { ...tool, status: "error" as const, summary: "本轮已结束，查询未完成。" }
       : tool,
   );
+  const finishedAt = Date.now();
   if (result.status === "completed") {
     return {
       ...state,
@@ -162,17 +227,50 @@ function finishRun(state: RunTurnState, runId: string, result: RunResult): RunTu
       finalAnswer: result.final_answer,
       file: result.file,
       result,
+      plan: result.plan ?? state.plan,
+      budget: result.budget ?? state.budget,
+      products: result.products ?? [],
+      verified: result.verified ?? [],
+      finishedAt,
       notice: "",
     };
   }
-  const phase: RunPhase = result.status;
+  if (result.status === "handoff") {
+    return {
+      ...state,
+      runId,
+      phase: "handoff",
+      tools: runningTools,
+      result,
+      plan: result.plan ?? state.plan,
+      budget: result.budget ?? state.budget,
+      file: null,
+      finishedAt,
+      notice: result.message || "验证结果需要人工介入，控制权已交还调用方。",
+    };
+  }
+  if (result.status === "failed") {
+    return {
+      ...state,
+      runId,
+      phase: "failed",
+      tools: runningTools,
+      result,
+      plan: result.plan ?? state.plan,
+      budget: result.budget ?? state.budget,
+      file: null,
+      finishedAt,
+      notice: "",
+    };
+  }
   return {
     ...state,
     runId,
-    phase,
+    phase: result.status,
     tools: runningTools,
     file: null,
     result,
+    finishedAt,
     notice: result.status === "cleanup_unconfirmed" ? "执行资源清理未确认，请联系管理员核对。" : "",
   };
 }
@@ -189,8 +287,15 @@ export function failRun(state: RunTurnState, message: string): RunTurnState {
         : tool,
     ),
     result: null,
+    finishedAt: Date.now(),
     errorText: message,
   };
+}
+
+/** 运行中按整秒显示已用时间；终态后冻结。 */
+export function elapsedSeconds(state: RunTurnState, now: number = Date.now()): number {
+  const end = state.finishedAt ?? now;
+  return Math.max(0, Math.floor((end - state.startedAt) / 1000));
 }
 
 const ERROR_LABELS: Record<string, string> = {
@@ -213,6 +318,7 @@ const ERROR_LABELS: Record<string, string> = {
   context_limit: "当前对话超出上下文上限，请新建对话后重试。",
   step_limit: "本次分析超过最大轮次，已停止。",
   run_timeout: "本次分析已超过执行期限。",
+  execution_timeout: "单次模型或工具执行超时，本次分析已停止。",
   tool_unavailable: "当前运行未绑定零售数据源。",
   unknown_tool: "模型请求了未定义的工具，已拒绝执行。",
   invalid_arguments: "工具参数格式无效，已拒绝执行。",
@@ -225,6 +331,17 @@ const ERROR_LABELS: Record<string, string> = {
   record_write_failed: "调用结果可能已产生，请按运行编号核对。",
   internal_error: "本次分析未能完成，请稍后重试。",
   response_too_large: "本次回答超过长度上限，未提交结果。",
+  step_budget_exhausted: "本次分析达到轮次上限，已停止。",
+  tool_budget_exhausted: "本次分析达到工具调用上限，已停止。",
+  token_budget_exhausted: "本次分析达到 Token 上限，已停止。",
+  cost_budget_exhausted: "本次分析达到费用上限，已停止。",
+  consecutive_failures: "连续执行失败，本次分析已停止。",
+  repeated_call: "检测到重复调用，本次分析已停止。",
+  no_progress: "连续多步没有进展，本次分析已停止。",
+  unverified_conclusion: "关键结论未通过核验，本次分析未提交结果。",
+  manual_review: "本次分析需要人工介入，控制权已交还调用方。",
+  invalid_sql: "只允许执行一条只读 SELECT。",
+  retail_unavailable: "当前工作区没有可用的零售只读连接。",
 };
 
 /** 把安全错误码转换为中文提示，未知码回退到服务端安全消息。 */
@@ -234,7 +351,9 @@ export function runErrorText(result: RunResult | null): string {
   if (result.status === "canceled")
     return result.reason === "disconnect" ? "连接已断开，本次分析已终止。" : "本次分析已终止。";
   if (result.status === "cleanup_unconfirmed") return "执行资源清理未确认，本次结果待确认。";
-  return ERROR_LABELS[result.error_code] ?? result.message ?? "本次分析未能完成，请稍后重试。";
+  if (result.status === "handoff")
+    return result.message || "本次分析需要人工介入，控制权已交还调用方。";
+  return ERROR_LABELS[result.error_code] || result.message || "本次分析未能完成，请稍后重试。";
 }
 
 export type { RunEvent };

@@ -1,4 +1,4 @@
-"""Agent Run API：一次任务一条 SSE 进度流，终止走独立 POST。
+"""Agent Run API：一次任务一条 SSE 进度流，终止与临时查数走独立请求。
 
 启动请求只负责鉴权、注册 Run 和启动生产任务；SSE 生成器只消费事件队列与
 终态。取消接口只回执，Run 主任务负责清理并写唯一终态。
@@ -26,6 +26,8 @@ from compass_agent.model_api import (
     _wait_disconnect,
     tenant_chat,
 )
+from compass_agent.runtime import adhoc
+from compass_agent.runtime.context import plan_request
 from compass_agent.runtime.control import (
     OwnerKey,
     RunCapacityExceeded,
@@ -34,10 +36,14 @@ from compass_agent.runtime.control import (
 )
 from compass_agent.runtime.executor import AgentExecutor, RunCommand, message_for
 from compass_agent.schemas import (
+    AdhocQueryRequest,
+    AdhocQueryResponse,
     AnalysisCancelAccepted,
     AnalysisCancelAck,
     AnalysisCancelAlreadyTerminal,
+    AnalysisConstraints,
     AnalysisRunStart,
+    RetailCatalog,
     RunFailed,
     RunFinished,
     RunPacket,
@@ -48,8 +54,8 @@ from compass_agent.schemas import (
 
 router = APIRouter(prefix="/v1/analysis", tags=["analysis"])
 
-# 事件数由执行器上限约束（≤6 轮、每轮少量工具事件），64 足够且保持有界。
-QUEUE_EVENTS = 64
+# 20 轮 × 多工具的事件量可达数百；队列满时丢弃展示事件，计划/终态另有兜底。
+QUEUE_EVENTS = 512
 
 
 def _owner(context: TrustedContext) -> OwnerKey:
@@ -129,8 +135,6 @@ async def _produce(
     except Exception:
         result = control.abandon("internal_error", message_for("internal_error"))
     finally:
-        # 无论正常、失败还是关闭，都必须写终态并把 Run 从活动表移除，
-        # 否则取消接口和容量槽会看到不一致状态。
         if result is None:
             result = control.terminal or control.abandon(
                 "internal_error", message_for("internal_error")
@@ -148,6 +152,7 @@ async def _stream(
     queue: asyncio.Queue[Any],
     runner: asyncio.Task[Any],
     control: RunControl,
+    constraints: AnalysisConstraints,
 ) -> AsyncIterator[str]:
     """SSE 生成器：先发 run.started，再按序转发进度，最后发唯一终态。"""
 
@@ -172,7 +177,11 @@ async def _stream(
             request_id=request_id,
             run_id=run_id,
             seq=sequence,
-            event=RunStarted(),
+            event=RunStarted(
+                plan_mode=constraints.plan,
+                max_steps=constraints.max_steps,
+                timeout_seconds=constraints.timeout_seconds,
+            ),
         )
         while True:
             item = await queue.get()
@@ -180,7 +189,6 @@ async def _stream(
                 break
             sequence += 1
             yield _packet(request_id=request_id, run_id=run_id, seq=sequence, event=item)
-        # 队列哨兵表示生产任务已结束；再取生产任务的返回值作为唯一终态。
         result = await runner
         if result is None:
             result = control.terminal
@@ -190,8 +198,6 @@ async def _stream(
         stop.set()
         watcher.cancel()
         if not runner.done():
-            # 先记录停止、再做可能被取消的 await：即使生成器被断流取消，
-            # 生产任务仍会继续有界清理，并把终态留给取消接口查询。
             control.request_stop("disconnect")
         await asyncio.gather(watcher, return_exceptions=True)
 
@@ -207,12 +213,19 @@ async def start_run(
     _check_body(request)
     _guard_roots(request)
     registry = _registry(request)
+    constraints = payload.constraints
+    # 用户在问题里明确要求先列计划时，与页面开关等价，事件与执行器用同一口径。
+    if constraints.plan == "auto" and plan_request(payload.question):
+        constraints = constraints.model_copy(update={"plan": "required"})
     try:
-        control = registry.register(_owner(context))
+        control = registry.register(
+            _owner(context),
+            # None 表示不限制总期限；执行器仍对单次模型/工具执行设超时。
+            deadline_seconds=constraints.timeout_seconds,
+        )
     except RunCapacityExceeded as exc:
         raise ModelAPIError("too_many_runs", message="当前分析任务较多，请稍后重试。") from exc
     executor = _executor(request)
-    # 观测根句柄与生产任务都可能在关闭竞态中失败；失败时释放已注册的 Run。
     try:
         observation = _begin_root(
             request,
@@ -230,6 +243,7 @@ async def start_run(
         question=payload.question,
         history=tuple((item.question, item.answer) for item in payload.history),
         selection=payload.selection,
+        constraints=constraints,
     )
     try:
         runner = _start_root(
@@ -257,6 +271,7 @@ async def start_run(
             queue=queue,
             runner=runner,
             control=control,
+            constraints=constraints,
         ),
         media_type="text/event-stream",
         headers={
@@ -299,3 +314,36 @@ async def cancel_run(
     return AnalysisCancelAck(
         AnalysisCancelAlreadyTerminal(run_id=run_id, terminal_status=summary.status)
     )
+
+
+@router.get("/retail/catalog", response_model=RetailCatalog)
+async def retail_catalog(
+    request: Request,
+    response: Response,
+    context: TrustedContext = Depends(tenant_chat),
+) -> RetailCatalog:
+    """列出当前 Retail 只读连接授权的表与字段。"""
+
+    _check_body(request)
+    response.headers["Cache-Control"] = "private, no-store"
+    try:
+        return await _executor(request).adhoc.catalog(context)
+    except adhoc.AdhocError as exc:
+        raise ModelAPIError(exc.code, message=exc.message) from exc
+
+
+@router.post("/retail/query", response_model=AdhocQueryResponse)
+async def retail_query(
+    request: Request,
+    payload: AdhocQueryRequest,
+    response: Response,
+    context: TrustedContext = Depends(tenant_chat),
+) -> AdhocQueryResponse:
+    """执行一条受控只读 SELECT；写操作、多语句与越权访问被拒绝。"""
+
+    _check_body(request)
+    response.headers["Cache-Control"] = "private, no-store"
+    try:
+        return await _executor(request).adhoc.query(context, payload.sql)
+    except adhoc.AdhocError as exc:
+        raise ModelAPIError(exc.code, message=exc.message) from exc

@@ -35,7 +35,7 @@ export class DocumentSession {
   private listeners = new Set<() => void>();
   private urls = new Set<string>();
   private probing: Promise<void> | null = null;
-  private concealedPortals: HTMLElement[] = [];
+  private concealed = new Map<HTMLElement, string>();
   private root: HTMLElement | null = null;
   private channel: BroadcastChannel | null = null;
   private reloading = false;
@@ -71,29 +71,26 @@ export class DocumentSession {
     for (const listener of this.listeners) listener();
   }
   // Hide synchronously, before React schedules a commit or any pending callback runs.
+  // Use visibility instead of hidden/display:none: the protected tree keeps its layout and
+  // scroll position while the tab is in the background, so returning does not jump to top.
   private conceal() {
-    if (this.root) {
-      this.root.hidden = true;
-      this.root.inert = true;
+    const next = new Map<HTMLElement, string>();
+    if (this.root) next.set(this.root, this.root.style.visibility);
+    for (const element of document.querySelectorAll<HTMLElement>("[data-sensitive-portal]")) {
+      if (!element.hidden) next.set(element, element.style.visibility);
     }
-    this.concealedPortals = [
-      ...document.querySelectorAll<HTMLElement>("[data-sensitive-portal]"),
-    ].filter((element) => !element.hidden);
-    for (const element of this.concealedPortals) {
-      element.hidden = true;
+    this.concealed = next;
+    for (const element of next.keys()) {
+      element.style.visibility = "hidden";
       element.inert = true;
     }
   }
   private reveal() {
-    for (const element of this.concealedPortals) {
-      element.hidden = false;
+    for (const [element, visibility] of this.concealed) {
+      element.style.visibility = visibility;
       element.inert = false;
     }
-    this.concealedPortals = [];
-    if (this.root) {
-      this.root.hidden = false;
-      this.root.inert = false;
-    }
+    this.concealed.clear();
   }
   // 离开前台只遮蔽并停表，不退役；回到前台复验同一 session/revision 后原地恢复。
   suspend() {
@@ -123,7 +120,6 @@ export class DocumentSession {
     if (this.disposed) return;
     if (this.phase !== "retired") {
       this.conceal();
-      this.concealedPortals = [];
       this.suspended = false;
       this.phase = "retired";
       this.generation++;
@@ -324,6 +320,7 @@ export class DocumentSession {
     this.generation++;
     this.dirty = false;
     this.suspended = false;
+    this.concealed.clear();
     this.root = null;
     for (const controller of this.controllers) controller.abort();
     this.controllers.clear();

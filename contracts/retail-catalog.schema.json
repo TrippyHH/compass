@@ -1,0 +1,88 @@
+{
+  "$defs": {
+    "RetailColumn": {
+      "additionalProperties": false,
+      "description": "授权范围内的一张表的字段。",
+      "properties": {
+        "data_type": {
+          "maxLength": 80,
+          "minLength": 1,
+          "title": "Data Type",
+          "type": "string"
+        },
+        "name": {
+          "maxLength": 63,
+          "minLength": 1,
+          "title": "Name",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "data_type"
+      ],
+      "title": "RetailColumn",
+      "type": "object"
+    },
+    "RetailTable": {
+      "additionalProperties": false,
+      "description": "授权范围内的一张表及其字段。",
+      "properties": {
+        "columns": {
+          "items": {
+            "$ref": "#/$defs/RetailColumn"
+          },
+          "maxItems": 80,
+          "title": "Columns",
+          "type": "array"
+        },
+        "name": {
+          "maxLength": 63,
+          "minLength": 1,
+          "title": "Name",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name"
+      ],
+      "title": "RetailTable",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "description": "当前零售连接在绑定 schema 内可见的表与字段。",
+  "properties": {
+    "release": {
+      "maxLength": 80,
+      "minLength": 1,
+      "title": "Release",
+      "type": "string"
+    },
+    "schema_name": {
+      "maxLength": 63,
+      "minLength": 1,
+      "title": "Schema Name",
+      "type": "string"
+    },
+    "tables": {
+      "items": {
+        "$ref": "#/$defs/RetailTable"
+      },
+      "maxItems": 40,
+      "title": "Tables",
+      "type": "array"
+    },
+    "truncated": {
+      "default": false,
+      "title": "Truncated",
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "schema_name",
+    "release"
+  ],
+  "title": "RetailCatalog",
+  "type": "object"
+}

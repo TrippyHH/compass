@@ -44,7 +44,7 @@ class TerminalRunSummary:
 
     run_id: UUID
     owner: OwnerKey
-    status: Literal["completed", "failed", "canceled", "cleanup_unconfirmed"]
+    status: Literal["completed", "failed", "canceled", "cleanup_unconfirmed", "handoff"]
     expires_at: float
 
 
@@ -60,6 +60,10 @@ class RunCapacityExceeded(Exception):
     pass
 
 
+class ExecutionTimeout(Exception):
+    """单次模型或工具执行超过配置上限；与用户取消、总期限都区分。"""
+
+
 T = TypeVar("T")
 
 
@@ -70,11 +74,20 @@ class RunControl:
     接口只调用 `request_stop`，不会直接写终态。
     """
 
-    def __init__(self, *, owner: OwnerKey, run_id: UUID | None = None) -> None:
+    def __init__(
+        self,
+        *,
+        owner: OwnerKey,
+        run_id: UUID | None = None,
+        deadline_seconds: float | None = RUN_DEADLINE_SECONDS,
+    ) -> None:
         self.id = run_id or uuid4()
         self.owner = owner
         self.created_at = time.monotonic()
-        self.deadline_at = self.created_at + RUN_DEADLINE_SECONDS
+        # None 表示不限制总期限；单次模型/工具仍受执行超时约束。
+        self.deadline_at = (
+            None if deadline_seconds is None else self.created_at + max(1.0, deadline_seconds)
+        )
         self.phase: Literal["running", "stopping", "finished"] = "running"
         self.stop_reason: StopReason | None = None
         self.cleanup_confirmed = True
@@ -86,9 +99,11 @@ class RunControl:
         return self._terminal
 
     def expired(self) -> bool:
-        return time.monotonic() >= self.deadline_at
+        return self.deadline_at is not None and time.monotonic() >= self.deadline_at
 
     def remaining_seconds(self) -> float:
+        if self.deadline_at is None:
+            return float("inf")
         return max(0.0, self.deadline_at - time.monotonic())
 
     def request_stop(self, reason: StopReason) -> bool:
@@ -117,18 +132,35 @@ class RunControl:
         if self.expired():
             raise RunStopped("deadline")
 
-    async def perform(self, factory: Callable[[], Awaitable[T]]) -> T:
-        """在派发前检查通过后执行一个活动阶段（模型调用或 Retail 查询）。
+    async def perform(self, factory: Callable[[], Awaitable[T]], timeout: float | None = None) -> T:
+        """在派发前检查通过后执行一个活动阶段（模型调用或工具查询）。
 
-        当前阶段会被登记为 `_active`，取消接口据此取消唯一的在途任务。
+        当前阶段会被登记为 `_active`，取消接口据此取消唯一的在途任务。显式
+        `timeout` 表示“单次执行超时”：先取消内部任务并消费取消异常，再抛出
+        `ExecutionTimeout`，不把它记为用户的 `disconnect`。
         """
 
         self.ensure()
         task = asyncio.ensure_future(factory())
         self._active = task
         try:
-            return await task
+            if timeout is None:
+                return await task
+            done, _ = await asyncio.wait({task}, timeout=max(0.01, timeout))
+            if not done:
+                task.cancel()
+                # 有界等待清理；即使底层忽略取消也不能无限拖住执行超时。
+                try:
+                    await asyncio.wait_for(
+                        asyncio.gather(task, return_exceptions=True), timeout=1.0
+                    )
+                except TimeoutError:
+                    pass
+                raise ExecutionTimeout()
+            return task.result()
         except asyncio.CancelledError:
+            if not task.done():
+                task.cancel()
             if self.stop_reason is None and self.phase == "running":
                 # The host canceled the task without a recorded reason.
                 self.phase = "stopping"
@@ -198,11 +230,13 @@ class RunRegistry:
     def closed(self) -> bool:
         return self._closed
 
-    def register(self, owner: OwnerKey) -> RunControl:
+    def register(
+        self, owner: OwnerKey, *, deadline_seconds: float | None = RUN_DEADLINE_SECONDS
+    ) -> RunControl:
         self._prune()
         if self._closed or len(self._active) >= self.max_active:
             raise RunCapacityExceeded()
-        control = RunControl(owner=owner)
+        control = RunControl(owner=owner, deadline_seconds=deadline_seconds)
         self._active[control.id] = control
         return control
 

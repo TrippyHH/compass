@@ -4,6 +4,7 @@ from pathlib import Path
 
 from compass_agent.main import app
 from compass_agent.schemas import (
+    AdhocQueryResponse,
     AnalysisCancelAck,
     AvailableModels,
     CallRecordView,
@@ -20,6 +21,7 @@ from compass_agent.schemas import (
     ProviderView,
     ReliabilityCatalog,
     ReliabilityEvent,
+    RetailCatalog,
     RoutedCallResponse,
     RoutedModelEvent,
     RoutingFeatures,
@@ -53,6 +55,8 @@ schemas = {
     "model-comparison.schema.json": ModelComparison,
     "analysis-run-packet.schema.json": RunPacket,
     "analysis-cancel-ack.schema.json": AnalysisCancelAck,
+    "retail-catalog.schema.json": RetailCatalog,
+    "adhoc-query-response.schema.json": AdhocQueryResponse,
 }
 for name, schema in [
     ("openapi.json", app.openapi()),

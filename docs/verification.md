@@ -1,5 +1,16 @@
 # 脚手架验证记录
 
+## 2026-12-06 · 第 16 课受控自主执行
+
+[Feature 988 实施记录](../mai-specs/988-lesson-16-autonomous-harness/IMPLEMENTATION.md) 与[代码评审](../mai-specs/988-lesson-16-autonomous-harness/review/code_review.md)为本次证据真源。Agent 在同一 ReAct 循环中加入 Todo 规划、独立验证、四维预算、停止策略、人工移交与受控临时查数；Web 增加计划浮条、临时查数面板、过程预览/用时/商品 SPU 与渐进回答。
+
+- Agent：Ruff/格式通过，Pyright 0 error；`uv run --locked pytest apps/agent/tests -q` 247 passed / 1 skipped（需专用 PostgreSQL 的既有集成用例）。新增 `tests/test_autonomy.py` 覆盖计划版本/依赖/环/终态锁、步骤与结论三层验证、金额/排名/时窗、四维预算与预留结算、缺失用量、连续失败/重复调用/无进展/执行超时、人工移交、临时 SQL 单语句与行/字节上限及端点鉴权；轮次/时限接受 null（不限）且可超过 20 步。
+- Web：ESLint 0 warning、TypeScript 0 error；Vitest 15 个文件 80 项通过（新增计划/验证/预算事件归并、handoff、constraints、BFF 临时查数路由）；Next 16 生产构建通过。
+- 契约与边界：`pnpm contracts:check` 无漂移，`scripts/check-workspace.py` 通过；本次变更文件 Prettier / Ruff format check 通过。
+- 页面滚动修复：后台挂起不再使用 `hidden`（display:none），改为 `visibility: hidden` + `inert`，全局覆盖层改为固定定位；`session-suspend.test.ts` 7 项通过，覆盖挂起不塌陷布局与恢复原 visibility。
+- 未验证：真实模型规划/claims/重规划、真实发布库只读角色与 RLS、PostgreSQL 临时查数、浏览器视觉/键盘/375px/渐进回答读屏；仓库级 `pnpm check` 仍被既有 Windows tooling/`data-seed` 环境问题阻断（与本次变更无关）。
+- 本次不新增数据库表、迁移或 SQL。
+
 ## 2026-12-02 · 模型调用可观测与运营治理
 
 [Feature 990 实施记录](../mai-specs/990-lesson-14-model-governance/IMPLEMENTATION.md)为本次证据真源。Agent 增加显式 OTel 句柄、安全字段白名单、受限正文采集、W3C 传播、有界导出与固定 Langfuse Metrics 对比；Web 增加响应头关联、调用信息复制、平台“调用观测”小节与固定对比表；部署侧增加独立 6 服务 Langfuse Compose 与运维脚本。
