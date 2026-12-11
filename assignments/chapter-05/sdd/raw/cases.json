@@ -1,0 +1,75 @@
+{
+  "suite": "chapter-05-runtime-stability-p0",
+  "version": "1.0",
+  "baselineTag": "lesson-23-checkpoint-20261122",
+  "scope": {
+    "tenantId": "99500000-0000-4000-8000-000000000010",
+    "workspaceId": "99500000-0000-4000-8000-000000000020",
+    "providerId": "ce16849f-87ea-4a86-b1b0-5c366356468d"
+  },
+  "cases": [
+    {
+      "id": "E01",
+      "category": "normal",
+      "mode": "live_e2e",
+      "name": "简单业务问答（无复杂开放 SQL）",
+      "question": "请用两句话简要说明远山零售当前分析工作区支持哪些零售业务分析场景，不需要查询数据库。",
+      "timeoutSec": 90
+    },
+    {
+      "id": "E02",
+      "category": "normal",
+      "mode": "live_e2e",
+      "name": "零售开放 SQL 分析（触发 database_query + semantic_open 复核）",
+      "question": "请使用 database_query 工具直接查询 retail_course.order_header 表，统计总订单数和订单总实付金额，并用中文简要汇报结果。",
+      "timeoutSec": 120
+    },
+    {
+      "id": "E03",
+      "category": "normal",
+      "mode": "live_e2e_multiturn",
+      "name": "开放 SQL 多轮追问与历史消息回看（2 轮）",
+      "question": "请使用 database_query 工具查询 retail_course.payment 表，统计不同 payment_method 的笔数前 3 名。",
+      "followUp": "基于上一轮的统计结果，请指出排名第一的支付方式并给出一句简短的运营建议，不需要再次查库。",
+      "timeoutSec": 150
+    },
+    {
+      "id": "E04",
+      "category": "normal",
+      "mode": "live_e2e",
+      "name": "指标语义查询（语义包/指标口径）",
+      "question": "请先查询当前工作区已发布的指标定义，说明实付成交金额或 GMV 相关指标的业务口径，若无匹配则列出前 3 个可用指标名称。",
+      "timeoutSec": 120
+    },
+    {
+      "id": "E05",
+      "category": "fault_boundary",
+      "mode": "live_pause_stale_version",
+      "name": "运行中进度推进后以初始版本 expectedVersion=1 发起 pause",
+      "question": "请先查看 retail_course 下所有表，再分别统计 retail_course.order_header 的总订单数、按状态分布以及 retail_course.payment 的支付方式分布，并给出完整分析报告。",
+      "timeoutSec": 90
+    },
+    {
+      "id": "E06",
+      "category": "fault_boundary",
+      "mode": "live_cancel_stale_and_idempotent",
+      "name": "运行中进度推进后以初始版本 expectedVersion=1 发起 cancel + 重复 cancel 幂等",
+      "question": "请先查看 retail_course 下所有表结构，再统计 retail_course.order_header 按月和按渠道的订单数与实付金额趋势，并生成详细中文分析。",
+      "timeoutSec": 90
+    },
+    {
+      "id": "E07",
+      "category": "fault_boundary",
+      "mode": "probe_p0_1_verification_and_errors",
+      "name": "P0-1 故障注入：InterfaceError/ResourceUnconfirmed 503 分层、动态数据变更下 verify_open 与失败归因",
+      "timeoutSec": 30
+    },
+    {
+      "id": "E08",
+      "category": "fault_boundary",
+      "mode": "probe_p0_boundaries_and_guards",
+      "name": "P0-1/P0-2 边界守卫：source_refs>64、RLS 区域撤销即时拒绝、503 历史隔离与非法控制 409",
+      "timeoutSec": 30
+    }
+  ]
+}

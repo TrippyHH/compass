@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>独立架构评审（design_review） · Compass Chapter 05 SDD</title>
+  <link rel="stylesheet" href="../_design/review-base.css">
+  <link rel="stylesheet" href="../_design/project-theme.css">
+  <style>
+    .sdd-meta { display:flex; flex-wrap:wrap; gap:8px; margin-top:12px; align-items:center; }
+    .meta-pill { display:inline-block; padding:3px 10px; border-radius:999px; font-size:12px;
+      background:var(--doc-brand-soft); color:var(--doc-brand); border:1px solid var(--doc-border); }
+    .raw-btn { margin-left:auto; padding:5px 12px; border-radius:8px; font-size:12px; font-weight:600;
+      border:1px solid var(--doc-brand); color:var(--doc-brand); text-decoration:none; }
+    .raw-btn:hover { background:var(--doc-brand); color:#fff; }
+    .md-article { max-width:960px; margin:0 auto; }
+    .md-article h1 { font-size:1.75rem; margin-bottom:16px; }
+    .md-article h2 { margin-top:28px; padding-bottom:6px; border-bottom:1px solid var(--doc-border); }
+    .md-article h3 { margin-top:20px; }
+    .md-article hr { border:0; border-top:1px solid var(--doc-border); margin:24px 0; }
+    .md-article blockquote { margin:14px 0; padding:10px 14px; border-left:3px solid var(--doc-brand);
+      background:var(--doc-surface-muted); border-radius:0 8px 8px 0; }
+  </style>
+  <script defer src="../_design/review-runtime.js"></script>
+</head>
+<body data-layout="editorial">
+  <header class="doc-topbar">
+    <div class="brand-id"><span>Compass · SDD 资产审阅</span></div>
+    <div class="topbar-right">
+      <nav class="doc-nav" aria-label="SDD 文档导航"><a href="../index.html">← 返回主报告</a><a href="../design/TECH_DESIGN.html">图解方案页</a><a href="BRIEF.html">BRIEF</a><a href="PRD.html">PRD</a><a href="TECH_DESIGN.html">TECH_DESIGN</a><a href="design_review.html" aria-current="page">design_review</a><a href="TEST_PLAN.html">TEST_PLAN</a><a href="code_review.html">code_review</a><a href="diagnosis_evidence.html">diagnosis_evidence</a><a href="comparison.html">comparison</a></nav>
+    </div>
+  </header>
+  <div class="doc-shell">
+    <main id="main-content" class="md-article">
+      <div class="doc-section">
+        <div class="sdd-meta">
+          <span class="meta-pill">feature: 970-runtime-stability-p0</span><span class="meta-pill">stage: design-review</span><span class="meta-pill">status: approved</span><span class="meta-pill">reviewer: architecture-review (independent subagent)</span><span class="meta-pill">updated_at: 2026-12-11</span>
+          <a class="raw-btn" href="raw/design_review.md">查看原始 Markdown</a>
+        </div>
+      </div>
+      <article class="doc-section">
+        <h1 id="sec-1">技术方案架构评审报告（970-runtime-stability-p0）</h1>
+<h2 id="sec-2">1. 评审结论</h2>
+<ul><li><strong>初审结论（v1）</strong>：不通过（识别 2 项 P0 阻断性风险、3 项 P1 设计失配、2 项 P2 建议）。</li><li><strong>复评结论（v2）</strong>：<strong>通过（可进入编码实施）</strong> — 全部 P0/P1/P2 问题均已在 <code>PRD.md</code> 与 <code>TECH_DESIGN.md</code>（v2）及 <code>TECH_DESIGN.html</code> 中完成修订闭环。</li></ul>
+<hr>
+<h2 id="sec-3">2. 评审发现与闭环跟踪</h2>
+<div class="table-wrap"><table><thead><tr><th>编号</th><th>级别</th><th>发现摘要</th><th>根因/源码证据</th><th>v2 修订闭环措施</th><th>状态</th></tr></thead><tbody><tr><td><strong>DR-01</strong></td><td><strong>P0</strong></td><td><code>verify_open()</code> 仅用 <code>WHERE false</code> 对启用 RLS 的表存在行级权限撤销盲区</td><td>PG 对 <code>WHERE false</code> 折叠为 0 行扫描，不求值 <code>sec.allowed</code> / <code>retail_course.allowed</code> 行谓词；仅撤销 <code>region_id=1</code> 时旧 <code>semantic_open</code> 仍可放行</td><td>查询阶段同游标捕获轻量 <code>rlsScope</code>；<code>verify_open()</code> 同步查 <code>row_security_active(c.oid)</code> 与 <code>pg_policy</code>：无 RLS 表走 <code>WHERE false</code>，有 RLS 表强制校验标准 <code>allowed</code> 守卫 + <code>tenantId</code>/<code>allRegions</code>/<code>regionIds</code> 覆盖性，未知策略或历史无见证 Offer fail-closed</td><td>已闭环</td></tr><tr><td><strong>DR-02</strong></td><td><strong>P0</strong></td><td><code>503 source_authorization_unavailable</code> 传播缺口与 <code>ResourceUnconfirmed</code> 泄漏 500</td><td><code>runtime/store.py:564</code> <code>history_command()</code> 未捕获 503 会将全新 Run 拖进 supervisor <code>paused</code>；<code>read_database()</code> 可抛 <code>ResourceUnconfirmed</code> 未纳入 503 分支；双层日志告警重复</td><td>将重试、单次 warning 日志及 <code>ResourceUnconfirmed</code> 统一收敛到 <code>_verified_read()</code> 抛 503；在 <code>history_command()</code>、<code>list_results()</code>、<code>session_results()</code> 按条捕获 <code>status &gt;= 500</code> 降级跳过</td><td>已闭环</td></tr><tr><td><strong>DR-03</strong></td><td><strong>P1</strong></td><td><code>record_sources_locked</code> 签名/epoch 取值与既有单测失配</td><td>实际签名为 <code>record_sources_locked(store, tx, run, incoming, epoch)</code>；mock <code>run</code> 无 <code>execution_epoch</code> 属性；<code>retail.keys</code> 元素为 <code>dict</code> 不可直接入 <code>set</code></td><td>改用入参 <code>epoch</code>；在拼接 <code>refs + incoming</code> 后、<code>counted &gt; limit</code> 前先执行合并；<code>retail.keys</code> 按 <code>(relation, tenant, region)</code> 规范去重且超 64 条拆分；<code>search</code> 模式保留 <code>source_set_blocked</code></td><td>已闭环</td></tr><tr><td><strong>DR-04</strong></td><td><strong>P1</strong></td><td><code>commands.py</code> 符号名失配与 <code>models/errors.py</code> 缺少错误文案</td><td>实际符号为 <code>control()</code> / <code>command.request_id</code> / <code>AgentCommand</code> / <code>ControlReceipt</code>；<code>models/errors.py:MESSAGES</code> 缺失 <code>source_access_denied</code>、<code>source_authorization_unavailable</code>、<code>state_conflict</code>、<code>run_terminal</code>，会回退为 <code>&quot;模型调用暂时失败。&quot;</code></td><td>对齐文档符号名与回执结构；在 <code>models/errors.py:MESSAGES</code> 补齐 4 条准确中文文案</td><td>已闭环</td></tr><tr><td><strong>DR-05</strong></td><td><strong>P1</strong></td><td><code>RunFailed</code> 为 <code>frozen=True, extra=&quot;forbid&quot;</code>，禁止动态属性赋值</td><td><code>schemas.py:509</code> <code>RunContractModel</code> 禁止未声明动态属性赋值</td><td>锁定在 <code>schemas.py:RunFailed</code> 使用 Pydantic <code>PrivateAttr(default=None)</code> 声明 <code>_failure_reason</code>（不进入 JSON Schema，零契约影响）</td><td>已闭环</td></tr><tr><td><strong>DR-06</strong></td><td><strong>P2</strong></td><td>需明确保留 <code>open_digest</code> 与 <code>remember_open</code> 的 <code>fingerprint</code></td><td><code>semantic/results.py:233</code> 与 <code>test_semantic_governance.py</code> 依赖该字段与函数</td><td>明确仅移除 <code>verify_open()</code> 强指纹比对，原样保留 <code>open_digest()</code> 与 <code>fingerprint</code> 落盘</td><td>已闭环</td></tr><tr><td><strong>DR-07</strong></td><td><strong>P2</strong></td><td>评测集补充 RLS 区域撤销与 503/<code>ResourceUnconfirmed</code> 隔离验证</td><td>防止回归与边界漏测</td><td>已补入 E07 与 E08 评测用例清单</td><td>已闭环</td></tr></tbody></table></div>
+<hr>
+<h2 id="sec-4">3. 实施期注意事项（非阻断）</h2>
+<ol><li><code>query_database_live</code> 与 <code>verify_open</code> 执行了 <code>SET LOCAL search_path = pg_catalog</code>，查询 <code>tenant</code> / <code>order_header</code> / <code>allowed</code> 时必须使用 <code>psycopg.sql.Identifier</code> 显式加 schema 前缀；若所有 RLS 启用表均为租户级策略 <code>allowed(tenant_id, NULL::bigint)</code>（不含 <code>region_id</code>），免查 <code>order_header</code> 避免仅授权维表的角色被误拒。</li><li><code>commands.py</code> 调用 <code>store.record_command</code> 时严格遵循 <code>runtime/store.py:258</code> 签名：<code>store.record_command(tx, context, command.request_id, kind, payload, session.id, run.id, result)</code>。</li><li>编码完成后执行 <code>pnpm.cmd contracts:check</code> 以及 <code>apps/agent</code> 的 <code>lint</code>、<code>typecheck</code> 与全量 <code>test</code>（重点确认 <code>test_document_tools.py</code>、<code>test_semantic_governance.py</code>、<code>test_run_scheduler_integration.py</code> 零回归）。</li></ol>
+      </article>
+    </main>
+  </div>
+</body>
+</html>

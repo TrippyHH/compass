@@ -1,0 +1,202 @@
+{
+  "suite": "chapter-05-runtime-stability-p0",
+  "label": "baseline",
+  "baselineTag": "lesson-23-checkpoint-20261122",
+  "gitCommit": "98bda8b",
+  "timestamp": "2026-12-11T14:57:46.068917+00:00",
+  "summary": {
+    "totalCases": 8,
+    "passedCases": 2,
+    "overallPassRate": 25.0,
+    "normalSuccessRate": 50.0,
+    "faultConvergenceRate": 0.0,
+    "avgNormalLatencySec": 38.24,
+    "targetErrorCounts": {
+      "model_failed_misclassified": 1,
+      "source_access_denied_false_positive": 2,
+      "version_conflict_409": 5
+    }
+  },
+  "results": [
+    {
+      "id": "E01",
+      "name": "简单业务问答（无复杂开放 SQL）",
+      "category": "normal",
+      "passed": true,
+      "latencySec": 85.18,
+      "runId": "dc5653fd-4213-487e-bb59-801a779ec7f9",
+      "sessionId": "11ad9873-16ac-47bb-a15f-402cb2b8dabf",
+      "finalStatus": "completed",
+      "reasonCode": null,
+      "version": 9,
+      "protectedViewRedacted": false,
+      "metrics": {
+        "model_failed": 0,
+        "source_access_denied": 0,
+        "version_conflict": 0
+      }
+    },
+    {
+      "id": "E02",
+      "name": "零售开放 SQL 分析（触发 database_query + semantic_open 复核）",
+      "category": "normal",
+      "passed": false,
+      "latencySec": 20.01,
+      "runId": "a71c18c3-360d-44c7-937e-58e4e8ce0ccd",
+      "sessionId": "1945af2e-7239-4855-bf00-bb45656b075e",
+      "finalStatus": "failed",
+      "reasonCode": "restricted_run_result",
+      "version": 19,
+      "protectedViewRedacted": false,
+      "metrics": {
+        "model_failed": 0,
+        "source_access_denied": 0,
+        "version_conflict": 0
+      }
+    },
+    {
+      "id": "E03",
+      "name": "开放 SQL 多轮追问与历史消息回看（2 轮）",
+      "category": "normal",
+      "passed": false,
+      "latencySec": 21.84,
+      "sessionId": "9c18ab7e-888b-4852-8d08-eba33cd867ba",
+      "turn1": {
+        "runId": "0e84dd39-6bcb-481c-824b-6d6db6443d12",
+        "status": "failed",
+        "reasonCode": "restricted_run_result"
+      },
+      "turn2": {
+        "runId": null,
+        "status": null,
+        "reasonCode": null
+      },
+      "protectedViewRedacted": false,
+      "metrics": {
+        "model_failed": 0,
+        "source_access_denied": 0,
+        "version_conflict": 0
+      }
+    },
+    {
+      "id": "E04",
+      "name": "指标语义查询（语义包/指标口径）",
+      "category": "normal",
+      "passed": true,
+      "latencySec": 25.93,
+      "runId": "0e2889c2-d2b6-4570-8a76-c3b3f8e87ea8",
+      "sessionId": "da4051d9-ec38-46e9-bca4-15dccf4f90a1",
+      "finalStatus": "completed",
+      "reasonCode": null,
+      "version": 17,
+      "protectedViewRedacted": false,
+      "metrics": {
+        "model_failed": 0,
+        "source_access_denied": 0,
+        "version_conflict": 0
+      }
+    },
+    {
+      "id": "E05",
+      "name": "运行中进度推进后以初始版本 expectedVersion=1 发起 pause",
+      "category": "fault_boundary",
+      "passed": false,
+      "latencySec": 32.36,
+      "runId": "c8c2bcfc-abc6-499b-aaa6-0cb8a4066691",
+      "sessionId": "ec8167ae-6900-4410-b80f-6c0428cfb883",
+      "initialVersion": 1,
+      "observedVersionAtPause": 3,
+      "firstPauseHttp": 409,
+      "firstPauseBody": {
+        "error": {
+          "code": "version_conflict",
+          "currentVersion": 3,
+          "message": "任务状态已更新，请重新加载后操作。"
+        }
+      },
+      "duplicatePauseHttp": 409,
+      "convergedStatus": "running",
+      "metrics": {
+        "model_failed": 0,
+        "source_access_denied": 0,
+        "version_conflict": 2
+      }
+    },
+    {
+      "id": "E06",
+      "name": "运行中进度推进后以初始版本 expectedVersion=1 发起 cancel + 重复 cancel 幂等",
+      "category": "fault_boundary",
+      "passed": false,
+      "latencySec": 44.27,
+      "runId": "123636a4-57bf-490b-b9a4-0e7bd68bcbbf",
+      "sessionId": "1a298c8a-0ad7-41b8-9fac-22abb91f8ccf",
+      "initialVersion": 1,
+      "observedVersionAtCancel": 2,
+      "firstCancelHttp": 409,
+      "firstCancelBody": {
+        "error": {
+          "code": "version_conflict",
+          "currentVersion": 2,
+          "message": "任务状态已更新，请重新加载后操作。"
+        }
+      },
+      "secondCancelHttp": 409,
+      "secondCancelBody": {
+        "error": {
+          "code": "version_conflict",
+          "currentVersion": 2,
+          "message": "任务状态已更新，请重新加载后操作。"
+        }
+      },
+      "convergedStatus": "running",
+      "metrics": {
+        "model_failed": 0,
+        "source_access_denied": 0,
+        "version_conflict": 2
+      }
+    },
+    {
+      "id": "E07",
+      "name": "P0-1 故障注入：InterfaceError/ResourceUnconfirmed 503 分层、动态数据变更下 verify_open 与失败归因",
+      "category": "fault_boundary",
+      "passed": false,
+      "latencySec": 1.357,
+      "checks": {
+        "interface_error_raises_503": false,
+        "resource_unconfirmed_raises_503": false,
+        "insufficient_privilege_returns_false": true,
+        "verify_open_zero_row_check": false,
+        "windows_selector_event_loop": false,
+        "run_failed_has_private_failure_reason": false,
+        "messages_cover_source_and_control_codes": false
+      },
+      "details": {
+        "interface_error_result": "returned False",
+        "resource_unconfirmed_result": "ResourceUnconfirmed: "
+      },
+      "metrics": {
+        "model_failed": 1,
+        "source_access_denied": 1,
+        "version_conflict": 0
+      }
+    },
+    {
+      "id": "E08",
+      "name": "P0-1/P0-2 边界守卫：source_refs>64、RLS 区域撤销即时拒绝、503 历史隔离与非法控制 409",
+      "category": "fault_boundary",
+      "passed": false,
+      "latencySec": 0.04,
+      "checks": {
+        "over_64_refs_valid_transient": false,
+        "verify_open_rls_guard": false,
+        "history_command_503_isolation": false,
+        "commands_decoupled_pause_cancel": false
+      },
+      "metrics": {
+        "model_failed": 0,
+        "source_access_denied": 1,
+        "version_conflict": 1
+      }
+    }
+  ]
+}
