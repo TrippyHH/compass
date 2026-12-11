@@ -1,0 +1,36 @@
+/* Extracted from apps/web/src/app/ui-system.css (Compass brand tokens) */
+:root,
+[data-theme="light"] {
+  --doc-brand: #1c5145;
+  --doc-brand-strong: #153e35;
+  --doc-brand-soft: #e5eee7;
+  --doc-bg: #f8f9f6;
+  --doc-surface: #ffffff;
+  --doc-surface-muted: #f3f6f2;
+  --doc-text: #202b27;
+  --doc-text-secondary: #62716a;
+  --doc-border: #dce2da;
+  --doc-border-strong: #788b80;
+  --doc-success: #1c5145;
+  --doc-danger: #a34236;
+  --doc-radius: 14px;
+  --doc-radius-sm: 8px;
+  --doc-font-sans:
+    -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+  --doc-font-mono: "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+}
+
+[data-theme="dark"] {
+  --doc-brand: #5ec4a8;
+  --doc-brand-strong: #7dd8bf;
+  --doc-brand-soft: #1a332b;
+  --doc-bg: #111815;
+  --doc-surface: #18221e;
+  --doc-surface-muted: #1f2d27;
+  --doc-text: #e6efe9;
+  --doc-text-secondary: #9fb4a8;
+  --doc-border: #2c3f36;
+  --doc-border-strong: #4a6659;
+  --doc-success: #5ec4a8;
+  --doc-danger: #e47a6c;
+}

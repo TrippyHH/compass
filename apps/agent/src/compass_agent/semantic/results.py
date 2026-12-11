@@ -1,5 +1,6 @@
 """Owner decisions on retained query receipts, shared by Chat and the tool continuation."""
 
+import logging
 from datetime import UTC, datetime
 from uuid import UUID, uuid5
 
@@ -11,6 +12,8 @@ from compass_agent.semantic import client
 from compass_agent.semantic.draft_fields import confirmed_fields
 from compass_agent.semantic.entities import SemanticMetricOffer
 from compass_agent.semantic.extraction import receipt_proposal
+
+logger = logging.getLogger(__name__)
 
 
 def visible(store, trusted, row, data, *, epoch=None):
@@ -156,12 +159,22 @@ def list_results(store, trusted, run_id):
         results = [
             (row, store.private.open(row.run_id, "open", row.private_payload)) for row in rows
         ]
+
+    def _visible_or_skip(row, data):
+        try:
+            return visible(store, trusted, row, data)
+        except ModelError as exc:
+            if exc.status >= 500:
+                logger.warning("semantic.results.source_unavailable offer_id=%s", row.offer_id)
+                return False
+            raise
+
     results = [
         (row, data)
         for row, data in results
         if (data.get("recommendation") or row.status == "saved")
         and row.status != "dismissed"
-        and visible(store, trusted, row, data)
+        and _visible_or_skip(row, data)
     ]
     eligible = invitation_eligibility(
         [(str(row.offer_id), row.status, data) for row, data in results], store, trusted, run_id

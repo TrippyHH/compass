@@ -692,7 +692,8 @@ class DurableRuntime:
                     epoch,
                     result.status,
                     answer=answer,
-                    reason=getattr(result, "error_code", None),
+                    reason=getattr(result, "_failure_reason", None)
+                    or getattr(result, "error_code", None),
                     drafts=journal.pending_drafts,
                     delivery=getattr(result, "_delivery", None),
                     citations=citations,

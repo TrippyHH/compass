@@ -1,10 +1,21 @@
 import { spawnSync } from "node:child_process";
 
 export function processTable() {
-  const result = spawnSync("ps", ["-axo", "pid=,ppid=,stat=,command="], { encoding: "utf8" });
+  const result =
+    process.platform === "win32"
+      ? spawnSync(
+          "powershell.exe",
+          [
+            "-NoProfile",
+            "-Command",
+            "Get-CimInstance Win32_Process | ForEach-Object { '{0} {1} R {2}' -f $_.ProcessId, $_.ParentProcessId, (($_.CommandLine -replace '[\\r\\n]+', ' ') -replace '^\\s+', '') }",
+          ],
+          { encoding: "utf8" },
+        )
+      : spawnSync("ps", ["-axo", "pid=,ppid=,stat=,command="], { encoding: "utf8" });
   if (result.status !== 0) throw new Error("Cannot inspect local application processes");
-  return result.stdout.split("\n").flatMap((line) => {
-    const match = line.trim().match(/^(\d+)\s+(\d+)\s+(\S+)\s+(.*)$/);
+  return result.stdout.split(/\r?\n/).flatMap((line) => {
+    const match = line.trim().match(/^(\d+)\s+(\d+)\s+(\S+)\s*(.*)$/);
     return match
       ? [{ pid: Number(match[1]), parent: Number(match[2]), status: match[3], command: match[4] }]
       : [];
@@ -20,6 +31,7 @@ export function descendants(table, roots) {
   return table.filter((row) => ids.has(row.pid));
 }
 export async function terminateProcesses(roots) {
+  if (!roots.length) return;
   const owned = descendants(processTable(), roots);
   const live = () =>
     processTable().filter(

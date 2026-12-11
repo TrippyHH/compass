@@ -82,6 +82,115 @@ _ALLOWED_RELATIONS = (
     + _CATALOG
     + " AND pg_catalog.quote_ident(n.nspname) || '.' || pg_catalog.quote_ident(c.relname) = ANY(%s)"
 )
+_RELATION_ACCESS_INFO = (
+    "SELECT pg_catalog.quote_ident(n.nspname) || '.' || pg_catalog.quote_ident(c.relname), "
+    "n.nspname, pg_catalog.row_security_active(c.oid), "
+    "(SELECT array_agg(pg_catalog.pg_get_expr(p.polqual, p.polrelid) ORDER BY p.polname) "
+    "FROM pg_catalog.pg_policy p WHERE p.polrelid = c.oid AND p.polcmd IN ('r', '*')), "
+    "(SELECT bool_and(p.polpermissive AND p.polroles = ARRAY[0]::oid[]) "
+    "FROM pg_catalog.pg_policy p WHERE p.polrelid = c.oid AND p.polcmd IN ('r', '*')) "
+    + _CATALOG
+    + " AND pg_catalog.quote_ident(n.nspname) || '.' || pg_catalog.quote_ident(c.relname) = ANY(%s)"
+)
+
+
+async def capture_rls_scope(cursor, binding, relations):
+    """Inspect allowed relations and capture lightweight RLS scope witness on the active cursor."""
+    if not relations:
+        return set(), {"mode": "none"}
+    await cursor.execute(_RELATION_ACCESS_INFO, (relations,))
+    rows = await cursor.fetchall()
+    allowed = {row[0] for row in rows}
+    rls_rows = [row for row in rows if row[2]]
+    if not rls_rows:
+        return allowed, {"mode": "none"}
+
+    from psycopg import sql as pg_sql
+
+    from compass_agent.context_runtime.source_access import ACCESS_DENIED_PG_ERRORS
+    from compass_agent.data_connections.legacy import LegacyScopeCheck
+
+    rls_denied_errors = (*ACCESS_DENIED_PG_ERRORS, psycopg.errors.UndefinedFunction)
+    guard_schema = None
+    data_schema = None
+    needs_region = False
+    for _, schema_name, _, expressions, standard_policy in rls_rows:
+        if not standard_policy or not expressions or len(expressions) != 1:
+            return allowed, {"mode": "unsupported"}
+        expr = expressions[0]
+        if expr in ("sec.allowed(tenant_id, NULL::bigint)", "sec.allowed(tenant_id, region_id)"):
+            row_guard = "sec"
+        elif expr in (
+            f"{schema_name}.allowed(tenant_id, NULL::bigint)",
+            f"{schema_name}.allowed(tenant_id, region_id)",
+            "allowed(tenant_id, NULL::bigint)",
+            "allowed(tenant_id, region_id)",
+        ):
+            row_guard = schema_name
+        else:
+            return allowed, {"mode": "unsupported"}
+        if guard_schema is None:
+            guard_schema = row_guard
+        elif guard_schema != row_guard:
+            return allowed, {"mode": "unsupported"}
+        if "region_id" in expr:
+            needs_region = True
+        row_data_schema = "core" if schema_name == "ops" else schema_name
+        if data_schema is None:
+            data_schema = row_data_schema
+        elif data_schema != row_data_schema:
+            return allowed, {"mode": "unsupported"}
+
+    assert guard_schema is not None and data_schema is not None
+    if isinstance(binding.scope_check, LegacyScopeCheck):
+        tenant_id = int(binding.scope_check.tenant_id)
+    else:
+        try:
+            await cursor.execute(
+                pg_sql.SQL("SELECT tenant_id FROM {}.tenant").format(pg_sql.Identifier(data_schema))
+            )
+            tenant_rows = await cursor.fetchall()
+        except rls_denied_errors:
+            return allowed, {"mode": "unsupported"}
+        if len(tenant_rows) != 1 or tenant_rows[0][0] is None:
+            return allowed, {"mode": "unsupported"}
+        tenant_id = int(tenant_rows[0][0])
+
+    try:
+        await cursor.execute(
+            pg_sql.SQL("SELECT {}.allowed(%s::smallint, -1::bigint)").format(
+                pg_sql.Identifier(guard_schema)
+            ),
+            (tenant_id,),
+        )
+        all_regions = (await cursor.fetchone()) == (True,)
+    except rls_denied_errors:
+        return allowed, {"mode": "unsupported"}
+
+    region_ids: list[int] = []
+    if needs_region and not all_regions:
+        try:
+            await cursor.execute(
+                pg_sql.SQL(
+                    "SELECT DISTINCT region_id FROM {}.order_header "
+                    "WHERE region_id IS NOT NULL ORDER BY region_id LIMIT 1025"
+                ).format(pg_sql.Identifier(data_schema))
+            )
+            region_rows = await cursor.fetchall()
+        except rls_denied_errors:
+            return allowed, {"mode": "unsupported"}
+        region_ids = [int(r[0]) for r in region_rows]
+        if len(region_ids) > 1024:
+            return allowed, {"mode": "unsupported"}
+
+    return allowed, {
+        "mode": "guard",
+        "guardSchema": guard_schema,
+        "tenantId": tenant_id,
+        "needsRegion": needs_region,
+        "allRegions": all_regions,
+        "regionIds": region_ids,
+    }
 
 
 class ConnectionAction(RunContractModel):
@@ -339,7 +448,11 @@ async def query_database_live(
             else:
                 await cursor.execute(preview, values)
                 rows = await cursor.fetchall()
-                ref = {"kind": "transient"}
+                if isinstance(action, ReadSql):
+                    _, rls_scope = await capture_rls_scope(cursor, binding, relations)
+                    ref = {"kind": "transient", "rlsScope": rls_scope}
+                else:
+                    ref = {"kind": "transient"}
                 if isinstance(action, (ListTables, DescribeTable)):
                     metadata = [json.loads(row[0]) for row in rows]
                     columns = (

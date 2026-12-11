@@ -789,6 +789,7 @@ class RunWaiting(RunContractModel):
 
 
 class RunFailed(RunContractModel):
+    _failure_reason: str | None = PrivateAttr(default=None)
     status: Literal["failed"]
     error_code: RunError = Field(alias="errorCode")
 

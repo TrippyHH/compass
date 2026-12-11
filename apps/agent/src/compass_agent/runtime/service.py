@@ -342,21 +342,26 @@ class RunService(RuntimeTurn):
             self._close_open_step(state, "failed", emit)
             if error.code in {"intent_invalid", "intent_unavailable"}:
                 stop_reason = error.code
-            _failure_diagnostic(
-                emit,
-                control,
-                stage,
-                error,
+            source_errors = {
+                "source_access_denied",
+                "source_authorization_unavailable",
+                "context_access_changed",
+            }
+            failure_reason = (
                 (error.reason_code or error.code)
                 if error.code == "source_access_denied"
-                else error.code,
+                else error.code
             )
-            code = (
-                "workflow_failed"
-                if error.code == "workflow_replay_mismatch"
-                else self._model_error(error.code)
-            )
+            _failure_diagnostic(emit, control, stage, error, failure_reason)
+            if error.code == "workflow_replay_mismatch":
+                code = "workflow_failed"
+            elif error.code in source_errors:
+                code = "internal_error"
+            else:
+                code = self._model_error(error.code)
             candidate = RunFailed(status="failed", errorCode=code)
+            if error.code in source_errors:
+                candidate._failure_reason = failure_reason
         except Exception as error:
             self._close_open_step(state, "failed", emit)
             sqlstate = (

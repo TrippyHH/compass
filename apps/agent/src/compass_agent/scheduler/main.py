@@ -26,7 +26,10 @@ async def serve(settings, engine):
     stop = asyncio.Event()
     loop = asyncio.get_running_loop()
     for name in (signal.SIGINT, signal.SIGTERM):
-        loop.add_signal_handler(name, stop.set)
+        try:
+            loop.add_signal_handler(name, stop.set)
+        except NotImplementedError:
+            signal.signal(name, lambda *_args: loop.call_soon_threadsafe(stop.set))
     leases = SchedulerLeaseStore(engine)
     repository = ScheduleRepository(engine, state_key)
     client = RunAdmissionClient(settings.compass_scheduler_agent_url, token)

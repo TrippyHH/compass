@@ -1,0 +1,54 @@
+name: Deploy Chapter 05 Report to GitHub Pages
+
+on:
+  push:
+    branches: [homework/chapter-05]
+    paths:
+      - "assignments/chapter-05/**"
+      - "mai-specs/970-runtime-stability-p0/**"
+      - "evals/chapter-05/**"
+      - ".github/workflows/chapter-05-pages.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: github-pages
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Stage static site bundle
+        run: |
+          mkdir -p _site/assignments
+          cp -r assignments/chapter-05 _site/assignments/chapter-05
+          touch _site/.nojekyll
+          cat <<'EOF' > _site/index.html
+          <!doctype html>
+          <html lang="zh-CN">
+          <head>
+            <meta charset="utf-8">
+            <meta http-equiv="refresh" content="0; url=./assignments/chapter-05/">
+            <title>Compass Chapter 05 Report</title>
+          </head>
+          <body>
+            <p>正在跳转至报告页面：<a href="./assignments/chapter-05/">Compass Chapter 05 运行时稳定性改进报告</a></p>
+          </body>
+          </html>
+          EOF
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+      - id: deployment
+        uses: actions/deploy-pages@v4

@@ -23,14 +23,39 @@ def control(store, run_id, kind, command, context):
         session, run = store.lock(tx, run_id, context)
         if old:
             return old.response
-        if run.version != command.expected_version:
-            raise ModelError("version_conflict", 409, run.version)
-        if run.status in TERMINAL:
-            raise ModelError("run_terminal", 409)
+        if kind == "resume":
+            if run.version != command.expected_version:
+                raise ModelError("version_conflict", 409, run.version)
+            if run.status in TERMINAL:
+                raise ModelError("run_terminal", 409)
+        elif kind in {"pause", "cancel"}:
+            if command.expected_version > run.version:
+                raise ModelError("version_conflict", 409, run.version)
+            if run.status in TERMINAL:
+                raise ModelError("run_terminal", 409, run.version)
+        else:
+            if run.version != command.expected_version:
+                raise ModelError("version_conflict", 409, run.version)
+            if run.status in TERMINAL:
+                raise ModelError("run_terminal", 409)
         events = []
         if kind == "pause":
             if run.status != "running":
-                raise ModelError("state_conflict", 409)
+                if command.expected_version != run.version:
+                    raise ModelError("version_conflict", 409, run.version)
+                raise ModelError("state_conflict", 409, run.version)
+            if run.control_intent == "pause":
+                result = {
+                    "sessionId": str(session.id),
+                    "runId": str(run.id),
+                    "version": run.version,
+                    "status": run.status,
+                    "code": "pause_requested",
+                }
+                store.record_command(
+                    tx, context, command.request_id, kind, payload, session.id, run.id, result
+                )
+                return result
             run.control_intent = "pause"
         elif kind == "resume":
             if run.status == "waiting":
@@ -52,6 +77,18 @@ def control(store, run_id, kind, command, context):
             if store.scheduler:
                 events.append(store.scheduler.enqueue(tx, session, run))
         elif kind == "cancel":
+            if run.status == "cancelling":
+                result = {
+                    "sessionId": str(session.id),
+                    "runId": str(run.id),
+                    "version": run.version,
+                    "status": run.status,
+                    "code": "cancel_requested",
+                }
+                store.record_command(
+                    tx, context, command.request_id, kind, payload, session.id, run.id, result
+                )
+                return result
             run.status, run.control_intent = "cancelling", None
             job = store.scheduler.job(tx, run.id) if store.scheduler else None
             reclaiming = job is not None and job.status in ACTIVE_JOBS

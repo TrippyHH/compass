@@ -1,0 +1,202 @@
+{
+  "suite": "chapter-05-runtime-stability-p0",
+  "label": "improved",
+  "baselineTag": "lesson-23-checkpoint-20261122",
+  "gitCommit": "98bda8b",
+  "timestamp": "2026-12-11T15:09:55.830219+00:00",
+  "summary": {
+    "totalCases": 8,
+    "passedCases": 8,
+    "overallPassRate": 100.0,
+    "normalSuccessRate": 100.0,
+    "faultConvergenceRate": 100.0,
+    "avgNormalLatencySec": 31.04,
+    "targetErrorCounts": {
+      "model_failed_misclassified": 0,
+      "source_access_denied_false_positive": 0,
+      "version_conflict_409": 0
+    }
+  },
+  "results": [
+    {
+      "id": "E01",
+      "name": "简单业务问答（无复杂开放 SQL）",
+      "category": "normal",
+      "passed": true,
+      "latencySec": 11.1,
+      "runId": "8a1563a4-12c4-4b22-b786-de207d14c3ea",
+      "sessionId": "6e18495b-2fe5-4d53-a6b2-0b86116d5eb3",
+      "finalStatus": "completed",
+      "reasonCode": null,
+      "version": 9,
+      "protectedViewRedacted": false,
+      "metrics": {
+        "model_failed": 0,
+        "source_access_denied": 0,
+        "version_conflict": 0
+      }
+    },
+    {
+      "id": "E02",
+      "name": "零售开放 SQL 分析（触发 database_query + semantic_open 复核）",
+      "category": "normal",
+      "passed": true,
+      "latencySec": 47.21,
+      "runId": "64ea195a-b2eb-4c3b-8fe2-c40366ff6b0e",
+      "sessionId": "6e0a6e36-94ac-418d-8bdb-4c98051e3b5e",
+      "finalStatus": "completed",
+      "reasonCode": null,
+      "version": 27,
+      "protectedViewRedacted": false,
+      "metrics": {
+        "model_failed": 0,
+        "source_access_denied": 0,
+        "version_conflict": 0
+      }
+    },
+    {
+      "id": "E03",
+      "name": "开放 SQL 多轮追问与历史消息回看（2 轮）",
+      "category": "normal",
+      "passed": true,
+      "latencySec": 39.42,
+      "sessionId": "dad692b4-6311-4859-8c8d-db343b6ff3d4",
+      "turn1": {
+        "runId": "eb745406-075d-4f67-9bf6-97cffdfe357c",
+        "status": "completed",
+        "reasonCode": null
+      },
+      "turn2": {
+        "runId": "0e9acbcd-b73e-4269-99e6-52b87cd81315",
+        "status": "completed",
+        "reasonCode": null
+      },
+      "protectedViewRedacted": false,
+      "metrics": {
+        "model_failed": 0,
+        "source_access_denied": 0,
+        "version_conflict": 0
+      }
+    },
+    {
+      "id": "E04",
+      "name": "指标语义查询（语义包/指标口径）",
+      "category": "normal",
+      "passed": true,
+      "latencySec": 26.41,
+      "runId": "e3eb7116-effd-49dd-96b7-e76a056efc3a",
+      "sessionId": "8792be73-94e1-4c14-8e27-4e2648fb0810",
+      "finalStatus": "completed",
+      "reasonCode": null,
+      "version": 18,
+      "protectedViewRedacted": false,
+      "metrics": {
+        "model_failed": 0,
+        "source_access_denied": 0,
+        "version_conflict": 0
+      }
+    },
+    {
+      "id": "E05",
+      "name": "运行中进度推进后以初始版本 expectedVersion=1 发起 pause",
+      "category": "fault_boundary",
+      "passed": true,
+      "latencySec": 2.94,
+      "runId": "46bed7fb-187f-4129-99c2-34db3b8ffaf8",
+      "sessionId": "79b48b30-e822-48cb-afa3-b8644f5123d9",
+      "initialVersion": 1,
+      "observedVersionAtPause": 3,
+      "firstPauseHttp": 200,
+      "firstPauseBody": {
+        "runId": "46bed7fb-187f-4129-99c2-34db3b8ffaf8",
+        "sessionId": "79b48b30-e822-48cb-afa3-b8644f5123d9",
+        "version": 4,
+        "status": "running",
+        "code": null
+      },
+      "duplicatePauseHttp": 200,
+      "convergedStatus": "paused",
+      "metrics": {
+        "model_failed": 0,
+        "source_access_denied": 0,
+        "version_conflict": 0
+      }
+    },
+    {
+      "id": "E06",
+      "name": "运行中进度推进后以初始版本 expectedVersion=1 发起 cancel + 重复 cancel 幂等",
+      "category": "fault_boundary",
+      "passed": true,
+      "latencySec": 3.24,
+      "runId": "150ca138-bf29-4d2d-99ce-90fed8c53b5b",
+      "sessionId": "271c9764-67f7-4e44-b7c2-4ae7525c70ba",
+      "initialVersion": 1,
+      "observedVersionAtCancel": 3,
+      "firstCancelHttp": 200,
+      "firstCancelBody": {
+        "runId": "150ca138-bf29-4d2d-99ce-90fed8c53b5b",
+        "sessionId": "271c9764-67f7-4e44-b7c2-4ae7525c70ba",
+        "version": 4,
+        "status": "cancelling",
+        "code": null
+      },
+      "secondCancelHttp": 200,
+      "secondCancelBody": {
+        "runId": "150ca138-bf29-4d2d-99ce-90fed8c53b5b",
+        "sessionId": "271c9764-67f7-4e44-b7c2-4ae7525c70ba",
+        "version": 4,
+        "status": "cancelling",
+        "code": "cancel_requested"
+      },
+      "convergedStatus": "canceled",
+      "metrics": {
+        "model_failed": 0,
+        "source_access_denied": 0,
+        "version_conflict": 0
+      }
+    },
+    {
+      "id": "E07",
+      "name": "P0-1 故障注入：InterfaceError/ResourceUnconfirmed 503 分层、动态数据变更下 verify_open 与失败归因",
+      "category": "fault_boundary",
+      "passed": true,
+      "latencySec": 1.638,
+      "checks": {
+        "interface_error_raises_503": true,
+        "resource_unconfirmed_raises_503": true,
+        "insufficient_privilege_returns_false": true,
+        "verify_open_zero_row_check": true,
+        "windows_selector_event_loop": true,
+        "run_failed_has_private_failure_reason": true,
+        "messages_cover_source_and_control_codes": true
+      },
+      "details": {
+        "interface_error_result": "ModelError(source_authorization_unavailable, 503)",
+        "resource_unconfirmed_result": "ModelError(source_authorization_unavailable, 503)"
+      },
+      "metrics": {
+        "model_failed": 0,
+        "source_access_denied": 0,
+        "version_conflict": 0
+      }
+    },
+    {
+      "id": "E08",
+      "name": "P0-1/P0-2 边界守卫：source_refs>64、RLS 区域撤销即时拒绝、503 历史隔离与非法控制 409",
+      "category": "fault_boundary",
+      "passed": true,
+      "latencySec": 0.021,
+      "checks": {
+        "over_64_refs_valid_transient": true,
+        "verify_open_rls_guard": true,
+        "history_command_503_isolation": true,
+        "commands_decoupled_pause_cancel": true
+      },
+      "metrics": {
+        "model_failed": 0,
+        "source_access_denied": 0,
+        "version_conflict": 0
+      }
+    }
+  ]
+}

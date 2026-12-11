@@ -1,4 +1,4 @@
-import { spawn } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import net from "node:net";
 import path from "node:path";
@@ -50,7 +50,7 @@ export async function main(args) {
   const { langfuse } = options(args);
   if (!existsSync(path.join(root, ".env"))) throw new Error("Create .env first; see README.md");
   const readEnv = (file) => parseEnv(readFileSync(path.join(root, file), "utf8"));
-  const env = { ...readEnv(".env"), ...process.env };
+  const env = { ...readEnv(".env"), ...process.env, PYTHONUTF8: "1", PYTHONIOENCODING: "utf-8" };
   const agentArgs = agentCommand(env);
   // Never terminate an unrelated listener (the Web dev command otherwise replaces it).
   for (const port of [8100, 8101, 8102, 8103]) {
@@ -81,13 +81,31 @@ export async function main(args) {
   closeControl = await listenControl(root, stop);
   process.once("SIGINT", stop);
   process.once("SIGTERM", stop);
+  const resolvedCommands = new Map();
+  function resolveCommand(command) {
+    if (process.platform !== "win32") return command;
+    if (resolvedCommands.has(command)) return resolvedCommands.get(command);
+    const candidates = [`${command}.exe`, `${command}.cmd`, `${command}.bat`, command];
+    for (const candidate of candidates) {
+      const probe = spawnSync(candidate, ["--version"], { encoding: "utf8", shell: true });
+      if (probe.status === 0) {
+        resolvedCommands.set(command, candidate);
+        return candidate;
+      }
+    }
+    resolvedCommands.set(command, command);
+    return command;
+  }
   function run(command, commandArgs, childEnv = env, persistent = false) {
     if (stopping) throw new Error("Startup cancelled");
-    const child = spawn(command, commandArgs, {
+    const resolved = resolveCommand(command);
+    const useShell = process.platform === "win32" && /\.(cmd|bat)$/i.test(resolved);
+    const child = spawn(resolved, commandArgs, {
       cwd: root,
       env: childEnv,
       stdio: "inherit",
-      detached: true,
+      detached: process.platform !== "win32",
+      shell: useShell,
     });
     children.add(child);
     return new Promise((resolve, reject) => {
@@ -131,8 +149,16 @@ export async function main(args) {
       "postgres",
       "redis",
     ]);
-    await run("pnpm", ["sandbox", "up"]);
-    Object.assign(env, readEnv("work/sandbox/local.env"));
+    const sandboxEnvPath = path.join(root, "work/sandbox/local.env");
+    const existingSandboxEnv = existsSync(sandboxEnvPath)
+      ? readEnv("work/sandbox/local.env")
+      : null;
+    if (!existingSandboxEnv || existingSandboxEnv.COMPASS_SANDBOX_ENABLED !== "false") {
+      await run("pnpm", ["sandbox", "up"]);
+    }
+    if (existsSync(sandboxEnvPath)) {
+      Object.assign(env, readEnv("work/sandbox/local.env"));
+    }
     if (langfuse) {
       if (!existsSync(path.join(root, "work/observability/stack.env")))
         await run("pnpm", ["observability", "init"]);

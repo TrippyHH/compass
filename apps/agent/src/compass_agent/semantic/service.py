@@ -553,10 +553,12 @@ def read_sources(store, trusted, refs):
                 list(pins),
             )
             bindings.update((b["binding_id"], b) for b in data["bindings"])
+        from compass_agent.context_runtime.source_access import run_async
+
         for entry in entries:
             if entry["kind"] == "semantic_result":
                 plan = bindings.get(entry["binding_id"])
-                if not plan or not asyncio.run(verify_witness(store, trusted, entry, plan)):
+                if not plan or not run_async(verify_witness(store, trusted, entry, plan)):
                     return False
     return True
 
@@ -578,6 +580,7 @@ def remember_open(journal, context, args, result, binding):
     key = str(context.step_id) + context.call_id
     ref = str(uuid5(journal.run_id, "open:" + key))
     witness = result.source_ref
+    rls_scope = witness.get("rlsScope") if witness.get("kind") == "transient" else None
     if witness.get("kind") == "transient":
         witness = {"kind": "semantic_open", "offer": ref, "run": str(journal.run_id)}
     from compass_agent.semantic.extraction import definition_from_query
@@ -603,6 +606,7 @@ def remember_open(journal, context, args, result, binding):
             "connection": str(binding.connection_id or binding.workspace_id),
             "revision": binding.revision,
             "fingerprint": open_digest(result),
+            **({"rls_scope": rls_scope} if rls_scope is not None else {}),
             "definition_hash": signature,
             "complete": not result.truncated,
             "proposal": proposal,
@@ -612,13 +616,38 @@ def remember_open(journal, context, args, result, binding):
     return ref, witness
 
 
-async def verify_open(store, trusted, ref):
-    import json
+def _rls_scope_covers(recorded, current):
+    if current.get("mode") == "none":
+        return True
+    if current.get("mode") != "guard":
+        return False
+    if not isinstance(recorded, dict) or recorded.get("mode") != "guard":
+        return False
+    if recorded.get("guardSchema") != current.get("guardSchema") or recorded.get(
+        "tenantId"
+    ) != current.get("tenantId"):
+        return False
+    if not current.get("needsRegion"):
+        return True
+    if recorded.get("allRegions") or not recorded.get("needsRegion"):
+        return bool(current.get("allRegions"))
+    if current.get("allRegions"):
+        return True
+    recorded_regions = set(recorded.get("regionIds") or ())
+    current_regions = set(current.get("regionIds") or ())
+    return recorded_regions <= current_regions
 
+
+async def verify_open(store, trusted, ref):
+    from compass_agent.context_runtime.source_access import ACCESS_DENIED_PG_ERRORS
+    from compass_agent.data_connections.transport import DatabaseIdentityMismatch, read_database
     from compass_agent.execution_context import current_execution
     from compass_agent.runtime.control import OwnerKey, RunRegistry
-    from compass_agent.schemas import ToolCall, ToolCallFunction
-    from compass_agent.tools.builtin.database_query import DatabaseResult, query_database_live
+    from compass_agent.tools.builtin.database_query import (
+        SqlRejected,
+        capture_rls_scope,
+        parse_read_sql,
+    )
 
     run = store.read_run(UUID(ref["run"]), trusted)
     with store.transaction() as tx:
@@ -644,19 +673,34 @@ async def verify_open(store, trusted, ref):
     )
     if not binding:
         return False
-    call = ToolCall(
-        id="revalidate",
-        function=ToolCallFunction(name="database_query", arguments=json.dumps(data["query"])),
-    )
+    sql_text = (data.get("query") or {}).get("sql")
+    if not isinstance(sql_text, str):
+        return False
+    try:
+        query, relations = parse_read_sql(sql_text)
+    except (SqlRejected, ValueError):
+        return False
+
     control = RunRegistry().register(OwnerKey.from_context(trusted), lifetime_s=6)
-    # A live permission read may repeat between any two durable steps. Its local result ID
-    # must not advance the Run's deterministic ID sequence or open a journal attempt.
+
+    async def check_access(cursor):
+        await cursor.execute("SET LOCAL search_path = pg_catalog")
+        allowed, current_rls = await capture_rls_scope(cursor, binding, relations)
+        if relations and not set(relations) <= allowed:
+            return False
+        if not _rls_scope_covers(data.get("rls_scope"), current_rls):
+            return False
+        # Verify schema, table, and column SELECT privileges via ExecutorStart with zero data scan.
+        await cursor.execute(f"SELECT 1 FROM ({query}) AS _compass_auth_check WHERE false")
+        return True
+
     token = current_execution.set(None)
     try:
-        result = await control.perform(lambda: query_database_live(call, binding, control))
+        return await control.perform(lambda: read_database(binding, control, check_access))
+    except (SqlRejected, DatabaseIdentityMismatch, *ACCESS_DENIED_PG_ERRORS):
+        return False
     finally:
         current_execution.reset(token)
-    return isinstance(result, DatabaseResult) and open_digest(result) == data.get("fingerprint")
 
 
 def session_results(journal, trusted):
@@ -690,6 +734,19 @@ def session_results(journal, trusted):
     from compass_agent.semantic.results import invitation_eligibility
 
     eligible = invitation_eligibility(results, service.store, trusted, journal.run_id)
+    import logging
+
+    log = logging.getLogger(__name__)
+
+    def _allowed_or_skip(ref_id, refs):
+        try:
+            return allows(service.store, trusted, refs, epoch=journal.epoch)
+        except ModelError as exc:
+            if exc.status >= 500:
+                log.warning("semantic.session_results.source_unavailable offer_id=%s", ref_id)
+                return False
+            raise
+
     return [
         {
             "result_ref": ref,
@@ -704,5 +761,5 @@ def session_results(journal, trusted):
             "reusable": ref in eligible,
         }
         for ref, status, data in results
-        if status != "saved" and allows(service.store, trusted, data["refs"], epoch=journal.epoch)
+        if status != "saved" and _allowed_or_skip(ref, data["refs"])
     ]

@@ -561,7 +561,18 @@ class RuntimeStore:
                         if not old.config_snapshot.get("contextRuntime"):
                             continue
                         refs = messages[1].source_refs or []
-                        if not allows(self, trusted, refs):
+                        try:
+                            allowed = allows(self, trusted, refs)
+                        except ModelError as exc:
+                            if exc.status >= 500:
+                                import logging
+
+                                logging.getLogger(__name__).warning(
+                                    "runtime.history.source_unavailable run_id=%s", old.id
+                                )
+                                continue
+                            raise
+                        if not allowed:
                             continue
                         answer = final_text(self, tx, old.id)
                         if not answer:

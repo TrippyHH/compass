@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>量化评测对比报告（comparison） · Compass Chapter 05 SDD</title>
+  <link rel="stylesheet" href="../_design/review-base.css">
+  <link rel="stylesheet" href="../_design/project-theme.css">
+  <style>
+    .sdd-meta { display:flex; flex-wrap:wrap; gap:8px; margin-top:12px; align-items:center; }
+    .meta-pill { display:inline-block; padding:3px 10px; border-radius:999px; font-size:12px;
+      background:var(--doc-brand-soft); color:var(--doc-brand); border:1px solid var(--doc-border); }
+    .raw-btn { margin-left:auto; padding:5px 12px; border-radius:8px; font-size:12px; font-weight:600;
+      border:1px solid var(--doc-brand); color:var(--doc-brand); text-decoration:none; }
+    .raw-btn:hover { background:var(--doc-brand); color:#fff; }
+    .md-article { max-width:960px; margin:0 auto; }
+    .md-article h1 { font-size:1.75rem; margin-bottom:16px; }
+    .md-article h2 { margin-top:28px; padding-bottom:6px; border-bottom:1px solid var(--doc-border); }
+    .md-article h3 { margin-top:20px; }
+    .md-article hr { border:0; border-top:1px solid var(--doc-border); margin:24px 0; }
+    .md-article blockquote { margin:14px 0; padding:10px 14px; border-left:3px solid var(--doc-brand);
+      background:var(--doc-surface-muted); border-radius:0 8px 8px 0; }
+  </style>
+  <script defer src="../_design/review-runtime.js"></script>
+</head>
+<body data-layout="editorial">
+  <header class="doc-topbar">
+    <div class="brand-id"><span>Compass · SDD 资产审阅</span></div>
+    <div class="topbar-right">
+      <nav class="doc-nav" aria-label="SDD 文档导航"><a href="../index.html">← 返回主报告</a><a href="../design/TECH_DESIGN.html">图解方案页</a><a href="BRIEF.html">BRIEF</a><a href="PRD.html">PRD</a><a href="TECH_DESIGN.html">TECH_DESIGN</a><a href="design_review.html">design_review</a><a href="TEST_PLAN.html">TEST_PLAN</a><a href="code_review.html">code_review</a><a href="diagnosis_evidence.html">diagnosis_evidence</a><a href="comparison.html" aria-current="page">comparison</a></nav>
+    </div>
+  </header>
+  <div class="doc-shell">
+    <main id="main-content" class="md-article">
+      <div class="doc-section">
+        <div class="sdd-meta">
+          
+          <a class="raw-btn" href="raw/comparison.md">查看原始 Markdown</a>
+        </div>
+      </div>
+      <article class="doc-section">
+        <h1 id="sec-1">Compass Agent Runtime P0 稳定性评测对比报告</h1>
+<ul><li>生成时间：2026-12-11T15:09:56.295350+00:00</li><li>基线标签：<code>lesson-23-checkpoint-20261122</code>（label=<code>baseline</code>，git=<code>98bda8b</code>）</li><li>改进版本：label=<code>improved</code>（git=<code>98bda8b</code>）</li></ul>
+<h2 id="sec-2">1. 核心指标前后对比</h2>
+<div class="table-wrap"><table><thead><tr><th>指标</th><th>基线（修复前）</th><th>改进后（修复后）</th><th>变化</th></tr></thead><tbody><tr><td>总体用例通过率</td><td>2/8 (25.0%)</td><td>8/8 (100.0%)</td><td>+75.0%</td></tr><tr><td>正常主路径任务成功率（E01–E04）</td><td>50.0%</td><td>100.0%</td><td>+50.0%</td></tr><tr><td>故障/边界异常收敛率（E05–E08）</td><td>0.0%</td><td>100.0%</td><td>+100.0%</td></tr><tr><td>正常路径平均耗时（秒）</td><td>38.24s</td><td>31.04s</td><td>-7.20s</td></tr><tr><td><code>model_failed</code> 误报触发次数</td><td>1</td><td>0</td><td>-1</td></tr><tr><td><code>source_access_denied</code> 误拒绝次数</td><td>2</td><td>0</td><td>-2</td></tr><tr><td>运行中控制 <code>409 version_conflict</code> 次数</td><td>5</td><td>0</td><td>-5</td></tr></tbody></table></div>
+<h2 id="sec-3">2. 逐用例详细对比</h2>
+<div class="table-wrap"><table><thead><tr><th>用例</th><th>类别</th><th>场景</th><th>基线结果</th><th>改进后结果</th><th>耗时（前 -&gt; 后）</th></tr></thead><tbody><tr><td>E01</td><td>normal</td><td>简单业务问答（无复杂开放 SQL）</td><td>✅ PASS</td><td>✅ PASS</td><td>85.18s -&gt; 11.1s</td></tr><tr><td>E02</td><td>normal</td><td>零售开放 SQL 分析（触发 database_query + semantic_open 复核）</td><td>❌ FAIL (restricted_run_result)</td><td>✅ PASS</td><td>20.01s -&gt; 47.21s</td></tr><tr><td>E03</td><td>normal</td><td>开放 SQL 多轮追问与历史消息回看（2 轮）</td><td>❌ FAIL (probe_failed)</td><td>✅ PASS</td><td>21.84s -&gt; 39.42s</td></tr><tr><td>E04</td><td>normal</td><td>指标语义查询（语义包/指标口径）</td><td>✅ PASS</td><td>✅ PASS</td><td>25.93s -&gt; 26.41s</td></tr><tr><td>E05</td><td>fault_boundary</td><td>运行中进度推进后以初始版本 expectedVersion=1 发起 pause</td><td>❌ FAIL (409)</td><td>✅ PASS</td><td>32.36s -&gt; 2.94s</td></tr><tr><td>E06</td><td>fault_boundary</td><td>运行中进度推进后以初始版本 expectedVersion=1 发起 cancel + 重复 cancel 幂等</td><td>❌ FAIL (409)</td><td>✅ PASS</td><td>44.27s -&gt; 3.24s</td></tr><tr><td>E07</td><td>fault_boundary</td><td>P0-1 故障注入：InterfaceError/ResourceUnconfirmed 503 分层、动态数据变更下 verify_open 与失败归因</td><td>❌ FAIL (probe_failed)</td><td>✅ PASS</td><td>1.357s -&gt; 1.638s</td></tr><tr><td>E08</td><td>fault_boundary</td><td>P0-1/P0-2 边界守卫：source_refs&gt;64、RLS 区域撤销即时拒绝、503 历史隔离与非法控制 409</td><td>❌ FAIL (probe_failed)</td><td>✅ PASS</td><td>0.04s -&gt; 0.021s</td></tr></tbody></table></div>
+      </article>
+    </main>
+  </div>
+</body>
+</html>

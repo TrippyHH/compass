@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>Feature 摘要（BRIEF） · Compass Chapter 05 SDD</title>
+  <link rel="stylesheet" href="../_design/review-base.css">
+  <link rel="stylesheet" href="../_design/project-theme.css">
+  <style>
+    .sdd-meta { display:flex; flex-wrap:wrap; gap:8px; margin-top:12px; align-items:center; }
+    .meta-pill { display:inline-block; padding:3px 10px; border-radius:999px; font-size:12px;
+      background:var(--doc-brand-soft); color:var(--doc-brand); border:1px solid var(--doc-border); }
+    .raw-btn { margin-left:auto; padding:5px 12px; border-radius:8px; font-size:12px; font-weight:600;
+      border:1px solid var(--doc-brand); color:var(--doc-brand); text-decoration:none; }
+    .raw-btn:hover { background:var(--doc-brand); color:#fff; }
+    .md-article { max-width:960px; margin:0 auto; }
+    .md-article h1 { font-size:1.75rem; margin-bottom:16px; }
+    .md-article h2 { margin-top:28px; padding-bottom:6px; border-bottom:1px solid var(--doc-border); }
+    .md-article h3 { margin-top:20px; }
+    .md-article hr { border:0; border-top:1px solid var(--doc-border); margin:24px 0; }
+    .md-article blockquote { margin:14px 0; padding:10px 14px; border-left:3px solid var(--doc-brand);
+      background:var(--doc-surface-muted); border-radius:0 8px 8px 0; }
+  </style>
+  <script defer src="../_design/review-runtime.js"></script>
+</head>
+<body data-layout="editorial">
+  <header class="doc-topbar">
+    <div class="brand-id"><span>Compass · SDD 资产审阅</span></div>
+    <div class="topbar-right">
+      <nav class="doc-nav" aria-label="SDD 文档导航"><a href="../index.html">← 返回主报告</a><a href="../design/TECH_DESIGN.html">图解方案页</a><a href="BRIEF.html" aria-current="page">BRIEF</a><a href="PRD.html">PRD</a><a href="TECH_DESIGN.html">TECH_DESIGN</a><a href="design_review.html">design_review</a><a href="TEST_PLAN.html">TEST_PLAN</a><a href="code_review.html">code_review</a><a href="diagnosis_evidence.html">diagnosis_evidence</a><a href="comparison.html">comparison</a></nav>
+    </div>
+  </header>
+  <div class="doc-shell">
+    <main id="main-content" class="md-article">
+      <div class="doc-section">
+        <div class="sdd-meta">
+          
+          <a class="raw-btn" href="raw/BRIEF.md">查看原始 Markdown</a>
+        </div>
+      </div>
+      <article class="doc-section">
+        <h1 id="sec-1">970: Agent Runtime 来源复核与控制并发稳定性改进</h1>
+<div class="table-wrap"><table><thead><tr><th>项</th><th>值</th></tr></thead><tbody><tr><td>Phase</td><td>done</td></tr><tr><td>Profile</td><td>standard</td></tr><tr><td>优先级</td><td>P0</td></tr><tr><td>负责人</td><td>hujianlei</td></tr><tr><td>目标日期</td><td>2026-12-11</td></tr><tr><td>涉及子系统</td><td>apps/agent</td></tr></tbody></table></div>
+<h2 id="sec-2">一句话描述</h2>
+<p>修复来源权限复核链路与运行中 pause/cancel 并发版本冲突两个 P0 稳定性缺陷，建立可复现评测集量化验证改进效果。</p>
+<h2 id="sec-3">背景</h2>
+<p>作业二实测定位两个高频 P0 稳定性问题：P0-1 来源权限复核在 Windows 下触发 ProactorEventLoop 异常并被误判为 403 source_access_denied 及 model_failed，且 verify_open 在每步全量重放用户 SQL 造成查询放大与动态数据失败，多轮 source_refs 超 64 条产生无效 transient 引用；P0-2 50ms 进度落盘持续递增 run.version，导致运行中 pause/cancel 频繁触发 409 version_conflict。</p>
+<h2 id="sec-4">关键决策</h2>
+<ul><li>不修改数据库 Schema（零迁移），保持 <code>ControlCommand.expectedVersion</code> 与 <code>RunError</code> 公开契约向后兼容。</li><li><code>verify_open</code> 采用「归属校验 + 连接/版本校验 + 只读 AST + RLS 分层守卫（非 RLS 走 <code>WHERE false</code>，RLS 启用表同步核验标准 <code>polpermissive</code>/<code>polroles</code> + <code>allowed</code> 守卫与 <code>rls_scope</code> 租户/区域覆盖性，策略收紧与未知策略均 fail-closed）+ 零行表/列权限检查」，0 业务行扫描且保留 0 延迟权限撤销。</li><li><code>_verified_read()</code> 统一收敛重试、单次告警、<code>psycopg</code> 驱动异常与 <code>ResourceUnconfirmed</code> 为 <code>503 source_authorization_unavailable</code>；<code>history_command()</code>、<code>list_results()</code>、<code>session_results()</code> 按条隔离 503，<code>decide_result()</code> 透传 503。</li><li>来源类失败在 <code>RunFailed.errorCode</code> 映射为 <code>internal_error</code>（通过 Pydantic <code>PrivateAttr</code> <code>_failure_reason</code> 在 <code>agent_runs.reason_code</code> 持久化精确原因码），并补齐 <code>models/errors.py</code> 4 条中文文案。</li><li><code>pause</code> / <code>cancel</code> 解耦进度流式版本漂移并支持同意图幂等，<code>resume</code> 与 HITL 审批维持严格乐观锁。</li></ul>
+<h2 id="sec-5">阶段产物</h2>
+<ul><li><a href="PRD.html">产品需求文档（PRD）</a></li><li><a href="TECH_DESIGN.html">技术方案（TECH_DESIGN）</a></li><li><a href="../design/TECH_DESIGN.html">技术方案审阅页（HTML）</a></li><li><a href="design_review.html">架构评审报告（design_review）</a></li><li><a href="TEST_PLAN.html">测试计划与验收报告（TEST_PLAN）</a></li><li><a href="code_review.html">代码审查报告（code_review）</a></li><li><a href="comparison.html">基线 vs 修复后量化评测报告</a></li></ul>
+<h2 id="sec-6">上下文索引</h2>
+<ul><li><a href="diagnosis_evidence.html">素材索引</a></li><li><a href="diagnosis_evidence.html">运行时稳定性诊断实证记录</a></li></ul>
+      </article>
+    </main>
+  </div>
+</body>
+</html>

@@ -1,5 +1,9 @@
 """Recheck the retained inputs before rendering, continuing, or exporting a Run."""
 
+import asyncio
+import json
+import logging
+import sys
 import time
 from datetime import UTC, datetime
 from uuid import UUID, uuid5
@@ -10,10 +14,125 @@ from sqlalchemy.orm import Session
 
 from compass_agent.data_connections.connections import DataConnections
 from compass_agent.data_connections.entities import DataConnection
-from compass_agent.data_connections.retail_access_refs import RETAIL_POLICY, expected_policy
+from compass_agent.data_connections.retail_access_refs import (
+    MAX_KEYS,
+    RETAIL_POLICY,
+    expected_policy,
+)
 from compass_agent.models.errors import ModelError
 from compass_agent.runtime.entities import AgentMessage, AgentRun
 from compass_agent.schemas import RUN_STREAM_LIMITS, TenantScope
+
+logger = logging.getLogger(__name__)
+
+ACCESS_DENIED_PG_ERRORS = (
+    psycopg.errors.InsufficientPrivilege,
+    psycopg.errors.UndefinedTable,
+    psycopg.errors.UndefinedColumn,
+    psycopg.errors.InvalidSchemaName,
+)
+
+
+def run_async(coro):
+    """Run async verification safely across platforms (Windows needs SelectorEventLoop)."""
+    if sys.platform == "win32":
+        return asyncio.run(coro, loop_factory=asyncio.SelectorEventLoop)
+    return asyncio.run(coro)
+
+
+def _compact_source_refs(items):
+    """Deduplicate and merge compatible metadata/retail source_refs before checking budget."""
+    compacted = []
+    seen_other = set()
+    meta_groups = {}
+    retail_groups = {}
+
+    for ref in items:
+        kind = ref.get("kind")
+        if kind == "metadata" and all(
+            k in ref for k in ("tenant", "workspace", "connection", "revision", "role", "columns")
+        ):
+            key = (
+                ref["tenant"],
+                ref["workspace"],
+                ref["connection"],
+                ref["revision"],
+                ref["role"],
+            )
+            group = meta_groups.setdefault(key, {})
+            for rel, cols in (ref.get("columns") or {}).items():
+                group.setdefault(rel, set()).update(cols)
+            continue
+        if kind == "retail" and all(
+            k in ref for k in ("tenant", "workspace", "connection", "revision", "role", "columns")
+        ):
+            key = (
+                ref["tenant"],
+                ref["workspace"],
+                ref["connection"],
+                ref["revision"],
+                ref["role"],
+            )
+            cols_map, keys_map = retail_groups.setdefault(key, ({}, {}))
+            for rel, cols in (ref.get("columns") or {}).items():
+                cols_map.setdefault(rel, set()).update(cols)
+            for entry in ref.get("keys") or ():
+                k_sig = (entry.get("relation"), entry.get("tenant"), entry.get("region"))
+                keys_map.setdefault(k_sig, entry)
+            continue
+        sig = json.dumps(ref, sort_keys=True, ensure_ascii=False, separators=(",", ":"))
+        if sig not in seen_other:
+            seen_other.add(sig)
+            compacted.append(ref)
+
+    for (tenant, workspace, connection, revision, role), cols_map in meta_groups.items():
+        compacted.append(
+            {
+                "kind": "metadata",
+                "tenant": tenant,
+                "workspace": workspace,
+                "connection": connection,
+                "revision": revision,
+                "role": role,
+                "columns": {rel: sorted(cols) for rel, cols in sorted(cols_map.items())},
+            }
+        )
+
+    for (tenant, workspace, connection, revision, role), (
+        cols_map,
+        keys_map,
+    ) in retail_groups.items():
+        merged_cols = {rel: sorted(cols) for rel, cols in sorted(cols_map.items())}
+        all_keys = list(keys_map.values())
+        if not all_keys:
+            compacted.append(
+                {
+                    "kind": "retail",
+                    "tenant": tenant,
+                    "workspace": workspace,
+                    "connection": connection,
+                    "revision": revision,
+                    "role": role,
+                    "columns": merged_cols,
+                    "keys": [],
+                }
+            )
+        else:
+            for start in range(0, len(all_keys), MAX_KEYS):
+                compacted.append(
+                    {
+                        "kind": "retail",
+                        "tenant": tenant,
+                        "workspace": workspace,
+                        "connection": connection,
+                        "revision": revision,
+                        "role": role,
+                        "columns": merged_cols,
+                        "keys": all_keys[start : start + MAX_KEYS],
+                    }
+                )
+    return compacted
+
 
 RESTRICTED = (
     "这份结果的来源当前不可读取。请重新查询。"
@@ -80,32 +199,46 @@ def record_sources_locked(store, tx, run, incoming, epoch):
                 }
                 if guard not in refs:
                     refs.append(guard)
+    refs = _compact_source_refs(refs)
     # Default terms are reauthorized in batches independently of the tool reference budget.
     counted = sum(not (r.get("kind") == "semantic" and r.get("default_term")) for r in refs)
     if counted > (MAX_SEARCH_REFS if search else 64):
-        refs = [{"kind": "source_set_blocked" if search else "transient"}]
+        if search:
+            refs = [{"kind": "source_set_blocked"}]
+        else:
+            transient = {"kind": "transient", "capturedAt": datetime.now(UTC).isoformat()}
+            if epoch is not None:
+                transient["epoch"] = str(epoch)
+            refs = [transient]
     message.source_refs = refs
 
 
 def _verified_read(check):
     from compass_agent.data_connections.transport import DatabaseIdentityMismatch
-    from compass_agent.tools.contracts import StopRequested, ToolRejected
+    from compass_agent.tools.contracts import ResourceUnconfirmed, StopRequested, ToolRejected
 
     for attempt in range(2):
         try:
             return check()
-        except (DatabaseIdentityMismatch, ToolRejected, StopRequested):
+        except (DatabaseIdentityMismatch, ToolRejected, StopRequested, *ACCESS_DENIED_PG_ERRORS):
             return False
         except ModelError as exc:
             if exc.status < 500:
                 return False
             if attempt:
+                logger.warning(
+                    "source_access.verification_unavailable error_type=%s code=%s",
+                    type(exc).__name__,
+                    exc.code,
+                )
                 raise
-        except (psycopg.OperationalError, TimeoutError) as exc:
+        except (psycopg.Error, TimeoutError, ResourceUnconfirmed) as exc:
             if attempt:
+                logger.warning(
+                    "source_access.verification_unavailable error_type=%s",
+                    type(exc).__name__,
+                )
                 raise ModelError("source_authorization_unavailable", 503) from exc
-        except psycopg.Error:
-            return False
         time.sleep(0.15)
 
 
@@ -151,13 +284,18 @@ def allows(store, context, refs, *, epoch=None, live_since=None, raise_unavailab
     semantic = [r for r in refs if r.get("kind") in {"semantic", "semantic_result"}]
     open_results = [r for r in refs if r.get("kind") == "semantic_open"]
     if open_results:
-        import asyncio
-
         from compass_agent.semantic.service import verify_open
 
+        seen_open = set()
+        unique_open = []
+        for r in open_results:
+            key = (r.get("run"), r.get("offer"))
+            if key not in seen_open:
+                seen_open.add(key)
+                unique_open.append(r)
         if not all(
-            _verified_read(lambda r=r: asyncio.run(verify_open(store, context, r)))
-            for r in open_results
+            _verified_read(lambda r=r: run_async(verify_open(store, context, r)))
+            for r in unique_open
         ):
             return False
     if semantic:
@@ -208,13 +346,13 @@ def allows(store, context, refs, *, epoch=None, live_since=None, raise_unavailab
                 return False
             grouped.setdefault(ref["connection"], []).append(ref)
         return all(_current_relations(bindings[key], group) for key, group in grouped.items())
-    except (
-        psycopg.errors.InsufficientPrivilege,
-        psycopg.errors.UndefinedColumn,
-        psycopg.errors.UndefinedTable,
-    ):
+    except ACCESS_DENIED_PG_ERRORS:
         return False
     except psycopg.Error as exc:
+        logger.warning(
+            "source_access.verification_unavailable error_type=%s",
+            type(exc).__name__,
+        )
         raise ModelError("source_authorization_unavailable", 503) from exc
 
 

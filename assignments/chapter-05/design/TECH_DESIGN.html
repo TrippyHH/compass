@@ -1,0 +1,265 @@
+<!doctype html>
+<html lang="zh-CN" data-generated-by="my-render-design-html">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>Agent Runtime 来源复核与控制并发稳定性改进 · 技术方案</title>
+  <link rel="stylesheet" href="../_design/review-base.css">
+  <link rel="stylesheet" href="../_design/project-theme.css">
+  <script defer src="../_design/review-runtime.js"></script>
+</head>
+<body data-layout="bento">
+  <header class="doc-topbar">
+    <div class="brand-id">
+      <a href="../index.html" style="text-decoration:none;color:inherit;">← 主报告</a>
+      <span style="opacity:0.4;">|</span>
+      <span>Compass · 技术方案审阅</span>
+    </div>
+    <div class="topbar-right">
+      <nav class="doc-nav" data-toc aria-label="章节导航">
+        <a href="#arch">整体架构</a>
+        <a href="#flow">核心流程</a>
+        <a href="#modules">模块设计</a>
+        <a href="#compat">契约与安全</a>
+        <a href="#code">变更与代码</a>
+        <a href="#summary">方案小结</a>
+      </nav>
+    </div>
+  </header>
+  <div class="doc-shell">
+    <main id="main-content">
+      <section class="hero" aria-labelledby="doc-title">
+        <div>
+          <h1 id="doc-title">Agent Runtime 来源复核与控制并发稳定性改进</h1>
+          <p class="hero-lead">以零数据库迁移、零公开契约破坏的最小改动，根治来源权限复核链路异常（Windows 事件循环崩溃、全量 SQL 重放放大、多轮引用毒化与错误误报）及运行中 pause/cancel 并发 409 版本冲突。</p>
+        </div>
+        <figure class="hero-graphic">
+          <div class="svg-stage">
+            <svg viewBox="0 0 560 220" role="img" aria-label="来源复核与控制面稳定性改造总览">
+              <rect x="14" y="18" width="248" height="184" rx="12" fill="var(--doc-surface-muted)" stroke="var(--doc-border-strong)" stroke-width="1.5"/>
+              <text x="30" y="44" fill="var(--doc-brand)" font-size="13" font-weight="700">P0-1 来源权限复核链路</text>
+              <rect x="28" y="58" width="220" height="34" rx="8" fill="var(--doc-surface)" stroke="var(--doc-border)"/>
+              <text x="40" y="79" fill="var(--doc-text)" font-size="11.5">_run_async(SelectorEventLoop)</text>
+              <rect x="28" y="102" width="220" height="38" rx="8" fill="var(--doc-surface)" stroke="var(--doc-brand)"/>
+              <text x="40" y="119" fill="var(--doc-text)" font-size="11.5">verify_open: 零行权限计划检查</text>
+              <text x="40" y="133" fill="var(--doc-text-secondary)" font-size="10">WHERE false · 0 行扫描 · 去重</text>
+              <rect x="28" y="150" width="220" height="38" rx="8" fill="var(--doc-surface)" stroke="var(--doc-border)"/>
+              <text x="40" y="167" fill="var(--doc-text)" font-size="11.5">异常分层: 403 权限 / 503 不可用</text>
+              <text x="40" y="181" fill="var(--doc-text-secondary)" font-size="10">RunFailed=internal_error + 精确 reason</text>
+
+              <rect x="298" y="18" width="248" height="184" rx="12" fill="var(--doc-surface-muted)" stroke="var(--doc-border-strong)" stroke-width="1.5"/>
+              <text x="314" y="44" fill="var(--doc-brand)" font-size="13" font-weight="700">P0-2 运行态控制面并发</text>
+              <rect x="312" y="58" width="220" height="34" rx="8" fill="var(--doc-surface)" stroke="var(--doc-border)"/>
+              <text x="324" y="79" fill="var(--doc-text)" font-size="11.5">50ms ProgressSink 持续推进 version</text>
+              <rect x="312" y="102" width="220" height="38" rx="8" fill="var(--doc-surface)" stroke="var(--doc-brand)"/>
+              <text x="324" y="119" fill="var(--doc-text)" font-size="11.5">pause / cancel 容忍进度版本漂移</text>
+              <text x="324" y="133" fill="var(--doc-text-secondary)" font-size="10">1 &lt;= expected &lt;= current · 同意图幂等</text>
+              <rect x="312" y="150" width="220" height="38" rx="8" fill="var(--doc-surface)" stroke="var(--doc-border)"/>
+              <text x="324" y="167" fill="var(--doc-text)" font-size="11.5">resume / HITL / 超前版本严格 409</text>
+              <text x="324" y="181" fill="var(--doc-text-secondary)" font-size="10">零 DB 迁移 · 零 API 契约破坏</text>
+            </svg>
+          </div>
+          <figcaption>双 P0 缺陷解耦改造边界：权限复核与控制并发各自闭环收敛</figcaption>
+        </figure>
+        <div class="hero-bento-metrics">
+          <div class="metric-card">
+            <span class="metric-label">数据库 Schema 迁移</span>
+            <strong class="metric-value">0 项</strong>
+            <span class="metric-note">完全复用既有表结构与索引</span>
+          </div>
+          <div class="metric-card">
+            <span class="metric-label">公开 API 契约变更</span>
+            <strong class="metric-value">0 破坏</strong>
+            <span class="metric-note">保留 expectedVersion 与 RunError</span>
+          </div>
+          <div class="metric-card">
+            <span class="metric-label">verify_open 数据行扫描</span>
+            <strong class="metric-value">0 行</strong>
+            <span class="metric-note">替代原全量 SQL 重放与摘要比对</span>
+          </div>
+          <div class="metric-card">
+            <span class="metric-label">核心修改文件数</span>
+            <strong class="metric-value">9 个</strong>
+            <span class="metric-note">均位于 apps/agent/src/compass_agent</span>
+          </div>
+        </div>
+      </section>
+
+      <div class="sections-flow">
+        <section id="arch" class="doc-section">
+          <h2><span data-icon="architecture" aria-hidden="true"></span>设计原则与整体架构</h2>
+          <p>本次改进遵循 MVP 最小改动原则：不引入额外缓存层、不修改数据库表结构、不破坏外部 API 契约，在保持权限撤销 0 延迟生效的前提下消除两类 P0 运行时故障。</p>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr><th>约束原则</th><th>具体落点</th></tr>
+              </thead>
+              <tbody>
+                <tr><td>零数据库迁移</td><td>不改动 <code>apps/agent/db/main/sql/*</code>，直接复用 <code>semantic_metric_offers.private_payload</code> 既有字段。</td></tr>
+                <tr><td>安全不降级</td><td><code>verify_open</code> 仍每次实时核验 Offer 归属、连接版本、只读 AST、<code>_ALLOWED_RELATIONS</code> 及 PostgreSQL <code>ExecCheckPermissions()</code>，无过期权限缓存风险。</td></tr>
+                <tr><td>异常精准分层</td><td>严格区分「真实权限拒绝（403）」与「驱动/连接不可用（503）」，不再将来源类失败误报为 <code>model_failed</code>。</td></tr>
+                <tr><td>控制语义分层</td><td>区分「流式进度落盘版本递增」与「状态机跃迁冲突」，仅放宽活动态 <code>pause</code>/<code>cancel</code> 落后版本校验，保留 <code>resume</code>/HITL 严格乐观锁。</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <section id="flow" class="doc-section">
+          <h2><span data-icon="flow" aria-hidden="true"></span>核心改造流程</h2>
+
+          <figure class="diagram-card" data-diagram>
+            <div class="diagram-output" tabindex="0" hidden></div>
+            <figcaption>P0-1 来源权限复核与错误分类收敛流</figcaption>
+            <details>
+              <summary>查看图源</summary>
+              <pre data-mermaid>flowchart TD
+    accTitle: 来源权限复核、RLS 分层守卫与 503 隔离流
+    A["allows(store, context, refs, epoch)"] --&gt; B{"ref 类型"}
+    B -- "metadata / retail" --&gt; C["_verified_read() 统一重试与异常分层"]
+    B -- "semantic_open" --&gt; D["seen_open 去重 -&gt; _verified_read(run_async(verify_open))"]
+    B -- "semantic_result" --&gt; E["read_sources -&gt; run_async(verify_witness)"]
+    D --&gt; D1["Windows: SelectorEventLoop"]
+    D1 --&gt; D2["Offer 归属 + Connection/Revision + parse_read_sql"]
+    D2 --&gt; D3["read_database: 允许关系 + row_security_active + pg_policy"]
+    D3 --&gt; D4{"是否启用 RLS?"}
+    D4 -- "否" --&gt; D5["WHERE false 零行表/列权限检查"]
+    D4 -- "是" --&gt; D6{"标准 allowed 守卫且有 rls_scope?"}
+    D6 -- "否" --&gt; F403["返回 False -&gt; 403 source_access_denied"]
+    D6 -- "是" --&gt; D7["核验当前 tenant + all_regions/region_ids 覆盖原见证"]
+    D7 -- "未覆盖" --&gt; F403
+    D7 -- "覆盖" --&gt; D5
+    D5 -- "通过 (0 行扫描)" --&gt; OK["允许访问"]
+    D5 -- "权限/身份拒绝" --&gt; F403
+    D5 -- "驱动/超时/ResourceUnconfirmed" --&gt; F503["重试 1 次 + 单次 warning -&gt; 503 source_authorization_unavailable"]
+    F403 --&gt; G["RunFailed(internal_error) + _failure_reason 落库"]
+    F503 --&gt; G
+    F503 --&gt; H["history_command / list_results / session_results 按条跳过"]</pre>
+            </details>
+          </figure>
+
+          <figure class="diagram-card" data-diagram>
+            <div class="diagram-output" tabindex="0" hidden></div>
+            <figcaption>P0-2 运行中控制指令版本与幂等状态流</figcaption>
+            <details>
+              <summary>查看图源</summary>
+              <pre data-mermaid>flowchart TD
+    accTitle: 控制指令版本校验与幂等流
+    CMD["apply_control(pause | cancel | resume)"] --&gt; IDEM{"command_id 已有回执?"}
+    IDEM -- "是" --&gt; RET0["返回历史回执"]
+    IDEM -- "否" --&gt; KIND{"指令类型"}
+    KIND -- "resume" --&gt; R1{"run.version == expected_version?"}
+    R1 -- "否" --&gt; E409V["409 version_conflict"]
+    R1 -- "是" --&gt; R2["严格乐观锁恢复逻辑"]
+    KIND -- "pause / cancel" --&gt; V1{"expected_version &gt; run.version?"}
+    V1 -- "是" --&gt; E409V
+    V1 -- "否" --&gt; T1{"run.status in TERMINAL?"}
+    T1 -- "是" --&gt; E409T["409 run_terminal"]
+    T1 -- "否" --&gt; PC{"pause 还是 cancel?"}
+    PC -- "pause" --&gt; P1{"run.status == running?"}
+    P1 -- "否" --&gt; P2{"expected != current?"}
+    P2 -- "是" --&gt; E409V
+    P2 -- "否" --&gt; E409S["409 state_conflict"]
+    P1 -- "是" --&gt; P3{"control_intent == pause?"}
+    P3 -- "是" --&gt; PIDEM["记录回执并幂等返回"]
+    P3 -- "否" --&gt; PSET["置 control_intent=pause + outbox"]
+    PC -- "cancel" --&gt; C1{"run.status == cancelling?"}
+    C1 -- "是" --&gt; CIDEM["记录回执并幂等返回"]
+    C1 -- "否" --&gt; CSET["进入 cancelling / canceled"]</pre>
+            </details>
+          </figure>
+        </section>
+
+        <section id="modules" class="doc-section">
+          <h2><span data-icon="module" aria-hidden="true"></span>模块职责与关键逻辑</h2>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr><th>模块</th><th>职责</th><th>关键边界保护</th></tr>
+              </thead>
+              <tbody>
+                <tr><td><code>context_runtime/source_access.py</code></td><td>统一 <code>_run_async()</code>；收紧 <code>_verified_read()</code> 异常分类；<code>allows()</code> 去重 <code>semantic_open</code>；<code>record_sources_locked()</code> 合并与安全降级。</td><td>超 64 条降级为 <code>transient</code> 时必带 <code>epoch</code> 与 <code>capturedAt</code>；驱动错误抛出 503 而非返回 False。</td></tr>
+                <tr><td><code>semantic/service.py</code></td><td><code>read_sources()</code> 改用 <code>_run_async()</code>；重构 <code>verify_open()</code> 执行零行只读权限计划检查。</td><td>验证 <code>owner_id</code>、<code>connection</code>、<code>revision</code>、<code>parse_read_sql</code>、<code>_ALLOWED_RELATIONS</code> 与 <code>WHERE false</code>，不比对可变行指纹。</td></tr>
+                <tr><td><code>schemas.py</code> / <code>runtime/service.py</code> / <code>durable_service.py</code></td><td>在 <code>RunFailed</code> 挂载 <code>PrivateAttr</code> <code>_failure_reason</code>，区分来源类失败与真实模型失败。</td><td>来源类失败映射 <code>errorCode="internal_error"</code>，同时在 <code>agent_runs.reason_code</code> 保留精确来源错误码；真实模型失败仍记 <code>model_failed</code>。</td></tr>
+                <tr><td><code>runtime/commands.py</code></td><td>在 <code>apply_control()</code> 对 <code>pause</code> / <code>cancel</code> 放宽进度版本漂移并支持同意图幂等。</td><td>拦截 <code>expected_version &gt; run.version</code>、终态 Run、非 <code>running</code> 态 <code>pause</code> 与过期版本 <code>resume</code>。</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <section id="compat" class="doc-section">
+          <h2><span data-icon="database" aria-hidden="true"></span>数据结构、契约与安全评估</h2>
+          <p>本方案不涉及任何关系型数据库表或迁移变更。唯一内存态扩展是在 <code>RunFailed</code> 上新增 Pydantic <code>PrivateAttr</code> 字段 <code>_failure_reason</code>（不进入 JSON 序列化与 OpenAPI Schema），因此 <code>contracts/*.json</code> 与前端生成类型保持零变更。</p>
+          <ul>
+            <li><strong>权限撤销实时性</strong>：<code>verify_open</code> 不缓存跨请求权限结果，一旦数据连接 <code>revision</code> 变更或只读角色表/列 <code>SELECT</code> 权限被撤销，下次复核立即返回拒绝。</li>
+            <li><strong>PostgreSQL 零行权限检查语义</strong>：<code>SELECT 1 FROM (&lt;query&gt;) AS _compass_auth_check WHERE false</code> 会进入执行器初始化阶段触发 <code>ExecCheckPermissions()</code> 并执行 RLS 策略改写，随后被优化器折叠为 0 行扫描。</li>
+            <li><strong>前端零改动收益</strong>：Web 既有 <code>sourceAccessNotice(turn.runtimeFailure?.reasonCode ?? turn.terminal.errorCode)</code> 已内置全部来源类中文提示，消除 <code>model_failed</code> 误报后即可直接准确展示。</li>
+          </ul>
+        </section>
+
+        <section id="code" class="doc-section">
+          <h2><span data-icon="code" aria-hidden="true"></span>变更文件与拟议核心代码</h2>
+          <pre><code class="language-diff">! apps/agent/src/compass_agent/context_runtime/source_access.py        # run_async / _verified_read 统一 503(含 ResourceUnconfirmed) / seen_open 去重 / 先合并后计数与 transient 补齐
+! apps/agent/src/compass_agent/tools/builtin/database_query/__init__.py # 同游标捕获轻量 rlsScope（仅 RLS 启用表）
+! apps/agent/src/compass_agent/semantic/service.py                     # read_sources 用 run_async / verify_open 零行权限检查 + RLS 分层守卫 / session_results 503 隔离
+! apps/agent/src/compass_agent/semantic/results.py                     # list_results 单条 503 隔离
+! apps/agent/src/compass_agent/runtime/store.py                        # history_command 历史轮次 503 隔离
+! apps/agent/src/compass_agent/schemas.py                              # RunFailed 使用 PrivateAttr 声明 _failure_reason
+! apps/agent/src/compass_agent/runtime/service.py                      # 来源类 ModelError 映射 internal_error 并附带 _failure_reason
+! apps/agent/src/compass_agent/runtime/durable_service.py              # store.finish 优先落库 _failure_reason
+! apps/agent/src/compass_agent/models/errors.py                        # 补齐 source_access_denied / source_authorization_unavailable / state_conflict / run_terminal 文案
+! apps/agent/src/compass_agent/runtime/commands.py                     # control() 对 pause/cancel 版本漂移容错与同意图幂等
++ apps/agent/tests/test_runtime_stability_p0.py                        # P0-1 / P0-2 全路径单元测试与回归保护</code></pre>
+
+          <div data-tabs>
+            <button type="button" data-tab="p01" aria-selected="true">拟议代码 · P0-1 verify_open &amp; _run_async</button>
+            <button type="button" data-tab="p02">拟议代码 · P0-2 apply_control</button>
+            <div data-panel="p01">
+              <pre><code class="language-python"># 拟议代码：context_runtime/source_access.py
+def run_async(coro):
+    if sys.platform == "win32":
+        return asyncio.run(coro, loop_factory=asyncio.SelectorEventLoop)
+    return asyncio.run(coro)
+
+# 拟议代码：semantic/service.py (verify_open 零行只读权限校验)
+query, relations = parse_read_sql(sql_text)
+async def check_access(cursor):
+    await cursor.execute("SET LOCAL search_path = pg_catalog")
+    if relations:
+        await cursor.execute(_ALLOWED_RELATIONS, (relations,))
+        allowed = {row[0] for row in await cursor.fetchall()}
+        if not set(relations) &lt;= allowed:
+            return False
+    await cursor.execute(f"SELECT 1 FROM ({query}) AS _compass_auth_check WHERE false")
+    return True</code></pre>
+            </div>
+            <div data-panel="p02" hidden>
+              <pre><code class="language-python"># 拟议代码：runtime/commands.py (apply_control 分层校验)
+if kind == "resume":
+    if run.version != command.expected_version:
+        raise ModelError("version_conflict", 409, run.version)
+else:
+    if command.expected_version &gt; run.version:
+        raise ModelError("version_conflict", 409, run.version)
+    if run.status in TERMINAL:
+        raise ModelError("run_terminal", 409, run.version)
+    if kind == "pause":
+        if run.status != "running":
+            if command.expected_version != run.version:
+                raise ModelError("version_conflict", 409, run.version)
+            raise ModelError("state_conflict", 409, run.version)
+        if run.control_intent == "pause":
+            return _record_idempotent_receipt(tx, run, command)</code></pre>
+            </div>
+          </div>
+        </section>
+
+        <section id="summary" class="doc-section">
+          <h2><span data-icon="summary" aria-hidden="true"></span>方案小结</h2>
+          <p>本方案将两类 P0 运行时不稳定问题精准收敛在 <code>apps/agent</code> 内部 6 个源码文件，零数据库迁移、零外部 API 契约破坏。P0-1 以「Windows <code>SelectorEventLoop</code> + 零行只读权限计划检查 + 403/503 异常分层 + refs 安全降级」根除复核崩溃、查询放大与误报；P0-2 将运行中 <code>pause</code>/<code>cancel</code> 从 50ms 进度版本漂移中解耦并引入同意图幂等，同时完整守护 <code>resume</code> 乐观锁与安全边界。</p>
+        </section>
+      </div>
+    </main>
+  </div>
+</body>
+</html>
