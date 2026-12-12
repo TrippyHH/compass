@@ -169,16 +169,34 @@ async def capture_rls_scope(cursor, binding, relations):
 
     region_ids: list[int] = []
     if needs_region and not all_regions:
+        # Prefer tiny geo_area dimension table (0 fact rows scanned); fall back to order_header.
+        region_rows = None
         try:
             await cursor.execute(
                 pg_sql.SQL(
-                    "SELECT DISTINCT region_id FROM {}.order_header "
-                    "WHERE region_id IS NOT NULL ORDER BY region_id LIMIT 1025"
+                    "SELECT DISTINCT region_id FROM {}.geo_area "
+                    "WHERE geo_level = 'REGION' AND region_id IS NOT NULL "
+                    "ORDER BY region_id LIMIT 1025"
                 ).format(pg_sql.Identifier(data_schema))
             )
             region_rows = await cursor.fetchall()
-        except rls_denied_errors:
-            return allowed, {"mode": "unsupported"}
+        except (
+            psycopg.errors.UndefinedTable,
+            psycopg.errors.UndefinedColumn,
+            psycopg.errors.InsufficientPrivilege,
+        ):
+            region_rows = None
+        if region_rows is None:
+            try:
+                await cursor.execute(
+                    pg_sql.SQL(
+                        "SELECT DISTINCT region_id FROM {}.order_header "
+                        "WHERE region_id IS NOT NULL ORDER BY region_id LIMIT 1025"
+                    ).format(pg_sql.Identifier(data_schema))
+                )
+                region_rows = await cursor.fetchall()
+            except rls_denied_errors:
+                return allowed, {"mode": "unsupported"}
         region_ids = [int(r[0]) for r in region_rows]
         if len(region_ids) > 1024:
             return allowed, {"mode": "unsupported"}

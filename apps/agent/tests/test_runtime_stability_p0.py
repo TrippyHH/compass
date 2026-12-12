@@ -512,3 +512,269 @@ def test_control_cancel_tolerates_progress_drift_and_preserves_resume_optimistic
             ctx,
         )
     assert (pause_state_exc.value.status, pause_state_exc.value.code) == (409, "state_conflict")
+
+
+def test_capture_rls_scope_prefers_geo_area_dimension_before_order_header():
+    from compass_agent.data_connections.legacy import LegacyScopeCheck
+    from compass_agent.tools.builtin.database_query import capture_rls_scope
+
+    binding = SimpleNamespace(scope_check=LegacyScopeCheck(tenant_id=101, role="ro"))
+    executed: list[str] = []
+
+    class _GeoAreaCursor:
+        def __init__(self):
+            self.step = 0
+
+        async def execute(self, query, _params=None):
+            self.step += 1
+            executed.append(str(query))
+
+        async def fetchall(self):
+            if self.step == 1:
+                return [
+                    ("core.order_header", "core", True, ["sec.allowed(tenant_id, region_id)"], True)
+                ]
+            return [(1,), (2,)]
+
+        async def fetchone(self):
+            return (False,)
+
+    allowed, scope = source_access.run_async(
+        capture_rls_scope(_GeoAreaCursor(), binding, ["core.order_header"])
+    )
+    assert allowed == {"core.order_header"}
+    assert scope["mode"] == "guard"
+    assert scope["regionIds"] == [1, 2]
+    assert any("geo_area" in q for q in executed)
+    assert not any("order_header" in q for q in executed)
+
+
+def test_control_cross_epoch_duplicate_request_id_and_concurrent_resume():
+    epoch1, epoch2 = uuid4(), uuid4()
+    run = SimpleNamespace(
+        id=uuid4(),
+        version=15,
+        status="running",
+        control_intent=None,
+        recovery_status="ready",
+        cleanup_status="none",
+        execution_epoch=epoch2,
+        reason_code=None,
+        finished_at=None,
+    )
+    store = _FakeControlStore(run)
+    ctx = _trusted_context()
+
+    # Cross-epoch stale expectedVersion=1 pause succeeds after epoch changed epoch1 -> epoch2
+    assert epoch1 != epoch2
+    req_id = uuid4()
+    cmd = ControlCommand(requestId=req_id, expectedVersion=1)
+    first = commands.control(store, run.id, "pause", cmd, ctx)
+    assert first["version"] == 16
+    # Exact same requestId replays cached receipt without bumping outbox
+    replay = commands.control(store, run.id, "pause", cmd, ctx)
+    assert replay == first
+    assert store.outbox_calls == 1
+
+    # Cross-epoch stale expectedVersion=1 cancel also succeeds
+    run.execution_epoch = uuid4()
+    c_req = uuid4()
+    c_cmd = ControlCommand(requestId=c_req, expectedVersion=1)
+    canceled = commands.control(store, run.id, "cancel", c_cmd, ctx)
+    assert canceled["status"] == "cancelling"
+    assert commands.control(store, run.id, "cancel", c_cmd, ctx) == canceled
+
+    # Concurrent resume: first matching caller succeeds; second gets 409 version_conflict
+    run.status = "paused"
+    run.execution_epoch = None
+    cur_ver = run.version
+    res1 = commands.control(
+        store,
+        run.id,
+        "resume",
+        ControlCommand(requestId=uuid4(), expectedVersion=cur_ver),
+        ctx,
+    )
+    assert res1["version"] == cur_ver + 1
+    with pytest.raises(ModelError) as exc_info:
+        commands.control(
+            store,
+            run.id,
+            "resume",
+            ControlCommand(requestId=uuid4(), expectedVersion=cur_ver),
+            ctx,
+        )
+    assert (exc_info.value.status, exc_info.value.code, exc_info.value.current_version) == (
+        409,
+        "version_conflict",
+        cur_ver + 1,
+    )
+
+
+def test_history_command_behavior_isolates_503_from_prior_turn(monkeypatch):
+    from compass_agent.runtime.store import RuntimeStore
+    from compass_agent.schemas import TrustedContext
+
+    trusted = TrustedContext(
+        actor_user_id=uuid4(),
+        scope=TenantScope(kind="tenant", tenant_id=uuid4(), workspace_id=uuid4()),
+        purpose="chat",
+    )
+    run_id = uuid4()
+    session_id = uuid4()
+    old_bad = SimpleNamespace(id=uuid4(), config_snapshot={"contextRuntime": True})
+    old_good = SimpleNamespace(id=uuid4(), config_snapshot={"contextRuntime": True})
+    cur_run = SimpleNamespace(
+        id=run_id,
+        session_id=session_id,
+        ordinal=3,
+        config_snapshot={
+            "contextRuntime": True,
+            "context": trusted.model_dump(mode="json"),
+            "command": {
+                "requestId": str(uuid4()),
+                "question": "新问题",
+                "selection": {"mode": "fixed", "provider_id": str(uuid4())},
+            },
+        },
+    )
+    session_obj = SimpleNamespace(id=session_id, context_start_ordinal=1)
+    msg_map = {
+        old_bad.id: [
+            SimpleNamespace(public_content={"text": "旧问题1"}),
+            SimpleNamespace(
+                public_content={"text": "旧回答1"}, source_refs=[{"kind": "semantic_open"}]
+            ),
+        ],
+        old_good.id: [
+            SimpleNamespace(public_content={"text": "旧问题2"}),
+            SimpleNamespace(public_content={"text": "旧回答2"}, source_refs=[{"kind": "metadata"}]),
+        ],
+    }
+
+    class _FakeScalars:
+        def __init__(self, items):
+            self._items = items
+
+        def all(self):
+            return list(self._items)
+
+    class _FakeTx:
+        def __init__(self):
+            self.call = 0
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *_args):
+            return False
+
+        def begin(self):
+            return self
+
+        def get(self, _cls, key):
+            return cur_run if key == run_id else session_obj
+
+        def scalars(self, _stmt):
+            self.call += 1
+            if self.call == 1:
+                return _FakeScalars([old_good, old_bad])
+            if self.call == 2:
+                return _FakeScalars(msg_map[old_bad.id])
+            return _FakeScalars(msg_map[old_good.id])
+
+    def _fake_allows(_store, _trusted, refs):
+        if refs and refs[0]["kind"] == "semantic_open":
+            raise ModelError("source_authorization_unavailable", 503)
+        return True
+
+    import compass_agent.runtime.store as store_mod
+
+    monkeypatch.setattr(store_mod, "Session", lambda _engine: _FakeTx())
+    monkeypatch.setattr(source_access, "allows", _fake_allows)
+    monkeypatch.setattr(source_access, "final_text", lambda _s, _tx, _rid: "最终回答2")
+    monkeypatch.setattr(
+        source_access, "assistant_message", lambda _tx, _rid: SimpleNamespace(source_refs=[])
+    )
+
+    fake_store = SimpleNamespace(engine=None)
+    cmd = RuntimeStore.history_command(fake_store, run_id)  # type: ignore[arg-type]
+    assert len(cmd.history) == 1
+    assert cmd.history[0].question == "旧问题2"
+    assert cmd.history[0].answer == "最终回答2"
+
+
+def test_run_service_source_error_vs_real_model_error_behavior():
+    from compass_agent.harness.autonomy import AutonomyLimits
+    from compass_agent.runtime.control import OwnerKey, RunRegistry
+    from compass_agent.runtime.service import RunService
+    from compass_agent.schemas import AnalysisRunInput, TrustedContext
+
+    ctx = TrustedContext(
+        actor_user_id=uuid4(),
+        scope=TenantScope(kind="tenant", tenant_id=uuid4(), workspace_id=uuid4()),
+        purpose="chat",
+    )
+    command = AnalysisRunInput.model_validate(
+        {
+            "requestId": str(uuid4()),
+            "question": "统计总订单数",
+            "selection": {"mode": "fixed", "provider_id": str(uuid4())},
+        }
+    )
+
+    class _StubService(RunService):
+        def __init__(self, to_raise):
+            self._to_raise = to_raise
+            self.autonomy_limits = AutonomyLimits()
+            self.autonomy_profiles = None
+
+        async def _discover_tools(self, context, control, journal):
+            del context, control, journal
+            raise self._to_raise
+
+    async def _invoke(err):
+        control = RunRegistry().register(OwnerKey.from_context(ctx), lifetime_s=10)
+        emitted = []
+        result = await _StubService(err)._run(command, ctx, control, emitted.append, verifiers=())
+        return result, emitted
+
+    # 1. source_access_denied -> errorCode=internal_error + _failure_reason=database_access_denied
+    res_denied, _ = source_access.run_async(
+        _invoke(ModelError("source_access_denied", 403, reason_code="database_access_denied"))
+    )
+    assert isinstance(res_denied, RunFailed)
+    assert res_denied.error_code == "internal_error"
+    assert res_denied._failure_reason == "database_access_denied"
+
+    # 2. source_authorization_unavailable -> errorCode=internal_error + _failure_reason preserved
+    res_unavail, _ = source_access.run_async(
+        _invoke(ModelError("source_authorization_unavailable", 503))
+    )
+    assert isinstance(res_unavail, RunFailed)
+    assert res_unavail.error_code == "internal_error"
+    assert res_unavail._failure_reason == "source_authorization_unavailable"
+
+    # 3. Real upstream model error -> stays model_failed with no override
+    res_model, _ = source_access.run_async(_invoke(ModelError("model_unavailable_upstream", 502)))
+    assert isinstance(res_model, RunFailed)
+    assert res_model.error_code == "model_failed"
+    assert res_model._failure_reason is None
+
+
+def test_record_sources_search_mode_overflow_writes_source_set_blocked(monkeypatch):
+    epoch = uuid4()
+    fake_store = SimpleNamespace(require_epoch=lambda _r, _e: None)
+    fake_msg = SimpleNamespace(source_refs=[])
+    fake_run = SimpleNamespace(
+        id=uuid4(),
+        config_snapshot={
+            "contextRuntime": True,
+            "searchSnapshot": {"tenantId": "t1", "workspaceId": "w1"},
+        },
+    )
+    monkeypatch.setattr(source_access, "assistant_message", lambda _tx, _rid: fake_msg)
+    monkeypatch.setattr(source_access, "MAX_SEARCH_REFS", 3)
+    incoming = [{"kind": "document", "document_id": f"d-{i}"} for i in range(5)]
+    source_access.record_sources_locked(fake_store, None, fake_run, incoming, epoch)
+    assert fake_msg.source_refs == [{"kind": "source_set_blocked"}]
