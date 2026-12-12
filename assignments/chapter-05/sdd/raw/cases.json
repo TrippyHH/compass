@@ -29,7 +29,7 @@
       "category": "normal",
       "mode": "live_e2e_multiturn",
       "name": "开放 SQL 多轮追问与历史消息回看（2 轮）",
-      "question": "请使用 database_query 工具查询 retail_course.payment 表，统计不同 payment_method 的笔数前 3 名。",
+      "question": "请使用 database_query 工具直接查询 retail_course.payment 表，按 method 字段统计不同支付方式的笔数前 3 名，并用中文汇报结果。",
       "followUp": "基于上一轮的统计结果，请指出排名第一的支付方式并给出一句简短的运营建议，不需要再次查库。",
       "timeoutSec": 150
     },

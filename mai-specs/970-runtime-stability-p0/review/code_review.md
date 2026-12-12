@@ -122,3 +122,12 @@ updated_at: 2026-12-11
 | **Minor #2** | 补齐 `retail` 引用合并（含 `>64 keys` 分组）与非 `running` 态落后版本 `pause` 返回 `409 version_conflict` 单测。 | `pytest` 91 passed (0 failed)；`pyright` 11 文件 0 errors。 |
 
 **复验合并结论**：**可合并（Approved）**。
+
+---
+
+## 7. 终验升级补充（2026-12-12）
+
+针对作业评审提出的精确性与可复现性提升建议，进一步完成以下增强并复验通过：
+- **区域受限 RLS 取证优化**：`database_query/__init__.py:capture_rls_scope()` 优先查询小型地理维表 `geo_area`（`geo_level = 'REGION'`，0 业务事实行扫描），仅在缺失 `geo_area` 时降级 `order_header`；经真实隔离 PostgreSQL 17 实测验证事实表扫描行数 0（对比基线全量重放 301 行），维表扫描 5 行，耗时 23.39ms。
+- **单测与行为探针升级**：`test_runtime_stability_p0.py` 扩充至 **17 项**（新增 `geo_area` 维表优先、跨 epoch 过期 `pause`/`cancel`、重复 `requestId`、并发 `resume` 409、`RuntimeStore.history_command()` 503 隔离、`RunService._run()` 来源/模型归因与 `search` 模式 `source_set_blocked`）；`evals/chapter-05/run_eval.py` 彻底移除全部 `inspect.getsource`，升级为真实隔离 PG 撤权/数据变异探针、E05 严格 `paused` 断言、E01–E04 工具与业务答案校验、分离 E2E 错误与行为探针口径及非零退出码门禁。
+- **洁净定版 SHA 双端复测**：在 `98bda8b`（`dirty=0`）与 `7ba71a5`（`dirty=0`）两份洁净 worktree 上使用同一脚本/用例 SHA256 跑完全量 8 用例，在线 E2E `2/6 → 6/6 (100%)`、真实 PG/行为探针 `1/14 → 14/14 (100%)`，跨 11 个测试文件去重后 **137 passed, 0 failed**。

@@ -72,9 +72,9 @@
             <span class="metric-note">保留 expectedVersion 与 RunError</span>
           </div>
           <div class="metric-card">
-            <span class="metric-label">verify_open 数据行扫描</span>
-            <strong class="metric-value">0 行</strong>
-            <span class="metric-note">替代原全量 SQL 重放与摘要比对</span>
+            <span class="metric-label">verify_open 事实表扫描</span>
+            <strong class="metric-value">0 事实行</strong>
+            <span class="metric-note">非 RLS 0 行；受限 RLS 仅扫小型维表</span>
           </div>
           <div class="metric-card">
             <span class="metric-label">核心修改文件数</span>
@@ -190,7 +190,7 @@
           <p>本方案不涉及任何关系型数据库表或迁移变更。唯一内存态扩展是在 <code>RunFailed</code> 上新增 Pydantic <code>PrivateAttr</code> 字段 <code>_failure_reason</code>（不进入 JSON 序列化与 OpenAPI Schema），因此 <code>contracts/*.json</code> 与前端生成类型保持零变更。</p>
           <ul>
             <li><strong>权限撤销实时性</strong>：<code>verify_open</code> 不缓存跨请求权限结果，一旦数据连接 <code>revision</code> 变更或只读角色表/列 <code>SELECT</code> 权限被撤销，下次复核立即返回拒绝。</li>
-            <li><strong>PostgreSQL 零行权限检查语义</strong>：<code>SELECT 1 FROM (&lt;query&gt;) AS _compass_auth_check WHERE false</code> 会进入执行器初始化阶段触发 <code>ExecCheckPermissions()</code> 并执行 RLS 策略改写，随后被优化器折叠为 0 行扫描。</li>
+            <li><strong>PostgreSQL 权限检查与扫描边界</strong>：非 RLS 表执行 <code>SELECT 1 FROM (&lt;query&gt;) AS _compass_auth_check WHERE false</code>（0 行扫描）；RLS 启用表同步校验 <code>polpermissive</code>/<code>polroles</code> 与标准 <code>allowed</code> 守卫，区域受限角色优先查询 <code>geo_area</code> 小型维表（0 业务事实行扫描，仅在缺失 <code>geo_area</code> 的自定义库中回退 <code>order_header</code>）。</li>
             <li><strong>前端零改动收益</strong>：Web 既有 <code>sourceAccessNotice(turn.runtimeFailure?.reasonCode ?? turn.terminal.errorCode)</code> 已内置全部来源类中文提示，消除 <code>model_failed</code> 误报后即可直接准确展示。</li>
           </ul>
         </section>
