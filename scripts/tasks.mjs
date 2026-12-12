@@ -29,16 +29,28 @@ if (runtime && existsSync(path.join(root, ".env"))) {
   process.loadEnvFile(path.join(root, ".env"));
 }
 function version(command, optional = false) {
-  const result = spawnSync(command, ["--version"], { encoding: "utf8" });
-  if (result.status !== 0) {
-    if (optional) return "unavailable";
-    throw new Error(`Missing tool: ${command}`);
+  const isWin = process.platform === "win32";
+  const candidates = isWin
+    ? [`${command}.cmd`, `${command}.bat`, `${command}.exe`, command]
+    : [command];
+  for (const candidate of candidates) {
+    const result = spawnSync(candidate, ["--version"], { encoding: "utf8", shell: isWin });
+    if (result.status === 0) return result.stdout.trim();
   }
-  return result.stdout.trim();
+  if (optional) return "unavailable";
+  throw new Error(`Missing tool: ${command}`);
 }
-const turbo = path.join(root, "node_modules/.bin/turbo");
+const turboBase = path.join(root, "node_modules/.bin/turbo");
+function resolveWindowsShim(base) {
+  if (process.platform !== "win32") return base;
+  for (const candidate of [`${base}.cmd`, `${base}.bat`, `${base}.exe`]) {
+    if (existsSync(candidate)) return candidate;
+  }
+  return base;
+}
+const turbo = resolveWindowsShim(turboBase);
 if (!existsSync(turbo)) throw new Error("Run pnpm install --frozen-lockfile before tasks");
-const env = { ...process.env };
+const env = { ...process.env, PYTHONUTF8: "1", PYTHONIOENCODING: "utf-8" };
 // Runtime tasks are uncached. Missing Python tools must not block a Node-only task.
 if (!runtime) {
   env.CI_TOOLCHAIN_ID = [process.platform, process.arch, process.version, version("pnpm")].join(
@@ -75,7 +87,12 @@ if (interactive && !taskArgs.some((arg) => arg.startsWith("--dry"))) {
     ...(separator < 0 ? [] : args.slice(separator + 1)),
   ];
 }
-const child = spawn(command, forwarded, { cwd: root, stdio: "inherit", env });
+const winCmd = process.platform === "win32";
+const child = spawn(winCmd ? "cmd" : command, [...(winCmd ? ["/c", command] : []), ...forwarded], {
+  cwd: root,
+  stdio: "inherit",
+  env,
+});
 for (const signal of ["SIGINT", "SIGTERM"]) process.on(signal, () => child.kill(signal));
 child.on("error", (error) => {
   console.error(error.message);

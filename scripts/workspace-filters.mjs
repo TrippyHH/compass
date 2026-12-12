@@ -1,12 +1,22 @@
 import { spawnSync } from "node:child_process";
 import { realpathSync } from "node:fs";
 
+function pnpmCommand() {
+  if (process.platform !== "win32") return "pnpm";
+  for (const candidate of ["pnpm.cmd", "pnpm.bat", "pnpm.exe"]) {
+    const probe = spawnSync(candidate, ["--version"], { encoding: "utf8", shell: true });
+    if (probe.status === 0) return candidate;
+  }
+  return "pnpm";
+}
+
 // pnpm owns workspace discovery, including custom globs and excluded directories.
 export function workspacePackages(root) {
-  const result = spawnSync("pnpm", ["--recursive", "list", "--depth", "-1", "--json"], {
+  const result = spawnSync(pnpmCommand(), ["--recursive", "list", "--depth", "-1", "--json"], {
     cwd: root,
     encoding: "utf8",
     timeout: 15000,
+    shell: process.platform === "win32",
   });
   if (result.status !== 0)
     throw new Error(

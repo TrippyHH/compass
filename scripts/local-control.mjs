@@ -4,10 +4,18 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { mkdirSync, rmSync } from "node:fs";
 
+const controlIdentity = () =>
+  typeof process.getuid === "function"
+    ? String(process.getuid())
+    : createHash("sha256")
+        .update(process.env.USERNAME || "local")
+        .digest("hex")
+        .slice(0, 8);
+
 export const controlPath = (root) =>
   path.join(
     tmpdir(),
-    `compass-${process.getuid()}-${createHash("sha256").update(root).digest("hex").slice(0, 12)}`,
+    `compass-${controlIdentity()}-${createHash("sha256").update(root).digest("hex").slice(0, 12)}`,
     "control.sock",
   );
 
@@ -39,6 +47,9 @@ export function requestStop(root) {
 }
 
 export async function listenControl(root, stop) {
+  if (process.platform === "win32") {
+    return () => {};
+  }
   const file = controlPath(root);
   mkdirSync(path.dirname(file), { recursive: true, mode: 0o700 });
   // Probe stale sockets without sending a stop request to an existing supervisor.
