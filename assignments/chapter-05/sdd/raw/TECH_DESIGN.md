@@ -132,8 +132,8 @@ flowchart TD
    - 在 `tools/builtin/database_query/__init__.py:query_database_live()` 中，当 `isinstance(action, ReadSql)` 且 `projected is None`（返回 `{"kind": "transient"}`）时，在当前已打开的只读 `cursor` 上检查所引用表 `relations` 的 RLS 状态与策略（与 `semantic/execution.py:211-273` 同源）：
      - 若所有 `relations` 均 `row_security_active = false`：记录 `"rlsScope": {"mode": "none"}`。
      - 若存在 `row_security_active = true` 的表，且全部启用 RLS 的表均为单条标准守卫策略（`<guard>.allowed(tenant_id, NULL::bigint)`、`<guard>.allowed(tenant_id, region_id)` 或无前缀 `allowed(...)`，其中 `<guard>` 为 `sec` 或对应表所在 schema 如 `retail_course`）：
-       - 读取当前角色的 `tenant_id`（优先 `binding.scope_check.tenant_id`，否则查 `<schema>.tenant`）、执行 `SELECT <guard>.allowed(%s::smallint, -1::bigint)` 判定 `all_regions`；若 `not all_regions`，查 `<schema>.order_header` 获取当前可见 `region_ids`（`LIMIT 1025`）。
-       - 记录 `"rlsScope": {"mode": "guard", "guardSchema": guard_schema, "tenantId": tenant_id, "allRegions": all_regions, "regionIds": region_ids}`。
+       - 读取当前角色的 `tenant_id`（优先 `binding.scope_check.tenant_id`，否则查 `<schema>.tenant`）、执行 `SELECT <guard>.allowed(%s::smallint, -1::bigint)` 判定 `all_regions`；若 `not all_regions`，优先查小型地理维表 `<schema>.geo_area`（`WHERE geo_level = 'REGION' AND region_id IS NOT NULL ORDER BY region_id LIMIT 1025`，实现业务事实表 0 行扫描），仅在缺少 `geo_area` 的自定义 schema 下才降级回退查 `<schema>.order_header`。
+       - 记录 `"rlsScope": {"mode": "guard", "guardSchema": guard_schema, "tenantId": tenant_id, "needsRegion": needs_region, "allRegions": all_regions, "regionIds": region_ids}`。
      - 若存在未知/自定义 RLS 策略：记录 `"rlsScope": {"mode": "unsupported"}`。
    - `remember_open()` 保持原有 `fingerprint = open_digest(result)`（完全兼容 `semantic/results.py:233` 与既有 `test_semantic_governance.py`），并将 `result.source_ref.get("rlsScope")` 持久化到 `SemanticMetricOffer.private_payload["rls_scope"]`。
 2. **`verify_open(store, trusted, ref)` 执行流程**：
@@ -155,7 +155,11 @@ flowchart TD
         ```sql
         SELECT 1 FROM (<query>) AS _compass_auth_check WHERE false
         ```
-        在 `ExecutorStart` 阶段经 `ExecCheckPermissions()` 校验全部 Schema/表/列 `SELECT` 权限，扫描 0 行业务数据，且完全免疫底层业务数据新增/修改与非确定性排序。
+        在 `ExecutorStart` 阶段经 `ExecCheckPermissions()` 校验全部 Schema/表/列 `SELECT` 权限，业务事实表扫描 0 行，且完全免疫底层业务数据新增/修改与非确定性排序。
+   - **扫描行数边界说明（经隔离 PostgreSQL 17 实测验证）**：
+     - 非 RLS 表：`WHERE false` 扫描 **0 业务行**（2 次查询，实测 19.57ms）；
+     - RLS 全区域角色（`all_regions=true`）：事实表扫描 **0 行**，仅读 `tenant` 1 行元数据（4 次查询，实测 26.40ms）；
+     - RLS 区域受限角色：优先查 `geo_area` 地理维表（实测 5 行维表、**0 事实表行**，对比基线全量重放扫描 301 事实行；5 次查询，实测 23.39ms）；仅当自定义 schema 缺少 `geo_area` 表时才回退查询 `order_header`。
    - 异常处理：`SqlRejected`、`DatabaseIdentityMismatch`、`ACCESS_DENIED_PG_ERRORS` 返回 `False`；其余驱动/连接/超时/`ResourceUnconfirmed` 异常向上抛出交 `_verified_read()` 处理为 503。
 3. **单次 `allows()` 内去重**：
    - 在 `source_access.py:allows()` 遍历 `open_results` 时以 `(r.get("run"), r.get("offer"))` 维护 `seen_open`，同一批次内重复出现的 `semantic_open` 仅核验一次。

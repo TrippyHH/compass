@@ -20,7 +20,7 @@
 ## 关键决策
 
 - 不修改数据库 Schema（零迁移），保持 `ControlCommand.expectedVersion` 与 `RunError` 公开契约向后兼容。
-- `verify_open` 采用「归属校验 + 连接/版本校验 + 只读 AST + RLS 分层守卫（非 RLS 走 `WHERE false`，RLS 启用表同步核验标准 `polpermissive`/`polroles` + `allowed` 守卫与 `rls_scope` 租户/区域覆盖性，策略收紧与未知策略均 fail-closed）+ 零行表/列权限检查」，0 业务行扫描且保留 0 延迟权限撤销。
+- `verify_open` 采用「归属校验 + 连接/版本校验 + 只读 AST + RLS 分层守卫（非 RLS 走 `WHERE false`，RLS 启用表同步核验 `polpermissive`/`polroles` + `allowed` 守卫与 `rls_scope` 租户/区域覆盖性，区域受限角色优先读小型 `geo_area` 维表，策略收紧与未知策略均 fail-closed）+ 零事实行表/列权限检查」，实现业务事实表 0 行扫描且保留 0 延迟权限撤销。
 - `_verified_read()` 统一收敛重试、单次告警、`psycopg` 驱动异常与 `ResourceUnconfirmed` 为 `503 source_authorization_unavailable`；`history_command()`、`list_results()`、`session_results()` 按条隔离 503，`decide_result()` 透传 503。
 - 来源类失败在 `RunFailed.errorCode` 映射为 `internal_error`（通过 Pydantic `PrivateAttr` `_failure_reason` 在 `agent_runs.reason_code` 持久化精确原因码），并补齐 `models/errors.py` 4 条中文文案。
 - `pause` / `cancel` 解耦进度流式版本漂移并支持同意图幂等，`resume` 与 HITL 审批维持严格乐观锁。
