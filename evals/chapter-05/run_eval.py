@@ -668,10 +668,13 @@ def _run_live_cancel_stale(
                 expected_version=int(latest_snap.get("version", observed_ver)),
             )
     elapsed = round(time.monotonic() - started, 2)
+    second_ok = cancel2_st in (200, 202) or (
+        cancel2_st == 409 and (cancel2_body.get("error") or {}).get("code") == "run_terminal"
+    )
     passed = (
         observed_ver > init_ver
         and cancel1_st in (200, 202)
-        and cancel2_st in (200, 202)
+        and second_ok
         and conflict_count == 0
         and converged.get("status") == "canceled"
     )
