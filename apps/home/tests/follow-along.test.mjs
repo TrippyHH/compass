@@ -14,7 +14,12 @@ test("follow-along downloads and manual links work outside lesson resources", as
     new URL("../public/follow-along/index.html", import.meta.url),
     "utf8",
   );
-  assert.match(html, /href="compass-follow-along.zip"\s+download/);
+  const setup = html.match(/<section id="setup"[^>]*>([\s\S]*?)<\/section>\s*<section id="help"/);
+  assert.ok(setup, "The installation guide should immediately precede Q&A");
+  assert.match(setup[1], /href="compass-follow-along.zip"\s+download/);
+  assert.equal(html.match(/href=["']compass-follow-along\.zip["']/g)?.length, 1);
+  assert.ok(setup[1].includes('python3 install.py --root "$HOME/Compass练习"'));
+  assert.ok(setup[1].includes("/skills"));
   for (const [, file] of html.matchAll(/href="([^"#]+\.(?:md|zip))"/g)) {
     assert.ok((await readFile(path.join(dir, file))).length, file);
   }

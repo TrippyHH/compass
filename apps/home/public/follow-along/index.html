@@ -231,14 +231,58 @@
         width: 1px;
         background: var(--line);
       }
-      .kit-actions {
-        display: grid;
-        flex: none;
-        gap: 8px;
-        text-align: center;
+      #setup .section-title {
+        flex-wrap: wrap;
       }
-      .kit-actions small {
-        font-size: 13px;
+      .setup-row {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+        gap: clamp(20px, 4vw, 64px);
+        padding: clamp(20px, 2.5vw, 38px);
+        align-items: center;
+        overflow-wrap: anywhere;
+      }
+      .setup-row + .setup-row {
+        border-top: 1px solid var(--line);
+      }
+      .setup-row h3 {
+        font-size: 21px;
+        margin-bottom: 9px;
+      }
+      .setup-row h3 b {
+        color: var(--rust);
+        font: 600 16px var(--mono);
+        margin-right: 12px;
+      }
+      .setup-row p + p,
+      .setup-row .terminal + p {
+        margin-top: 10px;
+      }
+      .setup-tree {
+        background: var(--paper);
+        padding: 18px;
+        border-radius: 10px;
+        font: 14px/1.85 var(--mono);
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+      }
+      .setup-tree strong {
+        color: var(--rust);
+      }
+      @media (max-width: 860px) {
+        .setup-row {
+          grid-template-columns: minmax(0, 1fr);
+          gap: 14px;
+        }
+      }
+      @media (max-width: 460px) {
+        .nav .long-label {
+          display: none;
+        }
+        .setup-tree {
+          font-size: 12px;
+          padding: 12px;
+        }
       }
       .hero {
         display: flex;
@@ -1544,7 +1588,7 @@
           height: 46px;
         }
       }
-      @media (max-width: 730px) {
+      @media (max-width: 800px) {
         :root {
           --top: 94px;
           --gap: 18px;
@@ -2021,9 +2065,15 @@
           ></a
         >
         <nav class="nav" aria-label="手册章节">
-          <a href="#overview" aria-current="location">流程总览</a><a href="#paths">路线对照</a
-          ><a href="#skills">Skill 详解</a><a href="#live">直播演示</a
-          ><a href="#help">答疑与资料</a>
+          <a href="#overview" aria-current="location"
+            ><span><span class="long-label">流程</span>总览</span></a
+          ><a href="#paths">路线对照</a
+          ><a href="#skills"
+            ><span>Skill<span class="long-label"> 详解</span></span></a
+          ><a href="#live">直播演示</a><a href="#setup">下载与安装</a
+          ><a href="#help"
+            ><span>答疑<span class="long-label">与资料</span></span></a
+          >
         </nav>
         <button class="full" id="fullscreen" title="切换全屏">
           <svg class="ico"><use href="#screen" /></svg><span>全屏</span>
@@ -2041,15 +2091,9 @@
               或技术方案开始。两次调用，个人需求和资料一起备好。
             </p>
           </div>
-          <div class="kit-actions">
-            <a class="btn primary" href="compass-follow-along.zip" download>
-              <svg class="ico"><use href="#download" /></svg>下载跟课工具包
-            </a>
-            <small>ZIP · 4 个 Skill · 17 份 Prompt · 安装器</small>
-            <a class="btn light" href="#live"
-              ><svg class="ico"><use href="#play" /></svg>进入直播演示</a
-            >
-          </div>
+          <a class="btn primary" href="#live"
+            ><svg class="ico"><use href="#play" /></svg>进入直播演示</a
+          >
         </div>
         <figure class="manual-sheet">
           <figcaption class="map-head">
@@ -2610,6 +2654,116 @@
           <div class="demo-body" id="lesson"></div>
         </div>
       </section>
+      <section id="setup" class="chapter" aria-labelledby="setupHeading">
+        <div class="section-title">
+          <div>
+            <div class="eyebrow">
+              <b>QUICK START</b><i></i> 4 个 Skill · 17 份 Prompt · Python 安装器
+            </div>
+            <h2 id="setupHeading">下载与安装跟课工具包</h2>
+          </div>
+          <a class="btn primary" href="compass-follow-along.zip" download>
+            <svg class="ico"><use href="#download" /></svg>下载跟课工具包 ZIP
+          </a>
+        </div>
+        <div class="manual-sheet">
+          <div class="setup-row">
+            <div>
+              <h3><b>01</b>把压缩包解压到「下载」文件夹</h3>
+              <p>
+                解压 <code>compass-follow-along.zip</code>，打开里面的
+                <code>compass-follow-along</code> 文件夹。找到
+                <code>install.py</code> 后，在这个文件夹里打开终端。若提示找不到脚本，先输入
+                <code>ls</code>，确认当前目录里能看到 <code>install.py</code>。
+              </p>
+              <p class="mini">
+                工具包可以留在下载目录。请保留文件夹结构，安装时
+                <code>install.py</code> 会读取同级的 <code>skills/</code> 和
+                <code>prompts/</code>。Windows 用户请在 WSL2 内解压并执行后续命令。
+              </p>
+            </div>
+            <pre class="setup-tree">
+compass-follow-along/
+├── <strong>install.py</strong>     安装脚本
+├── skills/        4 个 Skill
+├── prompts/       17 份 Prompt
+├── evals/         安装测试
+└── README.md      安装说明</pre>
+          </div>
+          <div class="setup-row">
+            <div>
+              <h3><b>02</b>把工具装到练习父目录</h3>
+              <p>
+                第一次跟课，直接复制命令运行。安装器会在你的用户主目录下创建
+                <strong>Compass练习</strong>，把工具放进隐藏目录 <code>.agents/</code>。
+              </p>
+              <p>
+                已有 <code>compass-mine</code> 或 <code>compass-ref</code> 时，把
+                <code>--root</code>
+                后的路径换成<strong>存放这些项目的上一级目录</strong>。例如已有
+                <code>~/Projects/compass-mine</code>，就把目标改成 <code>"$HOME/Projects"</code>。
+              </p>
+            </div>
+            <div>
+              <div class="terminal">
+                <div class="prompt-head">
+                  <span class="row">终端 · Python 3.10 及以上</span
+                  ><button class="copy" type="button">
+                    <svg class="ico"><use href="#copy" /></svg>复制
+                  </button>
+                </div>
+                <pre class="prompt shell">python3 install.py --root "$HOME/Compass练习"</pre>
+              </div>
+              <p class="mini">
+                终端显示「已复制」和目标路径就装好了。重复安装显示 0
+                个文件也正常。遇到同名文件内容冲突时，安装器会停止并列出路径，保留已有文件。
+              </p>
+            </div>
+          </div>
+          <div class="setup-row">
+            <div>
+              <h3><b>03</b>在 Codex 打开「Compass练习」</h3>
+              <p>
+                选择上一步 <code>--root</code> 指定的目录，新建会话，输入
+                <code>/skills</code>。确认列表里有
+                <code>compass-bootstrap</code>、<code>compass-prepare</code>、<code
+                  >compass-from-prd</code
+                >
+                和 <code>compass-from-design</code>。
+              </p>
+              <p class="mini">
+                找不到 Skill 时，先核对打开的目录和安装路径，再重开会话。想直接用 Prompt，可以打开
+                <code>.agents/prompts/</code> 中的文件，复制内容发给 AI。
+              </p>
+            </div>
+            <pre class="setup-tree"><strong>~/Compass练习/</strong>       在 Codex 打开这一层
+└── .agents/
+    ├── skills/      跟课工具
+    └── prompts/     独立提示词</pre>
+          </div>
+          <div class="setup-row">
+            <div>
+              <h3><b>04</b>从第 11 课开始练习</h3>
+              <p>
+                安装器只复制工具。新电脑先发送 <code>$compass-bootstrap</code> 准备环境。确认
+                Git、Git LFS 和 Compass 仓库访问权限就绪后，再发送跟课指令。
+              </p>
+              <p class="mini">
+                准备好工程后，从需求或技术方案开始复现时，还需要另行安装 My AI Infra 的
+                <code>my-create-feature</code>。
+              </p>
+            </div>
+            <div>
+              <div id="first-command"></div>
+              <p class="mini">
+                只想练一课？改发
+                <code>$compass-prepare 选练第 24 课</code
+                >。准备工具会把参考仓库和练习工程分开放在练习父目录下。
+              </p>
+            </div>
+          </div>
+        </div>
+      </section>
       <section id="help" class="chapter" aria-labelledby="helpHeading">
         <div class="section-title">
           <div>
@@ -2911,6 +3065,7 @@
         const html = escapeHtml(text).replace(/^(\$(?:compass|my)-[a-z-]+)/, "<strong>$1</strong>");
         return `<div class="terminal"><div class="prompt-head"><span class="row">${icon("term")}${label}</span><button class="copy" type="button">${icon("copy")}复制</button></div><pre class="prompt${shell ? " shell" : ""}">${html}</pre></div>`;
       }
+      $("#first-command").innerHTML = block(messages.first, "发给 Codex · 连续跟课");
       let skill = 0;
       function showChoice(which) {
         const [, key, explain, target] = skills[skill].choices[which];
@@ -3028,7 +3183,7 @@
           id: "install",
           where: "compass-follow-along/ · 解压后的工具包",
           title: "让 Codex 找到四个课程 Skill",
-          line: "<a href='compass-follow-along.zip' download>下载跟课工具包</a>，解压后进入含有 <code>install.py</code> 的目录运行安装命令。日常跟课只需安装到一个练习父目录，下面用两个目录演示不同路线。",
+          line: "<a href='#setup'><u>查看下载与安装指南</u></a>。日常跟课只需安装到一个练习父目录，下面用两个目录演示不同路线。",
           body: () =>
             terminal(
               'python3 install.py --root "$HOME/Compass练习/演示X"\npython3 install.py --root "$HOME/Compass练习/演示Y"',
@@ -3557,7 +3712,7 @@
         else showChecks(s);
         $("#back").disabled = !index;
         $("#forward").innerHTML =
-          (index === slides.length - 1 ? "查看答疑" : "下一步") + icon("next");
+          (index === slides.length - 1 ? "下载与安装" : "下一步") + icon("next");
         $("#counter").textContent = `${fmt(index + 1)} / ${slides.length}`;
         $$("#meter button").forEach((b, i) => {
           b.toggleAttribute("data-visited", i < index);
@@ -3578,7 +3733,7 @@
       $("#back").onclick = () => showSlide(index - 1);
       $("#forward").onclick = () => {
         if (index < slides.length - 1) showSlide(index + 1);
-        else goTo("help");
+        else goTo("setup");
       };
       showSlide(0, false);
       function openItem(i) {
