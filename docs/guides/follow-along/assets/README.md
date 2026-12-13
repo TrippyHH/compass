@@ -2,11 +2,11 @@
 
 《企业级Agent工程架构实战营》
 
-解压后把整个 `compass-practice` 文件夹放到你平时写代码的位置，用 Codex 打开它。新建会话输入 `/skills`，看到 4 个 `compass-*` 工具就可以开始了。无需运行安装脚本。
+解压后把整个 `compass-practice` 文件夹放到你平时写代码的位置，用 Codex 打开它。新建会话，在输入框键入 `@`，接着输入 `compass-prepare`，从候选列表选中这个 Skill，再输入课号和任务。无需运行安装脚本。
 
 已有练习工程时，把包里的 `.agents` 复制到 `compass-mine` 所在的父目录。已有 `.agents` 时，只补齐 `skills/` 和 `prompts/` 下缺少的内容，保留已有配置。macOS 在 Finder 中按 `Command + Shift + .` 可显示隐藏目录。
 
-新电脑先发送 `$compass-bootstrap` 准备环境。环境就绪后，发送 `$compass-prepare 第 11 课` 开始连续跟课。
+新电脑先发送 `@compass-bootstrap` 准备环境。环境就绪后，发送 `@compass-prepare 第 11 课` 开始连续跟课。
 
 | 想做什么 | 入口 |
 | --- | --- |

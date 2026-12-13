@@ -2373,10 +2373,10 @@
         let route = "all";
         const routeNotes = {
           all: "A、B 决定代码起点。X、Y 决定个人 Feature 引入哪些资料。",
-          AX: "连续跟课 · 在个人工程准备第 24 课。就绪后发送 $compass-from-prd 第 24 课。",
-          AY: "连续跟课 · 在个人工程准备第 24 课。就绪后发送 $compass-from-design 第 24 课。",
-          BX: "按课选练 · 从第 23 课检查点开始。就绪后发送 $compass-from-prd 第 24 课。",
-          BY: "按课选练 · 从第 23 课检查点开始。就绪后发送 $compass-from-design 第 24 课。",
+          AX: "连续跟课 · 在个人工程准备第 24 课。就绪后发送 @compass-from-prd 第 24 课。",
+          AY: "连续跟课 · 在个人工程准备第 24 课。就绪后发送 @compass-from-design 第 24 课。",
+          BX: "按课选练 · 从第 23 课检查点开始。就绪后发送 @compass-from-prd 第 24 课。",
+          BY: "按课选练 · 从第 23 课检查点开始。就绪后发送 @compass-from-design 第 24 课。",
         };
         function diagram(compact = false) {
           const all = route === "all",
@@ -2693,9 +2693,14 @@
             <div>
               <h3><b>02</b>用 Codex 打开 compass-practice</h3>
               <p>
-                新建会话，输入 <code>/skills</code>，确认能看到 4 个
-                <code>compass-*</code> 工具。新电脑先发送
-                <code>$compass-bootstrap</code> 准备环境，准备好就可以跟课了。
+                新建会话，在输入框里键入 <code>@</code>，接着输入
+                <code>compass-prepare</code>。从候选列表选中这个 Skill，再输入「从第 11
+                课开始连续跟课」并发送。
+              </p>
+              <p class="mini">
+                新电脑先用同样的方法选中
+                <code>@compass-bootstrap</code
+                >，发送「准备公共开发环境和零售数据库」。环境就绪后再跟课。
               </p>
               <p class="mini">
                 想单独使用 Prompt，打开 <code>.agents/prompts/</code>，复制对应文件的内容发给 AI。
@@ -2705,7 +2710,7 @@
               <div id="first-command"></div>
               <p class="mini">
                 只想练一课？改发
-                <code>$compass-prepare 选练第 24 课</code
+                <code>@compass-prepare 选练第 24 课</code
                 >。准备工具会把参考仓库和练习工程分开放在练习父目录下。
               </p>
             </div>
@@ -2751,7 +2756,7 @@
               <summary>已经有开发环境，下一课从哪一步接？</summary>
               <p>
                 直接发送
-                <code>$compass-prepare 准备第 24 课。</code
+                <code>@compass-prepare 准备第 24 课。</code
                 >，把课号换成你要学的那一课。工具会根据当前工程和已有进度识别跟课模式，有歧义时才会请你选择。连续跟课会沿用当前分支、已有提交和未提交改动。已有
                 <code>compass-mind</code>
                 也能识别。上课没打完成标签时，可以请它检查实际实现和上次回归。缺前置能力就先补齐，或从指定的前置检查点另开选练。
@@ -2775,8 +2780,8 @@
                 <code>ready</code> 表示上次选定的起点测试通过。若
                 <code>needs_verify</code> 为真，先复跑同一用例。在
                 <code>course-context/</code> 查看当课资料。技术方案齐全时，两条路线都可用。第 24
-                课可选 <code>$compass-from-prd 第 24 课</code> 或
-                <code>$compass-from-design 第 24 课</code>，Skill
+                课可选 <code>@compass-from-prd 第 24 课</code> 或
+                <code>@compass-from-design 第 24 课</code>，Skill
                 建好个人需求、补齐资料就停下。项目级工具、真实服务、数据库和端到端联调分别看实际检查结果。若是
                 <code>pending</code
                 >，先定位失败、全跳过或找不到测试文件的原因，修复后重跑同一条用例。缺指定的前置检查点时，先补齐对应标签。
@@ -2896,27 +2901,27 @@
     <script>
       // Copy only the learner's goal. The Skill handles workspace selection and file operations.
       const messages = {
-        check: "$compass-bootstrap 只检查公共环境和数据库。",
-        setup: "$compass-bootstrap 准备公共开发环境和零售数据库。",
-        retail: "$compass-bootstrap 只准备零售数据库。",
-        first: "$compass-prepare 从第 11 课开始连续跟课。",
-        next: "$compass-prepare 准备第 12 课。",
-        prepare: "$compass-prepare 准备第 24 课。",
-        select: "$compass-prepare 选练第 24 课。",
-        personal: "$compass-prepare 连续跟课，准备第 24 课。",
-        p11: "$compass-from-prd 第 11 课",
-        featureX: "$compass-from-prd 第 24 课",
-        featureY: "$compass-from-design 第 24 课",
+        check: "@compass-bootstrap 只检查公共环境和数据库。",
+        setup: "@compass-bootstrap 准备公共开发环境和零售数据库。",
+        retail: "@compass-bootstrap 只准备零售数据库。",
+        first: "@compass-prepare 从第 11 课开始连续跟课。",
+        next: "@compass-prepare 准备第 12 课。",
+        prepare: "@compass-prepare 准备第 24 课。",
+        select: "@compass-prepare 选练第 24 课。",
+        personal: "@compass-prepare 连续跟课，准备第 24 课。",
+        p11: "@compass-from-prd 第 11 课",
+        featureX: "@compass-from-prd 第 24 课",
+        featureY: "@compass-from-design 第 24 课",
         // From this point the learner can ask freely or invoke My AI Infra directly.
         reviewX: "对照我的实现读一遍个人 PRD，这一课要补哪些能力？",
         reviewY: "帮我核对个人 PRD 和当前工程，哪些前提还不成立？",
         prd: "从个人 PRD 出发，带我推演模块职责和关键取舍。",
         design: "带我读懂这份技术方案，找出和我现有实现的差距。",
-        planX: "$my-create-design 按刚才的取舍写出个人方案。",
-        planY: "$my-create-design 只按已确认的差异修订现有方案。",
-        assess: "$my-review-design 评审当前方案能否在我的工程落地。",
-        build: "$my-implement-code 只实施已评审方案的第一批。",
-        audit: "$my-review-code 评审刚完成的第一批改动。",
+        planX: "@my-create-design 按刚才的取舍写出个人方案。",
+        planY: "@my-create-design 只按已确认的差异修订现有方案。",
+        assess: "@my-review-design 评审当前方案能否在我的工程落地。",
+        build: "@my-implement-code 只实施已评审方案的第一批。",
+        audit: "@my-review-code 评审刚完成的第一批改动。",
         compareX: "对照老师的方案和实现，我们的关键取舍有什么不同？",
         compareY: "对照老师的实现，我为本地工程做的调整都必要吗？",
         resumeX: "看看第 24 课上次做到哪里，下一批从哪里接？",
@@ -3027,7 +3032,7 @@
       const escapeHtml = (s) =>
         s.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
       function block(text, label = "发给 Codex", shell = false) {
-        const html = escapeHtml(text).replace(/^(\$(?:compass|my)-[a-z-]+)/, "<strong>$1</strong>");
+        const html = escapeHtml(text).replace(/^(@(?:compass|my)-[a-z-]+)/, "<strong>$1</strong>");
         return `<div class="terminal"><div class="prompt-head"><span class="row">${icon("term")}${label}</span><button class="copy" type="button">${icon("copy")}复制</button></div><pre class="prompt${shell ? " shell" : ""}">${html}</pre></div>`;
       }
       $("#first-command").innerHTML = block(messages.first, "发给 Codex · 连续跟课");
@@ -3149,7 +3154,7 @@
           where: "compass-practice/ · 练习目录",
           title: "让 Codex 找到四个课程 Skill",
           line: "<a href='#setup'><u>下载工具包</u></a>，解压后用 Codex 打开 <code>compass-practice</code>。日常跟课只用一个目录即可。",
-          body: () => block("/skills", "在 Codex 新会话中输入"),
+          body: () => block("@compass-prepare", "键入 @ 后搜索并选中 Skill"),
           checks: [
             "确认能看到 <code>compass-bootstrap</code>、<code>compass-prepare</code>、<code>compass-from-prd</code> 和 <code>compass-from-design</code>。",
             "同题双演示时，在开始练习前将整个文件夹复制成 <code>practice-x</code> 和 <code>practice-y</code>，分别打开。",
@@ -3228,7 +3233,7 @@
           line: "prepare 已在新工程里检查项目装配。切换到学员工程的终端，展示当前配置、同步计划和诊断结果。",
           body: () =>
             terminal("mai config\nmai plan\nmai doctor", "在练习工程内检查") +
-            block("/skills", "Codex 新会话 · 核对项目级工具"),
+            block("@my-create-feature", "在新会话输入 @，搜索项目级 Skill"),
           checks: [
             "看配置是否面向 Codex，计划里是否有规则迁移或冲突。已有个人规则和 Hook 要保留。",
             "区分 CLI 可运行、项目文件可读、宿主已识别这三项。工具只在练习工程装配。",
@@ -3492,12 +3497,12 @@
         projectMode = "auto";
       const branch = (side, title, art = false, showSkillName = true) => {
         const i = side === "X" ? 2 : 3;
-        return `<div class="branch-title">${art ? `<svg aria-hidden="true" viewBox="0 0 200 180"><use href="#${drawings[i]}" width="200" height="180"/></svg>` : ""}<span class="letter">${side}</span><h3>${title}${showSkillName ? `<small>$${names[i]}</small>` : ""}</h3></div>`;
+        return `<div class="branch-title">${art ? `<svg aria-hidden="true" viewBox="0 0 200 180"><use href="#${drawings[i]}" width="200" height="180"/></svg>` : ""}<span class="letter">${side}</span><h3>${title}${showSkillName ? `<small>@${names[i]}</small>` : ""}</h3></div>`;
       };
       const pathFoot = (line, next, label) =>
         `<div class="path-foot"><p>${line}</p><button class="inline" data-path="${next}">${label}${icon("next")}</button></div>`;
       const panels = [
-        () => `<div class="case-line"><p><strong>两次调用</strong>　先让 <code>$compass-prepare</code> 准备课次，再选下面一条路线。创建需求和复制资料由 Skill 一次完成。</p></div>
+        () => `<div class="case-line"><p><strong>两次调用</strong>　先让 <code>@compass-prepare</code> 准备课次，再选下面一条路线。创建需求和复制资料由 Skill 一次完成。</p></div>
   <div class="pair">
    <article>${branch("X", "从 PRD 独立设计", true)}
     <div class="logic">带入需求资料${icon("next")}理解需求${icon("next")}自主设计</div>
@@ -3601,8 +3606,8 @@
         if (n === 3) showOps();
       }
       function promptKind(text) {
-        if (text.startsWith("$compass-")) return "课程 Skill";
-        if (text.startsWith("$my-")) return "My AI Infra";
+        if (text.startsWith("@compass-")) return "课程 Skill";
+        if (text.startsWith("@my-")) return "My AI Infra";
         return "自由提问示例";
       }
       function showOps() {

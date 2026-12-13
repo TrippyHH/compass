@@ -20,7 +20,8 @@ test("follow-along downloads and manual links work outside lesson resources", as
   assert.equal(html.match(/href=["']compass-follow-along\.zip["']/g)?.length, 1);
   assert.match(setup[1], /compass-practice/);
   assert.doesNotMatch(html, /install\.py|Compass练习/);
-  assert.ok(setup[1].includes("/skills"));
+  assert.match(setup[1], /<code>@<\/code>.*compass-prepare/s);
+  assert.doesNotMatch(html, /[" >]\/skills[" <]/);
   for (const [, file] of html.matchAll(/href="([^"#]+\.(?:md|zip))"/g)) {
     assert.ok((await readFile(path.join(dir, file))).length, file);
   }
@@ -29,6 +30,8 @@ test("follow-along downloads and manual links work outside lesson resources", as
   assert.equal(names.filter((n) => n.endsWith("/SKILL.md")).length, 4);
   assert.equal(names.filter((n) => /\/prompts\/\d.*\.md$/.test(n)).length, 17);
   const readme = Buffer.from(files["compass-practice/README.md"]).toString("utf8");
+  assert.match(readme, /@compass-prepare/);
+  assert.ok(!readme.includes("`/skills`"));
   for (const [, link] of readme.matchAll(/\]\(([^)]+)\)/g)) {
     assert.ok(files["compass-practice/" + link], link);
   }
