@@ -1,9 +1,9 @@
 "use client";
 
-import { prototypeUrl } from "@/lib/asset-url";
+import { assetUrl, prototypeUrl } from "@/lib/asset-url";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useState, useSyncExternalStore } from "react";
+import { type ComponentProps, useState, useSyncExternalStore } from "react";
 import { ArrowUpRight, Menu } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
@@ -40,6 +40,14 @@ const getScrolled = () => {
 };
 const getServerScrolled = () => false;
 
+function NavLink({ href, ...props }: ComponentProps<"a"> & { href: string }) {
+  return href.endsWith(".html") ? (
+    <a href={assetUrl(href)} {...props} />
+  ) : (
+    <Link href={href} {...props} />
+  );
+}
+
 export function SiteHeader() {
   const pathname = usePathname().replace(/\/$/, "") || "/";
   const [open, setOpen] = useState(false);
@@ -60,13 +68,13 @@ export function SiteHeader() {
           </Link>
           <nav className="desktop-nav" aria-label="主导航">
             {navigation.map((item) => (
-              <Link
+              <NavLink
                 key={item.href}
                 href={item.href}
                 aria-current={pathname === item.href ? "page" : undefined}
               >
                 {item.label}
-              </Link>
+              </NavLink>
             ))}
           </nav>
           <Button asChild variant="ghost" className="header-cta">
@@ -80,7 +88,7 @@ export function SiteHeader() {
                 <Menu />
               </Button>
             </SheetTrigger>
-            <SheetContent className="p-6">
+            <SheetContent className="overflow-y-auto p-6">
               <SheetHeader className="p-0">
                 <SheetTitle className="brand">
                   <CompassMark /> compass.
@@ -88,7 +96,7 @@ export function SiteHeader() {
               </SheetHeader>
               <nav className="mobile-nav" aria-label="移动端导航">
                 {navigation.map((item) => (
-                  <Link
+                  <NavLink
                     key={item.href}
                     href={item.href}
                     aria-current={pathname === item.href ? "page" : undefined}
@@ -96,7 +104,7 @@ export function SiteHeader() {
                   >
                     {item.label}
                     <ArrowUpRight size={18} />
-                  </Link>
+                  </NavLink>
                 ))}
               </nav>
               <p className="muted text-sm">
@@ -125,9 +133,9 @@ export function SiteFooter() {
         <p>面向电商团队的经营分析 Agent</p>
         <nav aria-label="页脚导航">
           {navigation.slice(1).map((item) => (
-            <Link key={item.href} href={item.href}>
+            <NavLink key={item.href} href={item.href}>
               {item.label}
-            </Link>
+            </NavLink>
           ))}
         </nav>
       </div>
