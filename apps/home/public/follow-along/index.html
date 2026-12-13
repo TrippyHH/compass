@@ -4,7 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <meta name="color-scheme" content="light" />
-    <title>Compass 跟随开发手册 · 直播 04 ｜ 企业级Agent工程架构实战营</title>
+    <title>Compass 跟随开发手册 ｜ 企业级Agent工程架构实战营</title>
     <style>
       :root {
         --ink: #20221f;
@@ -230,6 +230,15 @@
         height: 20px;
         width: 1px;
         background: var(--line);
+      }
+      .kit-actions {
+        display: grid;
+        flex: none;
+        gap: 8px;
+        text-align: center;
+      }
+      .kit-actions small {
+        font-size: 13px;
       }
       .hero {
         display: flex;
@@ -2025,16 +2034,22 @@
       <section id="overview">
         <div class="hero">
           <div>
-            <div class="eyebrow"><b>LIVE 04</b><i></i> AI-Native 对照实战</div>
+            <div class="eyebrow"><b>第 11 课起</b><i></i> AI-Native 对照实战</div>
             <h1>Compass 跟随开发手册</h1>
             <p class="lead">
               告诉 prepare 课号，等工程就绪，再选从 PRD
               或技术方案开始。两次调用，个人需求和资料一起备好。
             </p>
           </div>
-          <a class="btn primary" href="#live"
-            ><svg class="ico"><use href="#play" /></svg>进入直播演示</a
-          >
+          <div class="kit-actions">
+            <a class="btn primary" href="compass-follow-along.zip" download>
+              <svg class="ico"><use href="#download" /></svg>下载跟课工具包
+            </a>
+            <small>ZIP · 4 个 Skill · 17 份 Prompt · 安装器</small>
+            <a class="btn light" href="#live"
+              ><svg class="ico"><use href="#play" /></svg>进入直播演示</a
+            >
+          </div>
         </div>
         <figure class="manual-sheet">
           <figcaption class="map-head">
@@ -2749,15 +2764,12 @@
             <a href="assets/prompts/README.md" target="_blank" rel="noopener"
               >按场景选用 17 份独立 Prompt <svg class="ico"><use href="#open" /></svg
             ></a>
-            <p class="mini">
-              装好 Skill 后直接发送本页指令。也可打开发给 AI 的完整 Prompt。请保留手册旁的 assets
-              目录。
-            </p>
+            <p class="mini">装好 Skill 后直接发送本页指令。也可打开发给 AI 的完整 Prompt。</p>
           </aside>
         </div>
       </section>
       <footer>
-        <span>企业级Agent工程架构实战营　/　直播 04</span><a href="#overview">回到总览 ↑</a>
+        <span>企业级Agent工程架构实战营　/　跟随开发</span><a href="#overview">回到总览 ↑</a>
       </footer>
     </main>
     <div id="notice" role="status"></div>
@@ -3014,13 +3026,13 @@
         {
           group: 0,
           id: "install",
-          where: "docs/guides/follow-along/assets/ · 工具包",
+          where: "compass-follow-along/ · 解压后的工具包",
           title: "让 Codex 找到四个课程 Skill",
-          line: "在手册旁的 <code>assets/</code> 目录运行安装命令。日常跟课只需安装到一个练习父目录，下面用两个目录演示不同路线。",
+          line: "<a href='compass-follow-along.zip' download>下载跟课工具包</a>，解压后进入含有 <code>install.py</code> 的目录运行安装命令。日常跟课只需安装到一个练习父目录，下面用两个目录演示不同路线。",
           body: () =>
             terminal(
               'python3 install.py --root "$HOME/Compass练习/演示X"\npython3 install.py --root "$HOME/Compass练习/演示Y"',
-              "同题双演示 · 在 assets/ 下运行",
+              "同题双演示 · 在解压后的工具包目录运行",
             ) + block("/skills", "打开练习父目录，在 Codex 新会话中输入"),
           checks: [
             "准备 Git、Python 3.10+ 和课程 Compass 仓库访问权限。Windows 进入 WSL2，在 Linux 文件系统里操作。",

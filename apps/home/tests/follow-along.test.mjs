@@ -1,0 +1,34 @@
+import assert from "node:assert/strict";
+import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import test from "node:test";
+import { unzipSync } from "fflate";
+import { prepareFollowAlong } from "../scripts/follow-along.mjs";
+
+test("follow-along downloads and manual links work outside lesson resources", async (t) => {
+  const dir = await mkdtemp(path.join(tmpdir(), "follow-along-"));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  await prepareFollowAlong(dir);
+  const html = await readFile(
+    new URL("../public/follow-along/index.html", import.meta.url),
+    "utf8",
+  );
+  assert.match(html, /href="compass-follow-along.zip"\s+download/);
+  for (const [, file] of html.matchAll(/href="([^"#]+\.(?:md|zip))"/g)) {
+    assert.ok((await readFile(path.join(dir, file))).length, file);
+  }
+  const files = unzipSync(await readFile(path.join(dir, "compass-follow-along.zip")));
+  const names = Object.keys(files);
+  assert.equal(names.filter((n) => n.endsWith("/SKILL.md")).length, 4);
+  assert.equal(names.filter((n) => /\/prompts\/\d.*\.md$/.test(n)).length, 17);
+  assert.ok(files["compass-follow-along/install.py"]);
+  for (const name of names) {
+    const source = path.resolve(
+      import.meta.dirname,
+      "../../../docs/guides/follow-along/assets",
+      name.slice("compass-follow-along/".length),
+    );
+    assert.deepEqual(Buffer.from(files[name]), await readFile(source));
+  }
+});

@@ -4,6 +4,7 @@
     "build": {
       "inputs": [
         "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/docs/guides/follow-along/**",
         "$TURBO_ROOT$/mai-specs/998-business-data-seeding-tool/design/TECH_DESIGN.md",
         "$TURBO_ROOT$/mai-specs/998-business-data-seeding-tool/design/business-schema.sql",
         "$TURBO_ROOT$/mai-specs/999-compass-product-course-landing-app/design/data-model.md",
@@ -138,6 +139,9 @@
         "!.next/cache/**",
         "!.next/dev/**",
         "public/prototype/**",
+        "public/follow-along/*.zip",
+        "public/follow-along/*.md",
+        "public/follow-along/assets/**",
         "public/resources/system-architecture.png",
         "public/resources/business-schema.json",
         "public/resources/system-schema.json",
@@ -150,6 +154,7 @@
     "test": {
       "inputs": [
         "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/docs/guides/follow-along/**",
         "$TURBO_ROOT$/mai-specs/998-business-data-seeding-tool/design/TECH_DESIGN.md",
         "$TURBO_ROOT$/mai-specs/998-business-data-seeding-tool/design/business-schema.sql",
         "$TURBO_ROOT$/mai-specs/999-compass-product-course-landing-app/design/data-model.md",

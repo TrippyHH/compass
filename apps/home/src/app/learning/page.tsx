@@ -12,6 +12,7 @@ import {
   MessageSquareText,
   Terminal,
 } from "lucide-react";
+import { assetUrl } from "@/lib/asset-url";
 import { StoryPage } from "@/components/story-page";
 import { Disclosure } from "@/components/ui/disclosure";
 import { CopyBlock, FAQ, ReadinessChecklist } from "@/components/learning-tools";
@@ -170,6 +171,14 @@ export default function LearningPage() {
             ))}
           </div>
           <div className={l.actions}>
+            <a
+              className="ghost-control"
+              href={assetUrl("/follow-along/index.html")}
+              target="_blank"
+              rel="noopener"
+            >
+              跟随开发手册 <ArrowUpRight size={16} aria-hidden="true" />
+            </a>
             <Link className="ghost-control" href="/resources">
               浏览随课技术方案 <ArrowRight size={16} aria-hidden="true" />
             </Link>

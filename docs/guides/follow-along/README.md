@@ -1,6 +1,6 @@
 # Compass 跟课工具包
 
-《企业级Agent工程架构实战营》从第 11 课开始的开发练习。用浏览器打开本地的 [Compass 跟随开发手册](Compass跟随开发手册.html)，可以查看流程图、切换路线、复制指令。单独拷贝时请带上整个 `follow-along/` 目录，保留手册与 `assets/` 的相对位置。
+《企业级Agent工程架构实战营》从第 11 课开始的开发练习。用浏览器打开本地的 [Compass 跟随开发手册](../../../apps/home/public/follow-along/index.html)，可以查看流程图、切换路线、复制指令。在仓库根目录运行 `node apps/home/scripts/follow-along.mjs` 生成本地下载包和配套文档。也可以从官网「学习指南」打开手册，下载 ZIP 后在解压目录运行 `python3 install.py --root "$HOME/Compass练习"`。
 
 ## 选起点
 

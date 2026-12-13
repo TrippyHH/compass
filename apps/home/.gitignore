@@ -7,3 +7,6 @@ out/
 next-env.d.ts
 .next-export/
 reference/
+public/follow-along/*.zip
+public/follow-along/*.md
+public/follow-along/assets/
