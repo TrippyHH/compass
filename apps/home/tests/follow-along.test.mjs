@@ -31,6 +31,15 @@ test("follow-along downloads and manual links work outside lesson resources", as
   assert.equal(names.filter((n) => /\/prompts\/\d.*\.md$/.test(n)).length, 17);
   const readme = Buffer.from(files["compass-practice/README.md"]).toString("utf8");
   assert.match(readme, /@compass-prepare/);
+  for (const progress of ["first", "resume", "next"]) {
+    assert.ok(setup[1].includes(`data-progress="${progress}"`));
+  }
+  for (const combo of ["AX", "AY", "BX", "BY"]) {
+    assert.ok(setup[1].includes(`data-combo="${combo}"`));
+    const row = readme.split("\n").find((line) => line.startsWith("| " + combo));
+    assert.ok(row?.includes(combo[0] === "A" ? "11 课" : "24 课"));
+    assert.ok(row.includes(combo[1] === "X" ? "@compass-from-prd" : "@compass-from-design"));
+  }
   assert.ok(!readme.includes("`/skills`"));
   for (const [, link] of readme.matchAll(/\]\(([^)]+)\)/g)) {
     assert.ok(files["compass-practice/" + link], link);

@@ -258,6 +258,38 @@
       .setup-row .terminal + p {
         margin-top: 10px;
       }
+      .setup-picker {
+        align-items: start;
+      }
+      .setup-picker .chips {
+        margin: 16px 0;
+      }
+      .setup-picker .setup-routes {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        align-items: stretch;
+      }
+      .setup-routes button {
+        text-align: left;
+        line-height: 1.6;
+      }
+      .setup-routes strong {
+        display: block;
+        font: 700 16px/1.7 var(--mono);
+      }
+      #setup-guide {
+        display: grid;
+        gap: 12px;
+      }
+      #setup-guide .prompt {
+        padding: 12px 16px;
+      }
+      #setup-guide p {
+        margin: 0;
+      }
+      .setup-tips h3 {
+        font-size: 17px;
+      }
       .setup-tree {
         background: var(--paper);
         padding: 18px;
@@ -2669,68 +2701,87 @@
         <div class="manual-sheet">
           <div class="setup-row">
             <div>
-              <h3><b>01</b>解压，放到平时写代码的地方</h3>
+              <h3><b>01</b>第一次用，先打开练习目录</h3>
               <p>
-                下载 ZIP，解压后把整个
-                <strong>compass-practice</strong> 文件夹拖到你喜欢的位置，例如
-                <code>~/Projects/</code>。工具已经放好，<strong>无需运行安装脚本</strong>。
+                解压后，把整个 <strong>compass-practice</strong> 放到平时写代码的位置，用 Codex
+                打开这一层。无需安装脚本。新电脑先输入 <code>@</code>，选中
+                <code>compass-bootstrap</code>，发送「准备公共开发环境和零售数据库」。
               </p>
               <p class="mini">
-                <code>.agents</code> 是隐藏文件夹。macOS 在 Finder 里按
-                <code>⌘ + Shift + .</code> 可以看到它。Windows 用户请把练习目录放在 WSL2 的 Linux
-                文件系统里。
-              </p>
-            </div>
-            <pre class="setup-tree">
-~/Projects/
-└── <strong>compass-practice/</strong>  打开这一层
-    ├── README.md
-    └── .agents/
-        ├── skills/    4 个 Skill
-        └── prompts/   17 份 Prompt</pre>
-          </div>
-          <div class="setup-row">
-            <div>
-              <h3><b>02</b>用 Codex 打开 compass-practice</h3>
-              <p>
-                新建会话，在输入框里键入 <code>@</code>，接着输入
-                <code>compass-prepare</code>。从候选列表选中这个 Skill，再输入「从第 11
-                课开始连续跟课」并发送。
-              </p>
-              <p class="mini">
-                新电脑先用同样的方法选中
-                <code>@compass-bootstrap</code
-                >，发送「准备公共开发环境和零售数据库」。环境就绪后再跟课。
-              </p>
-              <p class="mini">
-                想单独使用 Prompt，打开 <code>.agents/prompts/</code>，复制对应文件的内容发给 AI。
+                已有环境可以直接选下面的路线。以后打开原来的练习父目录即可，无需重新下载或初始化数据库。
               </p>
             </div>
             <div>
-              <div id="first-command"></div>
+              <pre class="setup-tree"><strong>compass-practice/</strong>   在 Codex 打开这一层
+├── .agents/       包里的 Skill 和 Prompt
+├── compass-ref/   老师的参考仓库
+├── compass-mine/  A 连续跟课
+└── compass-l24/   B 选练第 24 课</pre>
               <p class="mini">
-                只想练一课？改发
-                <code>@compass-prepare 选练第 24 课</code
-                >。准备工具会把参考仓库和练习工程分开放在练习父目录下。
+                首次解压只有 README 和隐藏的 <code>.agents</code>。其余目录由
+                <code>compass-prepare</code> 按需创建。
               </p>
             </div>
           </div>
-          <div class="setup-row">
+          <div class="setup-row setup-picker">
             <div>
-              <h3>已经有练习工程？</h3>
-              <p>
-                只需把解压目录里的 <code>.agents</code> 复制到
-                <code>compass-mine</code> 旁边，然后用 Codex 打开它们的父目录。
-              </p>
+              <h3><b>02</b>这次准备怎么练？</h3>
               <p class="mini">
-                已有 <code>.agents</code> 时，只补齐 <code>skills/</code> 和
-                <code>prompts/</code> 里缺少的文件，保留原有配置。
+                先选进度，再选组合。发送前把示例课号和目录换成自己的。继续同一课时，请选上次的组合。
+              </p>
+              <div class="chips" role="group" aria-label="当前进度">
+                <button data-progress="first" aria-pressed="true">第一次用</button>
+                <button data-progress="resume" aria-pressed="false">继续同一课</button>
+                <button data-progress="next" aria-pressed="false">下一课或换课</button>
+              </div>
+              <p>
+                <strong>A / B 选代码起点</strong>。A 从脚手架起步，以后接着自己的提交做。B
+                从老师指定的前置检查点单独开练。
+              </p>
+              <p>
+                <strong>X / Y 选设计起点</strong>。X 看需求，自己设计。Y
+                读老师的技术方案，结合自己的代码调整。
+              </p>
+              <div class="chips setup-routes" role="group" aria-label="跟课组合">
+                <button data-combo="AX" aria-pressed="true">
+                  <strong>A + X</strong>连续跟课 · 自己设计
+                </button>
+                <button data-combo="AY" aria-pressed="false">
+                  <strong>A + Y</strong>连续跟课 · 沿用方案
+                </button>
+                <button data-combo="BX" aria-pressed="false">
+                  <strong>B + X</strong>按课选练 · 自己设计
+                </button>
+                <button data-combo="BY" aria-pressed="false">
+                  <strong>B + Y</strong>按课选练 · 沿用方案
+                </button>
+              </div>
+              <p class="mini">
+                每课都能重新选 X 或 Y。同一课想比较两种方案时，保留原稿，另一条路线会单独建档。
               </p>
             </div>
-            <pre class="setup-tree"><strong>~/Projects/</strong>        已有的练习父目录
-├── .agents/       复制到这里
-├── compass-mine/
-└── compass-ref/</pre>
+            <div>
+              <h3><b>03</b>在 Codex 里这样做</h3>
+              <div id="setup-guide" aria-live="polite"></div>
+            </div>
+          </div>
+          <div class="setup-row setup-tips">
+            <div>
+              <h3>已有自己的练习目录？</h3>
+              <p class="mini">
+                第一次接入工具包时，把 <code>.agents</code> 复制到
+                <code>compass-mine</code> 旁边，已有配置只补缺项。macOS 按
+                <code>⌘ + Shift + .</code> 显示隐藏文件。Windows 请在 WSL2 的 Linux 文件系统里练习。
+              </p>
+            </div>
+            <div>
+              <h3>想只用 Prompt？</h3>
+              <p class="mini">
+                打开 <a href="assets/prompts/README.md"><u>17 份 Prompt 目录</u></a
+                >，从 <code>.agents/prompts/</code> 复制对应文件。首次用 01A 或 01B，换会话用
+                07，连续跟下一课用 08，换课选练用 09。
+              </p>
+            </div>
           </div>
         </div>
       </section>
@@ -3035,7 +3086,73 @@
         const html = escapeHtml(text).replace(/^(@(?:compass|my)-[a-z-]+)/, "<strong>$1</strong>");
         return `<div class="terminal"><div class="prompt-head"><span class="row">${icon("term")}${label}</span><button class="copy" type="button">${icon("copy")}复制</button></div><pre class="prompt${shell ? " shell" : ""}">${html}</pre></div>`;
       }
-      $("#first-command").innerHTML = block(messages.first, "发给 Codex · 连续跟课");
+      function renderSetupGuide() {
+        const progress = $('#setup [data-progress][aria-pressed="true"]').dataset.progress;
+        const combo = $('#setup [data-combo][aria-pressed="true"]').dataset.combo;
+        const continuous = combo[0] === "A";
+        const ownDesign = combo[1] === "X";
+        const next = progress === "next";
+        const lesson = continuous ? (next ? 12 : 11) : next ? 33 : 24;
+        const project = continuous ? "compass-mine" : "compass-l" + lesson;
+        const route = ownDesign ? "X 自主设计" : "Y 沿用方案";
+        const create =
+          (ownDesign ? "@compass-from-prd" : "@compass-from-design") + " 第 " + lesson + " 课";
+        const output = $("#setup-guide");
+        const heading =
+          '<p class="result"><b>' + combo + " · 第 " + lesson + " 课 · " + project + "</b>";
+        if (progress === "resume") {
+          const resume =
+            "请只读检查 " +
+            project +
+            " 里第 " +
+            lesson +
+            " 课的个人需求（" +
+            route +
+            "）、当前分支和测试记录。上次做到哪一步？下一批先做什么？";
+          output.innerHTML =
+            heading +
+            "沿用原工程和原路线。还在原会话里，直接说「继续下一批」。换了会话，先发下面这句。</p>" +
+            block(resume, "恢复本课进度") +
+            '<p class="mini">核对返回的个人需求目录和上次改动，确认后再继续。已有个人需求就跳过建档。若上次只准备了工程，接着发下面这条。</p>' +
+            block(create, "仅在还没建档时使用");
+          return;
+        }
+        const start = continuous
+          ? next
+            ? "先保存第 11 课的改动，沿用自己的分支和提交，核对第 12 课需要的能力。"
+            : "从 v0.0.1 脚手架开始，建立自己的工程。"
+          : next
+            ? "保留 compass-l24，按第 33 课指定的第 32 课检查点另开工程。"
+            : "直接从指定的第 23 课检查点练第 24 课，保留已有的连续跟课工程。";
+        const prepare = continuous
+          ? next
+            ? "@compass-prepare 沿用 compass-mine 的进度，继续第 12 课。"
+            : messages.first
+          : next
+            ? "@compass-prepare 保留 compass-l24，选练第 33 课。"
+            : messages.select;
+        output.innerHTML =
+          heading +
+          start +
+          '</p><p class="mini">在输入框键入 @，选中对应 Skill，再补充任务。两条消息分开发送。</p>' +
+          block(prepare, "先准备工程") +
+          '<p class="mini">等工程就绪，确认目录和起点测试，再在同一会话选择一个建档入口。建档需要 My AI Infra 的 my-create-feature。</p>' +
+          block(create, ownDesign ? "从 PRD 开始" : "带入技术方案") +
+          "<p>" +
+          (ownDesign
+            ? "拿到个人 PRD 后，先问「这课有哪几种实现方式？先别看老师的设计。」选定方案后再拆任务。"
+            : "拿到 PRD 和设计附件后，先问「对照我的代码，哪些地方要调整？请拆出第一批可以验证的任务。」") +
+          "</p>";
+      }
+      $("#setup").addEventListener("click", (event) => {
+        const choice = event.target.closest("[data-progress], [data-combo]");
+        if (!choice) return;
+        for (const button of choice.parentElement.querySelectorAll("button")) {
+          button.setAttribute("aria-pressed", button === choice);
+        }
+        renderSetupGuide();
+      });
+      renderSetupGuide();
       let skill = 0;
       function showChoice(which) {
         const [, key, explain, target] = skills[skill].choices[which];

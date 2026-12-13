@@ -6,7 +6,26 @@
 
 已有练习工程时，把包里的 `.agents` 复制到 `compass-mine` 所在的父目录。已有 `.agents` 时，只补齐 `skills/` 和 `prompts/` 下缺少的内容，保留已有配置。macOS 在 Finder 中按 `Command + Shift + .` 可显示隐藏目录。
 
-新电脑先发送 `@compass-bootstrap` 准备环境。环境就绪后，发送 `@compass-prepare 第 11 课` 开始连续跟课。
+新电脑先用 `@compass-bootstrap` 准备公共环境和数据库。以后打开原练习父目录，沿用已有环境。
+
+## 第一次跟课
+
+A 接着自己的工程开发，B 单独选练一课。X 从需求自己设计，Y 沿用老师的技术方案。选择一行，在同一会话分两次发送。等工程就绪、核对起点测试后再建档。建档需要 My AI Infra 的 `my-create-feature`。
+
+| 组合 | 先准备工程 | 再创建个人需求 |
+| --- | --- | --- |
+| AX 连续跟课，自己设计 | `@compass-prepare 从第 11 课开始连续跟课` | `@compass-from-prd 第 11 课` |
+| AY 连续跟课，沿用方案 | `@compass-prepare 从第 11 课开始连续跟课` | `@compass-from-design 第 11 课` |
+| BX 单独选练，自己设计 | `@compass-prepare 选练第 24 课` | `@compass-from-prd 第 24 课` |
+| BY 单独选练，沿用方案 | `@compass-prepare 选练第 24 课` | `@compass-from-design 第 24 课` |
+
+## 下次继续
+
+- **同一课**。原会话直接说「继续下一批」。换会话后说「请检查上次的个人需求、代码和测试记录，告诉我接着做什么」，注明工程目录、课号和 X 或 Y。已有个人需求时无需重新建档。
+- **A 接着学下一课**。保存当前进度，发送 `@compass-prepare 沿用 compass-mine，继续第 12 课`。准备好后重新选 X 或 Y，把建档指令里的课号改成 12。
+- **B 换一课练习**。发送 `@compass-prepare 保留 compass-l24，选练第 33 课`。确认新工程为 `compass-l33`，再用 X 或 Y 建立第 33 课的个人需求。
+
+## 其他入口
 
 | 想做什么 | 入口 |
 | --- | --- |
