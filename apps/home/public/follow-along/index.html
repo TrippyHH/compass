@@ -2070,7 +2070,7 @@
           ><a href="#paths">路线对照</a
           ><a href="#skills"
             ><span>Skill<span class="long-label"> 详解</span></span></a
-          ><a href="#live">直播演示</a><a href="#setup">下载与安装</a
+          ><a href="#live">直播演示</a><a href="#setup">下载与使用</a
           ><a href="#help"
             ><span>答疑<span class="long-label">与资料</span></span></a
           >
@@ -2658,9 +2658,9 @@
         <div class="section-title">
           <div>
             <div class="eyebrow">
-              <b>QUICK START</b><i></i> 4 个 Skill · 17 份 Prompt · Python 安装器
+              <b>QUICK START</b><i></i> 4 个 Skill · 17 份 Prompt · 解压即用
             </div>
-            <h2 id="setupHeading">下载与安装跟课工具包</h2>
+            <h2 id="setupHeading">下载跟课工具包</h2>
           </div>
           <a class="btn primary" href="compass-follow-along.zip" download>
             <svg class="ico"><use href="#download" /></svg>下载跟课工具包 ZIP
@@ -2669,88 +2669,36 @@
         <div class="manual-sheet">
           <div class="setup-row">
             <div>
-              <h3><b>01</b>把压缩包解压到「下载」文件夹</h3>
+              <h3><b>01</b>解压，放到平时写代码的地方</h3>
               <p>
-                解压 <code>compass-follow-along.zip</code>，打开里面的
-                <code>compass-follow-along</code> 文件夹。找到
-                <code>install.py</code> 后，在这个文件夹里打开终端。若提示找不到脚本，先输入
-                <code>ls</code>，确认当前目录里能看到 <code>install.py</code>。
+                下载 ZIP，解压后把整个
+                <strong>compass-practice</strong> 文件夹拖到你喜欢的位置，例如
+                <code>~/Projects/</code>。工具已经放好，<strong>无需运行安装脚本</strong>。
               </p>
               <p class="mini">
-                工具包可以留在下载目录。请保留文件夹结构，安装时
-                <code>install.py</code> 会读取同级的 <code>skills/</code> 和
-                <code>prompts/</code>。Windows 用户请在 WSL2 内解压并执行后续命令。
+                <code>.agents</code> 是隐藏文件夹。macOS 在 Finder 里按
+                <code>⌘ + Shift + .</code> 可以看到它。Windows 用户请把练习目录放在 WSL2 的 Linux
+                文件系统里。
               </p>
             </div>
             <pre class="setup-tree">
-compass-follow-along/
-├── <strong>install.py</strong>     安装脚本
-├── skills/        4 个 Skill
-├── prompts/       17 份 Prompt
-├── evals/         安装测试
-└── README.md      安装说明</pre>
+~/Projects/
+└── <strong>compass-practice/</strong>  打开这一层
+    ├── README.md
+    └── .agents/
+        ├── skills/    4 个 Skill
+        └── prompts/   17 份 Prompt</pre>
           </div>
           <div class="setup-row">
             <div>
-              <h3><b>02</b>把工具装到练习父目录</h3>
+              <h3><b>02</b>用 Codex 打开 compass-practice</h3>
               <p>
-                第一次跟课，直接复制命令运行。安装器会在你的用户主目录下创建
-                <strong>Compass练习</strong>，把工具放进隐藏目录 <code>.agents/</code>。
-              </p>
-              <p>
-                已有 <code>compass-mine</code> 或 <code>compass-ref</code> 时，把
-                <code>--root</code>
-                后的路径换成<strong>存放这些项目的上一级目录</strong>。例如已有
-                <code>~/Projects/compass-mine</code>，就把目标改成 <code>"$HOME/Projects"</code>。
-              </p>
-            </div>
-            <div>
-              <div class="terminal">
-                <div class="prompt-head">
-                  <span class="row">终端 · Python 3.10 及以上</span
-                  ><button class="copy" type="button">
-                    <svg class="ico"><use href="#copy" /></svg>复制
-                  </button>
-                </div>
-                <pre class="prompt shell">python3 install.py --root "$HOME/Compass练习"</pre>
-              </div>
-              <p class="mini">
-                终端显示「已复制」和目标路径就装好了。重复安装显示 0
-                个文件也正常。遇到同名文件内容冲突时，安装器会停止并列出路径，保留已有文件。
-              </p>
-            </div>
-          </div>
-          <div class="setup-row">
-            <div>
-              <h3><b>03</b>在 Codex 打开「Compass练习」</h3>
-              <p>
-                选择上一步 <code>--root</code> 指定的目录，新建会话，输入
-                <code>/skills</code>。确认列表里有
-                <code>compass-bootstrap</code>、<code>compass-prepare</code>、<code
-                  >compass-from-prd</code
-                >
-                和 <code>compass-from-design</code>。
+                新建会话，输入 <code>/skills</code>，确认能看到 4 个
+                <code>compass-*</code> 工具。新电脑先发送
+                <code>$compass-bootstrap</code> 准备环境，准备好就可以跟课了。
               </p>
               <p class="mini">
-                找不到 Skill 时，先核对打开的目录和安装路径，再重开会话。想直接用 Prompt，可以打开
-                <code>.agents/prompts/</code> 中的文件，复制内容发给 AI。
-              </p>
-            </div>
-            <pre class="setup-tree"><strong>~/Compass练习/</strong>       在 Codex 打开这一层
-└── .agents/
-    ├── skills/      跟课工具
-    └── prompts/     独立提示词</pre>
-          </div>
-          <div class="setup-row">
-            <div>
-              <h3><b>04</b>从第 11 课开始练习</h3>
-              <p>
-                安装器只复制工具。新电脑先发送 <code>$compass-bootstrap</code> 准备环境。确认
-                Git、Git LFS 和 Compass 仓库访问权限就绪后，再发送跟课指令。
-              </p>
-              <p class="mini">
-                准备好工程后，从需求或技术方案开始复现时，还需要另行安装 My AI Infra 的
-                <code>my-create-feature</code>。
+                想单独使用 Prompt，打开 <code>.agents/prompts/</code>，复制对应文件的内容发给 AI。
               </p>
             </div>
             <div>
@@ -2761,6 +2709,23 @@ compass-follow-along/
                 >。准备工具会把参考仓库和练习工程分开放在练习父目录下。
               </p>
             </div>
+          </div>
+          <div class="setup-row">
+            <div>
+              <h3>已经有练习工程？</h3>
+              <p>
+                只需把解压目录里的 <code>.agents</code> 复制到
+                <code>compass-mine</code> 旁边，然后用 Codex 打开它们的父目录。
+              </p>
+              <p class="mini">
+                已有 <code>.agents</code> 时，只补齐 <code>skills/</code> 和
+                <code>prompts/</code> 里缺少的文件，保留原有配置。
+              </p>
+            </div>
+            <pre class="setup-tree"><strong>~/Projects/</strong>        已有的练习父目录
+├── .agents/       复制到这里
+├── compass-mine/
+└── compass-ref/</pre>
           </div>
         </div>
       </section>
@@ -2910,7 +2875,7 @@ compass-follow-along/
             ></a>
             <h4>AI Native 跟课</h4>
             <a href="assets/README.md" target="_blank" rel="noopener"
-              >安装四个 Skill 与 Prompt <svg class="ico"><use href="#open" /></svg
+              >使用四个 Skill 与 Prompt <svg class="ico"><use href="#open" /></svg
             ></a>
             <a href="AI跟课手册（纯Prompt版）.md" target="_blank" rel="noopener"
               >AI 跟课手册 · 纯 Prompt 版 <svg class="ico"><use href="#open" /></svg
@@ -3181,18 +3146,13 @@ compass-follow-along/
         {
           group: 0,
           id: "install",
-          where: "compass-follow-along/ · 解压后的工具包",
+          where: "compass-practice/ · 练习目录",
           title: "让 Codex 找到四个课程 Skill",
-          line: "<a href='#setup'><u>查看下载与安装指南</u></a>。日常跟课只需安装到一个练习父目录，下面用两个目录演示不同路线。",
-          body: () =>
-            terminal(
-              'python3 install.py --root "$HOME/Compass练习/演示X"\npython3 install.py --root "$HOME/Compass练习/演示Y"',
-              "同题双演示 · 在解压后的工具包目录运行",
-            ) + block("/skills", "打开练习父目录，在 Codex 新会话中输入"),
+          line: "<a href='#setup'><u>下载工具包</u></a>，解压后用 Codex 打开 <code>compass-practice</code>。日常跟课只用一个目录即可。",
+          body: () => block("/skills", "在 Codex 新会话中输入"),
           checks: [
-            "准备 Git、Python 3.10+ 和课程 Compass 仓库访问权限。Windows 进入 WSL2，在 Linux 文件系统里操作。",
-            "安装器只复制 Skills 和 Prompts。普通跟课只需一处练习父目录。",
-            "分别在两个会话确认 <code>compass-bootstrap</code>、<code>compass-prepare</code>、<code>compass-from-prd</code> 和 <code>compass-from-design</code> 都能找到。",
+            "确认能看到 <code>compass-bootstrap</code>、<code>compass-prepare</code>、<code>compass-from-prd</code> 和 <code>compass-from-design</code>。",
+            "同题双演示时，在开始练习前将整个文件夹复制成 <code>practice-x</code> 和 <code>practice-y</code>，分别打开。",
           ],
           say: "今天让 X 和 Y 各自从同一个检查点开始。分开目录和会话，方便看清两次开发各自做了什么。",
         },
@@ -3712,7 +3672,7 @@ compass-follow-along/
         else showChecks(s);
         $("#back").disabled = !index;
         $("#forward").innerHTML =
-          (index === slides.length - 1 ? "下载与安装" : "下一步") + icon("next");
+          (index === slides.length - 1 ? "下载与使用" : "下一步") + icon("next");
         $("#counter").textContent = `${fmt(index + 1)} / ${slides.length}`;
         $$("#meter button").forEach((b, i) => {
           b.toggleAttribute("data-visited", i < index);

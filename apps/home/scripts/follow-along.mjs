@@ -16,11 +16,18 @@ export async function prepareFollowAlong(dest = output) {
       .split(path.sep)
       .join("/");
     if (
-      !/^(README\.md|install\.py|(?:skills|prompts|evals)\/.+\.(?:md|py|yaml|mjs))$/u.test(name) ||
+      !/^(README\.md|(?:skills|prompts)\/.+\.(?:md|py|yaml|mjs))$/u.test(name) ||
       name.split("/").some((part) => part.startsWith(".") || part === "__pycache__")
     )
       continue;
-    files["compass-follow-along/" + name] = await readFile(path.join(assets, name));
+    const data = await readFile(path.join(assets, name));
+    if (name === "README.md") {
+      files["compass-practice/README.md"] = Buffer.from(
+        data.toString("utf8").replace(/\]\((skills|prompts)\//g, "](.agents/$1/"),
+      );
+    } else {
+      files["compass-practice/.agents/" + name] = data;
+    }
     if (name.endsWith(".md")) docs.push("assets/" + name);
   }
   for (const doc of docs) {

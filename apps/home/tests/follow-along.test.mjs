@@ -18,7 +18,8 @@ test("follow-along downloads and manual links work outside lesson resources", as
   assert.ok(setup, "The installation guide should immediately precede Q&A");
   assert.match(setup[1], /href="compass-follow-along.zip"\s+download/);
   assert.equal(html.match(/href=["']compass-follow-along\.zip["']/g)?.length, 1);
-  assert.ok(setup[1].includes('python3 install.py --root "$HOME/Compass练习"'));
+  assert.match(setup[1], /compass-practice/);
+  assert.doesNotMatch(html, /install\.py|Compass练习/);
   assert.ok(setup[1].includes("/skills"));
   for (const [, file] of html.matchAll(/href="([^"#]+\.(?:md|zip))"/g)) {
     assert.ok((await readFile(path.join(dir, file))).length, file);
@@ -27,12 +28,17 @@ test("follow-along downloads and manual links work outside lesson resources", as
   const names = Object.keys(files);
   assert.equal(names.filter((n) => n.endsWith("/SKILL.md")).length, 4);
   assert.equal(names.filter((n) => /\/prompts\/\d.*\.md$/.test(n)).length, 17);
-  assert.ok(files["compass-follow-along/install.py"]);
+  const readme = Buffer.from(files["compass-practice/README.md"]).toString("utf8");
+  for (const [, link] of readme.matchAll(/\]\(([^)]+)\)/g)) {
+    assert.ok(files["compass-practice/" + link], link);
+  }
   for (const name of names) {
+    if (name === "compass-practice/README.md") continue;
+    assert.match(name, /^compass-practice\/\.agents\/(skills|prompts)\//);
     const source = path.resolve(
       import.meta.dirname,
       "../../../docs/guides/follow-along/assets",
-      name.slice("compass-follow-along/".length),
+      name.slice("compass-practice/.agents/".length),
     );
     assert.deepEqual(Buffer.from(files[name]), await readFile(source));
   }
