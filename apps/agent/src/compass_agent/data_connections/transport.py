@@ -1,6 +1,7 @@
 """Bounded read-only PostgreSQL sessions for authorized data connections."""
 
 import asyncio
+import sys
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
 from typing import Any
@@ -161,6 +162,17 @@ async def read_database[ReadResult](
     *,
     connect: Callable[[AuthorizedDatabaseBinding, UUID], Awaitable[Any]] = open_connection,
 ) -> ReadResult:
+    if (
+        sys.platform == "win32"
+        and connect is open_connection
+        and isinstance(asyncio.get_running_loop(), asyncio.ProactorEventLoop)
+    ):
+        return await asyncio.to_thread(
+            lambda: asyncio.run(
+                read_database(binding, control, read, connect=connect),
+                loop_factory=asyncio.SelectorEventLoop,
+            )
+        )
     connection = cursor = None
     command: asyncio.Task | None = None
     connecting = asyncio.ensure_future(connect(binding, control.id))

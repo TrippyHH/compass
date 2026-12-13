@@ -4,12 +4,11 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { mkdirSync, rmSync } from "node:fs";
 
-export const controlPath = (root) =>
-  path.join(
-    tmpdir(),
-    `compass-${process.getuid()}-${createHash("sha256").update(root).digest("hex").slice(0, 12)}`,
-    "control.sock",
-  );
+export const controlPath = (root) => {
+  const hash = createHash("sha256").update(root).digest("hex").slice(0, 12);
+  if (process.platform === "win32") return `\\\\.\\pipe\\compass-${hash}`;
+  return path.join(tmpdir(), `compass-${process.getuid()}-${hash}`, "control.sock");
+};
 
 export function requestStop(root) {
   return new Promise((resolve, reject) => {
@@ -40,7 +39,7 @@ export function requestStop(root) {
 
 export async function listenControl(root, stop) {
   const file = controlPath(root);
-  mkdirSync(path.dirname(file), { recursive: true, mode: 0o700 });
+  if (process.platform !== "win32") mkdirSync(path.dirname(file), { recursive: true, mode: 0o700 });
   // Probe stale sockets without sending a stop request to an existing supervisor.
   await new Promise((resolve, reject) => {
     const probe = net.createConnection(file);
@@ -53,7 +52,7 @@ export async function listenControl(root, stop) {
       else reject(error);
     });
   });
-  rmSync(file, { force: true });
+  if (process.platform !== "win32") rmSync(file, { force: true });
   const clients = new Set();
   const server = net.createServer({ allowHalfOpen: true }, (socket) => {
     clients.add(socket);
@@ -74,7 +73,15 @@ export async function listenControl(root, stop) {
     server.listen(file, resolve);
   });
   return (error) => {
-    for (const socket of clients) socket.end(error ? "error\n" : "stopped\n");
-    server.close();
+    const reply = error ? "error\n" : "stopped\n";
+    if (!clients.size) {
+      server.close();
+      return;
+    }
+    let remaining = clients.size;
+    const done = () => {
+      if (--remaining <= 0) server.close();
+    };
+    for (const socket of clients) socket.end(reply, done);
   };
 }

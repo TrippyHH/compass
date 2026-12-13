@@ -454,11 +454,11 @@ def write_sql(*, check: bool = False) -> None:
     for name, content in files.items():
         path = SQL_ROOT / name
         if check:
-            if not path.exists() or path.read_text() != content:
+            if not path.exists() or path.read_text(encoding="utf-8") != content:
                 raise DatabaseError("SQL delivery drift; run pnpm db:sql -F agent")
         else:
             path.parent.mkdir(parents=True, exist_ok=True)
-            path.write_text(content)
+            path.write_text(content, encoding="utf-8", newline="\n")
 
 
 def migrate(*, mode: str = "native", start: str | None = None, target: str = TARGET) -> str:
@@ -497,7 +497,7 @@ def migrate(*, mode: str = "native", start: str | None = None, target: str = TAR
                 name = (
                     "bootstrap.sql" if current == "empty" else f"upgrades/{current}__{target}.sql"
                 )
-                content = (SQL_ROOT / name).read_text()
+                content = (SQL_ROOT / name).read_text(encoding="utf-8")
                 # The surrounding managed transaction owns BEGIN/COMMIT.
                 content = content.replace("BEGIN;\n", "").replace("COMMIT;\n", "")
                 connection.exec_driver_sql(content, execution_options={"no_parameters": True})

@@ -20,6 +20,13 @@ export function descendants(table, roots) {
   return table.filter((row) => ids.has(row.pid));
 }
 export async function terminateProcesses(roots) {
+  if (process.platform === "win32") {
+    for (const pid of roots) {
+      if (!pid) continue;
+      spawnSync("taskkill", ["/PID", String(pid), "/T", "/F"], { stdio: "ignore" });
+    }
+    return;
+  }
   const owned = descendants(processTable(), roots);
   const live = () =>
     processTable().filter(

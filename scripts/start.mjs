@@ -1,4 +1,3 @@
-import { spawn } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import net from "node:net";
 import path from "node:path";
@@ -9,6 +8,7 @@ import { setTimeout as delay } from "node:timers/promises";
 import { terminateProcesses } from "./process-tree.mjs";
 import { dockerAvailable, ensureDocker } from "./docker-ready.mjs";
 import { listenControl } from "./local-control.mjs";
+import { toolSpawn } from "./pnpm-spawn.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 export function options(args) {
@@ -83,11 +83,11 @@ export async function main(args) {
   process.once("SIGTERM", stop);
   function run(command, commandArgs, childEnv = env, persistent = false) {
     if (stopping) throw new Error("Startup cancelled");
-    const child = spawn(command, commandArgs, {
+    const child = toolSpawn(command, commandArgs, {
       cwd: root,
       env: childEnv,
       stdio: "inherit",
-      detached: true,
+      detached: process.platform !== "win32",
     });
     children.add(child);
     return new Promise((resolve, reject) => {
@@ -131,8 +131,10 @@ export async function main(args) {
       "postgres",
       "redis",
     ]);
-    await run("pnpm", ["sandbox", "up"]);
-    Object.assign(env, readEnv("work/sandbox/local.env"));
+    if (env.COMPASS_SANDBOX_ENABLED !== "false") {
+      await run("pnpm", ["sandbox", "up"]);
+      Object.assign(env, readEnv("work/sandbox/local.env"));
+    }
     if (langfuse) {
       if (!existsSync(path.join(root, "work/observability/stack.env")))
         await run("pnpm", ["observability", "init"]);

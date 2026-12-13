@@ -2,6 +2,7 @@
 
 import asyncio
 import ssl
+import sys
 from uuid import UUID, uuid4
 
 import psycopg
@@ -364,6 +365,14 @@ def probe_mysql(connection: DataConnectionView, password: SecretStr) -> bool:
         return cursor.fetchone() == (1,)
 
 
+def probe_postgres(connection: DataConnectionView, password: SecretStr) -> bool:
+    with psycopg.connect(
+        postgres_dsn(connection, password), connect_timeout=3, autocommit=True
+    ) as client:
+        row = client.execute("SELECT 1").fetchone()
+        return row == (1,)
+
+
 async def probe_data_connection(
     scope: TenantScope, connection: DataConnectionView, password: SecretStr | None
 ) -> RetailConnectionTest:
@@ -379,6 +388,8 @@ async def probe_data_connection(
         async with asyncio.timeout(8):
             if connection.engine == "mysql":
                 success = await asyncio.to_thread(probe_mysql, connection, password)
+            elif sys.platform == "win32":
+                success = await asyncio.to_thread(probe_postgres, connection, password)
             else:
                 async with await psycopg.AsyncConnection.connect(
                     postgres_dsn(connection, password), connect_timeout=3, autocommit=True
@@ -395,6 +406,15 @@ async def probe_connection(
 ) -> RetailConnectionTest:
     if binding is None:
         return RetailConnectionTest(revision=revision, status="unavailable")
+    if sys.platform == "win32" and isinstance(
+        asyncio.get_running_loop(), asyncio.ProactorEventLoop
+    ):
+        return await asyncio.to_thread(
+            lambda: asyncio.run(
+                probe_connection(revision, binding),
+                loop_factory=asyncio.SelectorEventLoop,
+            )
+        )
     try:
         async with asyncio.timeout(8):
             async with await open_connection(binding, uuid4()) as connection:

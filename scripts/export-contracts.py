@@ -73,6 +73,8 @@ for name, schema in [
     ("run-stream.schema.json", run_stream),
 ]:
     (output / name).write_text(
-        json.dumps(schema, indent=2, ensure_ascii=False, sort_keys=True) + "\n"
+        json.dumps(schema, indent=2, ensure_ascii=False, sort_keys=True) + "\n",
+        encoding="utf-8",
+        newline="\n",
     )
-(output / "run-stream-limits.ts").write_text(run_stream_limits)
+(output / "run-stream-limits.ts").write_text(run_stream_limits, encoding="utf-8", newline="\n")

@@ -19,6 +19,7 @@ function fixture(t) {
     path.join(root, "scripts/workspace-filters.mjs"),
     path.join(dir, "scripts/workspace-filters.mjs"),
   );
+  copyFileSync(path.join(root, "scripts/pnpm-spawn.mjs"), path.join(dir, "scripts/pnpm-spawn.mjs"));
   symlinkSync(process.execPath, path.join(dir, "bin/node"));
   writeFileSync(path.join(dir, ".env"), "COMPASS_TASK_TEST_SECRET=local-only\n");
   writeFileSync(path.join(dir, "bin/pnpm"), "#!/usr/bin/env node\nconsole.log('11.3.0');\n", {
