@@ -11,6 +11,8 @@
 <p align="center">
   <a href="docs/guides/README.md"><strong>📚 学员逐课跟随总指南</strong></a>
   &nbsp;·&nbsp;
+  <a href="docs/guides/follow-along/README.md"><strong>第 11 课起跟课工具包</strong></a>
+  &nbsp;·&nbsp;
   <a href="docs/guides/pre-lesson-14-setup.md"><strong>🚀 零基础环境搭建（L14 前）</strong></a>
   &nbsp;·&nbsp;
   <a href="https://shanggqm.github.io/compass/learning"><strong>🌐 课程官网</strong></a>

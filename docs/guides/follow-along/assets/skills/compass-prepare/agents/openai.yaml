@@ -1,0 +1,4 @@
+interface:
+  display_name: "Compass · 准备当课跟练工程"
+  short_description: "识别连续跟课或按课选练，准备练习工程、需求和设计参考，跑起点测试"
+  default_prompt: "$compass-prepare 准备本课工程。"

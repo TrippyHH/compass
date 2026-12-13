@@ -44,3 +44,6 @@ uv.lock
 /apps/home/licenses/
 
 **/.next-e2e-*/
+
+# The installer compares existing skills and prompts byte for byte.
+/docs/guides/follow-along/assets/

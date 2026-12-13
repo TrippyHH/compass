@@ -10,6 +10,7 @@ scaffold_release: v0.0.1
 course_submodule_path: learner-kit/code/compass
 canonical:
   control_page: README.md
+  follow_along: docs/guides/follow-along/README.md
   source: .
   verification: docs/verification.md
   database_migrations: docs/database-migrations.md

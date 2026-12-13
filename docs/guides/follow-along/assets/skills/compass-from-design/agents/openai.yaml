@@ -1,0 +1,4 @@
+interface:
+  display_name: "Compass · 从 PRD 和技术方案建立个人需求"
+  short_description: "创建个人 Feature，复制背景、上下文、完整需求和设计目录"
+  default_prompt: "$compass-from-design 本课"

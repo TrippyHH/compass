@@ -1,0 +1,3675 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="color-scheme" content="light" />
+    <title>Compass 跟随开发手册 · 直播 04 ｜ 企业级Agent工程架构实战营</title>
+    <style>
+      :root {
+        --ink: #20221f;
+        --paper: #f7f7f2;
+        --white: #fffefa;
+        --line: #d8d9d1;
+        --muted: #5e645f;
+        --accent: #ff622a;
+        --rust: #c4400b;
+        --warm: #fff0e5;
+        --mono: "SFMono-Regular", Menlo, Consolas, "Liberation Mono", monospace;
+        --sans:
+          -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei",
+          "Noto Sans CJK SC", sans-serif;
+        --top: 68px;
+        --gap: clamp(18px, 5.3vw, 92px);
+        --radius: 14px;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        color: var(--ink);
+        background: var(--paper);
+        font: 16px/1.65 var(--sans);
+        -webkit-font-smoothing: antialiased;
+      }
+      html {
+        scroll-padding-top: calc(var(--top) + 22px);
+      }
+      button,
+      a {
+        color: inherit;
+        touch-action: manipulation;
+        -webkit-tap-highlight-color: transparent;
+      }
+      button {
+        cursor: pointer;
+        font: inherit;
+        background: none;
+        border: 0;
+        padding: 0;
+      }
+      button,
+      a.btn {
+        transition:
+          background-color 0.14s,
+          color 0.14s,
+          transform 0.14s ease-out,
+          border-color 0.14s;
+      }
+      button:active,
+      a.btn:active {
+        transform: scale(0.97);
+      }
+      button:disabled {
+        cursor: default;
+        opacity: 0.5;
+      }
+      a {
+        text-decoration: none;
+      }
+      :focus-visible {
+        outline: 3px solid #cb4a13;
+        outline-offset: 3px;
+      }
+      h1,
+      h2,
+      h3,
+      h4,
+      p,
+      figure,
+      ol,
+      ul,
+      dl,
+      dd,
+      pre {
+        margin: 0;
+      }
+      h1,
+      h2,
+      h3,
+      h4 {
+        line-height: 1.29;
+        letter-spacing: -0.025em;
+        text-wrap: balance;
+      }
+      code,
+      pre,
+      kbd {
+        font-family: var(--mono);
+        overflow-wrap: anywhere;
+      }
+      code {
+        font-size: 0.92em;
+        color: #3f4843;
+        background: #f0f0ea;
+        border-radius: 4px;
+        padding: 2px 5px;
+      }
+      ::selection {
+        background: #ffd1b6;
+        color: #181b17;
+      }
+      svg {
+        display: block;
+      }
+      .ico {
+        width: 19px;
+        height: 19px;
+        flex: none;
+        fill: none;
+        stroke: currentColor;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+        stroke-width: 1.8;
+      }
+      .wrap {
+        max-width: 1392px;
+        width: calc(100% - 2 * var(--gap));
+        margin: auto;
+      }
+      .row,
+      .btn,
+      .brand,
+      .actions,
+      .eyebrow,
+      .nav,
+      .topbar,
+      .tools,
+      .node-title,
+      .section-title,
+      .map-head,
+      .routes,
+      .steps,
+      .copy,
+      .prompt-head,
+      .pager,
+      .files a,
+      .statusline {
+        display: flex;
+        align-items: center;
+      }
+      .row,
+      .actions,
+      .tools {
+        gap: 12px;
+      }
+      .top {
+        position: sticky;
+        top: 0;
+        z-index: 20;
+        background: #fcfcf8;
+        border-bottom: 1px solid var(--line);
+      }
+      .topbar {
+        height: var(--top);
+        justify-content: space-between;
+        gap: 24px;
+      }
+      .brand {
+        gap: 10px;
+        font-weight: 770;
+        letter-spacing: -0.9px;
+        font-size: 23px;
+      }
+      .logo {
+        width: 35px;
+        height: 35px;
+      }
+      .course {
+        font-size: 14px;
+        letter-spacing: 0;
+        font-weight: 520;
+        color: var(--muted);
+        margin-left: 8px;
+        padding-left: 18px;
+        border-left: 1px solid #c7c9c0;
+        line-height: 1.22;
+      }
+      .nav {
+        margin-left: auto;
+        gap: clamp(22px, 2.6vw, 45px);
+        height: 100%;
+        white-space: nowrap;
+      }
+      .nav a {
+        display: grid;
+        align-items: center;
+        height: 100%;
+        position: relative;
+        color: #5d615a;
+        font-size: 15px;
+        font-weight: 550;
+      }
+      .nav a[aria-current] {
+        color: var(--ink);
+        font-weight: 690;
+      }
+      .nav a[aria-current]:after {
+        content: "";
+        position: absolute;
+        height: 3px;
+        bottom: -1px;
+        left: 0;
+        right: 0;
+        background: var(--accent);
+      }
+      .full {
+        display: flex;
+        gap: 7px;
+        align-items: center;
+        font-size: 14px;
+        font-weight: 580;
+        padding: 8px 0 8px 23px;
+        position: relative;
+      }
+      .full:before {
+        position: absolute;
+        content: "";
+        left: 0;
+        height: 20px;
+        width: 1px;
+        background: var(--line);
+      }
+      .hero {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 18px;
+        padding: clamp(28px, 4.5vh, 58px) 0 clamp(24px, 3.6vh, 42px);
+      }
+      .eyebrow {
+        font-size: 13px;
+        line-height: 1.5;
+        gap: 10px;
+        font-weight: 630;
+        color: #666860;
+        letter-spacing: 0.045em;
+        margin-bottom: 12px;
+      }
+      .eyebrow b,
+      .index {
+        color: var(--rust);
+        font: 700 14px/1.4 var(--mono);
+        letter-spacing: 0.06em;
+      }
+      .eyebrow:before {
+        content: "";
+        width: 25px;
+        height: 14px;
+        transform: skewX(-26deg);
+        background: repeating-linear-gradient(90deg, var(--accent) 0 5px, transparent 5px 9px);
+        margin-left: 4px;
+      }
+      .eyebrow i {
+        height: 12px;
+        width: 1px;
+        background: #c6c7bf;
+        margin: 0 2px;
+      }
+      h1 {
+        font-size: clamp(35px, 3.65vw, 61px);
+        letter-spacing: -0.044em;
+        line-height: 1.22;
+        font-weight: 770;
+      }
+      .lead {
+        font-size: clamp(16px, 1.28vw, 21px);
+        color: #545952;
+        margin-top: 13px;
+        letter-spacing: 0.01em;
+      }
+      .btn {
+        justify-content: center;
+        display: inline-flex;
+        gap: 8px;
+        font-size: 15px;
+        font-weight: 620;
+        background: var(--ink);
+        border: 1px solid var(--ink);
+        color: white;
+        border-radius: 9px;
+        min-height: 42px;
+        padding: 9px 17px;
+        white-space: nowrap;
+      }
+      .btn.primary {
+        background: var(--accent);
+        color: #1f201b;
+        border-color: #ee5721;
+        font-size: 16px;
+        min-height: 50px;
+        padding: 10px 21px;
+        box-shadow: 0 2px 0 #b54215;
+      }
+      .btn.light {
+        background: var(--white);
+        color: var(--ink);
+        border-color: #cfd1c9;
+      }
+      .btn.primary .ico {
+        fill: currentColor;
+        stroke-width: 1;
+        width: 16px;
+      }
+      .manual-sheet {
+        background: var(--white);
+        border: 1px solid #cdd0c6;
+        border-radius: var(--radius);
+        overflow: hidden;
+        box-shadow:
+          0 3px 0 #24291c08,
+          0 8px 32px #24291c03;
+      }
+      .map-head {
+        justify-content: space-between;
+        border-bottom: 1px solid #e0e1db;
+        padding: 14px clamp(18px, 2vw, 30px);
+        gap: 10px;
+      }
+      .map-head h2 {
+        font-size: 18px;
+        letter-spacing: 0;
+        font-weight: 660;
+      }
+      .map-head .index {
+        font-size: 13px;
+      }
+      .map-head .ico {
+        width: 17px;
+        height: 17px;
+      }
+      .map-head .row {
+        gap: 14px;
+      }
+      .tools {
+        gap: 20px;
+        font-size: 14px;
+        font-weight: 560;
+      }
+      .tools button {
+        display: flex;
+        gap: 6px;
+        align-items: center;
+        min-height: 26px;
+      }
+      .hint {
+        font-size: 13px;
+        color: var(--muted);
+        font-weight: 440;
+        border-right: 1px solid var(--line);
+        padding-right: 20px;
+      }
+      #board {
+        background-color: #fefefa;
+        background-image: radial-gradient(#d9dbd2 0.85px, transparent 1px);
+        background-size: 18px 18px;
+      }
+      #board > svg {
+        width: 100%;
+        height: auto;
+      }
+      .routes {
+        border-top: 1px solid var(--line);
+        padding: 17px clamp(18px, 2vw, 30px);
+        gap: 22px;
+        font-size: 15px;
+        background: #fafaf6;
+      }
+      .routes .label {
+        gap: 8px;
+        font-weight: 640;
+        white-space: nowrap;
+      }
+      .route-list {
+        display: flex;
+        align-items: center;
+        border-radius: 8px;
+        gap: 4px;
+      }
+      .route-list button {
+        line-height: 1;
+        font: 600 14px/1 var(--mono);
+        border: 1px solid var(--line);
+        padding: 10px 14px;
+        border-radius: 7px;
+        background: var(--white);
+        white-space: nowrap;
+      }
+      .route-list button:first-child {
+        font-family: var(--sans);
+        font-size: 14px;
+      }
+      .route-list button[aria-pressed="true"] {
+        background: var(--ink);
+        color: white;
+        border-color: var(--ink);
+      }
+      #routeText {
+        padding-left: 22px;
+        border-left: 1px solid var(--line);
+        flex: 1;
+        color: #53594f;
+        line-height: 1.55;
+        font-size: 15px;
+      }
+      #routeAction {
+        gap: 6px;
+        font-weight: 620;
+        white-space: nowrap;
+        font-size: 14px;
+        display: flex;
+        align-items: center;
+        color: var(--rust);
+      }
+      #routeAction .ico {
+        width: 17px;
+      }
+      .chapter {
+        margin-top: clamp(58px, 7vh, 84px);
+      }
+      .section-title {
+        justify-content: space-between;
+        gap: 12px;
+        margin-bottom: 24px;
+      }
+      h2 {
+        font-size: clamp(29px, 2.5vw, 42px);
+        font-weight: 720;
+      }
+      .section-title p {
+        color: var(--muted);
+        margin-top: 8px;
+      }
+      .section-title .eyebrow {
+        margin-bottom: 8px;
+      }
+      .section-title .actions {
+        align-self: flex-end;
+      }
+      #mapZoom {
+        max-width: 98vw;
+        padding: 0;
+        border: 1px solid var(--line);
+        border-radius: 14px;
+        color: var(--ink);
+        background: var(--white);
+        width: min(97vw, 250vh);
+        max-height: 96dvh;
+      }
+      #mapZoom::backdrop {
+        background: #1d211ed9;
+      }
+      #mapZoom .map-head {
+        position: sticky;
+        top: 0;
+        background: var(--white);
+        z-index: 1;
+      }
+      #mapZoom #board {
+        overflow: auto;
+      }
+      #mapZoom #board > svg {
+        min-width: 1000px;
+      }
+
+      /* A common case with two ways to study it */
+      @media (min-width: 981px) {
+        #paths,
+        #live {
+          min-height: min(890px, calc(100svh - var(--top) - 44px));
+        }
+      }
+      .logic {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 10px 14px;
+        margin-bottom: 15px;
+        background: #fcf0e6;
+        color: #903809;
+        font-weight: 650;
+        gap: 5px;
+        border-radius: 7px;
+      }
+      .logic .ico {
+        width: 18px;
+        opacity: 0.75;
+      }
+      .pair article + article .logic {
+        color: #264e48;
+        background: #eaf1ed;
+      }
+      @media (max-width: 1060px) {
+        .logic {
+          padding: 10px 8px;
+          font-size: 15px;
+        }
+      }
+      @media (max-width: 475px) {
+        .logic {
+          font-size: clamp(12px, 3.45vw, 15px);
+          padding: 9px 6px;
+          gap: 1px;
+        }
+        .logic .ico {
+          width: 14px;
+        }
+      }
+      .path-tabs,
+      .pair {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+      .path-tabs {
+        grid-template-columns: repeat(4, 1fr);
+        background: #f1f2eb;
+        border-bottom: 1px solid var(--line);
+      }
+      .path-tabs button {
+        padding: 14px 5px;
+        color: #565d54;
+        font-weight: 620;
+      }
+      .path-tabs button + button,
+      .pair > article + article {
+        border-left: 1px solid var(--line);
+      }
+      .path-tabs b {
+        font: 650 14px var(--mono);
+        margin-right: 6px;
+      }
+      .path-tabs [aria-pressed="true"] {
+        background: var(--ink);
+        color: white;
+      }
+      .path-tabs [aria-pressed="true"] b {
+        color: #ff986e;
+      }
+      .path-tabs button:focus-visible {
+        outline-offset: -4px;
+      }
+      #pathBody {
+        --px: clamp(20px, 2.3vw, 36px);
+        --py: clamp(16px, 2.3vh, 26px);
+      }
+      .case-line,
+      .path-foot,
+      .path-tools,
+      .branch-title,
+      .lane {
+        display: flex;
+        align-items: center;
+        gap: 14px;
+      }
+      .case-line,
+      .path-foot,
+      .path-tools {
+        padding: var(--py) var(--px);
+        justify-content: space-between;
+      }
+      .case-line,
+      .path-tools {
+        border-bottom: 1px solid var(--line);
+      }
+      .case-line {
+        background: #fafaf6;
+        line-height: 1.6;
+        font-size: clamp(16px, 1.27vw, 21px);
+      }
+      .case-line strong {
+        font-weight: 680;
+      }
+      .case-line button,
+      .path-foot button {
+        flex: none;
+      }
+      .pair > article {
+        padding: var(--py) var(--px);
+        min-width: 0;
+      }
+      .branch-title {
+        gap: 12px;
+        margin-bottom: 12px;
+      }
+      .branch-title h3 {
+        font-size: clamp(20px, 1.64vw, 26px);
+        letter-spacing: -0.015em;
+      }
+      .branch-title small {
+        display: block;
+        font: 600 14px/1.5 var(--mono);
+        letter-spacing: -0.018em;
+        color: var(--muted);
+        margin-top: 2px;
+      }
+      .branch-title svg {
+        width: 74px;
+        height: 63px;
+        flex: none;
+      }
+      .letter {
+        background: var(--rust);
+        color: white;
+        font: 700 17px/1 var(--mono);
+        padding: 6px 9px;
+        border-radius: 6px;
+        flex: none;
+      }
+      .pair article + article .letter {
+        background: #334b46;
+      }
+      .pair p {
+        color: #52584e;
+      }
+      .pair p.focus {
+        color: var(--ink);
+        font-size: clamp(18px, 1.35vw, 22px);
+        font-weight: 640;
+        line-height: 1.52;
+        margin: 0 0 8px;
+      }
+      .pair p.outcome {
+        color: var(--ink);
+        border-top: 1px dashed #c7cbc2;
+        padding-top: 12px;
+        margin-top: 15px;
+      }
+      .outcome b {
+        margin-right: 10px;
+      }
+      .path-foot {
+        border-top: 1px solid var(--line);
+        background: #fafaf6;
+        font-size: 15px;
+        line-height: 1.55;
+      }
+      .path-foot .inline {
+        font-weight: 680;
+      }
+      .ref-source {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px 22px;
+        padding: 12px var(--px);
+        background: #f4f5ee;
+        border-bottom: 1px solid var(--line);
+      }
+      .ref-source span:not(.index),
+      .tree-root {
+        font: 600 15px/1.5 var(--mono);
+      }
+      .ref-source code {
+        font-size: 15px;
+        background: none;
+        padding: 0;
+        letter-spacing: -0.02em;
+      }
+      .ref-source span:not(.index) {
+        overflow-wrap: anywhere;
+      }
+      .ref-source span:not(.index):before {
+        content: "↳ ";
+        color: #777e72;
+      }
+      .tree-root {
+        margin: 6px 0;
+        color: #3d463f;
+      }
+      .tree {
+        list-style: none;
+        padding: 0 0 0 10px;
+      }
+      .tree li {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 3px 10px;
+        font-size: 15px;
+        line-height: 1.5;
+        position: relative;
+        padding: 7px 0 7px 19px;
+        justify-content: space-between;
+        border-bottom: 1px solid #eaebe5;
+      }
+      .tree li:last-child {
+        border: none;
+      }
+      .tree li:before {
+        content: "";
+        position: absolute;
+        top: 0;
+        left: 0;
+        bottom: 0;
+        width: 1px;
+        background: #cacdc4;
+      }
+      .tree li:last-child:before {
+        bottom: 50%;
+      }
+      .tree li:after {
+        content: "";
+        position: absolute;
+        left: 0;
+        top: 50%;
+        width: 12px;
+        height: 1px;
+        background: #cacdc4;
+      }
+      .tree code {
+        font: 600 14px/1.6 var(--mono);
+        padding: 0;
+        background: none;
+      }
+      .tree .present span {
+        color: #444a44;
+      }
+      .tree .present:nth-child(5) span {
+        font-weight: 650;
+        color: #a43508;
+      }
+      .pair article + article .tree .present:nth-child(5) span {
+        color: #245548;
+      }
+      .tree .missing,
+      .tree .missing code {
+        color: #6b726a;
+      }
+      @media (min-width: 801px) and (max-width: 1150px) {
+        .tree li {
+          font-size: 14px;
+          padding: 5px 0 5px 15px;
+          gap: 0 5px;
+        }
+        .tree code {
+          font-size: 13px;
+        }
+      }
+      .tree .missing code {
+        font-weight: 400;
+      }
+      #filePreview .path-foot {
+        font-size: 14px;
+      }
+      .lane {
+        align-items: stretch;
+        gap: 0;
+        padding: 0;
+        list-style: none;
+        flex-direction: column;
+      }
+      .lane li {
+        display: grid;
+        grid-template-columns: auto 1fr;
+        gap: 12px;
+        padding: 10px 0;
+        border-top: 1px solid #dedfd7;
+        line-height: 1.5;
+      }
+      .lane li:last-child {
+        padding-bottom: 0;
+      }
+      .lane b {
+        font-weight: 650;
+      }
+      .lane span {
+        color: #50584e;
+      }
+      .path-tools {
+        flex-wrap: wrap;
+        gap: 10px;
+        padding-block: 14px;
+      }
+      #pathSteps {
+        border-bottom: 1px solid var(--line);
+        padding: 12px var(--px);
+        gap: 6px;
+      }
+      #pathSteps button {
+        font-size: 14px;
+        flex: 1;
+        padding: 7px;
+        white-space: nowrap;
+      }
+      #pathSteps button:nth-child(-n + 2):not([aria-pressed="true"]) {
+        color: var(--rust);
+        background: var(--warm);
+        border-color: #f2b999;
+      }
+      #pathSteps [aria-pressed="true"] {
+        background: var(--ink);
+        color: white;
+        border-color: var(--ink);
+      }
+      #pathOps .prompt {
+        font-size: 15.5px;
+        line-height: 1.68;
+        padding: 14px 17px;
+      }
+      #pathOps .branch-title {
+        margin-bottom: 13px;
+      }
+      #pathOps .branch-title h3 {
+        font-size: 18px;
+      }
+      #pathOps .single-prompt {
+        padding: var(--py) var(--px);
+      }
+      #pathOps .single-prompt .terminal,
+      #pathOps .auto-note {
+        max-width: 840px;
+        margin: auto;
+      }
+      #pathOps .auto-note,
+      #pathOps article > h3 {
+        padding: 12px 0;
+      }
+      #pathOps .pair + .single-prompt {
+        padding-top: 0;
+      }
+      @media (hover: hover) {
+        .path-tabs button:not([aria-pressed="true"]):hover {
+          background: #e7e9e0;
+        }
+      }
+      @media (max-width: 1040px) {
+        .branch-title svg {
+          display: none;
+        }
+        .lane li {
+          display: block;
+        }
+        .lane b {
+          margin-right: 9px;
+        }
+        .path-tabs span {
+          display: none;
+        }
+      }
+      @media (max-width: 800px) {
+        .pair {
+          grid-template-columns: 1fr;
+        }
+        .pair > article + article {
+          border-left: none;
+          border-top: 1px solid var(--line);
+        }
+        .ref-source {
+          align-items: flex-start;
+          flex-direction: column;
+          gap: 4px;
+        }
+        .path-foot,
+        .case-line {
+          align-items: flex-start;
+          flex-direction: column;
+          gap: 8px;
+        }
+        #pathSteps {
+          display: grid;
+          grid-template-columns: repeat(4, 1fr);
+        }
+        #pathSteps button {
+          font-size: 13px;
+          padding: 7px 1px;
+        }
+        #paths .keys {
+          display: none;
+        }
+      }
+      @media (max-width: 560px) {
+        .path-tabs button {
+          font-size: 14px;
+          padding: 10px 2px;
+        }
+        .path-tabs b {
+          display: block;
+          margin: 0 0 5px;
+          font-size: 12px;
+        }
+        #pathBody {
+          --px: 16px;
+          font-size: 15px;
+        }
+        #pathSteps {
+          display: flex;
+        }
+        #pathSteps button {
+          padding: 6px;
+        }
+        .path-tools .mini {
+          font-size: 13px;
+        }
+        #paths h2 {
+          font-size: clamp(22px, 6.25vw, 30px);
+        }
+      }
+      /* Skill reference and live demonstration */
+      .skill-strip {
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        background: #f0f1eb;
+        border-bottom: 1px solid var(--line);
+      }
+      .skill-strip button {
+        display: flex;
+        gap: 12px;
+        padding: 18px 12px;
+        justify-content: center;
+        align-items: center;
+        font-size: 17px;
+        color: #5c6359;
+        font-weight: 590;
+        position: relative;
+        border-right: 1px solid var(--line);
+      }
+      .skill-strip button:last-child {
+        border: 0;
+      }
+      .skill-strip button[aria-pressed="true"] {
+        background: var(--white);
+        color: var(--ink);
+        font-weight: 660;
+      }
+      .skill-strip button[aria-pressed="true"]:before {
+        content: "";
+        height: 4px;
+        inset: 0 0 auto;
+        position: absolute;
+        background: var(--accent);
+      }
+      .skill-strip button[aria-pressed="true"]:after {
+        content: "";
+        height: 2px;
+        inset: auto 0 -1px;
+        position: absolute;
+        background: var(--white);
+      }
+      .skill-strip svg {
+        width: 61px;
+        height: 54px;
+      }
+      .skill-body,
+      .demo-body {
+        display: grid;
+        grid-template-columns: 1.05fr 1fr;
+        gap: clamp(24px, 4vw, 70px);
+        padding: clamp(24px, 2.6vw, 44px);
+      }
+      .skill-body > *,
+      .demo-body > * {
+        min-width: 0;
+      }
+      .node-title {
+        gap: 10px;
+        flex-wrap: wrap;
+      }
+      .node-title h3 {
+        font: 670 clamp(21px, 1.85vw, 31px)/1.36 var(--mono);
+        letter-spacing: -0.04em;
+        overflow-wrap: anywhere;
+      }
+      .intro {
+        font-size: 17px;
+        margin: 12px 0 20px;
+        line-height: 1.75;
+      }
+      .stack {
+        display: grid;
+        gap: 13px;
+        align-content: start;
+      }
+      dl > div {
+        border-top: 1px solid #e2e4dc;
+        padding: 13px 0;
+        display: grid;
+        grid-template-columns: 62px 1fr;
+      }
+      dl > div:last-child {
+        padding-bottom: 0;
+      }
+      dt {
+        font-weight: 630;
+        color: #535950;
+      }
+      dd {
+        line-height: 1.74;
+      }
+      .key {
+        color: var(--rust);
+        font-weight: 660;
+      }
+      .mini {
+        color: #5b6159;
+        font-size: 14px;
+      }
+      .terminal {
+        background: #252825;
+        color: #fffdf4;
+        border: 1px solid #252825;
+        border-radius: 11px;
+        overflow: hidden;
+      }
+      .prompt-head {
+        justify-content: space-between;
+        gap: 14px;
+        background: #313530;
+        padding: 9px 17px;
+        font-size: 14px;
+        color: #f1f2ea;
+      }
+      .prompt-head .row {
+        gap: 8px;
+        min-width: 0;
+      }
+      .prompt-head .row .ico {
+        color: #ff8857;
+      }
+      .prompt-head .ico {
+        width: 17px;
+        height: 17px;
+      }
+      .copy {
+        white-space: nowrap;
+        gap: 6px;
+        border: 1px solid #60655e;
+        border-radius: 6px;
+        padding: 4px 10px;
+        font-size: 13.5px;
+        font-weight: 560;
+        line-height: 1.5;
+      }
+      .prompt {
+        white-space: pre-wrap;
+        padding: 19px 21px 22px;
+        font: 500 16px/1.78 var(--sans);
+        overflow-wrap: anywhere;
+      }
+      .prompt strong {
+        color: #ff9460;
+        font-family: var(--mono);
+        font-weight: 625;
+      }
+      .prompt.shell {
+        font: 500 15px/1.8 var(--mono);
+      }
+      .chips {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px;
+      }
+      .chips button {
+        background: #f5f5ef;
+        border-radius: 7px;
+        font-size: 14px;
+        border: 1px solid var(--line);
+        font-weight: 580;
+        padding: 6px 12px;
+      }
+      .chips [aria-pressed="true"] {
+        background: var(--warm);
+        color: #ac390b;
+        border-color: #fc9366;
+      }
+      .result {
+        padding: 0 0 0 15px;
+        border-left: 3px solid var(--accent);
+        margin: 7px 0 3px;
+      }
+      .result b {
+        display: block;
+        margin-bottom: 4px;
+        font-size: 15px;
+      }
+      .inline {
+        display: inline-flex;
+        gap: 6px;
+        align-items: center;
+        color: var(--rust);
+        font-weight: 610;
+        justify-self: start;
+        font-size: 15px;
+      }
+      .inline .ico {
+        height: 17px;
+        width: 17px;
+      }
+      .steps {
+        display: grid;
+        grid-template-columns: repeat(7, 1fr);
+        border-bottom: 1px solid var(--line);
+      }
+      .steps button {
+        text-align: left;
+        padding: 15px clamp(10px, 1.5vw, 22px) 14px;
+        position: relative;
+        font-size: 16px;
+        font-weight: 590;
+        line-height: 1.45;
+        color: #5e655b;
+      }
+      .steps button + button {
+        border-left: 1px solid #e1e2db;
+      }
+      .steps b {
+        font: 650 13px/1.5 var(--mono);
+        color: #6c7167;
+        display: block;
+        margin: 0 0 3px;
+      }
+      .steps [aria-pressed="true"] {
+        color: var(--white);
+        background: var(--ink);
+      }
+      .steps [aria-pressed="true"] b {
+        color: #ff9669;
+      }
+      .demo-body {
+        grid-template-columns: 1.45fr 1fr;
+        gap: 0;
+        padding: 0;
+      }
+      .demo-main,
+      .demo-checks {
+        padding: clamp(22px, 2.4vw, 40px);
+      }
+      .demo-main h3 {
+        font-size: clamp(23px, 1.9vw, 32px);
+        margin: 12px 0 12px;
+      }
+      .demo-main > p {
+        margin-bottom: 20px;
+        font-size: 17px;
+      }
+      .demo-main .terminal + .terminal,
+      .demo-main p + .terminal {
+        margin-top: 12px;
+      }
+      .demo-main .mini {
+        margin: 12px 0 0;
+        font-size: 14px;
+      }
+      .demo-main .index {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        flex-wrap: wrap;
+        font-family: var(--sans);
+        font-weight: 580;
+        letter-spacing: 0;
+      }
+      .demo-main .index b {
+        font-family: var(--mono);
+        letter-spacing: 0.04em;
+      }
+      .demo-checks {
+        background: #f6f6ef;
+        border-left: 1px solid var(--line);
+      }
+      .demo-checks h4 {
+        font-size: 18px;
+        margin-bottom: 17px;
+      }
+      .checks {
+        list-style: none;
+        padding: 0;
+        display: grid;
+        gap: 15px;
+      }
+      .checks li {
+        display: flex;
+        gap: 12px;
+        align-items: flex-start;
+      }
+      .checks li b {
+        font: 700 14px/24px var(--mono);
+        background: #e8e9e0;
+        min-width: 24px;
+        text-align: center;
+        border-radius: 50%;
+        margin: 1px 0 0;
+      }
+      .cue {
+        margin-top: 21px;
+        border-top: 1px solid var(--line);
+        padding-top: 17px;
+      }
+      .cue b {
+        display: block;
+        margin-bottom: 6px;
+        font-size: 15px;
+      }
+      .live-nav {
+        display: flex;
+        align-items: center;
+        gap: 32px;
+      }
+      .pager {
+        justify-content: space-between;
+        gap: 16px;
+      }
+      #live .section-title {
+        position: sticky;
+        top: var(--top);
+        z-index: 10;
+        background: var(--paper);
+        padding: 12px 0 14px;
+        margin-bottom: 4px;
+      }
+      #live .eyebrow {
+        margin-bottom: 4px;
+      }
+      #live {
+        scroll-margin-top: -16px;
+      }
+      .full[hidden] {
+        display: none;
+      }
+      #live .terminal:has(.shell) .prompt-head {
+        padding: 5px 16px;
+      }
+      #live .prompt.shell {
+        padding: 10px 18px;
+        font-size: 15px;
+        line-height: 1.55;
+      }
+      .pager .btn {
+        font-size: 14px;
+        min-height: 38px;
+      }
+      .statusline {
+        gap: 14px;
+        font: 600 14px/1.4 var(--mono);
+        color: var(--muted);
+      }
+      #meter {
+        display: flex;
+        gap: 5px;
+      }
+      #meter button {
+        display: grid;
+        align-items: center;
+        width: clamp(12px, 1.3vw, 24px);
+        height: 32px;
+      }
+      #meter button:before {
+        content: "";
+        display: block;
+        height: 5px;
+        border-radius: 3px;
+        background: #d6d8ce;
+      }
+      #meter [data-visited]:before {
+        background: #656a62;
+      }
+      #meter [aria-current]:before {
+        background: var(--accent);
+        height: 8px;
+      }
+      kbd {
+        display: inline-block;
+        background: #fefefc;
+        border: 1px solid #c9cbc2;
+        border-bottom-width: 2px;
+        color: #4c5147;
+        border-radius: 5px;
+        min-width: 27px;
+        text-align: center;
+        font: 600 15px/23px var(--sans);
+      }
+      .qa-grid {
+        display: grid;
+        grid-template-columns: 1.55fr 1fr;
+        gap: clamp(28px, 4vw, 75px);
+      }
+      .qa-grid details {
+        border-top: 1px solid #d3d5cc;
+      }
+      .qa-grid details:last-child {
+        border-bottom: 1px solid #d3d5cc;
+      }
+      summary {
+        display: flex;
+        justify-content: space-between;
+        gap: 24px;
+        align-items: center;
+        font-size: 17px;
+        line-height: 1.6;
+        font-weight: 610;
+        list-style: none;
+        cursor: pointer;
+        padding: 17px 0;
+      }
+      summary::-webkit-details-marker {
+        display: none;
+      }
+      summary:after {
+        content: "+";
+        font: 450 24px/1 var(--mono);
+        color: #555b50;
+      }
+      [open] > summary:after {
+        content: "−";
+      }
+      details p {
+        color: #4d544b;
+        padding: 0 20px 20px 0;
+        line-height: 1.85;
+      }
+      .files {
+        align-self: start;
+        padding: 23px 26px;
+      }
+      .files h3 {
+        font-size: 19px;
+        letter-spacing: 0;
+        margin: 0 0 10px;
+      }
+      .files h4 {
+        font-size: 14px;
+        color: var(--rust);
+        margin: 22px 0 5px;
+      }
+      .files a {
+        gap: 8px;
+        justify-content: space-between;
+        border-bottom: 1px solid #e0e2d9;
+        font-weight: 590;
+        padding: 11px 0;
+      }
+      .files .mini {
+        margin: 9px 0 0;
+      }
+      footer {
+        border-top: 1px solid var(--line);
+        margin: 65px 0 0;
+        padding: 24px 0 38px;
+        font-size: 14px;
+        display: flex;
+        justify-content: space-between;
+        gap: 14px;
+        color: var(--muted);
+      }
+      #notice {
+        position: fixed;
+        bottom: 26px;
+        left: 50%;
+        transform: translateX(-50%);
+        max-width: 90vw;
+        background: #232622;
+        color: #fff;
+        border-radius: 8px;
+        padding: 10px 20px;
+        z-index: 30;
+        box-shadow: 0 3px 18px #21272128;
+        pointer-events: none;
+      }
+      #notice:empty {
+        display: none;
+      }
+      @media (hover: hover) and (pointer: fine) {
+        .btn:not(:disabled):hover {
+          background: #40443e;
+        }
+        .btn.primary:hover {
+          background: #ff7843;
+        }
+        .btn.light:not(:disabled):hover,
+        .chips button:hover,
+        .route-list button:not([aria-pressed="true"]):hover {
+          border-color: #a5a99d;
+          background: #eceee6;
+        }
+        .nav a:hover,
+        .tools button:hover,
+        .full:hover,
+        .inline:hover,
+        .files a:hover,
+        summary:hover,
+        #routeAction:hover {
+          color: #cb420e;
+        }
+        .skill-strip button:not([aria-pressed="true"]):hover,
+        .steps button:not([aria-pressed="true"]):hover {
+          background: #e8eae2;
+        }
+        .copy:hover {
+          background: #484e47;
+        }
+        #meter button:hover:before {
+          background: #f57742;
+        }
+      }
+      @media (max-width: 1140px) {
+        :root {
+          --gap: 3.5vw;
+        }
+        .routes {
+          gap: 14px;
+        }
+        .route-list button {
+          padding: 10px;
+        }
+        .route-list {
+          gap: 3px;
+        }
+        #routeText {
+          padding-left: 14px;
+          font-size: 14px;
+        }
+        .nav {
+          gap: 22px;
+        }
+        .brand .course {
+          font-size: 13px;
+        }
+        .topbar {
+          gap: 18px;
+        }
+        .full {
+          padding-left: 18px;
+        }
+        .skill-strip button {
+          gap: 7px;
+          font-size: 16px;
+        }
+        .steps button {
+          font-size: 15px;
+        }
+      }
+      @media (max-width: 980px) {
+        .course {
+          display: none;
+        }
+        .routes {
+          flex-wrap: wrap;
+        }
+        #routeText {
+          order: 3;
+          flex-basis: 100%;
+          border: 0;
+          padding: 0;
+        }
+        #routeAction {
+          margin-left: auto;
+        }
+        .lead {
+          font-size: 16px;
+        }
+        .skill-body,
+        .demo-body,
+        .qa-grid {
+          grid-template-columns: 1fr;
+        }
+        .demo-checks {
+          border: 0;
+          border-top: 1px solid var(--line);
+        }
+        .skill-strip svg {
+          width: 47px;
+          height: 44px;
+        }
+        .skill-strip button {
+          font-size: 15px;
+        }
+        .demo-body .demo-main {
+          padding-bottom: 22px;
+        }
+        .steps {
+          grid-template-columns: repeat(4, 1fr);
+          background: #f3f4ee;
+          gap: 1px;
+        }
+        .steps button {
+          border: none !important;
+          background: var(--white);
+          padding: 11px;
+          text-align: center;
+          font-size: 15px;
+        }
+        .steps b {
+          display: inline;
+          margin-right: 8px;
+        }
+        #live .keys {
+          display: none;
+        }
+        .demo-main h3 {
+          font-size: 23px;
+        }
+        .stack {
+          gap: 12px;
+        }
+      }
+      @media (max-width: 900px) {
+        #overview > figure > #board {
+          max-height: unset;
+        }
+        #overview > figure > #board > svg {
+          max-width: 482px;
+          margin: auto;
+        }
+        .hero {
+          padding: 26px 0;
+        }
+        .hero .btn {
+          min-height: 44px;
+          padding: 9px 14px;
+          font-size: 15px;
+        }
+        .hint {
+          display: none;
+        }
+        .map-head {
+          padding: 12px 16px;
+        }
+        .skill-strip button {
+          flex-direction: column;
+          gap: 4px;
+          padding: 14px 4px;
+        }
+        .skill-strip svg {
+          width: 53px;
+          height: 46px;
+        }
+      }
+      @media (max-width: 730px) {
+        :root {
+          --top: 94px;
+          --gap: 18px;
+        }
+        .topbar {
+          display: grid;
+          grid-template-columns: 1fr auto;
+          grid-template-rows: 51px 43px;
+          gap: 0;
+        }
+        .brand {
+          font-size: 20px;
+          gap: 7px;
+          justify-self: start;
+        }
+        .logo {
+          width: 29px;
+          height: 29px;
+        }
+        .brand .course {
+          display: block;
+          font-size: 12px;
+          padding-left: 11px;
+          margin-left: 5px;
+        }
+        .full {
+          justify-self: end;
+          padding: 7px 0 7px 4px;
+        }
+        .full:before,
+        .full span {
+          display: none;
+        }
+        .nav {
+          grid-row: 2;
+          grid-column: 1/-1;
+          width: 100%;
+          justify-content: space-between;
+          gap: 4px;
+        }
+        .nav a {
+          font-size: clamp(12px, 3.45vw, 14px);
+        }
+        .hero {
+          align-items: start;
+          flex-direction: column;
+          gap: 16px;
+          padding: 25px 0 22px;
+        }
+        .hero .btn {
+          min-height: 40px;
+          padding: 6px 12px;
+          font-size: 14px;
+        }
+        .hero .btn .ico {
+          width: 13px;
+        }
+        h1 {
+          font-size: clamp(24px, 7.1vw, 39px);
+        }
+        .lead {
+          font-size: 15px;
+          margin-top: 9px;
+        }
+        .eyebrow {
+          margin-bottom: 9px;
+        }
+        .map-head .tools span,
+        .routes .label,
+        .section-title .keys,
+        #meter {
+          display: none;
+        }
+        .tools {
+          gap: 13px;
+        }
+        .map-head h2 {
+          font-size: 16px;
+        }
+        .map-head .row {
+          gap: 10px;
+        }
+        .routes {
+          gap: 12px;
+          padding: 15px;
+        }
+        .route-list {
+          justify-content: space-between;
+          width: 100%;
+          gap: 5px;
+        }
+        .route-list button {
+          flex: 1;
+          font-size: 13px;
+          padding: 10px 4px;
+        }
+        #routeAction {
+          order: 4;
+          margin: 0;
+          font-size: 15px;
+        }
+        .chapter {
+          margin-top: 44px;
+        }
+        .section-title {
+          margin-bottom: 16px;
+        }
+        .section-title p {
+          font-size: 15px;
+        }
+        .skill-strip {
+          grid-template-columns: repeat(2, 1fr);
+          gap: 1px;
+          background: var(--line);
+        }
+        .skill-strip button {
+          flex-direction: row;
+          padding: 12px 3px;
+          background: #f5f5ef;
+          border: 0;
+          font-size: 14px;
+        }
+        .skill-strip svg {
+          width: 37px;
+          height: 34px;
+        }
+        .skill-strip button[aria-pressed="true"]:after {
+          display: none;
+        }
+        .skill-strip button[aria-pressed="true"] {
+          background: var(--warm);
+          color: #ac390b;
+        }
+        .skill-body,
+        .demo-main,
+        .demo-checks,
+        .files {
+          padding: 19px;
+        }
+        .skill-body {
+          gap: 22px;
+        }
+        #live .eyebrow {
+          display: none;
+        }
+        #live h2 {
+          font-size: 21px;
+          white-space: nowrap;
+        }
+        .steps button {
+          display: grid;
+          text-align: center;
+          justify-items: center;
+          font-size: 13px;
+          padding: 8px 2px;
+        }
+        .steps b {
+          margin: 0;
+        }
+        .steps button {
+          font-size: clamp(11px, 3.3vw, 13px);
+        }
+        .intro,
+        .demo-main > p,
+        summary {
+          font-size: 16px;
+        }
+        dd,
+        .result,
+        .checks,
+        .cue,
+        details p {
+          font-size: 15px;
+        }
+        dl > div {
+          grid-template-columns: 49px 1fr;
+          padding: 11px 0;
+        }
+        .prompt-head {
+          padding: 9px 12px;
+          font-size: 13px;
+        }
+        .copy {
+          font-size: 13px;
+          padding: 4px 7px;
+        }
+        .prompt {
+          padding: 15px;
+          font-size: 15px;
+        }
+        .prompt.shell {
+          font-size: 14px;
+        }
+        .pager {
+          gap: 7px;
+        }
+        .pager .btn {
+          padding: 7px 10px;
+          gap: 4px;
+        }
+        .pager .ico {
+          width: 16px;
+        }
+        .tree li {
+          align-items: flex-start;
+          flex-direction: column;
+        }
+        footer {
+          font-size: 12px;
+        }
+      }
+      @media (max-width: 395px) {
+        .brand .course {
+          font-size: 11px;
+          padding-left: 7px;
+        }
+        .skill-strip svg {
+          display: none;
+        }
+        .skill-strip button {
+          min-height: 46px;
+        }
+        .map-head .index {
+          display: none;
+        }
+        .map-head h2 {
+          font-size: 15px;
+        }
+        .pager .btn {
+          font-size: 13px;
+          padding: 6px 7px;
+        }
+        .hero .lead {
+          font-size: 14px;
+        }
+      }
+      @media (max-width: 560px) {
+        #live .section-title {
+          margin: 0;
+          padding: 10px 0;
+        }
+        .statusline {
+          font-size: 12px;
+        }
+        #counter {
+          white-space: nowrap;
+        }
+        #live .pager .btn {
+          font-size: 13px;
+          min-height: 35px;
+          padding: 6px 8px;
+        }
+        .pager .ico {
+          display: none;
+        }
+        #live .prompt.shell {
+          font-size: 13.5px;
+          white-space: pre-wrap;
+          padding: 10px 13px;
+        }
+      }
+      @media (max-width: 355px) {
+        #live h2 {
+          font-size: 17px;
+        }
+        #live .section-title {
+          gap: 4px;
+        }
+        #live .pager .btn {
+          font-size: 12px;
+          padding: 5px;
+        }
+        .brand .course {
+          display: none;
+        }
+      }
+      @media (min-width: 981px) and (max-height: 890px) {
+        #live .eyebrow {
+          display: none;
+        }
+        #live h2 {
+          font-size: 27px;
+        }
+        .steps button {
+          padding: 14px 3px;
+          text-align: center;
+        }
+        .steps b {
+          display: inline;
+          margin-right: 8px;
+        }
+        .demo-main,
+        .demo-checks {
+          padding: 22px 26px;
+        }
+        .demo-main h3 {
+          margin: 9px 0;
+        }
+        .demo-main > p {
+          margin-bottom: 14px;
+        }
+        .demo-main .prompt {
+          line-height: 1.69;
+          padding: 16px 19px;
+        }
+        .demo-main .terminal + .terminal {
+          margin-top: 9px;
+        }
+        .demo-main .prompt-head {
+          padding: 7px 16px;
+        }
+      }
+      @media (min-width: 981px) and (max-height: 760px) {
+        :root {
+          --top: 56px;
+        }
+        .demo-main h3 {
+          font-size: 23px;
+        }
+        .demo-main,
+        .demo-checks {
+          padding: 17px 22px;
+        }
+        .demo-main .prompt {
+          line-height: 1.56;
+          padding: 12px 17px;
+        }
+        .checks {
+          gap: 10px;
+        }
+        #live .section-title {
+          padding: 10px 0;
+        }
+        .steps button {
+          padding: 10px;
+        }
+        .hero {
+          padding: 22px 0;
+        }
+      }
+      @media (max-width: 1100px) {
+        #live .keys {
+          display: none;
+        }
+      }
+      @media (max-width: 910px) {
+        #meter {
+          display: none;
+        }
+        #counter {
+          white-space: nowrap;
+        }
+      }
+      @media (max-width: 980px) {
+        .steps button:last-child {
+          grid-column: span 2;
+        }
+      }
+      @media (min-width: 801px) and (max-height: 890px) {
+        #paths .section-title {
+          margin-bottom: 14px;
+        }
+        #paths .eyebrow {
+          margin-bottom: 5px;
+        }
+        #paths h2 {
+          font-size: 28px;
+        }
+        #pathBody {
+          --py: 14px;
+          --px: 22px;
+        }
+        .path-tabs button {
+          padding: 11px 4px;
+        }
+        .path-tools,
+        #pathSteps {
+          padding-block: 9px;
+        }
+        #pathOps .branch-title {
+          margin-bottom: 9px;
+        }
+        #pathOps .branch-title small {
+          display: none;
+        }
+        #pathOps .prompt {
+          padding: 12px 16px;
+          line-height: 1.58;
+        }
+        #pathOps .prompt-head {
+          padding: 6px 16px;
+        }
+        .lane li {
+          padding: 9px 0;
+        }
+      }
+      @media (min-width: 801px) and (max-width: 1110px) {
+        #pathOps .prompt {
+          font-size: 15px;
+          padding: 10px 13px;
+          line-height: 1.52;
+        }
+        #pathBody {
+          --px: 16px;
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        *,
+        *::after,
+        *::before {
+          transition: none !important;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <svg
+      width="0"
+      height="0"
+      style="position: absolute"
+      xmlns="http://www.w3.org/2000/svg"
+      aria-hidden="true"
+    >
+      <defs>
+        <symbol id="logo" viewBox="0 0 40 40">
+          <circle cx="20" cy="20" r="18.5" fill="#ff632a" stroke="#20221f" stroke-width="1.6" />
+          <path d="M20 3v4M20 33v4M3 20h4M33 20h4" stroke="#20221f" stroke-width="1.6" />
+          <path
+            d="M30.6 8.4 24.2 23 9.4 31.6 15.2 16Z"
+            fill="#fffef9"
+            stroke="#20221f"
+            stroke-width="1.5"
+            stroke-linejoin="round"
+          />
+          <path d="M30.6 8.4 24.2 23 15.2 16Z" fill="#20221f" />
+          <circle cx="20" cy="19.7" r="2.4" stroke="#20221f" stroke-width="1.5" fill="#fffef9" />
+        </symbol>
+        <symbol id="screen" viewBox="0 0 24 24">
+          <path d="M9 4H4v5m11-5h5v5m-5 11h5v-5M4 15v5h5" />
+        </symbol>
+        <symbol id="play" viewBox="0 0 24 24">
+          <path d="M5 3.5Q5 2 7 3l14 8q1.5 1 0 2l-14 8q-2 1-2-.5Z" />
+        </symbol>
+        <symbol id="download" viewBox="0 0 24 24">
+          <path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5" />
+        </symbol>
+        <symbol id="zoom" viewBox="0 0 24 24">
+          <path d="M14 4h6v6m0-6-7 7M4 14v6h6m-6 0 7-7" />
+        </symbol>
+        <symbol id="close" viewBox="0 0 24 24"><path d="m5 5 14 14M19 5 5 19" /></symbol>
+        <symbol id="sign" viewBox="0 0 24 24">
+          <path d="M12 22V2M4 5h14l3 3-3 3H4Zm16 9H6l-3 3 3 3h14Z" />
+        </symbol>
+        <symbol id="next" viewBox="0 0 24 24"><path d="M4 12h16m-6-6 6 6-6 6" /></symbol>
+        <symbol id="prev" viewBox="0 0 24 24"><path d="M20 12H4m6-6-6 6 6 6" /></symbol>
+        <symbol id="copy" viewBox="0 0 24 24">
+          <rect x="8" y="8" width="12.5" height="13" rx="2" />
+          <path d="M4 16H3.5V5a2 2 0 0 1 2-2H16v1" />
+        </symbol>
+        <symbol id="check" viewBox="0 0 24 24"><path d="m4 12 5 5L20 6" /></symbol>
+        <symbol id="open" viewBox="0 0 24 24"><path d="M5 19 19 5H8m11 0v11" /></symbol>
+        <symbol id="book" viewBox="0 0 24 24">
+          <path d="M12 6Q8 3 2 5v14q5-2 10 1 5-3 10-1V5q-6-2-10 1v14" />
+        </symbol>
+        <symbol id="term" viewBox="0 0 24 24"><path d="m4 6 6 6-6 6m8-1h8" /></symbol>
+      </defs>
+    </svg>
+    <header class="top">
+      <div class="wrap topbar">
+        <a href="#overview" class="brand"
+          ><svg class="logo" aria-hidden="true"><use href="#logo" /></svg>Compass<span
+            class="course"
+            >企业级Agent工程架构实战营</span
+          ></a
+        >
+        <nav class="nav" aria-label="手册章节">
+          <a href="#overview" aria-current="location">流程总览</a><a href="#paths">路线对照</a
+          ><a href="#skills">Skill 详解</a><a href="#live">直播演示</a
+          ><a href="#help">答疑与资料</a>
+        </nav>
+        <button class="full" id="fullscreen" title="切换全屏">
+          <svg class="ico"><use href="#screen" /></svg><span>全屏</span>
+        </button>
+      </div>
+    </header>
+    <main class="wrap">
+      <section id="overview">
+        <div class="hero">
+          <div>
+            <div class="eyebrow"><b>LIVE 04</b><i></i> AI-Native 对照实战</div>
+            <h1>Compass 跟随开发手册</h1>
+            <p class="lead">
+              告诉 prepare 课号，等工程就绪，再选从 PRD
+              或技术方案开始。两次调用，个人需求和资料一起备好。
+            </p>
+          </div>
+          <a class="btn primary" href="#live"
+            ><svg class="ico"><use href="#play" /></svg>进入直播演示</a
+          >
+        </div>
+        <figure class="manual-sheet">
+          <figcaption class="map-head">
+            <div class="row">
+              <span class="index">FIG. 01</span>
+              <h2>四个 Skill 如何协作</h2>
+            </div>
+            <div class="tools">
+              <span class="hint">点击图中 Skill 查看详解</span>
+              <button id="downloadGraph" aria-label="下载 SVG" title="下载当前流程图">
+                <svg class="ico"><use href="#download" /></svg><span>下载 SVG</span>
+              </button>
+              <button id="expand" aria-label="放大流程图">
+                <svg class="ico"><use href="#zoom" /></svg><span>放大</span>
+              </button>
+            </div>
+          </figcaption>
+          <div id="board"></div>
+          <div class="routes">
+            <div class="row label">
+              <svg class="ico"><use href="#sign" /></svg>跟课路线
+            </div>
+            <div class="route-list" role="group" aria-label="选择代码起点和复现方式">
+              <button data-route="all" aria-pressed="true">全部</button
+              ><button data-route="AX">A + X</button><button data-route="AY">A + Y</button
+              ><button data-route="BX">B + X</button><button data-route="BY">B + Y</button>
+            </div>
+            <p id="routeText" aria-live="polite"></p>
+            <button id="routeAction"></button>
+          </div>
+        </figure>
+      </section>
+      <dialog id="mapZoom" aria-label="跟随开发流程大图">
+        <div class="map-head">
+          <strong>Compass 跟随开发流程</strong
+          ><button class="row" id="unzoom">
+            <svg class="ico"><use href="#close" /></svg>关闭
+          </button>
+        </div>
+      </dialog>
+
+      <template id="artwork">
+        <svg xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <pattern
+              id="hatch"
+              patternUnits="userSpaceOnUse"
+              width="4"
+              height="4"
+              patternTransform="rotate(30)"
+            >
+              <path d="M0 0V4" stroke="#252620" stroke-width="1.25" />
+            </pattern>
+            <pattern id="dots" patternUnits="userSpaceOnUse" width="4" height="4">
+              <circle cx="1" cy="1" r=".78" fill="#242622" />
+            </pattern>
+            <pattern id="faint" patternUnits="userSpaceOnUse" width="18" height="18">
+              <circle cx="1" cy="1" r=".86" fill="#d9dbd2" />
+            </pattern>
+            <marker
+              id="arr"
+              viewBox="0 0 10 10"
+              refX="8.8"
+              refY="5"
+              markerWidth="5"
+              markerHeight="5"
+              orient="auto-start-reverse"
+            >
+              <path d="m0 0 10 5-10 5z" fill="#2b3029" />
+            </marker>
+            <marker
+              id="hot"
+              viewBox="0 0 10 10"
+              refX="8.8"
+              refY="5"
+              markerWidth="5"
+              markerHeight="5"
+              orient="auto-start-reverse"
+            >
+              <path d="m0 0 10 5-10 5z" fill="#f65b21" />
+            </marker>
+            <!-- Workstation and shared databases -->
+            <symbol id="machine" viewBox="0 0 200 180">
+              <path fill="url(#hatch)" d="M8 138 98 176 123 162 151 168 199 143 162 122 78 100Z" />
+              <g stroke="#232520" stroke-linejoin="round" stroke-linecap="round" stroke-width="2.2">
+                <path fill="#f1efe6" d="M39 109 39 123 96 146 138 124 138 110 80 88Z" />
+                <path fill="#bfc1b7" d="m96 131 42-21v14l-42 22Z" />
+                <path fill="#242622" d="M52 107v9l43 17 27-13v-10z" />
+                <path
+                  fill="#fffcf0"
+                  d="M27 36 71 14Q75 12 80 14l82 30q5 2 5 8v56q0 5-5 7l-43 22Z"
+                />
+                <path fill="#cbcbc1" d="m118 72 47-24q2 1 2 5v55q0 5-5 7l-43 22Z" />
+                <path d="M124 78 166 57v49l-42 22Z" fill="url(#dots)" stroke="none" />
+                <path
+                  fill="#fffcf1"
+                  d="m23 43 0 52q0 8 7 10l81 32q11 4 11-7V79q0-9-8-12L33 36Q23 32 23 43Z"
+                />
+                <path
+                  d="m31 49 0 39q0 5 6 8l64 25q9 3 9-6V82q0-7-6-10L39 47Q31 44 31 49Z"
+                  fill="#222824"
+                />
+                <path
+                  d="M37 51v34q0 4 5 6l62 24V82q0-5-5-7Z"
+                  fill="#323933"
+                  stroke="#141815"
+                  stroke-width="1.3"
+                />
+                <path
+                  d="m47 66 10 13-10 5m16 7 16 6"
+                  stroke="#ff753d"
+                  stroke-width="4.5"
+                  fill="none"
+                />
+                <path
+                  d="m83 32 30 11m-35-8 30 11m-35-8 30 11m-35-9 30 12M131 75v16m5-19v15m5-18v15m5-17v15m5-18v15m5-17v15"
+                  stroke-width="1.6"
+                />
+                <path d="M32 99 53 107m-21-4 13 5" stroke-width="1.4" />
+                <path d="m99 126 10 4" stroke="#ec571c" stroke-width="3" />
+                <path d="M7 130 32 118 110 149v6l-21 13L7 136Z" fill="#c3c5bb" />
+                <path d="M7 130 32 118 110 149 89 161Z" fill="#fdfced" />
+                <path
+                  d="m20 130 69 26m-62-29 69 26m-63-29 68 26m-72-19 9-5m1 9 9-5m0 9 9-5m1 9 9-5m0 9 9-5m1 9 9-5m0 9 9-5"
+                  stroke-width="1.45"
+                />
+                <g fill="#ff6b30">
+                  <path d="M127 101v40c0 18 60 18 60 0v-40Z" />
+                  <path d="M127 112c0 18 60 18 60 0m-60 14c0 18 60 18 60 0" fill="none" />
+                  <ellipse cx="157" cy="101" rx="30" ry="12" fill="#ff9b61" />
+                  <path d="M138 99q15-9 36-2" stroke="#ffd8b9" stroke-width="2.6" fill="none" />
+                  <path fill="url(#hatch)" d="M172 112q9-1 14-8v37q-3 6-14 9Z" stroke="none" />
+                  <path d="M135 113v3m0 12v3m0 10v3" stroke="#fff5dc" stroke-width="3" />
+                </g>
+              </g>
+            </symbol>
+            <!-- Folder with versioned documents -->
+            <symbol id="folder" viewBox="0 0 200 180">
+              <path fill="url(#hatch)" d="m12 138 42 27 115-32 27-16-46-19Z" />
+              <g stroke="#232520" stroke-width="2.3" stroke-linejoin="round" stroke-linecap="round">
+                <path
+                  d="M14 53q0-6 6-8l38-11q6-1 10 3l9 8 71-21q6-1 6 6v92L28 156q-8 1-8-8Z"
+                  fill="#ff722e"
+                />
+                <path d="M21 64 149 30l6 95-127 28Z" fill="#383b34" />
+                <path d="m28 68 2-16 43-12 18-22 59-12 13 115-119 22Z" fill="#efede3" />
+                <path d="M29 68 32 49 87 34l6-10 52-10 13 94-114 38Z" fill="#bfc1b5" />
+                <path fill="#fffdf4" d="M35 53 145 19l23 14v82L36 147Z" />
+                <path fill="#cdcec4" d="m145 19 2 21 21-7Z" />
+                <path d="M47 61 74 53m-27 16 74-23m-74 31 57-17m-57 25 24-7" stroke-width="1.8" />
+                <path d="M48 81 171 44l-6 68-121 39Z" fill="#e6e4da" />
+                <path d="M37 87 169 49 175 52 166 126 38 156Z" fill="#fffced" />
+                <path
+                  d="M25 156q6-1 7-8l10-55q1-7 9-9l44-12 12-15q2-3 9-5l63-18q9-2 8 6l-15 78q-1 7-8 9L38 162q-11 3-17-9Z"
+                  fill="#ff702e"
+                />
+                <path d="m45 91 47-13m16-8 73-21" stroke="#ffbd87" fill="none" stroke-width="2" />
+                <path d="m154 130 16-77 12-4-13 71Z" fill="url(#dots)" stroke="none" />
+                <path d="m53 138 21-6m-22 12 12-3" stroke-width="2" />
+                <path
+                  d="M100 125 107 87m-5 26c5-18 26-10 29-31"
+                  stroke="#292a24"
+                  stroke-width="4"
+                  fill="none"
+                />
+                <g fill="#fff9e9" stroke-width="2.7">
+                  <ellipse cx="107" cy="86" rx="5.5" ry="6.5" />
+                  <ellipse cx="131" cy="81" rx="5.5" ry="6.5" />
+                  <ellipse cx="100" cy="125" rx="5.5" ry="6.5" />
+                </g>
+              </g>
+            </symbol>
+            <!-- Product requirements and pencil -->
+            <symbol id="request" viewBox="0 0 160 150">
+              <path d="M10 108 95 144 152 116 68 83Z" fill="url(#hatch)" />
+              <g stroke="#222520" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M17 97V16l58-9 42 17v103l-21 11-79-32Z" fill="#c9c8bf" />
+                <path d="M26 9 93 34v102l-75-30V16Z" fill="#f9f8ef" />
+                <path d="m24 18 65 25v87l-65-27Z" fill="#e3e3d9" />
+                <path d="m26 14 53 19 17 21v79l-70-27Z" fill="#fffdf3" />
+                <path d="M79 33v16l17 5Z" fill="#cacbbf" />
+                <path d="M37 36 66 47" stroke-width="5" stroke="#ff6427" />
+                <path
+                  d="m36 53 4 6 7-7m-11 19 4 6 7-7m-11 19 4 6 7-7"
+                  stroke="#e84f17"
+                  fill="none"
+                  stroke-width="3.8"
+                />
+                <path d="m55 62 25 10m-25 8 23 9m-23 9 19 8" stroke-width="3" />
+                <path d="M87 118 96 96l34-54q5-8 13-3l5 4q4 4 0 11l-35 55-25 12Z" fill="#ff6b2c" />
+                <path d="m87 121 9-25 17 13Z" fill="#fff5dc" />
+                <path d="m87 121 4-11 7 6Z" fill="#282a25" />
+                <path d="m129 43 18 13-5 7-18-12Z" fill="#f9f7ed" />
+                <path d="m104 101 27-43" stroke="#ffad72" stroke-width="3" />
+                <path d="m110 105 27-43" stroke-width="1.7" />
+              </g>
+            </symbol>
+            <!-- Design document with connected components -->
+            <symbol id="plan" viewBox="0 0 160 150">
+              <path fill="url(#hatch)" d="m6 103 87 39 62-33-88-38Z" />
+              <g stroke="#222520" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                <path
+                  d="M11 39 35 26l55 5 22-11 33 13v79l-24 13-46-3-19 11-45-18Z"
+                  fill="#fcfbef"
+                />
+                <path d="M11 39 56 55v78l-45-18Z" fill="#e1e2d6" />
+                <path d="M56 55 99 32v79l-43 22Z" fill="#fffdf2" />
+                <path d="M99 32 145 49v78l-46-16Z" fill="#f1f0e7" />
+                <path d="M145 49V33l-32-13-14 12Z" fill="#c5c6bb" />
+                <path d="M11 39 53 17l46 15-43 23Z" fill="#edece4" />
+                <path d="M56 55v78M99 32v79" stroke-width="1.6" stroke-dasharray="3 4" />
+                <path d="M22 101 46 110m-24-3 15 6m76-9 21 8" stroke-width="2" />
+                <path d="M34 83 78 61l46 17m-46-35v51" stroke-width="3.2" fill="none" />
+                <path d="M21 74 33 67l14 5v14l-13 7-13-5Z" fill="#ff7c3a" />
+                <path d="m21 74 13 5 13-7m-13 7v14" fill="none" />
+                <path d="m66 90 13-7 13 5v13l-13 7-13-5Z" fill="#ff7c3a" />
+                <path d="m66 90 13 5 13-7m-13 7v13" fill="none" />
+                <path d="m112 75 12-7 13 5v13l-12 7-13-5Z" fill="#ff7c3a" />
+                <path d="m112 75 13 5 12-7m-12 7v13" fill="none" />
+                <path d="M55 19 77 7l24 9v24L79 52l-24-9Z" fill="#ff7232" />
+                <path d="m55 19 24 10 22-13-24-9Z" fill="#ffac72" />
+                <path d="M79 29v23l22-12V16Z" fill="#ee551d" />
+              </g>
+            </symbol>
+            <!-- Layered test results -->
+            <symbol id="verify" viewBox="0 0 200 180">
+              <path d="m11 129 88 41 90-43-87-41Z" fill="url(#hatch)" />
+              <g stroke="#232520" stroke-width="2.3" stroke-linejoin="round" stroke-linecap="round">
+                <path d="m21 112 73-35 84 31v16l-75 37-82-34Z" fill="#c4c5bb" />
+                <path d="m21 112 82 34 75-38-84-31Z" fill="#fffdf2" />
+                <path d="m21 112 82 34v15l-82-34Z" fill="#f5f4eb" />
+                <path d="M103 146v15l75-37v-16Z" fill="url(#dots)" />
+                <path d="m21 91 73-34 84 31v16l-75 37-82-34Z" fill="#c4c5bb" />
+                <path d="m21 91 82 34 75-37-84-31Z" fill="#fffdf2" />
+                <path d="m21 91 82 34v16l-82-34Z" fill="#f5f4eb" />
+                <path d="M103 125v16l75-37V88Z" fill="url(#dots)" />
+                <path d="m30 102 16 7m-16 14 16 7" stroke-width="3" stroke="#f26629" />
+                <path d="m81 124 11 5m-11 16 11 5" stroke-width="2.4" />
+                <path d="m70 95 52-23 32 13-54 24Z" fill="url(#hatch)" stroke="none" />
+                <path
+                  d="M67 82c-7-18-1-44 12-56 9-9 19-14 31-12l15 5c24 8 30 42 17 66-9 19-28 30-45 24L82 103Q72 99 67 82Z"
+                  fill="#ffb278"
+                />
+                <ellipse
+                  cx="112"
+                  cy="64"
+                  rx="37"
+                  ry="47"
+                  transform="rotate(20 112 64)"
+                  fill="#ff692b"
+                />
+                <path d="m88 65 16 19 33-39" fill="none" stroke-width="11" />
+                <path d="m88 65 16 19 33-39" fill="none" stroke="#fffdf2" stroke-width="6.5" />
+                <path d="m41 43 11 5m-1-25 10 10m86-8 10-11m2 23 10-4" stroke-width="2.8" />
+              </g>
+            </symbol>
+          </defs>
+        </svg>
+      </template>
+      <script>
+        "use strict";
+        const $ = (s) => document.querySelector(s),
+          $$ = (s) => [...document.querySelectorAll(s)];
+        const icon = (name) => `<svg class="ico" aria-hidden="true"><use href="#${name}"/></svg>`;
+        const artDefs = $("#artwork").content.querySelector("defs").outerHTML;
+        const names = [
+          "compass-bootstrap",
+          "compass-prepare",
+          "compass-from-prd",
+          "compass-from-design",
+        ];
+        const drawings = ["machine", "folder", "request", "plan", "verify"];
+        const titles = ["搭建公共环境", "准备当课工程", "创建个人需求", "验收与对照"];
+        const board = $("#board"),
+          zoom = $("#mapZoom");
+        const narrow = matchMedia("(max-width: 900px)");
+        let route = "all";
+        const routeNotes = {
+          all: "A、B 决定代码起点。X、Y 决定个人 Feature 引入哪些资料。",
+          AX: "连续跟课 · 在个人工程准备第 24 课。就绪后发送 $compass-from-prd 第 24 课。",
+          AY: "连续跟课 · 在个人工程准备第 24 课。就绪后发送 $compass-from-design 第 24 课。",
+          BX: "按课选练 · 从第 23 课检查点开始。就绪后发送 $compass-from-prd 第 24 课。",
+          BY: "按课选练 · 从第 23 课检查点开始。就绪后发送 $compass-from-design 第 24 课。",
+        };
+        function diagram(compact = false) {
+          const all = route === "all",
+            method = route[0],
+            mode = route[1],
+            width = compact ? 400 : 1240,
+            height = compact ? 681 : 374;
+          const styles = `
+ .map{font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;fill:#21231f}
+ .map .stage{font-size:20px;font-weight:670}
+ .map .digit,.map .slug,.map .tag{font-family:"SFMono-Regular",Menlo,Consolas,"Liberation Mono",monospace}
+ .map .digit{font-size:17px;fill:#ce460e;font-weight:700}
+ .map .slug{font-size:18px;font-weight:650;letter-spacing:-.45px}
+ .map .caption{font-size:16px;fill:#555b52;font-weight:480}
+ .map .option{font-size:19px;font-weight:670}
+ .map .tag{font-size:16px;font-weight:700;fill:white}
+ .map .small{font-size:15px;fill:#595f54}
+ .map .item{cursor:pointer}
+ .map .hit{fill:transparent;stroke:transparent}
+ .map .item:focus-visible{outline:none}
+ .map .item:focus-visible .hit{stroke:#ed5c20;stroke-width:2}
+ .map .inactive{opacity:.39}
+ .map .active .slug{fill:#c3410c}
+ @media(hover:hover){.map .item:hover .slug{fill:#bd410f}.map .item:hover .hit{fill:#f75e1d09;stroke:#f5a880;stroke-width:1.2}.map .item:hover{opacity:1}}
+ .map.compact .slug{font-size:16.25px}.map.compact .stage{font-size:17px}.map.compact .digit{font-size:15px}
+ .map.compact .option{font-size:17px}.map.compact .caption{font-size:15px}`;
+          const title = (n, x, y, anchor = "middle") =>
+            `<text x="${x}" y="${y}" text-anchor="${anchor}" class="stage"><tspan class="digit">0${n + 1}</tspan><tspan dx="10">${titles[n]}</tspan></text>`;
+          const label = (x, y, text, cls = "caption", anchor = "middle") =>
+            `<text x="${x}" y="${y}" class="${cls}" text-anchor="${anchor}">${text}</text>`;
+          const art = (n, x, y, w, h) =>
+            `<use href="#${drawings[n]}" x="${x}" y="${y}" width="${w}" height="${h}"/>`;
+          const arrow = (d, selected = true, end = true) =>
+            `<path d="${d}" stroke="${!all && selected ? "#f65b21" : "#2b3029"}" stroke-width="2.3" fill="none" opacity="${selected ? 1 : 0.23}" ${end ? `marker-end="url(#${!all && selected ? "hot" : "arr"})"` : ""}/>`;
+          const box = (n, x, y, w, h, body, on = true) =>
+            `<g class="item ${on ? (all ? "" : "active") : "inactive"}" data-go="${n}" tabindex="0" role="link" aria-label="查看${names[n] || "验收示例"}"><rect class="hit" x="${x}" y="${y}" width="${w}" height="${h}" rx="11"/>${body}</g>`;
+          const mark = (letter, x, y) =>
+            `<rect x="${x}" y="${y - 17}" width="24" height="23" rx="5" fill="${all || route.includes(letter) ? "#e95116" : "#7f837a"}"/>${label(x + 12, y, letter, "tag")}`;
+          const ab = (x, y) =>
+            ["A", "B"]
+              .map((letter, i) => {
+                const a = x + i * 111;
+                return `<g opacity="${all || method === letter ? 1 : 0.5}">${mark(letter, a, y)}${label(a + 30, y + 1, i ? "按课选练" : "连续跟课", "caption", "start")}</g>`;
+              })
+              .join("");
+          const xy = (i, x, y) => {
+            const letter = i ? "Y" : "X",
+              l = x + (compact ? 116 : 119);
+            return box(
+              i + 2,
+              x - 5,
+              y,
+              compact ? 311 : 327,
+              compact ? 109 : 118,
+              art(i + 2, x, y + 5, compact ? 103 : 112, compact ? 98 : 108) +
+                mark(letter, l, y + 32) +
+                label(l + 32, y + 33, i ? "从技术方案开始" : "从 PRD 开始", "option", "start") +
+                label(l, y + 64, names[i + 2], "slug", "start") +
+                label(
+                  l,
+                  y + 92,
+                  i ? "一并带入设计与附件" : "带入需求与前期资料",
+                  "caption",
+                  "start",
+                ),
+              all || mode === letter,
+            );
+          };
+          const cycle = (d, x, y, w = 170) =>
+            `<path d="${d}" fill="none" stroke="#787e72" stroke-width="1.6" stroke-dasharray="5 5" marker-end="url(#arr)"/><rect x="${x - w / 2}" y="${y - 18}" rx="4" width="${w}" height="25" fill="#fefefa"/>${label(x, y, "换课时，回到当课准备", "small")}`;
+          let content;
+          if (!compact) {
+            content =
+              title(0, 131, 43) +
+              title(1, 421, 43) +
+              title(2, 796, 43) +
+              title(3, 1110, 43) +
+              arrow("M227 160H312") +
+              arrow("M523 160H564", true, false) +
+              arrow("M564 160Q582 160 582 142V132Q582 114 600 114H629", all || mode === "X") +
+              arrow("M564 160Q582 160 582 178V237Q582 255 600 255H629", all || mode === "Y") +
+              arrow("M969 114H978Q993 114 993 129V142Q993 160 1009 160H1022", all || mode === "X") +
+              arrow("M969 255H978Q993 255 993 240V178Q993 160 1009 160H1022", all || mode === "Y") +
+              box(
+                0,
+                11,
+                59,
+                218,
+                259,
+                art(0, 31, 66, 194, 180) +
+                  label(131, 269, names[0], "slug") +
+                  label(131, 302, "开发工具、脚手架与数据库"),
+              ) +
+              box(
+                1,
+                305,
+                59,
+                232,
+                259,
+                art(1, 321, 66, 200, 180) + label(421, 269, names[1], "slug") + ab(318, 302),
+              ) +
+              xy(0, 641, 59) +
+              xy(1, 641, 200) +
+              box(
+                4,
+                1001,
+                59,
+                222,
+                259,
+                art(4, 1018, 68, 188, 176) +
+                  label(1110, 270, "自测、评审、复测", "option") +
+                  label(1110, 302, "用相同输入对照两版实现"),
+              ) +
+              cycle("M1110 319v12q0 12-12 12H433q-12 0-12-12v-12", 772, 348);
+          } else {
+            content =
+              box(
+                0,
+                6,
+                6,
+                383,
+                116,
+                art(0, 11, 12, 113, 100) +
+                  title(0, 139, 35, "start") +
+                  label(139, 68, names[0], "slug", "start") +
+                  label(139, 97, "开发工具、脚手架与数据库", "caption", "start"),
+              ) +
+              arrow("M65 112v31") +
+              box(
+                1,
+                6,
+                142,
+                383,
+                120,
+                art(1, 10, 149, 112, 104) +
+                  title(1, 139, 173, "start") +
+                  label(139, 206, names[1], "slug", "start") +
+                  ab(139, 236),
+              ) +
+              title(2, 139, 294, "start") +
+              arrow("M65 254v9q0 14-12 14h-2q-12 0-12 12v71h30", all || mode === "X") +
+              arrow("M65 254v9q0 14-12 14h-2q-12 0-12 12v185h30", all || mode === "Y") +
+              xy(0, 73, 306) +
+              xy(1, 73, 421) +
+              arrow("M375 367h4q9 0 9 10v166q0 10-10 10h-102q-12 0-12 12v6", all || mode === "X") +
+              arrow("M375 481h4q9 0 9 10v52q0 10-10 10h-102q-12 0-12 12v6", all || mode === "Y") +
+              box(
+                4,
+                6,
+                565,
+                383,
+                109,
+                art(4, 12, 567, 110, 100) +
+                  title(3, 139, 591, "start") +
+                  label(139, 623, "自测、评审、复测", "option", "start") +
+                  label(139, 651, "用相同输入对照两版实现", "caption", "start"),
+              );
+          }
+          return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}" class="map${compact ? " compact" : ""}" role="group" aria-label="Compass 跟随开发流程"><title>Compass 跟随开发流程 · ${all ? "四个 Skill" : method + " + " + mode}</title><desc>${routeNotes[route]} 每批先自审与复测，换课回到当课准备。</desc>${artDefs}<style>${styles}</style><rect width="100%" height="100%" fill="#fefefa"/><rect width="100%" height="100%" fill="url(#faint)"/>${content}</svg>`;
+        }
+        function draw() {
+          board.innerHTML = diagram(narrow.matches && !zoom.open);
+          $$(".route-list button").forEach((b) =>
+            b.setAttribute("aria-pressed", b.dataset.route === route),
+          );
+          $("#routeText").textContent = routeNotes[route];
+          $("#routeAction").innerHTML =
+            (route === "all" ? "对照 X 和 Y" : "复制准备指令") +
+            icon(route === "all" ? "next" : "copy");
+        }
+        draw();
+        narrow.addEventListener("change", draw);
+        $(".route-list").onclick = (e) => {
+          if (e.target.dataset.route) {
+            route = e.target.dataset.route;
+            draw();
+            projectMode = route === "all" ? "auto" : route[0];
+            if (pathPage === 3) showOps();
+          }
+        };
+        $("#expand").onclick = () => {
+          zoom.append(board);
+          zoom.showModal();
+          draw();
+        };
+        $("#unzoom").onclick = () => zoom.close();
+        zoom.onclose = () => {
+          $(".routes").before(board);
+          draw();
+        };
+        $("#downloadGraph").onclick = () => {
+          const svg = new DOMParser().parseFromString(diagram(), "image/svg+xml").documentElement;
+          svg.setAttribute("width", "1240");
+          svg.setAttribute("height", "374");
+          svg
+            .querySelectorAll(".item")
+            .forEach((el) =>
+              ["role", "tabindex", "data-go"].forEach((attr) => el.removeAttribute(attr)),
+            );
+          svg.querySelector("style").textContent = svg
+            .querySelector("style")
+            .textContent.replace(/cursor:pointer/g, "cursor:default")
+            .replace(/@media\(hover:hover\).*$/m, "");
+          const url = URL.createObjectURL(
+            new Blob([new XMLSerializer().serializeToString(svg)], {
+              type: "image/svg+xml;charset=utf-8",
+            }),
+          );
+          const a = document.createElement("a");
+          a.href = url;
+          a.download = `Compass-跟随开发流程-${route}.svg`;
+          a.click();
+          setTimeout(() => URL.revokeObjectURL(url), 30000);
+        };
+      </script>
+
+      <section id="paths" class="chapter" aria-labelledby="pathsHeading">
+        <div class="section-title">
+          <div>
+            <div class="eyebrow"><b>第 24 课</b><i></i> 动态上下文选择与压缩</div>
+            <h2 id="pathsHeading">同一课，两种设计起点</h2>
+          </div>
+          <div class="row keys mini"><kbd>←</kbd><kbd>→</kbd> 切换对照页</div>
+        </div>
+        <div class="manual-sheet">
+          <div class="path-tabs" role="group" aria-label="复现路线对照">
+            <button data-path="0"><b>01</b> 路线选择</button>
+            <button data-path="1"><b>02</b> 目录变化</button>
+            <button data-path="2"><b>03</b> 设计流程</button>
+            <button data-path="3"><b>04</b> 分步操作</button>
+          </div>
+          <div id="pathBody"></div>
+        </div>
+      </section>
+      <section id="skills" class="chapter" aria-labelledby="skillsHeading">
+        <div class="section-title">
+          <div>
+            <div class="eyebrow"><b>SKILLS</b></div>
+            <h2 id="skillsHeading">四个 Skill 的用法</h2>
+            <p>
+              第 10 课准备公共环境。从第 11 课开始，每课先准备工程，再任选一条复现路线。Skill
+              会自动建好个人 Feature（当课需求目录）并放入资料。
+            </p>
+          </div>
+        </div>
+        <div class="manual-sheet">
+          <div class="skill-strip" role="group" aria-label="选择要了解的 Skill"></div>
+          <div class="skill-body" id="skillBody"></div>
+        </div>
+      </section>
+      <section id="live" class="chapter" aria-labelledby="liveHeading">
+        <div class="section-title">
+          <div>
+            <div class="eyebrow"><b>LIVE 04</b><i></i> Codex 现场操作</div>
+            <h2 id="liveHeading">直播演示</h2>
+          </div>
+          <div class="live-nav">
+            <div class="row keys mini"><kbd>←</kbd><kbd>→</kbd> 切换步骤</div>
+            <div class="pager">
+              <button class="btn light" id="back">
+                <svg class="ico"><use href="#prev" /></svg>上一步
+              </button>
+              <div class="statusline">
+                <span id="counter"></span>
+                <div id="meter"></div>
+              </div>
+              <button class="btn" id="forward">
+                下一步<svg class="ico"><use href="#next" /></svg>
+              </button>
+            </div>
+          </div>
+        </div>
+        <div class="manual-sheet">
+          <div class="steps" role="group" aria-label="演示环节"></div>
+          <div class="demo-body" id="lesson"></div>
+        </div>
+      </section>
+      <section id="help" class="chapter" aria-labelledby="helpHeading">
+        <div class="section-title">
+          <div>
+            <div class="eyebrow"><b>Q &amp; A</b></div>
+            <h2 id="helpHeading">答疑与资料</h2>
+          </div>
+        </div>
+        <div class="qa-grid">
+          <div>
+            <details open>
+              <summary>刚开始学，怎么选 A、B 和 X、Y？</summary>
+              <p>
+                想从第 11 课一路做出自己的 Compass，就选 A
+                连续跟课。时间有限，只想攻克某个模块，就选 B 按课选练。想练架构取舍，选 X
+                从产品需求文档（PRD）自己设计。想练读方案、拆任务、找代码入口，选 Y。比如 B + X
+                就是单独拿出一课，站在老师的前置代码上自己做设计。
+              </p>
+            </details>
+            <details>
+              <summary>已经有开发环境，下一课从哪一步接？</summary>
+              <p>
+                直接发送
+                <code>$compass-prepare 准备第 24 课。</code
+                >，把课号换成你要学的那一课。工具会根据当前工程和已有进度识别跟课模式，有歧义时才会请你选择。连续跟课会沿用当前分支、已有提交和未提交改动。已有
+                <code>compass-mind</code>
+                也能识别。上课没打完成标签时，可以请它检查实际实现和上次回归。缺前置能力就先补齐，或从指定的前置检查点另开选练。
+              </p>
+            </details>
+            <details>
+              <summary>老师的代码、课程资料和我的进度各放在哪里？</summary>
+              <p>
+                <code>.compass-base/</code> 只放公共环境快照。<code>compass-ref/</code>
+                保存老师的参考版本。实际开发在 <code>compass-mine/</code> 或
+                <code>compass-l24/</code>。工程内的
+                <code>course-context/L24/提交短号/</code> 固定这一课的资料，<code
+                  >course-context/L24/preparation.json</code
+                >
+                记录起点、版本和回归。自己的设计、取舍与实施进度写入 <code>mai-specs/</code>。
+              </p>
+            </details>
+            <details>
+              <summary>准备记录显示 ready，接下来能做什么？</summary>
+              <p>
+                <code>ready</code> 表示上次选定的起点测试通过。若
+                <code>needs_verify</code> 为真，先复跑同一用例。在
+                <code>course-context/</code> 查看当课资料。技术方案齐全时，两条路线都可用。第 24
+                课可选 <code>$compass-from-prd 第 24 课</code> 或
+                <code>$compass-from-design 第 24 课</code>，Skill
+                建好个人需求、补齐资料就停下。项目级工具、真实服务、数据库和端到端联调分别看实际检查结果。若是
+                <code>pending</code
+                >，先定位失败、全跳过或找不到测试文件的原因，修复后重跑同一条用例。缺指定的前置检查点时，先补齐对应标签。
+              </p>
+            </details>
+            <details>
+              <summary>参考目录和 Feature 的 context 有什么区别？</summary>
+              <p>
+                <code>course-context/</code> 是准备工程时固定的课程资料快照。个人 Feature 的
+                <code>context/</code> 保留课程原始输入与素材索引。两条路线都会在个人
+                <code>BRIEF.md</code> 和
+                <code>context/_INDEX.md</code> 里保留个人建档信息，合入课程原文供参考。个人 PRD
+                只放在 <code>spec/</code>，技术方案只放在 <code>design/</code>，<code
+                  >context/</code
+                >
+                不再存放这两份主文档。
+              </p>
+            </details>
+            <details>
+              <summary>已经有了老师的 PRD，为什么还要改自己的？</summary>
+              <p>
+                老师的 PRD 定义整课目标，你的 PRD
+                还要交代从哪里开始。已有能力直接复用，缺少的前置条件补上，原验收逐条保留。若现有个人
+                PRD 已经一致，直接复用即可。只想读懂需求时，用“只读走查”，不改文件。
+              </p>
+            </details>
+            <details>
+              <summary>创建好需求后，还要反复调用复现 Skill 吗？</summary>
+              <p>
+                两次调用完成课程准备。接下来可以直接与 AI 讨论个人
+                PRD、分析代码和理解设计，也可以按需要调用 My AI Infra
+                里的设计、评审和实施工具。每次只发当前要做的事。
+              </p>
+            </details>
+            <details>
+              <summary>什么时候用 My AI Infra 生成方案？</summary>
+              <p>
+                X 先读透个人 PRD，做出架构取舍，再用 <code>my-create-design</code> 写出第一版设计。Y
+                已有技术方案，先拿它和代码逐项比对，有差异才修订副本。两边都用
+                <code>my-review-design</code> 检查设计。按批调用 <code>my-implement-code</code> 和
+                <code>my-review-code</code
+                >。若工具会展开整课或读到参考答案，就按项目约定只完成当前阶段。
+              </p>
+            </details>
+            <details>
+              <summary>同一课换路线，要再建一次工程吗？</summary>
+              <p>
+                可以沿用同一工程和准备记录，直接换到另一个复现
+                Skill。两条路线各自维护个人需求稿，重复调用原路线会接着原稿做。想独立推演时建议另开会话，避免沿用已读过的设计。若要对照两份独立代码，可像课堂演示一样使用两个练习目录。
+              </p>
+            </details>
+            <details>
+              <summary>换了 Codex 会话，怎样继续到上一批？</summary>
+              <p>
+                在上次的个人 Feature 下直接说“看看第 24
+                课上次做到哪里，下一批从哪里接？”如果同一课有多份个人需求，再说明要接着哪份做。若已经完成一批，可以只对照同一条验收，决定要保留哪些差异。
+              </p>
+            </details>
+            <details>
+              <summary>能跳过某课，或者只做一批就停吗？</summary>
+              <p>
+                可以。记录本批通过的用例、还没接通的服务，以及下次从哪个文件和函数开始。例如第 24
+                课可以先停在设计 Review，下一次从已评审的实施计划接着做。以后想单练第 33 课，让
+                prepare 按逐课手册选第 32 课的指定修订版，另建 <code>compass-l33/</code>，保留第 24
+                课练习。
+              </p>
+            </details>
+          </div>
+          <aside class="files manual-sheet">
+            <h3 class="row">
+              <svg class="ico"><use href="#book" /></svg>配套跟课手册
+            </h3>
+            <p class="mini">A、B 决定代码起点，X、Y 决定怎样学设计。两种跟课模式都能选任一路线。</p>
+            <h4>手动执行脚本</h4>
+            <a href="连续跟课手册.md" target="_blank" rel="noopener"
+              >A　连续跟课手册 <svg class="ico"><use href="#open" /></svg
+            ></a>
+            <a href="按课选练手册.md" target="_blank" rel="noopener"
+              >B　按课选练手册 <svg class="ico"><use href="#open" /></svg
+            ></a>
+            <p class="mini">
+              按步骤检查仓库、提取资料、运行测试。手册里的演示路径请换成自己的练习父目录。
+            </p>
+            <h4>需求评审与复现</h4>
+            <a
+              href="assets/skills/compass-prepare/references/requirements.md"
+              target="_blank"
+              rel="noopener"
+              >从课程 PRD 到个人 PRD <svg class="ico"><use href="#open" /></svg
+            ></a>
+            <a href="assets/skills/compass-from-prd/SKILL.md" target="_blank" rel="noopener"
+              >X　带入需求和前期资料 <svg class="ico"><use href="#open" /></svg
+            ></a>
+            <a href="assets/skills/compass-from-design/SKILL.md" target="_blank" rel="noopener"
+              >Y　再带入技术方案和设计附件 <svg class="ico"><use href="#open" /></svg
+            ></a>
+            <h4>AI Native 跟课</h4>
+            <a href="assets/README.md" target="_blank" rel="noopener"
+              >安装四个 Skill 与 Prompt <svg class="ico"><use href="#open" /></svg
+            ></a>
+            <a href="AI跟课手册（纯Prompt版）.md" target="_blank" rel="noopener"
+              >AI 跟课手册 · 纯 Prompt 版 <svg class="ico"><use href="#open" /></svg
+            ></a>
+            <a href="assets/prompts/README.md" target="_blank" rel="noopener"
+              >按场景选用 17 份独立 Prompt <svg class="ico"><use href="#open" /></svg
+            ></a>
+            <p class="mini">
+              装好 Skill 后直接发送本页指令。也可打开发给 AI 的完整 Prompt。请保留手册旁的 assets
+              目录。
+            </p>
+          </aside>
+        </div>
+      </section>
+      <footer>
+        <span>企业级Agent工程架构实战营　/　直播 04</span><a href="#overview">回到总览 ↑</a>
+      </footer>
+    </main>
+    <div id="notice" role="status"></div>
+    <noscript>请开启浏览器的 JavaScript，以查看流程图与分步演示。</noscript>
+    <script>
+      // Copy only the learner's goal. The Skill handles workspace selection and file operations.
+      const messages = {
+        check: "$compass-bootstrap 只检查公共环境和数据库。",
+        setup: "$compass-bootstrap 准备公共开发环境和零售数据库。",
+        retail: "$compass-bootstrap 只准备零售数据库。",
+        first: "$compass-prepare 从第 11 课开始连续跟课。",
+        next: "$compass-prepare 准备第 12 课。",
+        prepare: "$compass-prepare 准备第 24 课。",
+        select: "$compass-prepare 选练第 24 课。",
+        personal: "$compass-prepare 连续跟课，准备第 24 课。",
+        p11: "$compass-from-prd 第 11 课",
+        featureX: "$compass-from-prd 第 24 课",
+        featureY: "$compass-from-design 第 24 课",
+        // From this point the learner can ask freely or invoke My AI Infra directly.
+        reviewX: "对照我的实现读一遍个人 PRD，这一课要补哪些能力？",
+        reviewY: "帮我核对个人 PRD 和当前工程，哪些前提还不成立？",
+        prd: "从个人 PRD 出发，带我推演模块职责和关键取舍。",
+        design: "带我读懂这份技术方案，找出和我现有实现的差距。",
+        planX: "$my-create-design 按刚才的取舍写出个人方案。",
+        planY: "$my-create-design 只按已确认的差异修订现有方案。",
+        assess: "$my-review-design 评审当前方案能否在我的工程落地。",
+        build: "$my-implement-code 只实施已评审方案的第一批。",
+        audit: "$my-review-code 评审刚完成的第一批改动。",
+        compareX: "对照老师的方案和实现，我们的关键取舍有什么不同？",
+        compareY: "对照老师的实现，我为本地工程做的调整都必要吗？",
+        resumeX: "看看第 24 课上次做到哪里，下一批从哪里接？",
+        resumeY: "上次的方案适配还有哪些待验证？",
+      };
+      const skills = [
+        {
+          title: "搭建公共环境",
+          intro:
+            "第 10 课课后、新电脑首次搭建，或环境出错需要排查时使用。只查状态、只补零售库也能单独做。",
+          input: "练习父目录、本机已有工具和数据库状态，以及这次要检查或补齐的范围。无需课号。",
+          process:
+            "先查 Git、Node、pnpm、uv、Python 和 Docker。发现已有 PostgreSQL，先选新建独立实例或指定复用。再从 <code>v0.0.1</code> 导出独立快照，配置本地环境。分别验收 Agent、Web 应用库和零售业务库，最后跑启动与连通检查。",
+          output:
+            "得到 <code>.compass-base/</code>、公共数据库和逐项检查结果。个人练习工程留给 prepare 创建。",
+          choices: [
+            [
+              "只读检查",
+              "check",
+              "先分清哪些已通过、哪些服务没启动、哪些条件还缺。只读检查会保留机器原状。",
+              "check",
+            ],
+            [
+              "首次搭建",
+              "setup",
+              "Agent 工程样本为 3 天、397 单，Web 有 6 个教学账号。单独看零售数据和应用启动检查。",
+              "setup",
+            ],
+            [
+              "只补零售库",
+              "retail",
+              "核对 compass_retail 的 retail_course 数据，预期 72 张表、111,055 单。只在选定的实例上补齐缺项。",
+              "setup",
+            ],
+          ],
+        },
+        {
+          title: "准备当课工程",
+          intro: "第 11 课第一次开工、接着个人进度换课，或想从老师的前置检查点选练某课时使用。",
+          input: "给出目标课号即可。想指定起点时，再补一句“连续跟课”或“按课选练”。",
+          process:
+            "先检查分支和已有改动。A 首次从脚手架建个人工程，以后沿用自己的代码。B 在新目录从指定前置版本起步。两种方式都会固定本课资料，核对依赖、项目工具和起点测试。",
+          output:
+            "<code>course-context/</code> 保存按课次和版本固定的资料快照。下一步的复现 Skill 按准备记录取用同一版本。",
+          choices: [
+            [
+              "只给课号",
+              "prepare",
+              "有明确进度就沿用，有多个可能的工程时只确认起点。准备完成后选 X 或 Y。",
+              "select",
+            ],
+            [
+              "A · 第 11 课",
+              "first",
+              "在 compass-mine 看到 my-practice 分支和第 11 课需求。首次代码来自 v0.0.1，起点测试看 Agent API。",
+              "first",
+            ],
+            [
+              "A · 接下一课",
+              "next",
+              "仍在原工程和当前分支。检查第 11 课的模型可用性判断能否给第 12 课的路由复用。",
+              "next",
+            ],
+            [
+              "B · 选练第 24 课",
+              "select",
+              "代码从第 23 课开始，资料取自第 24 课。确认 compass-l24、practice/l24 和已有工具调度的测试结果。",
+              "select",
+            ],
+          ],
+        },
+        {
+          title: "从 PRD 独立设计",
+          intro:
+            "选 X，练习从整课产品目标形成自己的技术方案。老师的方案留到首批自审和复测之后再看。",
+          input: "已准备好的课次及其参考资料。只需告诉 Skill 课号。",
+          process:
+            "用 <code>my-create-feature</code> 建档，带入课程 BRIEF、<code>context/</code> 的原始输入与索引、完整的 <code>spec/</code>。再次调用只补缺项，保留个人修改。",
+          output:
+            "打开 <code>spec/PRD.md</code>，在原有相对路径查看需求附件。老师的技术方案留在参考快照里。建档到此结束。",
+          choices: [
+            [
+              "创建需求",
+              "featureX",
+              "核对 BRIEF、上下文索引和 spec 下的全部资料。个人 context 里无需再放一份 PRD。",
+              "feature",
+            ],
+          ],
+        },
+        {
+          title: "从技术方案开始",
+          intro: "选 Y，练习读懂成熟方案、核对它依赖的工程前提，把适用的部分落到自己的项目里。",
+          input: "已准备好的课次及同版本的需求、技术方案和配套资料。只需告诉 Skill 课号。",
+          process:
+            "用 <code>my-create-feature</code> 建档，带入课程 BRIEF、<code>context/</code>、完整的 <code>spec/</code> 和 <code>design/</code>，保留嵌套附件的相对路径。再次调用会保留个人修改。",
+          output:
+            "从 <code>spec/PRD.md</code> 和 <code>design/TECH_DESIGN.md</code> 进入个人需求和方案。建档到此结束，评审和实施由你另行发起。",
+          choices: [
+            [
+              "创建需求",
+              "featureY",
+              "检查技术方案、专项文档和嵌套附件。个人 context 里无需再放一份 PRD 或技术方案。",
+              "feature",
+            ],
+          ],
+        },
+      ];
+      const escapeHtml = (s) =>
+        s.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
+      function block(text, label = "发给 Codex", shell = false) {
+        const html = escapeHtml(text).replace(/^(\$(?:compass|my)-[a-z-]+)/, "<strong>$1</strong>");
+        return `<div class="terminal"><div class="prompt-head"><span class="row">${icon("term")}${label}</span><button class="copy" type="button">${icon("copy")}复制</button></div><pre class="prompt${shell ? " shell" : ""}">${html}</pre></div>`;
+      }
+      let skill = 0;
+      function showChoice(which) {
+        const [, key, explain, target] = skills[skill].choices[which];
+        $$("#skillBody .chips button").forEach((b, i) =>
+          b.setAttribute("aria-pressed", i === which),
+        );
+        $("#example").innerHTML =
+          block(messages[key], skill >= 2 ? "第 2 次调用 · 创建需求" : "发给 Codex") +
+          `<p class="result"><b>这一步看什么</b>${explain}</p><button class="inline" data-show="${target}" data-example-key="${key}">跳到对应演示${icon("next")}</button>`;
+      }
+      function showSkill(i) {
+        skill = i;
+        const s = skills[i];
+        $$(".skill-strip button").forEach((b, n) => b.setAttribute("aria-pressed", i === n));
+        $("#skillBody").innerHTML = `<div>
+  <div class="node-title"><h3>${names[i]}</h3></div>
+  <p class="intro">${s.intro}</p>
+  <dl><div><dt>输入</dt><dd>${s.input}</dd></div><div><dt>处理</dt><dd>${s.process}</dd></div><div><dt>输出</dt><dd>${s.output}</dd></div></dl>
+ </div><div class="stack">${s.choices.length > 1 ? `<div class="chips" role="group" aria-label="使用场景">${s.choices.map((c, n) => `<button data-example="${n}">${c[0]}</button>`).join("")}</div>` : ""}
+ <div class="stack" id="example"></div></div>`;
+        showChoice(0);
+      }
+      $(".skill-strip").innerHTML = skills
+        .map(
+          (s, n) =>
+            `<button data-skill="${n}" aria-label="${s.title} ${names[n]}"><svg viewBox="0 0 200 180" aria-hidden="true"><use href="#${drawings[n]}" width="200" height="180"/></svg>${s.title}</button>`,
+        )
+        .join("");
+      let noticeTimer;
+      function notice(text) {
+        clearTimeout(noticeTimer);
+        $("#notice").textContent = text;
+        noticeTimer = setTimeout(() => ($("#notice").textContent = ""), 2300);
+      }
+      async function copyText(value, button, node) {
+        try {
+          await navigator.clipboard.writeText(value);
+          const html = button.innerHTML,
+            lastRoute = route;
+          button.innerHTML = icon("check") + "已复制";
+          button.disabled = true;
+          setTimeout(() => {
+            if (button.id !== "routeAction" || lastRoute === route) button.innerHTML = html;
+            button.disabled = false;
+          }, 1450);
+          notice("已复制到剪贴板");
+        } catch {
+          if (!node) {
+            const box = document.createElement("dialog");
+            box.className = "manual-sheet";
+            box.style.cssText = "width:min(90vw,640px);padding:24px;color:#222";
+            box.innerHTML = '<p class="prompt"></p><button class="btn">关闭</button>';
+            document.body.append(box);
+            box.querySelector("button").onclick = () => box.close();
+            box.onclose = () => box.remove();
+            node = box.querySelector("p");
+            node.textContent = value;
+            box.showModal();
+          }
+          const select = getSelection(),
+            r = document.createRange();
+          r.selectNodeContents(node);
+          select.removeAllRanges();
+          select.addRange(r);
+          notice("已选中文字，按 ⌘C 或 Ctrl+C 复制");
+        }
+      }
+      function prepareMessage(mode) {
+        return mode === "A" ? messages.personal : mode === "B" ? messages.select : messages.prepare;
+      }
+      function goTo(id) {
+        const target = $("#" + id);
+        if (location.hash !== "#" + id) history.replaceState(null, "", "#" + id);
+        target.scrollIntoView({ block: "start", behavior: "instant" });
+      }
+      $("#routeAction").onclick = (e) => {
+        if (route === "all") {
+          showPath(0);
+          goTo("paths");
+        } else copyText(prepareMessage(route[0]), e.currentTarget);
+      };
+      showSkill(0);
+    </script>
+    <script>
+      const groups = [
+        "My AI Infra",
+        "公共环境",
+        "当课工程",
+        "个人需求",
+        "X 自主设计",
+        "Y 方案适配",
+        "对照与答疑",
+      ];
+      const terminal = (text, label = "终端") => block(text, label, true);
+      const slides = [
+        {
+          group: 0,
+          id: "mai",
+          where: "终端 · 首次使用",
+          title: "安装并认识 My AI Infra",
+          line: "先确认本机能否使用 <code>mai</code>。按需求、设计、评审和实施的顺序看工具清单。",
+          body: () =>
+            terminal("node --version\nmai --version", "先查本机版本") +
+            terminal("npm install --global @easyuseai/my-ai-infra", "仅在缺少 mai 时安装") +
+            terminal("mai --version\nmai catalog", "查看已安装版本与能力"),
+          checks: [
+            "Compass 初始脚手架使用 Node.js 24.x。有兼容环境就沿用。",
+            "找 <code>my-create-feature</code>、<code>my-create-prd</code>，再看设计与评审、实施与代码评审两组工具。",
+            "等学员的练习工程建好，再检查项目装配。",
+          ],
+          say: "My AI Infra 提供通用研发工具。课程另外提供四个 Compass Skill，负责按课号找起点、取资料和安排复现。",
+        },
+        {
+          group: 0,
+          id: "install",
+          where: "docs/guides/follow-along/assets/ · 工具包",
+          title: "让 Codex 找到四个课程 Skill",
+          line: "在手册旁的 <code>assets/</code> 目录运行安装命令。日常跟课只需安装到一个练习父目录，下面用两个目录演示不同路线。",
+          body: () =>
+            terminal(
+              'python3 install.py --root "$HOME/Compass练习/演示X"\npython3 install.py --root "$HOME/Compass练习/演示Y"',
+              "同题双演示 · 在 assets/ 下运行",
+            ) + block("/skills", "打开练习父目录，在 Codex 新会话中输入"),
+          checks: [
+            "准备 Git、Python 3.10+ 和课程 Compass 仓库访问权限。Windows 进入 WSL2，在 Linux 文件系统里操作。",
+            "安装器只复制 Skills 和 Prompts。普通跟课只需一处练习父目录。",
+            "分别在两个会话确认 <code>compass-bootstrap</code>、<code>compass-prepare</code>、<code>compass-from-prd</code> 和 <code>compass-from-design</code> 都能找到。",
+          ],
+          say: "今天让 X 和 Y 各自从同一个检查点开始。分开目录和会话，方便看清两次开发各自做了什么。",
+        },
+        {
+          group: 1,
+          id: "check",
+          where: "练习父目录 · 第 10 课作业",
+          title: "先检查这台机器能做什么",
+          line: "在 Codex 打开准备练习的父目录。已经装过环境时，先做一次只读检查，避免重复准备。",
+          msg: "check",
+          checks: [
+            "工具版本、Docker 本机引擎和 PostgreSQL 状态分开看。",
+            "检查基础快照、应用库、零售库和服务连通性。已有快照时核对版本 <code>v0.0.1</code>。",
+            "只读盘点跳过实例选择。服务没开时记录为未验证。整套公共环境可用时，直接进入当课准备。",
+          ],
+          say: "公共环境可以跨课复用。此时还不需要选课号，也没有创建个人跟课仓库。",
+        },
+        {
+          group: 1,
+          id: "setup",
+          where: "练习父目录 · 按缺项执行",
+          title: "把应用库和零售库分开验收",
+          line: "首装走完整流程。只缺零售数据时，切到「仅零售库」。发现已有 PostgreSQL 时，先选新建独立实例或指定复用，核实归属、端口和卷。",
+          options: [
+            ["首次搭建", "setup"],
+            ["仅零售库", "retail"],
+          ],
+          extra: {
+            checks: [
+              "核对选定实例的项目、端口和卷，确认指向本机课程库。",
+              "先查 <code>compass_retail.retail_course</code> 的现状。通过就复用，缺库或确认可续导时才导入。",
+              "预期 72 张表、111,055 单。租户 101、102、103 分别为 102,606、4,181、4,268 单。",
+            ],
+            say: "今天只补零售库，跳过应用库迁移、教学账号和启动检查。",
+          },
+          checks: [
+            "用 <code>.compass-base/</code> 准备脚手架。Agent 库看 3 天 397 单的样本，Web 库看 6 个教学账号。",
+            "零售库 <code>compass_retail</code> 预期 72 张表、111,055 单。选定实例上的数据完整就复用。",
+            "检查登录页、示例数据和 smoke 结果。直播只展示检查结果，密码留在本机。",
+          ],
+          say: "基础环境的快照留在原处。后面练习工程按自己的版本核对应用连接和迁移，保留已有数据。",
+        },
+        {
+          group: 2,
+          id: "first",
+          where: "A · 连续跟课 / 第 11 课",
+          title: "第一次开工，建自己的 Compass",
+          line: "在练习父目录演示连续跟课。第 11 课从 LLM Runtime 开始，先让 Agent API 的已有行为跑起来。",
+          options: [
+            ["建个人工程", "first"],
+            ["准备后 · 创建需求", "p11"],
+          ],
+          extra: {
+            checks: [
+              "确认第 11 课的个人需求在 <code>compass-mine</code> 下。",
+              "打开个人 <code>BRIEF.md</code> 和 <code>context/_INDEX.md</code>，再看 <code>spec/PRD.md</code> 与 <code>spec/visuals/</code> 中的配图。",
+              "从 PRD 路线进入时，老师的技术方案留在课程参考目录。",
+            ],
+            say: "第二次调用就把需求和资料准备好了。接下来可以先读个人 PRD，理解本课要改变的行为。",
+          },
+          checks: [
+            "看 <code>compass-mine</code> 和首次分支 <code>my-practice</code>。个人工程从 <code>v0.0.1</code> 建起，<code>compass-ref</code> 用于取课件和对照。",
+            "打开 <code>course-context/L11/</code> 中固定的 993 需求，与脚手架早期稿件对比，圈出本次新增的验收项。",
+            "起点测试看 <code>test_api.py</code>。若选 Y，课程快照的有效方案是 <code>design/TECH_DESIGN.v2.md</code>。",
+          ],
+          say: "个人仓库从脚手架起步。拿到当课资料后，在这里选从 PRD 或技术方案进入自己的需求。",
+        },
+        {
+          group: 2,
+          id: "doctor",
+          where: "compass-mine/ · 项目级检查",
+          title: "看一眼工程里实际能用的工具",
+          line: "prepare 已在新工程里检查项目装配。切换到学员工程的终端，展示当前配置、同步计划和诊断结果。",
+          body: () =>
+            terminal("mai config\nmai plan\nmai doctor", "在练习工程内检查") +
+            block("/skills", "Codex 新会话 · 核对项目级工具"),
+          checks: [
+            "看配置是否面向 Codex，计划里是否有规则迁移或冲突。已有个人规则和 Hook 要保留。",
+            "区分 CLI 可运行、项目文件可读、宿主已识别这三项。工具只在练习工程装配。",
+            "核对工程里的设计、评审和实施入口。缺个别工具时，可按项目约定手动评审和运行测试。",
+          ],
+          say: "先在个人工程里找出需求差距，再让 My AI Infra 整理个人 PRD。方案中的关键取舍要结合实际代码推演。",
+        },
+        {
+          group: 2,
+          id: "next",
+          where: "A · 连续跟课 / 第 11 → 12 课",
+          title: "下一课沿用自己的实现",
+          line: "在已经做完第 11 课的个人工程中演示。刚建好的空脚手架可以先看说明，直接进入下一步选练。",
+          msg: "next",
+          checks: [
+            "对比准备前后分支与改动。保留已有提交和工作区，已有工程默认只补缺失资料、检查依赖并复跑相关回归。",
+            "第 12 课要做多模型路由，先找第 11 课判断模型可用性的函数与测试。",
+            "若前置能力缺失，先补自己工程的缺口，或用独立选练目录学习后面的课。",
+          ],
+          say: "这一课接谁的进度，取决于你准备在哪个工程里改代码。连续跟课的价值就在于下一课还会用到上一次的决定。",
+        },
+        {
+          group: 2,
+          id: "select",
+          where: "B · 按课选练 / 第 24 课",
+          title: "代码取第 23 课，参考资料取第 24 课",
+          line: "现在练「动态上下文选择与压缩」。同题双演示时，在演示 X、演示 Y 两个父目录的独立会话里各发一次。每边都用 <code>compass-l24</code>。",
+          options: [
+            ["只给课号", "prepare"],
+            ["明确选练", "select"],
+          ],
+          checks: [
+            "分支 <code>practice/l24</code> 从 <code>lesson-23-checkpoint-20261122</code> 开始。",
+            "参考版本为 <code>lesson-24-checkpoint-20261123</code>。起点中的 972 是旧稿，单独保留。",
+            "在 <code>course-context/L24/提交短号/</code> 核对同一版本的 PRD 与设计资料。",
+          ],
+          say: "第一句只给课号。已有进度就自动识别，新目录里需要选起点时可以说“选练第 24 课”。准备好后，挑一条路线开始。",
+        },
+        {
+          group: 3,
+          id: "feature",
+          where: "第 24 课 · 第二次调用",
+          title: "选一条路线，需求和资料一次就绪",
+          line: "准备完成后发下面两句中的一句。首次调用会自动建好个人需求和资料，已有同路线需求则沿用上次进度。",
+          options: [
+            ["X · 独立设计", "featureX"],
+            ["Y · 方案适配", "featureY"],
+          ],
+          extra: {
+            checks: [
+              "先核对个人 BRIEF、上下文和完整的 <code>spec/</code>，再展开 <code>design/</code>。",
+              "除 <code>TECH_DESIGN.md</code> 外，再看方案 HTML 和 <code>design/document/</code> 里的指南、配置与配图。",
+              "资料就绪后停下。接下来可直接请 AI 讲解方案和本地实现的差距。",
+            ],
+            say: "Y 拿到可以直接评审的方案初稿。后面怎么读、怎么改、什么时候写代码，交给你决定。",
+          },
+          checks: [
+            "打开个人 <code>BRIEF.md</code> 和 <code>context/_INDEX.md</code>，核对个人编号和引入的课程原文。",
+            "检查 <code>spec/</code> 下的全部资料。PRD 只放在这里，<code>context/</code> 保留课程原始输入和索引。",
+            "资料就绪后停下。接下来可直接请 AI 讲解需求，再用 My AI Infra 形成自己的设计。",
+          ],
+          say: "X 把需求阶段及之前的资料带齐。老师的技术方案留在参考快照里，下一步可以自己做设计。",
+        },
+        {
+          group: 3,
+          id: "review",
+          where: "第 24 课 · 两边都要做需求 Review",
+          title: "用自己的代码重新读一遍整课 PRD",
+          line: "下面是自由提问示例。直接在个人 Feature 的上下文里问 AI，按自己的理解追问。两条路线都可以先看整课需求。",
+          options: [
+            ["X · 评审个人需求", "reviewX"],
+            ["Y · 评审个人需求", "reviewY"],
+          ],
+          checks: [
+            "先讲清本课要改变哪些用户行为，再找出界面背后的数据、状态和权限要求。",
+            "对照当前代码把能力分成已有、需要补齐的前置和本课新增。连续跟课尤其要核对个人进度。",
+            "逐项核对原验收和个人 PRD，展示改动原因。选练从前置检查点开始，也要检查已有修改。",
+          ],
+          say: "老师的 PRD 定义这一课的目标。个人 PRD 还要写清自己从哪里开始，哪些已经具备，哪些需要补上。",
+        },
+        {
+          group: 4,
+          id: "prd",
+          where: "演示 X · 读完需求，独立推演",
+          title: "X · 先做架构取舍，再生成设计稿",
+          line: "只打开个人需求和自己的工程。先解释准备怎样实现整课能力，再把方案写成技术文档。",
+          msg: "prd",
+          checks: [
+            "把整课目标映射到已有模块。看哪些职责能沿用，哪些需要新增。",
+            "对照改动前后的调用图，追踪数据从哪里来、由谁维护、在哪里交接、失败后如何恢复。",
+            "挑出会影响架构的取舍，比较依赖和实施成本。学员决定后，再把结论写进方案。",
+          ],
+          say: "这一步练的是从需求走到设计。先把真正影响实现的决定讲清楚，再让工具把它们组织成文档。",
+        },
+        {
+          group: 4,
+          id: "planX",
+          where: "演示 X · 从零形成设计",
+          title: "X · 生成自己的技术方案并评审",
+          line: "把个人 PRD、现状和刚才的取舍交给 my-create-design。打开新生成的个人设计稿，检查它怎样支撑整课目标。",
+          options: [
+            ["先写方案", "planX"],
+            ["写完后评审", "assess"],
+          ],
+          checks: [
+            "在个人 <code>design/TECH_DESIGN.md</code> 找到刚才讨论的职责、接口与取舍。",
+            "用 <code>my-review-design</code> 从需求查遗漏，再从代码查设计假设和可复用能力。",
+            "修订后复评。每批要有明确依赖、验收行为与验证办法。先保留自己的判断。",
+          ],
+          say: "老师方案还留在参考目录。等自己做过一批，再对照两份设计，才看得清哪些地方选择不同。",
+        },
+        {
+          group: 4,
+          id: "buildX",
+          where: "演示 X · 自主方案进入实施",
+          title: "X · 验证自己的设计判断",
+          line: "以已评审的个人设计为输入，选第一批能独立验收的工作。把最不确定的前提变成可以运行的测试。",
+          options: [
+            ["实施第一批", "build"],
+            ["完成后评审", "audit"],
+          ],
+          checks: [
+            "核对实施依据是个人设计，范围限定在当前批次。",
+            "记录实现前后的测试结果，用 <code>my-review-code</code> 检查实际代码、边界与错误处理。",
+            "修复、复测，留下个人实施记录。切到独立准备的 Y 会话。",
+          ],
+          say: "X 的学习成果包括做了什么决定、为什么这么选，以及实现后哪些判断得到了验证。",
+        },
+        {
+          group: 5,
+          id: "design",
+          where: "演示 Y · 已有 PRD 和技术方案",
+          title: "Y · 读懂老师的设计，找出工程差距",
+          line: "切回 Y 的个人 Feature。这里已经有技术方案，直接阅读它，先从整课架构入手，再沿模块、接口和调用顺序核对。",
+          msg: "design",
+          checks: [
+            "按需求定位设计章节，讲清每个模块解决什么问题、依赖谁提供什么能力。",
+            "把方案中的模块职责、数据契约和调用顺序逐一对到个人工程的实际入口与测试。",
+            "输出差异清单，写明方案前提、本地现状、处理办法与验证方式。标出仍需核实的地方。",
+          ],
+          say: "个人实现的名字和目录可以不同。重点看职责是否已经覆盖、依赖能否满足，以及哪些地方需要调整。",
+        },
+        {
+          group: 5,
+          id: "planY",
+          where: "演示 Y · 评审并修订已有设计",
+          title: "Y · 保留适用部分，只改差异",
+          line: "拿差异清单评审个人目录中的设计副本。依次确认能沿用的设计、缺少的前置和必须改写的衔接方式。",
+          options: [
+            ["先评审", "assess"],
+            ["按需修订", "planY"],
+          ],
+          checks: [
+            "现有能力能满足要求就复用。前置能力缺失就增加补齐任务。接口不一致就明确适配位置。",
+            "先保留评审结论，再修订个人方案。重新检查依赖、批次、验收与异常处理。",
+            "若原方案已经适用，记录适用依据和评审结论，直接进入分批实施。",
+          ],
+          say: "Y 省下了从零起草方案的时间。精力放在读懂设计、查清假设，并把它改到可以在自己项目里执行。",
+        },
+        {
+          group: 5,
+          id: "buildY",
+          where: "演示 Y · 适配方案进入实施",
+          title: "Y · 按适配后的依赖顺序实施",
+          line: "在已评审的个人方案里选第一批工作。先补影响后续实施的前置能力，再把改动接到真实入口。",
+          options: [
+            ["实施第一批", "build"],
+            ["完成后评审", "audit"],
+          ],
+          checks: [
+            "检查个人 BRIEF 和实施计划指向适配后的本地设计。",
+            "测试本批目标和新旧模块的衔接。优先验证差异清单中的高风险前提。",
+            "完成代码评审、修复和复测，标记已验证能力与下一批依赖。",
+          ],
+          say: "Y 的学习成果是能解释哪些设计可以直接用、哪些要改，以及怎样验证改得对。",
+        },
+        {
+          group: 6,
+          id: "compare",
+          where: "第 24 课 · 对照与复盘",
+          title: "两条路线，复盘时各看什么？",
+          line: "在各自的会话里先确认代码自审与回归已通过，再取相同来源版本的参考资料。只练一条路线也能独立完成对照。",
+          options: [
+            ["X · 对照设计取舍", "compareX"],
+            ["Y · 验证适配决定", "compareY"],
+          ],
+          checks: [
+            "X 现在再打开老师的方案。比较模块边界、依赖和关键决定，解释为什么保留或改变自己的做法。",
+            "Y 看实际实现与设计预期的差异。检查之前补的前置与适配能否解决本地问题。",
+            "两边都用相同验收条件复测，记录已确认的差异、尚未覆盖的范围和下一批任务。",
+          ],
+          say: "X 复盘自主设计，Y 复盘适配判断。最后都回到个人 PRD，核对这节课的目标完成了多少。",
+        },
+        {
+          group: 6,
+          id: "questions",
+          where: "现场答疑 · 恢复进度",
+          title: "下次打开 Codex，怎样接着做？",
+          line: "回到原来的个人需求目录，直接问 AI 上次做到哪里。若同一课有多个工程或个人需求，再指明要继续哪一份。",
+          options: [
+            ["X · 继续独立设计", "resumeX"],
+            ["Y · 继续方案跟做", "resumeY"],
+          ],
+          checks: [
+            "同课有多个练习时先指定工程。换会话后核对分支、资料版本和最后一次真实运行的测试。",
+            "同一课下一批沿用当前路线。换课才回到 prepare。想另选一课就保留原目录，重新选起点。",
+            "答疑时先问学员卡在哪一环，再找对应的目录、验收样本和下一步动作。",
+          ],
+          say: "两句课程指令负责准备工程和个人需求。接下来可以自由追问，决定好了再调用设计、实施或评审工具。",
+        },
+      ];
+    </script>
+    <script>
+      // The comparison and the live walkthrough share the same prompts.
+      const pathStages = [
+        [
+          "准备工程",
+          null,
+          null,
+          "课号明确时直接发送。需要指定起点时切到 A 或 B。工程和参考资料准备好后再选复现路线。",
+        ],
+        [
+          "创建需求",
+          "featureX",
+          "featureY",
+          "资料就绪，课程 Skill 的工作到这里结束。接下来可自由提问或直接用 My AI Infra。",
+        ],
+        [
+          "需求评审",
+          "reviewX",
+          "reviewY",
+          "以下都是可选的学习动作。自由提问，先核对已有能力、前置缺口和本课增量。需要修改时再请 AI 修订个人 PRD。",
+        ],
+        [
+          "理解设计",
+          "prd",
+          "design",
+          "直接结合自己的需求和代码追问。X 先推演架构取舍，Y 理解方案依赖，核对本地差距。",
+        ],
+        [
+          "设计评审",
+          "planX",
+          "planY",
+          "X 起草方案，Y 按需修订。已有适用方案可直接评审。根据结论修订复评后，再决定实施范围。",
+        ],
+        [
+          "分批实施",
+          "build",
+          "audit",
+          "确认设计可实施后再执行第一条。完成代码改动和测试后，另发第二条做评审，再修复、复测。",
+        ],
+        [
+          "对照复盘",
+          "compareX",
+          "compareY",
+          "自审、复测通过后，打开已固定的参考版本，比较设计和实现。保留取舍与下一批计划。",
+        ],
+      ];
+      let pathPage = 0,
+        step = 0,
+        projectMode = "auto";
+      const branch = (side, title, art = false, showSkillName = true) => {
+        const i = side === "X" ? 2 : 3;
+        return `<div class="branch-title">${art ? `<svg aria-hidden="true" viewBox="0 0 200 180"><use href="#${drawings[i]}" width="200" height="180"/></svg>` : ""}<span class="letter">${side}</span><h3>${title}${showSkillName ? `<small>$${names[i]}</small>` : ""}</h3></div>`;
+      };
+      const pathFoot = (line, next, label) =>
+        `<div class="path-foot"><p>${line}</p><button class="inline" data-path="${next}">${label}${icon("next")}</button></div>`;
+      const panels = [
+        () => `<div class="case-line"><p><strong>两次调用</strong>　先让 <code>$compass-prepare</code> 准备课次，再选下面一条路线。创建需求和复制资料由 Skill 一次完成。</p></div>
+  <div class="pair">
+   <article>${branch("X", "从 PRD 独立设计", true)}
+    <div class="logic">带入需求资料${icon("next")}理解需求${icon("next")}自主设计</div>
+    <p class="focus">拿到需求后，怎样做技术决策？</p>
+    <p>带入课程 BRIEF、<code>context/</code> 中的原始输入和索引，以及完整的 <code>spec/</code>。结合需求、原型和附件，自己划分模块、设计接口。</p>
+    <p class="outcome"><b>方案从哪里来</b>先想清关键取舍，再用 <code>my-create-design</code> 写出自己的第一版方案。</p>
+   </article>
+   <article>${branch("Y", "从技术方案开始", true)}
+    <div class="logic">带入方案资料${icon("next")}核对差距${icon("next")}适配设计</div>
+    <p class="focus">现成方案怎样用到自己的工程里？</p>
+    <p>在 X 的全部资料上，再带入整个 <code>design/</code>。对照技术方案、专项文档和嵌套附件，逐项核对本地工程能否满足方案的前提。</p>
+    <p class="outcome"><b>方案从哪里来</b>直接沿用复制来的设计初稿。保留适用部分，补前置、改接口、调整实施计划。</p>
+   </article>
+  </div>${pathFoot("<strong>建档后停下</strong>　两条路线都跳过后续的评审、实施、测试和交付包。接下来可自由提问或调用 My AI Infra。", 1, "看文件放在哪里")}`,
+        () => `<div class="path-tools">
+   <strong>第 24 课 · 练习工程中的文件变化</strong>
+   <div class="chips" role="group" aria-label="查看不同阶段的目录">${["工程就绪", "需求与资料就绪", "设计评审后"].map((s, i) => `<button data-files="${i}">${i + 1} ${s}</button>`).join("")}</div>
+  </div>
+  <div class="ref-source"><span class="index">参考目录</span><code>course-context/L24/提交短号/</code><span>BRIEF.md · context/</span><span>spec/ · design/</span></div>
+  <div id="filePreview" aria-live="polite"></div>`,
+        () => `<div class="case-line"><p><strong>资料就绪后，直接讨论需求</strong>　读整课目标与验收 → 对照当前实现 → 梳理差距 → 修订个人 PRD</p></div>
+  <div class="pair">
+   <article>${branch("X", "从需求推导方案", false, false)}
+    <ol class="lane">
+     <li><b>01　分析</b><span>把用户可见的变化和背后需要的能力分开，找出现有模块的职责边界。</span></li>
+     <li><b>02　推演</b><span>画出改动前后的调用关系，比较可行做法，说明关键取舍和失败时的行为。</span></li>
+     <li><b>03　起草</b><span>用 <code>my-create-design</code> 将个人 PRD、架构决定和实施顺序写成个人方案。</span></li>
+     <li><b>04　评审</b><span>从需求逐项核对设计覆盖，再从方案反查每处改动的必要性和验证办法。</span></li>
+    </ol>
+   </article>
+   <article>${branch("Y", "把已有方案对照当前工程", false, false)}
+    <ol class="lane">
+     <li><b>01　阅读</b><span>先看总体架构，再按模块读接口与时序。把每项设计决定关联到它服务的需求。</span></li>
+     <li><b>02　比对</b><span>将每个设计前提对到本地文件、函数和测试，标出能复用、要补齐、需调整的部分。</span></li>
+     <li><b>03　适配</b><span>保留适用的设计。缺前置就补任务，接口不同就改衔接方式，按依赖重排批次。</span></li>
+     <li><b>04　评审</b><span>复核前提是否成立、改动是否覆盖目标、各批能否独立验证。已有方案无需重写。</span></li>
+    </ol>
+   </article>
+  </div>${pathFoot("<strong>My AI Infra 用法示例</strong>　my-review-design 评审 → 修订复评 → my-implement-code 实施 → my-review-code 评审与复测", 3, "按步骤复制指令")}`,
+        () => `<div class="path-tools"><div class="chips" id="projectChoices" role="group" aria-label="第 24 课工程起点"><button data-project="auto">自动识别</button><button data-project="A">A · 连续跟课</button><button data-project="B">B · 按课选练</button></div><strong id="phaseTitle"></strong><p class="mini" id="whichProject"></p></div>
+  <div class="chips" id="pathSteps" role="group" aria-label="选择操作阶段">${pathStages.map(([name], i) => `<button data-stage="${i}">${i < 2 ? i + 1 + " " : ""}${name}</button>`).join("")}</div>
+  <div id="pathOps"></div>`,
+      ];
+      let fileStage = 1;
+      function showFiles(n) {
+        fileStage = n;
+        $$("#paths [data-files]").forEach((b, i) => b.setAttribute("aria-pressed", i === n));
+        const tips = [
+          "第一次调用。prepare 把第 24 课的前期资料、需求和技术方案固定在同一版本的参考目录中。",
+          "第 24 课首次建档时，X 有 3 个文件，Y 多 5 个设计文件。个人 context 里不重复存放 PRD 和技术方案。",
+          "两条路线最后都拥有个人 PRD 和可实施的设计。X 自己起草，Y 在老师方案的副本上修订。课程原件保持不变。",
+        ];
+        function folder(y) {
+          const asset = "本课只有索引，其他课可含原始输入";
+          const design = y ? "个人技术方案" : "暂不创建，留给自己设计";
+          const rows = [
+            ["BRIEF.md", n ? "保留个人信息，合入课程简报" : "待创建个人需求"],
+            ["context/", n ? asset : "待选择素材"],
+            ["context/_INDEX.md", n ? "保留个人索引，合入课程索引" : "待建档"],
+            [
+              "spec/PRD.md",
+              n === 2
+                ? "已按本地现状评审的个人 PRD"
+                : n === 1
+                  ? "本课的 spec 目录只有 PRD"
+                  : "待整理",
+            ],
+            [
+              "design/TECH_DESIGN.md",
+              n === 2
+                ? y
+                  ? "按本地差异修订的方案"
+                  : "自己设计并评审的方案"
+                : n === 1
+                  ? design
+                  : "待处理",
+            ],
+          ];
+          if (y && n > 0)
+            rows.push(
+              ["design/TECH_DESIGN.html", "方案阅读页"],
+              ["design/document/guide.md", "阅读指南"],
+              ["design/document/edition.json", "阅读页配置"],
+              ["design/document/*.png", "上下文选择与压缩示意图"],
+            );
+          return `<article>${branch(y ? "Y" : "X", y ? "带入需求和设计资料" : "带入需求和前期资料", false, n < 2)}
+   <div class="tree-root">mai-specs/NNN-slug/${n ? "" : "（待创建）"}</div>
+   <ul class="tree">${rows.map(([file, value], i) => `<li class="${!n || (n === 1 && i === 4 && !y) ? "missing" : "present"}"><code>${file}</code><span>${value}</span></li>`).join("")}</ul>
+  ${!y && n === 1 ? '<p class="mini" style="margin-top:24px;padding:14px 18px;border-left:3px solid var(--accent);background:var(--warm)"><strong>换一课，复制范围一样</strong><br>以第 11 课为例，<code>spec/visuals/</code> 里的原型图、配图和 JSON 文件也会一起带入，保留原有目录层级。</p>' : ""}
+  </article>`;
+        }
+        $("#filePreview").innerHTML =
+          `<div class="pair">${folder(false)}${folder(true)}</div>` +
+          pathFoot(tips[n], 2, "看设计流程");
+      }
+      function showPath(n) {
+        pathPage = n;
+        $$(".path-tabs button").forEach((b, k) => b.setAttribute("aria-pressed", n === k));
+        $("#pathBody").innerHTML = panels[n]();
+        if (n === 1) showFiles(fileStage);
+        if (n === 3) showOps();
+      }
+      function promptKind(text) {
+        if (text.startsWith("$compass-")) return "课程 Skill";
+        if (text.startsWith("$my-")) return "My AI Infra";
+        return "自由提问示例";
+      }
+      function showOps() {
+        const [, x, y, note] = pathStages[step];
+        $$("#paths [data-project]").forEach((b) =>
+          b.setAttribute("aria-pressed", b.dataset.project === projectMode),
+        );
+        $$("#pathSteps button").forEach((b, i) => b.setAttribute("aria-pressed", step === i));
+        $("#projectChoices").style.display = step ? "none" : "";
+        $("#phaseTitle").hidden = !step;
+        $("#phaseTitle").textContent = step === 1 ? "第 2 次调用 · 任选一条路线" : "可选练习";
+        $("#whichProject").textContent =
+          step > 1
+            ? "直接提问或调用 My AI Infra，按需要选择"
+            : projectMode === "auto"
+              ? "第 24 课 · 自动识别当前工程"
+              : projectMode === "A"
+                ? "第 24 课 · 沿用个人工程"
+                : "第 24 课 · 从第 23 课检查点开始";
+        const stagePrompt = (key) => block(messages[key], promptKind(messages[key]));
+        const side = (id, key) =>
+          `<article>${branch(id, id === "X" ? "独立设计" : "方案适配", false, false)}${stagePrompt(key)}${step === 1 ? `<p class="outcome"><b>自动完成</b>${id === "X" ? "带入课程 BRIEF、原始输入、索引和完整的 spec 目录。老师的方案留在参考快照里。" : "带入同一份前期资料和完整的 spec、design 目录，包括嵌套附件。"}</p>` : ""}</article>`;
+        let content;
+        if (!step)
+          content = `<div class="single-prompt">${block(prepareMessage(projectMode), "第 1 次调用 · 两条路线共用")}<p class="auto-note"><b>自动完成</b>　识别或建立工程，固定本课资料到 <code>course-context/</code>，运行起点测试。</p></div>`;
+        else if (step === 5)
+          content = `<div class="pair"><article><h3>先实施一批</h3>${stagePrompt(x)}</article><article><h3>完成后另做代码评审</h3>${stagePrompt(y)}</article></div>`;
+        else content = `<div class="pair">${side("X", x)}${side("Y", y)}</div>`;
+        if (step === 4)
+          content += `<div class="single-prompt">${block(messages.assess, "方案就绪后 · 单独评审")}</div>`;
+        $("#pathOps").innerHTML =
+          content +
+          `<div class="path-foot"><p>${note}</p><button class="inline" data-stage="${(step + 1) % pathStages.length}">${step === pathStages.length - 1 ? "回到准备工程" : step === 1 ? "按需 · 需求评审" : "下一步 · " + pathStages[step + 1][0]}${icon("next")}</button></div>`;
+      }
+      showPath(0);
+
+      let index = 0,
+        liveSide = 0;
+      const fmt = (i) => String(i).padStart(2, "0");
+      function showChecks(s) {
+        $(".demo-checks").innerHTML = `<h4>现场看什么</h4>
+  <ol class="checks">${s.checks.map((t, i) => `<li><b>${i + 1}</b><span>${t}</span></li>`).join("")}</ol>
+  <p class="cue"><b class="key">讲给学员听</b>${s.say}</p>`;
+      }
+      function showOption(n) {
+        const s = slides[index];
+        if (s.options[0][1].endsWith("X")) liveSide = n;
+        $$("#lesson .chips button").forEach((el, i) => el.setAttribute("aria-pressed", i === n));
+        const prompt = messages[s.options[n][1]];
+        $("#chosen").innerHTML = block(prompt, promptKind(prompt));
+        showChecks(n && s.extra ? s.extra : s);
+      }
+      function showSlide(n, jump = true) {
+        index = Math.max(0, Math.min(n, slides.length - 1));
+        const s = slides[index];
+        $$(".steps button").forEach((b, i) => b.setAttribute("aria-pressed", s.group === i));
+        const content = s.body
+          ? s.body()
+          : s.msg
+            ? block(messages[s.msg], promptKind(messages[s.msg]))
+            : `<div class="stack"><div class="chips" role="group" aria-label="选择操作">${s.options.map(([label], i) => `<button data-opt="${i}">${label}</button>`).join("")}</div><div id="chosen"></div></div>`;
+        $("#lesson").innerHTML = `<div class="demo-main">
+  <div class="index"><b>${fmt(index + 1)} / ${slides.length}</b> ${s.where}</div>
+  <h3>${s.title}</h3><p>${s.line}</p>${content}
+  </div><div class="demo-checks"></div>`;
+        if (s.options) showOption(s.options[0][1].endsWith("X") ? liveSide : 0);
+        else showChecks(s);
+        $("#back").disabled = !index;
+        $("#forward").innerHTML =
+          (index === slides.length - 1 ? "查看答疑" : "下一步") + icon("next");
+        $("#counter").textContent = `${fmt(index + 1)} / ${slides.length}`;
+        $$("#meter button").forEach((b, i) => {
+          b.toggleAttribute("data-visited", i < index);
+          if (i === index) b.setAttribute("aria-current", "step");
+          else b.removeAttribute("aria-current");
+        });
+        if (jump) goTo("live");
+      }
+      $(".steps").innerHTML = groups
+        .map((g, i) => `<button data-group="${i}"><b>${fmt(i + 1)}</b>${g}</button>`)
+        .join("");
+      $("#meter").innerHTML = slides
+        .map(
+          (s, i) =>
+            `<button data-step="${i}" title="${i + 1} · ${s.title}" aria-label="第 ${i + 1} 步 ${s.title}"></button>`,
+        )
+        .join("");
+      $("#back").onclick = () => showSlide(index - 1);
+      $("#forward").onclick = () => {
+        if (index < slides.length - 1) showSlide(index + 1);
+        else goTo("help");
+      };
+      showSlide(0, false);
+      function openItem(i) {
+        if (zoom.open) zoom.close();
+        if (i === 4) showSlide(slides.findIndex((s) => s.id === "compare"));
+        else {
+          showSkill(i);
+          goTo("skills");
+        }
+      }
+      document.addEventListener("click", (e) => {
+        const item = e.target.closest("[data-go]");
+        if (item) {
+          openItem(+item.dataset.go);
+          return;
+        }
+        const b = e.target.closest("button");
+        if (!b) return;
+        const d = b.dataset;
+        if ("path" in d) {
+          showPath(+d.path);
+          goTo("paths");
+        }
+        if ("files" in d) showFiles(+d.files);
+        if ("stage" in d) {
+          step = +d.stage;
+          showOps();
+          goTo("paths");
+        }
+        if ("project" in d) {
+          projectMode = d.project;
+          showOps();
+        }
+        if ("skill" in d) showSkill(+d.skill);
+        if ("example" in d) showChoice(+d.example);
+        if ("show" in d) {
+          showSlide(slides.findIndex((s) => s.id === d.show));
+          const choice = slides[index].options?.findIndex(([, key]) => key === d.exampleKey);
+          if (choice >= 0) showOption(choice);
+        }
+        if ("group" in d) showSlide(slides.findIndex((s) => s.group === +d.group));
+        if ("opt" in d) showOption(+d.opt);
+        if ("step" in d) showSlide(+d.step);
+        if (b.classList.contains("copy")) {
+          const node = b.closest(".terminal").querySelector(".prompt");
+          copyText(node.textContent, b, node);
+        }
+      });
+      const nav = $$(".nav a"),
+        sections = nav.map((a) => $(a.hash));
+      function syncNav() {
+        const offset = $(".top").offsetHeight + Math.min(160, innerHeight * 0.26);
+        let i = sections.findLastIndex((s) => s.getBoundingClientRect().top <= offset);
+        if (scrollY + innerHeight >= document.documentElement.scrollHeight - 2)
+          i = sections.length - 1;
+        nav.forEach((a, k) => {
+          if (k === Math.max(0, i)) a.setAttribute("aria-current", "location");
+          else a.removeAttribute("aria-current");
+        });
+      }
+      window.addEventListener("scroll", syncNav, { passive: true });
+      window.addEventListener("resize", syncNav);
+      window.addEventListener("load", syncNav);
+      syncNav();
+      document.addEventListener("keydown", (e) => {
+        if (e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return;
+        const hit = e.target.closest("[data-go]");
+        if (hit && ["Enter", " "].includes(e.key)) {
+          e.preventDefault();
+          openItem(+hit.dataset.go);
+          return;
+        }
+        if (document.querySelector("dialog[open]") || !["ArrowRight", "ArrowLeft"].includes(e.key))
+          return;
+        const delta = e.key === "ArrowRight" ? 1 : -1;
+        const chapter = nav.find((a) => a.hasAttribute("aria-current"))?.hash;
+        if (chapter === "#paths") {
+          e.preventDefault();
+          showPath((pathPage + delta + 4) % 4);
+          goTo("paths");
+        } else if (chapter === "#live") {
+          e.preventDefault();
+          showSlide(index + delta);
+        } else if (chapter === "#skills") {
+          e.preventDefault();
+          showSkill((skill + delta + 4) % 4);
+        }
+      });
+      const full = $("#fullscreen");
+      if (!document.fullscreenEnabled) full.hidden = true;
+      full.onclick = async () => {
+        try {
+          if (document.fullscreenElement) await document.exitFullscreen();
+          else await document.documentElement.requestFullscreen();
+        } catch {
+          notice("可用浏览器菜单切换全屏");
+        }
+      };
+      document.addEventListener("fullscreenchange", () => {
+        const on = !!document.fullscreenElement;
+        full.querySelector("span").textContent = on ? "退出全屏" : "全屏";
+        full.setAttribute("aria-label", on ? "退出全屏" : "全屏");
+      });
+    </script>
+  </body>
+</html>

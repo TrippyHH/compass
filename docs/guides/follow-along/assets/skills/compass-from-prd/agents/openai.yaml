@@ -1,0 +1,4 @@
+interface:
+  display_name: "Compass · 从 PRD 建立个人需求"
+  short_description: "创建个人 Feature，复制背景、上下文和完整的需求目录"
+  default_prompt: "$compass-from-prd 本课"
