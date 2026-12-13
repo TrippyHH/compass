@@ -11,6 +11,10 @@ const temp = mkdtempSync(path.join(tmpdir(), "compass-contracts-"));
 const schemaFiles = [
   "analysis-cancel-ack.schema.json",
   "analysis-run-packet.schema.json",
+  "analysis-run-timeline.schema.json",
+  "analysis-run-decision.schema.json",
+  "analysis-run-status.schema.json",
+  "analysis-run-usage.schema.json",
   "adhoc-query-response.schema.json",
   "retail-catalog.schema.json",
   "demo-overview.schema.json",

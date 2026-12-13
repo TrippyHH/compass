@@ -1,8 +1,16 @@
 from functools import lru_cache
 from typing import Literal
+from uuid import UUID
 
-from pydantic import SecretStr
+from pydantic import BaseModel, Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class TenantRunLimits(BaseModel):
+    queue: int = Field(default=24, ge=1, le=10000)
+    concurrent: int = Field(default=2, ge=1, le=1000)
+    run_tokens: int | None = Field(default=None, ge=1)
+    run_cost_micros: int | None = Field(default=None, ge=1)
 
 
 class Settings(BaseSettings):
@@ -11,6 +19,12 @@ class Settings(BaseSettings):
     compass_demo_enabled: bool = False
     # Trusted BFF service identity; model routes are unavailable when unset.
     compass_agent_service_token: str = ""
+    # Dedicated Worker identity; kept separate from the Web-to-Agent credential.
+    compass_worker_service_token: str = ""
+    # Worker dispatch stays off until the matching executor consumer is deployed.
+    compass_worker_api_enabled: bool = False
+    # 未单独配置的租户使用默认值。租户键由 Agent 可信上下文提供。
+    compass_tenant_run_limits: dict[UUID, TenantRunLimits] = Field(default_factory=dict)
     # Protects provider credentials and tool-continuation payloads (Fernet envelope).
     compass_model_encryption_key: str = ""
     # Exact HTTPS origins allowed for provider endpoints; comma separated.

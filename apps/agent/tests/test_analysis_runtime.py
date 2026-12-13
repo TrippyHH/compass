@@ -18,8 +18,15 @@ from compass_agent.runtime.control import (
     RunControl,
     RunRegistry,
 )
-from compass_agent.runtime.executor import AgentExecutor, RunCommand
+from compass_agent.runtime.executor import (
+    AgentState,
+    AgentExecutor,
+    CheckpointWriteError,
+    ExecutorCheckpoint,
+    RunCommand,
+)
 from compass_agent.schemas import (
+    AnalysisConstraints,
     AnalysisFileNone,
     ChatMessage,
     GenerateInput,
@@ -89,6 +96,9 @@ class FakeModels:
         self.script = script
         self.prepared: list[dict] = []
         self.inputs: list[GenerateInput] = []
+        self.repository = SimpleNamespace(
+            provider=lambda provider_id: SimpleNamespace(id=provider_id)
+        )
 
     def spec_for(self, state) -> ModelSpec:
         return ModelSpec(
@@ -235,6 +245,329 @@ class Harness:
         return asyncio.run(
             self.executor.run(self.command(question), self.context, self.control, self.emit)
         )
+
+
+def test_tenant_token_budget_stops_before_model_inference() -> None:
+    from compass_agent.settings import TenantRunLimits
+
+    harness = Harness([])
+    assert isinstance(harness.context.scope, TenantScope)
+    harness.executor.tenant_limits[harness.context.scope.tenant_id] = TenantRunLimits(run_tokens=1)
+    result = harness.run()
+    assert isinstance(result, RunFailed)
+    assert result.error_code == "token_budget_exhausted"
+    assert not harness.models.prepared
+
+
+def test_executor_restores_completed_step_without_repeating_tool_call() -> None:
+    harness = Harness(
+        [
+            response(
+                tool_calls=[
+                    tool_call(
+                        "call-1",
+                        {
+                            "dimension": "product",
+                            "period": {"start": "2025-11-17", "end": "2025-11-24"},
+                            "channelCode": "POS",
+                        },
+                    )
+                ],
+                finish_reason="tool_calls",
+                continuation_token="t1",
+            )
+        ],
+        results={"product": product_result()},
+    )
+    command = harness.command()
+    written: list[str] = []
+
+    async def interrupt(snapshot: ExecutorCheckpoint) -> None:
+        written.append(snapshot.model_dump_json())
+        raise RuntimeError("模拟 Worker 在完成步骤后退出")
+
+    async def scenario():
+        with pytest.raises(CheckpointWriteError):
+            await harness.executor.run(
+                command, harness.context, harness.control, harness.emit, save_checkpoint=interrupt
+            )
+        restored = ExecutorCheckpoint.model_validate_json(written[0])
+        harness.models.script.append(response(text="已整理商品趋势。"))
+        resumed = RunControl(owner=owner_for(harness.context), run_id=harness.control.id)
+        return await harness.executor.run(
+            command, harness.context, resumed, harness.emit, checkpoint=restored
+        )
+
+    result = asyncio.run(scenario())
+    assert isinstance(result, RunCompleted)
+    assert result.file.status == "ready"
+    assert result.budget.steps_used == 2
+    assert result.budget.tool_calls_used == 1
+    assert len(harness.query_calls) == 1
+    assert len(harness.route_calls) == 1
+    assert harness.models.inputs[-1].continuation_token == "t1"
+    assert [event.index for event in harness.events if event.type == "step.started"] == [1, 2]
+
+
+@pytest.mark.parametrize("cancel_before_takeover", [False, True])
+def test_worker_execute_recovers_checkpoint_with_new_lease(
+    worker_engine, monkeypatch, cancel_before_takeover: bool
+) -> None:
+    from compass_agent import worker_api
+    from compass_agent.models.entities import AnalysisJob
+    from compass_agent.runtime.scheduler import JobScheduler
+    from compass_agent.runtime.store import DurableRuns
+    from sqlalchemy import select
+    from sqlalchemy.orm import Session
+
+    harness = Harness(
+        [
+            response(
+                tool_calls=[
+                    tool_call(
+                        "call-1",
+                        {
+                            "dimension": "channel",
+                            "period": {"start": "2025-11-17", "end": "2025-11-24"},
+                        },
+                    )
+                ],
+                finish_reason="tool_calls",
+            ),
+        ]
+    )
+    original_run = harness.models.run
+
+    async def interrupt_after_checkpoint(prepared, **kwargs):
+        if not harness.models.script:
+            raise CheckpointWriteError("模拟执行请求中断")
+        return await original_run(prepared, **kwargs)
+
+    monkeypatch.setattr(harness.models, "run", interrupt_after_checkpoint)
+    engine = worker_engine
+    scheduler = JobScheduler(engine)
+    monkeypatch.setattr(app.state, "job_scheduler", scheduler, raising=False)
+    monkeypatch.setattr(app.state, "agent_executor", harness.executor, raising=False)
+    monkeypatch.setattr(
+        worker_api,
+        "get_settings",
+        lambda: SimpleNamespace(
+            compass_worker_api_enabled=True, compass_worker_service_token="worker-test"
+        ),
+    )
+    durable = DurableRuns(engine)
+    run_id = uuid4()
+    durable.start(
+        harness.context,
+        run_id=run_id,
+        request_id=uuid4(),
+        question="分析商品趋势",
+        dispatchable=True,
+        constraints=AnalysisConstraints(),
+        input_payload={"selection": {"mode": "fixed", "provider_id": str(PROVIDER_ID)}},
+    )
+    old = scheduler.claim("worker-a", "boot-a")
+    assert old is not None
+    path = f"/v1/internal/worker/jobs/{old.job_id}/execute"
+
+    def identity(grant) -> dict:
+        return {
+            "worker_id": grant.worker_id,
+            "boot_id": grant.boot_id,
+            "lease_token": grant.token,
+            "epoch": grant.epoch,
+        }
+
+    with TestClient(app) as client:
+        headers = {"Authorization": "Bearer worker-test"}
+        assert client.post(path, headers=headers, json=identity(old)).status_code == 503
+        assert durable.get_status(harness.context, run_id).status == "running"
+        if cancel_before_takeover:
+            assert durable.request_cancel(harness.context, run_id)
+        with Session(engine) as session, session.begin():
+            job = session.scalar(select(AnalysisJob).where(AnalysisJob.job_id == old.job_id))
+            assert job is not None
+            job.lease_expires_at = datetime.now(UTC) - timedelta(seconds=1)
+        current = scheduler.claim("worker-b", "boot-b")
+        assert current is not None and current.checkpoint_version == 1
+        assert client.post(path, headers=headers, json=identity(old)).status_code == 409
+        harness.models.script.append(response(text="已整理商品趋势。"))
+        resumed = client.post(path, headers=headers, json=identity(current))
+        assert resumed.status_code == 200, resumed.text
+
+    terminal = durable.get_status(harness.context, run_id)
+    assert terminal.result is not None
+    assert terminal.result.status == (
+        "cleanup_unconfirmed" if cancel_before_takeover else "completed"
+    )
+    events = durable.events_after(harness.context, run_id, 0)
+    assert [seq for seq, _ in events] == list(range(1, len(events) + 1))
+    assert [e["index"] for _, e in events if e["type"] == "step.started"] == (
+        [1] if cancel_before_takeover else [1, 2]
+    )
+    assert len(harness.query_calls) == 1
+
+
+def test_user_cancel_interrupts_running_worker_model(worker_engine, monkeypatch) -> None:
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Event
+
+    from compass_agent import run_api, worker_api
+    from compass_agent.runtime.scheduler import JobScheduler
+    from compass_agent.runtime.store import DurableRuns
+
+    harness = Harness([])
+    entered, cleaned = Event(), Event()
+
+    async def wait_for_cancel(_prepared, **_kwargs):
+        entered.set()
+        try:
+            await asyncio.Event().wait()
+        finally:
+            cleaned.set()
+
+    monkeypatch.setattr(harness.models, "run", wait_for_cancel)
+    scheduler, durable = JobScheduler(worker_engine), DurableRuns(worker_engine)
+    monkeypatch.setattr(app.state, "job_scheduler", scheduler, raising=False)
+    monkeypatch.setattr(app.state, "agent_executor", harness.executor, raising=False)
+    monkeypatch.setattr(run_api, "_durable", lambda _request: durable)
+    monkeypatch.setattr(
+        worker_api,
+        "get_settings",
+        lambda: SimpleNamespace(
+            compass_worker_api_enabled=True, compass_worker_service_token="worker-test"
+        ),
+    )
+    run_id = uuid4()
+    durable.start(
+        harness.context,
+        run_id=run_id,
+        request_id=uuid4(),
+        question="分析商品趋势",
+        dispatchable=True,
+        constraints=AnalysisConstraints(),
+        input_payload={"selection": {"mode": "fixed", "provider_id": str(PROVIDER_ID)}},
+    )
+    grant = scheduler.claim("worker-a", "boot-a")
+    assert grant is not None
+    with TestClient(app) as client, ThreadPoolExecutor(max_workers=1) as thread:
+        work = thread.submit(
+            client.post,
+            f"/v1/internal/worker/jobs/{grant.job_id}/execute",
+            headers={"Authorization": "Bearer worker-test"},
+            json={
+                "worker_id": grant.worker_id,
+                "boot_id": grant.boot_id,
+                "lease_token": grant.token,
+                "epoch": grant.epoch,
+            },
+        )
+        assert entered.wait(timeout=5)
+        canceled = client.post(
+            f"/v1/analysis/runs/{run_id}/cancel", headers=headers_for(harness.context)
+        )
+        assert canceled.status_code == 202
+        assert work.result(timeout=5).status_code == 200
+
+    assert cleaned.is_set()
+    status = durable.get_status(harness.context, run_id)
+    assert status.result is not None and status.result.status == "canceled"
+    assert status.result.reason == "user"
+    assert scheduler.claim("worker-b", "boot-b") is None
+
+
+def test_timeline_is_workspace_manage_only_and_uses_safe_fields(engine, monkeypatch) -> None:
+    from compass_agent import run_api
+    from compass_agent.runtime.scheduler import JobScheduler
+    from compass_agent.runtime.store import DurableRuns
+
+    durable = DurableRuns(engine)
+    monkeypatch.setattr(run_api, "_durable", lambda _request: durable)
+    owner = context_for(tenant_id=uuid4(), workspace_id=uuid4())
+    manager = owner.model_copy(update={"purpose": "manage", "actor_user_id": uuid4()})
+    other = context_for(tenant_id=uuid4(), workspace_id=uuid4()).model_copy(
+        update={"purpose": "manage"}
+    )
+    run_id, call_id, step_id = uuid4(), uuid4(), uuid4()
+    durable.start(
+        owner,
+        run_id=run_id,
+        request_id=uuid4(),
+        question="private question",
+        dispatchable=True,
+        constraints=AnalysisConstraints(),
+    )
+    scheduler = JobScheduler(engine)
+    grant = scheduler.claim("private-worker-host", "private-boot")
+    assert grant is not None
+    assert scheduler.advance_batch(
+        grant,
+        [
+            RunStepStarted(step_id=step_id, index=1, model_call_id=call_id),
+            RunToolStarted(
+                step_id=step_id,
+                tool_call_id="tool-1",
+                tool_name="retail_sql",
+                summary="private summary",
+                arguments="private arguments",
+            ),
+        ],
+        {"schema_version": 1},
+        expected_version=0,
+        trace_id="a" * 32,
+    ) == (3, 1)
+    assert scheduler.finish_result(
+        grant, RunCompleted(final_answer="private answer", file=AnalysisFileNone())
+    )
+    path = f"/v1/analysis/runs/{run_id}/timeline"
+    with TestClient(app) as client:
+        assert client.get(path, headers=headers_for(owner)).status_code == 403
+        assert client.get(path, headers=headers_for(other)).status_code == 404
+        response = client.get(path, params={"after": 1, "limit": 2}, headers=headers_for(manager))
+        assert response.status_code == 200, response.text
+        assert "private" not in response.text
+        assert grant.token not in response.text
+        timeline = response.json()
+        assert timeline["next_cursor"] == 3
+        assert timeline["attempts"][0]["attempt_id"] == str(grant.attempt_id)
+        assert timeline["events"][0]["model_call_id"] == str(call_id)
+        assert timeline["events"][0]["trace_id"] == "a" * 32
+        assert timeline["events"][1]["tool_call_id"] == "tool-1"
+    assert "model_call_id" not in durable.events_after(owner, run_id, 1)[0][1]
+
+
+def test_async_run_acceptance_returns_identity_before_any_executor_runs(
+    engine, monkeypatch
+) -> None:
+    from compass_agent import run_api
+    from compass_agent.runtime.scheduler import JobScheduler
+    from compass_agent.runtime.store import DurableRuns
+    from compass_agent.schemas import AnalysisRunStart
+    from starlette.requests import Request
+
+    durable = DurableRuns(engine)
+    registry = RunRegistry()
+    monkeypatch.setattr(run_api, "_durable", lambda _request: durable)
+    monkeypatch.setattr(run_api, "_registry", lambda _request: registry)
+    monkeypatch.setattr(
+        run_api,
+        "get_settings",
+        lambda: SimpleNamespace(
+            compass_worker_api_enabled=True, compass_worker_service_token="worker-test"
+        ),
+    )
+    owned = context_for(tenant_id=uuid4(), workspace_id=uuid4())
+    request = Request({"type": "http", "headers": []})
+    payload = AnalysisRunStart.model_validate(run_body())
+    first = asyncio.run(run_api.start_run(request, payload, owned))
+    run_id = UUID(first.headers["x-compass-run-id"])
+    assert durable.get_status(owned, run_id).status == "queued"
+    repeated = asyncio.run(run_api.start_run(request, payload, owned))
+    assert repeated.headers["x-compass-run-id"] == str(run_id)
+    scheduler = JobScheduler(engine)
+    grant = scheduler.claim("worker-a", "boot-a")
+    assert grant is not None and grant.run_id == run_id
+    assert scheduler.claim("worker-b", "boot-b") is None
 
 
 def test_two_round_tool_run_completes_with_csv(monkeypatch) -> None:
@@ -577,7 +910,11 @@ class StubExecutor:
         return control.commit(RunCompleted(final_answer="已完成", file=AnalysisFileNone()))
 
 
-def test_run_stream_emits_envelope_and_ordered_events() -> None:
+def test_run_stream_emits_envelope_and_ordered_events(monkeypatch) -> None:
+    # 该用例验证 SSE 编码，不依赖 PostgreSQL 持久化链路。
+    from compass_agent import run_api
+
+    monkeypatch.setattr(run_api, "_durable", lambda _request: None)
     previous = getattr(app.state, "agent_executor", None)
     previous_registry = getattr(app.state, "run_registry", None)
     app.state.agent_executor = StubExecutor()
@@ -604,10 +941,51 @@ def test_run_stream_emits_envelope_and_ordered_events() -> None:
         assert {frame["run_id"] for frame in frames} == {frames[0]["run_id"]}
         assert {frame["request_id"] for frame in frames} == {frames[0]["request_id"]}
         assert frames[-1]["event"]["type"] == "run.finished"
+        assert frames[-2]["event"]["type"] == "finalAnswer.started"
         assert frames[-1]["event"]["result"]["status"] == "completed"
         assert frames[-1]["event"]["result"]["final_answer"] == "已完成"
     finally:
         app.state.agent_executor = previous
+        app.state.run_registry = previous_registry
+
+
+def test_retried_request_replays_same_durable_run(monkeypatch, engine) -> None:
+    from compass_agent import run_api
+    from compass_agent.runtime.store import DurableRuns
+
+    durable = DurableRuns(engine)
+    monkeypatch.setattr(run_api, "_durable", lambda _request: durable)
+    previous_executor = getattr(app.state, "agent_executor", None)
+    previous_registry = getattr(app.state, "run_registry", None)
+    executor = StubExecutor()
+    app.state.agent_executor = executor
+    app.state.run_registry = RunRegistry()
+    context = context_for(tenant_id=uuid4(), workspace_id=uuid4())
+    body = run_body()
+    try:
+        with TestClient(app) as client:
+            first = client.post("/v1/analysis/runs", headers=headers_for(context), json=body)
+            assert first.status_code == 200
+            first_id = first.headers["x-compass-run-id"]
+            first_frames = [
+                json.loads(line[6:])
+                for line in first.text.splitlines()
+                if line.startswith("data: ")
+            ]
+
+            replay = client.post("/v1/analysis/runs", headers=headers_for(context), json=body)
+            assert replay.status_code == 200
+            assert replay.headers["x-compass-run-id"] == first_id
+            replay_frames = [
+                json.loads(line[6:])
+                for line in replay.text.splitlines()
+                if line.startswith("data: ")
+            ]
+        assert executor.calls == 1
+        assert [item["seq"] for item in replay_frames] == [item["seq"] for item in first_frames]
+        assert [item["event"] for item in replay_frames] == [item["event"] for item in first_frames]
+    finally:
+        app.state.agent_executor = previous_executor
         app.state.run_registry = previous_registry
 
 
@@ -629,7 +1007,10 @@ def test_run_requires_service_identity_and_tenant_scope() -> None:
         assert context.scope is not None
 
 
-def test_cancel_ack_owner_scope_and_repeat() -> None:
+def test_cancel_ack_owner_scope_and_repeat(monkeypatch) -> None:
+    from compass_agent import run_api
+
+    monkeypatch.setattr(run_api, "_durable", lambda _request: None)
     registry = RunRegistry()
     context = context_for(tenant_id=uuid4(), workspace_id=uuid4())
     previous_registry = getattr(app.state, "run_registry", None)
@@ -663,12 +1044,53 @@ def test_cancel_ack_owner_scope_and_repeat() -> None:
         app.state.run_registry = previous_registry
 
 
+def test_queued_run_status_and_cancel_survive_process_registry_loss(monkeypatch, engine) -> None:
+    from compass_agent import run_api
+    from compass_agent.runtime.scheduler import JobScheduler
+    from compass_agent.runtime.store import DurableRuns
+
+    durable = DurableRuns(engine)
+    monkeypatch.setattr(run_api, "_durable", lambda _request: durable)
+    owner = context_for(tenant_id=uuid4(), workspace_id=uuid4())
+    stranger = context_for(tenant_id=uuid4(), workspace_id=uuid4())
+    run_id = uuid4()
+    durable.start(
+        owner,
+        run_id=run_id,
+        request_id=uuid4(),
+        question="比较渠道实付",
+        dispatchable=True,
+        constraints=AnalysisConstraints(),
+    )
+    path = f"/v1/analysis/runs/{run_id}"
+    with TestClient(app) as client:
+        assert client.get(path, headers=headers_for(stranger)).status_code == 404
+        assert client.post(f"{path}/cancel", headers=headers_for(stranger)).status_code == 404
+        queued = client.get(path, headers=headers_for(owner))
+        assert queued.json()["status"] == "queued"
+        assert queued.headers["cache-control"] == "private, no-store"
+        assert client.post(f"{path}/cancel", headers=headers_for(owner)).status_code == 202
+        canceled = client.get(path, headers=headers_for(owner)).json()
+        assert canceled["status"] == canceled["result"]["status"] == "canceled"
+        repeat = client.post(f"{path}/cancel", headers=headers_for(owner))
+        assert repeat.status_code == 200
+        assert repeat.json()["terminal_status"] == "canceled"
+    assert JobScheduler(engine).claim("worker", "boot") is None
+    assert [payload["type"] for _, payload in durable.events_after(owner, run_id, 0)] == [
+        "run.started",
+        "run.finished",
+    ]
+
+
 def test_legacy_chat_post_is_gone() -> None:
     with TestClient(app) as client:
         assert client.post("/v1/models/calls", json={}).status_code == 404
 
 
-def test_registry_capacity_returns_429() -> None:
+def test_registry_capacity_returns_429(monkeypatch) -> None:
+    from compass_agent import run_api
+
+    monkeypatch.setattr(run_api, "_durable", lambda _request: None)
     registry = RunRegistry(max_active=1)
     previous_registry = getattr(app.state, "run_registry", None)
     app.state.run_registry = registry
@@ -725,3 +1147,14 @@ def test_tool_call_markup_in_text_is_not_committed() -> None:
     assert isinstance(result, RunFailed)
     assert result.error_code == "provider_protocol_error"
     assert harness.query_calls == []
+
+
+def test_step_identity_survives_retry_but_model_call_identity_changes() -> None:
+    run_id = uuid4()
+    state = AgentState(messages=[])
+    original = state.start_step(run_id)
+    retry = AgentState(messages=[]).start_step(run_id)
+    assert original.id == retry.id
+    assert original.model_call_id != retry.model_call_id
+    assert state.start_step(run_id).id != original.id
+    assert AgentState(messages=[]).start_step(uuid4()).id != original.id

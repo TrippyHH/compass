@@ -63,6 +63,25 @@ class ArtifactStore:
     def views(self) -> list[ArtifactView]:
         return [item[0] for item in self._items.values()]
 
+    @classmethod
+    def restore(cls, views: list[ArtifactView]) -> ArtifactStore:
+        """恢复产物标识及字节，供已发给模型的产物引用继续使用。"""
+        store = cls()
+        for view in views:
+            content = base64.b64decode(view.content_base64, validate=True)
+            if (
+                len(store._items) >= MAX_ARTIFACTS
+                or view.artifact_id in store._items
+                or not 1 <= len(content) <= MAX_ARTIFACT_BYTES
+                or store._total + len(content) > MAX_ARTIFACT_BYTES * 2
+                or view.size != len(content)
+                or sha256(content).hexdigest() != view.sha256
+            ):
+                raise ArtifactError("invalid_checkpoint", "持久化产物校验失败。")
+            store._items[view.artifact_id] = (view, content)
+            store._total += len(content)
+        return store
+
     def clear(self) -> None:
         self._items.clear()
         self._total = 0

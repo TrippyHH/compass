@@ -1,0 +1,49 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "message": {
+      "title": "Message",
+      "type": "string"
+    },
+    "resume_after": {
+      "anyOf": [
+        {
+          "minimum": 0,
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Resume After"
+    },
+    "run_id": {
+      "format": "uuid",
+      "title": "Run Id",
+      "type": "string"
+    },
+    "status": {
+      "enum": [
+        "approved",
+        "rejected",
+        "expired"
+      ],
+      "title": "Status",
+      "type": "string"
+    },
+    "wait_id": {
+      "format": "uuid",
+      "title": "Wait Id",
+      "type": "string"
+    }
+  },
+  "required": [
+    "run_id",
+    "wait_id",
+    "status",
+    "message"
+  ],
+  "title": "RunDecisionView",
+  "type": "object"
+}

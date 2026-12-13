@@ -40,6 +40,8 @@ class ToolInvocation:
     budget: Any
     artifacts: Any
     extra: dict[str, Any] = field(default_factory=dict)
+    # 供已获批动作的适配器用作远端幂等键和回执查询键。
+    action_id: UUID | None = None
 
 
 @dataclass(slots=True)
@@ -71,6 +73,14 @@ class ApprovalRequired(Exception):
     def __init__(self, proposal: ApprovalProposal) -> None:
         self.proposal = proposal
         super().__init__("approval_required")
+
+
+class ToolEffectUnconfirmed(Exception):
+    """已进入写工具处理器，但尚无可验证的结果，必须核对原动作。"""
+
+    def __init__(self, action_id: UUID) -> None:
+        self.action_id = action_id
+        super().__init__("tool_effect_unconfirmed")
 
 
 __all__ = [

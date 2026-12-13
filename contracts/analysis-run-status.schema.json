@@ -1,0 +1,1120 @@
+{
+  "$defs": {
+    "AnalysisFileNone": {
+      "additionalProperties": false,
+      "description": "本次 Run 没有导出候选（例如只查了渠道或闲聊）。",
+      "properties": {
+        "status": {
+          "const": "none",
+          "default": "none",
+          "title": "Status",
+          "type": "string"
+        }
+      },
+      "title": "AnalysisFileNone",
+      "type": "object"
+    },
+    "AnalysisFileReady": {
+      "additionalProperties": false,
+      "description": "随成功终态返回的一份有界 CSV；内容为 Base64。",
+      "properties": {
+        "content_base64": {
+          "maxLength": 180000,
+          "minLength": 1,
+          "title": "Content Base64",
+          "type": "string"
+        },
+        "media_type": {
+          "const": "text/csv",
+          "default": "text/csv",
+          "title": "Media Type",
+          "type": "string"
+        },
+        "name": {
+          "maxLength": 120,
+          "minLength": 1,
+          "title": "Name",
+          "type": "string"
+        },
+        "size": {
+          "maximum": 131072,
+          "minimum": 1,
+          "title": "Size",
+          "type": "integer"
+        },
+        "status": {
+          "const": "ready",
+          "default": "ready",
+          "title": "Status",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "size",
+        "content_base64"
+      ],
+      "title": "AnalysisFileReady",
+      "type": "object"
+    },
+    "AnalysisFileUnavailable": {
+      "additionalProperties": false,
+      "description": "有导出意图但文件不可用；有效最终回答仍可提交。",
+      "properties": {
+        "reason": {
+          "default": "no_product_result",
+          "enum": [
+            "export_failed",
+            "export_too_large",
+            "no_product_result"
+          ],
+          "title": "Reason",
+          "type": "string"
+        },
+        "status": {
+          "const": "unavailable",
+          "default": "unavailable",
+          "title": "Status",
+          "type": "string"
+        }
+      },
+      "title": "AnalysisFileUnavailable",
+      "type": "object"
+    },
+    "ArtifactView": {
+      "additionalProperties": false,
+      "description": "Run-scoped registered artifact; content is bounded and may be redacted later.",
+      "properties": {
+        "artifact_id": {
+          "format": "uuid",
+          "title": "Artifact Id",
+          "type": "string"
+        },
+        "content_base64": {
+          "default": "",
+          "maxLength": 4194304,
+          "title": "Content Base64",
+          "type": "string"
+        },
+        "media_type": {
+          "maxLength": 80,
+          "minLength": 1,
+          "title": "Media Type",
+          "type": "string"
+        },
+        "name": {
+          "maxLength": 120,
+          "minLength": 1,
+          "title": "Name",
+          "type": "string"
+        },
+        "sha256": {
+          "maxLength": 64,
+          "minLength": 64,
+          "title": "Sha256",
+          "type": "string"
+        },
+        "size": {
+          "maximum": 2097152,
+          "minimum": 1,
+          "title": "Size",
+          "type": "integer"
+        },
+        "step_id": {
+          "anyOf": [
+            {
+              "format": "uuid",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Step Id"
+        },
+        "tool_call_id": {
+          "anyOf": [
+            {
+              "maxLength": 200,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Tool Call Id"
+        }
+      },
+      "required": [
+        "artifact_id",
+        "name",
+        "media_type",
+        "size",
+        "sha256"
+      ],
+      "title": "ArtifactView",
+      "type": "object"
+    },
+    "BudgetView": {
+      "additionalProperties": false,
+      "description": "当前 Run 的预算消耗与剩余约束；只用于展示和终态诊断。",
+      "properties": {
+        "cost_micros_limit": {
+          "default": 500000,
+          "minimum": 0,
+          "title": "Cost Micros Limit",
+          "type": "integer"
+        },
+        "cost_micros_used": {
+          "default": 0,
+          "minimum": 0,
+          "title": "Cost Micros Used",
+          "type": "integer"
+        },
+        "steps_limit": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": 20,
+          "title": "Steps Limit"
+        },
+        "steps_used": {
+          "default": 0,
+          "minimum": 0,
+          "title": "Steps Used",
+          "type": "integer"
+        },
+        "tokens_limit": {
+          "default": 160000,
+          "minimum": 0,
+          "title": "Tokens Limit",
+          "type": "integer"
+        },
+        "tokens_used": {
+          "default": 0,
+          "minimum": 0,
+          "title": "Tokens Used",
+          "type": "integer"
+        },
+        "tool_calls_limit": {
+          "default": 40,
+          "minimum": 0,
+          "title": "Tool Calls Limit",
+          "type": "integer"
+        },
+        "tool_calls_used": {
+          "default": 0,
+          "minimum": 0,
+          "title": "Tool Calls Used",
+          "type": "integer"
+        },
+        "unknown_usage_calls": {
+          "default": 0,
+          "minimum": 0,
+          "title": "Unknown Usage Calls",
+          "type": "integer"
+        }
+      },
+      "title": "BudgetView",
+      "type": "object"
+    },
+    "PlanItemView": {
+      "additionalProperties": false,
+      "description": "计划中的一个事项；status 由 Runtime 维护，模型只能申请转换。",
+      "properties": {
+        "depends_on": {
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 8,
+          "title": "Depends On",
+          "type": "array"
+        },
+        "id": {
+          "pattern": "^[A-Za-z][A-Za-z0-9_-]{0,31}$",
+          "title": "Id",
+          "type": "string"
+        },
+        "reason": {
+          "anyOf": [
+            {
+              "maxLength": 400,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Reason"
+        },
+        "status": {
+          "enum": [
+            "pending",
+            "in_progress",
+            "completed",
+            "skipped",
+            "failed"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "title": {
+          "maxLength": 200,
+          "minLength": 1,
+          "title": "Title",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "title",
+        "status"
+      ],
+      "title": "PlanItemView",
+      "type": "object"
+    },
+    "PlanView": {
+      "additionalProperties": false,
+      "description": "当前 Run 的计划快照；version 0 表示尚未接受计划。",
+      "properties": {
+        "active_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Active Id"
+        },
+        "completed": {
+          "maximum": 12,
+          "minimum": 0,
+          "title": "Completed",
+          "type": "integer"
+        },
+        "items": {
+          "items": {
+            "$ref": "#/$defs/PlanItemView"
+          },
+          "maxItems": 12,
+          "title": "Items",
+          "type": "array"
+        },
+        "total": {
+          "maximum": 12,
+          "minimum": 0,
+          "title": "Total",
+          "type": "integer"
+        },
+        "version": {
+          "minimum": 0,
+          "title": "Version",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "version",
+        "total",
+        "completed"
+      ],
+      "title": "PlanView",
+      "type": "object"
+    },
+    "ProductRow": {
+      "additionalProperties": false,
+      "description": "成功终态携带的商品贡献行；用于同时展示品名与 SPU 编码。",
+      "properties": {
+        "channel_code": {
+          "maxLength": 24,
+          "minLength": 1,
+          "title": "Channel Code",
+          "type": "string"
+        },
+        "compare_paid_cent": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Compare Paid Cent"
+        },
+        "delta_cent": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Delta Cent"
+        },
+        "name": {
+          "maxLength": 120,
+          "minLength": 1,
+          "title": "Name",
+          "type": "string"
+        },
+        "paid_cent": {
+          "title": "Paid Cent",
+          "type": "integer"
+        },
+        "spu_code": {
+          "maxLength": 40,
+          "minLength": 1,
+          "title": "Spu Code",
+          "type": "string"
+        }
+      },
+      "required": [
+        "spu_code",
+        "name",
+        "channel_code",
+        "paid_cent"
+      ],
+      "title": "ProductRow",
+      "type": "object"
+    },
+    "ProposalPeriod": {
+      "additionalProperties": false,
+      "properties": {
+        "end": {
+          "title": "End",
+          "type": "string"
+        },
+        "start": {
+          "title": "Start",
+          "type": "string"
+        }
+      },
+      "required": [
+        "start",
+        "end"
+      ],
+      "title": "ProposalPeriod",
+      "type": "object"
+    },
+    "RunApprovalView": {
+      "additionalProperties": false,
+      "properties": {
+        "approval_id": {
+          "format": "uuid",
+          "title": "Approval Id",
+          "type": "string"
+        },
+        "arguments_preview": {
+          "default": "",
+          "maxLength": 800,
+          "title": "Arguments Preview",
+          "type": "string"
+        },
+        "effect": {
+          "enum": [
+            "read_only",
+            "local_artifact",
+            "external_write",
+            "unknown"
+          ],
+          "title": "Effect",
+          "type": "string"
+        },
+        "policy": {
+          "const": "approval_required",
+          "default": "approval_required",
+          "title": "Policy",
+          "type": "string"
+        },
+        "reason": {
+          "default": "该工具需要人工批准后才能执行。",
+          "maxLength": 400,
+          "title": "Reason",
+          "type": "string"
+        },
+        "tool_name": {
+          "maxLength": 64,
+          "minLength": 1,
+          "title": "Tool Name",
+          "type": "string"
+        }
+      },
+      "required": [
+        "approval_id",
+        "tool_name",
+        "effect"
+      ],
+      "title": "RunApprovalView",
+      "type": "object"
+    },
+    "RunCanceled": {
+      "additionalProperties": false,
+      "description": "用户终止、断流或进程关闭后的唯一终止终态。",
+      "properties": {
+        "message": {
+          "default": "",
+          "maxLength": 400,
+          "title": "Message",
+          "type": "string"
+        },
+        "reason": {
+          "default": "user",
+          "enum": [
+            "user",
+            "disconnect",
+            "shutdown"
+          ],
+          "title": "Reason",
+          "type": "string"
+        },
+        "status": {
+          "const": "canceled",
+          "default": "canceled",
+          "title": "Status",
+          "type": "string"
+        }
+      },
+      "title": "RunCanceled",
+      "type": "object"
+    },
+    "RunCleanupUnconfirmed": {
+      "additionalProperties": false,
+      "description": "无法确认执行资源已退出时返回，提示页面结果待确认。",
+      "properties": {
+        "action_id": {
+          "anyOf": [
+            {
+              "format": "uuid",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Action Id"
+        },
+        "error_code": {
+          "default": "resource_cleanup_failed",
+          "maxLength": 80,
+          "minLength": 1,
+          "title": "Error Code",
+          "type": "string"
+        },
+        "message": {
+          "default": "",
+          "maxLength": 400,
+          "title": "Message",
+          "type": "string"
+        },
+        "status": {
+          "const": "cleanup_unconfirmed",
+          "default": "cleanup_unconfirmed",
+          "title": "Status",
+          "type": "string"
+        }
+      },
+      "title": "RunCleanupUnconfirmed",
+      "type": "object"
+    },
+    "RunCompleted": {
+      "additionalProperties": false,
+      "description": "唯一成功终态：必须带最终回答、文件状态与预算摘要。",
+      "properties": {
+        "artifacts": {
+          "items": {
+            "$ref": "#/$defs/ArtifactView"
+          },
+          "maxItems": 8,
+          "title": "Artifacts",
+          "type": "array"
+        },
+        "budget": {
+          "$ref": "#/$defs/BudgetView"
+        },
+        "draft": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/WorkflowSaveOfferView"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "file": {
+          "discriminator": {
+            "mapping": {
+              "none": "#/$defs/AnalysisFileNone",
+              "ready": "#/$defs/AnalysisFileReady",
+              "unavailable": "#/$defs/AnalysisFileUnavailable"
+            },
+            "propertyName": "status"
+          },
+          "oneOf": [
+            {
+              "$ref": "#/$defs/AnalysisFileNone"
+            },
+            {
+              "$ref": "#/$defs/AnalysisFileUnavailable"
+            },
+            {
+              "$ref": "#/$defs/AnalysisFileReady"
+            }
+          ],
+          "title": "File"
+        },
+        "final_answer": {
+          "maxLength": 32768,
+          "minLength": 1,
+          "title": "Final Answer",
+          "type": "string"
+        },
+        "plan": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PlanView"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "products": {
+          "items": {
+            "$ref": "#/$defs/ProductRow"
+          },
+          "maxItems": 50,
+          "title": "Products",
+          "type": "array"
+        },
+        "status": {
+          "const": "completed",
+          "default": "completed",
+          "title": "Status",
+          "type": "string"
+        },
+        "verified": {
+          "items": {
+            "$ref": "#/$defs/VerifiedClaimView"
+          },
+          "maxItems": 12,
+          "title": "Verified",
+          "type": "array"
+        },
+        "workflow": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/WorkflowUseView"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "final_answer",
+        "file"
+      ],
+      "title": "RunCompleted",
+      "type": "object"
+    },
+    "RunFailed": {
+      "additionalProperties": false,
+      "description": "执行失败终态；error_code 是安全枚举，stop_reason 给出可区分的停止条件。",
+      "properties": {
+        "budget": {
+          "$ref": "#/$defs/BudgetView"
+        },
+        "error_code": {
+          "maxLength": 80,
+          "minLength": 1,
+          "title": "Error Code",
+          "type": "string"
+        },
+        "message": {
+          "default": "",
+          "maxLength": 400,
+          "title": "Message",
+          "type": "string"
+        },
+        "plan": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PlanView"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "status": {
+          "const": "failed",
+          "default": "failed",
+          "title": "Status",
+          "type": "string"
+        },
+        "stop_reason": {
+          "anyOf": [
+            {
+              "maxLength": 80,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Stop Reason"
+        }
+      },
+      "required": [
+        "error_code"
+      ],
+      "title": "RunFailed",
+      "type": "object"
+    },
+    "RunHandoff": {
+      "additionalProperties": false,
+      "description": "需要人工介入：交还控制权并保留已有验证结果，不再派发模型或工具。",
+      "properties": {
+        "budget": {
+          "$ref": "#/$defs/BudgetView"
+        },
+        "message": {
+          "default": "",
+          "maxLength": 400,
+          "title": "Message",
+          "type": "string"
+        },
+        "partial_answer": {
+          "anyOf": [
+            {
+              "maxLength": 32768,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Partial Answer"
+        },
+        "plan": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PlanView"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "reason": {
+          "const": "manual_review",
+          "default": "manual_review",
+          "title": "Reason",
+          "type": "string"
+        },
+        "status": {
+          "const": "handoff",
+          "default": "handoff",
+          "title": "Status",
+          "type": "string"
+        },
+        "verified_steps": {
+          "items": {
+            "$ref": "#/$defs/VerifiedStepView"
+          },
+          "maxItems": 12,
+          "title": "Verified Steps",
+          "type": "array"
+        }
+      },
+      "title": "RunHandoff",
+      "type": "object"
+    },
+    "RunProposalView": {
+      "additionalProperties": false,
+      "properties": {
+        "activity": {
+          "maxLength": 120,
+          "minLength": 1,
+          "title": "Activity",
+          "type": "string"
+        },
+        "adjustment_cent": {
+          "title": "Adjustment Cent",
+          "type": "integer"
+        },
+        "baseline": {
+          "$ref": "#/$defs/ProposalPeriod"
+        },
+        "channel_code": {
+          "maxLength": 24,
+          "minLength": 1,
+          "title": "Channel Code",
+          "type": "string"
+        },
+        "current": {
+          "$ref": "#/$defs/ProposalPeriod"
+        },
+        "evidence_summary": {
+          "default": "",
+          "maxLength": 1000,
+          "title": "Evidence Summary",
+          "type": "string"
+        },
+        "max_adjustment_cent": {
+          "minimum": 0,
+          "title": "Max Adjustment Cent",
+          "type": "integer"
+        },
+        "proposal_id": {
+          "format": "uuid",
+          "title": "Proposal Id",
+          "type": "string"
+        },
+        "revision": {
+          "default": 1,
+          "title": "Revision",
+          "type": "integer"
+        },
+        "title": {
+          "maxLength": 200,
+          "minLength": 1,
+          "title": "Title",
+          "type": "string"
+        }
+      },
+      "required": [
+        "proposal_id",
+        "title",
+        "activity",
+        "adjustment_cent",
+        "max_adjustment_cent",
+        "baseline",
+        "current",
+        "channel_code"
+      ],
+      "title": "RunProposalView",
+      "type": "object"
+    },
+    "RunWaiting": {
+      "additionalProperties": false,
+      "description": "人工决策点；外层 Run 的唯一终态。budget proposal 与工具审批二选一。",
+      "properties": {
+        "approval": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RunApprovalView"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "message": {
+          "default": "等待人工决策",
+          "maxLength": 400,
+          "title": "Message",
+          "type": "string"
+        },
+        "proposal": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RunProposalView"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "run_id": {
+          "format": "uuid",
+          "title": "Run Id",
+          "type": "string"
+        },
+        "status": {
+          "const": "waiting",
+          "default": "waiting",
+          "title": "Status",
+          "type": "string"
+        },
+        "wait_id": {
+          "format": "uuid",
+          "title": "Wait Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "run_id",
+        "wait_id"
+      ],
+      "title": "RunWaiting",
+      "type": "object"
+    },
+    "VerifiedClaimView": {
+      "additionalProperties": false,
+      "description": "已通过核对的结论声明；source_query_ids 指向本 Run 的真实查询。",
+      "properties": {
+        "detail": {
+          "default": "",
+          "maxLength": 200,
+          "title": "Detail",
+          "type": "string"
+        },
+        "kind": {
+          "maxLength": 40,
+          "minLength": 1,
+          "title": "Kind",
+          "type": "string"
+        },
+        "source_query_ids": {
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 8,
+          "title": "Source Query Ids",
+          "type": "array"
+        }
+      },
+      "required": [
+        "kind"
+      ],
+      "title": "VerifiedClaimView",
+      "type": "object"
+    },
+    "VerifiedStepView": {
+      "additionalProperties": false,
+      "description": "人工移交时保留的已验证步骤摘要。",
+      "properties": {
+        "summary": {
+          "default": "",
+          "maxLength": 200,
+          "title": "Summary",
+          "type": "string"
+        },
+        "title": {
+          "maxLength": 200,
+          "minLength": 1,
+          "title": "Title",
+          "type": "string"
+        },
+        "todo_id": {
+          "maxLength": 32,
+          "minLength": 1,
+          "title": "Todo Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "todo_id",
+        "title"
+      ],
+      "title": "VerifiedStepView",
+      "type": "object"
+    },
+    "WorkflowSaveOfferView": {
+      "additionalProperties": false,
+      "description": "成功终态携带的保存邀请引用；详情由独立接口读取。",
+      "properties": {
+        "draft_id": {
+          "format": "uuid",
+          "title": "Draft Id",
+          "type": "string"
+        },
+        "entry_contract": {
+          "maxLength": 64,
+          "minLength": 1,
+          "title": "Entry Contract",
+          "type": "string"
+        },
+        "name": {
+          "maxLength": 80,
+          "minLength": 1,
+          "title": "Name",
+          "type": "string"
+        }
+      },
+      "required": [
+        "draft_id",
+        "name",
+        "entry_contract"
+      ],
+      "title": "WorkflowSaveOfferView",
+      "type": "object"
+    },
+    "WorkflowUseView": {
+      "additionalProperties": false,
+      "description": "本次 Run 实际使用的工作流来源。",
+      "properties": {
+        "asset_id": {
+          "anyOf": [
+            {
+              "format": "uuid",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Asset Id"
+        },
+        "definition_version": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Definition Version"
+        },
+        "entry_contract": {
+          "anyOf": [
+            {
+              "maxLength": 64,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Entry Contract"
+        },
+        "mode": {
+          "enum": [
+            "generated",
+            "reused",
+            "fixed"
+          ],
+          "title": "Mode",
+          "type": "string"
+        },
+        "name": {
+          "anyOf": [
+            {
+              "maxLength": 80,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Name"
+        }
+      },
+      "required": [
+        "mode"
+      ],
+      "title": "WorkflowUseView",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "description": "通过 Run ID 查询已受理的任务状态；结果来自已提交快照。",
+  "properties": {
+    "request_id": {
+      "format": "uuid",
+      "title": "Request Id",
+      "type": "string"
+    },
+    "result": {
+      "anyOf": [
+        {
+          "discriminator": {
+            "mapping": {
+              "canceled": "#/$defs/RunCanceled",
+              "cleanup_unconfirmed": "#/$defs/RunCleanupUnconfirmed",
+              "completed": "#/$defs/RunCompleted",
+              "failed": "#/$defs/RunFailed",
+              "handoff": "#/$defs/RunHandoff",
+              "waiting": "#/$defs/RunWaiting"
+            },
+            "propertyName": "status"
+          },
+          "oneOf": [
+            {
+              "$ref": "#/$defs/RunCompleted"
+            },
+            {
+              "$ref": "#/$defs/RunFailed"
+            },
+            {
+              "$ref": "#/$defs/RunCanceled"
+            },
+            {
+              "$ref": "#/$defs/RunCleanupUnconfirmed"
+            },
+            {
+              "$ref": "#/$defs/RunHandoff"
+            },
+            {
+              "$ref": "#/$defs/RunWaiting"
+            }
+          ]
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Result"
+    },
+    "run_id": {
+      "format": "uuid",
+      "title": "Run Id",
+      "type": "string"
+    },
+    "status": {
+      "enum": [
+        "queued",
+        "running",
+        "waiting",
+        "paused",
+        "cancelling",
+        "completed",
+        "failed",
+        "canceled"
+      ],
+      "title": "Status",
+      "type": "string"
+    }
+  },
+  "required": [
+    "run_id",
+    "request_id",
+    "status"
+  ],
+  "title": "AnalysisRunStatus",
+  "type": "object"
+}

@@ -5,7 +5,7 @@ import { allowed, requirePermission, type AccessContext } from "../../access/pub
 
 export type ModelRoute =
   | { kind: "platform"; purpose: "manage" | "test" }
-  | { kind: "tenant"; purpose: "chat" | "module_read" };
+  | { kind: "tenant"; purpose: "chat" | "module_read" | "manage" };
 
 export type ModelScope = { tenantId?: string; workspaceId?: string };
 
@@ -43,6 +43,8 @@ export function createModelService(deps: { context: AccessContext; newId(): stri
       if (route.purpose === "chat") {
         requirePermission(access, "module.analysis", target);
         requirePermission(access, "models.invoke", target);
+      } else if (route.purpose === "manage") {
+        requirePermission(access, "module.admin.runs", target);
       } else if (
         !allowed(access, "module.analysis", target) &&
         !allowed(access, "module.admin.capabilities", target)

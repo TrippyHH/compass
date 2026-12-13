@@ -731,12 +731,19 @@ class RunStarted(StrictModel):
     timeout_seconds: int | None = Field(default=180, ge=1)
 
 
+class RunFinalAnswerStarted(StrictModel):
+    """明确标记最终回答阶段，客户端不能从旁白文本推断阶段切换。"""
+
+    type: Literal["finalAnswer.started"] = "finalAnswer.started"
+
+
 class RunStepStarted(StrictModel):
     """一个 Step 开始；index 从 1 开始，最多 20。"""
 
     type: Literal["step.started"] = "step.started"
     step_id: UUID
     index: int = Field(ge=1)
+    model_call_id: UUID | None = None
 
 
 class RunToolStarted(StrictModel):
@@ -1097,6 +1104,8 @@ class RunCleanupUnconfirmed(StrictModel):
     """无法确认执行资源已退出时返回，提示页面结果待确认。"""
 
     status: Literal["cleanup_unconfirmed"] = "cleanup_unconfirmed"
+    # 只有已派发外部动作才有回执查询键；进程资源清理失败可留空。
+    action_id: UUID | None = None
     error_code: str = Field(default="resource_cleanup_failed", min_length=1, max_length=80)
     message: str = Field(default="", max_length=400)
 
@@ -1116,6 +1125,7 @@ class RunFinished(StrictModel):
 
 RunPacketEvent = Annotated[
     RunStarted
+    | RunFinalAnswerStarted
     | RunStepStarted
     | RunToolStarted
     | RunToolFinished
@@ -1139,6 +1149,64 @@ class RunPacket(StrictModel):
     event: RunPacketEvent
 
 
+class WorkerClaimRequest(StrictModel):
+    worker_id: str = Field(min_length=1, max_length=120)
+    boot_id: str = Field(min_length=1, max_length=120)
+
+
+class WorkerLeaseGrant(StrictModel):
+    job_id: UUID
+    run_id: UUID
+    tenant_id: UUID
+    worker_id: str
+    boot_id: str
+    lease_token: str
+    epoch: int = Field(ge=1)
+    attempt_id: UUID
+    attempt_no: int = Field(ge=1)
+    lease_expires_at: datetime
+    request_id: UUID
+    question: str
+    input_payload: dict
+    trusted_context: dict
+    checkpoint: dict | None = None
+    checkpoint_version: int = 0
+
+
+class WorkerClaimResponse(StrictModel):
+    grant: WorkerLeaseGrant | None
+
+
+class WorkerLeaseCredentials(StrictModel):
+    worker_id: str = Field(min_length=1, max_length=120)
+    boot_id: str = Field(min_length=1, max_length=120)
+    lease_token: str = Field(min_length=32, max_length=80)
+    epoch: int = Field(ge=1)
+
+
+class WorkerHeartbeatResponse(StrictModel):
+    lease_expires_at: datetime
+
+
+class WorkerAdvanceRequest(WorkerLeaseCredentials):
+    expected_checkpoint_version: int = Field(ge=0)
+    event: RunPacketEvent
+    checkpoint: dict
+
+
+class WorkerAdvanceResponse(StrictModel):
+    seq: int = Field(ge=1)
+    checkpoint_version: int = Field(ge=1)
+
+
+class WorkerFinishRequest(WorkerLeaseCredentials):
+    result: RunResult
+
+
+class WorkerActionResponse(StrictModel):
+    accepted: bool
+
+
 class AnalysisCancelAccepted(StrictModel):
     """202：终止已受理，原进度流稍后返回清理后的终态。"""
 
@@ -1157,6 +1225,75 @@ class AnalysisCancelAlreadyTerminal(StrictModel):
 
 
 AnalysisCancelAck = RootModel[AnalysisCancelAccepted | AnalysisCancelAlreadyTerminal]
+
+
+class AnalysisRunStatus(StrictModel):
+    """通过 Run ID 查询已受理的任务状态；结果来自已提交快照。"""
+
+    run_id: UUID
+    request_id: UUID
+    status: Literal[
+        "queued", "running", "waiting", "paused", "cancelling", "completed", "failed", "canceled"
+    ]
+    result: RunResult | None = None
+
+
+class RunTimelineEvent(StrictModel):
+    action_id: UUID | None = None
+    seq: int
+    type: str
+    recorded_at: datetime
+    attempt_id: UUID | None = None
+    trace_id: str | None = None
+    model_call_id: UUID | None = None
+    step_id: str | None = None
+    tool_call_id: str | None = None
+    node_id: str | None = None
+    parent_node_id: str | None = None
+    status: str | None = None
+    error_code: str | None = None
+
+
+class RunTimelineAttempt(StrictModel):
+    attempt_id: UUID
+    epoch: int
+    status: str
+    reason: Literal["initial", "lease_takeover", "resumed"]
+    started_at: datetime
+    ended_at: datetime | None = None
+    error_code: str | None = None
+
+
+class RunTimelineView(StrictModel):
+    run_id: UUID
+    request_id: UUID
+    accepted_at: datetime
+    status: str
+    next_cursor: int
+    attempts: list[RunTimelineAttempt]
+    events: list[RunTimelineEvent]
+
+
+class RunUsageView(StrictModel):
+    """工作区快照，配额字段为其所在租户的共享上限。"""
+
+    tenant_id: UUID
+    workspace_id: UUID
+    window_start: datetime
+    sampled_at: datetime
+    queued: int = Field(ge=0)
+    occupied: int = Field(ge=0)
+    waiting: int = Field(ge=0)
+    tenant_queue_limit: int = Field(ge=1)
+    tenant_concurrent_limit: int = Field(ge=1)
+    first_claim_count: int = Field(ge=0)
+    first_claim_mean_wait_ms: float | None = Field(default=None, ge=0)
+    occupied_slot_seconds: float = Field(ge=0)
+    model_calls: int = Field(ge=0)
+    known_tokens: int = Field(ge=0)
+    unknown_usage_calls: int = Field(ge=0)
+    estimated_cost_micros: int | None = Field(default=None, ge=0)
+
 
 # -- 受控 Retail 临时查数 -------------------------------------------------------
 
@@ -1240,6 +1377,7 @@ class AnalysisSessionDetail(StrictModel):
 
 
 class RunDecisionRequest(StrictModel):
+    wait_id: UUID | None = None
     decision: Literal["approve", "reject"]
 
 
@@ -1248,3 +1386,4 @@ class RunDecisionView(StrictModel):
     wait_id: UUID
     status: Literal["approved", "rejected", "expired"]
     message: str
+    resume_after: int | None = Field(default=None, ge=0)

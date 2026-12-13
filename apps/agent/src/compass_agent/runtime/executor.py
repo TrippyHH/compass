@@ -15,7 +15,7 @@ from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from typing import Any, Literal
-from uuid import UUID, uuid4
+from uuid import UUID, uuid4, uuid5
 
 from compass_agent.llm import capabilities as capability_rules
 from compass_agent.llm.policy import LogicalPolicy
@@ -26,12 +26,15 @@ from compass_agent.schemas import (
     AnalysisFile,
     AnalysisFileNone,
     AnalysisFileUnavailable,
+    ArtifactView,
     BudgetUpdated,
+    BudgetView,
     ChatMessage,
     GenerateInput,
     MainModelSelection,
     ProductRow,
     RunApprovalView,
+    RunCleanupUnconfirmed,
     RunCompleted,
     RunFailed,
     RunHandoff,
@@ -40,12 +43,21 @@ from compass_agent.schemas import (
     RunToolFinished,
     RunToolStarted,
     RunWaiting,
+    StrictModel,
+    TenantScope,
     ToolCall,
     TrustedContext,
+    VerifiedClaimView,
+    VerifiedStepView,
 )
-from compass_agent.settings import get_settings
+from compass_agent.settings import TenantRunLimits, get_settings
 from compass_agent.tools.artifacts import ArtifactStore
-from compass_agent.tools.contracts import ApprovalRequired, ToolInvocation, ToolRejected
+from compass_agent.tools.contracts import (
+    ApprovalRequired,
+    ToolEffectUnconfirmed,
+    ToolInvocation,
+    ToolRejected,
+)
 from compass_agent.tools.runtime import build_tool_runtime
 from compass_agent.workflows.profiles import (
     direct_budget_intent,
@@ -65,9 +77,15 @@ from .controlled_run import (
     ControlledRun,
     Observation,
 )
-from .plan import ExecutionPlan
-from .stop_policy import StopConfig, StopDecision, StopPolicy
-from .verifier import Verifier
+from .plan import ExecutionPlan, PlanSnapshot
+from .stop_policy import StopConfig, StopDecision, StopPolicy, StopProgress
+from .verifier import (
+    StepRecord,
+    VerificationLayer,
+    VerificationResult,
+    VerificationTarget,
+    Verifier,
+)
 
 MAX_REPLY_CHARS = 32_768
 _LOG = logging.getLogger(__name__)
@@ -153,8 +171,10 @@ class AgentState:
     last_answer: str | None = None
     artifact_store: ArtifactStore = field(default_factory=ArtifactStore)
 
-    def start_step(self) -> Step:
-        step = Step(index=len(self.steps) + 1)
+    def start_step(self, run_id: UUID) -> Step:
+        index = len(self.steps) + 1
+        # 接管后重试同一轮应沿用逻辑步骤编号，模型调用编号仍逐次生成。
+        step = Step(index=index, id=uuid5(run_id, f"step:{index}"))
         self.steps.append(step)
         return step
 
@@ -165,10 +185,83 @@ class AgentState:
         )
 
 
+class VerificationCheckpoint(StrictModel):
+    target: VerificationTarget
+    status: Literal["ok", "failed"]
+    layer: VerificationLayer | None
+    reason: str
+    reason_code: str | None
+    claims: tuple[VerifiedClaimView, ...]
+
+
+class ExecutorCheckpoint(StrictModel):
+    """一轮模型及其工具都已结束时的状态，不包含 Provider 凭据。"""
+
+    schema_version: Literal[1] = 1
+    run_id: UUID
+    provider_id: UUID
+    binding_version: int
+    off_topic: bool
+    tools_enabled: bool
+    retail_binding: retail.RetailBinding | None
+    messages: list[ChatMessage]
+    steps: list[Step]
+    continuation_token: str | None
+    export: artifact.ExportCandidate | None
+    last_answer: str | None
+    artifacts: list[ArtifactView]
+    plan: PlanSnapshot
+    plan_history: list[PlanSnapshot]
+    budget: BudgetView
+    stop: StopProgress
+    sources: dict[str, retail.RetailQueryResult]
+    records: dict[str, list[StepRecord]]
+    verified_steps: list[VerifiedStepView]
+    verification: VerificationCheckpoint | None
+
+    def restore(self, state: AgentState, controlled: ControlledRun) -> None:
+        if self.budget.steps_used != len(self.steps) or any(
+            step.index != index or step.status != "completed"
+            for index, step in enumerate(self.steps, 1)
+        ):
+            raise ValueError("checkpoint must end on a completed step")
+        state.messages = list(self.messages)
+        state.steps = list(self.steps)
+        state.continuation_token = self.continuation_token
+        state.export = self.export
+        state.last_answer = self.last_answer
+        state.artifact_store = ArtifactStore.restore(self.artifacts)
+        controlled.plan = ExecutionPlan.restore(self.plan, self.plan_history)
+        controlled.budget.restore(self.budget)
+        controlled.stop.restore(self.stop)
+        controlled.sources = dict(self.sources)
+        controlled.records = {key: list(items) for key, items in self.records.items()}
+        controlled.verified_steps = list(self.verified_steps)
+        if self.verification is not None:
+            saved = self.verification
+            controlled.last_verification = VerificationResult(
+                saved.target,
+                saved.status,
+                saved.layer,
+                saved.reason,
+                saved.reason_code,
+                saved.claims,
+            )
+
+
+CheckpointWriter = Callable[[ExecutorCheckpoint], Awaitable[None]]
+
+
+class CheckpointWriteError(Exception):
+    """检查点提交失败时停止执行，由调度器决定后续处理。"""
+
+
 class RunAbort(Exception):
     """执行器内部用于终止循环并提交指定终态。"""
 
-    def __init__(self, result: RunCompleted | RunFailed | RunHandoff | RunWaiting) -> None:
+    def __init__(
+        self, result: RunCompleted | RunFailed | RunHandoff | RunWaiting | RunCleanupUnconfirmed
+    ) -> None:
         self.result = result
         super().__init__(getattr(result, "status", "failed"))
 
@@ -187,6 +280,7 @@ class AgentExecutor:
         retail_query: Callable[..., Awaitable[retail.RetailQueryResult]] | None = None,
         adhoc_service: adhoc.AdhocQueryService | None = None,
         budget_limits: BudgetLimits | None = None,
+        tenant_limits: dict[UUID, TenantRunLimits] | None = None,
         stop_config: StopConfig | None = None,
         execution_timeout: float = 45.0,
         workflows: HybridWorkflows | None = None,
@@ -200,6 +294,7 @@ class AgentExecutor:
         self._query_retail = retail_query or retail_service.query
         self.adhoc = adhoc_service or adhoc.AdhocQueryService(retail_service)
         self.budget_limits = budget_limits or BudgetLimits()
+        self.tenant_limits = tenant_limits or {}
         self.stop_config = stop_config or StopConfig()
         self.execution_timeout = max(1.0, execution_timeout)
         self.workflows = workflows
@@ -218,11 +313,18 @@ class AgentExecutor:
         control: RunControl,
         emit: Emit,
         observation: Any | None = None,
+        *,
+        checkpoint: ExecutorCheckpoint | None = None,
+        save_checkpoint: CheckpointWriter | None = None,
     ) -> Any:
         """执行一个 Run，并保证任何异常路径都收口为唯一终态。"""
 
         try:
-            return await self._run(command, context, control, emit, observation)
+            return await self._run(
+                command, context, control, emit, observation, checkpoint, save_checkpoint
+            )
+        except CheckpointWriteError:
+            raise
         except RunAbort as exc:
             return control.commit(exc.result)
         except RunStopped:
@@ -255,6 +357,8 @@ class AgentExecutor:
         control: RunControl,
         emit: Emit,
         observation: Any | None,
+        checkpoint: ExecutorCheckpoint | None,
+        save_checkpoint: CheckpointWriter | None,
     ) -> Any:
         plan_required = command.constraints.plan == "required" or context_module.plan_request(
             command.question
@@ -271,7 +375,11 @@ class AgentExecutor:
                 RunFailed(error_code="context_limit", message=message_for("context_limit"))
             )
         try:
-            hybrid = await self._run_hybrid(command, context, control, emit)
+            hybrid = (
+                await self._run_hybrid(command, context, control, emit)
+                if checkpoint is None
+                else None
+            )
             if hybrid is not None:
                 return hybrid
         except RunStopped:
@@ -282,35 +390,43 @@ class AgentExecutor:
             return control.commit(
                 RunFailed(error_code="internal_error", message=message_for("internal_error"))
             )
-        selection_input = GenerateInput(messages=initial)
         try:
-            selected = await control.perform(
-                lambda: self._select(
-                    call_id=command.request_id,
-                    input_value=selection_input,
-                    selection=command.selection,
-                    context=context,
-                    observation=observation,
+            if checkpoint is None:
+                selected = await control.perform(
+                    lambda: self._select(
+                        call_id=command.request_id,
+                        input_value=GenerateInput(messages=initial),
+                        selection=command.selection,
+                        context=context,
+                        observation=observation,
+                    )
                 )
-            )
+                provider_state, off_topic = selected.state, selected.off_topic
+            else:
+                # 已完成的分类不再执行，从当前配置加载原先绑定的模型。
+                provider_state = await control.perform(
+                    lambda: asyncio.to_thread(
+                        self.models.repository.provider, checkpoint.provider_id
+                    )
+                )
+                off_topic = checkpoint.off_topic
         except RunStopped:
             raise
         except ModelError as exc:
             return control.commit(RunFailed(error_code=exc.code, message=exc.message))
 
         binding = self.retail.binding_for(context)
-        capabilities = capability_rules.resolve(self.models.spec_for(selected.state))
+        model_spec = self.models.spec_for(provider_state)
+        capabilities = capability_rules.resolve(model_spec)
         tools_enabled = (
-            binding is not None
-            and not selected.off_topic
-            and capabilities.tools.state == "supported"
+            binding is not None and not off_topic and capabilities.tools.state == "supported"
         )
         stream = capabilities.stream.state == "supported"
         initial = context_module.initial_messages(
             self.definition,
             question=command.question,
             history=list(command.history),
-            off_topic=selected.off_topic,
+            off_topic=off_topic,
             tools_available=tools_enabled,
             plan_required=plan_required and tools_enabled,
         )
@@ -319,11 +435,21 @@ class AgentExecutor:
         if tools_enabled:
             tools = tools + self.tool_registry.definitions()
 
+        # 租户配置只能收紧服务级预算，恢复后继续使用已结算的用量。
+        scope = context.scope
+        tenant = self.tenant_limits.get(scope.tenant_id) if isinstance(scope, TenantScope) else None
+        tokens = self.budget_limits.max_tokens
+        cost = self.budget_limits.max_cost_micros
+        if tenant is not None:
+            if tenant.run_tokens is not None:
+                tokens = min(tokens, tenant.run_tokens)
+            if tenant.run_cost_micros is not None:
+                cost = min(cost, tenant.run_cost_micros)
         limits = BudgetLimits(
             max_steps=command.constraints.max_steps,
             max_tool_calls=self.budget_limits.max_tool_calls,
-            max_tokens=self.budget_limits.max_tokens,
-            max_cost_micros=self.budget_limits.max_cost_micros,
+            max_tokens=tokens,
+            max_cost_micros=cost,
             micros_per_1k_tokens=self.budget_limits.micros_per_1k_tokens,
             default_max_tokens=self.budget_limits.default_max_tokens,
         )
@@ -334,6 +460,63 @@ class AgentExecutor:
             verifier=Verifier(),
             emit=emit,
         )
+        if checkpoint is not None:
+            if (
+                checkpoint.run_id != control.id
+                or checkpoint.provider_id != provider_state.id
+                or checkpoint.binding_version != model_spec.binding_version
+                or checkpoint.tools_enabled != tools_enabled
+                or checkpoint.retail_binding != binding
+            ):
+                return control.commit(
+                    RunFailed(
+                        error_code="checkpoint_binding_changed",
+                        message="运行配置已变化，无法恢复。",
+                    )
+                )
+            checkpoint.restore(state, controlled)
+
+        async def persist_completed_step() -> None:
+            if save_checkpoint is None:
+                return
+            verification = controlled.last_verification
+            snapshot = ExecutorCheckpoint(
+                run_id=control.id,
+                provider_id=provider_state.id,
+                binding_version=model_spec.binding_version,
+                off_topic=off_topic,
+                tools_enabled=tools_enabled,
+                retail_binding=binding,
+                messages=list(state.messages),
+                steps=list(state.steps),
+                continuation_token=state.continuation_token,
+                export=state.export,
+                last_answer=state.last_answer,
+                artifacts=state.artifact_store.views(),
+                plan=controlled.plan.snapshot(),
+                plan_history=controlled.plan.history(),
+                budget=controlled.budget.snapshot(),
+                stop=controlled.stop.snapshot(),
+                sources=dict(controlled.sources),
+                records={key: list(items) for key, items in controlled.records.items()},
+                verified_steps=list(controlled.verified_steps),
+                verification=(
+                    VerificationCheckpoint(
+                        target=verification.target,
+                        status=verification.status,
+                        layer=verification.layer,
+                        reason=verification.reason,
+                        reason_code=verification.reason_code,
+                        claims=verification.claims,
+                    )
+                    if verification is not None
+                    else None
+                ),
+            )
+            try:
+                await save_checkpoint(snapshot)
+            except Exception as exc:
+                raise CheckpointWriteError() from exc
 
         while True:
             control.ensure()
@@ -345,8 +528,11 @@ class AgentExecutor:
             except BudgetExhausted as exc:
                 raise RunAbort(self._budget_result(controlled, exc)) from exc
             controlled.stop.begin_step()
-            step = state.start_step()
-            await _safe_emit(emit, RunStepStarted(step_id=step.id, index=step.index))
+            step = state.start_step(control.id)
+            await _safe_emit(
+                emit,
+                RunStepStarted(step_id=step.id, index=step.index, model_call_id=step.model_call_id),
+            )
             generate = self._generate(state, tools, stream)
             reservation = None
             try:
@@ -367,7 +553,7 @@ class AgentExecutor:
             ) -> Any:
                 prepared = await self.models.prepare(
                     step_id,
-                    selected.state.id,
+                    provider_state.id,
                     payload,
                     context,
                     deadline_at=datetime.now(UTC)
@@ -451,6 +637,7 @@ class AgentExecutor:
                         raise RunAbort(self._stop_result(controlled, pending, state))
                 state.continuation_token = response.continuation_token
                 step.status = "completed"
+                await persist_completed_step()
                 continue
 
             answer = (response.text or "").strip()
@@ -500,6 +687,7 @@ class AgentExecutor:
                 pending = controlled.consume_stop()
                 if pending is not None:
                     raise RunAbort(self._stop_result(controlled, pending, state))
+                await persist_completed_step()
                 continue
             step.status = "completed"
             extra = controlled.terminal_extra()
@@ -773,6 +961,14 @@ class AgentExecutor:
                         reason=proposal.reason,
                     ),
                     message="等待人工批准后执行",
+                )
+            ) from exc
+        except ToolEffectUnconfirmed as exc:
+            raise RunAbort(
+                RunCleanupUnconfirmed(
+                    error_code="tool_effect_unconfirmed",
+                    action_id=exc.action_id,
+                    message=f"动作 {exc.action_id} 的结果待核对。",
                 )
             ) from exc
         except ToolRejected as exc:
@@ -1301,6 +1497,7 @@ def build_executor(
             max_bytes=settings.compass_adhoc_max_bytes,
         ),
         budget_limits=limits,
+        tenant_limits=settings.compass_tenant_run_limits,
         stop_config=StopConfig(handoff_on=handoff),
         execution_timeout=settings.compass_autonomy_execution_timeout_s,
         workflows=workflows,

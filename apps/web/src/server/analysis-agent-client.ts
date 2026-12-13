@@ -1,6 +1,13 @@
 import "server-only";
 import { ApplicationError } from "./platform/errors";
-import { parseAnalysisCancelAck, parseRunPacket } from "../lib/analysis-run-contracts";
+import {
+  parseAnalysisCancelAck,
+  parseRunPacket,
+  parseRunTimeline,
+  parseRunDecision,
+  parseRunStatus,
+  parseRunUsage,
+} from "../lib/analysis-run-contracts";
 import {
   adhocQueryResponseSchema,
   retailCatalogSchema,
@@ -125,6 +132,54 @@ async function send(
  * 协议/顺序/终态校验在 `relayRunPackets` 中逐包完成。
  */
 export const analysisAgentClient = {
+  async getRunStatus(context: AgentTrustedContext, runId: string, signal: AbortSignal) {
+    const response = await send(`/v1/analysis/runs/${runId}`, { method: "GET", context, signal });
+    try {
+      const status = parseRunStatus(await response.json());
+      if (status.run_id !== runId) throw new Error("Mismatched run id");
+      return status;
+    } catch {
+      throw new ApplicationError("unavailable", "运行状态响应不符合契约。");
+    }
+  },
+  async getRunUsage(context: AgentTrustedContext, windowHours: number, signal: AbortSignal) {
+    const response = await send(`/v1/analysis/usage?window_hours=${windowHours}`, {
+      method: "GET",
+      context,
+      signal,
+    });
+    try {
+      const result = parseRunUsage(await response.json());
+      if (
+        context.scope.kind !== "tenant" ||
+        result.tenant_id !== context.scope.tenant_id ||
+        result.workspace_id !== context.scope.workspace_id
+      )
+        throw new Error("Mismatched usage scope");
+      return result;
+    } catch {
+      throw new ApplicationError("unavailable", "运行用量响应不符合契约。");
+    }
+  },
+  async getRunTimeline(
+    context: AgentTrustedContext,
+    runId: string,
+    after: number,
+    signal: AbortSignal,
+  ) {
+    const response = await send(`/v1/analysis/runs/${runId}/timeline?after=${after}`, {
+      method: "GET",
+      context,
+      signal,
+    });
+    try {
+      const result = parseRunTimeline(await response.json());
+      if (result.run_id !== runId) throw new Error("Mismatched run id");
+      return result;
+    } catch {
+      throw new ApplicationError("unavailable", "运行时间线响应不符合契约。");
+    }
+  },
   async openRun(
     context: AgentTrustedContext,
     body: AgentRunStartBody,
@@ -133,6 +188,23 @@ export const analysisAgentClient = {
     const response = await send("/v1/analysis/runs", { context, body, signal });
     if (!response.headers.get("content-type")?.startsWith("text/event-stream"))
       throw new ApplicationError("unavailable", "分析服务未返回进度流。");
+    return response;
+  },
+
+  async openRunEvents(
+    context: AgentTrustedContext,
+    runId: string,
+    after: number,
+    signal: AbortSignal,
+  ): Promise<Response> {
+    const query = new URLSearchParams({ after: String(after) });
+    const response = await send(`/v1/analysis/runs/${runId}/events?${query}`, {
+      method: "GET",
+      context,
+      signal,
+    });
+    if (!response.headers.get("content-type")?.startsWith("text/event-stream"))
+      throw new ApplicationError("unavailable", "分析服务未返回续接事件流。");
     return response;
   },
 
@@ -199,15 +271,31 @@ export const analysisAgentClient = {
     context: AgentTrustedContext,
     runId: string,
     decision: "approve" | "reject",
+    waitId: string | undefined,
     signal: AbortSignal,
   ): Promise<RunDecisionView> {
     const response = await send(`/v1/analysis/runs/${runId}/decision`, {
       method: "POST",
       context,
-      body: { decision },
+      body: { decision, wait_id: waitId },
       signal,
     });
-    return (await response.json()) as RunDecisionView;
+    try {
+      const receipt = parseRunDecision(await response.json());
+      // 只有原 Run 和原审批的有效回执才可驱动 Chat 续读。
+      const expected = decision === "approve" ? "approved" : "rejected";
+      if (
+        receipt.run_id !== runId ||
+        (waitId !== undefined && receipt.wait_id !== waitId) ||
+        (receipt.status !== expected && receipt.status !== "expired") ||
+        (receipt.status === "expired" && receipt.resume_after != null)
+      ) {
+        throw new Error("Mismatched decision receipt");
+      }
+      return receipt;
+    } catch {
+      throw new ApplicationError("unavailable", "分析服务返回的审批回执不符合契约。");
+    }
   },
 
   async listWorkflows(
@@ -309,7 +397,11 @@ export const analysisAgentClient = {
  * 终态只出现一次且之后不能再有包；EOF 必须干净。转发时按包重新编号，
  * 浏览器无需信任 Agent 的原始序号。
  */
-export function relayRunPackets(upstream: Response, requestId: string): ReadableStream<Uint8Array> {
+export function relayRunPackets(
+  upstream: Response,
+  requestId: string,
+  checkAccess?: () => Promise<unknown>,
+): ReadableStream<Uint8Array> {
   const body = upstream.body;
   if (!body) throw new ApplicationError("unavailable", "分析服务未返回进度流。");
   const reader = body.getReader();
@@ -366,6 +458,8 @@ export function relayRunPackets(upstream: Response, requestId: string): Readable
             if (packet.event.type === "run.finished") finished = true;
             outSeq += 1;
             const forwarded: RunPacket = { ...packet, seq: outSeq };
+            // 撤权可能发生在连接建立之后，每个业务帧发送前重新检查当前会话。
+            await checkAccess?.();
             controller.enqueue(encoder.encode(`data: ${JSON.stringify(forwarded)}\n\n`));
           }
         }
@@ -375,6 +469,80 @@ export function relayRunPackets(upstream: Response, requestId: string): Readable
         controller.close();
       } catch (error) {
         controller.error(error);
+        await reader.cancel().catch(() => undefined);
+      }
+    },
+    cancel(reason) {
+      return reader.cancel(reason);
+    },
+  });
+}
+
+/** 校验断线续读流，保留 Agent 的持久 seq 作为浏览器恢复游标。 */
+export function relayRunEventPackets(
+  upstream: Response,
+  runId: string,
+  after: number,
+  checkAccess?: () => Promise<unknown>,
+): ReadableStream<Uint8Array> {
+  const body = upstream.body;
+  if (!body) throw new ApplicationError("unavailable", "分析服务未返回续接事件流。");
+  const reader = body.getReader();
+  const decoder = new TextDecoder();
+  const encoder = new TextEncoder();
+  let buffer = "";
+  let requestId: string | null = null;
+  let expectedSeq = after;
+  let received = false;
+  let finished = false;
+  let terminal = false;
+  return new ReadableStream<Uint8Array>({
+    async start(controller) {
+      try {
+        for (;;) {
+          const { value, done } = await reader.read();
+          if (done) break;
+          buffer += decoder.decode(value, { stream: true }).replaceAll("\r\n", "\n");
+          if (buffer.length > MAX_FRAME_BYTES * 2) throw new Error("Run stream buffer exceeded");
+          for (;;) {
+            const boundary = buffer.indexOf("\n\n");
+            if (boundary < 0) break;
+            const frame = buffer.slice(0, boundary);
+            buffer = buffer.slice(boundary + 2);
+            if (frame.length > MAX_FRAME_BYTES) throw new Error("Run stream frame too large");
+            const data = frame
+              .split("\n")
+              .filter((line) => line.startsWith("data:"))
+              .map((line) => line.slice(5).trimStart())
+              .join("\n");
+            if (!data) continue;
+            const packet = parseRunPacket(JSON.parse(data));
+            if (packet.protocol !== "compass.run" || packet.version !== 1)
+              throw new Error("Unsupported run protocol");
+            if (packet.run_id !== runId) throw new Error("Mismatched run id");
+            if (requestId === null) requestId = packet.request_id;
+            else if (packet.request_id !== requestId) throw new Error("Mismatched request id");
+            if (packet.seq !== expectedSeq + 1) throw new Error("Run sequence must increase");
+            if (terminal) throw new Error("Run packet after terminal");
+            if (packet.event.type === "run.started" && after > 0)
+              throw new Error("Duplicate run.started during replay");
+            expectedSeq = packet.seq;
+            received = true;
+            finished = packet.event.type === "run.finished";
+            terminal =
+              packet.event.type === "run.finished" && packet.event.result.status !== "waiting";
+            // 使用原始提交序号，后续重连可精确从最后确认帧继续。
+            await checkAccess?.();
+            controller.enqueue(
+              encoder.encode(`id: ${packet.seq}\ndata: ${JSON.stringify(packet)}\n\n`),
+            );
+          }
+        }
+        if (buffer.trim()) throw new Error("Truncated run stream");
+        if (received && !finished) throw new Error("Incomplete run replay");
+        controller.close();
+      } catch {
+        controller.error(new ApplicationError("unavailable", "分析进度续接失败，请重新连接。"));
         await reader.cancel().catch(() => undefined);
       }
     },

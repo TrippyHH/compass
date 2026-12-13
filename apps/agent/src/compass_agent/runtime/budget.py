@@ -114,6 +114,14 @@ class AutonomyBudget:
             unknown_usage_calls=self.unknown_usage_calls,
         )
 
+    def restore(self, settled: BudgetView) -> None:
+        """步骤边界没有在途预留，恢复已结算用量并沿用当前准入上限。"""
+        self.steps_used = settled.steps_used
+        self.tool_calls_used = settled.tool_calls_used
+        self.tokens_used = settled.tokens_used
+        self.cost_micros_used = settled.cost_micros_used
+        self.unknown_usage_calls = settled.unknown_usage_calls
+
 
 __all__ = [
     "AutonomyBudget",

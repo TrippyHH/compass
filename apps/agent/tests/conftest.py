@@ -1,5 +1,6 @@
 import time
 from collections.abc import Iterator
+from pathlib import Path
 from typing import Literal
 from uuid import UUID, uuid4
 
@@ -24,7 +25,7 @@ from compass_agent.schemas import (
 from compass_agent.settings import get_settings
 from pydantic import SecretStr
 from sqlalchemy import create_engine, event
-from sqlalchemy.engine import Engine
+from sqlalchemy.engine import URL, Engine
 from sqlalchemy.pool import StaticPool
 
 
@@ -60,7 +61,17 @@ def engine() -> Iterator[Engine]:
     engine = create_engine(
         "sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool
     )
+    yield from _prepared_engine(engine)
 
+
+@pytest.fixture
+def worker_engine(tmp_path: Path) -> Iterator[Engine]:
+    # 执行和续租检查会在线程池同时访问数据库，各自需要独立连接。
+    engine = create_engine(URL.create("sqlite", database=str(tmp_path / "worker.db")))
+    yield from _prepared_engine(engine)
+
+
+def _prepared_engine(engine: Engine) -> Iterator[Engine]:
     # SQLite ignores foreign keys unless asked; enforce them so tests match PostgreSQL.
     @event.listens_for(engine, "connect")
     def _enforce_foreign_keys(dbapi_connection, *_args) -> None:

@@ -1,0 +1,120 @@
+{
+  "additionalProperties": false,
+  "description": "工作区快照，配额字段为其所在租户的共享上限。",
+  "properties": {
+    "estimated_cost_micros": {
+      "anyOf": [
+        {
+          "minimum": 0,
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Estimated Cost Micros"
+    },
+    "first_claim_count": {
+      "minimum": 0,
+      "title": "First Claim Count",
+      "type": "integer"
+    },
+    "first_claim_mean_wait_ms": {
+      "anyOf": [
+        {
+          "minimum": 0,
+          "type": "number"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "First Claim Mean Wait Ms"
+    },
+    "known_tokens": {
+      "minimum": 0,
+      "title": "Known Tokens",
+      "type": "integer"
+    },
+    "model_calls": {
+      "minimum": 0,
+      "title": "Model Calls",
+      "type": "integer"
+    },
+    "occupied": {
+      "minimum": 0,
+      "title": "Occupied",
+      "type": "integer"
+    },
+    "occupied_slot_seconds": {
+      "minimum": 0,
+      "title": "Occupied Slot Seconds",
+      "type": "number"
+    },
+    "queued": {
+      "minimum": 0,
+      "title": "Queued",
+      "type": "integer"
+    },
+    "sampled_at": {
+      "format": "date-time",
+      "title": "Sampled At",
+      "type": "string"
+    },
+    "tenant_concurrent_limit": {
+      "minimum": 1,
+      "title": "Tenant Concurrent Limit",
+      "type": "integer"
+    },
+    "tenant_id": {
+      "format": "uuid",
+      "title": "Tenant Id",
+      "type": "string"
+    },
+    "tenant_queue_limit": {
+      "minimum": 1,
+      "title": "Tenant Queue Limit",
+      "type": "integer"
+    },
+    "unknown_usage_calls": {
+      "minimum": 0,
+      "title": "Unknown Usage Calls",
+      "type": "integer"
+    },
+    "waiting": {
+      "minimum": 0,
+      "title": "Waiting",
+      "type": "integer"
+    },
+    "window_start": {
+      "format": "date-time",
+      "title": "Window Start",
+      "type": "string"
+    },
+    "workspace_id": {
+      "format": "uuid",
+      "title": "Workspace Id",
+      "type": "string"
+    }
+  },
+  "required": [
+    "tenant_id",
+    "workspace_id",
+    "window_start",
+    "sampled_at",
+    "queued",
+    "occupied",
+    "waiting",
+    "tenant_queue_limit",
+    "tenant_concurrent_limit",
+    "first_claim_count",
+    "occupied_slot_seconds",
+    "model_calls",
+    "known_tokens",
+    "unknown_usage_calls"
+  ],
+  "title": "RunUsageView",
+  "type": "object"
+}

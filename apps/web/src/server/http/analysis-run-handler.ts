@@ -1,7 +1,11 @@
 import type { TransactionMode } from "../platform/db";
 import type { WebUseCases } from "../composition";
 import type { AgentTrustedContext } from "../../contracts/models";
-import { analysisAgentClient, relayRunPackets } from "../analysis-agent-client";
+import {
+  analysisAgentClient,
+  relayRunEventPackets,
+  relayRunPackets,
+} from "../analysis-agent-client";
 import { observationHeaders, readObservationHeaders } from "../model-agent-client";
 import {
   analysisAdhocRequest,
@@ -33,13 +37,16 @@ export type AnalysisRunRouteInput = {
 /** 识别分析 Run 的启动/终止与受控临时查数路由。 */
 export function isAnalysisRunRoute(path: string[]): boolean {
   if (path[0] !== "analysis") return false;
+  if (path[1] === "usage") return path.length === 2;
   if (path[1] === "retail" && path.length === 3)
     return path[2] === "catalog" || path[2] === "query";
   if (path[1] === "workflows") return path.length <= 5;
   if (path[1] === "sessions") return path.length === 2 || path.length === 3;
   if (path[1] !== "runs") return false;
   return (
-    path.length === 2 || (path.length === 4 && (path[3] === "cancel" || path[3] === "decision"))
+    path.length === 2 ||
+    path.length === 3 ||
+    (path.length === 4 && ["cancel", "decision", "events", "timeline"].includes(path[3]))
   );
 }
 
@@ -68,6 +75,98 @@ export async function handleAnalysisRunRoute(
 
   const { request, token, method, path, body, execute } = input;
   if (!isAnalysisRunRoute(path)) return null;
+
+  if (path[1] === "usage") {
+    if (method !== "GET") return null;
+    const url = new URL(request.url);
+    const scope = analysisRetailScope.parse({
+      tenantId: url.searchParams.get("tenantId"),
+      workspaceId: url.searchParams.get("workspaceId"),
+    });
+    const hours = url.searchParams.get("hours") ?? "24";
+    if (!/^\d{1,3}$/.test(hours) || Number(hours) < 1 || Number(hours) > 168)
+      reject("validation_failed");
+    const authorized = await execute(token, "query", ({ models }) =>
+      models.authorize(token, { kind: "tenant", purpose: "manage" }, scope),
+    );
+    return jsonResponse(
+      await analysisAgentClient.getRunUsage(
+        authorized.value,
+        Number(hours),
+        signalFor(request, 10_000),
+      ),
+      authorized.viewRevision,
+    );
+  }
+
+  if (path[1] === "runs" && path.length === 3) {
+    if (method !== "GET") return null;
+    const params = new URL(request.url).searchParams;
+    const scope = analysisRetailScope.parse({
+      tenantId: params.get("tenantId"),
+      workspaceId: params.get("workspaceId"),
+    });
+    const runId = dto.uuid.parse(path[2]);
+    const authorized = await authorize(execute, token, scope.tenantId, scope.workspaceId);
+    return jsonResponse(
+      await analysisAgentClient.getRunStatus(authorized.context, runId, signalFor(request, 10_000)),
+      authorized.revision,
+    );
+  }
+
+  if (path[1] === "runs" && path.length === 4 && path[3] === "timeline") {
+    if (method !== "GET") return null;
+    const url = new URL(request.url);
+    const scope = analysisRetailScope.parse({
+      tenantId: url.searchParams.get("tenantId"),
+      workspaceId: url.searchParams.get("workspaceId"),
+    });
+    const rawAfter = url.searchParams.get("after") ?? "0";
+    if (!/^\d{1,10}$/.test(rawAfter)) reject("validation_failed");
+    const runId = dto.uuid.parse(path[2]);
+    const authorized = await execute(token, "query", ({ models }) =>
+      models.authorize(token, { kind: "tenant", purpose: "manage" }, scope),
+    );
+    return jsonResponse(
+      await analysisAgentClient.getRunTimeline(
+        authorized.value,
+        runId,
+        Number(rawAfter),
+        signalFor(request, 10_000),
+      ),
+      authorized.viewRevision,
+    );
+  }
+
+  if (path[1] === "runs" && path.length === 4 && path[3] === "events") {
+    if (method !== "GET") return null;
+    const url = new URL(request.url);
+    const scope = analysisRetailScope.parse({
+      tenantId: url.searchParams.get("tenantId"),
+      workspaceId: url.searchParams.get("workspaceId"),
+    });
+    const rawAfter = url.searchParams.get("after") ?? "0";
+    if (!/^\d{1,10}$/.test(rawAfter)) reject("validation_failed");
+    const after = Number(rawAfter);
+    const authorized = await authorize(execute, token, scope.tenantId, scope.workspaceId);
+    const runId = dto.uuid.parse(path[2]);
+    const upstream = await analysisAgentClient.openRunEvents(
+      authorized.context,
+      runId,
+      after,
+      signalFor(request, 195_000),
+    );
+    const checkAccess = () => authorize(execute, token, scope.tenantId, scope.workspaceId);
+    return new Response(relayRunEventPackets(upstream, runId, after, checkAccess), {
+      status: 200,
+      headers: {
+        ...privateHeaders,
+        "Content-Type": "text/event-stream; charset=utf-8",
+        "X-Accel-Buffering": "no",
+        "X-Compass-View-Revision": authorized.revision,
+      },
+    });
+  }
 
   if (path[1] === "sessions") {
     const url = new URL(request.url);
@@ -105,6 +204,7 @@ export async function handleAnalysisRunRoute(
       workspaceId: url.searchParams.get("workspaceId"),
     });
     const decision = (body as { decision?: unknown } | null)?.decision;
+    const waitId = dto.uuid.optional().parse((body as { wait_id?: unknown } | null)?.wait_id);
     if (decision !== "approve" && decision !== "reject") reject("validation_failed");
     const authorized = await authorize(execute, token, scope.tenantId, scope.workspaceId);
     const runId = dto.uuid.parse(path[2]);
@@ -113,6 +213,7 @@ export async function handleAnalysisRunRoute(
         authorized.context,
         runId,
         decision,
+        waitId,
         signalFor(request, 10_000),
       ),
       authorized.revision,
@@ -221,7 +322,8 @@ export async function handleAnalysisRunRoute(
       signalFor(request, 195_000),
     );
     // SSE 响应同样 no-store；trace 头只透传服务端校验过的值。
-    return new Response(relayRunPackets(upstream, value.request_id), {
+    const checkAccess = () => authorize(execute, token, value.tenantId, value.workspaceId);
+    return new Response(relayRunPackets(upstream, value.request_id, checkAccess), {
       status: 200,
       headers: {
         ...privateHeaders,

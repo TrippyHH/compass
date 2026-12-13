@@ -18,6 +18,7 @@ import type {
   AnalysisSessionDetail,
   AnalysisSessionView,
   PlanView,
+  RunDecisionView,
   RunPacket,
 } from "@/contracts/analysis-run";
 import type { StreamObservation } from "@/client/request-scope";
@@ -28,6 +29,7 @@ import {
   failRun,
   markCancelFailed,
   markStopping,
+  resumeRun,
   type RunTurnState,
 } from "@/client/analysis-run";
 import { AnalysisRunTurn } from "./analysis-run-turn";
@@ -122,6 +124,7 @@ export function AnalysisComposer({ payload }: { payload: PagePayload }) {
     assistantId: string;
     requestId: string;
     runId: string | null;
+    lastSeq: number;
     stopIntent: boolean;
     cancelSent: boolean;
     abort: () => void;
@@ -390,6 +393,7 @@ export function AnalysisComposer({ payload }: { payload: PagePayload }) {
       assistantId: string;
       requestId: string;
       runId: string | null;
+      lastSeq: number;
       stopIntent: boolean;
       cancelSent: boolean;
       abort: () => void;
@@ -397,6 +401,7 @@ export function AnalysisComposer({ payload }: { payload: PagePayload }) {
       assistantId,
       requestId,
       runId: null,
+      lastSeq: 0,
       stopIntent: false,
       cancelSent: false,
       abort: () => {},
@@ -427,6 +432,7 @@ export function AnalysisComposer({ payload }: { payload: PagePayload }) {
       body,
       requestId,
       (packet) => {
+        active.lastSeq = packet.seq;
         updateRun(assistantId, (state) => applyRunEvent(state, packet));
         const event = packet.event;
         if (event.type === "run.started") {
@@ -472,10 +478,67 @@ export function AnalysisComposer({ payload }: { payload: PagePayload }) {
         const message = cause instanceof Error ? cause.message : "分析连接中断，本次结果待确认。";
         updateRun(assistantId, (state) => failRun(state, message));
         setError(message);
+        if (active.runId) {
+          window.setTimeout(() => {
+            void reconnectRun(
+              assistantId,
+              { requestId, runId: active.runId, lastSeq: active.lastSeq },
+              true,
+            );
+          }, 350);
+        }
       }
     } finally {
       setSending(false);
       activeRef.current = null;
+      void refreshSessions();
+    }
+  }
+
+  async function reconnectRun(
+    assistantId: string,
+    state: Pick<RunTurnState, "requestId" | "runId" | "lastSeq">,
+    automatic = false,
+  ) {
+    if ((sending && !automatic) || !state.runId || !scope.tenantId || !scope.workspaceId) return;
+    setSending(true);
+    setError("");
+    updateRun(assistantId, resumeRun);
+    const query = new URLSearchParams({
+      tenantId: scope.tenantId,
+      workspaceId: scope.workspaceId,
+      after: String(state.lastSeq),
+    });
+    const active = {
+      assistantId,
+      requestId: state.requestId,
+      runId: state.runId,
+      lastSeq: state.lastSeq,
+      stopIntent: false,
+      cancelSent: false,
+      abort: () => {},
+    };
+    activeRef.current = active;
+    const handle = api.resumeRunRequest<RunPacket>(
+      `analysis/runs/${state.runId}/events?${query.toString()}`,
+      state.runId,
+      state.lastSeq,
+      (packet) => {
+        active.lastSeq = packet.seq;
+        updateRun(assistantId, (current) => applyRunEvent(current, packet));
+        if (packet.event.type === "run.finished")
+          setAnnouncement("已恢复并同步到本次分析的最新状态。");
+      },
+    );
+    active.abort = handle.abort;
+    try {
+      await handle.done;
+    } catch (cause) {
+      const message = cause instanceof Error ? cause.message : "分析进度续接失败，请重试。";
+      updateRun(assistantId, (current) => failRun(current, message));
+    } finally {
+      if (activeRef.current === active) activeRef.current = null;
+      setSending(false);
       void refreshSessions();
     }
   }
@@ -488,19 +551,26 @@ export function AnalysisComposer({ payload }: { payload: PagePayload }) {
     if (!sending) void send();
   }
 
-  async function decideRun(runId: string, decision: "approve" | "reject") {
-    await api.request(
+  async function decideRun(runId: string, waitId: string, decision: "approve" | "reject") {
+    const outcome = await api.request<RunDecisionView>(
       `analysis/runs/${runId}/decision?tenantId=${scope.tenantId}&workspaceId=${scope.workspaceId}`,
       "POST",
-      { decision },
+      { decision, wait_id: waitId },
     );
+    setNotice(outcome.message);
+    if (outcome.resume_after != null) {
+      const turn = turns.find((item) => item.role === "assistant" && item.run.runId === runId);
+      if (turn?.role === "assistant") {
+        await reconnectRun(turn.id, { ...turn.run, lastSeq: outcome.resume_after });
+        return;
+      }
+    }
     await refreshSessions();
     const items = await api.request<AnalysisSessionView[]>(
       `analysis/sessions?tenantId=${scope.tenantId}&workspaceId=${scope.workspaceId}`,
     );
     const target = activeSession ?? items[0]?.session_id;
     if (target) await loadSession(target);
-    setNotice(decision === "approve" ? "已批准，分析已收口。" : "已拒绝，分析已收口。");
   }
 
   function downloadFile(file: Extract<AnalysisFile, { status: "ready" }>) {
@@ -672,6 +742,7 @@ export function AnalysisComposer({ payload }: { payload: PagePayload }) {
                 workspaceId={scope.workspaceId ?? ""}
                 onDownload={downloadFile}
                 onDecision={decideRun}
+                onReconnect={() => void reconnectRun(turn.id, turn.run)}
               />
             ),
           )}

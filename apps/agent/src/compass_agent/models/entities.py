@@ -288,3 +288,114 @@ class AnalysisWait(Base):
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, default=utcnow
     )
+
+
+class AnalysisJob(Base):
+    """数据库权威的调度记录；Worker 进程重启后仍可重新领取。"""
+
+    __tablename__ = "analysis_job"
+    __table_args__ = (
+        UniqueConstraint("run_id", name="ux_analysis_job_run"),
+        Index("ix_analysis_job_ready", "status", "available_at", "created_at"),
+        CheckConstraint(
+            "status IN ('ready','leased','reclaiming','done','blocked','canceled')",
+            name="ck_analysis_job_status",
+        ),
+        CheckConstraint("epoch >= 0 AND attempts >= 0", name="ck_analysis_job_counters"),
+    )
+
+    job_id: Mapped[UUID] = mapped_column(Uuid, primary_key=True)
+    run_id: Mapped[UUID] = mapped_column(
+        Uuid, ForeignKey("analysis_run.run_id", ondelete="CASCADE"), nullable=False
+    )
+    tenant_id: Mapped[UUID] = mapped_column(Uuid, nullable=False)
+    status: Mapped[str] = mapped_column(String(16), nullable=False, default="ready")
+    input_payload: Mapped[dict] = mapped_column(JSON, nullable=False, default=dict)
+    dispatchable: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    available_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    worker_id: Mapped[str | None] = mapped_column(String(120))
+    boot_id: Mapped[str | None] = mapped_column(String(120))
+    lease_token: Mapped[str | None] = mapped_column(String(80))
+    lease_expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    epoch: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    attempts: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=utcnow
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=utcnow, onupdate=utcnow
+    )
+
+
+class AnalysisRunEvent(Base):
+    """按 Run 单调编号的持久事件；SSE 重连以 seq 做排他游标。"""
+
+    __tablename__ = "analysis_run_event"
+    __table_args__ = (
+        UniqueConstraint("run_id", "seq", name="ux_analysis_run_event_seq"),
+        Index("ix_analysis_run_event_run_seq", "run_id", "seq"),
+        CheckConstraint("seq > 0", name="ck_analysis_run_event_seq"),
+    )
+
+    event_id: Mapped[UUID] = mapped_column(Uuid, primary_key=True)
+    run_id: Mapped[UUID] = mapped_column(
+        Uuid, ForeignKey("analysis_run.run_id", ondelete="CASCADE"), nullable=False
+    )
+    seq: Mapped[int] = mapped_column(Integer, nullable=False)
+    event_type: Mapped[str] = mapped_column(String(80), nullable=False)
+    payload: Mapped[dict] = mapped_column(JSON, nullable=False, default=dict)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=utcnow
+    )
+
+
+class AnalysisAttempt(Base):
+    """记录每次 Worker 获得执行权，供接管审计与 Timeline 查询。"""
+
+    __tablename__ = "analysis_attempt"
+    __table_args__ = (
+        UniqueConstraint("run_id", "attempt_no", name="ux_analysis_attempt_run_no"),
+        Index("ix_analysis_attempt_run_started", "run_id", "started_at"),
+        CheckConstraint("attempt_no > 0 AND epoch > 0", name="ck_analysis_attempt_counters"),
+        CheckConstraint(
+            "status IN ('running','completed','failed','lease_lost','canceled')",
+            name="ck_analysis_attempt_status",
+        ),
+    )
+
+    attempt_id: Mapped[UUID] = mapped_column(Uuid, primary_key=True)
+    run_id: Mapped[UUID] = mapped_column(
+        Uuid, ForeignKey("analysis_run.run_id", ondelete="CASCADE"), nullable=False
+    )
+    attempt_no: Mapped[int] = mapped_column(Integer, nullable=False)
+    worker_id: Mapped[str] = mapped_column(String(120), nullable=False)
+    boot_id: Mapped[str] = mapped_column(String(120), nullable=False)
+    epoch: Mapped[int] = mapped_column(Integer, nullable=False)
+    status: Mapped[str] = mapped_column(String(16), nullable=False, default="running")
+    error_code: Mapped[str | None] = mapped_column(String(80))
+    started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    ended_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class AnalysisCheckpoint(Base):
+    """版本化、可校验的执行快照；每次推进需与事件在同一事务提交。"""
+
+    __tablename__ = "analysis_checkpoint"
+    __table_args__ = (
+        UniqueConstraint("run_id", "version", name="ux_analysis_checkpoint_run_version"),
+        Index("ix_analysis_checkpoint_run_version", "run_id", "version"),
+        CheckConstraint(
+            "version > 0 AND schema_version > 0 AND event_seq >= 0",
+            name="ck_analysis_checkpoint_counters",
+        ),
+    )
+
+    checkpoint_id: Mapped[UUID] = mapped_column(Uuid, primary_key=True)
+    run_id: Mapped[UUID] = mapped_column(
+        Uuid, ForeignKey("analysis_run.run_id", ondelete="CASCADE"), nullable=False
+    )
+    version: Mapped[int] = mapped_column(Integer, nullable=False)
+    schema_version: Mapped[int] = mapped_column(Integer, nullable=False)
+    event_seq: Mapped[int] = mapped_column(Integer, nullable=False)
+    state: Mapped[dict] = mapped_column(JSON, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)

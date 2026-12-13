@@ -32,6 +32,14 @@ class StopDecision:
     message: str
 
 
+@dataclass(frozen=True, slots=True)
+class StopProgress:
+    consecutive_failures: int
+    steps_without_progress: int
+    calls: dict[str, int]
+    last_failure: str
+
+
 class StopPolicy:
     """按事件增量维护计数；只做判断，不负责提交终态。"""
 
@@ -41,6 +49,20 @@ class StopPolicy:
         self._steps_without_progress = 0
         self._calls: dict[str, int] = {}
         self._last_failure = ""
+
+    def snapshot(self) -> StopProgress:
+        return StopProgress(
+            self._consecutive_failures,
+            self._steps_without_progress,
+            dict(self._calls),
+            self._last_failure,
+        )
+
+    def restore(self, progress: StopProgress) -> None:
+        self._consecutive_failures = progress.consecutive_failures
+        self._steps_without_progress = progress.steps_without_progress
+        self._calls = dict(progress.calls)
+        self._last_failure = progress.last_failure
 
     def before_step(self) -> StopDecision | None:
         if self._steps_without_progress >= self.config.max_steps_without_progress:

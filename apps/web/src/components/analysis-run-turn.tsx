@@ -96,6 +96,7 @@ export function AnalysisRunTurn({
   workspaceId,
   onDownload,
   onDecision,
+  onReconnect,
 }: {
   state: RunTurnState;
   alias: string;
@@ -103,7 +104,8 @@ export function AnalysisRunTurn({
   tenantId: string;
   workspaceId: string;
   onDownload: (file: Extract<AnalysisFile, { status: "ready" }>) => void;
-  onDecision?: (runId: string, decision: "approve" | "reject") => Promise<void>;
+  onDecision?: (runId: string, waitId: string, decision: "approve" | "reject") => Promise<void>;
+  onReconnect?: () => void;
 }) {
   // 过程区默认展开；收到首个完整成功终态时自动折叠一次，之后由用户控制。
   const [open, setOpen] = useState(true);
@@ -127,12 +129,12 @@ export function AnalysisRunTurn({
   const answer = useProgressiveAnswer(state.finalAnswer);
   const seconds = elapsedSeconds(state, now);
 
-  async function decide(runId: string, decision: "approve" | "reject") {
+  async function decide(runId: string, waitId: string, decision: "approve" | "reject") {
     if (!onDecision || deciding) return;
     setDeciding(true);
     setDecisionError("");
     try {
-      await onDecision(runId, decision);
+      await onDecision(runId, waitId, decision);
     } catch (cause) {
       setDecisionError(cause instanceof Error ? cause.message : "提交失败，请重试。");
     } finally {
@@ -151,11 +153,15 @@ export function AnalysisRunTurn({
 
   // 自动折叠只发生一次；若焦点正在被隐藏的内容里，先把焦点移回切换按钮。
   useEffect(() => {
-    if (state.phase !== "completed" || !state.finalAnswer || collapsed.current) return;
+    if (
+      (!state.finalAnswerStarted && (state.phase !== "completed" || !state.finalAnswer)) ||
+      collapsed.current
+    )
+      return;
     collapsed.current = true;
     if (content.current?.contains(document.activeElement)) toggle.current?.focus();
     setOpen(false);
-  }, [state.phase, state.finalAnswer]);
+  }, [state.finalAnswerStarted, state.phase, state.finalAnswer]);
 
   return (
     <article className="chat-message assistant analysis-run" aria-busy={running}>
@@ -273,7 +279,7 @@ export function AnalysisRunTurn({
               <button
                 type="button"
                 disabled={deciding}
-                onClick={() => void decide(waiting.run_id, "approve")}
+                onClick={() => void decide(waiting.run_id, waiting.wait_id, "approve")}
               >
                 批准并继续
               </button>
@@ -281,7 +287,7 @@ export function AnalysisRunTurn({
                 type="button"
                 className="secondary"
                 disabled={deciding}
-                onClick={() => void decide(waiting.run_id, "reject")}
+                onClick={() => void decide(waiting.run_id, waiting.wait_id, "reject")}
               >
                 拒绝
               </button>
@@ -314,7 +320,7 @@ export function AnalysisRunTurn({
               <button
                 type="button"
                 disabled={deciding}
-                onClick={() => void decide(waiting.run_id, "approve")}
+                onClick={() => void decide(waiting.run_id, waiting.wait_id, "approve")}
               >
                 批准并继续
               </button>
@@ -322,7 +328,7 @@ export function AnalysisRunTurn({
                 type="button"
                 className="secondary"
                 disabled={deciding}
-                onClick={() => void decide(waiting.run_id, "reject")}
+                onClick={() => void decide(waiting.run_id, waiting.wait_id, "reject")}
               >
                 拒绝
               </button>
@@ -440,6 +446,16 @@ export function AnalysisRunTurn({
       {error && (
         <p role="alert" className="error">
           {error}
+          {state.runId && !state.result && onReconnect && (
+            <button
+              type="button"
+              className="secondary compact"
+              onClick={onReconnect}
+              disabled={running}
+            >
+              重新连接
+            </button>
+          )}
         </p>
       )}
       {state.draft && state.phase === "completed" && (

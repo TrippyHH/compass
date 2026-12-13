@@ -177,6 +177,18 @@ class ExecutionPlan:
         copy._history = list(self._history)
         return copy
 
+    @classmethod
+    def restore(cls, current: PlanSnapshot, history: list[PlanSnapshot]) -> ExecutionPlan:
+        plan = cls()
+        plan.version = current.version
+        plan.items = current.items
+        plan.active_id = current.active_id
+        plan._history = list(history[-HISTORY_LIMIT:])
+        return plan
+
+    def history(self) -> list[PlanSnapshot]:
+        return list(self._history)
+
     def apply(self, request: TodoRequest, *, step: int) -> tuple[ExecutionPlan, PlanOutcome]:
         if request.expected_version != self.version:
             return self, PlanOutcome.rejected(

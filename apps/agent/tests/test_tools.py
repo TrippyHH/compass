@@ -16,6 +16,7 @@ from compass_agent.schemas import (
 from compass_agent.tools.artifacts import ArtifactStore
 from compass_agent.tools.contracts import (
     ApprovalRequired,
+    ToolEffectUnconfirmed,
     ToolInvocation,
     ToolOutcome,
     ToolPolicy,
@@ -95,10 +96,14 @@ def test_unknown_and_invalid_calls_never_reach_handler() -> None:
 
 def test_approval_precedes_execution_and_batch_preflight_is_zero_dispatch() -> None:
     calls = 0
+    dispatched = []
 
     async def handler(arguments, inv):
         nonlocal calls
         calls += 1
+        dispatched.append((inv.tool_call_id, inv.action_id))
+        if arguments.get("adjustmentCent") == -4000:
+            raise TimeoutError("远端已记录调整，响应丢失")
         return ToolOutcome(status="ok")
 
     registry = ToolRegistry()
@@ -130,8 +135,24 @@ def test_approval_precedes_execution_and_batch_preflight_is_zero_dispatch() -> N
     )
 
     async def scenario():
-        with pytest.raises(ApprovalRequired):
-            await dispatcher.dispatch(call("apply_budget", {"adjustmentCent": -5000}), inv)
+        original = call("apply_budget", {"adjustmentCent": -5000})
+        with pytest.raises(ApprovalRequired) as first:
+            await dispatcher.dispatch(original, inv)
+        with pytest.raises(ApprovalRequired) as retry:
+            await dispatcher.dispatch_batch([original], inv)
+        assert retry.value.proposal.approval_id == first.value.proposal.approval_id
+        changed = original.model_copy(
+            update={
+                "function": original.function.model_copy(
+                    update={"arguments": '{"adjustmentCent":-4000}'}
+                )
+            }
+        )
+        with pytest.raises(ApprovalRequired) as revised:
+            await dispatcher.dispatch(
+                changed, inv, approved_action_id=first.value.proposal.approval_id
+            )
+        assert revised.value.proposal.approval_id != first.value.proposal.approval_id
         assert calls == 0
         assert budget.tool_calls_used == 0
         with pytest.raises(ApprovalRequired):
@@ -139,6 +160,22 @@ def test_approval_precedes_execution_and_batch_preflight_is_zero_dispatch() -> N
                 [call("safe", {}), call("apply_budget", {})], inv, mode="parallel"
             )
         assert calls == 0
+        await dispatcher.dispatch(
+            original, inv, approved_action_id=first.value.proposal.approval_id
+        )
+        assert calls == 1
+        assert budget.tool_calls_used == 1
+        with pytest.raises(ToolEffectUnconfirmed) as unknown:
+            await dispatcher.dispatch(
+                changed, inv, approved_action_id=revised.value.proposal.approval_id
+            )
+        assert unknown.value.action_id == revised.value.proposal.approval_id
+        assert calls == 2
+        assert dispatched == [
+            (original.id, first.value.proposal.approval_id),
+            (changed.id, revised.value.proposal.approval_id),
+        ]
+        assert inv.action_id is None
 
     asyncio.run(scenario())
 

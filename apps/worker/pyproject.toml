@@ -3,7 +3,7 @@ name = "compass-worker"
 version = "0.1.0"
 description = "Compass background worker process scaffold"
 requires-python = ">=3.13,<3.14"
-dependencies = []
+dependencies = ["httpx>=0.28,<1"]
 
 [project.scripts]
 compass-worker = "compass_worker.main:main"

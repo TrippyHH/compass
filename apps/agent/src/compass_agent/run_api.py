@@ -11,9 +11,9 @@ import json
 import logging
 from collections.abc import AsyncIterator
 from typing import Any
-from uuid import UUID
+from uuid import UUID, uuid4
 
-from fastapi import APIRouter, Depends, Request, Response
+from fastapi import APIRouter, Depends, Query, Request, Response
 from fastapi.responses import StreamingResponse
 
 from compass_agent.model_api import (
@@ -26,6 +26,7 @@ from compass_agent.model_api import (
     _start_root,
     _wait_disconnect,
     tenant_chat,
+    tenant_manage,
 )
 from compass_agent.runtime import adhoc
 from compass_agent.runtime.context import plan_request
@@ -36,7 +37,7 @@ from compass_agent.runtime.control import (
     RunRegistry,
 )
 from compass_agent.runtime.executor import AgentExecutor, RunCommand, message_for
-from compass_agent.runtime.store import DurableRunError, DurableRuns
+from compass_agent.runtime.store import DurableRunError, DurableRuns, project_user_event
 from compass_agent.schemas import (
     AdhocQueryRequest,
     AdhocQueryResponse,
@@ -45,18 +46,23 @@ from compass_agent.schemas import (
     AnalysisCancelAlreadyTerminal,
     AnalysisConstraints,
     AnalysisRunStart,
+    AnalysisRunStatus,
     AnalysisSessionDetail,
     AnalysisSessionView,
     RetailCatalog,
     RunDecisionRequest,
     RunDecisionView,
     RunFailed,
+    RunFinalAnswerStarted,
     RunFinished,
     RunPacket,
     RunStarted,
+    RunTimelineView,
+    RunUsageView,
     TenantScope,
     TrustedContext,
 )
+from compass_agent.settings import get_settings
 
 router = APIRouter(prefix="/v1/analysis", tags=["analysis"])
 
@@ -140,8 +146,13 @@ async def _produce(
     events: list[Any] = []
 
     async def emit(event: Any) -> None:
+        if durable is not None:
+            # 先持久提交再发给当前 SSE；客户端收到的事件因此可按游标续读。
+            await asyncio.to_thread(durable.append_event, control.id, event)
         events.append(event)
-        _put(queue, event)
+        # 所有实时输出使用与历史投影相同的字段白名单。
+        payload = project_user_event(event.model_dump(mode="json"))
+        _put(queue, type(event).model_validate(payload))
 
     result: Any = None
     try:
@@ -158,6 +169,12 @@ async def _produce(
             result = control.terminal or control.abandon(
                 "internal_error", message_for("internal_error")
             )
+        if getattr(result, "status", None) == "completed":
+            # 最终答案阶段由结构化事件标识；自然语言旁白不影响页面分区。
+            try:
+                await emit(RunFinalAnswerStarted())
+            except Exception:
+                _LOG.exception("failed to persist final answer phase event")
         registry.finish(control)
         if durable is not None:
             try:
@@ -224,8 +241,64 @@ async def _stream(
     finally:
         stop.set()
         watcher.cancel()
-        if not runner.done():
-            control.request_stop("disconnect")
+        # 浏览器连接只是观察者；断线不能取消已持久受理的 Run。
+        # 用户显式取消必须调用独立 cancel API，服务进程退出仍由 lifespan 收口。
+        await asyncio.gather(watcher, return_exceptions=True)
+
+
+async def _replay_existing(
+    request: Request,
+    durable: DurableRuns,
+    context: TrustedContext,
+    *,
+    run_id: UUID,
+    request_id: UUID,
+) -> AsyncIterator[str]:
+    """重试连接复用同一 Run，按已提交序号回放并跟随后续事件。"""
+    disconnected = asyncio.Event()
+    watcher = asyncio.create_task(_wait_disconnect(request, disconnected))
+    cursor = 0
+    try:
+        while not disconnected.is_set():
+            # 先读状态再读事件。若已结束，终态事务中的事件此时也可读取。
+            actual_request_id, status, result = await asyncio.to_thread(
+                durable.replay_state, context, run_id
+            )
+            if actual_request_id != request_id:
+                return
+            rows = await asyncio.to_thread(durable.events_after, context, run_id, cursor)
+            for seq, event in rows:
+                cursor = seq
+                yield _packet(request_id=request_id, run_id=run_id, seq=seq, event=event)
+                if event.get("type") == "run.finished":
+                    return
+            if rows:
+                # 一页读满时，较新的已提交事件仍可能在下一页。
+                continue
+            if status in {"completed", "failed", "canceled", "paused", "waiting"}:
+                # 终态事件若因历史数据不完整而缺失，以权威结果快照补出末帧。
+                terminal = RunFinished.model_validate(
+                    {
+                        "result": result
+                        or RunFailed(
+                            error_code="result_unavailable",
+                            message="本次运行已结束，但结果记录暂不可用。",
+                        ).model_dump(mode="json")
+                    }
+                )
+                yield _packet(
+                    request_id=request_id,
+                    run_id=run_id,
+                    seq=cursor + 1,
+                    event=terminal,
+                )
+                return
+            try:
+                await asyncio.wait_for(disconnected.wait(), timeout=0.2)
+            except TimeoutError:
+                pass
+    finally:
+        watcher.cancel()
         await asyncio.gather(watcher, return_exceptions=True)
 
 
@@ -238,13 +311,104 @@ async def start_run(
     """创建 Run 并立即返回 SSE；注册表满时在开流前返回 429。"""
 
     _check_body(request)
-    _guard_roots(request)
     registry = _registry(request)
     constraints = payload.constraints
     # 用户在问题里明确要求先列计划时，与页面开关等价，事件与执行器用同一口径。
     if constraints.plan == "auto" and plan_request(payload.question):
         constraints = constraints.model_copy(update={"plan": "required"})
     durable = _durable(request)
+    input_payload = {
+        "selection": payload.selection.model_dump(mode="json"),
+        "constraints": constraints.model_dump(mode="json"),
+        "showcase": payload.showcase,
+        "history": [item.model_dump(mode="json") for item in payload.history],
+    }
+    if durable is not None:
+        try:
+            existing = await asyncio.to_thread(
+                durable.find_request,
+                context,
+                payload.request_id,
+                question=payload.question,
+                session_id=payload.session_id,
+                input_payload=input_payload,
+            )
+        except DurableRunError as exc:
+            raise ModelAPIError(exc.code, message=exc.message) from exc
+        if existing is not None:
+            existing_run_id, existing_session_id = existing
+            return StreamingResponse(
+                _replay_existing(
+                    request,
+                    durable,
+                    context,
+                    run_id=existing_run_id,
+                    request_id=payload.request_id,
+                ),
+                media_type="text/event-stream",
+                headers={
+                    **_headers(),
+                    "X-Accel-Buffering": "no",
+                    "Connection": "keep-alive",
+                    "X-Compass-Run-Id": str(existing_run_id),
+                    **_session_id_header(existing_session_id),
+                },
+            )
+    settings = get_settings()
+    if settings.compass_worker_api_enabled:
+        if durable is None or not settings.compass_worker_service_token:
+            raise ModelAPIError("unavailable", message="异步分析调度尚未就绪。")
+        run_id = uuid4()
+        try:
+            if payload.session_id is not None:
+                input_payload["_execution_history"] = await asyncio.to_thread(
+                    durable.history, context, payload.session_id
+                )
+            session_id = await asyncio.to_thread(
+                durable.start,
+                context,
+                run_id=run_id,
+                request_id=payload.request_id,
+                question=payload.question,
+                session_id=payload.session_id,
+                input_payload=input_payload,
+                constraints=constraints,
+                dispatchable=True,
+            )
+        except DurableRunError as exc:
+            if exc.code != "request_conflict":
+                raise ModelAPIError(exc.code, message=exc.message) from exc
+            try:
+                existing = await asyncio.to_thread(
+                    durable.find_request,
+                    context,
+                    payload.request_id,
+                    question=payload.question,
+                    session_id=payload.session_id,
+                    input_payload={
+                        key: value
+                        for key, value in input_payload.items()
+                        if key != "_execution_history"
+                    },
+                )
+            except DurableRunError as conflict:
+                raise ModelAPIError(conflict.code, message=conflict.message) from conflict
+            if existing is None:
+                raise ModelAPIError(exc.code, message=exc.message) from exc
+            run_id, session_id = existing
+        return StreamingResponse(
+            _replay_existing(
+                request, durable, context, run_id=run_id, request_id=payload.request_id
+            ),
+            media_type="text/event-stream",
+            headers={
+                **_headers(),
+                "X-Accel-Buffering": "no",
+                "X-Compass-Run-Id": str(run_id),
+                **_session_id_header(session_id),
+            },
+        )
+    _guard_roots(request)
     try:
         control = registry.register(
             _owner(context),
@@ -262,14 +426,48 @@ async def start_run(
                 request_id=payload.request_id,
                 question=payload.question,
                 session_id=payload.session_id,
+                input_payload=input_payload,
+                constraints=constraints,
             )
         except DurableRunError as exc:
             registry.finish(control)
+            if exc.code == "request_conflict":
+                try:
+                    existing = await asyncio.to_thread(
+                        durable.find_request,
+                        context,
+                        payload.request_id,
+                        question=payload.question,
+                        session_id=payload.session_id,
+                        input_payload=input_payload,
+                    )
+                except DurableRunError:
+                    existing = None
+                if existing is not None:
+                    existing_run_id, existing_session_id = existing
+                    return StreamingResponse(
+                        _replay_existing(
+                            request,
+                            durable,
+                            context,
+                            run_id=existing_run_id,
+                            request_id=payload.request_id,
+                        ),
+                        media_type="text/event-stream",
+                        headers={
+                            **_headers(),
+                            "X-Accel-Buffering": "no",
+                            "Connection": "keep-alive",
+                            "X-Compass-Run-Id": str(existing_run_id),
+                            **_session_id_header(existing_session_id),
+                        },
+                    )
             raise ModelAPIError(exc.code, message=exc.message) from exc
-        except Exception:
-            # 持久化不可用时不能阻断执行；事件仍会实时返回，但本 Run 不进入历史。
+        except Exception as exc:
+            # 未能持久接收时必须拒绝请求，不能返回一个进程重启后消失的 Run。
             _LOG.exception("durable session start failed")
-            durable = None
+            registry.finish(control)
+            raise ModelAPIError("unavailable", message="分析任务暂时无法持久接收。") from exc
     executor = _executor(request)
     try:
         observation = _begin_root(
@@ -365,10 +563,131 @@ async def cancel_run(
             AnalysisCancelAlreadyTerminal(run_id=run_id, terminal_status=summary.status)
         )
     summary = registry.summary(run_id)
-    if summary is None or summary.owner != owner:
+    if summary is not None and summary.owner == owner:
+        return AnalysisCancelAck(
+            AnalysisCancelAlreadyTerminal(run_id=run_id, terminal_status=summary.status)
+        )
+    durable = _durable(request)
+    if durable is None:
         raise ModelAPIError("not_found")
-    return AnalysisCancelAck(
-        AnalysisCancelAlreadyTerminal(run_id=run_id, terminal_status=summary.status)
+    try:
+        if await asyncio.to_thread(durable.request_cancel, context, run_id):
+            response.status_code = 202
+            return AnalysisCancelAck(AnalysisCancelAccepted(run_id=run_id))
+        saved = await asyncio.to_thread(durable.get_status, context, run_id)
+    except DurableRunError as exc:
+        raise ModelAPIError(exc.code, message=exc.message) from exc
+    if saved.result is not None:
+        return AnalysisCancelAck(
+            AnalysisCancelAlreadyTerminal(run_id=run_id, terminal_status=saved.result.status)
+        )
+    raise ModelAPIError("conflict", message="当前执行者尚未确认终止。")
+
+
+@router.get("/runs/{run_id}", response_model=AnalysisRunStatus)
+async def get_run_status(
+    request: Request,
+    run_id: UUID,
+    response: Response,
+    context: TrustedContext = Depends(tenant_chat),
+) -> AnalysisRunStatus:
+    """查询所属 Run 的持久状态，允许客户端在断线后恢复状态。"""
+    durable = _durable(request)
+    if durable is None:
+        raise ModelAPIError("unavailable", message="持久运行存储尚未就绪。")
+    response.headers.update(_headers())
+    try:
+        return await asyncio.to_thread(durable.get_status, context, run_id)
+    except DurableRunError as exc:
+        raise ModelAPIError(exc.code, message=exc.message) from exc
+
+
+@router.get("/usage", response_model=RunUsageView)
+async def get_workspace_usage(
+    request: Request,
+    response: Response,
+    window_hours: int = Query(default=24, ge=1, le=168),
+    context: TrustedContext = Depends(tenant_manage),
+) -> RunUsageView:
+    durable = _durable(request)
+    if durable is None:
+        raise ModelAPIError("unavailable", message="持久运行存储尚未就绪。")
+    response.headers.update(_headers())
+    try:
+        return await asyncio.to_thread(
+            durable.workspace_usage,
+            context,
+            window_hours,
+            get_settings().compass_autonomy_micros_per_1k_tokens,
+        )
+    except DurableRunError as exc:
+        raise ModelAPIError(exc.code, message=exc.message) from exc
+
+
+@router.get("/runs/{run_id}/timeline", response_model=RunTimelineView)
+async def get_run_timeline(
+    request: Request,
+    run_id: UUID,
+    response: Response,
+    after: int = Query(default=0, ge=0),
+    limit: int = Query(default=100, ge=1, le=500),
+    context: TrustedContext = Depends(tenant_manage),
+) -> RunTimelineView:
+    durable = _durable(request)
+    if durable is None:
+        raise ModelAPIError("unavailable", message="持久运行存储尚未就绪。")
+    response.headers.update(_headers())
+    try:
+        return await asyncio.to_thread(durable.timeline, context, run_id, after, limit)
+    except DurableRunError as exc:
+        raise ModelAPIError(exc.code, message=exc.message) from exc
+
+
+@router.get("/runs/{run_id}/events")
+async def stream_run_events(
+    request: Request,
+    run_id: UUID,
+    after: int = Query(default=0, ge=0),
+    context: TrustedContext = Depends(tenant_chat),
+) -> StreamingResponse:
+    """从 PostgreSQL 事件日志按游标续读；连接关闭不会影响 Run 生命周期。"""
+    _check_body(request)
+    durable = _durable(request)
+    if durable is None:
+        raise ModelAPIError("unavailable", message="持久运行存储尚未就绪。")
+    try:
+        request_id, status = await asyncio.to_thread(durable.stream_state, context, run_id)
+    except DurableRunError as exc:
+        raise ModelAPIError(exc.code, message=exc.message) from exc
+
+    async def stream() -> AsyncIterator[str]:
+        cursor = after
+        current_status = status
+        while True:
+            rows = await asyncio.to_thread(durable.events_after, context, run_id, cursor)
+            for seq, event in rows:
+                cursor = seq
+                packet = {
+                    "protocol": "compass.run",
+                    "version": 1,
+                    "request_id": str(request_id),
+                    "run_id": str(run_id),
+                    "seq": seq,
+                    "event": event,
+                }
+                yield f"id: {seq}\ndata: {json.dumps(packet, ensure_ascii=False)}\n\n"
+            # 状态先于本轮事件读取：若终态恰好在空查询后提交，下一轮仍能读到末帧。
+            if current_status not in {"running", "queued", "cancelling"} and not rows:
+                return
+            if not rows:
+                yield ": keep-alive\n\n"
+                await asyncio.sleep(0.5)
+            _, current_status = await asyncio.to_thread(durable.stream_state, context, run_id)
+
+    return StreamingResponse(
+        stream(),
+        media_type="text/event-stream",
+        headers={**_headers(), "X-Accel-Buffering": "no", "Connection": "keep-alive"},
     )
 
 
@@ -442,7 +761,7 @@ def decide_run(
     if durable is None:
         raise ModelAPIError("not_found", message="当前未启用持久审批。")
     try:
-        return durable.decide(context, run_id, payload.decision)
+        return durable.decide(context, run_id, payload.decision, wait_id=payload.wait_id)
     except DurableRunError as exc:
         code = exc.code if exc.code in {"not_found", "conflict"} else "conflict"
         raise ModelAPIError(code, message=exc.message) from exc

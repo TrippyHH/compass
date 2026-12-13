@@ -71,9 +71,9 @@ group("capabilities", "Agent 与能力", "workspace", "module.admin.capabilities
   ["capabilities-hitl", "协同策略", "admin/capabilities/hitl"],
 ]);
 group("runs", "运行与调度", "workspace", "module.admin.runs", [
-  ["runs-tasks", "运行任务", "admin/runs/tasks"],
-  ["runs-queue", "配额与队列", "admin/runs/queue"],
-  ["runs-budget", "预算与成本", "admin/runs/budget"],
+  ["runs-tasks", "运行任务", "admin/runs/tasks", "implemented"],
+  ["runs-queue", "配额与队列", "admin/runs/queue", "implemented"],
+  ["runs-budget", "预算与成本", "admin/runs/budget", "implemented"],
   ["runs-schedules", "定时与投递", "admin/runs/schedules"],
   ["runs-triggers", "主动监控", "admin/runs/triggers"],
 ]);

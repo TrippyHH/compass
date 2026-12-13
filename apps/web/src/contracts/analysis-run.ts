@@ -198,7 +198,7 @@ export type RunResult =
       budget?: BudgetView;
     }
   | { status: "canceled"; reason: "user" | "disconnect" | "shutdown"; message: string }
-  | { status: "cleanup_unconfirmed"; error_code: string; message: string }
+  | { status: "cleanup_unconfirmed"; error_code: string; message: string; action_id?: string | null }
   | {
       status: "waiting";
       run_id: string;
@@ -228,6 +228,7 @@ export type RunEvent =
       max_steps?: number | null;
       timeout_seconds?: number | null;
     }
+  | { type: "finalAnswer.started" }
   | { type: "step.started"; step_id: string; index: number }
   | {
       type: "tool.started";
@@ -478,4 +479,5 @@ export type RunDecisionView = {
   wait_id: string;
   status: "approved" | "rejected" | "expired";
   message: string;
+  resume_after?: number | null;
 };

@@ -75,10 +75,12 @@ export type RunExecutionNodeView = {
 export type RunTurnState = {
   requestId: string;
   runId: string | null;
+  lastSeq: number;
   phase: RunPhase;
   steps: number;
   tools: RunToolView[];
   finalAnswer: string | null;
+  finalAnswerStarted: boolean;
   file: AnalysisFile | null;
   result: RunResult | null;
   plan: PlanView | null;
@@ -103,10 +105,12 @@ export function beginRun(requestId: string, startedAt: number = Date.now()): Run
   return {
     requestId,
     runId: null,
+    lastSeq: 0,
     phase: "starting",
     steps: 0,
     tools: [],
     finalAnswer: null,
+    finalAnswerStarted: false,
     file: null,
     result: null,
     plan: null,
@@ -186,6 +190,8 @@ export function markCancelFailed(state: RunTurnState): RunTurnState {
 
 /** 归并一个已通过 BFF 校验的 Run 事件；同一 tool_call_id 原地更新卡片。 */
 export function applyRunEvent(state: RunTurnState, packet: RunPacket): RunTurnState {
+  // 保存最后确认游标，断线续接时从下一条已提交事件开始读取。
+  state = { ...state, lastSeq: packet.seq };
   const event = packet.event;
   const runId = state.runId ?? packet.run_id;
   if (event.type === "run.started") {
@@ -198,6 +204,9 @@ export function applyRunEvent(state: RunTurnState, packet: RunPacket): RunTurnSt
   }
   if (event.type === "step.started") {
     return { ...state, runId, steps: Math.max(state.steps, event.index) };
+  }
+  if (event.type === "finalAnswer.started") {
+    return { ...state, runId, finalAnswerStarted: true };
   }
   if (event.type === "plan.updated") {
     // 拒绝时服务端携带上一个有效计划；首包拒绝可能没有计划。
@@ -275,6 +284,17 @@ export function applyRunEvent(state: RunTurnState, packet: RunPacket): RunTurnSt
     return { ...state, runId, tools };
   }
   return finishRun(state, runId, event.result);
+}
+
+export function resumeRun(state: RunTurnState): RunTurnState {
+  return {
+    ...state,
+    phase: "running",
+    result: state.result?.status === "waiting" ? null : state.result,
+    finishedAt: null,
+    errorText: "",
+    notice: "正在重新连接…",
+  };
 }
 
 /** 应用唯一终态；非成功终态要收口仍显示为进行中的工具卡。 */

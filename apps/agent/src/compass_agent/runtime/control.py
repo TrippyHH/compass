@@ -80,9 +80,11 @@ class RunControl:
         owner: OwnerKey,
         run_id: UUID | None = None,
         deadline_seconds: float | None = RUN_DEADLINE_SECONDS,
+        before_dispatch: Callable[[], Awaitable[None]] | None = None,
     ) -> None:
         self.id = run_id or uuid4()
         self.owner = owner
+        self._before_dispatch = before_dispatch
         self.created_at = time.monotonic()
         # None 表示不限制总期限；单次模型/工具仍受执行超时约束。
         self.deadline_at = (
@@ -141,6 +143,9 @@ class RunControl:
         """
 
         self.ensure()
+        if self._before_dispatch is not None:
+            await self._before_dispatch()
+            self.ensure()
         task = asyncio.ensure_future(factory())
         self._active = task
         try:

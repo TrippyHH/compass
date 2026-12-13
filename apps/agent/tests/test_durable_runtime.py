@@ -1,3 +1,4 @@
+import asyncio
 from uuid import uuid4
 
 import pytest
@@ -7,6 +8,7 @@ from compass_agent.schemas import (
     AnalysisFileNone,
     RunApprovalView,
     RunCompleted,
+    RunHandoff,
     RunWaiting,
     TenantScope,
     TrustedContext,
@@ -54,6 +56,68 @@ def test_start_and_finish_completed_run(store) -> None:
     assert detail.runs[0].result["status"] == "completed"
 
 
+def test_stream_reads_terminal_committed_after_empty_event_page(store, monkeypatch) -> None:
+    from compass_agent.main import app
+    from compass_agent.run_api import stream_run_events
+    from starlette.requests import Request
+
+    ctx, run_id = context(), uuid4()
+    store.start(ctx, run_id=run_id, request_id=uuid4(), question="末帧竞态")
+    read_events = store.events_after
+    completed = RunCompleted(final_answer="已收口", file=AnalysisFileNone())
+    committed = False
+
+    def read_then_commit(*args):
+        nonlocal committed
+        rows = read_events(*args)
+        if not rows and not committed:
+            # 精确在一次空页读完之后提交终态，下一轮必须仍能交付这一帧。
+            committed = True
+            store.finish(run_id, completed, [])
+        return rows
+
+    monkeypatch.setattr(store, "events_after", read_then_commit)
+    monkeypatch.setattr(app.state, "durable_runs", store, raising=False)
+    request = Request({"type": "http", "app": app, "headers": []})
+
+    async def replay():
+        response = await stream_run_events(request, run_id, after=0, context=ctx)
+        return [frame async for frame in response.body_iterator]
+
+    frames = asyncio.run(replay())
+    assert sum('"run.finished"' in str(frame) for frame in frames) == 1
+
+
+def test_request_id_reuses_identical_run_and_rejects_changed_input(store) -> None:
+    ctx = context()
+    run_id = uuid4()
+    request_id = uuid4()
+    payload = {"selection": {"mode": "auto"}}
+    session_id = store.start(
+        ctx,
+        run_id=run_id,
+        request_id=request_id,
+        question="同一请求重试",
+        input_payload=payload,
+    )
+
+    assert store.find_request(
+        ctx,
+        request_id,
+        question="同一请求重试",
+        session_id=None,
+        input_payload=payload,
+    ) == (run_id, session_id)
+    with pytest.raises(DurableRunError, match="request_conflict"):
+        store.find_request(
+            ctx,
+            request_id,
+            question="改过的问题",
+            session_id=None,
+            input_payload=payload,
+        )
+
+
 def test_wait_decision_is_idempotent_and_conflicts(store) -> None:
     ctx = context()
     run_id = uuid4()
@@ -80,6 +144,18 @@ def test_wait_decision_is_idempotent_and_conflicts(store) -> None:
     with pytest.raises(DurableRunError) as conflict:
         store.decide(ctx, run_id, "reject")
     assert conflict.value.code == "conflict"
+
+
+def test_handoff_persists_as_paused_run_status(store) -> None:
+    ctx = context()
+    run_id = uuid4()
+    store.start(ctx, run_id=run_id, request_id=uuid4(), question="需要人工复核")
+
+    store.finish(run_id, RunHandoff(reason="manual_review"), [])
+
+    _, status, result = store.replay_state(ctx, run_id)
+    assert status == "paused"
+    assert result is not None and result["status"] == "handoff"
 
 
 def test_session_continuation_appends_run_and_uses_history(store) -> None:

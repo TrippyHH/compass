@@ -677,6 +677,19 @@
       "additionalProperties": false,
       "description": "无法确认执行资源已退出时返回，提示页面结果待确认。",
       "properties": {
+        "action_id": {
+          "anyOf": [
+            {
+              "format": "uuid",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Action Id"
+        },
         "error_code": {
           "default": "resource_cleanup_failed",
           "maxLength": 80,
@@ -1012,6 +1025,20 @@
       "title": "RunFailed",
       "type": "object"
     },
+    "RunFinalAnswerStarted": {
+      "additionalProperties": false,
+      "description": "明确标记最终回答阶段，客户端不能从旁白文本推断阶段切换。",
+      "properties": {
+        "type": {
+          "const": "finalAnswer.started",
+          "default": "finalAnswer.started",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "title": "RunFinalAnswerStarted",
+      "type": "object"
+    },
     "RunFinished": {
       "additionalProperties": false,
       "description": "最后一条事件，携带唯一终态；同一次 Run 只允许出现一次。",
@@ -1276,6 +1303,19 @@
           "minimum": 1,
           "title": "Index",
           "type": "integer"
+        },
+        "model_call_id": {
+          "anyOf": [
+            {
+              "format": "uuid",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Model Call Id"
         },
         "step_id": {
           "format": "uuid",
@@ -1714,6 +1754,7 @@
         "mapping": {
           "budget.updated": "#/$defs/BudgetUpdated",
           "execution.node": "#/$defs/RunExecutionNode",
+          "finalAnswer.started": "#/$defs/RunFinalAnswerStarted",
           "plan.updated": "#/$defs/PlanUpdated",
           "run.finished": "#/$defs/RunFinished",
           "run.started": "#/$defs/RunStarted",
@@ -1727,6 +1768,9 @@
       "oneOf": [
         {
           "$ref": "#/$defs/RunStarted"
+        },
+        {
+          "$ref": "#/$defs/RunFinalAnswerStarted"
         },
         {
           "$ref": "#/$defs/RunStepStarted"

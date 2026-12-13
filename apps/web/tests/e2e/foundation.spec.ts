@@ -78,6 +78,72 @@ async function revokeB() {
   }
 }
 
+test("运行管理支持按窗口查用量和按游标续读时间线", async ({ page, context }) => {
+  await login(context);
+  const session = await context.request.get(
+    `/api/web/v1/session?${new URLSearchParams({ ...scope, pageId: "runs-queue" })}`,
+  );
+  expect(session.ok()).toBeTruthy();
+  const headers = { "X-Compass-View-Revision": (await session.json()).viewRevision };
+  await page.route("**/api/web/v1/analysis/usage?**", (route) => {
+    const hours = new URL(route.request().url()).searchParams.get("hours");
+    return route.fulfill({
+      headers,
+      json: {
+        queued: 2,
+        occupied: 1,
+        waiting: 0,
+        tenant_queue_limit: 4,
+        tenant_concurrent_limit: 2,
+        first_claim_count: 2,
+        first_claim_mean_wait_ms: hours === "1" ? 128 : 305,
+        occupied_slot_seconds: 4.5,
+        model_calls: 2,
+        known_tokens: 423,
+        unknown_usage_calls: 1,
+        estimated_cost_micros: null,
+      },
+    });
+  });
+  const base = `/t/${tenantId}/w/${workspaceId}/admin/runs`;
+  await active(page, base + "/queue");
+  await expect(page.getByText("305 毫秒")).toBeVisible();
+  await page.getByLabel("统计窗口").selectOption("1");
+  await expect(page.getByText("128 毫秒")).toBeVisible();
+  await active(page, base + "/budget");
+  await expect(page.getByText("423", { exact: true })).toBeVisible();
+  await expect(page.getByText("未配置估算费率")).toBeVisible();
+  await page.route("**/api/web/v1/analysis/runs/*/timeline?**", (route) => {
+    const after = new URL(route.request().url()).searchParams.get("after");
+    const seq = after === "0" ? 1 : 2;
+    return route.fulfill({
+      headers,
+      json: {
+        run_id: fid(500),
+        request_id: fid(501),
+        status: "completed",
+        accepted_at: "2026-12-08T01:00:00Z",
+        next_cursor: seq,
+        attempts: [],
+        events: [
+          {
+            seq,
+            type: seq === 1 ? "run.started" : "run.finished",
+            recorded_at: "2026-12-08T01:00:01Z",
+          },
+        ],
+      },
+    });
+  });
+  await active(page, base + "/tasks");
+  await page.getByLabel("运行 ID").fill(fid(500));
+  await page.getByRole("button", { name: "查询时间线" }).click();
+  await expect(page.getByText(/run\.started/)).toHaveCount(1);
+  await page.getByRole("button", { name: "读取后续事件" }).click();
+  await expect(page.getByText(/run\.finished/)).toHaveCount(1);
+  await expect(page.getByText(/run\.started/)).toHaveCount(1);
+});
+
 test("local login, complete registered pages, and SPA navigation with a persistent shell", async ({
   page,
   context,

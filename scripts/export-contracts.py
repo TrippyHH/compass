@@ -6,6 +6,7 @@ from compass_agent.main import app
 from compass_agent.schemas import (
     AdhocQueryResponse,
     AnalysisCancelAck,
+    AnalysisRunStatus,
     AvailableModels,
     CallRecordView,
     CallResponse,
@@ -26,7 +27,10 @@ from compass_agent.schemas import (
     RoutedModelEvent,
     RoutingFeatures,
     RoutingMetrics,
+    RunDecisionView,
     RunPacket,
+    RunTimelineView,
+    RunUsageView,
     SavedProvider,
 )
 
@@ -54,6 +58,10 @@ schemas = {
     "model-observability-status.schema.json": ObservabilityStatus,
     "model-comparison.schema.json": ModelComparison,
     "analysis-run-packet.schema.json": RunPacket,
+    "analysis-run-timeline.schema.json": RunTimelineView,
+    "analysis-run-decision.schema.json": RunDecisionView,
+    "analysis-run-status.schema.json": AnalysisRunStatus,
+    "analysis-run-usage.schema.json": RunUsageView,
     "analysis-cancel-ack.schema.json": AnalysisCancelAck,
     "retail-catalog.schema.json": RetailCatalog,
     "adhoc-query-response.schema.json": AdhocQueryResponse,

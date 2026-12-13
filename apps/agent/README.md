@@ -28,10 +28,14 @@ Agent Runtime 与推理业务应用。FastAPI + SQLAlchemy + psycopg + Alembic�
 
 ## 配置
 
+异步分析默认每租户最多排队 24 条 Job、并发执行 2 条。设置 `COMPASS_TENANT_RUN_LIMITS` 可按可信租户 UUID 覆盖队列、并发和顺序执行器的单次 Run 预算。例如 `{"00000000-0000-0000-0000-000000000001":{"queue":8,"concurrent":1,"run_tokens":12000}}`。
+
 | 配置                                    | 用途                                                                               | 缺失行为                     |
 | --------------------------------------- | ---------------------------------------------------------------------------------- | ---------------------------- |
 | `DATABASE_URL`                          | Agent 运行库                                                                       | 依赖数据库的操作拒绝         |
 | `COMPASS_AGENT_SERVICE_TOKEN`           | BFF → Agent 服务身份                                                               | 模型接口返回 503             |
+| `COMPASS_WORKER_SERVICE_TOKEN`          | Worker → Agent 内部任务接口身份                                                    | Worker API 返回 503          |
+| `COMPASS_WORKER_API_ENABLED`            | 显式启用已部署的 Worker 执行器协议                                                 | 默认关闭并返回 503           |
 | `COMPASS_MODEL_ENCRYPTION_KEY`          | 凭据与续接密文保护（Fernet 信封）                                                  | 不能保存或调用模型           |
 | `COMPASS_MODEL_ALLOWED_ORIGINS`         | 精确 HTTPS origin 白名单，逗号分隔                                                 | 默认 DeepSeek 与 JEV 官方    |
 | `COMPASS_MODEL_ALLOW_LOCAL_HTTP`        | 本地回环 HTTP 诊断                                                                 | 默认允许 loopback，仅本地    |

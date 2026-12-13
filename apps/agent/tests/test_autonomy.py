@@ -1133,7 +1133,12 @@ def test_adhoc_http_endpoints_are_authorized_and_bounded() -> None:
         app.state.run_registry = previous_registry
 
 
-def test_run_start_accepts_constraints_and_reports_plan_mode() -> None:
+def test_run_start_accepts_constraints_and_reports_plan_mode(monkeypatch) -> None:
+    # 本用例只验证请求约束和事件，不依赖 PostgreSQL。
+    from compass_agent import run_api
+
+    monkeypatch.setattr(run_api, "_durable", lambda _request: None)
+
     class ConstraintsExecutor:
         async def run(self, command, context, control, emit, observation=None):
             return control.commit(RunCompleted(final_answer="无计划回答。", file=retail_none()))

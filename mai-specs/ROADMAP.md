@@ -7,6 +7,7 @@
 | 999  | [Compass 产品立项与课程 Landing Page App](999-compass-product-course-landing-app/BRIEF.md)    | standard | P1     | 完成 Compass 电商 DataAgent 的产品需求定义与交互原型开发，并开发面向《企业级Agent工程架构实战营》的多个 Landing Page。 |
 | 997  | [Home 优化与课程内容完善](997-home-course-content-improvement/BRIEF.md)                       | standard | P1     | 优化 Compass Home 的课程展示与学习指南，完善课程全貌、学习路径、实战任务及交付说明，提升整套课程内容的完整性与一致性。 |
 | 993  | [第 11 课：企业级 LLM Runtime 架构选型、多模型接入与管理](993-lesson-11-llm-runtime/BRIEF.md) | standard | P1     | 为 Compass 完成 LLM Runtime 技术架构选型、多模型统一接入与真实调用调通，并提供相应的模型配置、连接测试与基础管理能力。 |
+| 984 | [第 20 课：异步 Runtime 与故障恢复](984-lesson-20-fault-recovery/BRIEF.md) | standard | P1 | 实现异步任务接收、Worker 执行、租约接管、租户资源治理和运行事件恢复。 |
 
 ## 进行中
 

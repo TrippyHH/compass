@@ -98,6 +98,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/analysis/runs/{run_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Run Status
+         * @description 查询所属 Run 的持久状态，允许客户端在断线后恢复状态。
+         */
+        get: operations["get_run_status_v1_analysis_runs__run_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/analysis/runs/{run_id}/cancel": {
         parameters: {
             query?: never;
@@ -135,6 +155,43 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/analysis/runs/{run_id}/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Stream Run Events
+         * @description 从 PostgreSQL 事件日志按游标续读；连接关闭不会影响 Run 生命周期。
+         */
+        get: operations["stream_run_events_v1_analysis_runs__run_id__events_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/analysis/runs/{run_id}/timeline": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Run Timeline */
+        get: operations["get_run_timeline_v1_analysis_runs__run_id__timeline_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/analysis/sessions": {
         parameters: {
             query?: never;
@@ -161,6 +218,23 @@ export interface paths {
         };
         /** Get Session */
         get: operations["get_session_v1_analysis_sessions__session_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/analysis/usage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Workspace Usage */
+        get: operations["get_workspace_usage_v1_analysis_usage_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -604,6 +678,57 @@ export interface components {
             timeout_seconds: number | null;
         };
         /**
+         * AnalysisFileNone
+         * @description 本次 Run 没有导出候选（例如只查了渠道或闲聊）。
+         */
+        AnalysisFileNone: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            status: "none";
+        };
+        /**
+         * AnalysisFileReady
+         * @description 随成功终态返回的一份有界 CSV；内容为 Base64。
+         */
+        AnalysisFileReady: {
+            /** Content Base64 */
+            content_base64: string;
+            /**
+             * Media Type
+             * @default text/csv
+             * @constant
+             */
+            media_type: "text/csv";
+            /** Name */
+            name: string;
+            /** Size */
+            size: number;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            status: "ready";
+        };
+        /**
+         * AnalysisFileUnavailable
+         * @description 有导出意图但文件不可用；有效最终回答仍可提交。
+         */
+        AnalysisFileUnavailable: {
+            /**
+             * Reason
+             * @default no_product_result
+             * @enum {string}
+             */
+            reason: "export_failed" | "export_too_large" | "no_product_result";
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            status: "unavailable";
+        };
+        /**
          * AnalysisHistoryItem
          * @description 当前页面保留的一对已完成问题和最终回答。
          */
@@ -655,6 +780,29 @@ export interface components {
             session_id?: string | null;
             /** Showcase */
             showcase?: ("dynamic_workflow" | "budget_proposal" | "weekly_review") | null;
+        };
+        /**
+         * AnalysisRunStatus
+         * @description 通过 Run ID 查询已受理的任务状态；结果来自已提交快照。
+         */
+        AnalysisRunStatus: {
+            /**
+             * Request Id
+             * Format: uuid
+             */
+            request_id: string;
+            /** Result */
+            result?: (components["schemas"]["RunCompleted"] | components["schemas"]["RunFailed"] | components["schemas"]["RunCanceled"] | components["schemas"]["RunCleanupUnconfirmed"] | components["schemas"]["RunHandoff"] | components["schemas"]["RunWaiting"]) | null;
+            /**
+             * Run Id
+             * Format: uuid
+             */
+            run_id: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "queued" | "running" | "waiting" | "paused" | "cancelling" | "completed" | "failed" | "canceled";
         };
         /** AnalysisRunView */
         AnalysisRunView: {
@@ -726,6 +874,34 @@ export interface components {
              */
             updated_at: string;
         };
+        /**
+         * ArtifactView
+         * @description Run-scoped registered artifact; content is bounded and may be redacted later.
+         */
+        ArtifactView: {
+            /**
+             * Artifact Id
+             * Format: uuid
+             */
+            artifact_id: string;
+            /**
+             * Content Base64
+             * @default
+             */
+            content_base64: string;
+            /** Media Type */
+            media_type: string;
+            /** Name */
+            name: string;
+            /** Sha256 */
+            sha256: string;
+            /** Size */
+            size: number;
+            /** Step Id */
+            step_id?: string | null;
+            /** Tool Call Id */
+            tool_call_id?: string | null;
+        };
         /** AttemptSummary */
         AttemptSummary: {
             /**
@@ -793,6 +969,57 @@ export interface components {
         AvailableModels: {
             /** Items */
             items: components["schemas"]["AvailableModel"][];
+        };
+        /**
+         * BudgetView
+         * @description 当前 Run 的预算消耗与剩余约束；只用于展示和终态诊断。
+         */
+        BudgetView: {
+            /**
+             * Cost Micros Limit
+             * @default 500000
+             */
+            cost_micros_limit: number;
+            /**
+             * Cost Micros Used
+             * @default 0
+             */
+            cost_micros_used: number;
+            /**
+             * Steps Limit
+             * @default 20
+             */
+            steps_limit: number | null;
+            /**
+             * Steps Used
+             * @default 0
+             */
+            steps_used: number;
+            /**
+             * Tokens Limit
+             * @default 160000
+             */
+            tokens_limit: number;
+            /**
+             * Tokens Used
+             * @default 0
+             */
+            tokens_used: number;
+            /**
+             * Tool Calls Limit
+             * @default 40
+             */
+            tool_calls_limit: number;
+            /**
+             * Tool Calls Used
+             * @default 0
+             */
+            tool_calls_used: number;
+            /**
+             * Unknown Usage Calls
+             * @default 0
+             */
+            unknown_usage_calls: number;
         };
         /** CallRecordView */
         CallRecordView: {
@@ -1363,6 +1590,66 @@ export interface components {
              */
             status: "not_requested" | "valid" | "invalid";
         };
+        /**
+         * PlanItemView
+         * @description 计划中的一个事项；status 由 Runtime 维护，模型只能申请转换。
+         */
+        PlanItemView: {
+            /** Depends On */
+            depends_on?: string[];
+            /** Id */
+            id: string;
+            /** Reason */
+            reason?: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "pending" | "in_progress" | "completed" | "skipped" | "failed";
+            /** Title */
+            title: string;
+        };
+        /**
+         * PlanView
+         * @description 当前 Run 的计划快照；version 0 表示尚未接受计划。
+         */
+        PlanView: {
+            /** Active Id */
+            active_id?: string | null;
+            /** Completed */
+            completed: number;
+            /** Items */
+            items?: components["schemas"]["PlanItemView"][];
+            /** Total */
+            total: number;
+            /** Version */
+            version: number;
+        };
+        /**
+         * ProductRow
+         * @description 成功终态携带的商品贡献行；用于同时展示品名与 SPU 编码。
+         */
+        ProductRow: {
+            /** Channel Code */
+            channel_code: string;
+            /** Compare Paid Cent */
+            compare_paid_cent?: number | null;
+            /** Delta Cent */
+            delta_cent?: number | null;
+            /** Name */
+            name: string;
+            /** Paid Cent */
+            paid_cent: number;
+            /** Spu Code */
+            spu_code: string;
+        };
+        /** ProposalPeriod */
+        ProposalPeriod: {
+            /** End */
+            end: string;
+            /** Start */
+            start: string;
+        };
         /** ProviderCreate */
         ProviderCreate: {
             /** Alias */
@@ -1570,6 +1857,107 @@ export interface components {
         };
         /** RootModel[Union[AnalysisCancelAccepted, AnalysisCancelAlreadyTerminal]] */
         RootModel_Union_AnalysisCancelAccepted__AnalysisCancelAlreadyTerminal__: components["schemas"]["AnalysisCancelAccepted"] | components["schemas"]["AnalysisCancelAlreadyTerminal"];
+        /** RunApprovalView */
+        RunApprovalView: {
+            /**
+             * Approval Id
+             * Format: uuid
+             */
+            approval_id: string;
+            /**
+             * Arguments Preview
+             * @default
+             */
+            arguments_preview: string;
+            /**
+             * Effect
+             * @enum {string}
+             */
+            effect: "read_only" | "local_artifact" | "external_write" | "unknown";
+            /**
+             * Policy
+             * @default approval_required
+             * @constant
+             */
+            policy: "approval_required";
+            /**
+             * Reason
+             * @default 该工具需要人工批准后才能执行。
+             */
+            reason: string;
+            /** Tool Name */
+            tool_name: string;
+        };
+        /**
+         * RunCanceled
+         * @description 用户终止、断流或进程关闭后的唯一终止终态。
+         */
+        RunCanceled: {
+            /**
+             * Message
+             * @default
+             */
+            message: string;
+            /**
+             * Reason
+             * @default user
+             * @enum {string}
+             */
+            reason: "user" | "disconnect" | "shutdown";
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            status: "canceled";
+        };
+        /**
+         * RunCleanupUnconfirmed
+         * @description 无法确认执行资源已退出时返回，提示页面结果待确认。
+         */
+        RunCleanupUnconfirmed: {
+            /** Action Id */
+            action_id?: string | null;
+            /**
+             * Error Code
+             * @default resource_cleanup_failed
+             */
+            error_code: string;
+            /**
+             * Message
+             * @default
+             */
+            message: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            status: "cleanup_unconfirmed";
+        };
+        /**
+         * RunCompleted
+         * @description 唯一成功终态：必须带最终回答、文件状态与预算摘要。
+         */
+        RunCompleted: {
+            /** Artifacts */
+            artifacts?: components["schemas"]["ArtifactView"][];
+            budget?: components["schemas"]["BudgetView"];
+            draft?: components["schemas"]["WorkflowSaveOfferView"] | null;
+            /** File */
+            file: components["schemas"]["AnalysisFileNone"] | components["schemas"]["AnalysisFileUnavailable"] | components["schemas"]["AnalysisFileReady"];
+            /** Final Answer */
+            final_answer: string;
+            plan?: components["schemas"]["PlanView"] | null;
+            /** Products */
+            products?: components["schemas"]["ProductRow"][];
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            status: "completed";
+            /** Verified */
+            verified?: components["schemas"]["VerifiedClaimView"][];
+            workflow?: components["schemas"]["WorkflowUseView"] | null;
+        };
         /** RunDecisionRequest */
         RunDecisionRequest: {
             /**
@@ -1577,11 +1965,15 @@ export interface components {
              * @enum {string}
              */
             decision: "approve" | "reject";
+            /** Wait Id */
+            wait_id?: string | null;
         };
         /** RunDecisionView */
         RunDecisionView: {
             /** Message */
             message: string;
+            /** Resume After */
+            resume_after?: number | null;
             /**
              * Run Id
              * Format: uuid
@@ -1592,6 +1984,248 @@ export interface components {
              * @enum {string}
              */
             status: "approved" | "rejected" | "expired";
+            /**
+             * Wait Id
+             * Format: uuid
+             */
+            wait_id: string;
+        };
+        /**
+         * RunFailed
+         * @description 执行失败终态；error_code 是安全枚举，stop_reason 给出可区分的停止条件。
+         */
+        RunFailed: {
+            budget?: components["schemas"]["BudgetView"];
+            /** Error Code */
+            error_code: string;
+            /**
+             * Message
+             * @default
+             */
+            message: string;
+            plan?: components["schemas"]["PlanView"] | null;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            status: "failed";
+            /** Stop Reason */
+            stop_reason?: string | null;
+        };
+        /**
+         * RunHandoff
+         * @description 需要人工介入：交还控制权并保留已有验证结果，不再派发模型或工具。
+         */
+        RunHandoff: {
+            budget?: components["schemas"]["BudgetView"];
+            /**
+             * Message
+             * @default
+             */
+            message: string;
+            /** Partial Answer */
+            partial_answer?: string | null;
+            plan?: components["schemas"]["PlanView"] | null;
+            /**
+             * Reason
+             * @default manual_review
+             * @constant
+             */
+            reason: "manual_review";
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            status: "handoff";
+            /** Verified Steps */
+            verified_steps?: components["schemas"]["VerifiedStepView"][];
+        };
+        /** RunProposalView */
+        RunProposalView: {
+            /** Activity */
+            activity: string;
+            /** Adjustment Cent */
+            adjustment_cent: number;
+            baseline: components["schemas"]["ProposalPeriod"];
+            /** Channel Code */
+            channel_code: string;
+            current: components["schemas"]["ProposalPeriod"];
+            /**
+             * Evidence Summary
+             * @default
+             */
+            evidence_summary: string;
+            /** Max Adjustment Cent */
+            max_adjustment_cent: number;
+            /**
+             * Proposal Id
+             * Format: uuid
+             */
+            proposal_id: string;
+            /**
+             * Revision
+             * @default 1
+             */
+            revision: number;
+            /** Title */
+            title: string;
+        };
+        /** RunTimelineAttempt */
+        RunTimelineAttempt: {
+            /**
+             * Attempt Id
+             * Format: uuid
+             */
+            attempt_id: string;
+            /** Ended At */
+            ended_at?: string | null;
+            /** Epoch */
+            epoch: number;
+            /** Error Code */
+            error_code?: string | null;
+            /**
+             * Reason
+             * @enum {string}
+             */
+            reason: "initial" | "lease_takeover" | "resumed";
+            /**
+             * Started At
+             * Format: date-time
+             */
+            started_at: string;
+            /** Status */
+            status: string;
+        };
+        /** RunTimelineEvent */
+        RunTimelineEvent: {
+            /** Action Id */
+            action_id?: string | null;
+            /** Attempt Id */
+            attempt_id?: string | null;
+            /** Error Code */
+            error_code?: string | null;
+            /** Model Call Id */
+            model_call_id?: string | null;
+            /** Node Id */
+            node_id?: string | null;
+            /** Parent Node Id */
+            parent_node_id?: string | null;
+            /**
+             * Recorded At
+             * Format: date-time
+             */
+            recorded_at: string;
+            /** Seq */
+            seq: number;
+            /** Status */
+            status?: string | null;
+            /** Step Id */
+            step_id?: string | null;
+            /** Tool Call Id */
+            tool_call_id?: string | null;
+            /** Trace Id */
+            trace_id?: string | null;
+            /** Type */
+            type: string;
+        };
+        /** RunTimelineView */
+        RunTimelineView: {
+            /**
+             * Accepted At
+             * Format: date-time
+             */
+            accepted_at: string;
+            /** Attempts */
+            attempts: components["schemas"]["RunTimelineAttempt"][];
+            /** Events */
+            events: components["schemas"]["RunTimelineEvent"][];
+            /** Next Cursor */
+            next_cursor: number;
+            /**
+             * Request Id
+             * Format: uuid
+             */
+            request_id: string;
+            /**
+             * Run Id
+             * Format: uuid
+             */
+            run_id: string;
+            /** Status */
+            status: string;
+        };
+        /**
+         * RunUsageView
+         * @description 工作区快照，配额字段为其所在租户的共享上限。
+         */
+        RunUsageView: {
+            /** Estimated Cost Micros */
+            estimated_cost_micros?: number | null;
+            /** First Claim Count */
+            first_claim_count: number;
+            /** First Claim Mean Wait Ms */
+            first_claim_mean_wait_ms?: number | null;
+            /** Known Tokens */
+            known_tokens: number;
+            /** Model Calls */
+            model_calls: number;
+            /** Occupied */
+            occupied: number;
+            /** Occupied Slot Seconds */
+            occupied_slot_seconds: number;
+            /** Queued */
+            queued: number;
+            /**
+             * Sampled At
+             * Format: date-time
+             */
+            sampled_at: string;
+            /** Tenant Concurrent Limit */
+            tenant_concurrent_limit: number;
+            /**
+             * Tenant Id
+             * Format: uuid
+             */
+            tenant_id: string;
+            /** Tenant Queue Limit */
+            tenant_queue_limit: number;
+            /** Unknown Usage Calls */
+            unknown_usage_calls: number;
+            /** Waiting */
+            waiting: number;
+            /**
+             * Window Start
+             * Format: date-time
+             */
+            window_start: string;
+            /**
+             * Workspace Id
+             * Format: uuid
+             */
+            workspace_id: string;
+        };
+        /**
+         * RunWaiting
+         * @description 人工决策点；外层 Run 的唯一终态。budget proposal 与工具审批二选一。
+         */
+        RunWaiting: {
+            approval?: components["schemas"]["RunApprovalView"] | null;
+            /**
+             * Message
+             * @default 等待人工决策
+             */
+            message: string;
+            proposal?: components["schemas"]["RunProposalView"] | null;
+            /**
+             * Run Id
+             * Format: uuid
+             */
+            run_id: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            status: "waiting";
             /**
              * Wait Id
              * Format: uuid
@@ -1703,6 +2337,36 @@ export interface components {
             /** Error Type */
             type: string;
         };
+        /**
+         * VerifiedClaimView
+         * @description 已通过核对的结论声明；source_query_ids 指向本 Run 的真实查询。
+         */
+        VerifiedClaimView: {
+            /**
+             * Detail
+             * @default
+             */
+            detail: string;
+            /** Kind */
+            kind: string;
+            /** Source Query Ids */
+            source_query_ids?: string[];
+        };
+        /**
+         * VerifiedStepView
+         * @description 人工移交时保留的已验证步骤摘要。
+         */
+        VerifiedStepView: {
+            /**
+             * Summary
+             * @default
+             */
+            summary: string;
+            /** Title */
+            title: string;
+            /** Todo Id */
+            todo_id: string;
+        };
         /** WorkflowAssetPage */
         WorkflowAssetPage: {
             /** Items */
@@ -1797,6 +2461,40 @@ export interface components {
              * @default
              */
             summary: string;
+        };
+        /**
+         * WorkflowSaveOfferView
+         * @description 成功终态携带的保存邀请引用；详情由独立接口读取。
+         */
+        WorkflowSaveOfferView: {
+            /**
+             * Draft Id
+             * Format: uuid
+             */
+            draft_id: string;
+            /** Entry Contract */
+            entry_contract: string;
+            /** Name */
+            name: string;
+        };
+        /**
+         * WorkflowUseView
+         * @description 本次 Run 实际使用的工作流来源。
+         */
+        WorkflowUseView: {
+            /** Asset Id */
+            asset_id?: string | null;
+            /** Definition Version */
+            definition_version?: number | null;
+            /** Entry Contract */
+            entry_contract?: string | null;
+            /**
+             * Mode
+             * @enum {string}
+             */
+            mode: "generated" | "reused" | "fixed";
+            /** Name */
+            name?: string | null;
         };
     };
     responses: never;
@@ -1933,6 +2631,37 @@ export interface operations {
             };
         };
     };
+    get_run_status_v1_analysis_runs__run_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AnalysisRunStatus"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     cancel_run_v1_analysis_runs__run_id__cancel_post: {
         parameters: {
             query?: never;
@@ -1999,6 +2728,73 @@ export interface operations {
             };
         };
     };
+    stream_run_events_v1_analysis_runs__run_id__events_get: {
+        parameters: {
+            query?: {
+                after?: number;
+            };
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_run_timeline_v1_analysis_runs__run_id__timeline_get: {
+        parameters: {
+            query?: {
+                after?: number;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunTimelineView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_sessions_v1_analysis_sessions_get: {
         parameters: {
             query?: never;
@@ -2037,6 +2833,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AnalysisSessionDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_workspace_usage_v1_analysis_usage_get: {
+        parameters: {
+            query?: {
+                window_hours?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunUsageView"];
                 };
             };
             /** @description Validation Error */

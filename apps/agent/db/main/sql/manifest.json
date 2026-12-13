@@ -1,9 +1,9 @@
 {
   "owner": "agent",
   "databaseKey": "main",
-  "feature": "985",
+  "feature": "984",
   "from": "empty",
-  "to": "0005_durable_runtime",
+  "to": "0010_analysis_job_dispatchable",
   "engine": "PostgreSQL 17",
   "tool": "Alembic 1.15 / SQLAlchemy 2.0",
   "sourceRevision": "working-tree; fixed by source SHA-256",
@@ -27,16 +27,36 @@
     {
       "source": "migrations/versions/0005_durable_runtime.py",
       "sha256": "4c55e266411671829215da3fe8134d2e4ea0dfaa9781fb873a304a90ecb73f16"
+    },
+    {
+      "source": "migrations/versions/0006_analysis_job.py",
+      "sha256": "09ea843d3353829ff33a80b55011e647391c9fe9a89f064186ccc4cdcd736335"
+    },
+    {
+      "source": "migrations/versions/0007_analysis_run_events.py",
+      "sha256": "b677b11111905cdd1af6f7c225a8c9bfac7c97be7b256e682652d060696abd3a"
+    },
+    {
+      "source": "migrations/versions/0008_analysis_checkpoints.py",
+      "sha256": "07644dcce1451852581b652817ae93750b6e25067b151385529408e7500beaa1"
+    },
+    {
+      "source": "migrations/versions/0009_analysis_job_input.py",
+      "sha256": "e9d21a79ac583453d17195715774c3029cccb22cfa3758de24738bfca3b76532"
+    },
+    {
+      "source": "migrations/versions/0010_analysis_job_dispatchable.py",
+      "sha256": "2faca86279bc2467650e69611e6e953fae37affd5938cde52b36eaad656c75e7"
     }
   ],
   "bootstrap": "sql/bootstrap.sql",
-  "bootstrapSha256": "a3682d8cb79bab080c5564a43b3468117de7970403c1199ad423465032a02c90",
-  "incremental": "sql/upgrades/0001_demo_fixture__0005_durable_runtime.sql",
-  "incrementalSha256": "f6f930c7526728ee02ac9ea1262bb193f78610a3d015f77269b6787aaf33c5eb",
+  "bootstrapSha256": "179aab0e8ab462c5f10243be739714c2fc9abece6fbc3d52a2bb99bb9aa99373",
+  "incremental": "sql/upgrades/0005_durable_runtime__0010_analysis_job_dispatchable.sql",
+  "incrementalSha256": "ab3adc0f5a20a120a6806289d28950d85e5ea66d4aa461bb7cc12860bfe721db",
   "generate": "pnpm db:sql -F agent",
   "apply": "pnpm db:migrate -F agent",
   "prerequisites": "Owned agent/main database; DATABASE_URL only for offline SQL generation; apply with the Alembic migration entry",
   "transaction": "single transaction (PostgreSQL DDL)",
-  "dataImpact": "Adds analysis_session, analysis_message, analysis_run and analysis_wait for durable sessions and HITL waits; existing demo, business, model and workflow rows are unchanged",
-  "recovery": "Restore a verified backup into a new owned database; verify alembic_version=0005 and runtime grants before switching"
+  "dataImpact": "Adds durable analysis_job input payloads and a dispatchable marker defaulting false, fenced worker leases, sequenced Run events, worker attempts and versioned checkpoints; existing rows are unchanged",
+  "recovery": "Restore a verified backup into a new owned database; verify alembic_version=0010 and runtime grants before switching"
 }

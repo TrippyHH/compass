@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { analysisRunStart } from "../src/contracts/analysis-run";
 import { parseAnalysisCancelAck, parseRunPacket } from "../src/lib/analysis-run-contracts";
-import { relayRunPackets } from "../src/server/analysis-agent-client";
+import { relayRunEventPackets, relayRunPackets } from "../src/server/analysis-agent-client";
 import { isModelRoute } from "../src/server/http/model-routes";
 import { handleAnalysisRunRoute } from "../src/server/http/analysis-run-handler";
 import { ApplicationError } from "../src/server/platform/errors";
@@ -81,6 +81,22 @@ async function read(stream: ReadableStream<Uint8Array>): Promise<RunPacket[]> {
 }
 
 describe("analysis run contracts", () => {
+  it.each(["live", "replay"])(
+    "stops %s before forwarding a frame after revocation",
+    async (mode) => {
+      const checkAccess = vi.fn().mockResolvedValueOnce(true).mockRejectedValue(new Error("撤权"));
+      const source = upstream([frame(started) + frame(toolStarted)]);
+      const stream =
+        mode === "live"
+          ? relayRunPackets(source, REQUEST_ID, checkAccess)
+          : relayRunEventPackets(source, RUN_ID, 0, checkAccess);
+      const reader = stream.getReader();
+      expect(new TextDecoder().decode((await reader.read()).value)).toContain("run.started");
+      await expect(reader.read()).rejects.toThrow();
+      expect(checkAccess).toHaveBeenCalledTimes(2);
+    },
+  );
+
   it("rejects unknown browser fields and oversized history", () => {
     expect(() =>
       analysisRunStart.parse({
@@ -131,6 +147,69 @@ describe("analysis run contracts", () => {
       "run.finished",
     ]);
     expect(new Set(output.map((item) => item.run_id))).toEqual(new Set([RUN_ID]));
+  });
+
+  it("relays cursor events without changing their durable sequence", async () => {
+    const text = [toolStarted, toolFinished, finished]
+      .map((item) => `id: ${item.seq}\n${frame(item)}`)
+      .join("");
+    const output = await new Response(relayRunEventPackets(upstream([text]), RUN_ID, 1)).text();
+    expect(output).toContain("id: 2");
+    expect(output).toContain("id: 4");
+    expect(output).toContain('"seq":4');
+  });
+
+  it("rejects a gap in resumed event sequence", async () => {
+    const stream = relayRunEventPackets(upstream([frame(toolFinished)]), RUN_ID, 1);
+    await expect(new Response(stream).text()).rejects.toBeDefined();
+  });
+
+  it("relays the final answer after a historical approval wait", async () => {
+    const waiting = packet(2, {
+      type: "run.finished",
+      result: {
+        status: "waiting",
+        run_id: RUN_ID,
+        wait_id: "55555555-5555-4555-8555-555555555555",
+        approval: {
+          approval_id: "55555555-5555-4555-8555-555555555555",
+          tool_name: "apply_budget",
+          effect: "external_write",
+          arguments_preview: "",
+          reason: "等待审批",
+          policy: "approval_required",
+        },
+        message: "等待审批",
+      },
+    });
+    const resumed = { ...finished, seq: 3 };
+    const output = await new Response(
+      relayRunEventPackets(upstream([frame(waiting), frame(resumed)]), RUN_ID, 1),
+    ).text();
+    expect(output).toContain("id: 2");
+    expect(output).toContain("id: 3");
+  });
+
+  it("changes to the final answer phase only on its structured event", () => {
+    let state = beginRun(REQUEST_ID);
+    const narration = packet(1, {
+      type: "execution.node",
+      id: "narration",
+      kind: "narration",
+      status: "completed",
+      revision: 1,
+      title: "过程说明",
+      summary: "最终回答会在后续出现",
+      started_at_ms: 1,
+      depends_on: [],
+      preview: "",
+    });
+    state = applyRunEvent(state, narration);
+    expect(state.finalAnswerStarted).toBe(false);
+    const phase = parseRunPacket(packet(2, { type: "finalAnswer.started" }));
+    state = applyRunEvent(state, phase);
+    expect(state.finalAnswerStarted).toBe(true);
+    expect(state.finalAnswer).toBeNull();
   });
 
   it("rejects a gap, a mismatched request or a stream without a terminal", async () => {
@@ -272,7 +351,7 @@ describe("analysis run BFF route", () => {
   const TENANT = "11111111-1111-4111-8111-111111111111";
   const WORKSPACE = "22222222-2222-4222-8222-222222222222";
 
-  function executeFor(spy: { scopes: unknown[] }, fail = false) {
+  function executeFor(spy: { scopes: unknown[]; routes?: unknown[] }, fail = false) {
     return (async (
       _token: string,
       _mode: string,
@@ -281,11 +360,12 @@ describe("analysis run BFF route", () => {
       if (fail) throw new ApplicationError("forbidden", "当前账号无权发起分析。");
       const value = await work({
         models: {
-          authorize: async (_token: string, _route: unknown, scope: unknown) => {
+          authorize: async (_token: string, route: { purpose: string }, scope: unknown) => {
             spy.scopes.push(scope);
+            spy.routes?.push(route);
             return {
               actor_user_id: "actor",
-              purpose: "chat",
+              purpose: route.purpose,
               scope: { kind: "tenant", tenant_id: TENANT, workspace_id: WORKSPACE },
             };
           },
@@ -336,7 +416,7 @@ describe("analysis run BFF route", () => {
     expect(response?.headers.get("x-compass-trace-id")).toBe("a".repeat(32));
     const text = await response!.text();
     expect(text).toContain('"run.finished"');
-    expect(spy.scopes).toEqual([{ tenantId: TENANT, workspaceId: WORKSPACE }]);
+    expect(spy.scopes).toEqual(Array(5).fill({ tenantId: TENANT, workspaceId: WORKSPACE }));
     const [, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
     const forwarded = JSON.parse(String(init.body));
     expect(forwarded).toMatchObject({ request_id: REQUEST_ID, question: "比较两段渠道" });
@@ -366,6 +446,169 @@ describe("analysis run BFF route", () => {
     expect(url).toContain("/v1/analysis/sessions");
     vi.unstubAllGlobals();
     vi.unstubAllEnvs();
+  });
+
+  it("rejects approval receipts for another wait or the opposite decision", async () => {
+    vi.stubEnv("COMPASS_AGENT_SERVICE_TOKEN", "service-token");
+    const receipt = { run_id: RUN_ID, wait_id: REQUEST_ID, status: "approved", message: "已批准" };
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(Response.json({ ...receipt, wait_id: OTHER_RUN }))
+      .mockResolvedValueOnce(Response.json({ ...receipt, status: "rejected" }))
+      .mockResolvedValueOnce(Response.json(receipt));
+    vi.stubGlobal("fetch", fetchMock);
+    const options = {
+      ...input({ decision: "approve", wait_id: REQUEST_ID }, [
+        "analysis",
+        "runs",
+        RUN_ID,
+        "decision",
+      ]),
+      request: new Request(
+        `http://localhost/api/web/v1/analysis/runs/${RUN_ID}/decision?tenantId=${TENANT}&workspaceId=${WORKSPACE}`,
+        { method: "POST" },
+      ),
+    };
+    await expect(handleAnalysisRunRoute(options)).rejects.toMatchObject({ code: "unavailable" });
+    await expect(handleAnalysisRunRoute(options)).rejects.toMatchObject({ code: "unavailable" });
+    expect(await (await handleAnalysisRunRoute(options))?.json()).toEqual(receipt);
+  });
+
+  it("reads queued status under chat permission and rejects a different run", async () => {
+    vi.stubEnv("COMPASS_AGENT_SERVICE_TOKEN", "service-token");
+    const status = { run_id: RUN_ID, request_id: REQUEST_ID, status: "queued", result: null };
+    vi.stubGlobal(
+      "fetch",
+      vi
+        .fn()
+        .mockResolvedValueOnce(Response.json(status))
+        .mockResolvedValueOnce(Response.json({ ...status, run_id: OTHER_RUN })),
+    );
+    const spy = { scopes: [], routes: [] };
+    const options = {
+      ...input(undefined, ["analysis", "runs", RUN_ID], "GET"),
+      request: new Request(
+        `http://localhost/api/web/v1/analysis/runs/${RUN_ID}?tenantId=${TENANT}&workspaceId=${WORKSPACE}`,
+      ),
+      execute: executeFor(spy),
+    };
+    const reply = await handleAnalysisRunRoute(options);
+    expect(reply?.headers.get("cache-control")).toContain("no-store");
+    expect(await reply?.json()).toEqual(status);
+    expect(spy.routes).toEqual([{ kind: "tenant", purpose: "chat" }]);
+    await expect(handleAnalysisRunRoute(options)).rejects.toMatchObject({ code: "unavailable" });
+  });
+
+  it("authorizes and proxies persisted run events from a requested cursor", async () => {
+    vi.stubEnv("COMPASS_AGENT_SERVICE_TOKEN", "service-token");
+    const frames = [toolFinished, finished]
+      .map((item) => `id: ${item.seq}\n${JSON.stringify(item).replace(/^/, "data: ")}\n\n`)
+      .join("");
+    const fetchMock = vi.fn(
+      async () => new Response(frames, { headers: { "content-type": "text/event-stream" } }),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    const request = new Request(
+      `http://127.0.0.1:3000/api/web/v1/analysis/runs/${RUN_ID}/events?tenantId=${TENANT}&workspaceId=${WORKSPACE}&after=2`,
+    );
+    const response = await handleAnalysisRunRoute({
+      request,
+      token: "session-token",
+      method: "GET",
+      path: ["analysis", "runs", RUN_ID, "events"],
+      body: undefined,
+      execute: executeFor({ scopes: [] }),
+    });
+    expect(response?.status).toBe(200);
+    expect(response?.headers.get("cache-control")).toBe("private, no-store");
+    const body = await response!.text();
+    expect(body).toContain("id: 3");
+    expect(body).toContain('"seq":4');
+    const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
+    expect(url).toContain("after=2");
+    expect(new Headers(init.headers).get("x-compass-context")).toBeTruthy();
+    vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
+  });
+
+  it("requests manage scope and rejects extra fields in a timeline response", async () => {
+    vi.stubEnv("COMPASS_AGENT_SERVICE_TOKEN", "service-token");
+    const upstream = {
+      run_id: RUN_ID,
+      request_id: REQUEST_ID,
+      accepted_at: "2026-12-08T00:00:00Z",
+      status: "running",
+      next_cursor: 1,
+      attempts: [],
+      events: [],
+    };
+    const fetchMock = vi.fn().mockImplementation(() => Promise.resolve(Response.json(upstream)));
+    vi.stubGlobal("fetch", fetchMock);
+    const spy: { scopes: unknown[]; routes: unknown[] } = { scopes: [], routes: [] };
+    const request = new Request(
+      `http://127.0.0.1:3000/api/web/v1/analysis/runs/${RUN_ID}/timeline?tenantId=${TENANT}&workspaceId=${WORKSPACE}&after=1`,
+    );
+    const query = {
+      request,
+      token: "session-token",
+      method: "GET",
+      path: ["analysis", "runs", RUN_ID, "timeline"],
+      body: undefined,
+      execute: executeFor(spy),
+    };
+    await expect(
+      handleAnalysisRunRoute({ ...query, execute: executeFor(spy, true) }),
+    ).rejects.toThrow();
+    expect(fetchMock).not.toHaveBeenCalled();
+    const response = await handleAnalysisRunRoute(query);
+    expect(await response?.json()).toEqual(upstream);
+    expect(spy.routes).toEqual([{ kind: "tenant", purpose: "manage" }]);
+    expect(response?.headers.get("cache-control")).toBe("private, no-store");
+    fetchMock.mockResolvedValueOnce(Response.json({ ...upstream, lease_token: "secret" }));
+    await expect(handleAnalysisRunRoute(query)).rejects.toThrow("不符合契约");
+  });
+
+  it("only relays usage for the authorized workspace and bounded window", async () => {
+    vi.stubEnv("COMPASS_AGENT_SERVICE_TOKEN", "service-token");
+    const snapshot = {
+      tenant_id: TENANT,
+      workspace_id: WORKSPACE,
+      window_start: "2026-12-07T00:00:00Z",
+      sampled_at: "2026-12-08T00:00:00Z",
+      queued: 1,
+      occupied: 1,
+      waiting: 0,
+      tenant_queue_limit: 24,
+      tenant_concurrent_limit: 2,
+      first_claim_count: 1,
+      first_claim_mean_wait_ms: 200,
+      occupied_slot_seconds: 12,
+      model_calls: 2,
+      known_tokens: 1000,
+      unknown_usage_calls: 1,
+      estimated_cost_micros: null,
+    };
+    const fetchMock = vi.fn().mockImplementation(() => Promise.resolve(Response.json(snapshot)));
+    vi.stubGlobal("fetch", fetchMock);
+    const spy: { scopes: unknown[]; routes: unknown[] } = { scopes: [], routes: [] };
+    const query = {
+      token: "session-token",
+      method: "GET",
+      path: ["analysis", "usage"],
+      body: undefined,
+      execute: executeFor(spy),
+    };
+    const base = `http://127.0.0.1:3000/api/web/v1/analysis/usage?tenantId=${TENANT}&workspaceId=${WORKSPACE}`;
+    await expect(
+      handleAnalysisRunRoute({ ...query, request: new Request(`${base}&hours=169`) }),
+    ).rejects.toThrow();
+    expect(fetchMock).not.toHaveBeenCalled();
+    const request = new Request(`${base}&hours=24`);
+    const response = await handleAnalysisRunRoute({ ...query, request });
+    expect(await response?.json()).toEqual(snapshot);
+    expect(spy.routes).toEqual([{ kind: "tenant", purpose: "manage" }]);
+    fetchMock.mockResolvedValueOnce(Response.json({ ...snapshot, workspace_id: TENANT }));
+    await expect(handleAnalysisRunRoute({ ...query, request })).rejects.toThrow("不符合契约");
   });
 
   it("rejects unauthorized callers before any upstream request", async () => {

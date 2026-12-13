@@ -6,6 +6,8 @@ import { AnalysisComposer } from "./analysis-composer";
 import { ModelsPages } from "@/features/models/pages";
 import { WorkflowPages } from "@/features/plugins/workflows";
 import { AgentRuntimePages } from "@/features/runtime/runtime-pages";
+import { RunUsagePage } from "@/features/runtime/run-usage-page";
+import { RunTimelinePage } from "@/features/runtime/run-timeline-page";
 import { Blocks } from "lucide-react";
 export function ProductContent({ payload }: { payload: PagePayload }) {
   const { page } = payload;
@@ -18,6 +20,10 @@ export function ProductContent({ payload }: { payload: PagePayload }) {
       <ModelsPages payload={payload} />
     ) : page.id === "capabilities-agent" ? (
       <AgentRuntimePages payload={payload} />
+    ) : page.id === "runs-tasks" ? (
+      <RunTimelinePage key={JSON.stringify(payload.session.scope)} payload={payload} />
+    ) : page.id === "runs-queue" || page.id === "runs-budget" ? (
+      <RunUsagePage payload={payload} />
     ) : page.kind === "placeholder" ? (
       <section className="module-placeholder">
         <div className="placeholder-icon">

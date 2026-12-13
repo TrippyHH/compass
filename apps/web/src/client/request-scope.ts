@@ -558,6 +558,93 @@ export class DocumentSession {
     };
   }
 
+  /** 从持久游标读取同一 Run；服务端重新核验当前权限后才续送事件。 */
+  resumeRunRequest<
+    E extends {
+      request_id: string;
+      run_id: string;
+      seq: number;
+      event: { type: string; result?: { status: string } };
+    },
+  >(
+    path: string,
+    runId: string,
+    after: number,
+    onEvent: (event: E) => void,
+  ): { done: Promise<void>; abort(): void } {
+    const generation = this.generation;
+    const controller = new AbortController();
+    this.controllers.add(controller);
+    const done = (async () => {
+      this.assertCurrent(generation);
+      try {
+        const response = await fetch(`/api/web/v1/${path}`, {
+          method: "GET",
+          cache: "no-store",
+          credentials: "same-origin",
+          signal: AbortSignal.any([controller.signal, AbortSignal.timeout(195_000)]),
+        });
+        this.assertCurrent(generation);
+        if (!response.ok) {
+          if (response.status === 401) this.retire("登录已失效。", "/login");
+          if (response.status === 403 || response.status === 404)
+            this.retire("访问范围已变化，请重新加载。", locationKey());
+          throw new ApiError(response.status, "无法恢复本次分析进度。");
+        }
+        if (response.headers.get("X-Compass-View-Revision") !== this.payload.session.viewRevision) {
+          this.retire("权限配置已更新，正在重新加载。", locationKey());
+          throw new ApiError(409, "页面正在重新加载。");
+        }
+        if (!response.body) throw new ApiError(503, "分析服务未返回续接事件。");
+        const reader = response.body.getReader();
+        const decoder = new TextDecoder();
+        let buffer = "";
+        let expectedSeq = after;
+        let requestId: string | null = null;
+        let received = false;
+        let finalSeen = false;
+        let terminal = false;
+        for (;;) {
+          const { value, done: finished } = await reader.read();
+          if (finished) break;
+          if (controller.signal.aborted || generation !== this.generation) break;
+          buffer += decoder.decode(value, { stream: true }).replaceAll("\r\n", "\n");
+          for (;;) {
+            const boundary = buffer.indexOf("\n\n");
+            if (boundary < 0) break;
+            const frame = buffer.slice(0, boundary);
+            buffer = buffer.slice(boundary + 2);
+            const data = frame
+              .split("\n")
+              .filter((line) => line.startsWith("data:"))
+              .map((line) => line.slice(5).trimStart())
+              .join("\n");
+            if (!data) continue;
+            const event = JSON.parse(data) as E;
+            if (event.run_id !== runId || event.seq !== expectedSeq + 1)
+              throw new ApiError(503, "续接事件编号或任务关联无效。");
+            if (requestId === null) requestId = event.request_id;
+            else if (event.request_id !== requestId)
+              throw new ApiError(503, "续接事件关联了多个请求。");
+            if (terminal) throw new ApiError(503, "终态后收到多余的续接事件。");
+            expectedSeq = event.seq;
+            received = true;
+            finalSeen = event.event.type === "run.finished";
+            terminal = finalSeen && event.event.result?.status !== "waiting";
+            this.assertCurrent(generation);
+            onEvent(event);
+          }
+        }
+        if (buffer.trim()) throw new ApiError(503, "续接事件帧不完整。");
+        if (received && !finalSeen && !controller.signal.aborted)
+          throw new ApiError(503, "续接连接中断，请再次尝试。");
+      } finally {
+        this.controllers.delete(controller);
+      }
+    })();
+    return { done, abort: () => controller.abort() };
+  }
+
   /** 创建短寿命对象 URL 并下载；退出/重置时统一回收。 */
   download(blob: Blob, filename = "compass-audit.csv") {
     this.assertCurrent(this.generation);

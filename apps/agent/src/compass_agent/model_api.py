@@ -206,6 +206,14 @@ def tenant_chat(request: Request) -> TrustedContext:
     return context
 
 
+def tenant_manage(request: Request) -> TrustedContext:
+    """来自可信 BFF 的工作区管理上下文，供运行诊断使用。"""
+    context = _context(request)
+    if context.scope.kind != "tenant" or context.purpose != "manage":
+        raise ModelAPIError("forbidden")
+    return context
+
+
 def _check_body(request: Request) -> None:
     length = request.headers.get("content-length")
     if length and length.isdigit() and int(length) > MAX_REQUEST_BYTES:

@@ -146,14 +146,18 @@ def run_payload() -> dict:
     }
 
 
-def observed_client(observed):
+def observed_client(observed, monkeypatch):
     client = observed
+    # 观测 API 用例不需要真实数据库；持久接收由独立存储测试覆盖。
+    from compass_agent import run_api
+
+    monkeypatch.setattr(run_api, "_durable", lambda _request: None)
     client.app.state.agent_executor = StubRunExecutor()
     return client
 
 
-def test_run_response_carries_trace_headers_and_emits_root(observed) -> None:
-    client = observed_client(observed)
+def test_run_response_carries_trace_headers_and_emits_root(observed, monkeypatch) -> None:
+    client = observed_client(observed, monkeypatch)
     payload = run_payload()
     response = client.post("/v1/analysis/runs", headers=tenant_headers("chat"), json=payload)
     assert response.status_code == 200
@@ -171,8 +175,8 @@ def test_run_response_carries_trace_headers_and_emits_root(observed) -> None:
     assert request_span.get_span_context().trace_id == int(trace_id, 16)
 
 
-def test_streaming_run_carries_headers_and_completes_trace(observed) -> None:
-    client = observed_client(observed)
+def test_streaming_run_carries_headers_and_completes_trace(observed, monkeypatch) -> None:
+    client = observed_client(observed, monkeypatch)
     with client.stream(
         "POST",
         "/v1/analysis/runs",
