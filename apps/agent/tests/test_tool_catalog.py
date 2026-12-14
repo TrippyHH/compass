@@ -40,7 +40,7 @@ def test_every_shipped_tool_has_one_named_directory_and_one_registration():
         module = ROOT / spec.category / spec.name / "__init__.py"
         assert module.is_file()
     for path in (ROOT / "builtin").rglob("*.py"):
-        for node in ast.walk(ast.parse(path.read_text())):
+        for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
             if isinstance(node, ast.ImportFrom):
                 assert not (node.module or "").startswith("compass_agent.tools.business"), path
 

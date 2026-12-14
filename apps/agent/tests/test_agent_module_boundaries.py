@@ -14,7 +14,7 @@ def test_tool_implementations_do_not_import_run_or_inference_orchestration():
         "compass_agent.workflows",
     )
     for path in (ROOT / "tools").rglob("*.py"):
-        for node in ast.walk(ast.parse(path.read_text())):
+        for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
             names = (
                 [alias.name for alias in node.names]
                 if isinstance(node, ast.Import)
@@ -37,7 +37,7 @@ def test_harness_has_no_runtime_or_business_implementation_dependency():
         "compass_agent.workflows",
     )
     for path in (ROOT / "harness").rglob("*.py"):
-        for node in ast.walk(ast.parse(path.read_text())):
+        for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
             names = (
                 [alias.name for alias in node.names]
                 if isinstance(node, ast.Import)
@@ -67,4 +67,6 @@ def test_root_contains_no_tool_or_workflow_business_modules():
 def test_removed_analysis_package_is_not_reintroduced():
     assert not (ROOT / "analysis").exists()
     for path in ROOT.rglob("*.py"):
-        assert "compass_agent.analysis" not in path.read_text(), path.relative_to(ROOT)
+        assert "compass_agent.analysis" not in path.read_text(encoding="utf-8"), path.relative_to(
+            ROOT
+        )

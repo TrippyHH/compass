@@ -113,6 +113,12 @@ class Settings(BaseSettings):
     compass_tool_failure_mode: Literal["stop", "continue"] = "stop"
     compass_retail_run_scope: str = ""
     compass_retail_run_readonly_dsn: SecretStr = SecretStr("")
+    # 第 21 课 Context Runtime 与 PromptOps 运行开关及只读配置
+    compass_context_runtime_enabled: bool = False
+    compass_context_optimization_enabled: bool = True
+    compass_context_results_root: str = ""
+    compass_context_scope_profiles: str = "{}"
+    compass_metric_dictionary_path: str = ""
 
     def retail_run_configuration(
         self,

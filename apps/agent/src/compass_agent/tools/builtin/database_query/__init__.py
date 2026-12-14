@@ -201,6 +201,7 @@ class DatabaseResult:
     rows: tuple[tuple[Any, ...], ...]
     truncated: bool
     next_offset: int | None = None
+    access_ref: dict[str, Any] | None = None
 
     def observation(self, *, include_result_id: bool = True) -> str:
         payload = {
@@ -228,7 +229,12 @@ def _json_value(value: Any) -> Any:
     return value
 
 
-def _bounded_result(raw_rows: list[tuple[str]], offset: int | None) -> DatabaseResult:
+def _bounded_result(
+    raw_rows: list[tuple[str]],
+    offset: int | None,
+    *,
+    access_ref: dict[str, Any] | None = None,
+) -> DatabaseResult:
     result_id = str(uuid4())
     columns: tuple[str, ...] = ()
     rows: list[tuple[Any, ...]] = []
@@ -248,7 +254,9 @@ def _bounded_result(raw_rows: list[tuple[str]], offset: int | None) -> DatabaseR
         rows.append(row)
     truncated = len(raw_rows) > len(rows)
     next_offset = offset + len(rows) if offset is not None and truncated and rows else None
-    return DatabaseResult(result_id, columns, tuple(rows), truncated, next_offset)
+    return DatabaseResult(
+        result_id, columns, tuple(rows), truncated, next_offset, access_ref=access_ref
+    )
 
 
 async def query_database(
@@ -320,9 +328,22 @@ async def _query_database_live(
                 f"FROM ({query}) AS result LIMIT {MAX_ROWS + 1}",
                 values,
             )
-            return await cursor.fetchall()
+            fetched = await cursor.fetchall()
+            # 在同一只读快照事务内采集细粒度行/列来源凭据，供历史/SSE/产物读时撤权重验
+            ref_dict: dict[str, Any] | None = None
+            if relations:
+                from compass_agent.data_connections.retail_access_refs import (
+                    collect_retail_access_ref,
+                )
 
-        return _bounded_result(await read_database(binding, control, read), offset)
+                collected = await collect_retail_access_ref(
+                    cursor, binding, query, relations=relations
+                )
+                ref_dict = collected.to_dict()
+            return fetched, ref_dict
+
+        raw_rows, ref_dict = await read_database(binding, control, read)
+        return _bounded_result(raw_rows, offset, access_ref=ref_dict)
     except (ValueError, RecursionError):
         return "invalid_parameters"
     except DatabaseIdentityMismatch:

@@ -100,6 +100,8 @@ class TitleJob:
     question: str
     selection: MainModelSelection
     context: TrustedContext
+    # 关联首笔 Run 受理时固定的 PromptGeneration（旧 Run 为 None，沿用默认 TITLE_PROMPT）
+    generation: int | None = None
 
 
 def claim_title(store: RuntimeStore) -> TitleJob | None:
@@ -143,12 +145,19 @@ def claim_title(store: RuntimeStore) -> TitleJob | None:
                 continue
             session.title_attempts += 1
             session.title_next_at = timestamp + TITLE_LEASE
+            ctx_rt = row.config_snapshot.get("contextRuntime")
+            pinned_gen = (
+                int(ctx_rt["generation"])
+                if isinstance(ctx_rt, dict) and isinstance(ctx_rt.get("generation"), int)
+                else None
+            )
             return TitleJob(
                 session.id,
                 session.title_attempts,
                 row.public_content["text"],
                 MainModelSelection.model_validate(row.config_snapshot["command"]["selection"]),
                 TrustedContext.model_validate(row.config_snapshot["context"]),
+                generation=pinned_gen,
             )
 
 
@@ -184,13 +193,34 @@ def short_title(output: str) -> str | None:
     return None
 
 
-async def generate_title(job: TitleJob, models: ModelService) -> str | None:
+async def generate_title(
+    job: TitleJob,
+    models: ModelService,
+    *,
+    store: RuntimeStore | None = None,
+) -> str | None:
     provider_id = job.selection.provider_id
     if provider_id is None:
         provider_id, _ = await RoutingService(models).provider("flash")
+    prompt_text = TITLE_PROMPT
+    if job.generation is not None and store is not None:
+        from sqlalchemy.orm import Session
+
+        from compass_agent.promptops.reader import PromptReader
+
+        reader = store.prompt_reader or PromptReader()
+
+        def _read_title_prompt() -> str:
+            with Session(store.engine) as tx:
+                (prompt,) = reader.load_exact(
+                    tx, job.generation or 0, ("support/session/title.md",)
+                )
+                return prompt.body.strip()
+
+        prompt_text = await asyncio.to_thread(_read_title_prompt)
     value = GenerateInput(
         messages=[
-            ChatMessage(role="system", content=TITLE_PROMPT),
+            ChatMessage(role="system", content=prompt_text),
             ChatMessage(role="user", content=job.question),
         ],
         max_tokens=96,
@@ -223,7 +253,7 @@ async def process_titles(
             try:
                 async with asyncio.timeout(15):
                     await check_access(job.context)
-                    title = await generate_title(job, model_factory())
+                    title = await generate_title(job, model_factory(), store=store)
             except ModelError as error:
                 retry = error.status != 403
             except TimeoutError:

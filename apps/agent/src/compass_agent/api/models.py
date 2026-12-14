@@ -433,14 +433,20 @@ class ModelBoundaryMiddleware:
                 "/v1/internal/analysis",
                 "/v1/data/",
                 "/v1/mcp/",
+                "/v1/promptops",
+                "/v1/prompt-starters",
                 "/internal/scheduler/",
             )
         )
         if scope["type"] != "http" or not private:
             return await self.app(scope, receive, send)
-        limit = (
-            2 * 1048576 if scope["method"] == "POST" and scope["path"].endswith("/tests") else 65536
-        )
+        if scope["method"] == "POST" and scope["path"].endswith("/tests"):
+            limit = 2 * 1048576
+        elif scope["path"].startswith("/v1/promptops"):
+            # PromptOps 单文件支持 256 KiB 正文及批量冲突合并载荷，放宽边界至 1 MiB
+            limit = 1024 * 1024
+        else:
+            limit = 65536
         body = bytearray()
         while True:
             msg = await receive()
@@ -448,7 +454,12 @@ class ModelBoundaryMiddleware:
                 return
             body.extend(msg.get("body", b""))
             if len(body) > limit:
-                return await error_response(ModelError("validation_failed"))(scope, receive, send)
+                err = (
+                    ModelError("prompt_too_large", 413)
+                    if scope["path"].startswith("/v1/promptops")
+                    else ModelError("validation_failed")
+                )
+                return await error_response(err)(scope, receive, send)
             if not msg.get("more_body", False):
                 break
         delivered = False

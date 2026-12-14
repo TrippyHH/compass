@@ -216,13 +216,15 @@ export async function handleDurableAnalysis(request: Request, token: string) {
                   ? "请先停止任务，等任务结束后再删除会话。"
                   : body.error.code === "invalid_session_title"
                     ? "请输入有效的会话标题。"
-                    : upstream.status === 403
-                      ? "当前权限不足。"
-                      : upstream.status === 429
-                        ? "当前任务已满，请稍后重试。你的问题已保留。"
-                        : upstream.status === 404
-                          ? "未找到会话或任务。"
-                          : "任务状态已更新，请重新加载后操作。",
+                    : body.error.code === "source_access_denied"
+                      ? "您对关联数据源的访问权限已变更，部分历史结果受限。"
+                      : upstream.status === 403
+                        ? "当前权限不足。"
+                        : upstream.status === 429
+                          ? "当前任务已满，请稍后重试。你的问题已保留。"
+                          : upstream.status === 404
+                            ? "未找到会话或任务。"
+                            : "任务状态已更新，请重新加载后操作。",
             },
           },
           {

@@ -8,6 +8,7 @@ import { ApplicationError, reject } from "../platform/errors";
 import {
   analysisErrorTraceHeaders,
   analysisArtifactAgent,
+  analysisDashboardArtifactAgent,
   cancelAnalysisRunAgent,
   startAnalysisRunAgent,
   workflowAssetAgent,
@@ -97,13 +98,14 @@ export async function handleAnalysisRunRequest(request: Request, token: string):
     const route = url.pathname.slice("/api/web/v1/".length);
     const segments = route.split("/");
     if (
-      segments.length === 5 &&
+      (segments.length === 5 || (segments.length === 6 && segments[5] === "dashboard")) &&
       segments[1] === "runs" &&
       segments[3] === "artifacts" &&
       request.method === "GET"
     ) {
       runId = uuid.parse(segments[2]);
       const artifactId = uuid.parse(segments[4]);
+      const isDashboard = segments.length === 6;
       if (new Set(url.searchParams.keys()).size !== url.searchParams.size)
         reject("validation_failed");
       const scope = cancelInput.parse(Object.fromEntries(url.searchParams));
@@ -115,13 +117,21 @@ export async function handleAnalysisRunRequest(request: Request, token: string):
       });
       context = authorized.value;
       revision = authorized.viewRevision;
-      return await analysisArtifactAgent({
-        runId,
-        artifactId,
-        context,
-        revision,
-        signal: request.signal,
-      });
+      return isDashboard
+        ? await analysisDashboardArtifactAgent({
+            runId,
+            artifactId,
+            context,
+            revision,
+            signal: request.signal,
+          })
+        : await analysisArtifactAgent({
+            runId,
+            artifactId,
+            context,
+            revision,
+            signal: request.signal,
+          });
     }
     const assetRequest = segments[1] === "workflows";
     if (assetRequest) {

@@ -1,9 +1,9 @@
 {
   "owner": "agent",
   "databaseKey": "main",
-  "feature": "984",
+  "feature": "975",
   "from": "empty",
-  "to": "0015",
+  "to": "0016",
   "engine": "PostgreSQL 17",
   "tool": "Alembic 1.20.0",
   "sourceRevision": "working-tree; fixed by source SHA-256",
@@ -67,10 +67,14 @@
     {
       "source": "../../migrations/versions/0015_scheduled_tasks.py",
       "sha256": "74ebf595a7953b7cb74b6d10017e0cbeea7b757761f79d73fdf1952e76fe0d0b"
+    },
+    {
+      "source": "../../migrations/versions/0016_prompt_context.py",
+      "sha256": "7c841607021b7d4def9d4519ea66c3a9a7c27d648f460a15f40f35c2305f4bc0"
     }
   ],
   "files": {
-    "bootstrap.sql": "d65b8483a488cb568247a74d2289a07ead487e3b8288e79ee121db51a91b30e1",
+    "bootstrap.sql": "6c5a04a1e83a2d725ed20dc8df3647f1a44051fcdfe325a381ec76fde6a76205",
     "upgrades/0001__0002.sql": "471825e3af6e2d456e1973e62bd3545a5fc47fa4a84a6e599df86173753772ea",
     "upgrades/0001__0003.sql": "80d749841c34b3567a5d085892068d7de4e273c92c2248ebb7f99e173ae77565",
     "upgrades/0002__0003.sql": "fbc8e5d4c434c7d06c4326a697b62789ea959ee8d1df59bb26cbd2b1daaf96e1",
@@ -167,12 +171,27 @@
     "upgrades/0011__0015.sql": "51fda50b26bb6e65995e18f0f8d5abbd4ca3ab89f961401435891b5bce344e5b",
     "upgrades/0012__0015.sql": "2e909f342d6425f6be93e0d08771c386ea4e496fb6534192edc2d799e0a2ec3d",
     "upgrades/0013__0015.sql": "b762ef7e3cfc836d40a8803072703866dce7b69810b986fd8dcbc5582978b7cb",
-    "upgrades/0014__0015.sql": "3f5e30251a0d61ae989a5039db7dfa0b0b2c5ebebe9a77bedf88bbe83587b67d"
+    "upgrades/0014__0015.sql": "3f5e30251a0d61ae989a5039db7dfa0b0b2c5ebebe9a77bedf88bbe83587b67d",
+    "upgrades/0001__0016.sql": "03cb289a207223807a2df770a2c1889e35bb020f97af03029fda89559c7c88b1",
+    "upgrades/0002__0016.sql": "eaefc7e49c296fb2cc7590bd2a0fb8de01d0541dd7584c6bdbf51a8a794c3d14",
+    "upgrades/0003__0016.sql": "fbac1619b7333d28e5caa8dead4f1626e5fd6ae95e59af42c182d2119ad57ff2",
+    "upgrades/0004__0016.sql": "6edcbf960c03ad052180b4486f985f2c40daec1e3eb3a93cac1917373ba7cc62",
+    "upgrades/0005__0016.sql": "63d1dd6c810d2845d71444406721ae9bae9a04e0c10a8bc3a18885ecbe2dffcf",
+    "upgrades/0006__0016.sql": "238c3e9e95b00c838b3ad9c0e2be873d32188e1c629f72d89a91eb16713cfc56",
+    "upgrades/0007__0016.sql": "dde158370ff9ea5ecd8f2e2d7d57868d94e9e82642f93297e3926a3c13f3908d",
+    "upgrades/0008__0016.sql": "72a69f13455fa914630893f7954e65088b6dca36fc2823f40fc4280b29204197",
+    "upgrades/0009__0016.sql": "541c07e8e68d70b0d5690c2fe521b47976741600dc60b815fa04fe3e9fcc21c0",
+    "upgrades/0010__0016.sql": "da1a9b1a712b9d6096b14c0f4aab4e9ef7123a7d97a1399bd41c777c138da191",
+    "upgrades/0011__0016.sql": "90993f2a21aaa443b36c8a86e8f6296daf9a65ce786a212ce233c40467c4667b",
+    "upgrades/0012__0016.sql": "4869cc41c68d2f6b88eede2803171a2a2e999857bbdd9888a99d1b7ad54c1d51",
+    "upgrades/0013__0016.sql": "f9acf54f9850636a12dab762021c094f11d1677f5d44f8bad7669d505428c73d",
+    "upgrades/0014__0016.sql": "8d5185f959d1a29bc7990bc0210221df46c8878f5add04d71fd378240fd1fbc7",
+    "upgrades/0015__0016.sql": "41342ccc7e29b60678d3116d08af43737807768dcfe31247e5ce05d54e343f96"
   },
   "generate": "pnpm db:sql -F agent",
-  "apply": "pnpm db:apply-sql -F agent -- --from empty --to 0015",
+  "apply": "pnpm db:apply-sql -F agent -- --from empty --to 0016",
   "transaction": "single transaction with advisory lock",
   "prerequisites": "Provisioned Agent-owned database; expected start and source checksums",
-  "dataImpact": "Adds model configuration and metadata; renames decision adapter; adds execution summaries and multi-engine workspace connections; adds durable runs, checkpoints, HITL and immutable artifacts; adds asynchronous session titles, session deletion metadata and workflow tool contracts and soft deletion; adds plans, triggers and replica execution and publication leases; backfills historical model attempt metadata without raw content; preserves existing Retail configuration, credentials and revisions",
+  "dataImpact": "Adds model configuration and metadata; renames decision adapter; adds execution summaries and multi-engine workspace connections; adds durable runs, checkpoints, HITL and immutable artifacts; adds asynchronous session titles, session deletion metadata and workflow tool contracts and soft deletion; adds plans, triggers and replica execution and publication leases; adds PromptOps files, immutable versions, generations, singleton head, idempotent commands, prepared step context, message source refs, JSON/Markdown artifact media types and resets execution policy fingerprint; backfills historical model attempt metadata without raw content; preserves existing Retail configuration, credentials and revisions",
   "recovery": "Restore verified backup to new owned database with original encryption key"
 }

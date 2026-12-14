@@ -1,13 +1,64 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ArrowLeft, Play, Square } from "lucide-react";
 import { useDocumentSession } from "@/components/shell/session-boundary";
+import type { components } from "@/generated/api";
 import { useModelCall } from "./use-model-call";
 import { ModelOutputPanel } from "./output";
 import type { DecisionInput, GenerateInput, Provider } from "./types";
 import { capabilityNames } from "./types";
 
-import { decisionExamples, type DecisionQuestionDraft as Question } from "./decision-examples";
+import {
+  decisionExamples,
+  type DecisionExample,
+  type DecisionQuestionDraft as Question,
+} from "./decision-examples";
+
+type PromptStarterCards = components["schemas"]["PromptStarterCards"];
+
+/** 将 PromptOps 发布的平台模型测试预设规范化为 DecisionExample 列表。 */
+function parseManagedDecisionPresets(rawPresets: unknown): DecisionExample[] {
+  if (!Array.isArray(rawPresets)) return [];
+  const parsed: DecisionExample[] = [];
+  for (const item of rawPresets) {
+    if (!item || typeof item !== "object") continue;
+    const obj = item as Record<string, unknown>;
+    const id = typeof obj.id === "string" ? obj.id : "";
+    const title = typeof obj.title === "string" ? obj.title : "";
+    const state = typeof obj.state === "string" ? obj.state : "";
+    const rawQuestions = Array.isArray(obj.questions) ? obj.questions : [];
+    if (!id || !title || !state || rawQuestions.length === 0) continue;
+    const questions: Question[] = [];
+    for (const q of rawQuestions) {
+      if (!q || typeof q !== "object") continue;
+      const qo = q as Record<string, unknown>;
+      const qtype = qo.type;
+      if (qtype !== "choice" && qtype !== "noul" && qtype !== "score") continue;
+      questions.push({
+        id: typeof qo.id === "string" ? qo.id : `q_${questions.length + 1}`,
+        type: qtype,
+        instructions: typeof qo.instructions === "string" ? qo.instructions : "",
+        criteria:
+          typeof qo.criteria === "string"
+            ? qo.criteria
+            : qo.criteria
+              ? JSON.stringify(qo.criteria)
+              : "",
+      });
+    }
+    if (questions.length > 0) {
+      parsed.push({
+        id,
+        title,
+        description: typeof obj.description === "string" ? obj.description : "",
+        stateFormat: obj.stateFormat === "json" ? "json" : "text",
+        state,
+        questions,
+      });
+    }
+  }
+  return parsed;
+}
 
 const initialQuestion = (): Question => ({
   id: "decision_1",
@@ -49,6 +100,47 @@ export function ModelPlayground({
     null,
   );
   const [mobilePane, setMobilePane] = useState("input");
+  const [managedPresets, setManagedPresets] = useState<DecisionExample[] | null>(null);
+  const [managedDefaultPrompt, setManagedDefaultPrompt] = useState<string>("");
+  const userEditedRef = useRef(false);
+  const activeDecisionExamples = managedPresets?.length ? managedPresets : decisionExamples;
+
+  // 从 PromptOps 受管基线读取平台测试预设与默认题面；绝不覆盖用户已手改的输入草稿
+  useEffect(() => {
+    let live = true;
+    void api
+      .request<PromptStarterCards>("platform/models/prompt-starters", "GET", undefined, {
+        retainOnNotFound: true,
+      })
+      .then((res) => {
+        if (!live) return;
+        const parsed = parseManagedDecisionPresets(res.presets);
+        if (parsed.length > 0) {
+          setManagedPresets(parsed);
+          if (provider.kind === "decision" && !userEditedRef.current) {
+            const first = parsed[0];
+            setExampleId(first.id);
+            setPrompt(first.state);
+            setStateFormat(first.stateFormat);
+            setQuestions(first.questions.map((q) => ({ ...q })));
+          }
+        }
+        const defPrompt =
+          res.generationDefaults && typeof res.generationDefaults.defaultPrompt === "string"
+            ? res.generationDefaults.defaultPrompt.trim()
+            : "";
+        if (defPrompt) {
+          setManagedDefaultPrompt(defPrompt);
+        }
+      })
+      .catch(() => {
+        // 缺基线或暂不可用时静默保留内置默认示例，不影响管理员开展模型测试
+      });
+    return () => {
+      live = false;
+    };
+  }, [api, provider.kind]);
+
   useEffect(
     () =>
       api.onClear(() => {
@@ -58,13 +150,17 @@ export function ModelPlayground({
         setQuestions([]);
         setToolResults({});
         setContinuation(null);
+        setManagedPresets(null);
+        setManagedDefaultPrompt("");
+        userEditedRef.current = false;
       }),
     [api],
   );
   function loadExample(id: string) {
-    const example = decisionExamples.find((item) => item.id === id);
+    const example = activeDecisionExamples.find((item) => item.id === id);
     if (!example) return;
     if (api.dirty && !window.confirm("加载示例会替换当前测试输入和结果，继续？")) return;
+    userEditedRef.current = false;
     setExampleId(example.id);
     setPrompt(example.state);
     setStateFormat(example.stateFormat);
@@ -226,12 +322,26 @@ export function ModelPlayground({
           <fieldset
             disabled={call.busy}
             onChange={() => {
+              userEditedRef.current = true;
               api.setDirty(true);
               setContinuation(null);
             }}
           >
             {provider.kind === "llm" ? (
               <>
+                {managedDefaultPrompt && (
+                  <button
+                    type="button"
+                    className="secondary compact"
+                    onClick={() => {
+                      userEditedRef.current = true;
+                      setPrompt(managedDefaultPrompt);
+                      api.setDirty(true);
+                    }}
+                  >
+                    填入受管默认测试消息
+                  </button>
+                )}
                 <label>
                   测试消息
                   <textarea
@@ -383,7 +493,7 @@ export function ModelPlayground({
                       setExampleId(event.target.value);
                     }}
                   >
-                    {decisionExamples.map((example) => (
+                    {activeDecisionExamples.map((example) => (
                       <option key={example.id} value={example.id}>
                         {example.title}
                       </option>
@@ -398,7 +508,7 @@ export function ModelPlayground({
                   加载示例
                 </button>
                 <p className="muted model-help">
-                  {decisionExamples.find((example) => example.id === exampleId)?.description}{" "}
+                  {activeDecisionExamples.find((example) => example.id === exampleId)?.description}{" "}
                   加载示例后可继续编辑，点击“运行测试”才会调用模型。
                 </p>
                 <label>

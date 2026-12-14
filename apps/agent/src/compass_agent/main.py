@@ -11,6 +11,8 @@ from sqlalchemy.orm import Session
 from compass_agent.api.mcp import router as mcp_router
 from compass_agent.api.models import ModelBoundaryMiddleware, create_model_service, error_response
 from compass_agent.api.models import router as model_router
+from compass_agent.api.prompt_starters import router as prompt_starters_router
+from compass_agent.api.promptops import router as promptops_router
 from compass_agent.api.retail import router as retail_connection_router
 from compass_agent.api.runs import build_agent_executor
 from compass_agent.api.runs import router as run_router
@@ -27,6 +29,14 @@ from compass_agent.models.entities import ModelCall, ModelChange, Provider
 from compass_agent.models.errors import ModelError
 from compass_agent.models.lifecycle import ExecutionTasks
 from compass_agent.observability.observer import Observer
+from compass_agent.promptops.entities import (
+    PromptCommand,
+    PromptFile,
+    PromptGeneration,
+    PromptHead,
+    PromptVersion,
+)
+from compass_agent.promptops.errors import PromptOpsError
 from compass_agent.runtime.control import RunRegistry
 from compass_agent.runtime.deployment import REVISION
 from compass_agent.runtime.durable_service import DurableRuntime
@@ -183,6 +193,11 @@ def readiness(request: Request) -> Health:
                 WorkflowAsset,
                 McpConnection,
                 SandboxAllocation,
+                PromptFile,
+                PromptVersion,
+                PromptGeneration,
+                PromptHead,
+                PromptCommand,
             ):
                 connection.execute(select(model).limit(0))
             for table in Base.metadata.tables.values():
@@ -237,6 +252,37 @@ app.include_router(schedules_router)
 app.include_router(scheduler_triggers_router)
 app.include_router(runtime_diagnostics_router)
 app.include_router(retail_connection_router)
+app.include_router(promptops_router)
+app.include_router(prompt_starters_router)
+
+
+@app.exception_handler(PromptOpsError)
+async def promptops_error_handler(request, error: PromptOpsError):
+    """将 PromptOps 领域异常统一转换为结构化错误响应，保留 403/404/409/413/422/503 状态码。"""
+    from uuid import uuid4
+
+    from fastapi.responses import JSONResponse
+
+    from compass_agent.models.errors import message as error_message
+
+    body = {
+        "error": {
+            "code": error.code,
+            "message": error_message(error.code),
+            "requestId": str(uuid4()),
+            **(
+                {"currentVersion": error.current_version}
+                if error.current_version is not None
+                else {}
+            ),
+            **({"detail": error.detail} if error.detail else {}),
+        }
+    }
+    return JSONResponse(
+        status_code=error.status,
+        content=body,
+        headers={"Cache-Control": "private, no-store"},
+    )
 
 
 @app.exception_handler(ModelError)
@@ -252,6 +298,8 @@ async def request_validation_handler(request, error):
             "/v1/analysis",
             "/v1/data/",
             "/v1/mcp/",
+            "/v1/promptops",
+            "/v1/prompt-starters",
             "/v1/internal/analysis/",
             "/internal/runtime/",
         )

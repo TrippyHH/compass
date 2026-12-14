@@ -37,6 +37,10 @@ const runErrors: Record<string, string> = {
   tool_catalog_limit: "本次任务的工具目录超过上限，请减少启用的 MCP 工具后重试。",
   tool_setup_failed: "工具加载失败，请检查必需的 MCP 连接及工具配置后重试。",
   context_limit: "当前对话上下文过长，请新建对话后重试。",
+  prompt_baseline_missing:
+    "平台管理员尚未发布首个提示词基线（S001），请联系管理员完成首次发布后重试。",
+  source_access_denied: "当前账号缺少此任务所依赖数据来源的读取权限，请联系工作区管理员核对权限。",
+  authorization_unavailable: "权限校验服务暂时不可用，请稍后重试。",
   step_limit: "本轮已达到最大分析轮数，未能形成有效结论。",
   internal_error: "Agent 执行遇到异常，请稍后重试。",
 };

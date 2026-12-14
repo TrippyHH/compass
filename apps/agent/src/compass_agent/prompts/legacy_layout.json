@@ -1,0 +1,76 @@
+{
+  "version": "l21-v2",
+  "members": {
+    "shared/stages/identify.md": {
+      "asset": "shared/execution.json",
+      "keys": ["stages", "identify"]
+    },
+    "shared/stages/plan.md": { "asset": "shared/execution.json", "keys": ["stages", "plan"] },
+    "shared/stages/query.md": { "asset": "shared/execution.json", "keys": ["stages", "query"] },
+    "shared/stages/analyze.md": { "asset": "shared/execution.json", "keys": ["stages", "analyze"] },
+    "shared/stages/generate.md": {
+      "asset": "shared/execution.json",
+      "keys": ["stages", "generate"]
+    },
+    "shared/skills/metric-check.md": {
+      "asset": "shared/execution.json",
+      "keys": ["skills", "metric-check"]
+    },
+    "shared/skills/report-outline.md": {
+      "asset": "shared/execution.json",
+      "keys": ["skills", "report-outline"]
+    },
+    "shared/fragments/retail.md": {
+      "asset": "shared/policies.json",
+      "keys": ["policies", "retail-scope"]
+    },
+    "shared/fragments/output-json.md": {
+      "asset": "shared/policies.json",
+      "keys": ["policies", "output-json"]
+    },
+    "shared/fragments/output-schema.md": {
+      "asset": "shared/policies.json",
+      "keys": ["policies", "output-schema"]
+    },
+    "shared/tools/database-query.md": {
+      "asset": "shared/tool-guidance.json",
+      "keys": ["guidance", "database_query"]
+    },
+    "shared/tools/schedule-guidance.md": {
+      "asset": "shared/tool-guidance.json",
+      "keys": ["guidance", "schedule-guidance"]
+    },
+    "shared/tools/schedule-unavailable.md": {
+      "asset": "shared/tool-guidance.json",
+      "keys": ["guidance", "schedule-unavailable"]
+    },
+    "shared/tools/workflow-label.md": {
+      "asset": "shared/tool-guidance.json",
+      "keys": ["guidance", "workflow-label"]
+    },
+    "support/routing/classify.md": {
+      "asset": "support/routing/instructions.json",
+      "keys": ["instructions", "classify-flash"]
+    },
+    "support/routing/business.md": {
+      "asset": "support/routing/instructions.json",
+      "keys": ["instructions", "business"]
+    },
+    "support/routing/clarify.md": {
+      "asset": "support/routing/instructions.json",
+      "keys": ["instructions", "clarify"]
+    },
+    "support/routing/restricted.md": {
+      "asset": "support/routing/instructions.json",
+      "keys": ["instructions", "restricted"]
+    },
+    "support/routing/handoff.md": {
+      "asset": "support/routing/instructions.json",
+      "keys": ["instructions", "handoff"]
+    },
+    "support/routing/off-topic.md": {
+      "asset": "support/routing/instructions.json",
+      "keys": ["instructions", "off-topic"]
+    }
+  }
+}

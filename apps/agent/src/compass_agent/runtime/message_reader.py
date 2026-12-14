@@ -9,7 +9,7 @@ from sqlalchemy import select, tuple_
 from sqlalchemy.orm import Session
 
 from compass_agent.models.errors import ModelError
-from compass_agent.runtime.entities import AgentMessage, AgentRun, AgentSession
+from compass_agent.runtime.entities import AgentArtifact, AgentMessage, AgentRun, AgentSession
 from compass_agent.runtime.store import TERMINAL, message_snapshot, owner_filter, session_item
 from compass_agent.schemas import AgentResponse, SessionList
 
@@ -192,3 +192,37 @@ class MessageReader:
                     "page": {"nextCursor": next_cursor},
                 }
             )
+
+    def read_source_lineage(
+        self, run_ids: list[UUID]
+    ) -> tuple[dict[str, tuple[str, list | None]], dict[str, tuple[str, list | None]]]:
+        """批量读取一组 Run 下助手消息与持久化产物的来源凭据，供读时撤权复核使用。"""
+        if not run_ids:
+            return {}, {}
+        with Session(self.store.engine) as tx:
+            msg_rows = tx.execute(
+                select(AgentMessage.id, AgentMessage.run_id, AgentMessage.source_refs).where(
+                    AgentMessage.run_id.in_(run_ids),
+                    AgentMessage.role == "assistant",
+                    AgentMessage.channel == "conversation",
+                )
+            ).all()
+            art_rows = tx.execute(
+                select(AgentArtifact.id, AgentArtifact.run_id, AgentArtifact.scope).where(
+                    AgentArtifact.run_id.in_(run_ids)
+                )
+            ).all()
+        messages_lineage = {
+            str(mid): (str(rid), refs if isinstance(refs, list) else None)
+            for mid, rid, refs in msg_rows
+        }
+        artifacts_lineage = {
+            str(aid): (
+                str(rid),
+                scope.get("sourceRefs")
+                if isinstance(scope, dict) and isinstance(scope.get("sourceRefs"), list)
+                else None,
+            )
+            for aid, rid, scope in art_rows
+        }
+        return messages_lineage, artifacts_lineage

@@ -201,6 +201,10 @@ class RunService(RuntimeTurn):
                 deepseek=selected.provider.vendor == "deepseek"
                 and (journal is None or getattr(journal, "deepseek_thinking", False)),
                 tools_enabled=supported and bool(declarations),
+                deliverable=selected.deliverable,
+                requires_plan=bool(command.constraints and command.constraints.plan == "required"),
+                workflow_enabled=bool(workflow and supported),
+                schedule_tools_enabled="schedule_read" in catalog.enabled,
             )
             state = TaskState(
                 initial_messages(self.definition, command, route, workflow=workflow and supported)
@@ -448,6 +452,19 @@ class RunService(RuntimeTurn):
             main_model=command.selection,
             input=GenerateInput(messages=[ChatMessage(role="user", content=question)]),
         )
+        from compass_agent.execution_context import current_execution
+
+        journal = current_execution.get()
+        ctx_rt = getattr(journal, "context_runtime", None) if journal else None
+        managed_kwargs = (
+            {
+                "prompt_generation": int(ctx_rt["generation"]),
+                "prompt_engine": journal.store.engine,
+                "prompt_reader": journal.prompt_reader,
+            }
+            if ctx_rt is not None and journal is not None and journal.prompt_reader is not None
+            else {}
+        )
         try:
             return await self.routing.select_route(
                 routing_command,
@@ -456,6 +473,7 @@ class RunService(RuntimeTurn):
                 check=control.require_running,
                 intent_hint=intent_hint,
                 **({"attempt_budget": budget} if budget is not None else {}),
+                **managed_kwargs,
             )
         except ModelInvocationCanceled as error:
             raise PhaseCanceled(cleanup_confirmed=error.cleanup_confirmed) from None

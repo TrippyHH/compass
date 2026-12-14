@@ -119,6 +119,7 @@ group("workspaces", "工作空间", "self", undefined, [
 group("platform", "平台管理", "platform", undefined, [
   ["platform-tenants", "平台租户管理", "platform/tenants", "implemented"],
   ["platform-models", "平台模型管理", "platform/models", "implemented"],
+  ["platform-promptops", "提示词管理", "platform/promptops", "implemented"],
 ]);
 for (const page of pages) {
   if (page.section === "security" || page.id === "admin-overview") page.aggregate = true;

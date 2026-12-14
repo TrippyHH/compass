@@ -402,6 +402,8 @@ export class DurableAnalysisFixture {
           sha256: createHash("sha256").update(result.csv).digest("hex"),
           stepId: result.productStepId,
           toolCallId: "product_query",
+          documentKind: "csv",
+          origin: "tool",
         },
       },
     });

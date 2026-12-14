@@ -142,6 +142,35 @@ const promptCards: readonly PromptCard[] = [
   },
 ];
 
+type PromptStarterCards = components["schemas"]["PromptStarterCards"];
+
+/** 将 PromptOps 白名单只读启动卡片分组投影为分析页建议卡片列表。 */
+function mapManagedPromptCards(data: PromptStarterCards): PromptCard[] {
+  const groups = Array.isArray(data.groups) ? data.groups : [];
+  const mapped: PromptCard[] = [];
+  for (const rawGroup of groups) {
+    if (!rawGroup || typeof rawGroup !== "object") continue;
+    const title = typeof rawGroup.title === "string" ? rawGroup.title.trim() : "";
+    const cards = Array.isArray(rawGroup.cards) ? rawGroup.cards : [];
+    if (!title || cards.length === 0) continue;
+    const suggestions: PromptSuggestion[] = [];
+    for (const rawCard of cards) {
+      if (!rawCard || typeof rawCard !== "object") continue;
+      const item = rawCard as Record<string, unknown>;
+      const label = typeof item.title === "string" ? item.title.trim() : "";
+      const text = typeof item.text === "string" ? item.text.trim() : "";
+      if (!label || !text) continue;
+      const constraints =
+        item.constraints && typeof item.constraints === "object"
+          ? (item.constraints as RunConstraints)
+          : undefined;
+      suggestions.push({ label, question: text, constraints });
+    }
+    if (suggestions.length > 0) mapped.push({ title, suggestions });
+  }
+  return mapped;
+}
+
 function AnalysisErrorToast({ message }: { message: string }) {
   const [visible, setVisible] = useState(true);
   useEffect(() => {
@@ -190,6 +219,10 @@ export function AnalysisComposer({
   const constraints = entry.constraints;
   const [models, setModels] = useState<AvailableModels | null>(null);
   const [providerId, setProviderId] = useState("auto");
+  const [managedCards, setManagedCards] = useState<readonly PromptCard[] | null>(null);
+  const [startersFallback, setStartersFallback] = useState(false);
+  const [startersRetry, setStartersRetry] = useState(0);
+  const userEditedRef = useRef(false);
 
   const [loadError, setLoadError] = useState("");
   const [retry, setRetry] = useState(0);
@@ -284,11 +317,43 @@ export function AnalysisComposer({
     };
   }, [api, allowed, payload.session.scope, retry]);
 
+  // 从已发布 PromptOps 基线读取白名单启动卡片；缺基线或暂不可用时平滑回退内置列表，绝不覆盖用户已编辑草稿
+  useEffect(() => {
+    let live = true;
+    if (!allowed || !tenantId || !workspaceId) return;
+    const query = new URLSearchParams({ tenantId, workspaceId });
+    void api
+      .request<PromptStarterCards>(`analysis/prompt-starters?${query}`, "GET", undefined, {
+        retainOnNotFound: true,
+      })
+      .then((res) => {
+        if (!live) return;
+        const parsed = mapManagedPromptCards(res);
+        setManagedCards(parsed.length > 0 ? parsed : null);
+        setStartersFallback(false);
+        if (workflow && res.savedWorkflowTemplate && !userEditedRef.current) {
+          setQuestion(res.savedWorkflowTemplate.replaceAll("{{workflow_name}}", workflow.name));
+        }
+      })
+      .catch(() => {
+        if (live) {
+          setManagedCards(null);
+          setStartersFallback(true);
+        }
+      });
+    return () => {
+      live = false;
+    };
+  }, [api, allowed, tenantId, workspaceId, workflow, startersRetry]);
+
   useEffect(() => {
     const remove = api.onClear(() => {
       setQuestion("");
       setEntry({});
       setModels(null);
+      setManagedCards(null);
+      setStartersFallback(false);
+      userEditedRef.current = false;
       setProviderId("auto");
       setAttachments([]);
       setAttachmentError("");
@@ -601,6 +666,7 @@ export function AnalysisComposer({
             placeholder={busy ? "Compass 正在分析…" : "给 Compass 发送消息"}
             value={question}
             onChange={(event) => {
+              userEditedRef.current = true;
               setQuestion(event.target.value);
               setFormError("");
             }}
@@ -726,7 +792,19 @@ export function AnalysisComposer({
         )}
         {!started && (
           <div className="analysis-suggestions" role="group" aria-label="候选提示词">
-            {promptCards.map((card) => (
+            {startersFallback && (
+              <p className="muted" role="status">
+                受管提示词启动卡片暂未就绪，已显示本地默认示例。{" "}
+                <button
+                  type="button"
+                  className="link-button"
+                  onClick={() => setStartersRetry((n) => n + 1)}
+                >
+                  重新读取
+                </button>
+              </p>
+            )}
+            {(managedCards ?? promptCards).map((card) => (
               <section className="analysis-prompt-card" key={card.title} aria-label={card.title}>
                 <h3>{card.title}</h3>
                 <ul>
@@ -737,6 +815,7 @@ export function AnalysisComposer({
                         className="secondary"
                         disabled={busy}
                         onClick={() => {
+                          userEditedRef.current = true;
                           setQuestion(question);
                           setEntry(constraints ? { constraints } : {});
                           api.setDirty(true);

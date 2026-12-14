@@ -8,7 +8,7 @@ import { bindAccess } from "./modules/access/infrastructure/pg-access";
 import { bindAudit } from "./modules/audit/pg-store";
 import { bindNotifications } from "./modules/notifications/pg-store";
 import { createIdentityService } from "./modules/identity/public";
-import { createAccessService, requirePermission } from "./modules/access/public";
+import { allowed, createAccessService, requirePermission } from "./modules/access/public";
 import { createModelAuthorizer } from "./modules/models/public";
 import { createQueryService } from "./modules/access/application/query-service";
 import { verifyPassword, DUMMY_PASSWORD_HASH } from "./modules/identity/infrastructure/password";
@@ -139,7 +139,17 @@ export async function authorizeRuntime(
     if (context.purpose === "runtime_diagnostics") {
       if (!actor.isPlatformAdmin || context.scope.kind !== "platform")
         throw new ApplicationError("forbidden", "当前权限不足。");
-      return { details: false, revision: "platform" };
+      return {
+        details: false,
+        revision: "platform",
+        capabilityGrants: {
+          analysis: false,
+          modelsInvoke: false,
+          plugins: false,
+          automations: false,
+          revision: "platform",
+        },
+      };
     }
     if (!context.scope.tenant_id || !context.scope.workspace_id)
       throw new ApplicationError("forbidden", "当前权限不足。");
@@ -165,7 +175,18 @@ export async function authorizeRuntime(
         requirePermission(current, "models.invoke", scope);
       }
     }
-    return { details: current.role === "admin", revision: current.authzVersion };
+    // 第 21 课：基于现有有效权限目录输出有界 capabilityGrants，供 Agent 按阶段门控工具与 Skill
+    return {
+      details: current.role === "admin",
+      revision: current.authzVersion,
+      capabilityGrants: {
+        analysis: allowed(current, "module.analysis", scope),
+        modelsInvoke: allowed(current, "models.invoke", scope),
+        plugins: allowed(current, "module.plugins", scope),
+        automations: allowed(current, "module.automations", scope),
+        revision: current.authzVersion,
+      },
+    };
   });
 }
 

@@ -148,12 +148,26 @@ class LiteLLMChatAdapter:
             invocation.context.continuation_binding, request, self.continuation
         )
         if request.output_format != "text":
-            instruction = "Return a JSON object."
-            if request.output_schema is not None:
-                instruction += " Follow this JSON Schema: " + json.dumps(
-                    request.output_schema, ensure_ascii=False
+            # 若上游 Context Runtime 已按已发布 policies.json 注入结构化输出协议，则只插入一次
+            schema_json = (
+                json.dumps(request.output_schema, ensure_ascii=False)
+                if request.output_schema is not None
+                else None
+            )
+            already_has_protocol = any(
+                m.get("role") == "system"
+                and isinstance(m.get("content"), str)
+                and (
+                    (schema_json is not None and schema_json in m["content"])
+                    or (schema_json is None and "JSON" in m["content"])
                 )
-            messages = [{"role": "system", "content": instruction}, *messages]
+                for m in messages
+            )
+            if not already_has_protocol:
+                instruction = "Return a JSON object."
+                if schema_json is not None:
+                    instruction += " Follow this JSON Schema: " + schema_json
+                messages = [{"role": "system", "content": instruction}, *messages]
         # Keep the existing DeepSeek SDK-version workaround for its wire responses.
         # Other providers, including OpenAI Responses bridges, use native SDK normalization.
         info = (

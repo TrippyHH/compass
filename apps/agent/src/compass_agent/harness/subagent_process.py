@@ -69,17 +69,15 @@ class ChildControl:
 
 
 async def run(initial):
+    # 受管模式由父进程按固定代次注入 system_text；旧任务回退默认内建指令
+    system_content = initial.get("system_text") or (
+        "你是独立的分析子 Agent。只完成当前子任务，返回简明、可供主 Agent "
+        "继续使用的事实与结论，如有数据缺口请明确说明。"
+        f"每轮最多发出 {RUN_STREAM_LIMITS['toolsPerStep']} 个工具调用。\n" + DATABASE_PROMPT
+    )
     state = AgentState(
         [
-            ChatMessage(
-                role="system",
-                content=(
-                    "你是独立的分析子 Agent。只完成当前子任务，返回简明、可供主 Agent "
-                    "继续使用的事实与结论，如有数据缺口请明确说明。"
-                    f"每轮最多发出 {RUN_STREAM_LIMITS['toolsPerStep']} 个工具调用。\n"
-                    + DATABASE_PROMPT
-                ),
-            ),
+            ChatMessage(role="system", content=system_content),
             ChatMessage(role="user", content=initial["prompt"]),
         ]
     )

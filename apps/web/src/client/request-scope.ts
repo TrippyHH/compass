@@ -6,12 +6,20 @@ export class ApiError extends Error {
   status: number;
   code?: string;
   currentVersion?: number;
-  constructor(status: number, message: string, code?: string, currentVersion?: number) {
+  detail?: Record<string, unknown>;
+  constructor(
+    status: number,
+    message: string,
+    code?: string,
+    currentVersion?: number,
+    detail?: Record<string, unknown>,
+  ) {
     super(message);
     this.status = status;
     this.code = code;
     if (Number.isSafeInteger(currentVersion) && currentVersion! > 0)
       this.currentVersion = currentVersion;
+    if (detail && typeof detail === "object") this.detail = detail;
   }
 }
 export type DocumentPhase = "boot" | "active" | "retired";
@@ -348,13 +356,22 @@ export class DocumentSession {
         const error = await response.json();
         this.assertCurrent(generation);
         if (response.status === 401) this.retire("登录已失效。", "/login");
-        if (response.status === 403 || (response.status === 404 && !options?.retainOnNotFound))
+        // 数据源级读时撤权（source_access_denied）属于单产物受限，交给组件清空预览并展示引导，不触发整页重载
+        const isSourceDenied =
+          response.status === 403 && error.error?.code === "source_access_denied";
+        if (
+          (response.status === 403 && !isSourceDenied) ||
+          (response.status === 404 && !options?.retainOnNotFound)
+        )
           this.retire("访问范围已变化，请重新加载。", locationKey());
         throw new ApiError(
           response.status,
           error.error?.message ?? "操作失败，请重试。",
           error.error?.code,
           error.error?.currentVersion,
+          error.error?.detail && typeof error.error.detail === "object"
+            ? (error.error.detail as Record<string, unknown>)
+            : undefined,
         );
       }
       if (response.headers.get("X-Compass-View-Revision") !== this.payload.session.viewRevision) {

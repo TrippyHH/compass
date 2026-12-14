@@ -13,7 +13,7 @@ from compass_agent.runtime.commands import context_reset, control
 from compass_agent.runtime.durable_service import DurableRuntime
 from compass_agent.runtime.journal import ExecutionJournal
 from compass_agent.runtime.public_projection import stream_position
-from compass_agent.runtime.public_visibility import visible_response
+from compass_agent.runtime.public_visibility import redact_revoked_response, visible_response
 from compass_agent.runtime.session_management import update_session
 from compass_agent.runtime.store import TERMINAL
 from compass_agent.schemas import (
@@ -119,6 +119,45 @@ async def session_metadata(
     return await asyncio.to_thread(service.reader.session, session_id, context)
 
 
+async def _evaluate_revocations(
+    service: DurableRuntime,
+    context: TrustedContext,
+    run_ids: list[UUID],
+    *,
+    purpose: str,
+) -> tuple[frozenset[str], frozenset[str], frozenset[str]]:
+    """按当前来源权限批量复核消息与产物的读时授权；503 故障直接上抛，绝不静默放行或误判撤权。"""
+    checker = getattr(service.store, "source_access", None)
+    if checker is None or not run_ids:
+        return frozenset(), frozenset(), frozenset()
+    msg_lineage, art_lineage = await asyncio.to_thread(service.reader.read_source_lineage, run_ids)
+    revoked_msgs: set[str] = set()
+    revoked_arts: set[str] = set()
+    revoked_runs: set[str] = set()
+    # 对相同序列化来源集在本次请求内去重校验，避免重复查库
+    cache: dict[str, bool] = {}
+
+    async def _check(refs: list | None) -> bool:
+        if not refs:
+            return True
+        import json as _json
+
+        key = _json.dumps(refs, sort_keys=True, ensure_ascii=False)
+        if key not in cache:
+            cache[key] = await checker.is_authorized(context, refs, purpose=purpose)
+        return cache[key]
+
+    for mid, (rid, refs) in msg_lineage.items():
+        if not await _check(refs):
+            revoked_msgs.add(mid)
+            revoked_runs.add(rid)
+    for aid, (rid, refs) in art_lineage.items():
+        if not await _check(refs):
+            revoked_arts.add(aid)
+            revoked_runs.add(rid)
+    return frozenset(revoked_msgs), frozenset(revoked_arts), frozenset(revoked_runs)
+
+
 @router.get("/sessions/{session_id}/messages", response_model=AgentResponse)
 async def messages(
     session_id: UUID,
@@ -127,14 +166,26 @@ async def messages(
     response: Response,
     cursor: str | None = Query(None, max_length=500),
     runId: UUID | None = None,
-):
+) -> AgentResponse:
     await service.access.check(context)
     response.headers["Cache-Control"] = "no-store"
     visibility = await service.access.visibility(context)
     result = await asyncio.to_thread(
         service.reader.messages, session_id, context, cursor=cursor, run_id=runId
     )
-    return visible_response(result, details=visibility["details"])
+    run_ids = [UUID(c.run_id) for c in result.cursors]
+    revoked_msgs, revoked_arts, revoked_runs = await _evaluate_revocations(
+        service, context, run_ids, purpose="history"
+    )
+    projected = visible_response(result, details=visibility["details"])
+    redacted = redact_revoked_response(
+        projected,
+        revoked_message_ids=revoked_msgs,
+        revoked_artifact_ids=revoked_arts,
+        revoked_run_ids=revoked_runs,
+    )
+    assert redacted is not None
+    return redacted
 
 
 @router.patch("/sessions/{session_id}", response_model=SessionListItem)
@@ -173,22 +224,37 @@ async def events(run_id: UUID, context: RunContext, service: Runtime, after: str
         if error.code == "stream_data_lost":
             await asyncio.to_thread(service.store.blocked, run_id, error.code)
         raise
+    # 建连前先按当前来源权限复核一次（503 直接返回错误，不开启空 SSE）
+    init_revoked = await _evaluate_revocations(service, context, [run_id], purpose="sse")
 
     async def stream():
         cursor, started, checked, sent = after, asyncio.get_running_loop().time(), 0, 0
         heartbeat_at = started
+        revoked_msgs, revoked_arts, revoked_runs = init_revoked
+        last_lineage_seq = run.projected_seq
         while asyncio.get_running_loop().time() - started < 60 and sent < 4 * 1024 * 1024:
             clock = asyncio.get_running_loop().time()
             if clock - checked >= 5:
                 try:
                     current = await service.access.visibility(context)
+                    revoked_msgs, revoked_arts, revoked_runs = await _evaluate_revocations(
+                        service, context, [run_id], purpose="sse"
+                    )
                 except ModelError:
                     return
                 if current != visibility:
                     return
                 checked = clock
-            run = await asyncio.to_thread(service.store.read_run, run_id, context)
-            await service.streams.validate(run, cursor)
+            current_run = await asyncio.to_thread(service.store.read_run, run_id, context)
+            if current_run.projected_seq != last_lineage_seq:
+                try:
+                    revoked_msgs, revoked_arts, revoked_runs = await _evaluate_revocations(
+                        service, context, [run_id], purpose="sse"
+                    )
+                except ModelError:
+                    return
+                last_lineage_seq = current_run.projected_seq
+            await service.streams.validate(current_run, cursor)
             rows = await service.streams.rows(run_id, cursor, limit=16)
             visible = []
             for seq, entry in rows:
@@ -197,44 +263,55 @@ async def events(run_id: UUID, context: RunContext, service: Runtime, after: str
                 ):
                     break
                 if entry.get("outboxId") and stream_position(seq) > stream_position(
-                    run.projected_seq
+                    current_run.projected_seq
                 ):
                     break
                 visible.append({**entry["packet"], "seq": seq})
             if visible:
+                batch_end_seq = visible[-1]["seq"]
                 response = AgentResponse.model_validate(
                     {
                         "protocol": "compass.run",
                         "version": 2,
-                        "sessionId": str(run.session_id),
+                        "sessionId": str(current_run.session_id),
                         "mode": "delta",
                         "packets": visible,
-                        "cursors": [{"runId": str(run_id), "seq": visible[-1]["seq"]}],
+                        "cursors": [{"runId": str(run_id), "seq": batch_end_seq}],
                         "page": None,
                     }
                 )
                 response = visible_response(response, details=visibility["details"])
-                body = response.model_dump_json(by_alias=True)
-                while len(body.encode()) > 256 * 1024 and len(visible) > 1:
-                    visible.pop()
-                    response = response.model_copy(
-                        update={
-                            "packets": response.packets[: len(visible)],
-                            "cursors": [
-                                response.cursors[0].model_copy(update={"seq": visible[-1]["seq"]})
-                            ],
-                        }
-                    )
+                response = redact_revoked_response(
+                    response,
+                    revoked_message_ids=revoked_msgs,
+                    revoked_artifact_ids=revoked_arts,
+                    revoked_run_ids=revoked_runs,
+                )
+                if response is None or not response.packets:
+                    # 若整批增量均因来源撤权被过滤，仅推进游标不发出空 delta 帧
+                    cursor = batch_end_seq
+                else:
                     body = response.model_dump_json(by_alias=True)
-                if len(body.encode()) > 256 * 1024:
-                    raise ModelError("response_too_large", 503)
-                cursor = visible[-1]["seq"]
-                frame = f"id: {run_id}:{cursor}\nevent: agent\ndata: {body}\n\n".encode()
-                sent += len(frame)
-                yield frame
+                    while len(body.encode()) > 256 * 1024 and len(response.packets) > 1:
+                        trimmed = response.packets[:-1]
+                        response = response.model_copy(
+                            update={
+                                "packets": trimmed,
+                                "cursors": [
+                                    response.cursors[0].model_copy(update={"seq": trimmed[-1].seq})
+                                ],
+                            }
+                        )
+                        body = response.model_dump_json(by_alias=True)
+                    if len(body.encode()) > 256 * 1024:
+                        raise ModelError("response_too_large", 503)
+                    cursor = response.cursors[0].seq
+                    frame = f"id: {run_id}:{cursor}\nevent: agent\ndata: {body}\n\n".encode()
+                    sent += len(frame)
+                    yield frame
             if (
-                run.public_view["run"]["status"] in TERMINAL
-                and cursor == run.projected_seq
+                current_run.public_view["run"]["status"] in TERMINAL
+                and cursor == current_run.projected_seq
                 and not await asyncio.to_thread(service.store.pending, run_id)
             ):
                 return

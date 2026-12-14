@@ -40,12 +40,15 @@ class SelectedRoute:
     prompt: str
     off_topic: bool
     metrics: RoutingMetrics
+    # 第 21 课二元交付形式（默认按历史兼容回退 business_qa）
+    deliverable: str = "business_qa"
 
 
 class RoutingService:
-    def __init__(self, models, settings=None):
+    def __init__(self, models, settings=None, *, prompt_reader=None):
         self.models = models
         self.settings = settings or get_settings()
+        self.prompt_reader = prompt_reader
 
     async def provider(self, role):
         configured = getattr(self.settings, f"compass_routing_{role}_provider_id")
@@ -118,6 +121,9 @@ class RoutingService:
         metrics=None,
         attempt_budget=None,
         intent_hint: Intent | None = None,
+        prompt_generation: int | None = None,
+        prompt_engine=None,
+        prompt_reader=None,
     ) -> SelectedRoute:
         loop = asyncio.get_running_loop()
         started = loop.time()
@@ -125,6 +131,48 @@ class RoutingService:
         metrics = metrics or RoutingMetrics()
         classification_deadline = min(deadline - 1, started + POLICY.classification_seconds)
         intent = None
+        deliverable: str | None = None
+        question_text = next(
+            (m.content or "" for m in reversed(command.input.messages) if m.role == "user"),
+            "",
+        )
+
+        # 受管模式下从固定代次加载 40 场景聚合 JSON 与引导指令（PromptOps 编辑即时参与分类）
+        managed_scenes = None
+        managed_instructions = None
+        effective_reader = prompt_reader or self.prompt_reader
+        if (
+            prompt_generation is not None
+            and prompt_engine is not None
+            and effective_reader is not None
+        ):
+            from sqlalchemy.orm import Session
+
+            from compass_agent.context_runtime.classifier import (
+                default_deliverable_for_scene,
+                from_managed_flash,
+                from_managed_jev,
+                load_routing_assets,
+                managed_decision_input,
+                managed_flash_input,
+                mode_prompt_from_instructions,
+            )
+
+            def _load_assets():
+                with Session(prompt_engine) as tx:
+                    return load_routing_assets(tx, effective_reader, prompt_generation)
+
+            managed_scenes, managed_instructions = await run_in_threadpool(_load_assets)
+        else:
+            from compass_agent.context_runtime.classifier import (
+                default_deliverable_for_scene,
+                from_managed_flash,
+                from_managed_jev,
+                managed_decision_input,
+                managed_flash_input,
+                mode_prompt_from_instructions,
+            )
+
         # M2 uses the Flash stage with a declared token and cost bound.
         routing_mode = (
             "flash_only" if attempt_budget is not None else self.settings.compass_routing_mode
@@ -133,6 +181,7 @@ class RoutingService:
             # Deterministic task routing provides an already validated intent.
             features_for(intent_hint)
             intent = intent_hint
+            deliverable = default_deliverable_for_scene(intent.scene_id, question_text)
         elif routing_mode == "jev_with_flash":
             metrics.fallback_reason = "jev_unavailable"
             try:
@@ -141,18 +190,33 @@ class RoutingService:
                 jev_id, _ = await self.provider("jev")
                 if emit:
                     await emit(ClassificationEvent(call_id=command.call_id, stage="jev"))
+                jev_req = (
+                    managed_decision_input(
+                        command.input,
+                        scenes_data=managed_scenes,
+                        instructions=managed_instructions,
+                    )
+                    if managed_scenes is not None and managed_instructions is not None
+                    else decision_input(command.input)
+                )
                 decision = await self._stage(
                     command,
                     context,
                     "intent_jev",
                     jev_id,
-                    decision_input(command.input),
+                    jev_req,
                     min(classification_deadline, loop.time() + POLICY.jev_seconds),
                     "classifier",
                     metrics,
                     check=check,
                 )
-                intent = from_jev(decision)
+                if managed_scenes is not None:
+                    parsed_jev = from_managed_jev(decision, question=question_text)
+                    if parsed_jev is not None:
+                        intent, deliv_intent = parsed_jev
+                        deliverable = deliv_intent.deliverable
+                else:
+                    intent = from_jev(decision)
                 if intent is None:
                     metrics.fallback_reason = "jev_unavailable_or_uncertain"
             except ModelError as exc:
@@ -171,23 +235,38 @@ class RoutingService:
             flash_id, _ = await self.provider("flash")
             if emit:
                 await emit(ClassificationEvent(call_id=command.call_id, stage="flash"))
+            flash_req = (
+                managed_flash_input(
+                    command.input,
+                    scenes_data=managed_scenes,
+                    instructions=managed_instructions,
+                )
+                if managed_scenes is not None and managed_instructions is not None
+                else flash_input(command.input)
+            )
             prediction = await self._stage(
                 command,
                 context,
                 "intent_flash",
                 flash_id,
-                flash_input(command.input),
+                flash_req,
                 min(classification_deadline, loop.time() + POLICY.flash_seconds),
                 "classifier",
                 metrics,
                 check=check,
                 attempt_budget=attempt_budget,
             )
-            intent = from_flash(prediction)
+            if managed_scenes is not None:
+                intent, deliv_intent = from_managed_flash(prediction, question=question_text)
+                deliverable = deliv_intent.deliverable
+            else:
+                intent = from_flash(prediction)
             metrics.classifier_source = "flash"
         elif intent_hint is None:
             metrics.classifier_source = "jev"
             metrics.fallback_reason = None
+        if deliverable is None:
+            deliverable = default_deliverable_for_scene(intent.scene_id, question_text)
         features = features_for(intent)
         route_observation = (
             self.models.root_observation.child("compass.route")
@@ -242,14 +321,24 @@ class RoutingService:
                     routing=routing,
                 )
             )
+        resolved_prompt = (
+            mode_prompt_from_instructions(
+                managed_instructions,
+                response_mode=features.response_mode,
+                off_topic=off_topic,
+            )
+            if managed_instructions is not None
+            else (OFF_TOPIC_PROMPT if off_topic else MODE_PROMPTS[features.response_mode])
+        )
         return SelectedRoute(
             intent=intent,
             features=features,
             routing=routing,
             provider=view,
-            prompt=OFF_TOPIC_PROMPT if off_topic else MODE_PROMPTS[features.response_mode],
+            prompt=resolved_prompt,
             off_topic=off_topic,
             metrics=metrics,
+            deliverable=deliverable,
         )
 
     async def run(self, command, context, emit=None) -> Any:

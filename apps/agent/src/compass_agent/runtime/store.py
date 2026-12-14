@@ -147,6 +147,11 @@ class RuntimeStore:
         self.ready = False
         self.distributed = False
         self.scheduler: RunScheduler | None = None
+        # 第 21 课受管上下文配置：开启后在受理事务内固定 PromptGeneration（Fail-Closed）
+        self.context_runtime_enabled: bool = False
+        self.prompt_reader: Any = None
+        self.metric_dictionary: Any = None
+        self.source_access: Any = None
 
     @contextmanager
     def transaction(self, *, admission=False):
@@ -410,6 +415,13 @@ class RuntimeStore:
             config["schedule"] = schedule
         if imported_history:
             config["importedHistory"] = imported_history
+        if self.context_runtime_enabled:
+            # 受管模式受理时同事务固定已提交代次；缺少基线或策略不兼容时 Fail-Closed 拒单
+            from compass_agent.context_runtime.pipeline import pin
+            from compass_agent.promptops.reader import PromptReader
+
+            reader = self.prompt_reader or PromptReader()
+            config["contextRuntime"] = pin(tx, reader, metric_dictionary=self.metric_dictionary)
         run = AgentRun(
             id=run_id,
             session_id=session.id,
@@ -462,7 +474,7 @@ class RuntimeStore:
         )
         return response
 
-    def history_command(self, run_id):
+    def history_command(self, run_id, *, revoked_run_ids: frozenset[UUID] = frozenset()):
         with Session(self.engine) as tx:
             run = tx.get(AgentRun, run_id)
             assert run is not None
@@ -493,10 +505,16 @@ class RuntimeStore:
                     and messages[1].public_content["text"]
                 ):
                     assert messages[0].public_content is not None
+                    # 来源已撤权或缺少可复核凭据的历史回答绝不注入后续模型，仅保留用户问题与安全占位
+                    answer_text = (
+                        "（历史回答所依赖的数据来源已受限或不可复核，请按当前授权重新查询。）"
+                        if old.id in revoked_run_ids
+                        else messages[1].public_content["text"]
+                    )
                     history.append(
                         AnalysisHistoryTurn(
                             question=messages[0].public_content["text"],
-                            answer=messages[1].public_content["text"],
+                            answer=answer_text,
                         )
                     )
             data = dict(run.config_snapshot["command"])
@@ -520,6 +538,44 @@ class RuntimeStore:
                 else history or run.config_snapshot.get("importedHistory", [])
             )
             return AnalysisRunInput.model_validate(data)
+
+    def history_source_refs(self, run_id) -> list[tuple[UUID, list | None]]:
+        """读取同会话前置已完成 Run 的助手消息来源凭据，供追问读时权限过滤。"""
+        with Session(self.engine) as tx:
+            run = tx.get(AgentRun, run_id)
+            if run is None:
+                return []
+            session = tx.get(AgentSession, run.session_id)
+            if session is None:
+                return []
+            pairs: list[tuple[UUID, list | None]] = []
+            for old in reversed(
+                tx.scalars(
+                    select(AgentRun)
+                    .where(
+                        AgentRun.session_id == session.id,
+                        AgentRun.ordinal >= session.context_start_ordinal,
+                        AgentRun.ordinal < run.ordinal,
+                        AgentRun.status == "completed",
+                    )
+                    .order_by(AgentRun.ordinal.desc())
+                    .limit(12)
+                ).all()
+            ):
+                asst = tx.scalar(
+                    select(AgentMessage)
+                    .where(
+                        AgentMessage.run_id == old.id,
+                        AgentMessage.channel == "conversation",
+                        AgentMessage.role == "assistant",
+                    )
+                    .order_by(AgentMessage.ordinal.desc())
+                    .limit(1)
+                )
+                if asst is not None:
+                    refs = asst.source_refs if isinstance(asst.source_refs, list) else None
+                    pairs.append((old.id, refs))
+            return pairs
 
     def pending(self, run_id=None, *, limit=None):
         with Session(self.engine, expire_on_commit=False) as tx:
@@ -688,6 +744,8 @@ class RuntimeStore:
         events=(),
         cleanup="confirmed",
         drafts=(),
+        source_refs=None,
+        delivery_artifacts=(),
     ):
         with self.transaction() as tx:
             session, run = self.lock(tx, run_id)
@@ -709,6 +767,24 @@ class RuntimeStore:
                         else "failed",
                     ),
                 ]
+            if status == "completed" and delivery_artifacts:
+                # 终态交付产物（看板 JSON / 经营报告 MD / CSV）与终态答复、来源引用同事务原子落库
+                from compass_agent.runtime.resources import save_artifact_in_transaction
+
+                artifact_events = []
+                for ref, content, scope_extra in delivery_artifacts:
+                    ev = save_artifact_in_transaction(
+                        tx,
+                        session,
+                        run,
+                        ref,
+                        content,
+                        attempt_id=scope_extra.get("attemptId"),
+                        extra_scope=scope_extra,
+                    )
+                    if ev is not None:
+                        artifact_events.append(ev)
+                events = [*events, *artifact_events]
             if status == "completed" and drafts:
                 from compass_agent.runtime.resources import draft_event
 
@@ -725,6 +801,8 @@ class RuntimeStore:
                 )
             )
             assert assistant is not None
+            if source_refs is not None:
+                assistant.source_refs = list(source_refs)
             value = message_snapshot(assistant)
             value["revision"] += 1
             value["status"] = "completed" if status == "completed" else "incomplete"

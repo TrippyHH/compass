@@ -355,6 +355,17 @@ export async function workflowAssetAgent(
   }
 }
 
+const ALLOWED_ARTIFACT_MIMES = new Set([
+  "image/png",
+  "text/csv",
+  "application/json",
+  "text/markdown",
+]);
+
+function baseMediaType(header: string): string {
+  return header.split(";", 1)[0].trim().toLowerCase();
+}
+
 export async function analysisArtifactAgent(
   options: CommonOptions & { runId: string; artifactId: string },
 ): Promise<Response> {
@@ -367,15 +378,19 @@ export async function analysisArtifactAgent(
       process.env.AGENT_API_URL ?? "http://127.0.0.1:8102",
     );
     const upstream = await fetch(url, {
-      headers: agentHeaders(options.context, serviceToken, "image/png"),
+      headers: agentHeaders(
+        options.context,
+        serviceToken,
+        "image/png, text/csv, application/json, text/markdown",
+      ),
       signal: active.controller.signal,
       redirect: "error",
       cache: "no-store",
     });
     if (!upstream.ok) throw domainError(await boundedJson(upstream), upstream.status);
     const media = upstream.headers.get("content-type") ?? "";
-    const csv = media === "text/csv; charset=utf-8";
-    if ((!csv && media !== "image/png") || !upstream.body) throw protocolError();
+    const normalizedMime = baseMediaType(media);
+    if (!ALLOWED_ARTIFACT_MIMES.has(normalizedMime) || !upstream.body) throw protocolError();
     const reader = upstream.body.getReader();
     let size = 0;
     const chunks: Uint8Array[] = [];
@@ -392,16 +407,81 @@ export async function analysisArtifactAgent(
       reader.releaseLock();
     }
     const data = Buffer.concat(chunks);
-    if (!csv && (data.length < 8 || data.subarray(0, 8).toString("hex") !== "89504e470d0a1a0a"))
+    if (
+      normalizedMime === "image/png" &&
+      (data.length < 8 || data.subarray(0, 8).toString("hex") !== "89504e470d0a1a0a")
+    )
       throw protocolError();
+    const fallbackDisposition =
+      normalizedMime === "image/png"
+        ? 'inline; filename="chart.png"'
+        : normalizedMime === "text/csv"
+          ? 'attachment; filename="analysis.csv"'
+          : normalizedMime === "text/markdown"
+            ? 'attachment; filename="report.md"'
+            : 'attachment; filename="dashboard.json"';
+    const upstreamDisposition = upstream.headers.get("content-disposition");
     return new Response(data, {
       headers: {
         ...privateHeaders,
         "Content-Type": media,
         "X-Content-Type-Options": "nosniff",
-        "Content-Disposition": csv
-          ? 'attachment; filename="analysis.csv"'
-          : 'inline; filename="chart.png"',
+        "Content-Disposition":
+          upstreamDisposition && !/[\r\n]/.test(upstreamDisposition)
+            ? upstreamDisposition
+            : fallbackDisposition,
+        "X-Compass-View-Revision": options.revision,
+      },
+    });
+  } catch (error) {
+    throw error instanceof ApplicationError ? error : unavailable();
+  } finally {
+    active.dispose();
+  }
+}
+
+/** 按当前权限重开 DashboardDocumentV1 只读看板快照，透传 403 source_access_denied。 */
+export async function analysisDashboardArtifactAgent(
+  options: CommonOptions & { runId: string; artifactId: string },
+): Promise<Response> {
+  const serviceToken = process.env.COMPASS_AGENT_SERVICE_TOKEN;
+  if (!serviceToken) throw unavailable();
+  const active = lifetime(options.signal, CANCEL_TIMEOUT_MS);
+  try {
+    const url = new URL(
+      `/v1/analysis/runs/${encodeURIComponent(options.runId)}/artifacts/${encodeURIComponent(options.artifactId)}/dashboard`,
+      process.env.AGENT_API_URL ?? "http://127.0.0.1:8102",
+    );
+    const upstream = await fetch(url, {
+      headers: agentHeaders(options.context, serviceToken, "application/json"),
+      signal: active.controller.signal,
+      redirect: "error",
+      cache: "no-store",
+    });
+    if (!upstream.ok) throw domainError(await boundedJson(upstream), upstream.status);
+    if (!upstream.body) throw protocolError();
+    const reader = upstream.body.getReader();
+    let size = 0;
+    const chunks: Uint8Array[] = [];
+    try {
+      for (;;) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        size += value.byteLength;
+        if (size > 512 * 1024) throw protocolError();
+        chunks.push(value);
+      }
+    } finally {
+      await reader.cancel().catch(() => undefined);
+      reader.releaseLock();
+    }
+    const parsed: unknown = JSON.parse(Buffer.concat(chunks).toString("utf8"));
+    if (!isModelContract("DashboardDocumentV1", parsed)) throw protocolError();
+    return Response.json(parsed, {
+      status: 200,
+      headers: {
+        ...privateHeaders,
+        ...traceHeaders(upstream.headers),
         "X-Compass-View-Revision": options.revision,
       },
     });

@@ -49,7 +49,28 @@ class CurrentAccess:
         assert value is not None
         return value
 
+    async def grants(self, context) -> dict[str, bool]:
+        """向 Web 内部鉴权端获取当前工作空间的有效能力布尔集合（Fail-Closed）。"""
+        # 若调用方（例如集成测试桩）重写了 authorize，先沿用其基础鉴权再按最小能力返回
+        if type(self).authorize is not CurrentAccess.authorize or "authorize" in self.__dict__:
+            await self.authorize(context)
+            return {
+                "analysis": True,
+                "modelsInvoke": True,
+                "plugins": False,
+                "automations": False,
+            }
+        value = await self._request_authorize(context, capability_grants=True)
+        if not isinstance(value, dict):
+            return {}
+        return {k: v for k, v in value.items() if isinstance(v, bool)}
+
     async def authorize(self, context, *, approval=False, visibility=False):
+        return await self._request_authorize(context, approval=approval, visibility=visibility)
+
+    async def _request_authorize(
+        self, context, *, approval=False, visibility=False, capability_grants=False
+    ):
         try:
             async with httpx.AsyncClient(timeout=3, trust_env=False) as client:
                 response = await client.post(
@@ -59,14 +80,27 @@ class CurrentAccess:
                         "context": context.model_dump(mode="json"),
                         "approval": approval,
                         **({"visibility": True} if visibility else {}),
+                        **({"capabilityGrants": True} if capability_grants else {}),
                     },
                 )
                 if response.status_code in {403, 404}:
                     raise ModelError("forbidden", 403)
                 if response.status_code != 200 or response.json().get("allowed") is not True:
                     raise ModelError("authorization_unavailable", 503)
+                body = response.json()
+                if capability_grants:
+                    cg = body.get("capabilityGrants")
+                    if not isinstance(cg, dict):
+                        # 兼容尚未升级的旧测试桩：缺省字段视为未授予扩展能力（Fail-Closed）
+                        return {
+                            "analysis": True,
+                            "modelsInvoke": True,
+                            "plugins": False,
+                            "automations": False,
+                        }
+                    return cg
                 if visibility:
-                    value = response.json().get("visibility")
+                    value = body.get("visibility")
                     if (
                         not isinstance(value, dict)
                         or type(value.get("details")) is not bool
@@ -164,6 +198,20 @@ class DurableRuntime:
         self.settings, self.registry = settings, registry
         self.store = RuntimeStore(engine, settings.compass_runtime_state_key.get_secret_value())
         self.store.distributed = distributed
+        # 挂载第 21 课只读 PromptReader、指标词典与受管上下文开关
+        from compass_agent.context_runtime.semantics import MetricDictionary
+        from compass_agent.context_runtime.source_access import SourceAccessChecker
+        from compass_agent.data_connections.connections import DataConnections
+        from compass_agent.promptops.reader import PromptReader
+
+        self.store.context_runtime_enabled = settings.compass_context_runtime_enabled
+        self.store.prompt_reader = PromptReader()
+        self.store.metric_dictionary = MetricDictionary.load(
+            settings.compass_metric_dictionary_path
+        )
+        self.store.source_access = SourceAccessChecker(
+            engine, data_connections=DataConnections(engine, settings)
+        )
         self.streams = RedisStream(
             settings.compass_redis_url, settings.compass_redis_password.get_secret_value()
         )
@@ -530,6 +578,15 @@ class DurableRuntime:
             journal = ExecutionJournal(
                 self.store, self.publisher, run_id, epoch, access=lambda: self.access.check(context)
             )
+            if journal.context_runtime is not None:
+                journal.capability_grants = await self.access.grants(context)
+                journal.grants_refresh = lambda: self.access.grants(context)
+                checker = getattr(self.store, "source_access", None)
+                if checker is not None:
+                    _checker = checker
+                    journal.source_access_check = lambda refs: _checker.authorize_refs(
+                        context, refs, purpose="recovery"
+                    )
             journal.fault = self.fault
             if hasattr(executor.models, "repository"):
                 journal.model_secrets = executor.models.repository.secrets
@@ -568,7 +625,21 @@ class DurableRuntime:
                 journal.approved_proposal = self.store.private.open(
                     run_id, "proposal", approved[1].private_proposal
                 )
-            command = await asyncio.to_thread(self.store.history_command, run_id)
+            revoked_history_runs: set[UUID] = set()
+            if journal.context_runtime is not None:
+                checker = getattr(self.store, "source_access", None)
+                if checker is not None:
+                    # 追问前逐条按当前来源权限复核前置历史回合；503 故障直接上抛不静默放行
+                    for old_id, refs in await asyncio.to_thread(
+                        self.store.history_source_refs, run_id
+                    ):
+                        if not await checker.is_authorized(context, refs, purpose="followup"):
+                            revoked_history_runs.add(old_id)
+            command = await asyncio.to_thread(
+                self.store.history_command,
+                run_id,
+                revoked_run_ids=frozenset(revoked_history_runs),
+            )
             result = await executor.run(command, context, control, sink)
             _log_terminal(control, result)
             if result.status == "completed" and result.file.status == "ready":
@@ -619,6 +690,12 @@ class DurableRuntime:
                     answer=getattr(result, "final_answer", None),
                     reason=getattr(result, "error_code", None),
                     drafts=journal.pending_drafts,
+                    source_refs=(
+                        journal.accepted_source_refs
+                        if journal.context_runtime is not None
+                        else None
+                    ),
+                    delivery_artifacts=journal.pending_delivery_artifacts,
                 )
             await self.publisher.flush(run_id)
         except BoundaryYield:

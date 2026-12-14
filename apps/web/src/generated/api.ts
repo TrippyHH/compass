@@ -106,6 +106,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/analysis/runs/{run_id}/artifacts/{artifact_id}/dashboard": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Artifact Dashboard
+         * @description 按当前权限与来源授权重开已保存的 DashboardDocumentV1 只读看板快照。
+         */
+        get: operations["read_artifact_dashboard"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/analysis/runs/{run_id}/cancel": {
         parameters: {
             query?: never;
@@ -901,6 +921,244 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/prompt-starters": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Prompt Starters */
+        get: operations["prompt_starters"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/promptops/commands": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Command */
+        get: operations["promptops_commands"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/promptops/draft-from-version": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Post Draft From Version */
+        post: operations["promptops_draft_from_version"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/promptops/file": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get File */
+        get: operations["promptops_file"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/promptops/file-draft": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Post File Draft */
+        post: operations["promptops_file_draft"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/promptops/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get History */
+        get: operations["promptops_history"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/promptops/import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Post Import */
+        post: operations["promptops_import"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/promptops/import-preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Post Import Preview */
+        post: operations["promptops_import_preview"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/promptops/release-preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Post Release Preview */
+        post: operations["promptops_release_preview"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/promptops/releases": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Post Releases */
+        post: operations["promptops_releases"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/promptops/render-preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Post Render Preview */
+        post: operations["promptops_render_preview"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/promptops/snapshot": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Snapshot */
+        get: operations["promptops_snapshot"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/promptops/snapshots": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Snapshots */
+        get: operations["promptops_snapshots"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/promptops/tree": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Tree */
+        get: operations["promptops_tree"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1538,6 +1796,86 @@ export interface components {
             status: string;
             /** Version */
             version: number;
+        };
+        /**
+         * DashboardDocumentV1
+         * @description 只读、可重开的有界看板快照文档（application/json）。
+         */
+        DashboardDocumentV1: {
+            /** Asof */
+            asOf: string;
+            /** Filters */
+            filters?: components["schemas"]["DashboardFilterV1"][];
+            /**
+             * Schemaversion
+             * @constant
+             */
+            schemaVersion: "1";
+            /** Scopelabel */
+            scopeLabel: string;
+            /** Title */
+            title: string;
+            /** Widgets */
+            widgets: components["schemas"]["DashboardWidgetV1"][];
+        };
+        /**
+         * DashboardFilterV1
+         * @description 看板快照局部筛选器定义（仅作用于创建时已授权快照数据）。
+         */
+        DashboardFilterV1: {
+            /** Key */
+            key: string;
+            /** Label */
+            label: string;
+            /** Options */
+            options?: string[];
+        };
+        /**
+         * DashboardWidgetV1
+         * @description 白名单看板可视化组件（metric / table / line / bar），拒绝任意脚本与 HTML。
+         */
+        DashboardWidgetV1: {
+            /** Columns */
+            columns?: string[];
+            /**
+             * Delta
+             * @default null
+             */
+            delta: string | null;
+            /** Factrefs */
+            factRefs?: string[];
+            /** Id */
+            id: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "metric" | "table" | "line" | "bar";
+            /**
+             * Note
+             * @default null
+             */
+            note: string | null;
+            /** Rows */
+            rows?: unknown[][];
+            /**
+             * Status
+             * @default ok
+             * @enum {string}
+             */
+            status: "ok" | "empty" | "missing";
+            /** Title */
+            title: string;
+            /**
+             * Unit
+             * @default null
+             */
+            unit: string | null;
+            /**
+             * Value
+             * @default null
+             */
+            value: string | number | null;
         };
         /** DataConnectionFields */
         DataConnectionFields: {
@@ -2686,6 +3024,820 @@ export interface components {
             dimension: "product";
             period: components["schemas"]["RunPeriod"];
         };
+        /** PromptDraft */
+        PromptDraft: {
+            /** Baseepoch */
+            baseEpoch: number;
+            /** Body */
+            body: string;
+            /** Expectededitrev */
+            expectedEditRev: number;
+            /** Path */
+            path: string;
+            /**
+             * Requestid
+             * Format: uuid
+             */
+            requestId: string;
+        };
+        /** PromptDraftFromVersion */
+        PromptDraftFromVersion: {
+            /** Baseepoch */
+            baseEpoch: number;
+            /** Expectededitrev */
+            expectedEditRev: number;
+            /** Path */
+            path: string;
+            /**
+             * Requestid
+             * Format: uuid
+             */
+            requestId: string;
+            /** Version */
+            version: number;
+        };
+        /** PromptFileDetail */
+        PromptFileDetail: {
+            /**
+             * Activebody
+             * @default null
+             */
+            activeBody: string | null;
+            /** Activeepoch */
+            activeEpoch: number;
+            /**
+             * Activesha256
+             * @default null
+             */
+            activeSha256: string | null;
+            /** Activeversion */
+            activeVersion: number | null;
+            /** Assetkind */
+            assetKind: string;
+            /** Body */
+            body: string;
+            /**
+             * Codeschema
+             * @default null
+             */
+            codeSchema: {
+                [key: string]: unknown;
+            } | null;
+            /**
+             * Draftbaseepoch
+             * @default null
+             */
+            draftBaseEpoch: number | null;
+            /**
+             * Draftbaseversion
+             * @default null
+             */
+            draftBaseVersion: number | null;
+            /**
+             * Draftbody
+             * @default null
+             */
+            draftBody: string | null;
+            /**
+             * Draftstatus
+             * @enum {string}
+             */
+            draftStatus: "none" | "draft" | "new" | "stale";
+            /** Editrev */
+            editRev: number;
+            /** Issues */
+            issues: components["schemas"]["PromptIssueView"][];
+            /** Maxversion */
+            maxVersion: number;
+            /**
+             * Origin
+             * @enum {string}
+             */
+            origin: "bundled" | "online";
+            /** Path */
+            path: string;
+            /** Readonly */
+            readonly: boolean;
+            /**
+             * Sha256
+             * @default null
+             */
+            sha256: string | null;
+            /** Title */
+            title: string;
+            /**
+             * Updatedat
+             * @default null
+             */
+            updatedAt: string | null;
+            /**
+             * Updatedby
+             * @default null
+             */
+            updatedBy: string | null;
+            /**
+             * Usagestatus
+             * @enum {string}
+             */
+            usageStatus: "active" | "unwired";
+            /** Usages */
+            usages: components["schemas"]["PromptUsageView"][];
+            /** Variables */
+            variables: components["schemas"]["PromptVariableView"][];
+            /** @default null */
+            viewingMeta: components["schemas"]["PromptVersionMeta"] | null;
+            /** Viewingversion */
+            viewingVersion: number | null;
+        };
+        /** PromptHistory */
+        PromptHistory: {
+            /** Activeversion */
+            activeVersion: number | null;
+            /** Items */
+            items: components["schemas"]["PromptHistoryItem"][];
+            /** Nextcursor */
+            nextCursor: number | null;
+            /** Path */
+            path: string;
+        };
+        /** PromptHistoryItem */
+        PromptHistoryItem: {
+            /** Bytecount */
+            byteCount: number;
+            /** Createdat */
+            createdAt: string;
+            /** Createdby */
+            createdBy: string;
+            /** Isactive */
+            isActive: boolean;
+            /** Note */
+            note: string;
+            /** Path */
+            path: string;
+            /** Sha256 */
+            sha256: string;
+            /** Version */
+            version: number;
+        };
+        /** PromptImport */
+        PromptImport: {
+            /** Choices */
+            choices?: components["schemas"]["PromptImportChoiceInput"][];
+            /** Packagedigest */
+            packageDigest: string;
+            /**
+             * Requestid
+             * Format: uuid
+             */
+            requestId: string;
+        };
+        /** PromptImportChoiceInput */
+        PromptImportChoiceInput: {
+            /** Expectededitrev */
+            expectedEditRev: number;
+            /**
+             * Mergedbody
+             * @default null
+             */
+            mergedBody: string | null;
+            /** Path */
+            path: string;
+            /**
+             * Resolution
+             * @enum {string}
+             */
+            resolution: "adopt_bundled" | "keep_online" | "merged";
+        };
+        /** PromptImportItemView */
+        PromptImportItemView: {
+            /**
+             * Basebody
+             * @default null
+             */
+            baseBody: string | null;
+            /**
+             * Basehash
+             * @default null
+             */
+            baseHash: string | null;
+            /**
+             * Bundledbody
+             * @default null
+             */
+            bundledBody: string | null;
+            /** Bundledhash */
+            bundledHash: string;
+            /** Editrev */
+            editRev: number;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "added" | "updated" | "aligned" | "kept_online" | "conflict";
+            /**
+             * Onlinebody
+             * @default null
+             */
+            onlineBody: string | null;
+            /**
+             * Onlinehash
+             * @default null
+             */
+            onlineHash: string | null;
+            /** Path */
+            path: string;
+        };
+        /** PromptImportPreview */
+        PromptImportPreview: {
+            /** Counts */
+            counts: {
+                [key: string]: number;
+            };
+            /** Items */
+            items: components["schemas"]["PromptImportItemView"][];
+            /** Packagedigest */
+            packageDigest: string;
+            /** Total */
+            total: number;
+        };
+        /** PromptImportPreviewInput */
+        PromptImportPreviewInput: {
+            /**
+             * Includeconflictbodies
+             * @default true
+             */
+            includeConflictBodies: boolean;
+        };
+        /** PromptIssueView */
+        PromptIssueView: {
+            /** Code */
+            code: string;
+            /**
+             * Column
+             * @default null
+             */
+            column: number | null;
+            /**
+             * Line
+             * @default null
+             */
+            line: number | null;
+            /** Message */
+            message: string;
+            /** Path */
+            path: string;
+        };
+        /**
+         * PromptReceipt
+         * @description 通用管理命令回执（保存草稿、历史还原、导入、发布、恢复与 commands 查询共用）。
+         */
+        PromptReceipt: {
+            /** Action */
+            action: string;
+            /**
+             * Adopted
+             * @default null
+             */
+            adopted: number | null;
+            /**
+             * Bytecount
+             * @default null
+             */
+            byteCount: number | null;
+            /**
+             * Changedcount
+             * @default null
+             */
+            changedCount: number | null;
+            /**
+             * Changedpaths
+             * @default null
+             */
+            changedPaths: string[] | null;
+            /**
+             * Convertedfromlegacy
+             * @default null
+             */
+            convertedFromLegacy: boolean | null;
+            /**
+             * Createdat
+             * @default null
+             */
+            createdAt: string | null;
+            /**
+             * Draftbaseepoch
+             * @default null
+             */
+            draftBaseEpoch: number | null;
+            /**
+             * Draftbaseversion
+             * @default null
+             */
+            draftBaseVersion: number | null;
+            /**
+             * Draftstatus
+             * @default null
+             */
+            draftStatus: string | null;
+            /**
+             * Editrev
+             * @default null
+             */
+            editRev: number | null;
+            /**
+             * Generation
+             * @default null
+             */
+            generation: number | null;
+            /**
+             * Issues
+             * @default null
+             */
+            issues: components["schemas"]["PromptIssueView"][] | null;
+            /**
+             * Kept
+             * @default null
+             */
+            kept: number | null;
+            /**
+             * Manifestdigest
+             * @default null
+             */
+            manifestDigest: string | null;
+            /**
+             * Nochange
+             * @default null
+             */
+            noChange: boolean | null;
+            /**
+             * Packagedigest
+             * @default null
+             */
+            packageDigest: string | null;
+            /**
+             * Path
+             * @default null
+             */
+            path: string | null;
+            /**
+             * Paths
+             * @default null
+             */
+            paths: string[] | null;
+            /**
+             * Receipt
+             * @default null
+             */
+            receipt: {
+                [key: string]: unknown;
+            } | null;
+            /** Requestid */
+            requestId: string;
+            /**
+             * Sha256
+             * @default null
+             */
+            sha256: string | null;
+            /**
+             * Skipped
+             * @default null
+             */
+            skipped: number | null;
+            /**
+             * Snapshotlabel
+             * @default null
+             */
+            snapshotLabel: string | null;
+            /**
+             * Snapshotno
+             * @default null
+             */
+            snapshotNo: number | null;
+            /**
+             * Sourceversion
+             * @default null
+             */
+            sourceVersion: number | null;
+            /**
+             * Version
+             * @default null
+             */
+            version: number | null;
+        };
+        /** PromptRelease */
+        PromptRelease: {
+            /** Confirmationhash */
+            confirmationHash: string;
+            /**
+             * Note
+             * @default
+             */
+            note: string;
+            /**
+             * Requestid
+             * Format: uuid
+             */
+            requestId: string;
+            target: components["schemas"]["PromptReleaseTarget"];
+        };
+        /** PromptReleasePreview */
+        PromptReleasePreview: {
+            /**
+             * Action
+             * @enum {string}
+             */
+            action: "file" | "all" | "restore";
+            /** Affectedusages */
+            affectedUsages: components["schemas"]["PromptUsageView"][];
+            /** Cancommit */
+            canCommit: boolean;
+            /** Changes */
+            changes: {
+                [key: string]: unknown;
+            }[];
+            /** Confirmationhash */
+            confirmationHash: string;
+            /**
+             * Convertedfromlegacy
+             * @default false
+             */
+            convertedFromLegacy: boolean;
+            /** Diffvssnapshot */
+            diffVsSnapshot: {
+                [key: string]: unknown;
+            };
+            /** Headgeneration */
+            headGeneration: number | null;
+            /** Issues */
+            issues: components["schemas"]["PromptIssueView"][];
+            /** Nextsnapshotlabel */
+            nextSnapshotLabel: string | null;
+            /** Nextsnapshotno */
+            nextSnapshotNo: number | null;
+            /** Nochange */
+            noChange: boolean;
+            /**
+             * Path
+             * @default null
+             */
+            path: string | null;
+            /** Policydigest */
+            policyDigest: string;
+            /** Policyversion */
+            policyVersion: string;
+            /**
+             * Targetsnapshotno
+             * @default null
+             */
+            targetSnapshotNo: number | null;
+        };
+        /** PromptReleaseTarget */
+        PromptReleaseTarget: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "file" | "all" | "restore";
+            /**
+             * Path
+             * @default null
+             */
+            path: string | null;
+            /**
+             * Snapshotno
+             * @default null
+             */
+            snapshotNo: number | null;
+        };
+        /** PromptRenderInput */
+        PromptRenderInput: {
+            /**
+             * Body
+             * @default null
+             */
+            body: string | null;
+            /** Path */
+            path: string;
+            /** Variables */
+            variables?: {
+                [key: string]: string;
+            };
+            /**
+             * Version
+             * @default null
+             */
+            version: number | null;
+        };
+        /** PromptRendered */
+        PromptRendered: {
+            /** Appliedvalues */
+            appliedValues: {
+                [key: string]: string;
+            };
+            /** Assetkind */
+            assetKind: string;
+            /** Issues */
+            issues: components["schemas"]["PromptIssueView"][];
+            /** Path */
+            path: string;
+            /**
+             * Rendered
+             * @default null
+             */
+            rendered: string | null;
+            /** Usedvariables */
+            usedVariables: string[];
+            /** Valid */
+            valid: boolean;
+            /** Variables */
+            variables: components["schemas"]["PromptVariableView"][];
+        };
+        /** PromptSnapshot */
+        PromptSnapshot: {
+            /**
+             * Action
+             * @enum {string}
+             */
+            action: "file" | "all" | "restore";
+            /** Createdat */
+            createdAt: string;
+            /** Createdby */
+            createdBy: string;
+            /** Difffromcurrent */
+            diffFromCurrent: {
+                [key: string]: unknown;
+            };
+            /** Generation */
+            generation: number;
+            /** Iscurrent */
+            isCurrent: boolean;
+            /** Islegacylayout */
+            isLegacyLayout: boolean;
+            /** Items */
+            items: components["schemas"]["PromptSnapshotEntry"][];
+            /** Label */
+            label: string | null;
+            /** Manifestdigest */
+            manifestDigest: string;
+            /** Nextcursor */
+            nextCursor: string | null;
+            /** Note */
+            note: string;
+            /** Policydigest */
+            policyDigest: string;
+            /** Policyversion */
+            policyVersion: string;
+            /** Snapshotno */
+            snapshotNo: number;
+            /** Total */
+            total: number;
+        };
+        /** PromptSnapshotEntry */
+        PromptSnapshotEntry: {
+            /** Changedfromcurrent */
+            changedFromCurrent: boolean;
+            /** Currentversion */
+            currentVersion: number | null;
+            /** Path */
+            path: string;
+            /** Version */
+            version: number;
+        };
+        /** PromptSnapshotSummary */
+        PromptSnapshotSummary: {
+            /**
+             * Action
+             * @enum {string}
+             */
+            action: "file" | "all" | "restore";
+            /** Createdat */
+            createdAt: string;
+            /** Createdby */
+            createdBy: string;
+            /** Filecount */
+            fileCount: number;
+            /** Generation */
+            generation: number;
+            /** Iscurrent */
+            isCurrent: boolean;
+            /** Islegacylayout */
+            isLegacyLayout: boolean;
+            /** Label */
+            label: string | null;
+            /** Manifestdigest */
+            manifestDigest: string;
+            /** Note */
+            note: string;
+            /** Parentid */
+            parentId: number | null;
+            /** Policydigest */
+            policyDigest: string;
+            /** Policyversion */
+            policyVersion: string;
+            /** Restoredfromid */
+            restoredFromId: number | null;
+            /** Restoredfromsnapshotno */
+            restoredFromSnapshotNo: number | null;
+            /** Snapshotno */
+            snapshotNo: number;
+        };
+        /** PromptSnapshots */
+        PromptSnapshots: {
+            /** Headgeneration */
+            headGeneration: number | null;
+            /** Items */
+            items: components["schemas"]["PromptSnapshotSummary"][];
+            /** Latestsnapshotno */
+            latestSnapshotNo: number | null;
+            /** Nextcursor */
+            nextCursor: number | null;
+        };
+        /** PromptStarterCard */
+        PromptStarterCard: {
+            /**
+             * Constraints
+             * @default null
+             */
+            constraints: {
+                [key: string]: unknown;
+            } | null;
+            /**
+             * Description
+             * @default null
+             */
+            description: string | null;
+            /**
+             * Groupid
+             * @default null
+             */
+            groupId: string | null;
+            /**
+             * Grouptitle
+             * @default null
+             */
+            groupTitle: string | null;
+            /** Id */
+            id: string;
+            /** Text */
+            text: string;
+            /** Title */
+            title: string;
+        };
+        /** PromptStarterCards */
+        PromptStarterCards: {
+            /** Cards */
+            cards: components["schemas"]["PromptStarterCard"][];
+            /** Generation */
+            generation: number;
+            /**
+             * Generationdefaults
+             * @default null
+             */
+            generationDefaults: {
+                [key: string]: unknown;
+            } | null;
+            /**
+             * Groups
+             * @default null
+             */
+            groups: {
+                [key: string]: unknown;
+            }[] | null;
+            /**
+             * Presets
+             * @default null
+             */
+            presets: {
+                [key: string]: unknown;
+            }[] | null;
+            /**
+             * Purpose
+             * @enum {string}
+             */
+            purpose: "chat" | "test";
+            /**
+             * Savedworkflowtemplate
+             * @default null
+             */
+            savedWorkflowTemplate: string | null;
+        };
+        /** PromptTree */
+        PromptTree: {
+            /** Draftcount */
+            draftCount: number;
+            /** Hasbaseline */
+            hasBaseline: boolean;
+            /** Headgeneration */
+            headGeneration: number | null;
+            /** Items */
+            items: components["schemas"]["PromptTreeItem"][];
+            /** Latestsnapshotlabel */
+            latestSnapshotLabel: string | null;
+            /** Latestsnapshotno */
+            latestSnapshotNo: number | null;
+            /** Nextcursor */
+            nextCursor: string | null;
+            /** Total */
+            total: number;
+        };
+        /** PromptTreeItem */
+        PromptTreeItem: {
+            /** Activeepoch */
+            activeEpoch: number;
+            /** Activeversion */
+            activeVersion: number | null;
+            /** Assetkind */
+            assetKind: string;
+            /**
+             * Draftstatus
+             * @enum {string}
+             */
+            draftStatus: "none" | "draft" | "new" | "stale";
+            /** Editrev */
+            editRev: number;
+            /** Maxversion */
+            maxVersion: number;
+            /**
+             * Origin
+             * @enum {string}
+             */
+            origin: "bundled" | "online";
+            /** Path */
+            path: string;
+            /** Title */
+            title: string;
+            /** Updatedat */
+            updatedAt: string;
+            /** Usagecount */
+            usageCount: number;
+            /**
+             * Usagestatus
+             * @enum {string}
+             */
+            usageStatus: "active" | "unwired";
+        };
+        /** PromptUsageView */
+        PromptUsageView: {
+            /** Consumer */
+            consumer: string;
+            /** Kind */
+            kind: string;
+            /** Label */
+            label: string;
+            /** Path */
+            path: string;
+            /**
+             * Required
+             * @default true
+             */
+            required: boolean;
+            /** Variables */
+            variables?: string[];
+        };
+        /** PromptVariableView */
+        PromptVariableView: {
+            /**
+             * Default
+             * @default null
+             */
+            default: string | null;
+            /**
+             * Description
+             * @default
+             */
+            description: string;
+            /** Maxlength */
+            maxLength: number;
+            /** Name */
+            name: string;
+            /**
+             * Required
+             * @default true
+             */
+            required: boolean;
+            /**
+             * Sample
+             * @default
+             */
+            sample: string;
+            /** Type */
+            type: string;
+        };
+        /** PromptVersionMeta */
+        PromptVersionMeta: {
+            /** Bytecount */
+            byteCount: number;
+            /** Createdat */
+            createdAt: string;
+            /** Createdby */
+            createdBy: string;
+            /** Note */
+            note: string;
+            /** Sha256 */
+            sha256: string;
+            /** Version */
+            version: number;
+        };
         /** ProviderCreate */
         ProviderCreate: {
             /** Alias */
@@ -2884,15 +4036,25 @@ export interface components {
         PublicArtifact: {
             /** Bytesize */
             byteSize: number;
+            /**
+             * Documentkind
+             * @default null
+             */
+            documentKind: ("dashboard" | "report" | "csv" | "chart") | null;
             /** Id */
             id: string;
             /**
              * Mediatype
              * @enum {string}
              */
-            mediaType: "image/png" | "text/csv";
+            mediaType: "image/png" | "text/csv" | "application/json" | "text/markdown";
             /** Name */
             name: string;
+            /**
+             * Origin
+             * @default null
+             */
+            origin: ("tool" | "model_delivery") | null;
             /** Sha256 */
             sha256: string;
             /** Stepid */
@@ -4642,7 +5804,7 @@ export interface components {
              * Purpose
              * @enum {string}
              */
-            purpose: "manage" | "test" | "chat" | "module_read" | "data_manage" | "mcp_manage" | "runtime_diagnostics" | "runtime_usage" | "schedule_manage" | "schedule_owner" | "schedule_run";
+            purpose: "manage" | "test" | "chat" | "module_read" | "data_manage" | "mcp_manage" | "runtime_diagnostics" | "runtime_usage" | "schedule_manage" | "schedule_owner" | "schedule_run" | "promptops_manage";
             /** Scope */
             scope: components["schemas"]["PlatformScope"] | components["schemas"]["TenantScope"];
         };
@@ -5070,7 +6232,90 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    "application/json": unknown;
                     "image/png": unknown;
+                    "text/csv": unknown;
+                    "text/markdown": unknown;
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelErrorResponse"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelErrorResponse"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelErrorResponse"];
+                };
+            };
+        };
+    };
+    read_artifact_dashboard: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-compass-context"?: string | null;
+            };
+            path: {
+                run_id: string;
+                artifact_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DashboardDocumentV1"];
                 };
             };
             /** @description Unauthorized */
@@ -8491,6 +9736,1232 @@ export interface operations {
             };
             /** @description Conflict */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelErrorResponse"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelErrorResponse"];
+                };
+            };
+        };
+    };
+    prompt_starters: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-compass-context"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PromptStarterCards"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelErrorResponse"];
+                };
+            };
+        };
+    };
+    promptops_commands: {
+        parameters: {
+            query: {
+                request_id: string;
+            };
+            header?: {
+                authorization?: string | null;
+                "x-compass-context"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PromptReceipt"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelErrorResponse"];
+                };
+            };
+            /** @description Content Too Large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelErrorResponse"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelErrorResponse"];
+                };
+            };
+        };
+    };
+    promptops_draft_from_version: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-compass-context"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PromptDraftFromVersion"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PromptReceipt"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelErrorResponse"];
+                };
+            };
+            /** @description Content Too Large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelErrorResponse"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelErrorResponse"];
+                };
+            };
+        };
+    };
+    promptops_file: {
+        parameters: {
+            query: {
+                path: string;
+                version?: number | null;
+            };
+            header?: {
+                authorization?: string | null;
+                "x-compass-context"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PromptFileDetail"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelErrorResponse"];
+                };
+            };
+            /** @description Content Too Large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelErrorResponse"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelErrorResponse"];
+                };
+            };
+        };
+    };
+    promptops_file_draft: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-compass-context"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PromptDraft"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PromptReceipt"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelErrorResponse"];
+                };
+            };
+            /** @description Content Too Large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelErrorResponse"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelErrorResponse"];
+                };
+            };
+        };
+    };
+    promptops_history: {
+        parameters: {
+            query: {
+                path: string;
+                cursor?: number | null;
+                limit?: number;
+            };
+            header?: {
+                authorization?: string | null;
+                "x-compass-context"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PromptHistory"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelErrorResponse"];
+                };
+            };
+            /** @description Content Too Large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelErrorResponse"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelErrorResponse"];
+                };
+            };
+        };
+    };
+    promptops_import: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-compass-context"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PromptImport"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PromptReceipt"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelErrorResponse"];
+                };
+            };
+            /** @description Content Too Large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelErrorResponse"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelErrorResponse"];
+                };
+            };
+        };
+    };
+    promptops_import_preview: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-compass-context"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PromptImportPreviewInput"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PromptImportPreview"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelErrorResponse"];
+                };
+            };
+            /** @description Content Too Large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelErrorResponse"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelErrorResponse"];
+                };
+            };
+        };
+    };
+    promptops_release_preview: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-compass-context"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PromptReleaseTarget"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PromptReleasePreview"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelErrorResponse"];
+                };
+            };
+            /** @description Content Too Large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelErrorResponse"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelErrorResponse"];
+                };
+            };
+        };
+    };
+    promptops_releases: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-compass-context"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PromptRelease"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PromptReceipt"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelErrorResponse"];
+                };
+            };
+            /** @description Content Too Large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelErrorResponse"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelErrorResponse"];
+                };
+            };
+        };
+    };
+    promptops_render_preview: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-compass-context"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PromptRenderInput"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PromptRendered"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelErrorResponse"];
+                };
+            };
+            /** @description Content Too Large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelErrorResponse"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelErrorResponse"];
+                };
+            };
+        };
+    };
+    promptops_snapshot: {
+        parameters: {
+            query: {
+                snapshot_no: number;
+                cursor?: string | null;
+                limit?: number;
+            };
+            header?: {
+                authorization?: string | null;
+                "x-compass-context"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PromptSnapshot"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelErrorResponse"];
+                };
+            };
+            /** @description Content Too Large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelErrorResponse"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelErrorResponse"];
+                };
+            };
+        };
+    };
+    promptops_snapshots: {
+        parameters: {
+            query?: {
+                cursor?: number | null;
+                limit?: number;
+            };
+            header?: {
+                authorization?: string | null;
+                "x-compass-context"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PromptSnapshots"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelErrorResponse"];
+                };
+            };
+            /** @description Content Too Large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelErrorResponse"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelErrorResponse"];
+                };
+            };
+        };
+    };
+    promptops_tree: {
+        parameters: {
+            query?: {
+                prefix?: string | null;
+                q?: string | null;
+                cursor?: string | null;
+                limit?: number;
+            };
+            header?: {
+                authorization?: string | null;
+                "x-compass-context"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PromptTree"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelErrorResponse"];
+                };
+            };
+            /** @description Content Too Large */
+            413: {
                 headers: {
                     [name: string]: unknown;
                 };

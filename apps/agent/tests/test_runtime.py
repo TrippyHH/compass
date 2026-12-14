@@ -320,7 +320,7 @@ def test_unknown_model_capability_is_diagnostic_only_and_limits_are_enforced(mon
 def test_llm_modules_have_no_application_database_or_http_api_imports():
     root = Path(__file__).parents[1] / "src/compass_agent/llm"
     for path in root.glob("*.py"):
-        for node in ast.walk(ast.parse(path.read_text())):
+        for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
             if isinstance(node, ast.ImportFrom):
                 assert not (node.module or "").startswith(
                     ("compass_agent.models", "sqlalchemy", "fastapi")

@@ -53,6 +53,7 @@ from compass_agent.schemas import (
     AnalysisRunInput,
     ControlCommand,
     ControlReceipt,
+    DashboardDocumentV1,
     ModelErrorResponse,
     RunEmpty,
     RunFailed,
@@ -430,20 +431,45 @@ async def cancel_run(
 @router.get(
     "/runs/{run_id}/artifacts/{artifact_id}",
     response_class=Response,
-    responses={200: {"content": {"image/png": {}}}},
+    responses={
+        200: {
+            "content": {
+                "image/png": {},
+                "text/csv": {},
+                "application/json": {},
+                "text/markdown": {},
+            }
+        }
+    },
 )
 async def read_artifact(run_id: UUID, artifact_id: UUID, request: Request, context: RunContext):
+    from urllib.parse import quote
+
     service = request.app.state.durable_runtime
     if service is not None and service.store.private.key:
         await service.access.check(context)
         item = await asyncio.to_thread(service.store.artifact, run_id, artifact_id, context)
+        # 读取/下载受管产物前无条件复核当前来源权限（缺失 sourceRefs 或任一撤权即返回 403）
+        checker = getattr(service.store, "source_access", None)
+        if checker is not None:
+            source_refs = item.scope.get("sourceRefs") if isinstance(item.scope, dict) else None
+            await checker.authorize_refs(context, source_refs, purpose="download")
+        ascii_fallback = (
+            "".join(
+                ch if (32 <= ord(ch) < 127 and ch not in {'"', "\\"}) else "_" for ch in item.name
+            )
+            or "artifact"
+        )
+        encoded_name = quote(item.name, safe="")
         return Response(
             item.content,
             media_type=item.media_type,
             headers={
                 "Cache-Control": "private, no-store",
                 "X-Content-Type-Options": "nosniff",
-                "Content-Disposition": f'attachment; filename="{item.name}"',
+                "Content-Disposition": (
+                    f"attachment; filename=\"{ascii_fallback}\"; filename*=UTF-8''{encoded_name}"
+                ),
             },
         )
     try:
@@ -461,6 +487,35 @@ async def read_artifact(run_id: UUID, artifact_id: UUID, request: Request, conte
             "Content-Disposition": 'inline; filename="chart.png"',
         },
     )
+
+
+@router.get(
+    "/runs/{run_id}/artifacts/{artifact_id}/dashboard",
+    response_model=DashboardDocumentV1,
+    operation_id="read_artifact_dashboard",
+)
+async def read_artifact_dashboard(
+    run_id: UUID,
+    artifact_id: UUID,
+    request: Request,
+    context: RunContext,
+) -> DashboardDocumentV1:
+    """按当前权限与来源授权重开已保存的 DashboardDocumentV1 只读看板快照。"""
+    service = request.app.state.durable_runtime
+    if service is None or not service.store.private.key:
+        raise ModelError("not_found", 404)
+    await service.access.check(context)
+    item = await asyncio.to_thread(service.store.artifact, run_id, artifact_id, context)
+    if item.media_type != "application/json":
+        raise ModelError("not_found", 404)
+    checker = getattr(service.store, "source_access", None)
+    if checker is not None:
+        source_refs = item.scope.get("sourceRefs") if isinstance(item.scope, dict) else None
+        await checker.authorize_refs(context, source_refs, purpose="reopen")
+    try:
+        return DashboardDocumentV1.model_validate_json(item.content)
+    except Exception:
+        raise ModelError("artifact_corrupt", 409) from None
 
 
 @router.post("/runs/{run_id}/sandboxes/{allocation_id}/inspect")

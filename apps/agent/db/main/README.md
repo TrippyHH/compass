@@ -1,6 +1,6 @@
 # Agent / main 数据库
 
-Owner 为 `agent/main`，PostgreSQL 17。迁移唯一源为 [Alembic revisions](../../migrations/versions/)，受管工具为 [database.py](../../scripts/database.py)。当前版本 `0015`：保留 `0001` 的演示数据，0002 增加 `model_provider`、`model_change`、`model_call`，0003 将已有 `aliyun_decision` 绑定迁移为通用 `systemone_decision`，保持 ID、型号、凭据、配置版本和历史记录。0004 为调用表追加可空 `execution` JSON，记录至多两次尝试的安全摘要；旧行保持 null。0005 新增每个工作区一行的 `retail_connection`，配置密码加密，更新按 revision 比较。0006 将旧 Retail 记录复制为工作区默认连接，保留密码密文和 revision，再移除原表。新 `data_connection` 同时支持普通 PostgreSQL 与 MySQL。0007 追加 `workflow_asset`，保存工作区个人的 JS 源码、摘要与运行契约。0008 增加 MCP 配置和 Sandbox 租约。0009 增加持久运行实体及物理模型尝试，扩展调用表的加密输入/输出。0010 增加运行调度。`0011` 增加会话标题状态、任务领取信息与软删除时间。0012 给工作流资产增加工具说明和参数 JSON Schema。0013 为 Provider 增加可空的模型容量元数据和生成默认值。0014 新增工作流软删除。0015 新增计划、触发、角色控制及回收和发布租约。Provider 凭据与 Runtime 内容使用不同用途的密文。
+Owner 为 `agent/main`，PostgreSQL 17。迁移唯一源为 [Alembic revisions](../../migrations/versions/)，受管工具为 [database.py](../../scripts/database.py)。当前版本 `0016`：保留 `0001` 的演示数据，0002 增加 `model_provider`、`model_change`、`model_call`，0003 将已有 `aliyun_decision` 绑定迁移为通用 `systemone_decision`，保持 ID、型号、凭据、配置版本和历史记录。0004 为调用表追加可空 `execution` JSON，记录至多两次尝试的安全摘要；旧行保持 null。0005 新增每个工作区一行的 `retail_connection`，配置密码加密，更新按 revision 比较。0006 将旧 Retail 记录复制为工作区默认连接，保留密码密文和 revision，再移除原表。新 `data_connection` 同时支持普通 PostgreSQL 与 MySQL。0007 追加 `workflow_asset`，保存工作区个人的 JS 源码、摘要与运行契约。0008 增加 MCP 配置和 Sandbox 租约。0009 增加持久运行实体及物理模型尝试，扩展调用表的加密输入/输出。0010 增加运行调度。`0011` 增加会话标题状态、任务领取信息与软删除时间。0012 给工作流资产增加工具说明和参数 JSON Schema。0013 为 Provider 增加可空的模型容量元数据和生成默认值。0014 新增工作流软删除。0015 新增计划、触发、角色控制及回收和发布租约。0016 新增 PromptOps 五张受管表、步骤准备上下文、消息来源引用与 JSON/Markdown 交付物 MIME 约束，并清空执行策略指纹。Provider 凭据与 Runtime 内容使用不同用途的密文。
 
 ## 配置与执行
 
@@ -24,11 +24,11 @@ pnpm db:sql:check -F agent
 
 ## SQL 交付
 
-[manifest.json](sql/manifest.json) 登记工具版本、源路径、SHA-256 和固定区间。清单 sources 相对本目录，files 相对 sql/。[bootstrap.sql](sql/bootstrap.sql) 从空库安装 0015，受管增量覆盖 0001～0014。已有历史增量保留原字节。使用受管入口安装：
+[manifest.json](sql/manifest.json) 登记工具版本、源路径、SHA-256 和固定区间。清单 sources 相对本目录，files 相对 sql/。[bootstrap.sql](sql/bootstrap.sql) 从空库安装 0016，受管增量覆盖 0001～0015。已有历史增量保留原字节。使用受管入口安装：
 
 ```bash
-pnpm db:apply-sql -F agent -- --from empty --to 0015
-# 旧库按当前版本使用 --from 0001 至 --from 0012；已达目标时安全返回 already_applied。
+pnpm db:apply-sql -F agent -- --from empty --to 0016
+# 旧库按当前版本使用 --from 0001 至 --from 0015；已达目标时安全返回 already_applied。
 ```
 
 先完成供应与备份，停止模型写入，迁移 Agent 到 0015。按部署需要使用运行账号执行 seed 导入默认 Retail 连接，再发布两端应用。准备服务令牌、加密密钥与端点允许列表。数据库各自独立事务；任一步失败保留实际版本并停止功能开放。
@@ -84,3 +84,7 @@ Feature 985，owner `agent/main`，起点 0008、终点 0009。迁移真源为 `
 `pnpm db:provision -F agent` 支持 `COMPASS_SCHEDULER_DATABASE_URL`。它使用同库的 `compass_agent_scheduler` 登录，权限限于计划扫描、交付状态、调度租约及已关联 Run 的安全摘要视图。Agent 通过自己的运行账号原子提交 Run 和触发关联。迁移保留独立的 owner、migrator 和 runtime 权限。
 
 停旧消费者与 Agent 后备份 PostgreSQL、Redis 和密钥，封存旧运行写凭据，再执行供应与迁移。先启动新 Agent 验证旧队列和游标，再启 Scheduler。回到仅支持 0014 的版本时，将升级前备份恢复到隔离数据库并采用对应 Redis 快照；封存 0015 数据并核对升级期间的受理和已提交效果。[发布与回退步骤](../../../../docs/lesson-20-production-runtime.md)
+
+## 0016 PromptOps 资产与 Context Runtime
+
+Feature 975，owner `agent/main`，从 0015 升至 0016。迁移真源见 [0016_prompt_context.py](../../migrations/versions/0016_prompt_context.py)，派生增量见 [0015__0016.sql](sql/upgrades/0015__0016.sql)。新增 `prompt_file`、`prompt_version`、`prompt_generation`、`prompt_head`（初始化 `(1, NULL, 0)`）与 `prompt_command`；扩展 `agent_step.prepared_context`、`agent_message.source_refs` 与 `agent_artifact.media_type`（新增 `application/json`、`text/markdown`）；并清空 `agent_runtime_control` 的 `execution` 策略指纹供新版消费者重新登记。运行账号对不可变版本、代次与命令表仅获 `SELECT, INSERT` 权限，Scheduler 不获提示词写权限。迁移、重启与普通 seed 均不自动导入或覆盖线上提示词，须由平台管理员在 PromptOps 显式导入并整体发布生成 `S001`。

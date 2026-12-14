@@ -1,0 +1,141 @@
+{
+  "saved-workflow": "请使用已保存工作流「{{workflow_name}}」完成本次分析，并在输出中注明入参、统计区间与数据缺口。",
+  "groups": [
+    {
+      "id": "lesson-21",
+      "title": "第 21 课 · Context Runtime 与 PromptOps",
+      "cards": [
+        {
+          "id": "l21-pos-paid-check",
+          "title": "核对 POS 首报实付金额",
+          "text": "请核对 2025-11-17 至 2025-11-23 的 POS 渠道首报（report_version = 1）实付金额，告诉我有多少条记录、实付合计多少元，并列出每天的条数与金额；如果某天存在实付为零的明细请标出。"
+        },
+        {
+          "id": "l21-pos-report",
+          "title": "生成 POS 首报经营报告",
+          "text": "请基于 2025-11-17 至 2025-11-23 的 POS 渠道首报（report_version = 1）实付数据，生成一份可下载的经营周报 Markdown，包含每日条数与实付金额核对表、周合计金额（元）以及对零实付日期的跟进建议。"
+        },
+        {
+          "id": "l21-filing-opinion",
+          "title": "周会填报实付处置意见",
+          "text": "周会材料明早要发。渠道同事发来一份 POS 日报，实付合计 14,108.89 元；支付团队的对账回执还没到。填报人想把这个数写进“已核对实付”栏。请给我一段可以直接转发给填报人的处理意见。"
+        }
+      ]
+    },
+    {
+      "id": "lesson-15",
+      "title": "第 15 课 · Agent 执行内核",
+      "cards": [
+        {
+          "id": "l15-channel-sku",
+          "title": "两周渠道与商品对比",
+          "text": "比较 2025-11-17 至 11-23 和 11-24 至 11-30 两周，哪个渠道的实付金额变化最大？变化主要来自哪些商品？"
+        }
+      ]
+    },
+    {
+      "id": "lesson-16",
+      "title": "第 16 课 · 受控自主执行",
+      "cards": [
+        {
+          "id": "l16-plan-required",
+          "title": "先列计划 · 渠道与商品诊断",
+          "text": "比较 2025-11-17 至 11-23 和 11-24 至 11-30 两周的渠道实付金额，找出变化最大的渠道，再分析主要商品的贡献。",
+          "constraints": { "plan": "required" }
+        },
+        {
+          "id": "l16-max-steps",
+          "title": "最多两轮 · 渠道与商品诊断",
+          "text": "比较 2025-11-17 至 11-23 和 11-24 至 11-30 两周的渠道实付金额，找出变化最大的渠道，再分析主要商品的贡献。",
+          "constraints": { "plan": "required", "maxSteps": 2 }
+        },
+        {
+          "id": "l16-timeout",
+          "title": "5 秒超时 · 渠道与商品诊断",
+          "text": "比较 2025-11-17 至 11-23 和 11-24 至 11-30 两周的渠道实付金额，找出变化最大的渠道，再分析主要商品的贡献。",
+          "constraints": { "timeoutSeconds": 5 }
+        }
+      ]
+    },
+    {
+      "id": "lesson-17",
+      "title": "第 17 课 · 混合工作流",
+      "cards": [
+        {
+          "id": "l17-workflow-create",
+          "title": "对比渠道实付并保存",
+          "text": "请比较 Retail 两周的渠道实付额，找出差额绝对值最大的渠道。直接用 database_query 执行下面这一条只读 SQL，返回渠道 ID、两期金额和差额（金额单位为分）。仅使用渠道商品日报，无需查表目录、维表或拆商品。\n\nWITH latest AS ( SELECT DISTINCT ON (tenant_id, report_date, channel_id, sku_id, region_id) report_date, channel_id, paid_amount_cent FROM core.channel_product_daily WHERE report_date BETWEEN DATE '2025-11-17' AND DATE '2025-11-23' OR report_date BETWEEN DATE '2025-11-24' AND DATE '2025-11-30' ORDER BY tenant_id, report_date, channel_id, sku_id, region_id, report_version DESC ) SELECT channel_id, COALESCE(SUM(paid_amount_cent) FILTER (WHERE report_date BETWEEN DATE '2025-11-17' AND DATE '2025-11-23'), 0) AS baseline_cent, COALESCE(SUM(paid_amount_cent) FILTER (WHERE report_date BETWEEN DATE '2025-11-24' AND DATE '2025-11-30'), 0) AS current_cent FROM latest GROUP BY channel_id ORDER BY ABS(COALESCE(SUM(paid_amount_cent) FILTER (WHERE report_date BETWEEN DATE '2025-11-24' AND DATE '2025-11-30'), 0) - COALESCE(SUM(paid_amount_cent) FILTER (WHERE report_date BETWEEN DATE '2025-11-17' AND DATE '2025-11-23'), 0)) DESC, channel_id LIMIT 1\n\n查到结果后，请立即调用 create_workflow 创建并试跑「两周渠道实付对比」。将两期各自的起止日期设为四个 YYYY-MM-DD 字符串入参，脚本用本次入参填入同一条 SQL，只调度一个 sub_agent，prompt 明确要求直接执行这条 SQL 并返回查询结果。试跑成功后简要汇报结果并提示我确认保存。"
+        },
+        {
+          "id": "l17-workflow-reuse",
+          "title": "换两周对比渠道实付",
+          "text": "用 Retail 渠道商品日报比较 2025-11-03 至 2025-11-09 和 2025-11-10 至 2025-11-16。每个租户、日期、渠道、SKU 和区域取最新报表版本。找出实付额差额绝对值最大的渠道，只报告渠道 ID、两期金额和差额（单位为分）。"
+        }
+      ]
+    },
+    {
+      "id": "lesson-18",
+      "title": "第 18 课 · 工具执行与 Sandbox",
+      "cards": [
+        {
+          "id": "l18-sandbox-python",
+          "title": "在 Sandbox 中执行 Python",
+          "text": "使用当前工作区已授权的 Retail 数据连接。先用 database_query 执行 SELECT COUNT(*) AS row_count, COALESCE(SUM(paid_amount_cent), 0) AS paid_cent FROM core.channel_product_daily WHERE report_date = DATE '2025-11-24'。拿到 resultId 后，调用 python_analysis，把 resultId 填到 source_query_id。请在 Sandbox 中运行 Python，读取 data 的第一行，把实付金额从分换算成元，将行数和换算结果写入 result。工具返回后报告结果。"
+        },
+        {
+          "id": "l18-parallel-query",
+          "title": "并行查询两个日期",
+          "text": "请在同一次模型响应中发出两个互不依赖的 database_query 调用，使用当前工作区已授权的 Retail 数据连接。第一个执行 SELECT COUNT(*) AS row_count FROM core.channel_product_daily WHERE report_date = DATE '2025-11-24'，第二个执行 SELECT COUNT(*) AS row_count FROM core.channel_product_daily WHERE report_date = DATE '2025-11-25'。拿到两份结果后按日期分别汇报。"
+        }
+      ]
+    },
+    {
+      "id": "lesson-19",
+      "title": "第 19 课 · 持久运行与人工确认",
+      "cards": [
+        {
+          "id": "l19-pause-resume",
+          "title": "暂停、刷新与继续",
+          "text": "比较 Retail 在 2025-11-17 至 11-23 和 11-24 至 11-30 两周的渠道实付额，找出变化最大的渠道，分析主要商品的贡献，并生成一张可下载的差额图。请标明对比口径和数据缺口。"
+        },
+        {
+          "id": "l19-hitl-query",
+          "title": "人工确认后查一个数",
+          "text": "查一下 Retail 在 2025-11-24 的实付总额，只返回这一个数和金额单位。请使用已配置为需要审批的 MCP 只读查询工具，先提交查询请求供我在审批卡片上确认，批准后再执行查询。如果当前没有合适的审批工具，请告诉我并结束本次任务。"
+        }
+      ]
+    },
+    {
+      "id": "lesson-20",
+      "title": "第 20 课 · 异步队列与 Worker",
+      "cards": [
+        {
+          "id": "l20-queue-a",
+          "title": "任务 A · 先提交渠道诊断",
+          "text": "比较 Retail 在 2025-11-17 至 11-23 和 11-24 至 11-30 两周的渠道实付额。列出变化最大的三个渠道，分析其中变化最大渠道的商品贡献，并给出差额图。"
+        },
+        {
+          "id": "l20-queue-b",
+          "title": "任务 B · 另开会话观察排队",
+          "text": "汇总 Retail 在 2025-11-24 至 11-30 的每日实付额，找出实付额最高的一天，报告日期和金额。"
+        }
+      ]
+    },
+    {
+      "id": "general",
+      "title": "通用分析",
+      "cards": [
+        {
+          "id": "general-growth",
+          "title": "如何拆解销售增长的影响因素？",
+          "text": "如何拆解销售增长的影响因素？"
+        },
+        {
+          "id": "general-inventory",
+          "title": "怎样评估库存健康度？",
+          "text": "怎样评估库存健康度？"
+        }
+      ]
+    }
+  ]
+}

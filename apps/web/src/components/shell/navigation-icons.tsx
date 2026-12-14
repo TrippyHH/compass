@@ -76,6 +76,8 @@ export const secondaryIcons: Record<string, NavigationIconName> = {
   workspaces: "grid",
   access: "shield",
   "platform-tenants": "users",
+  "platform-models": "spark",
+  "platform-promptops": "file",
 };
 
 export function NavigationIcon({

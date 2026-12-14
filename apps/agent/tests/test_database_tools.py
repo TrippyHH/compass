@@ -38,8 +38,8 @@ def test_sql_delivery_is_offline_deterministic_and_detects_drift(tmp_path, monke
         p.relative_to(tmp_path): p.read_bytes() for p in tmp_path.rglob("*") if p.is_file()
     }
     db.write_sql(check=True)
-    bootstrap = (tmp_path / "bootstrap.sql").read_text()
-    upgrade = (tmp_path / "upgrades/0001__0002.sql").read_text()
+    bootstrap = (tmp_path / "bootstrap.sql").read_text(encoding="utf-8")
+    upgrade = (tmp_path / "upgrades/0001__0002.sql").read_text(encoding="utf-8")
     assert all(line == line.rstrip() for line in bootstrap.splitlines())
     assert "CREATE TABLE demo_daily_sales" in bootstrap
     assert "CREATE TABLE demo_daily_sales" not in upgrade
@@ -47,6 +47,6 @@ def test_sql_delivery_is_offline_deterministic_and_detects_drift(tmp_path, monke
     assert "UPDATE alembic_version" in upgrade
     assert "compass_agent_runtime" in upgrade
     assert bootstrap.count("BEGIN;") == bootstrap.count("COMMIT;") == 1
-    (tmp_path / "bootstrap.sql").write_text(bootstrap + "-- unexpected\n")
+    (tmp_path / "bootstrap.sql").write_text(bootstrap + "-- unexpected\n", encoding="utf-8")
     with pytest.raises(db.DatabaseError, match="drift"):
         db.write_sql(check=True)

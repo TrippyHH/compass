@@ -1,0 +1,8 @@
+{
+  "id": "generation-defaults",
+  "title": "生成模型测试默认示例",
+  "description": "平台模型管理 Playground 的默认测试题面、工具示例与结构化输出示例。",
+  "defaultPrompt": "请用两句话说明电商经营分析中“支付 GMV”与“确认收入”的核心区别。",
+  "defaultToolDescription": "按日期区间与渠道查询经营指标汇总结果。",
+  "defaultDecisionCriteria": "选项 A：符合业务条件\n选项 B：不符合业务条件"
+}

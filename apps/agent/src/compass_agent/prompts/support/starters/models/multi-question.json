@@ -1,0 +1,42 @@
+{
+  "id": "multi-question",
+  "title": "工单综合决策 · 多问题",
+  "description": "使用 JSON 场景，在一次调用中完成团队分流、升级判断和严重度评分。",
+  "stateFormat": "json",
+  "state": {
+    "ticket_id": "DEMO-1001",
+    "customer_message": "订单被扣款两次，联系两天仍未退款，希望主管介入。",
+    "payment": { "successful_charges": 2, "order_count": 1 },
+    "contacts": 3,
+    "elapsed_hours": 48
+  },
+  "questions": [
+    {
+      "id": "department",
+      "type": "choice",
+      "instructions": "应该由哪个团队负责解决此工单？",
+      "criteria": {
+        "billing": "支付、扣款、退款和账单问题",
+        "technical": "产品故障和接口集成问题",
+        "sales": "报价、购买咨询和套餐升级"
+      }
+    },
+    {
+      "id": "escalate",
+      "type": "noul",
+      "instructions": "是否需要人工升级？涉及已确认的资金异常或多次联系仍未解决时，应升级。",
+      "criteria": ""
+    },
+    {
+      "id": "severity",
+      "type": "score",
+      "instructions": "根据业务和资金影响评估工单严重度。",
+      "criteria": [
+        "低：普通咨询，无业务影响",
+        "中：使用受影响，有替代办法",
+        "高：核心业务受阻或资金异常",
+        "紧急：大范围故障或严重安全风险"
+      ]
+    }
+  ]
+}

@@ -2,6 +2,7 @@ from alembic import context
 from compass_agent.data_connections.entities import DataConnection  # noqa: F401
 from compass_agent.database import Base
 from compass_agent.models import entities  # noqa: F401
+from compass_agent.promptops import entities as prompt_entities  # noqa: F401
 from compass_agent.runtime import entities as runtime_entities  # noqa: F401
 from compass_agent.scheduler import entities as schedule_entities  # noqa: F401
 from compass_agent.settings import get_settings

@@ -10,7 +10,7 @@ from compass_agent.schemas import Intent, RoutingFeatures
 
 @lru_cache
 def catalog():
-    value = json.loads(files(__package__).joinpath("scenes.json").read_text())
+    value = json.loads(files(__package__).joinpath("scenes.json").read_text(encoding="utf-8"))
     scenes = {row["scene_id"]: row for row in value["scenes"]}
     if len(scenes) != len(value["scenes"]):
         raise ValueError("Duplicate routing scenes")

@@ -1558,6 +1558,220 @@
       "title": "ControlReceipt",
       "type": "object"
     },
+    "DashboardDocumentV1": {
+      "additionalProperties": false,
+      "description": "只读、可重开的有界看板快照文档（application/json）。",
+      "properties": {
+        "asOf": {
+          "maxLength": 80,
+          "minLength": 1,
+          "title": "Asof",
+          "type": "string"
+        },
+        "filters": {
+          "items": {
+            "$ref": "#/$defs/DashboardFilterV1"
+          },
+          "maxItems": 8,
+          "title": "Filters",
+          "type": "array"
+        },
+        "schemaVersion": {
+          "const": "1",
+          "title": "Schemaversion",
+          "type": "string"
+        },
+        "scopeLabel": {
+          "maxLength": 200,
+          "minLength": 1,
+          "title": "Scopelabel",
+          "type": "string"
+        },
+        "title": {
+          "maxLength": 120,
+          "minLength": 1,
+          "title": "Title",
+          "type": "string"
+        },
+        "widgets": {
+          "items": {
+            "$ref": "#/$defs/DashboardWidgetV1"
+          },
+          "maxItems": 12,
+          "minItems": 1,
+          "title": "Widgets",
+          "type": "array"
+        }
+      },
+      "required": [
+        "schemaVersion",
+        "title",
+        "scopeLabel",
+        "asOf",
+        "widgets"
+      ],
+      "title": "DashboardDocumentV1",
+      "type": "object"
+    },
+    "DashboardFilterV1": {
+      "additionalProperties": false,
+      "description": "看板快照局部筛选器定义（仅作用于创建时已授权快照数据）。",
+      "properties": {
+        "key": {
+          "maxLength": 40,
+          "minLength": 1,
+          "title": "Key",
+          "type": "string"
+        },
+        "label": {
+          "maxLength": 60,
+          "minLength": 1,
+          "title": "Label",
+          "type": "string"
+        },
+        "options": {
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 30,
+          "title": "Options",
+          "type": "array"
+        }
+      },
+      "required": [
+        "key",
+        "label"
+      ],
+      "title": "DashboardFilterV1",
+      "type": "object"
+    },
+    "DashboardWidgetV1": {
+      "additionalProperties": false,
+      "description": "白名单看板可视化组件（metric / table / line / bar），拒绝任意脚本与 HTML。",
+      "properties": {
+        "columns": {
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 16,
+          "title": "Columns",
+          "type": "array"
+        },
+        "delta": {
+          "anyOf": [
+            {
+              "maxLength": 64,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Delta"
+        },
+        "factRefs": {
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 16,
+          "title": "Factrefs",
+          "type": "array"
+        },
+        "id": {
+          "maxLength": 48,
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "kind": {
+          "enum": [
+            "metric",
+            "table",
+            "line",
+            "bar"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "note": {
+          "anyOf": [
+            {
+              "maxLength": 300,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Note"
+        },
+        "rows": {
+          "items": {
+            "items": {},
+            "type": "array"
+          },
+          "maxItems": 200,
+          "title": "Rows",
+          "type": "array"
+        },
+        "status": {
+          "default": "ok",
+          "enum": [
+            "ok",
+            "empty",
+            "missing"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "title": {
+          "maxLength": 120,
+          "minLength": 1,
+          "title": "Title",
+          "type": "string"
+        },
+        "unit": {
+          "anyOf": [
+            {
+              "maxLength": 32,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Unit"
+        },
+        "value": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "integer"
+            },
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Value"
+        }
+      },
+      "required": [
+        "id",
+        "kind",
+        "title"
+      ],
+      "title": "DashboardWidgetV1",
+      "type": "object"
+    },
     "DataConnectionFields": {
       "additionalProperties": false,
       "properties": {
@@ -4468,6 +4682,2141 @@
       "title": "ProductRunParams",
       "type": "object"
     },
+    "PromptDraft": {
+      "additionalProperties": false,
+      "properties": {
+        "baseEpoch": {
+          "minimum": 0,
+          "title": "Baseepoch",
+          "type": "integer"
+        },
+        "body": {
+          "maxLength": 262144,
+          "minLength": 1,
+          "title": "Body",
+          "type": "string"
+        },
+        "expectedEditRev": {
+          "minimum": 0,
+          "title": "Expectededitrev",
+          "type": "integer"
+        },
+        "path": {
+          "maxLength": 240,
+          "minLength": 1,
+          "title": "Path",
+          "type": "string"
+        },
+        "requestId": {
+          "format": "uuid",
+          "title": "Requestid",
+          "type": "string"
+        }
+      },
+      "required": [
+        "path",
+        "body",
+        "expectedEditRev",
+        "baseEpoch",
+        "requestId"
+      ],
+      "title": "PromptDraft",
+      "type": "object"
+    },
+    "PromptDraftFromVersion": {
+      "additionalProperties": false,
+      "properties": {
+        "baseEpoch": {
+          "minimum": 0,
+          "title": "Baseepoch",
+          "type": "integer"
+        },
+        "expectedEditRev": {
+          "minimum": 0,
+          "title": "Expectededitrev",
+          "type": "integer"
+        },
+        "path": {
+          "maxLength": 240,
+          "minLength": 1,
+          "title": "Path",
+          "type": "string"
+        },
+        "requestId": {
+          "format": "uuid",
+          "title": "Requestid",
+          "type": "string"
+        },
+        "version": {
+          "minimum": 1,
+          "title": "Version",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "path",
+        "version",
+        "expectedEditRev",
+        "baseEpoch",
+        "requestId"
+      ],
+      "title": "PromptDraftFromVersion",
+      "type": "object"
+    },
+    "PromptFileDetail": {
+      "additionalProperties": false,
+      "properties": {
+        "activeBody": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Activebody"
+        },
+        "activeEpoch": {
+          "title": "Activeepoch",
+          "type": "integer"
+        },
+        "activeSha256": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Activesha256"
+        },
+        "activeVersion": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Activeversion"
+        },
+        "assetKind": {
+          "title": "Assetkind",
+          "type": "string"
+        },
+        "body": {
+          "title": "Body",
+          "type": "string"
+        },
+        "codeSchema": {
+          "anyOf": [
+            {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Codeschema"
+        },
+        "draftBaseEpoch": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Draftbaseepoch"
+        },
+        "draftBaseVersion": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Draftbaseversion"
+        },
+        "draftBody": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Draftbody"
+        },
+        "draftStatus": {
+          "enum": [
+            "none",
+            "draft",
+            "new",
+            "stale"
+          ],
+          "title": "Draftstatus",
+          "type": "string"
+        },
+        "editRev": {
+          "title": "Editrev",
+          "type": "integer"
+        },
+        "issues": {
+          "items": {
+            "$ref": "#/$defs/PromptIssueView"
+          },
+          "title": "Issues",
+          "type": "array"
+        },
+        "maxVersion": {
+          "title": "Maxversion",
+          "type": "integer"
+        },
+        "origin": {
+          "enum": [
+            "bundled",
+            "online"
+          ],
+          "title": "Origin",
+          "type": "string"
+        },
+        "path": {
+          "title": "Path",
+          "type": "string"
+        },
+        "readonly": {
+          "title": "Readonly",
+          "type": "boolean"
+        },
+        "sha256": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Sha256"
+        },
+        "title": {
+          "title": "Title",
+          "type": "string"
+        },
+        "updatedAt": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Updatedat"
+        },
+        "updatedBy": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Updatedby"
+        },
+        "usageStatus": {
+          "enum": [
+            "active",
+            "unwired"
+          ],
+          "title": "Usagestatus",
+          "type": "string"
+        },
+        "usages": {
+          "items": {
+            "$ref": "#/$defs/PromptUsageView"
+          },
+          "title": "Usages",
+          "type": "array"
+        },
+        "variables": {
+          "items": {
+            "$ref": "#/$defs/PromptVariableView"
+          },
+          "title": "Variables",
+          "type": "array"
+        },
+        "viewingMeta": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PromptVersionMeta"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "viewingVersion": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Viewingversion"
+        }
+      },
+      "required": [
+        "path",
+        "title",
+        "origin",
+        "assetKind",
+        "readonly",
+        "viewingVersion",
+        "body",
+        "activeVersion",
+        "maxVersion",
+        "activeEpoch",
+        "editRev",
+        "draftStatus",
+        "usageStatus",
+        "usages",
+        "variables",
+        "issues"
+      ],
+      "title": "PromptFileDetail",
+      "type": "object"
+    },
+    "PromptHistory": {
+      "additionalProperties": false,
+      "properties": {
+        "activeVersion": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Activeversion"
+        },
+        "items": {
+          "items": {
+            "$ref": "#/$defs/PromptHistoryItem"
+          },
+          "title": "Items",
+          "type": "array"
+        },
+        "nextCursor": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Nextcursor"
+        },
+        "path": {
+          "title": "Path",
+          "type": "string"
+        }
+      },
+      "required": [
+        "path",
+        "activeVersion",
+        "items",
+        "nextCursor"
+      ],
+      "title": "PromptHistory",
+      "type": "object"
+    },
+    "PromptHistoryItem": {
+      "additionalProperties": false,
+      "properties": {
+        "byteCount": {
+          "title": "Bytecount",
+          "type": "integer"
+        },
+        "createdAt": {
+          "title": "Createdat",
+          "type": "string"
+        },
+        "createdBy": {
+          "title": "Createdby",
+          "type": "string"
+        },
+        "isActive": {
+          "title": "Isactive",
+          "type": "boolean"
+        },
+        "note": {
+          "title": "Note",
+          "type": "string"
+        },
+        "path": {
+          "title": "Path",
+          "type": "string"
+        },
+        "sha256": {
+          "title": "Sha256",
+          "type": "string"
+        },
+        "version": {
+          "title": "Version",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "path",
+        "version",
+        "byteCount",
+        "sha256",
+        "createdBy",
+        "createdAt",
+        "note",
+        "isActive"
+      ],
+      "title": "PromptHistoryItem",
+      "type": "object"
+    },
+    "PromptImport": {
+      "additionalProperties": false,
+      "properties": {
+        "choices": {
+          "items": {
+            "$ref": "#/$defs/PromptImportChoiceInput"
+          },
+          "maxItems": 200,
+          "title": "Choices",
+          "type": "array"
+        },
+        "packageDigest": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Packagedigest",
+          "type": "string"
+        },
+        "requestId": {
+          "format": "uuid",
+          "title": "Requestid",
+          "type": "string"
+        }
+      },
+      "required": [
+        "packageDigest",
+        "requestId"
+      ],
+      "title": "PromptImport",
+      "type": "object"
+    },
+    "PromptImportChoiceInput": {
+      "additionalProperties": false,
+      "properties": {
+        "expectedEditRev": {
+          "minimum": 0,
+          "title": "Expectededitrev",
+          "type": "integer"
+        },
+        "mergedBody": {
+          "anyOf": [
+            {
+              "maxLength": 262144,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Mergedbody"
+        },
+        "path": {
+          "maxLength": 240,
+          "minLength": 1,
+          "title": "Path",
+          "type": "string"
+        },
+        "resolution": {
+          "enum": [
+            "adopt_bundled",
+            "keep_online",
+            "merged"
+          ],
+          "title": "Resolution",
+          "type": "string"
+        }
+      },
+      "required": [
+        "path",
+        "expectedEditRev",
+        "resolution"
+      ],
+      "title": "PromptImportChoiceInput",
+      "type": "object"
+    },
+    "PromptImportItemView": {
+      "additionalProperties": false,
+      "properties": {
+        "baseBody": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Basebody"
+        },
+        "baseHash": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Basehash"
+        },
+        "bundledBody": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Bundledbody"
+        },
+        "bundledHash": {
+          "title": "Bundledhash",
+          "type": "string"
+        },
+        "editRev": {
+          "title": "Editrev",
+          "type": "integer"
+        },
+        "kind": {
+          "enum": [
+            "added",
+            "updated",
+            "aligned",
+            "kept_online",
+            "conflict"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "onlineBody": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Onlinebody"
+        },
+        "onlineHash": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Onlinehash"
+        },
+        "path": {
+          "title": "Path",
+          "type": "string"
+        }
+      },
+      "required": [
+        "path",
+        "kind",
+        "editRev",
+        "bundledHash"
+      ],
+      "title": "PromptImportItemView",
+      "type": "object"
+    },
+    "PromptImportPreview": {
+      "additionalProperties": false,
+      "properties": {
+        "counts": {
+          "additionalProperties": {
+            "type": "integer"
+          },
+          "title": "Counts",
+          "type": "object"
+        },
+        "items": {
+          "items": {
+            "$ref": "#/$defs/PromptImportItemView"
+          },
+          "title": "Items",
+          "type": "array"
+        },
+        "packageDigest": {
+          "title": "Packagedigest",
+          "type": "string"
+        },
+        "total": {
+          "title": "Total",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "packageDigest",
+        "total",
+        "counts",
+        "items"
+      ],
+      "title": "PromptImportPreview",
+      "type": "object"
+    },
+    "PromptImportPreviewInput": {
+      "additionalProperties": false,
+      "properties": {
+        "includeConflictBodies": {
+          "default": true,
+          "title": "Includeconflictbodies",
+          "type": "boolean"
+        }
+      },
+      "title": "PromptImportPreviewInput",
+      "type": "object"
+    },
+    "PromptIssueView": {
+      "additionalProperties": false,
+      "properties": {
+        "code": {
+          "title": "Code",
+          "type": "string"
+        },
+        "column": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Column"
+        },
+        "line": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Line"
+        },
+        "message": {
+          "title": "Message",
+          "type": "string"
+        },
+        "path": {
+          "title": "Path",
+          "type": "string"
+        }
+      },
+      "required": [
+        "path",
+        "code",
+        "message"
+      ],
+      "title": "PromptIssueView",
+      "type": "object"
+    },
+    "PromptReceipt": {
+      "additionalProperties": false,
+      "description": "通用管理命令回执（保存草稿、历史还原、导入、发布、恢复与 commands 查询共用）。",
+      "properties": {
+        "action": {
+          "title": "Action",
+          "type": "string"
+        },
+        "adopted": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Adopted"
+        },
+        "byteCount": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Bytecount"
+        },
+        "changedCount": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Changedcount"
+        },
+        "changedPaths": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Changedpaths"
+        },
+        "convertedFromLegacy": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Convertedfromlegacy"
+        },
+        "createdAt": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Createdat"
+        },
+        "draftBaseEpoch": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Draftbaseepoch"
+        },
+        "draftBaseVersion": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Draftbaseversion"
+        },
+        "draftStatus": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Draftstatus"
+        },
+        "editRev": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Editrev"
+        },
+        "generation": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Generation"
+        },
+        "issues": {
+          "anyOf": [
+            {
+              "items": {
+                "$ref": "#/$defs/PromptIssueView"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Issues"
+        },
+        "kept": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Kept"
+        },
+        "manifestDigest": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Manifestdigest"
+        },
+        "noChange": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Nochange"
+        },
+        "packageDigest": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Packagedigest"
+        },
+        "path": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Path"
+        },
+        "paths": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Paths"
+        },
+        "receipt": {
+          "anyOf": [
+            {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Receipt"
+        },
+        "requestId": {
+          "title": "Requestid",
+          "type": "string"
+        },
+        "sha256": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Sha256"
+        },
+        "skipped": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Skipped"
+        },
+        "snapshotLabel": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Snapshotlabel"
+        },
+        "snapshotNo": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Snapshotno"
+        },
+        "sourceVersion": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Sourceversion"
+        },
+        "version": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Version"
+        }
+      },
+      "required": [
+        "action",
+        "requestId"
+      ],
+      "title": "PromptReceipt",
+      "type": "object"
+    },
+    "PromptRelease": {
+      "additionalProperties": false,
+      "properties": {
+        "confirmationHash": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Confirmationhash",
+          "type": "string"
+        },
+        "note": {
+          "default": "",
+          "maxLength": 500,
+          "title": "Note",
+          "type": "string"
+        },
+        "requestId": {
+          "format": "uuid",
+          "title": "Requestid",
+          "type": "string"
+        },
+        "target": {
+          "$ref": "#/$defs/PromptReleaseTarget"
+        }
+      },
+      "required": [
+        "target",
+        "confirmationHash",
+        "requestId"
+      ],
+      "title": "PromptRelease",
+      "type": "object"
+    },
+    "PromptReleasePreview": {
+      "additionalProperties": false,
+      "properties": {
+        "action": {
+          "enum": [
+            "file",
+            "all",
+            "restore"
+          ],
+          "title": "Action",
+          "type": "string"
+        },
+        "affectedUsages": {
+          "items": {
+            "$ref": "#/$defs/PromptUsageView"
+          },
+          "title": "Affectedusages",
+          "type": "array"
+        },
+        "canCommit": {
+          "title": "Cancommit",
+          "type": "boolean"
+        },
+        "changes": {
+          "items": {
+            "additionalProperties": true,
+            "type": "object"
+          },
+          "title": "Changes",
+          "type": "array"
+        },
+        "confirmationHash": {
+          "title": "Confirmationhash",
+          "type": "string"
+        },
+        "convertedFromLegacy": {
+          "default": false,
+          "title": "Convertedfromlegacy",
+          "type": "boolean"
+        },
+        "diffVsSnapshot": {
+          "additionalProperties": true,
+          "title": "Diffvssnapshot",
+          "type": "object"
+        },
+        "headGeneration": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Headgeneration"
+        },
+        "issues": {
+          "items": {
+            "$ref": "#/$defs/PromptIssueView"
+          },
+          "title": "Issues",
+          "type": "array"
+        },
+        "nextSnapshotLabel": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Nextsnapshotlabel"
+        },
+        "nextSnapshotNo": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Nextsnapshotno"
+        },
+        "noChange": {
+          "title": "Nochange",
+          "type": "boolean"
+        },
+        "path": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Path"
+        },
+        "policyDigest": {
+          "title": "Policydigest",
+          "type": "string"
+        },
+        "policyVersion": {
+          "title": "Policyversion",
+          "type": "string"
+        },
+        "targetSnapshotNo": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Targetsnapshotno"
+        }
+      },
+      "required": [
+        "action",
+        "confirmationHash",
+        "canCommit",
+        "noChange",
+        "headGeneration",
+        "nextSnapshotNo",
+        "nextSnapshotLabel",
+        "policyVersion",
+        "policyDigest",
+        "changes",
+        "diffVsSnapshot",
+        "affectedUsages",
+        "issues"
+      ],
+      "title": "PromptReleasePreview",
+      "type": "object"
+    },
+    "PromptReleaseTarget": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "enum": [
+            "file",
+            "all",
+            "restore"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "path": {
+          "anyOf": [
+            {
+              "maxLength": 240,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Path"
+        },
+        "snapshotNo": {
+          "anyOf": [
+            {
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Snapshotno"
+        }
+      },
+      "required": [
+        "kind"
+      ],
+      "title": "PromptReleaseTarget",
+      "type": "object"
+    },
+    "PromptRenderInput": {
+      "additionalProperties": false,
+      "properties": {
+        "body": {
+          "anyOf": [
+            {
+              "maxLength": 262144,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Body"
+        },
+        "path": {
+          "maxLength": 240,
+          "minLength": 1,
+          "title": "Path",
+          "type": "string"
+        },
+        "variables": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "title": "Variables",
+          "type": "object"
+        },
+        "version": {
+          "anyOf": [
+            {
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Version"
+        }
+      },
+      "required": [
+        "path"
+      ],
+      "title": "PromptRenderInput",
+      "type": "object"
+    },
+    "PromptRendered": {
+      "additionalProperties": false,
+      "properties": {
+        "appliedValues": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "title": "Appliedvalues",
+          "type": "object"
+        },
+        "assetKind": {
+          "title": "Assetkind",
+          "type": "string"
+        },
+        "issues": {
+          "items": {
+            "$ref": "#/$defs/PromptIssueView"
+          },
+          "title": "Issues",
+          "type": "array"
+        },
+        "path": {
+          "title": "Path",
+          "type": "string"
+        },
+        "rendered": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Rendered"
+        },
+        "usedVariables": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Usedvariables",
+          "type": "array"
+        },
+        "valid": {
+          "title": "Valid",
+          "type": "boolean"
+        },
+        "variables": {
+          "items": {
+            "$ref": "#/$defs/PromptVariableView"
+          },
+          "title": "Variables",
+          "type": "array"
+        }
+      },
+      "required": [
+        "path",
+        "assetKind",
+        "valid",
+        "usedVariables",
+        "variables",
+        "appliedValues",
+        "issues"
+      ],
+      "title": "PromptRendered",
+      "type": "object"
+    },
+    "PromptSnapshot": {
+      "additionalProperties": false,
+      "properties": {
+        "action": {
+          "enum": [
+            "file",
+            "all",
+            "restore"
+          ],
+          "title": "Action",
+          "type": "string"
+        },
+        "createdAt": {
+          "title": "Createdat",
+          "type": "string"
+        },
+        "createdBy": {
+          "title": "Createdby",
+          "type": "string"
+        },
+        "diffFromCurrent": {
+          "additionalProperties": true,
+          "title": "Difffromcurrent",
+          "type": "object"
+        },
+        "generation": {
+          "title": "Generation",
+          "type": "integer"
+        },
+        "isCurrent": {
+          "title": "Iscurrent",
+          "type": "boolean"
+        },
+        "isLegacyLayout": {
+          "title": "Islegacylayout",
+          "type": "boolean"
+        },
+        "items": {
+          "items": {
+            "$ref": "#/$defs/PromptSnapshotEntry"
+          },
+          "title": "Items",
+          "type": "array"
+        },
+        "label": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Label"
+        },
+        "manifestDigest": {
+          "title": "Manifestdigest",
+          "type": "string"
+        },
+        "nextCursor": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Nextcursor"
+        },
+        "note": {
+          "title": "Note",
+          "type": "string"
+        },
+        "policyDigest": {
+          "title": "Policydigest",
+          "type": "string"
+        },
+        "policyVersion": {
+          "title": "Policyversion",
+          "type": "string"
+        },
+        "snapshotNo": {
+          "title": "Snapshotno",
+          "type": "integer"
+        },
+        "total": {
+          "title": "Total",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "snapshotNo",
+        "label",
+        "generation",
+        "action",
+        "manifestDigest",
+        "policyVersion",
+        "policyDigest",
+        "isLegacyLayout",
+        "isCurrent",
+        "createdBy",
+        "createdAt",
+        "note",
+        "total",
+        "items",
+        "nextCursor",
+        "diffFromCurrent"
+      ],
+      "title": "PromptSnapshot",
+      "type": "object"
+    },
+    "PromptSnapshotEntry": {
+      "additionalProperties": false,
+      "properties": {
+        "changedFromCurrent": {
+          "title": "Changedfromcurrent",
+          "type": "boolean"
+        },
+        "currentVersion": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Currentversion"
+        },
+        "path": {
+          "title": "Path",
+          "type": "string"
+        },
+        "version": {
+          "title": "Version",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "path",
+        "version",
+        "currentVersion",
+        "changedFromCurrent"
+      ],
+      "title": "PromptSnapshotEntry",
+      "type": "object"
+    },
+    "PromptSnapshotSummary": {
+      "additionalProperties": false,
+      "properties": {
+        "action": {
+          "enum": [
+            "file",
+            "all",
+            "restore"
+          ],
+          "title": "Action",
+          "type": "string"
+        },
+        "createdAt": {
+          "title": "Createdat",
+          "type": "string"
+        },
+        "createdBy": {
+          "title": "Createdby",
+          "type": "string"
+        },
+        "fileCount": {
+          "title": "Filecount",
+          "type": "integer"
+        },
+        "generation": {
+          "title": "Generation",
+          "type": "integer"
+        },
+        "isCurrent": {
+          "title": "Iscurrent",
+          "type": "boolean"
+        },
+        "isLegacyLayout": {
+          "title": "Islegacylayout",
+          "type": "boolean"
+        },
+        "label": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Label"
+        },
+        "manifestDigest": {
+          "title": "Manifestdigest",
+          "type": "string"
+        },
+        "note": {
+          "title": "Note",
+          "type": "string"
+        },
+        "parentId": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Parentid"
+        },
+        "policyDigest": {
+          "title": "Policydigest",
+          "type": "string"
+        },
+        "policyVersion": {
+          "title": "Policyversion",
+          "type": "string"
+        },
+        "restoredFromId": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Restoredfromid"
+        },
+        "restoredFromSnapshotNo": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Restoredfromsnapshotno"
+        },
+        "snapshotNo": {
+          "title": "Snapshotno",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "snapshotNo",
+        "label",
+        "generation",
+        "parentId",
+        "action",
+        "restoredFromId",
+        "restoredFromSnapshotNo",
+        "manifestDigest",
+        "policyVersion",
+        "policyDigest",
+        "fileCount",
+        "isLegacyLayout",
+        "isCurrent",
+        "createdBy",
+        "createdAt",
+        "note"
+      ],
+      "title": "PromptSnapshotSummary",
+      "type": "object"
+    },
+    "PromptSnapshots": {
+      "additionalProperties": false,
+      "properties": {
+        "headGeneration": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Headgeneration"
+        },
+        "items": {
+          "items": {
+            "$ref": "#/$defs/PromptSnapshotSummary"
+          },
+          "title": "Items",
+          "type": "array"
+        },
+        "latestSnapshotNo": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Latestsnapshotno"
+        },
+        "nextCursor": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Nextcursor"
+        }
+      },
+      "required": [
+        "headGeneration",
+        "latestSnapshotNo",
+        "items",
+        "nextCursor"
+      ],
+      "title": "PromptSnapshots",
+      "type": "object"
+    },
+    "PromptStarterCard": {
+      "additionalProperties": false,
+      "properties": {
+        "constraints": {
+          "anyOf": [
+            {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Constraints"
+        },
+        "description": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Description"
+        },
+        "groupId": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Groupid"
+        },
+        "groupTitle": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Grouptitle"
+        },
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "text": {
+          "title": "Text",
+          "type": "string"
+        },
+        "title": {
+          "title": "Title",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "title",
+        "text"
+      ],
+      "title": "PromptStarterCard",
+      "type": "object"
+    },
+    "PromptStarterCards": {
+      "additionalProperties": false,
+      "properties": {
+        "cards": {
+          "items": {
+            "$ref": "#/$defs/PromptStarterCard"
+          },
+          "title": "Cards",
+          "type": "array"
+        },
+        "generation": {
+          "title": "Generation",
+          "type": "integer"
+        },
+        "generationDefaults": {
+          "anyOf": [
+            {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Generationdefaults"
+        },
+        "groups": {
+          "anyOf": [
+            {
+              "items": {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Groups"
+        },
+        "presets": {
+          "anyOf": [
+            {
+              "items": {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Presets"
+        },
+        "purpose": {
+          "enum": [
+            "chat",
+            "test"
+          ],
+          "title": "Purpose",
+          "type": "string"
+        },
+        "savedWorkflowTemplate": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Savedworkflowtemplate"
+        }
+      },
+      "required": [
+        "purpose",
+        "generation",
+        "cards"
+      ],
+      "title": "PromptStarterCards",
+      "type": "object"
+    },
+    "PromptTree": {
+      "additionalProperties": false,
+      "properties": {
+        "draftCount": {
+          "title": "Draftcount",
+          "type": "integer"
+        },
+        "hasBaseline": {
+          "title": "Hasbaseline",
+          "type": "boolean"
+        },
+        "headGeneration": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Headgeneration"
+        },
+        "items": {
+          "items": {
+            "$ref": "#/$defs/PromptTreeItem"
+          },
+          "title": "Items",
+          "type": "array"
+        },
+        "latestSnapshotLabel": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Latestsnapshotlabel"
+        },
+        "latestSnapshotNo": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Latestsnapshotno"
+        },
+        "nextCursor": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Nextcursor"
+        },
+        "total": {
+          "title": "Total",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "items",
+        "nextCursor",
+        "total",
+        "hasBaseline",
+        "headGeneration",
+        "latestSnapshotNo",
+        "latestSnapshotLabel",
+        "draftCount"
+      ],
+      "title": "PromptTree",
+      "type": "object"
+    },
+    "PromptTreeItem": {
+      "additionalProperties": false,
+      "properties": {
+        "activeEpoch": {
+          "title": "Activeepoch",
+          "type": "integer"
+        },
+        "activeVersion": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Activeversion"
+        },
+        "assetKind": {
+          "title": "Assetkind",
+          "type": "string"
+        },
+        "draftStatus": {
+          "enum": [
+            "none",
+            "draft",
+            "new",
+            "stale"
+          ],
+          "title": "Draftstatus",
+          "type": "string"
+        },
+        "editRev": {
+          "title": "Editrev",
+          "type": "integer"
+        },
+        "maxVersion": {
+          "title": "Maxversion",
+          "type": "integer"
+        },
+        "origin": {
+          "enum": [
+            "bundled",
+            "online"
+          ],
+          "title": "Origin",
+          "type": "string"
+        },
+        "path": {
+          "title": "Path",
+          "type": "string"
+        },
+        "title": {
+          "title": "Title",
+          "type": "string"
+        },
+        "updatedAt": {
+          "title": "Updatedat",
+          "type": "string"
+        },
+        "usageCount": {
+          "title": "Usagecount",
+          "type": "integer"
+        },
+        "usageStatus": {
+          "enum": [
+            "active",
+            "unwired"
+          ],
+          "title": "Usagestatus",
+          "type": "string"
+        }
+      },
+      "required": [
+        "path",
+        "title",
+        "origin",
+        "assetKind",
+        "activeVersion",
+        "maxVersion",
+        "activeEpoch",
+        "editRev",
+        "draftStatus",
+        "usageStatus",
+        "usageCount",
+        "updatedAt"
+      ],
+      "title": "PromptTreeItem",
+      "type": "object"
+    },
+    "PromptUsageView": {
+      "additionalProperties": false,
+      "properties": {
+        "consumer": {
+          "title": "Consumer",
+          "type": "string"
+        },
+        "kind": {
+          "title": "Kind",
+          "type": "string"
+        },
+        "label": {
+          "title": "Label",
+          "type": "string"
+        },
+        "path": {
+          "title": "Path",
+          "type": "string"
+        },
+        "required": {
+          "default": true,
+          "title": "Required",
+          "type": "boolean"
+        },
+        "variables": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Variables",
+          "type": "array"
+        }
+      },
+      "required": [
+        "path",
+        "consumer",
+        "label",
+        "kind"
+      ],
+      "title": "PromptUsageView",
+      "type": "object"
+    },
+    "PromptVariableView": {
+      "additionalProperties": false,
+      "properties": {
+        "default": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Default"
+        },
+        "description": {
+          "default": "",
+          "title": "Description",
+          "type": "string"
+        },
+        "maxLength": {
+          "title": "Maxlength",
+          "type": "integer"
+        },
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "required": {
+          "default": true,
+          "title": "Required",
+          "type": "boolean"
+        },
+        "sample": {
+          "default": "",
+          "title": "Sample",
+          "type": "string"
+        },
+        "type": {
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "type",
+        "maxLength"
+      ],
+      "title": "PromptVariableView",
+      "type": "object"
+    },
+    "PromptVersionMeta": {
+      "additionalProperties": false,
+      "properties": {
+        "byteCount": {
+          "title": "Bytecount",
+          "type": "integer"
+        },
+        "createdAt": {
+          "title": "Createdat",
+          "type": "string"
+        },
+        "createdBy": {
+          "title": "Createdby",
+          "type": "string"
+        },
+        "note": {
+          "title": "Note",
+          "type": "string"
+        },
+        "sha256": {
+          "title": "Sha256",
+          "type": "string"
+        },
+        "version": {
+          "title": "Version",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "version",
+        "sha256",
+        "byteCount",
+        "createdBy",
+        "createdAt",
+        "note"
+      ],
+      "title": "PromptVersionMeta",
+      "type": "object"
+    },
     "ProviderCreate": {
       "additionalProperties": false,
       "properties": {
@@ -4956,6 +7305,24 @@
           "title": "Bytesize",
           "type": "integer"
         },
+        "documentKind": {
+          "anyOf": [
+            {
+              "enum": [
+                "dashboard",
+                "report",
+                "csv",
+                "chart"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Documentkind"
+        },
         "id": {
           "pattern": "^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$",
           "title": "Id",
@@ -4964,7 +7331,9 @@
         "mediaType": {
           "enum": [
             "image/png",
-            "text/csv"
+            "text/csv",
+            "application/json",
+            "text/markdown"
           ],
           "title": "Mediatype",
           "type": "string"
@@ -4974,6 +7343,22 @@
           "minLength": 1,
           "title": "Name",
           "type": "string"
+        },
+        "origin": {
+          "anyOf": [
+            {
+              "enum": [
+                "tool",
+                "model_delivery"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Origin"
         },
         "sha256": {
           "pattern": "^[0-9a-f]{64}$",
@@ -9934,7 +12319,8 @@
             "runtime_usage",
             "schedule_manage",
             "schedule_owner",
-            "schedule_run"
+            "schedule_run",
+            "promptops_manage"
           ],
           "title": "Purpose",
           "type": "string"

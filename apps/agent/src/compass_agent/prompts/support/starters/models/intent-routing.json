@@ -1,0 +1,20 @@
+{
+  "id": "intent-routing",
+  "title": "意图分流 · Choice",
+  "description": "将经营问题分配到销售、库存或售后任务，查看选项及完整概率分布。",
+  "stateFormat": "text",
+  "state": "请检查上海仓 SKU-A 的可售库存，结合最近 7 天销量，判断还够卖几天、是否需要补货。",
+  "questions": [
+    {
+      "id": "intent",
+      "type": "choice",
+      "instructions": "根据用户请求，选择最适合处理该问题的任务。",
+      "criteria": {
+        "sales": "销售额、销量、渠道或商品销售表现分析",
+        "inventory": "库存、缺货风险、周转和补货分析",
+        "after_sales": "退款、投诉和售后问题",
+        "other": "以上任务均不适用"
+      }
+    }
+  ]
+}

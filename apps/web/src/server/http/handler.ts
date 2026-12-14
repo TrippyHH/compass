@@ -3,6 +3,7 @@ import { z } from "zod";
 import { handleAnalysisRunRequest, isAnalysisRunRoute } from "./analysis-run-handler";
 import { handleDurableAnalysis, isDurableAnalysisRoute } from "./durable-analysis-handler";
 import { handleModelRequest, isModelRoute } from "./model-handler";
+import { handlePromptOpsRequest, isPromptOpsRoute } from "./promptops-handler";
 import { handleRetailConnection } from "./retail-connection-handler";
 import * as dto from "../../contracts/web";
 import {
@@ -54,6 +55,8 @@ async function dispatchWebRequest(request: Request): Promise<Response> {
     const route = path.join("/");
     const method = request.method;
     const token = tokenFromCookie(request.headers.get("cookie"));
+    // 精确匹配 PromptOps 与启动卡片路由，防止落入 analysis / models 通配分支
+    if (isPromptOpsRoute(route)) return handlePromptOpsRequest(request, token);
     if (isDurableAnalysisRoute(route, request)) return handleDurableAnalysis(request, token);
     if (isAnalysisRunRoute(route)) return handleAnalysisRunRequest(request, token);
     if (isModelRoute(route)) return handleModelRequest(request, token);

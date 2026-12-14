@@ -10,7 +10,12 @@ FIELDS = frozenset(
     "category_id scene_id difficulty mode reason status error_code sent outcome_unknown "
     "cleanup_confirmed first_visible_ms queue_wait_ms usage_complete unknown_usage_attempts "
     "cost_state cost_source reasoning_tokens instance_id simulation "
-    "content_input_truncated content_output_truncated content_output_partial".split()
+    "content_input_truncated content_output_truncated content_output_partial "
+    # 第 21 课 Context Runtime 装配与工具回执闭合白名单（仅允许低敏标量，严禁正文与 SQL）
+    "context_generation context_policy_version context_task context_scene context_phase "
+    "context_deliverable prompts_used skills_selected tools_selected metric_status "
+    "tokens_before tokens_after tokens_limit compaction_count drop_reasons assemble_latency_ms "
+    "tool_name tool_operation tool_evidence tool_call_id".split()
 )
 DEPENDENCY_PREFIXES = ("litellm", "LiteLLM", "openai", "opentelemetry", "httpx", "httpcore")
 

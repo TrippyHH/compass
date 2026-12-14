@@ -30,7 +30,7 @@ def test_production_registry_contains_only_generic_tools():
     assert all(tool.category == "builtin" for tool in TOOLS)
     for folder in (ROOT / "runtime", ROOT / "harness"):
         for path in folder.rglob("*.py"):
-            for node in ast.walk(ast.parse(path.read_text())):
+            for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
                 if isinstance(node, ast.ImportFrom):
                     assert not (node.module or "").startswith(
                         (

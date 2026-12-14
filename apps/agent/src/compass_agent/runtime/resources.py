@@ -41,87 +41,122 @@ def draft_event(row):
     }
 
 
+def save_artifact_in_transaction(
+    tx: Session,
+    session,
+    run,
+    ref,
+    content: bytes,
+    *,
+    attempt_id: UUID | None = None,
+    extra_scope: dict | None = None,
+) -> dict | None:
+    """在调用者既有事务内幂等写入 AgentArtifact 并返回对应的 view.upsert 事件。
+
+    工具端产物与受管最终模型交付产物共用此单一事务路径，统一校验字节数、SHA-256、
+    同 ID 冲突及整 Run 2 MiB 总限额。
+    """
+    if (
+        ref.run_id != run.id
+        or ref.byte_size != len(content)
+        or ref.sha256 != sha256(content).hexdigest()
+    ):
+        raise ModelError("artifact_invalid", 409)
+    previous = tx.get(AgentArtifact, UUID(ref.id))
+    if previous:
+        if previous.run_id != run.id or previous.sha256 != ref.sha256:
+            raise ModelError("artifact_conflict", 409)
+        return None
+    used = (
+        tx.scalar(select(func.sum(AgentArtifact.size_bytes)).where(AgentArtifact.run_id == run.id))
+        or 0
+    )
+    if used + len(content) > 2097152:
+        raise ModelError("artifact_limit", 409)
+    resolved_attempt = attempt_id
+    if resolved_attempt is None:
+        resolved_attempt = tx.scalar(
+            select(AgentAttempt.id)
+            .where(AgentAttempt.run_id == run.id, AgentAttempt.status == "completed")
+            .order_by(AgentAttempt.delivery_no.desc())
+            .limit(1)
+        )
+    if resolved_attempt is None:
+        raise ModelError("artifact_attempt_missing", 409)
+
+    scope_doc = {
+        "tenant": str(session.tenant_id),
+        "workspace": str(session.workspace_id),
+        "owner": str(session.owner_user_id),
+    }
+    if extra_scope:
+        for key in ("origin", "documentKind", "sourceRefs", "factRefs"):
+            if key in extra_scope and extra_scope[key] is not None:
+                scope_doc[key] = extra_scope[key]
+
+    tx.add(
+        AgentArtifact(
+            id=UUID(ref.id),
+            run_id=run.id,
+            attempt_id=resolved_attempt,
+            tool_call_id=ref.tool_call_id,
+            name=ref.name,
+            media_type=ref.media_type,
+            size_bytes=len(content),
+            sha256=ref.sha256,
+            content=content,
+            scope=scope_doc,
+            created_at=now(),
+        )
+    )
+    value: dict = {
+        "id": ref.id,
+        "name": ref.name,
+        "mediaType": ref.media_type,
+        "byteSize": len(content),
+        "sha256": ref.sha256,
+        "stepId": str(ref.step_id),
+        "toolCallId": ref.tool_call_id,
+    }
+    if extra_scope and extra_scope.get("documentKind"):
+        value["documentKind"] = extra_scope["documentKind"]
+    if extra_scope and extra_scope.get("origin"):
+        value["origin"] = extra_scope["origin"]
+    return {
+        "type": "view.upsert",
+        "payload": {
+            "objectId": ref.id,
+            "revision": 1,
+            "kind": "artifact",
+            "value": value,
+        },
+    }
+
+
 class RuntimeResources:
     def __init__(self, store):
         self.store = store
 
     def artifact(self, journal, ref, content):
-        if (
-            ref.run_id != journal.run_id
-            or ref.byte_size != len(content)
-            or ref.sha256 != sha256(content).hexdigest()
-        ):
-            raise ModelError("artifact_invalid", 409)
         with self.store.transaction() as tx:
             session, run = self.store.lock(tx, journal.run_id)
             self.store.require_epoch(run, journal.epoch)
-            previous = tx.get(AgentArtifact, UUID(ref.id))
-            if previous:
-                if previous.run_id != run.id or previous.sha256 != ref.sha256:
-                    raise ModelError("artifact_conflict", 409)
-                return
-            used = (
-                tx.scalar(
-                    select(func.sum(AgentArtifact.size_bytes)).where(AgentArtifact.run_id == run.id)
-                )
-                or 0
-            )
-            if used + len(content) > 2097152:
-                raise ModelError("artifact_limit", 409)
             attempt_id = journal.active_attempt.get() or journal.last_attempt
-            if attempt_id is None:
-                attempt_id = tx.scalar(
-                    select(AgentAttempt.id)
-                    .where(AgentAttempt.run_id == run.id, AgentAttempt.status == "completed")
-                    .order_by(AgentAttempt.delivery_no.desc())
-                    .limit(1)
-                )
-            if attempt_id is None:
-                raise ModelError("artifact_attempt_missing", 409)
-            tx.add(
-                AgentArtifact(
-                    id=UUID(ref.id),
-                    run_id=run.id,
-                    attempt_id=attempt_id,
-                    tool_call_id=ref.tool_call_id,
-                    name=ref.name,
-                    media_type=ref.media_type,
-                    size_bytes=len(content),
-                    sha256=ref.sha256,
-                    content=content,
-                    scope={
-                        "tenant": str(session.tenant_id),
-                        "workspace": str(session.workspace_id),
-                        "owner": str(session.owner_user_id),
-                    },
-                    created_at=now(),
-                )
-            )
-            value = {
-                "id": ref.id,
-                "name": ref.name,
-                "mediaType": ref.media_type,
-                "byteSize": len(content),
-                "sha256": ref.sha256,
-                "stepId": str(ref.step_id),
-                "toolCallId": ref.tool_call_id,
-            }
-            self.store.outbox(
+            extra_scope: dict = {"origin": "tool"}
+            if getattr(journal, "context_runtime", None) is not None:
+                # 受管工具产物（图表/CSV）继承当前已确认的数据来源引用，确保下载走统一读时撤权
+                extra_scope["sourceRefs"] = list(getattr(journal, "accepted_source_refs", ()))
+            event = save_artifact_in_transaction(
                 tx,
                 session,
                 run,
-                [
-                    {
-                        "type": "view.upsert",
-                        "payload": {
-                            "objectId": ref.id,
-                            "revision": 1,
-                            "kind": "artifact",
-                            "value": value,
-                        },
-                    }
-                ],
+                ref,
+                content,
+                attempt_id=attempt_id,
+                extra_scope=extra_scope,
             )
+            if event is not None:
+                self.store.outbox(tx, session, run, [event])
 
     def offer(self, journal, detail, *, step_id=None):
         with self.store.transaction() as tx:

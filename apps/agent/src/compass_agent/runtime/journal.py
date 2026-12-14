@@ -94,6 +94,21 @@ class ExecutionJournal:
         # Preserve the original model request fingerprint when an older Run resumes.
         self.deepseek_thinking = run.config_snapshot.get("deepseekThinking", False)
         self.state_providers = {}
+        # 第 21 课受管上下文运行态：历史旧 Run 无 contextRuntime 键，走兼容路径
+        self.context_runtime: dict | None = run.config_snapshot.get("contextRuntime")
+        self.context_phase: str = "identify"
+        self.context_task: str | None = None
+        self.context_scene: str | None = None
+        self.context_deliverable: str | None = None
+        self.last_context_receipt: dict | None = None
+        self.capability_grants: dict[str, bool] = {}
+        self.accepted_source_refs: list[dict] = []
+        self.accepted_fact_refs: set[str] = set()
+        self.pending_delivery_artifacts: list[tuple] = []
+        self.observed_tool_calls: set[str] = set()
+        self.prompt_reader = getattr(store, "prompt_reader", None)
+        self.source_access_check: Callable[[list[dict]], Awaitable[None]] | None = None
+        self.grants_refresh: Callable[[], Awaitable[dict[str, bool]]] | None = None
 
     def business_state(self):
         return {path: provider() for path, provider in self.state_providers.items()}
@@ -430,19 +445,59 @@ class ExecutionJournal:
         if self.access:
             try:
                 await self.access()
+                # 长 Run 跨步期间同步刷新有效工作空间能力与已采纳来源授权
+                if self.grants_refresh is not None:
+                    self.capability_grants = await self.grants_refresh()
+                if self.source_access_check is not None and self.accepted_source_refs:
+                    await self.source_access_check(list(self.accepted_source_refs))
             except ModelError as error:
                 # An admission failure precedes physical dispatch. Carry it through tool
                 # and model adapters without manufacturing an unknown external effect.
                 raise RecoveryStop(error.code) from None
         self.publisher.require_owner()
 
-    def prepare(self, kind, key, inputs, definition):
+    def prepare(
+        self,
+        kind,
+        key,
+        inputs,
+        definition,
+        *,
+        frame_factory=None,
+        receive_frame=None,
+    ):
         with self.store.transaction() as tx:
             session, run = self.store.lock(tx, self.run_id)
             self.store.require_epoch(run, self.epoch)
             step = tx.scalar(
                 select(AgentStep).where(AgentStep.run_id == run.id, AgentStep.node_key == key)
             )
+            sealed_frame: bytes | None = None
+            if frame_factory is not None:
+                if step is not None:
+                    # 恢复既有受管步骤时必须还原原密封帧，禁止重算提示词或绕过摘要核对
+                    if step.prepared_context is None:
+                        raise ModelError("checkpoint_corrupt", 409)
+                    frame = self.store.private.open(
+                        run.id, "prepared-context", step.prepared_context
+                    )
+                    inputs = {
+                        "request": frame["request"],
+                        "provider": frame["provider"],
+                        "binding": frame["binding"],
+                    }
+                    if receive_frame is not None:
+                        receive_frame(frame)
+                else:
+                    frame = frame_factory(tx)
+                    sealed_frame = self.store.private.seal(run.id, "prepared-context", frame)
+                    inputs = {
+                        "request": frame["request"],
+                        "provider": frame["provider"],
+                        "binding": frame["binding"],
+                    }
+                    if receive_frame is not None:
+                        receive_frame(frame)
             request_digest = digest(inputs)
             if step:
                 if step.input_sha256 != request_digest or step.definition_snapshot != (
@@ -518,6 +573,7 @@ class ExecutionJournal:
                     revision=1,
                     definition_snapshot=definition or {},
                     input_sha256=request_digest,
+                    prepared_context=sealed_frame,
                     created_at=now(),
                 )
                 tx.add(step)
@@ -823,16 +879,42 @@ class ExecutionJournal:
         return result
 
     async def call(
-        self, kind, key, inputs, operation, result_type, *, definition=None, budget=None
+        self,
+        kind,
+        key,
+        inputs,
+        operation,
+        result_type,
+        *,
+        definition=None,
+        budget=None,
+        frame_factory=None,
+        receive_frame=None,
     ):
         adapter = TypeAdapter(result_type)
         # Read accepted results before pause checks: pure reconstruction consumes no new resources.
         try:
             step_id, attempt_id, saved = await asyncio.to_thread(
-                self.prepare, kind, key, inputs, definition
+                self.prepare,
+                kind,
+                key,
+                inputs,
+                definition,
+                frame_factory=frame_factory,
+                receive_frame=receive_frame,
             )
             budget_fields = ("steps", "tokens", "cost_microusd", "attempts", "unknown_attempts")
             if saved is not None:
+                # 受管步骤从检查点重放已接受输出前，必须复核当前来源授权，防止接管/恢复泄露失权结果
+                if (
+                    frame_factory is not None
+                    and self.source_access_check is not None
+                    and self.accepted_source_refs
+                ):
+                    try:
+                        await self.source_access_check(list(self.accepted_source_refs))
+                    except ModelError as error:
+                        raise RecoveryStop(error.code) from None
                 self.last_attempt = attempt_id
                 if budget is not None:
                     for name, value in saved.get("budget", {}).items():
@@ -976,6 +1058,14 @@ class ExecutionJournal:
                 value = self.store.private.open(run.id, "attempt-output", attempt.output_content)
                 if digest(value) != ref["outputDigest"]:
                     raise ModelError("checkpoint_corrupt", 409)
+            # 校验受管步骤密封的 prepared_context 密文完整性
+            for step in tx.scalars(
+                select(AgentStep).where(
+                    AgentStep.run_id == run.id, AgentStep.prepared_context.is_not(None)
+                )
+            ):
+                assert step.prepared_context is not None
+                self.store.private.open(run.id, "prepared-context", step.prepared_context)
 
     def restore_continuation(self, value, continuation):
         if continuation is not None:

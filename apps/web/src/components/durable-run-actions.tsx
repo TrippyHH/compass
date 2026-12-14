@@ -1,5 +1,4 @@
 "use client";
-import Image from "next/image";
 import { useEffect, useRef, useState, type ComponentProps, type ReactNode } from "react";
 import { ApiError } from "@/client/request-scope";
 import type { RunView } from "@/contracts/agent-response";
@@ -8,6 +7,7 @@ import { useDocumentSession } from "./shell/session-boundary";
 import { parseModelContract } from "@/contracts/model-contract";
 import type { components } from "@/generated/api";
 import { AnalysisMarkdown } from "./analysis-markdown";
+import { DeliveryAttachment } from "./delivery-attachment";
 import { UiButton } from "./ui/button";
 import { UiExecutionTimeline } from "./ui/execution-timeline";
 
@@ -227,28 +227,14 @@ export function DurableRunActions({
         )}
       {Object.values(run.objects)
         .filter((o) => o.kind === "artifact")
-        .map(({ value: artifact }) => {
-          const href = `/api/web/v1/analysis/runs/${run.runId}/artifacts/${artifact.id}?${new URLSearchParams(scope)}`;
-          if (artifact.mediaType === "image/png")
-            return (
-              <figure className="analysis-chart" key={artifact.id}>
-                <Image src={href} unoptimized width={768} height={512} alt="Python 分析图表" />
-                <figcaption>
-                  <span>分析图表 · PNG · {Math.ceil(artifact.byteSize / 1024)} KiB</span>
-                  <a href={href} download={artifact.name}>
-                    下载图表
-                  </a>
-                </figcaption>
-              </figure>
-            );
-          return (
-            <p key={artifact.id}>
-              <a href={href} download={artifact.name}>
-                下载数据 · {artifact.name}
-              </a>
-            </p>
-          );
-        })}
+        .map(({ value: artifact }) => (
+          <DeliveryAttachment
+            key={artifact.id}
+            runId={run.runId}
+            scope={scope}
+            artifact={artifact}
+          />
+        ))}
       {error && (
         <p role="alert">
           {error}

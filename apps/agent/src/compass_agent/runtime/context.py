@@ -26,6 +26,10 @@ class RunRoute:
     thinking: bool
     deepseek: bool = False
     tools_enabled: bool = False
+    deliverable: str = "business_qa"
+    requires_plan: bool = False
+    workflow_enabled: bool = False
+    schedule_tools_enabled: bool = False
 
 
 def initial_messages(

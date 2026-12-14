@@ -105,14 +105,50 @@ class SubAgent:
             await writer.drain()
 
         try:
+            # 受管模式下由父进程按 Run 固定代次渲染子 Agent 系统提示词，通过有界启动帧下发
+            system_text: str | None = None
+            journal = current_execution.get()
+            if (
+                journal is not None
+                and getattr(journal, "context_runtime", None) is not None
+                and getattr(journal, "prompt_reader", None) is not None
+            ):
+                from sqlalchemy.orm import Session
+
+                from compass_agent.promptops.catalog import VARIABLES
+                from compass_agent.promptops.errors import IncompatibleGeneration
+                from compass_agent.promptops.template import render_template
+                from compass_agent.schemas import RUN_STREAM_LIMITS
+
+                gen = int(journal.context_runtime["generation"])
+                try:
+                    with Session(journal.store.engine) as tx:
+                        loaded = journal.prompt_reader.load_logical(
+                            tx,
+                            gen,
+                            ("support/subagent/analysis.md", "shared/tools/database-query.md"),
+                        )
+                    sub_text = render_template(
+                        loaded["support/subagent/analysis.md"].text,
+                        {"tool_limit": str(RUN_STREAM_LIMITS["toolsPerStep"])},
+                        {"tool_limit": VARIABLES["tool_limit"]},
+                        path="support/subagent/analysis.md",
+                    )
+                    db_text = loaded["shared/tools/database-query.md"].text
+                    system_text = f"{sub_text.strip()}\n\n{db_text.strip()}"
+                except IncompatibleGeneration:
+                    # 仅对历史旧代次缺路径降级，摘要损坏（IncompleteGeneration）严格 Fail-Closed
+                    system_text = None
+
             # Child attempts share the parent budget. Serialize model calls across children.
-            await send(
-                {
-                    "prompt": prompt,
-                    "tools": [item.model_dump(mode="json") for item in declarations],
-                    "controlled": bindings.controlled is not None,
-                }
-            )
+            startup_frame = {
+                "prompt": prompt,
+                "tools": [item.model_dump(mode="json") for item in declarations],
+                "controlled": bindings.controlled is not None,
+            }
+            if system_text:
+                startup_frame["system_text"] = system_text
+            await send(startup_frame)
             while True:
                 context.require_running()
                 line = await reader.readline()
@@ -252,6 +288,13 @@ class SubAgent:
                 receipt = asdict(item)
                 # The model fingerprints the exact tool message, including JSON key order.
                 receipt["observation_json"] = _tool_observation(receipt)
+                # 随子 Agent 工具回执带回真实只读快照来源凭据，供重放与父 Run 撤权归因
+                payload_obj = receipt.get("payload")
+                res_id = payload_obj.get("resultId") if isinstance(payload_obj, dict) else None
+                if isinstance(res_id, str) and res_id in child_context.sources:
+                    src_ref = child_context.sources[res_id].access_ref
+                    if src_ref is not None:
+                        receipt["access_ref"] = src_ref
                 results.append(receipt)
             return results
 
@@ -262,6 +305,38 @@ class SubAgent:
             dispatch,
             list[dict],
         )
+        # 将子 Agent 采纳的事实 ID 与细粒度数据来源凭据汇入父 Run Journal，堵住子任务撤权绕过
+        parent_journal = current_execution.get()
+        if parent_journal is not None and getattr(parent_journal, "context_runtime", None):
+            call_names = {c.id: c.function.name for c in calls}
+            for item in results:
+                if item.get("status") not in {"ok", "empty"}:
+                    continue
+                cid = str(item.get("call_id") or "")
+                if cid:
+                    parent_journal.accepted_fact_refs.add(f"call:{cid}")
+                payload_obj = item.get("payload")
+                if isinstance(payload_obj, dict) and isinstance(payload_obj.get("resultId"), str):
+                    parent_journal.accepted_fact_refs.add(payload_obj["resultId"])
+                src_ref = item.get("access_ref")
+                if isinstance(src_ref, dict):
+                    if src_ref not in parent_journal.accepted_source_refs:
+                        parent_journal.accepted_source_refs.append(src_ref)
+                elif (
+                    call_names.get(cid) == "database_query"
+                    and isinstance(payload_obj, dict)
+                    and "resultId" in payload_obj
+                    and context.trusted.scope.kind == "tenant"
+                ):
+                    fallback_ref = {
+                        "tenantId": str(context.trusted.scope.tenant_id),
+                        "workspaceId": str(context.trusted.scope.workspace_id),
+                        "binding": str(context.trusted.scope.workspace_id),
+                        "revision": "1",
+                        "kind": "ephemeral",
+                    }
+                    if fallback_ref not in parent_journal.accepted_source_refs:
+                        parent_journal.accepted_source_refs.append(fallback_ref)
         for item in results:
             if item["cleanup"] == "unconfirmed":
                 raise ResourceUnconfirmed()

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import json
 import logging
 from dataclasses import replace
 from typing import TYPE_CHECKING
@@ -132,14 +133,43 @@ class RunToolBindings:
             *self.entries,
             *registrations(replace(context, workflow=self.workflow), self._handler),
         ]
+        # 受管模式下按 Run 固定代次从 PromptReader 叠加已发布的工具描述、参数注释与示例，
+        # 确保模型声明、Registry 与 Journal.freeze_catalog 共享同一份精确声明。
+        from compass_agent.execution_context import current_execution
+
+        journal = current_execution.get()
+        if (
+            self.supported
+            and journal is not None
+            and getattr(journal, "context_runtime", None) is not None
+            and getattr(journal, "prompt_reader", None) is not None
+        ):
+            from sqlalchemy.orm import Session
+
+            from compass_agent.promptops.errors import IncompatibleGeneration
+
+            gen = int(journal.context_runtime["generation"])
+            overlaid = []
+            with Session(journal.store.engine) as tx:
+                for entry in entries:
+                    if entry.definition is None or entry.name.startswith(("mcp_", "wf_")):
+                        overlaid.append(entry)
+                        continue
+                    try:
+                        wire_def, _ = journal.prompt_reader.tool_text(
+                            tx, gen, entry.name, entry.definition
+                        )
+                        overlaid.append(replace(entry, definition=wire_def))
+                    except IncompatibleGeneration:
+                        # 仅允许旧代次尚未包含该工具 JSON 时回退代码声明；摘要损坏严格 Fail-Closed
+                        overlaid.append(entry)
+            entries = overlaid
         self.runtime = self.loader.assemble(
             entries if self.supported else (), self.discovered if self.supported else None
         )
 
         assert self.runtime is not None
-        from compass_agent.execution_context import current_execution
-
-        if journal := current_execution.get():
+        if journal is not None:
             journal.freeze_catalog(
                 self.runtime.registry,
                 asset_names={name: asset.name for name, asset in self.assets_by_tool.items()},
@@ -321,6 +351,21 @@ class RunToolBindings:
         results = await self.control.perform(
             lambda: dispatch_batch(runtime.dispatcher, step.tool_calls, context, policy)
         )
+        from compass_agent.execution_context import current_execution
+
+        journal = current_execution.get()
+        # 解析本步工具名与入参（ExecutionReceipt 仅携带 call_id，需通过 step.tool_calls 关联）
+        call_args_by_id: dict[str, dict] = {}
+        call_names_by_id: dict[str, str] = {}
+        for tool_call in step.tool_calls:
+            call_names_by_id[tool_call.id] = tool_call.function.name
+            try:
+                parsed_args = json.loads(tool_call.function.arguments or "{}")
+                if isinstance(parsed_args, dict):
+                    call_args_by_id[tool_call.id] = parsed_args
+            except Exception:
+                pass
+        root_obs = getattr(getattr(self.executor, "models", None), "root_observation", None)
         waiting = None
         for result in results:
             payload = (
@@ -328,6 +373,87 @@ class RunToolBindings:
                 if result.payload is not None
                 else {"status": result.status, "code": result.reason_code}
             )
+            tool_name = call_names_by_id.get(result.call_id, "")
+            call_args = call_args_by_id.get(result.call_id, {})
+            # 仅对已知多操作内建工具提取白名单操作枚举，避免将外部 MCP/工作流业务参数发往观测链路
+            raw_op = call_args.get("op")
+            if tool_name == "database_query" and raw_op in {
+                "list_connections",
+                "list_tables",
+                "describe_table",
+                "query",
+            }:
+                tool_op = str(raw_op)
+            elif tool_name in {"schedule_read", "schedule_write"} and raw_op in {
+                "list",
+                "get",
+                "create",
+                "update",
+                "pause",
+                "resume",
+                "delete",
+            }:
+                tool_op = str(raw_op)
+            else:
+                tool_op = "invoke"
+            # 发出有界工具执行回执 Span（按 call_id 去重，确保断点恢复重放不重复记账）
+            if root_obs is not None:
+                observed = getattr(journal, "observed_tool_calls", None)
+                if observed is None or result.call_id not in observed:
+                    if observed is not None:
+                        observed.add(result.call_id)
+                    try:
+                        with root_obs.child("compass.tool.execute") as tool_span:
+                            tool_span.native("type", "tool")
+                            tool_span.set(
+                                tool_name=tool_name[:64],
+                                tool_operation=tool_op,
+                                tool_evidence="execution_receipt",
+                                tool_call_id=result.call_id[:64],
+                                status=result.status[:32],
+                            )
+                    except Exception:
+                        pass
+            # 受管模式记录已确认查询观察的 factRefs 与细粒度来源 AccessRef（用于交付核验与读时撤权）
+            if (
+                journal is not None
+                and getattr(journal, "context_runtime", None) is not None
+                and result.status in {"ok", "empty"}
+            ):
+                journal.accepted_fact_refs.add(f"call:{result.call_id}")
+                res_id = payload.get("resultId") if isinstance(payload, dict) else None
+                if isinstance(res_id, str):
+                    journal.accepted_fact_refs.add(res_id)
+                entry = runtime.registry.entries.get(tool_name)
+                binding = entry.binding if entry else None
+                if self.trusted.scope.kind == "tenant":
+                    if isinstance(binding, McpBinding):
+                        ref_doc = {
+                            "tenantId": str(self.trusted.scope.tenant_id),
+                            "workspaceId": str(self.trusted.scope.workspace_id),
+                            "binding": str(binding.connection_id),
+                            "revision": str(binding.revision),
+                            "kind": "mcp",
+                        }
+                        if ref_doc not in journal.accepted_source_refs:
+                            journal.accepted_source_refs.append(ref_doc)
+                    elif tool_name == "database_query" and tool_op == "query":
+                        # 优先采用只读快照采集的 Retail 行/列凭据，缺省降级为 ephemeral
+                        src_entry = runtime.sources.get(res_id) if isinstance(res_id, str) else None
+                        ref_doc = src_entry.access_ref if src_entry is not None else None
+                        if not isinstance(ref_doc, dict):
+                            conn_id = call_args.get("connection_id") or str(
+                                self.trusted.scope.workspace_id
+                            )
+                            ref_doc = {
+                                "tenantId": str(self.trusted.scope.tenant_id),
+                                "workspaceId": str(self.trusted.scope.workspace_id),
+                                "binding": str(conn_id),
+                                "revision": "1",
+                                "kind": "ephemeral",
+                            }
+                        if ref_doc not in journal.accepted_source_refs:
+                            journal.accepted_source_refs.append(ref_doc)
             self.artifacts.extend(
                 RunArtifact(
                     id=ref.id,

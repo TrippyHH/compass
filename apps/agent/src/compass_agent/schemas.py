@@ -66,6 +66,7 @@ class TrustedContext(StrictModel):
         "schedule_manage",
         "schedule_owner",
         "schedule_run",
+        "promptops_manage",
     ]
 
 
@@ -1696,11 +1697,17 @@ class PublicApproval(RunContractModel):
 class PublicArtifact(RunContractModel):
     id: RunUUID
     name: str = Field(min_length=1, max_length=160)
-    media_type: Literal["image/png", "text/csv"] = Field(alias="mediaType")
+    media_type: Literal["image/png", "text/csv", "application/json", "text/markdown"] = Field(
+        alias="mediaType"
+    )
     byte_size: int = Field(alias="byteSize", ge=1, le=2097152)
     sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
     step_id: RunUUID = Field(alias="stepId")
     tool_call_id: str = Field(alias="toolCallId", max_length=200)
+    document_kind: Literal["dashboard", "report", "csv", "chart"] | None = Field(
+        default=None, alias="documentKind"
+    )
+    origin: Literal["tool", "model_delivery"] | None = None
 
 
 class WaitView(PublicApproval):
@@ -2049,3 +2056,358 @@ class TriggerDelivery(RunContractModel):
 class TriggerAdmission(RunContractModel):
     outcome: Literal["accepted", "closed", "ready"]
     run_id: UUID | None = Field(default=None, alias="runId")
+
+
+# ------------------------------------------------------------------
+# 第 21 课：看板交付与 PromptOps 管理契约 DTO（由 scripts/export-contracts.py 导出）
+# ------------------------------------------------------------------
+
+
+class DashboardFilterV1(RunContractModel):
+    """看板快照局部筛选器定义（仅作用于创建时已授权快照数据）。"""
+
+    key: str = Field(min_length=1, max_length=40)
+    label: str = Field(min_length=1, max_length=60)
+    options: list[str] = Field(default_factory=list, max_length=30)
+
+
+class DashboardWidgetV1(RunContractModel):
+    """白名单看板可视化组件（metric / table / line / bar），拒绝任意脚本与 HTML。"""
+
+    id: str = Field(min_length=1, max_length=48)
+    kind: Literal["metric", "table", "line", "bar"]
+    title: str = Field(min_length=1, max_length=120)
+    unit: str | None = Field(default=None, max_length=32)
+    value: str | int | float | None = None
+    delta: str | None = Field(default=None, max_length=64)
+    status: Literal["ok", "empty", "missing"] = "ok"
+    note: str | None = Field(default=None, max_length=300)
+    columns: list[str] = Field(default_factory=list, max_length=16)
+    rows: list[list[Any]] = Field(default_factory=list, max_length=200)
+    fact_refs: list[str] = Field(default_factory=list, alias="factRefs", max_length=16)
+
+
+class DashboardDocumentV1(RunContractModel):
+    """只读、可重开的有界看板快照文档（application/json）。"""
+
+    schema_version: Literal["1"] = Field(alias="schemaVersion")
+    title: str = Field(min_length=1, max_length=120)
+    scope_label: str = Field(alias="scopeLabel", min_length=1, max_length=200)
+    as_of: str = Field(alias="asOf", min_length=1, max_length=80)
+    filters: list[DashboardFilterV1] = Field(default_factory=list, max_length=8)
+    widgets: list[DashboardWidgetV1] = Field(min_length=1, max_length=12)
+
+
+class PromptIssueView(RunContractModel):
+    path: str
+    code: str
+    message: str
+    line: int | None = None
+    column: int | None = None
+
+
+class PromptUsageView(RunContractModel):
+    path: str
+    consumer: str
+    label: str
+    kind: str
+    variables: list[str] = Field(default_factory=list)
+    required: bool = True
+
+
+class PromptVariableView(RunContractModel):
+    name: str
+    type: str
+    required: bool = True
+    default: str | None = None
+    max_length: int = Field(alias="maxLength")
+    description: str = ""
+    sample: str = ""
+
+
+class PromptTreeItem(RunContractModel):
+    path: str
+    title: str
+    origin: Literal["bundled", "online"]
+    asset_kind: str = Field(alias="assetKind")
+    active_version: int | None = Field(alias="activeVersion")
+    max_version: int = Field(alias="maxVersion")
+    active_epoch: int = Field(alias="activeEpoch")
+    edit_rev: int = Field(alias="editRev")
+    draft_status: Literal["none", "draft", "new", "stale"] = Field(alias="draftStatus")
+    usage_status: Literal["active", "unwired"] = Field(alias="usageStatus")
+    usage_count: int = Field(alias="usageCount")
+    updated_at: str = Field(alias="updatedAt")
+
+
+class PromptTree(RunContractModel):
+    items: list[PromptTreeItem]
+    next_cursor: str | None = Field(alias="nextCursor")
+    total: int
+    has_baseline: bool = Field(alias="hasBaseline")
+    head_generation: int | None = Field(alias="headGeneration")
+    latest_snapshot_no: int | None = Field(alias="latestSnapshotNo")
+    latest_snapshot_label: str | None = Field(alias="latestSnapshotLabel")
+    draft_count: int = Field(alias="draftCount")
+
+
+class PromptVersionMeta(RunContractModel):
+    version: int
+    sha256: str
+    byte_count: int = Field(alias="byteCount")
+    created_by: str = Field(alias="createdBy")
+    created_at: str = Field(alias="createdAt")
+    note: str
+
+
+class PromptFileDetail(RunContractModel):
+    path: str
+    title: str
+    origin: Literal["bundled", "online"]
+    asset_kind: str = Field(alias="assetKind")
+    readonly: bool
+    viewing_version: int | None = Field(alias="viewingVersion")
+    viewing_meta: PromptVersionMeta | None = Field(default=None, alias="viewingMeta")
+    body: str
+    sha256: str | None = None
+    active_version: int | None = Field(alias="activeVersion")
+    active_body: str | None = Field(default=None, alias="activeBody")
+    active_sha256: str | None = Field(default=None, alias="activeSha256")
+    max_version: int = Field(alias="maxVersion")
+    active_epoch: int = Field(alias="activeEpoch")
+    edit_rev: int = Field(alias="editRev")
+    draft_status: Literal["none", "draft", "new", "stale"] = Field(alias="draftStatus")
+    draft_body: str | None = Field(default=None, alias="draftBody")
+    draft_base_version: int | None = Field(default=None, alias="draftBaseVersion")
+    draft_base_epoch: int | None = Field(default=None, alias="draftBaseEpoch")
+    usage_status: Literal["active", "unwired"] = Field(alias="usageStatus")
+    usages: list[PromptUsageView]
+    variables: list[PromptVariableView]
+    code_schema: dict[str, Any] | None = Field(default=None, alias="codeSchema")
+    issues: list[PromptIssueView]
+    updated_at: str | None = Field(default=None, alias="updatedAt")
+    updated_by: str | None = Field(default=None, alias="updatedBy")
+
+
+class PromptHistoryItem(RunContractModel):
+    path: str
+    version: int
+    byte_count: int = Field(alias="byteCount")
+    sha256: str
+    created_by: str = Field(alias="createdBy")
+    created_at: str = Field(alias="createdAt")
+    note: str
+    is_active: bool = Field(alias="isActive")
+
+
+class PromptHistory(RunContractModel):
+    path: str
+    active_version: int | None = Field(alias="activeVersion")
+    items: list[PromptHistoryItem]
+    next_cursor: int | None = Field(alias="nextCursor")
+
+
+class PromptSnapshotSummary(RunContractModel):
+    snapshot_no: int = Field(alias="snapshotNo")
+    label: str | None
+    generation: int
+    parent_id: int | None = Field(alias="parentId")
+    action: Literal["file", "all", "restore"]
+    restored_from_id: int | None = Field(alias="restoredFromId")
+    restored_from_snapshot_no: int | None = Field(alias="restoredFromSnapshotNo")
+    manifest_digest: str = Field(alias="manifestDigest")
+    policy_version: str = Field(alias="policyVersion")
+    policy_digest: str = Field(alias="policyDigest")
+    file_count: int = Field(alias="fileCount")
+    is_legacy_layout: bool = Field(alias="isLegacyLayout")
+    is_current: bool = Field(alias="isCurrent")
+    created_by: str = Field(alias="createdBy")
+    created_at: str = Field(alias="createdAt")
+    note: str
+
+
+class PromptSnapshots(RunContractModel):
+    head_generation: int | None = Field(alias="headGeneration")
+    latest_snapshot_no: int | None = Field(alias="latestSnapshotNo")
+    items: list[PromptSnapshotSummary]
+    next_cursor: int | None = Field(alias="nextCursor")
+
+
+class PromptSnapshotEntry(RunContractModel):
+    path: str
+    version: int
+    current_version: int | None = Field(alias="currentVersion")
+    changed_from_current: bool = Field(alias="changedFromCurrent")
+
+
+class PromptSnapshot(RunContractModel):
+    snapshot_no: int = Field(alias="snapshotNo")
+    label: str | None
+    generation: int
+    action: Literal["file", "all", "restore"]
+    manifest_digest: str = Field(alias="manifestDigest")
+    policy_version: str = Field(alias="policyVersion")
+    policy_digest: str = Field(alias="policyDigest")
+    is_legacy_layout: bool = Field(alias="isLegacyLayout")
+    is_current: bool = Field(alias="isCurrent")
+    created_by: str = Field(alias="createdBy")
+    created_at: str = Field(alias="createdAt")
+    note: str
+    total: int
+    items: list[PromptSnapshotEntry]
+    next_cursor: str | None = Field(alias="nextCursor")
+    diff_from_current: dict[str, Any] = Field(alias="diffFromCurrent")
+
+
+class PromptDraft(RunContractModel):
+    path: str = Field(min_length=1, max_length=240)
+    body: str = Field(min_length=1, max_length=262144)
+    expected_edit_rev: int = Field(alias="expectedEditRev", ge=0)
+    base_epoch: int = Field(alias="baseEpoch", ge=0)
+    request_id: UUID = Field(alias="requestId", strict=False)
+
+
+class PromptDraftFromVersion(RunContractModel):
+    path: str = Field(min_length=1, max_length=240)
+    version: int = Field(ge=1)
+    expected_edit_rev: int = Field(alias="expectedEditRev", ge=0)
+    base_epoch: int = Field(alias="baseEpoch", ge=0)
+    request_id: UUID = Field(alias="requestId", strict=False)
+
+
+class PromptRenderInput(RunContractModel):
+    path: str = Field(min_length=1, max_length=240)
+    body: str | None = Field(default=None, max_length=262144)
+    version: int | None = Field(default=None, ge=1)
+    variables: dict[str, str] = Field(default_factory=dict)
+
+
+class PromptRendered(RunContractModel):
+    path: str
+    asset_kind: str = Field(alias="assetKind")
+    valid: bool
+    rendered: str | None = None
+    used_variables: list[str] = Field(alias="usedVariables")
+    variables: list[PromptVariableView]
+    applied_values: dict[str, str] = Field(alias="appliedValues")
+    issues: list[PromptIssueView]
+
+
+class PromptImportPreviewInput(RunContractModel):
+    include_conflict_bodies: bool = Field(default=True, alias="includeConflictBodies")
+
+
+class PromptImportItemView(RunContractModel):
+    path: str
+    kind: Literal["added", "updated", "aligned", "kept_online", "conflict"]
+    edit_rev: int = Field(alias="editRev")
+    bundled_hash: str = Field(alias="bundledHash")
+    online_hash: str | None = Field(default=None, alias="onlineHash")
+    base_hash: str | None = Field(default=None, alias="baseHash")
+    bundled_body: str | None = Field(default=None, alias="bundledBody")
+    online_body: str | None = Field(default=None, alias="onlineBody")
+    base_body: str | None = Field(default=None, alias="baseBody")
+
+
+class PromptImportPreview(RunContractModel):
+    package_digest: str = Field(alias="packageDigest")
+    total: int
+    counts: dict[str, int]
+    items: list[PromptImportItemView]
+
+
+class PromptImportChoiceInput(RunContractModel):
+    path: str = Field(min_length=1, max_length=240)
+    expected_edit_rev: int = Field(alias="expectedEditRev", ge=0)
+    resolution: Literal["adopt_bundled", "keep_online", "merged"]
+    merged_body: str | None = Field(default=None, alias="mergedBody", max_length=262144)
+
+
+class PromptImport(RunContractModel):
+    package_digest: str = Field(alias="packageDigest", pattern=r"^[0-9a-f]{64}$")
+    choices: list[PromptImportChoiceInput] = Field(default_factory=list, max_length=200)
+    request_id: UUID = Field(alias="requestId", strict=False)
+
+
+class PromptReleaseTarget(RunContractModel):
+    kind: Literal["file", "all", "restore"]
+    path: str | None = Field(default=None, max_length=240)
+    snapshot_no: int | None = Field(default=None, alias="snapshotNo", ge=1)
+
+
+class PromptReleasePreview(RunContractModel):
+    action: Literal["file", "all", "restore"]
+    path: str | None = None
+    target_snapshot_no: int | None = Field(default=None, alias="targetSnapshotNo")
+    confirmation_hash: str = Field(alias="confirmationHash")
+    can_commit: bool = Field(alias="canCommit")
+    no_change: bool = Field(alias="noChange")
+    converted_from_legacy: bool = Field(default=False, alias="convertedFromLegacy")
+    head_generation: int | None = Field(alias="headGeneration")
+    next_snapshot_no: int | None = Field(alias="nextSnapshotNo")
+    next_snapshot_label: str | None = Field(alias="nextSnapshotLabel")
+    policy_version: str = Field(alias="policyVersion")
+    policy_digest: str = Field(alias="policyDigest")
+    changes: list[dict[str, Any]]
+    diff_vs_snapshot: dict[str, Any] = Field(alias="diffVsSnapshot")
+    affected_usages: list[PromptUsageView] = Field(alias="affectedUsages")
+    issues: list[PromptIssueView]
+
+
+class PromptRelease(RunContractModel):
+    target: PromptReleaseTarget
+    confirmation_hash: str = Field(alias="confirmationHash", pattern=r"^[0-9a-f]{64}$")
+    note: str = Field(default="", max_length=500)
+    request_id: UUID = Field(alias="requestId", strict=False)
+
+
+class PromptReceipt(RunContractModel):
+    """通用管理命令回执（保存草稿、历史还原、导入、发布、恢复与 commands 查询共用）。"""
+
+    action: str
+    request_id: str = Field(alias="requestId")
+    created_at: str | None = Field(default=None, alias="createdAt")
+    receipt: dict[str, Any] | None = None
+    path: str | None = None
+    version: int | None = None
+    source_version: int | None = Field(default=None, alias="sourceVersion")
+    edit_rev: int | None = Field(default=None, alias="editRev")
+    draft_base_version: int | None = Field(default=None, alias="draftBaseVersion")
+    draft_base_epoch: int | None = Field(default=None, alias="draftBaseEpoch")
+    draft_status: str | None = Field(default=None, alias="draftStatus")
+    sha256: str | None = None
+    byte_count: int | None = Field(default=None, alias="byteCount")
+    issues: list[PromptIssueView] | None = None
+    package_digest: str | None = Field(default=None, alias="packageDigest")
+    adopted: int | None = None
+    kept: int | None = None
+    skipped: int | None = None
+    paths: list[str] | None = None
+    no_change: bool | None = Field(default=None, alias="noChange")
+    generation: int | None = None
+    snapshot_no: int | None = Field(default=None, alias="snapshotNo")
+    snapshot_label: str | None = Field(default=None, alias="snapshotLabel")
+    manifest_digest: str | None = Field(default=None, alias="manifestDigest")
+    changed_count: int | None = Field(default=None, alias="changedCount")
+    changed_paths: list[str] | None = Field(default=None, alias="changedPaths")
+    converted_from_legacy: bool | None = Field(default=None, alias="convertedFromLegacy")
+
+
+class PromptStarterCard(RunContractModel):
+    id: str
+    title: str
+    text: str
+    group_id: str | None = Field(default=None, alias="groupId")
+    group_title: str | None = Field(default=None, alias="groupTitle")
+    description: str | None = None
+    constraints: dict[str, Any] | None = None
+
+
+class PromptStarterCards(RunContractModel):
+    purpose: Literal["chat", "test"]
+    generation: int
+    cards: list[PromptStarterCard]
+    saved_workflow_template: str | None = Field(default=None, alias="savedWorkflowTemplate")
+    groups: list[dict[str, Any]] | None = None
+    presets: list[dict[str, Any]] | None = None
+    generation_defaults: dict[str, Any] | None = Field(default=None, alias="generationDefaults")

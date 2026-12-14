@@ -154,9 +154,31 @@ async def run_showcase(command, context, emit):
             "deepseek/deepseek-v4-pro",
             "https://simulation.invalid",
         )
-        value = GenerateInput(
-            messages=[ChatMessage(role="user", content="模拟销售分析")], stream=True
-        )
+        # 优先从数据库已提交代次读取受管可靠性诊断题面，无基线或离线单测时回退随包默认资产
+        diag_prompt = "模拟销售分析"
+        try:
+            from sqlalchemy.orm import Session
+
+            from compass_agent.database import get_engine
+            from compass_agent.promptops.reader import PromptReader
+
+            reader = PromptReader()
+            with Session(get_engine()) as tx:
+                gen = reader.pin_current(tx)
+                (item,) = reader.load_exact(
+                    tx, gen, ("support/diagnostics/reliability-request.md",)
+                )
+                diag_prompt = item.body.strip() or diag_prompt
+        except Exception:
+            try:
+                from compass_agent.promptops.catalog import bundled_files
+
+                diag_prompt = bundled_files()[
+                    "support/diagnostics/reliability-request.md"
+                ].body.strip()
+            except Exception:
+                pass
+        value = GenerateInput(messages=[ChatMessage(role="user", content=diag_prompt)], stream=True)
         if scenario == "schema_invalid":
             value.output_format = "schema"
             value.output_schema = {

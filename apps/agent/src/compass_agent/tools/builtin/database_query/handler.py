@@ -135,7 +135,7 @@ def registration(
             )
         payload = json.loads(result.observation())
         context.sources[result.id] = AuthorizedInput(
-            context.run_id, context.owner, payload, revalidate
+            context.run_id, context.owner, payload, revalidate, access_ref=result.access_ref
         )
         preview = result.observation(include_result_id=False)
         payload_event = (

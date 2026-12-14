@@ -1,0 +1,15 @@
+{
+  "id": "escalation",
+  "title": "是否升级处理 · Noul",
+  "description": "判断投诉是否需要人工升级，观察 Noul 返回的成立概率。",
+  "stateFormat": "text",
+  "state": "客户反馈同一订单被扣款两次，已连续三天联系客服但没有解决，今天要求主管立即处理。支付系统记录显示有两笔成功扣款。",
+  "questions": [
+    {
+      "id": "escalate",
+      "type": "noul",
+      "instructions": "是否需要升级给人工主管处理？已确认重复扣款、重复投诉未解决或明确要求主管介入时，应升级处理。",
+      "criteria": ""
+    }
+  ]
+}
