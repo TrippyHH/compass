@@ -29,6 +29,7 @@ AccessKind = Literal[
     "ephemeral",
     "semantic_definition",
     "semantic_binding",
+    "document",
 ]
 
 # 单次模型输入帧的硬性 UTF-8 字节上界（与 harness/context.py 对齐）
@@ -117,6 +118,7 @@ class AccessRef:
                 "ephemeral",
                 "semantic_definition",
                 "semantic_binding",
+                "document",
             }
             else "ephemeral"
         )

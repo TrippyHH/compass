@@ -13,6 +13,7 @@ from uuid import UUID, uuid4
 from compass_agent import main as app_main
 from compass_agent.context_runtime.source_access import SourceAccessChecker
 from compass_agent.database import Base
+from compass_agent.promptops.catalog import bundled_files
 from compass_agent.promptops.entities import PromptHead
 from compass_agent.runtime.entities import (
     AgentArtifact,
@@ -108,7 +109,9 @@ def test_all_15_promptops_starter_and_dashboard_endpoints(tmp_path: Path, monkey
             headers=_platform_headers(),
             json={"includeConflictBodies": True},
         )
-        assert imp_prev.status_code == 200 and imp_prev.json()["total"] == 40
+        package = bundled_files()
+        assert {"tools/search_documents.json", "tools/read_document.json"} <= package.keys()
+        assert imp_prev.status_code == 200 and imp_prev.json()["total"] == len(package)
         imp_req_id = str(uuid4())
         imp_res = client.post(
             "/v1/promptops/import",
@@ -119,7 +122,7 @@ def test_all_15_promptops_starter_and_dashboard_endpoints(tmp_path: Path, monkey
                 "requestId": imp_req_id,
             },
         )
-        assert imp_res.status_code == 200 and imp_res.json()["adopted"] == 40
+        assert imp_res.status_code == 200 and imp_res.json()["adopted"] == len(package)
 
         # 4. 通过 /commands 按 request_id 查回执
         cmd_res = client.get(
@@ -218,7 +221,7 @@ def test_all_15_promptops_starter_and_dashboard_endpoints(tmp_path: Path, monkey
         snaps_res = client.get("/v1/promptops/snapshots", headers=_platform_headers())
         assert snaps_res.status_code == 200 and snaps_res.json()["items"][0]["label"] == "S001"
         snap_res = client.get("/v1/promptops/snapshot?snapshot_no=1", headers=_platform_headers())
-        assert snap_res.status_code == 200 and snap_res.json()["total"] == 40
+        assert snap_res.status_code == 200 and snap_res.json()["total"] == len(package)
 
         # 8. 看板产物重开端点（有效权限返回 DashboardDocumentV1，失权返回 403）
         now_ts = datetime.now(UTC)

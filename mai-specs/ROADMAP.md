@@ -16,6 +16,7 @@
 | 981 | [分析会话标题与管理](981-session-management/BRIEF.md) | simple | P1 | 首次发送展示临时标题，Agent 异步生成并持久化语义标题，侧栏支持改名和确认删除。 |
 | 975 | [第 21 课｜系统提示词与 Context Runtime](975-lesson-21-context-runtime-promptops/BRIEF.md) | standard | P1 | 覆盖六类经营任务的提示词分层、PromptOps 管理、运行时装配、热更新及回归。 |
 | 974 | [第 22 课｜企业经营语义治理](974-lesson-22-enterprise-semantic-governance/BRIEF.md) | standard | P1 | 交付 Compass 经营语义资产库、AI 治理、人工审批与发布、语义解析与受控查询，以及效果验收。 |
+| 973 | [第 23 课 Agentic Search · 华东那笔引流款，今天怎么批？ · 方案适配](973-practice-l23-design/BRIEF.md) | standard | P1 | 第 23 课个人练习，方案适配。 |
 
 ## 进行中
 

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import os
 import sys
 from dataclasses import asdict, replace
 from uuid import uuid5
@@ -91,7 +92,8 @@ class SubAgent:
             stdout=asyncio.subprocess.PIPE,
             stderr=asyncio.subprocess.DEVNULL,
             limit=FRAME_LIMIT,
-            env={},
+            # Importing asyncio on Windows needs SystemRoot for Winsock.
+            env={"SystemRoot": os.environ["SystemRoot"]} if os.name == "nt" else {},
         )
         reader, writer = process.stdout, process.stdin
         assert reader is not None and writer is not None

@@ -11,6 +11,7 @@ from compass_agent.tools.contracts import InProcessBinding, RegisteredTool, Tool
 from compass_agent.tools.registry import bounded_payload, parse_arguments
 
 if TYPE_CHECKING:
+    from compass_agent.documents.service import DocumentTools
     from compass_agent.scheduler.service import ScheduleService
 
 
@@ -29,6 +30,7 @@ class CatalogContext:
     semantic_govern: bool = False
     schedules: ScheduleService | None = None
     schedule_effect: Callable | None = None
+    documents: DocumentTools | None = None
 
 
 @dataclass(frozen=True)

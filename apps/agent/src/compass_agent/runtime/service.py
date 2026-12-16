@@ -378,9 +378,22 @@ class RunService(RuntimeTurn):
                 capabilities.add("semantic_propose")
             if sem_govern:
                 capabilities.add("semantic_govern")
+        documents = None
+        if (
+            "documents" in capabilities
+            and journal is not None
+            and getattr(journal, "context_runtime", None) is not None
+            and getattr(journal.store, "document_client", None) is not None
+            and context.purpose == "chat"
+            and (snapshot is None or "search_documents" in snapshot)
+        ):
+            from compass_agent.documents.service import DocumentTools
+
+            documents = DocumentTools(journal, journal.store.document_client)
         catalog = CatalogContext(
             frozenset(capabilities),
             sandbox=self.tool_loader.sandbox is not None,
+            documents=documents,
             semantic_read=sem_read,
             semantic_query=sem_query,
             semantic_propose=sem_propose,
@@ -391,7 +404,7 @@ class RunService(RuntimeTurn):
         declarations = [entry.definition for entry in entries if entry.definition is not None]
         declarations.extend(catalog_definitions(catalog))
         if discovered:
-            if schedules:
+            if schedules or documents:
                 self.fit_mcp_tools(declarations, discovered, snapshot)
             else:
                 declarations.extend(

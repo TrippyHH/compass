@@ -153,6 +153,7 @@ class RuntimeStore:
         self.metric_dictionary: Any = None
         self.source_access: Any = None
         self.semantic_client: Any = None
+        self.document_client: Any = None
 
     @contextmanager
     def transaction(self, *, admission=False):

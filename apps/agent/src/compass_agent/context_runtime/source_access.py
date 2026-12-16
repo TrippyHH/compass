@@ -13,8 +13,10 @@
 from __future__ import annotations
 
 import logging
+import re
 from collections.abc import Sequence
 from typing import TYPE_CHECKING, Any, Literal
+from uuid import UUID
 
 import psycopg
 from sqlalchemy import Engine, select
@@ -28,6 +30,7 @@ from compass_agent.models.errors import ModelError
 from compass_agent.schemas import TenantScope, TrustedContext
 
 if TYPE_CHECKING:
+    from compass_agent.documents.client import DocumentClient
     from compass_agent.semantic.client import WebSemanticClient
 
 logger = logging.getLogger(__name__)
@@ -57,10 +60,12 @@ class SourceAccessChecker:
         *,
         data_connections: DataConnections | None = None,
         semantic_client: WebSemanticClient | None = None,
+        document_client: DocumentClient | None = None,
     ) -> None:
         self._engine = engine
         self._data_connections = data_connections
         self._semantic_client = semantic_client
+        self._document_client = document_client
 
     def _active_mcp_connections(self, principal: TrustedContext) -> set[str]:
         """读取当前用户在当前工作空间内仍有效的个人 MCP 连接 ID 集合。"""
@@ -108,11 +113,22 @@ class SourceAccessChecker:
         bindings_by_id = None
         mcp_ids: set[str] | None = None
         semantic_refs: list[dict[str, Any]] = []
+        document_refs: dict[UUID, list[str]] = {}
 
         for ref in refs:
             # 1. 强校验租户与工作空间归属，防跨租户/同租户跨部门重放
             if ref.tenant_id != str(scope.tenant_id) or ref.workspace_id != str(scope.workspace_id):
                 raise ModelError("source_access_denied", 403)
+
+            if ref.kind == "document":
+                try:
+                    run_id = UUID(ref.revision)
+                except ValueError:
+                    raise ModelError("source_access_denied", 403) from None
+                if not re.fullmatch("[a-f0-9]{64}", ref.binding):
+                    raise ModelError("source_access_denied", 403)
+                document_refs.setdefault(run_id, []).append(ref.binding)
+                continue
 
             # 1b. 语义定义与语义绑定来源归集后一次性向 Web 实时复核（严格对齐 verify-access 契约）
             if ref.kind in {"semantic_definition", "semantic_binding"}:
@@ -203,6 +219,11 @@ class SourceAccessChecker:
                     raise ModelError("authorization_unavailable", 503) from None
                 if not ok:
                     raise ModelError("source_access_denied", 403)
+
+        for run_id, sources in document_refs.items():
+            if self._document_client is None:
+                raise ModelError("authorization_unavailable", 503)
+            await self._document_client.verify(principal, run_id, sources)
 
         # 6. 批量实时核验语义定义与语义执行绑定（未配置客户端时 Fail-Closed）
         if semantic_refs:

@@ -239,7 +239,11 @@ class ExecutionJournal:
         return RuntimeResources(self.store).offer(self, detail, step_id=step_id)
 
     async def text_delta(self, value):
-        if self.store.scheduler or not value:
+        if (
+            self.store.scheduler
+            or not value
+            or any(ref.get("kind") == "document" for ref in self.accepted_source_refs)
+        ):
             return
         async with self.text_lock:
             if self.text_message is None:

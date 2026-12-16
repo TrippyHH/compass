@@ -2,6 +2,7 @@
 
 import asyncio
 import json
+import os
 import shutil
 from collections.abc import Callable, Coroutine
 from pathlib import Path
@@ -54,7 +55,8 @@ async def execute_script(
         stdout=asyncio.subprocess.PIPE,
         stderr=asyncio.subprocess.DEVNULL,
         cwd=RUNNER.parent,
-        env={},
+        # Node needs SystemRoot for Windows crypto initialization. Keep app secrets out.
+        env={"SystemRoot": os.environ["SystemRoot"]} if os.name == "nt" else {},
         limit=FRAME_BYTES,
     )
     assert process.stdin is not None and process.stdout is not None

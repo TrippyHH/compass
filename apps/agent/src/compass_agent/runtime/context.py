@@ -81,4 +81,6 @@ def generate_input(
 
 
 def compass_definition() -> AgentDefinition:
-    return AgentDefinition(builtin_tools=frozenset({"todo", "database", "python", "workflow"}))
+    return AgentDefinition(
+        builtin_tools=frozenset({"todo", "database", "python", "workflow", "documents"})
+    )

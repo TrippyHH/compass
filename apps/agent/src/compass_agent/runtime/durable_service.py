@@ -250,6 +250,7 @@ class DurableRuntime:
         from compass_agent.context_runtime.semantics import MetricDictionary
         from compass_agent.context_runtime.source_access import SourceAccessChecker
         from compass_agent.data_connections.connections import DataConnections
+        from compass_agent.documents.client import DocumentClient
         from compass_agent.promptops.reader import PromptReader
         from compass_agent.semantic.client import WebSemanticClient
         from compass_agent.semantic.decisions import SemanticDecisionService
@@ -262,10 +263,12 @@ class DurableRuntime:
         )
         self.semantic_client = WebSemanticClient.from_settings(settings)
         self.store.semantic_client = self.semantic_client
+        self.store.document_client = DocumentClient(settings)
         self.store.source_access = SourceAccessChecker(
             engine,
             data_connections=DataConnections(engine, settings),
             semantic_client=self.semantic_client,
+            document_client=self.store.document_client,
         )
         state_key = settings.compass_runtime_state_key.get_secret_value()
         self.semantic_decisions = (
@@ -741,6 +744,14 @@ class DurableRuntime:
                 revoked_run_ids=frozenset(revoked_history_runs),
             )
             result = await executor.run(command, context, control, sink)
+            if result.status == "completed":
+                document_refs = [
+                    r for r in journal.accepted_source_refs if r.get("kind") == "document"
+                ]
+                if document_refs:
+                    await self.store.source_access.authorize_refs(
+                        context, document_refs, purpose="recovery"
+                    )
             _log_terminal(control, result)
             if result.status == "completed" and result.file.status == "ready":
                 import base64

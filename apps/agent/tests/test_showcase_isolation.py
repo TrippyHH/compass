@@ -27,7 +27,9 @@ def test_production_registry_contains_only_generic_tools():
         "schedule_read",
         "schedule_write",
     }
-    semantic_business_names = {
+    business_names = {
+        "search_documents",
+        "read_document",
         "search_semantics",
         "get_metric_definition",
         "resolve_semantics",
@@ -36,9 +38,9 @@ def test_production_registry_contains_only_generic_tools():
         "review_semantic_change",
         "submit_semantic_change",
     }
-    assert {tool.name for tool in TOOLS} == builtin_names | semantic_business_names
+    assert {tool.name for tool in TOOLS} == builtin_names | business_names
     assert {tool.name for tool in TOOLS if tool.category == "builtin"} == builtin_names
-    assert {tool.name for tool in TOOLS if tool.category == "business"} == semantic_business_names
+    assert {tool.name for tool in TOOLS if tool.category == "business"} == business_names
     for folder in (ROOT / "runtime", ROOT / "harness"):
         for path in folder.rglob("*.py"):
             for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
@@ -122,6 +124,8 @@ def test_production_wheel_excludes_showcases(tmp_path):
         if name.startswith("compass_agent/tools/business/") and len(name.split("/")) > 4
     }
     assert business_tools == {
+        "search_documents",
+        "read_document",
         "search_semantics",
         "get_metric_definition",
         "resolve_semantics",

@@ -485,10 +485,11 @@ class RunToolBindings:
             if not trace or not (identifier := trace.calls.get((str(step.id), prepared.call_id))):
                 return
             binding = prepared.tool.binding
+            args = prepared.args
+            if prepared.tool.name in {"search_documents", "read_document"}:
+                args = {}
             fields: dict[str, object] = {
-                "detail": trace.tool_detail(
-                    identifier, input_json=json_bytes(prepared.args).decode()
-                )
+                "detail": trace.tool_detail(identifier, input_json=json_bytes(args).decode())
             }
             if isinstance(binding, McpBinding):
                 fields["origin"] = ExecutionOrigin(
@@ -549,6 +550,9 @@ class RunToolBindings:
                     )
                     fields["title"] = "执行 Python 分析"
                 output = value.output_json
+                # Do not expose snippets or private lookup handles through execution details.
+                if value.tool_name in {"search_documents", "read_document"}:
+                    output = json_bytes({"status": value.status}).decode()
                 if output is None and value.reason_code:
                     output = json_bytes(
                         {"status": value.status, "code": value.reason_code}

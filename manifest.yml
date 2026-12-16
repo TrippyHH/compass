@@ -20,6 +20,8 @@ canonical:
   local_deployment: deploy/README.md
   model_observability: deploy/observability/README.md
   tool_catalog: apps/agent/src/compass_agent/tools/README.md
+  document_publisher: apps/web/scripts/publish-documents.mjs
+  document_contract: apps/web/src/server/modules/documents/contracts.ts
   showcase_policy: examples/showcases/README.md
   tool_execution: docs/lesson-18-tool-runtime.md
   durable_runtime: docs/lesson-19-durable-runtime.md

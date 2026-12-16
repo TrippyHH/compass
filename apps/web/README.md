@@ -73,6 +73,16 @@ pnpm test:e2e -F web
 
 模型目录复用 LiteLLM 支持的生成模型协议，添加 Provider 支持手工 `provider/model` 标识。Base URL 留空使用 SDK 默认；API Key 与供应商连接参数均只写不回显。连接参数 JSON 可配置 Azure 版本、Bedrock 区域及原生认证等，留空保留，`{}` 清空。Chat 按生成模型类型、启用状态、平台可见性和用户权限开放。
 
+## 工作区资料检索
+
+受管 Chat 使用 `search_documents` 检索制度、历史材料和外部资料，用 `read_document` 回读原文。Web 的内部路由先校验服务令牌和工作区访问权限，再按文档授权、可知时间与业务日期过滤，最后用 BM25 词法排序。文档正文是外部数据。
+
+1. 在根 `.env` 中启用 `COMPASS_CONTEXT_RUNTIME_ENABLED=true`，沿用 `COMPASS_AGENT_SERVICE_TOKEN` 与 `COMPASS_WEB_AUTHZ_URL`。为 Web 设置两个独立的绝对路径。资料目录 `COMPASS_DOCUMENTS_ROOT` 仅发布者可写，快照目录 `COMPASS_DOCUMENTS_PIN_DIR` 由 Web 写入。二者放在静态资源目录之外，各 Web 实例共享，所在文件系统须支持硬链接。两个变量都留空时返回 `no_library`。
+2. 发布者准备 UTF-8 JSON。参见[输入契约](src/server/modules/documents/contracts.ts)。顶层包含 `tenantId`、`workspaceId`、`grants` 和 `documents`。授权项用 `actorId` 和 `docIds` 指定可查的文档及其版本。可选的 `knownAt` 是带时区的时间上限。
+3. 文档提供 `docId`、`version`、`kind`（knowledge、history 或 external）、`title`、`issuer`、带时区的 `publishedAt`、`effectiveFrom` 和 `sections`。有效区间按工作区日期计算，含起日，不含可选的 `effectiveTo` 当天。每段提供 `sectionId`、`heading` 和 `text`。可另填 `aliases` 和 `entities`。
+4. 在仓库根用 Node 24 执行 `node --env-file=.env apps/web/scripts/publish-documents.mjs <包路径>`。更新或撤权时在命令末尾追加上次输出的 `bindingDigest`。校验失败时保留原绑定。更新权限时可移除授权项或清空 `grants`，不再可见的资料将无法回读。保留旧集合与快照供历史复核。
+5. 启动 Web 和 Agent，在允许使用工具的普通对话中要求检索文号并核对原文。未指定日期时使用固定可知时间所在的工作区日期，`historical=true` 且未传日期时仅查已失效版本。资料包和授权变化对新 Run 生效，已有 Run 只能缩小可读范围。
+
 ## 切换应用与页面状态
 
 切换 App 或标签页时界面、滚动位置、草稿、附件、聊天与在途生成保持原样。离开和返回不触发遮蔽、禁用、刷新或恢复复验；定时会话检查静默执行，临时失败不影响当前界面。登录失效、权限变更、离线及文档离开仍清理旧内容；分析会话从 Agent Message 恢复到稳定 URL；整页刷新保留已提交消息、执行过程、审批和产物，未提交草稿与附件仍保存在页面内存。参见 [第 19 课](../../docs/lesson-19-durable-runtime.md)。

@@ -185,6 +185,18 @@ def default_tool_examples() -> dict[str, list[dict[str, Any]]]:
                 },
             }
         ],
+        "search_documents": [
+            {
+                "description": "搜索企业制度的有效条款",
+                "arguments": {"query": "报销标准", "kind": "knowledge"},
+            }
+        ],
+        "read_document": [
+            {
+                "description": "使用本轮检索签发的引用回读原文",
+                "arguments": {"ref": "00000000-0000-5000-8000-000000000001", "offset": 0},
+            }
+        ],
         "search_semantics": [
             {
                 "description": "按关键词检索可见的销售额相关指标与术语",
