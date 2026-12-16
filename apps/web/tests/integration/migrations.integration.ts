@@ -298,7 +298,12 @@ it("upgrades v2 permission constraints without changing grants and keeps all whi
         "INSERT INTO web.workspace_member(id,tenant_id,workspace_id,tenant_member_id,role_key,permission_keys) VALUES($1,$2,$3,$4,'analyst',ARRAY['module.analysis'])",
         [binding, tenant, workspace, member],
       );
-      await migrate({ url, from: "0002_readable_routes", mode: index ? "sql" : "native" });
+      await migrate({
+        url,
+        from: "0002_readable_routes",
+        to: "0003_model_invocation_permission",
+        mode: index ? "sql" : "native",
+      });
       for (const [table, key, max] of [
         ["tenant_member", member, 23],
         ["workspace_member", binding, 17],
@@ -324,6 +329,28 @@ it("upgrades v2 permission constraints without changing grants and keeps all whi
       await expect(
         client.query("UPDATE web.tenant_member SET role_key='admin' WHERE id=$1", [member]),
       ).rejects.toMatchObject({ code: "23514" });
+      // 继续验证 0003 -> 0004 语义治理迁移：保留既有授权，开放 6 项语义权限并校验不可变表最小权限
+      await migrate({
+        url,
+        from: "0003_model_invocation_permission",
+        to: "0004_semantic_governance",
+        mode: index ? "sql" : "native",
+      });
+      for (const [table, key, max] of [
+        ["tenant_member", member, 29],
+        ["workspace_member", binding, 23],
+      ] as const) {
+        await client.query(
+          `UPDATE web.${table} SET permission_keys=ARRAY['module.analysis','models.invoke','semantics.read','semantics.query','semantics.draft'] WHERE id=$1`,
+          [key],
+        );
+        await expect(
+          client.query(
+            `UPDATE web.${table} SET permission_keys=array_fill('semantics.read'::text, ARRAY[${max + 1}]) WHERE id=$1`,
+            [key],
+          ),
+        ).rejects.toMatchObject({ code: "23514" });
+      }
       expect(await migrate({ url })).toBe("already_applied");
     } finally {
       await client.end();

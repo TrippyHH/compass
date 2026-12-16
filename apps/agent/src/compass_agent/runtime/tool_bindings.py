@@ -197,12 +197,251 @@ class RunToolBindings:
         assert self.runtime is not None
         return self.runtime.registry.definitions()
 
+    def _build_semantic_runtime(self, journal):
+        """按当前 Run 持久存储与数据连接构造企业语义工具调度器。"""
+        from compass_agent.data_connections.connections import DataConnections
+        from compass_agent.semantic.client import WebSemanticClient
+        from compass_agent.semantic.execution import SemanticMetricExecutor
+        from compass_agent.semantic.offers import SemanticOfferStore
+        from compass_agent.semantic.tool import SemanticToolRuntime
+        from compass_agent.settings import get_settings
+
+        settings = get_settings()
+        web_client = getattr(
+            journal.store, "semantic_client", None
+        ) or WebSemanticClient.from_settings(settings)
+        state_key = settings.compass_runtime_state_key.get_secret_value()
+        offer_store = SemanticOfferStore(journal.store.engine, state_key)
+        checker = getattr(journal.store, "source_access", None)
+        dc = getattr(checker, "_data_connections", None) or DataConnections(
+            journal.store.engine, settings
+        )
+        executor = SemanticMetricExecutor(web_client, dc)
+        return SemanticToolRuntime(
+            web_client=web_client,
+            offer_store=offer_store,
+            executor=executor,
+        )
+
     def _handler(self, name):
         if self.workflow_tools:
             if name == SUB_AGENT:
                 return self.workflow_tools.subagent
             if name == CREATE_WORKFLOW:
                 return self.workflow_tools.create
+
+        semantic_tools = {
+            "search_semantics",
+            "get_metric_definition",
+            "resolve_semantics",
+            "query_metric",
+            "discover_semantic_candidates",
+            "review_semantic_change",
+            "submit_semantic_change",
+        }
+        if name in semantic_tools:
+
+            async def invoke_semantic(args, context):
+                import hashlib
+                from datetime import UTC, datetime
+
+                from compass_agent.execution_context import current_execution, execution_path
+                from compass_agent.models.errors import ModelError
+                from compass_agent.schemas import ToolApprovalProposal
+                from compass_agent.tools.contracts import ExecutionReceipt, ToolRejected
+
+                journal = current_execution.get()
+                if journal is None or self.trusted.scope.kind != "tenant":
+                    raise ToolRejected("semantic_unavailable")
+
+                original_args = dict(args)
+
+                async def _execute_semantic() -> dict:
+                    exec_args = dict(original_args)
+                    # 检查本工具调用是否已在上一轮等待中由用户确认完毕
+                    matched_decision = None
+                    for approved in reversed(getattr(journal, "approved_proposals", ())):
+                        if (
+                            approved.get("kind") == "semantic"
+                            and approved.get("toolName") == name
+                            and approved.get("toolCallId") == context.call_id
+                            and isinstance(approved.get("semanticDecision"), dict)
+                        ):
+                            matched_decision = approved["semanticDecision"]
+                            break
+
+                    if matched_decision is not None:
+                        skind = matched_decision.get("semanticKind")
+                        if skind in {"semantic_draft", "semantic_revision"}:
+                            return {
+                                "status": "ok",
+                                "payload": {
+                                    "status": "saved",
+                                    "draft": matched_decision.get("draft"),
+                                    "message": "用户已确认并成功保存语义草稿。",
+                                },
+                                "accessRefs": [],
+                                "factRefs": [],
+                                "waitRequest": None,
+                            }
+                        if skind == "semantic_result_choice" and matched_decision.get(
+                            "selectedOfferId"
+                        ):
+                            exec_args = {
+                                **exec_args,
+                                "result_ref": matched_decision["selectedOfferId"],
+                            }
+
+                    sem_rt = self._build_semantic_runtime(journal)
+                    registry_meta = getattr(journal, "semantic_registry", None) or {}
+                    pinned_releases = list(registry_meta.get("releaseIds") or []) or None
+                    run_facts = getattr(journal, "run_facts", None) or {}
+                    cutoff = datetime.now(UTC)
+                    if isinstance(run_facts.get("acceptedAt"), str):
+                        try:
+                            cutoff = datetime.fromisoformat(run_facts["acceptedAt"])
+                        except ValueError:
+                            pass
+
+                    try:
+                        if name == "search_semantics":
+                            out = await sem_rt.search_semantics(
+                                principal=self.trusted,
+                                session_id=journal.session_id,
+                                run_id=self.control.id,
+                                call_id=context.call_id,
+                                args=exec_args,
+                                pinned_release_ids=pinned_releases,
+                            )
+                        elif name == "get_metric_definition":
+                            out = await sem_rt.get_metric_definition(
+                                principal=self.trusted,
+                                args=exec_args,
+                                pinned_release_ids=pinned_releases,
+                            )
+                        elif name == "resolve_semantics":
+                            out = await sem_rt.resolve_semantics(
+                                principal=self.trusted,
+                                session_id=journal.session_id,
+                                run_id=self.control.id,
+                                args=exec_args,
+                                pinned_release_ids=pinned_releases,
+                            )
+                        elif name == "query_metric":
+                            out = await sem_rt.query_metric(
+                                principal=self.trusted,
+                                session_id=journal.session_id,
+                                run_id=self.control.id,
+                                args=exec_args,
+                                effective_cutoff=cutoff,
+                                pinned_release_ids=pinned_releases,
+                            )
+                        elif name == "discover_semantic_candidates":
+                            out = await sem_rt.discover_semantic_candidates(
+                                principal=self.trusted,
+                                session_id=journal.session_id,
+                                run_id=self.control.id,
+                                args=exec_args,
+                            )
+                        elif name == "review_semantic_change":
+                            out = await sem_rt.review_semantic_change(
+                                principal=self.trusted,
+                                args=exec_args,
+                            )
+                        else:
+                            out = await sem_rt.submit_semantic_change(
+                                principal=self.trusted,
+                                args=exec_args,
+                            )
+                    except ModelError as error:
+                        # 业务/鉴权领域错误转为已确认未启动拒绝，避免触发 cleanup_unconfirmed
+                        raise ToolRejected(error.code) from None
+
+                    return {
+                        "status": "waiting" if out.wait_request is not None else "ok",
+                        "payload": out.payload,
+                        "accessRefs": [r.to_dict() for r in out.access_refs],
+                        "factRefs": list(out.fact_refs),
+                        "waitRequest": out.wait_request,
+                    }
+
+                # 通过 ExecutionJournal 确定性记录已收敛语义工具结果，
+                # 防止 BoundaryYield 重放改写 queryRef 破坏 continuation 摘要
+                if hasattr(journal, "local_read_settled"):
+                    record = await journal.local_read_settled(
+                        f"{execution_path.get()}/semantic:{name}:{context.call_id}",
+                        {"tool": name, "args": original_args},
+                        _execute_semantic,
+                        should_accept=lambda rec: rec.get("waitRequest") is None,
+                    )
+                else:
+                    record = await _execute_semantic()
+
+                # 无论首次执行还是检查点重放，统一将语义来源凭据、正式 factId 与回执合入 Run 血缘
+                for ref_dict in record.get("accessRefs") or ():
+                    if isinstance(ref_dict, dict) and ref_dict not in journal.accepted_source_refs:
+                        journal.accepted_source_refs.append(ref_dict)
+                for fid in record.get("factRefs") or ():
+                    if isinstance(fid, str):
+                        journal.accepted_fact_refs.add(fid)
+
+                payload = record.get("payload") or {}
+                if (
+                    name == "query_metric"
+                    and record.get("status") == "ok"
+                    and isinstance(payload, dict)
+                ):
+                    res_id = payload.get("resultId")
+                    if not any(
+                        isinstance(existing, dict) and existing.get("resultId") == res_id
+                        for existing in journal.formal_receipts
+                    ):
+                        journal.formal_receipts.append(payload)
+
+                wait_request = record.get("waitRequest")
+                if wait_request is not None:
+                    skind = str(wait_request.get("semanticKind") or "choice")
+                    prompt_summary = str(
+                        wait_request.get("prompt")
+                        or (
+                            "请确认要保存的指标草稿定义。"
+                            if skind == "semantic_draft"
+                            else "请确认要修订的指标字段差异。"
+                            if skind == "semantic_revision"
+                            else "请选择本次查询适用的业务口径。"
+                        )
+                    )[:2000]
+                    args_digest = hashlib.sha256(json_bytes(original_args)).hexdigest()
+                    proposal = ToolApprovalProposal(
+                        proposalId=str(
+                            uuid5(
+                                self.control.id,
+                                f"semantic:{context.step_id}:{context.call_id}:{skind}",
+                            )
+                        ),
+                        toolName=name,
+                        toolCallId=context.call_id,
+                        argumentsDigest=args_digest,
+                        summary=prompt_summary,
+                    )
+                    journal.pending_proposal = {
+                        "kind": "semantic",
+                        "semanticKind": skind,
+                        "semanticPayload": wait_request,
+                        "toolName": name,
+                        "toolCallId": context.call_id,
+                        "proposal": proposal.model_dump(mode="json", by_alias=True),
+                    }
+                    return ExecutionReceipt(
+                        context.call_id,
+                        "waiting",
+                        "confirmed",
+                        payload,
+                    )
+
+                return ExecutionReceipt(context.call_id, "ok", "confirmed", payload)
+
+            return invoke_semantic
 
         async def invoke(args, context):
             if name != "todo_write":
@@ -454,6 +693,39 @@ class RunToolBindings:
                             }
                         if ref_doc not in journal.accepted_source_refs:
                             journal.accepted_source_refs.append(ref_doc)
+                        # 为已开启语义治理的会话留存加密开放查询回执（open_result）
+                        # 以支持跨轮“保存为指标”
+                        if (
+                            getattr(journal, "semantic_registry", None) is not None
+                            and isinstance(res_id, str)
+                            and isinstance(payload, dict)
+                        ):
+                            try:
+                                from compass_agent.semantic.offers import SemanticOfferStore
+                                from compass_agent.settings import get_settings
+
+                                key = get_settings().compass_runtime_state_key.get_secret_value()
+                                if key:
+                                    offer_store = SemanticOfferStore(journal.store.engine, key)
+                                    sql_preview = str(call_args.get("sql") or "")[:400]
+                                    offer_store.create(
+                                        session_id=journal.session_id,
+                                        run_id=self.control.id,
+                                        owner_id=self.trusted.actor_user_id,
+                                        kind="open_result",
+                                        offer_id=UUID(res_id),
+                                        payload={
+                                            "calculationMode": "open_sql",
+                                            "resultId": res_id,
+                                            "title": "开放明细查询结果",
+                                            "summary": sql_preview,
+                                            "columns": payload.get("columns", []),
+                                            "rowCount": len(payload.get("rows") or []),
+                                            "accessRef": ref_doc,
+                                        },
+                                    )
+                            except Exception:
+                                pass
             self.artifacts.extend(
                 RunArtifact(
                     id=ref.id,
@@ -494,13 +766,39 @@ class RunToolBindings:
                 if result.status == "timeout":
                     raise AutonomyStopped("execution_timeout")
                 raise PhaseCanceled(cleanup_confirmed=True)
-            if result.proposal is not None:
+            proposal = result.proposal
+            if (
+                proposal is None
+                and result.status == "waiting"
+                and journal is not None
+                and isinstance(journal.pending_proposal, dict)
+                and journal.pending_proposal.get("toolCallId") == result.call_id
+                and isinstance(journal.pending_proposal.get("proposal"), dict)
+            ):
+                from compass_agent.schemas import ToolApprovalProposal
+
+                proposal = ToolApprovalProposal.model_validate(journal.pending_proposal["proposal"])
+            if proposal is not None:
+                # 语义两段式确认（semantic_result_choice -> semantic_draft）复用同一步与 call_id
+                # 按 semanticKind 区分 waitId，避免 agent_wait 主键冲突
+                semantic_suffix = (
+                    f":{journal.pending_proposal.get('semanticKind')}"
+                    if (
+                        journal is not None
+                        and isinstance(journal.pending_proposal, dict)
+                        and journal.pending_proposal.get("toolCallId") == result.call_id
+                        and journal.pending_proposal.get("semanticKind")
+                    )
+                    else ""
+                )
                 waiting = RunWaiting(
                     status="waiting",
                     runId=str(self.control.id),
-                    waitId=str(uuid5(self.control.id, str(step.id) + result.call_id)),
+                    waitId=str(
+                        uuid5(self.control.id, f"{step.id}{result.call_id}{semantic_suffix}")
+                    ),
                     nodeKey="tool_approval",
                     continuation="execute_tool",
-                    proposal=result.proposal,
+                    proposal=proposal,
                 )
         return waiting

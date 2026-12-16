@@ -104,7 +104,9 @@ class RuntimeTurn(AgentExecutor):
         from compass_agent.context_runtime.classifier import task_for_deliverable
         from compass_agent.context_runtime.contracts import ContextRequest
         from compass_agent.context_runtime.delivery import (
+            build_deterministic_formal_fallback,
             build_repair_message,
+            check_non_additive_guard,
             dashboard_output_schema,
             report_output_schema,
             validate_dashboard_delivery,
@@ -119,6 +121,45 @@ class RuntimeTurn(AgentExecutor):
         journal.context_task = task_type
         journal.context_scene = route.scene_id
         journal.context_deliverable = route.deliverable
+
+        # 若工作区已绑定企业语义 Registry，本轮预先向 Web 拉取实时可见上下文并通过日记确定性缓存
+        # （防止 BoundaryYield 或恢复重放重复请求 Web 并改变首包消息前缀摘要）
+        sem_registry = getattr(journal, "semantic_registry", None)
+        sem_client = getattr(journal.store, "semantic_client", None)
+        if sem_registry is not None and sem_client is not None:
+            _, cur_q, _ = _split_messages_for_context(state.messages)
+            q_text = (cur_q.content or "") if cur_q is not None else ""
+            pinned_rids = list(sem_registry.get("releaseIds") or []) or None
+
+            async def _fetch_semantic_context():
+                try:
+                    if route.tools_enabled:
+                        return await sem_client.context(
+                            context,
+                            question=q_text,
+                            pinned_release_ids=pinned_rids,
+                        )
+                    # 仅启用释义/文档模式时同样读取全部已发布共享术语（TECH_DESIGN §3.3）
+                    return await sem_client.glossary(
+                        context,
+                        pinned_release_ids=pinned_rids,
+                    )
+                except Exception:
+                    # 无法获取语义上下文时保持空缓存，不静默捏造口径
+                    return None
+
+            if hasattr(journal, "local_read"):
+                journal.semantic_context_cache = await journal.local_read(
+                    f"{execution_path.get()}/semantic-context",
+                    {
+                        "question": q_text,
+                        "toolsEnabled": bool(route.tools_enabled),
+                        "pinnedReleaseIds": pinned_rids or [],
+                    },
+                    _fetch_semantic_context,
+                )
+            else:
+                journal.semantic_context_cache = await _fetch_semantic_context()
 
         # 按路由与工具可用性决定首个执行阶段（identify 已在路由阶段完成）
         available_defs = state.tools.definitions() if state.tools is not None else []
@@ -203,7 +244,7 @@ class RuntimeTurn(AgentExecutor):
                     except Exception:
                         allowed_bindings = None
 
-                return prepare_input(
+                prepared_ctx = prepare_input(
                     tx,
                     journal.prompt_reader,
                     ctx_req,
@@ -216,14 +257,24 @@ class RuntimeTurn(AgentExecutor):
                     allowed_bindings=allowed_bindings,
                     scope_profiles=scope_profiles,
                     metric_dictionary=getattr(journal.store, "metric_dictionary", None),
+                    semantic_context=getattr(journal, "semantic_context_cache", None),
+                    run_facts=getattr(journal, "run_facts", None),
                     route_prompt_override=route.route_prompt,
                     requires_plan=route.requires_plan,
                     workflow_enabled=route.workflow_enabled,
                     schedule_tools_enabled=route.schedule_tools_enabled,
                     tools_supported=route.tools_enabled,
                     stream=route.stream and not use_schema,
-                    # 结构化交付生成阶段关闭深度推理，避免输出预算全耗在思考流导致正文为空
-                    thinking=route.thinking and not use_schema,
+                    # 结构化交付生成阶段，或阶段切换清空 continuation_token 且已有工具观察时
+                    # 关闭深度推理，避免无 reasoning_content 续接令牌触发 continuation_invalid 拒绝
+                    thinking=(
+                        route.thinking
+                        and not use_schema
+                        and not (
+                            state.continuation_token is None
+                            and any(m.role == "tool" for m in tail_msgs)
+                        )
+                    ),
                     controlled=controlled is not None,
                     deepseek=route.deepseek,
                     continuation_token=state.continuation_token,
@@ -232,6 +283,11 @@ class RuntimeTurn(AgentExecutor):
                     model_input_limit=model_input_limit,
                     context_window=context_window,
                 )
+                # 将本轮模型首包注入的共享术语与匹配资产凭据并入 Run 来源血缘，供恢复与交付复核
+                for sref in prepared_ctx.receipt.get("semanticSourceRefs") or ():
+                    if isinstance(sref, dict) and sref not in journal.accepted_source_refs:
+                        journal.accepted_source_refs.append(sref)
+                return prepared_ctx
 
             return _build
 
@@ -285,6 +341,15 @@ class RuntimeTurn(AgentExecutor):
                         result.text,
                         accepted_fact_ids=frozenset(journal.accepted_fact_refs),
                     )
+                    # 对正式指标结果增加不可加性护栏（禁止比率与期末库存快照被直接加总）
+                    if verdict.ok and journal.formal_receipts:
+                        add_errors = check_non_additive_guard(result.text, journal.formal_receipts)
+                        if add_errors:
+                            from compass_agent.context_runtime.delivery import (
+                                DeliveryValidationResult,
+                            )
+
+                            verdict = DeliveryValidationResult(ok=False, errors=add_errors)
                     if verdict.ok:
                         for cand in verdict.artifacts:
                             art_id = str(uuid5(control.id, f"delivery:{step.id}:{cand.slot}"))
@@ -342,7 +407,44 @@ class RuntimeTurn(AgentExecutor):
                         state.continuation_token = None
                         return RepeatStep()
 
-                    # 单次修正后仍未通过：返回可安全展示的降级说明，不生成伪完整产物
+                    # 单次修正后仍未通过：若本轮已有当前可用的正式指标回执，
+                    # 确定性导出原行与列（Markdown + CSV）
+                    formal_fallback = build_deterministic_formal_fallback(
+                        deliverable=route.deliverable,
+                        formal_receipts=journal.formal_receipts,
+                        errors=verdict.errors,
+                    )
+                    if formal_fallback is not None:
+                        for cand in formal_fallback.artifacts:
+                            art_id = str(uuid5(control.id, f"delivery:{step.id}:{cand.slot}"))
+                            ref = ArtifactRef(
+                                id=art_id,
+                                name=cand.filename,
+                                media_type=cand.media_type,
+                                run_id=control.id,
+                                step_id=step.id,
+                                tool_call_id=f"delivery:{cand.slot}",
+                                byte_size=len(cand.content),
+                                sha256=cand.sha256,
+                            )
+                            journal.pending_delivery_artifacts.append(
+                                (
+                                    ref,
+                                    cand.content,
+                                    {
+                                        "origin": "model_delivery",
+                                        "documentKind": cand.document_kind,
+                                        "sourceRefs": list(journal.accepted_source_refs),
+                                        "factRefs": list(cand.fact_refs),
+                                        "attemptId": journal.last_attempt,
+                                    },
+                                )
+                            )
+                        return RunCompleted(
+                            status="completed",
+                            finalAnswer=self._final_answer(formal_fallback.answer_text),
+                            file=AnalysisFileNone(status="none"),
+                        )
                     safe_fallback = (
                         "本次结构化交付未通过宿主完整性校验，已保留安全摘要供复核与重试：\n\n"
                         + "；".join(verdict.errors)

@@ -125,12 +125,16 @@ def register_runtime_usages(provider: Callable[[str], tuple[UsageEntry, ...]]) -
 
 
 def code_tool_definitions() -> dict[str, ToolDefinition]:
-    """提取当前代码注册表中全部内建工具的权威 ToolDefinition。"""
+    """提取当前代码注册表中全部内建与业务工具的权威 ToolDefinition。"""
     ctx = CatalogContext(
         enabled=frozenset(spec.capability for spec in TOOLS),
         database=True,
         sandbox=True,
         workflow=True,
+        semantic_read=True,
+        semantic_query=True,
+        semantic_propose=True,
+        semantic_govern=True,
     )
     result: dict[str, ToolDefinition] = {}
     for spec in TOOLS:
@@ -181,6 +185,74 @@ def default_tool_examples() -> dict[str, list[dict[str, Any]]]:
                 },
             }
         ],
+        "search_semantics": [
+            {
+                "description": "按关键词检索可见的销售额相关指标与术语",
+                "arguments": {"query": "销售额", "kinds": ["metric", "term"], "limit": 12},
+            }
+        ],
+        "get_metric_definition": [
+            {
+                "description": "读取指定语义资产的完整公式与关联实体",
+                "arguments": {"asset_id": "00000000-0000-4000-8000-000000000001"},
+            }
+        ],
+        "resolve_semantics": [
+            {
+                "description": "解析带期间与分组维度的指标称谓并签发 query_ref",
+                "arguments": {
+                    "mention": "支付 GMV",
+                    "parameters": {
+                        "start": "2025-11-17",
+                        "end": "2025-11-24",
+                        "group_by": "channel",
+                    },
+                },
+            }
+        ],
+        "query_metric": [
+            {
+                "description": "使用已签发的 query_ref 执行双期同比或环比对比",
+                "arguments": {
+                    "query_ref": "00000000-0000-4000-8000-000000000002",
+                    "operation": "compare",
+                    "comparison": {"start": "2025-11-10", "end": "2025-11-17"},
+                },
+            }
+        ],
+        "discover_semantic_candidates": [
+            {
+                "description": "在开放查询完成后提名具备复用价值的指标保存建议",
+                "arguments": {
+                    "trigger": "suggest",
+                    "reuse_reason": "每周经营例会复核渠道首报与终报差异时均需使用",
+                    "fields": {
+                        "name": "渠道首报终报差额",
+                        "domain": "sales",
+                        "unit": "cny_cent",
+                        "summary": "同一周期最新报送实付额减去首次报送实付额",
+                        "formula": "SUM(latest_paid_cent) - SUM(first_paid_cent)",
+                    },
+                },
+            }
+        ],
+        "review_semantic_change": [
+            {
+                "description": "送审前审查指标草稿的校验发现与反向依赖影响",
+                "arguments": {"version_id": "00000000-0000-4000-8000-000000000003"},
+            }
+        ],
+        "submit_semantic_change": [
+            {
+                "description": "在维护者明确要求时提交已审查草稿进入两级人工审批",
+                "arguments": {
+                    "version_id": "00000000-0000-4000-8000-000000000003",
+                    "expected_digest": "0" * 64,
+                    "note": "完成净 ROAS 扣减渠道返点口径修订，申请业务与数据审批",
+                    "request_key": "submit-net-roas-v2",
+                },
+            }
+        ],
     }
 
 
@@ -224,6 +296,12 @@ def static_usages() -> tuple[UsageEntry, ...]:
             "分析页课程与通用启动卡片",
             "starter",
             variables=("workflow_name",),
+        ),
+        UsageEntry(
+            "support/starters/semantic-analysis.json",
+            "starters.chat",
+            "第 22 课 · 语义治理课堂启动卡片",
+            "starter",
         ),
         UsageEntry(
             "support/starters/models/intent-routing.json",
@@ -511,6 +589,7 @@ _GROUPED_REQUIRED_KEYS: dict[str, tuple[tuple[str, ...], ...]] = {
         ("policies", "output-json"),
         ("policies", "output-schema"),
         ("policies", "retail-scope"),
+        ("policies", "semantic-guidance"),
     ),
     "shared/tool-guidance.json": (
         ("guidance", "database_query"),
@@ -530,6 +609,7 @@ _GROUPED_REQUIRED_KEYS: dict[str, tuple[tuple[str, ...], ...]] = {
         ("instructions", "off-topic"),
     ),
     "support/starters/analysis.json": (("groups",), ("saved-workflow",)),
+    "support/starters/semantic-analysis.json": (("groups",),),
 }
 
 

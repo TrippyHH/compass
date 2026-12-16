@@ -59,17 +59,55 @@ class CurrentAccess:
                 "modelsInvoke": True,
                 "plugins": False,
                 "automations": False,
+                "semanticsRead": False,
+                "semanticsDraft": False,
+                "semanticsQuery": False,
+                "semanticsManage": False,
+                "semanticsApprove": False,
+                "semanticsPublish": False,
             }
         value = await self._request_authorize(context, capability_grants=True)
         if not isinstance(value, dict):
             return {}
         return {k: v for k, v in value.items() if isinstance(v, bool)}
 
+    async def run_facts(self, context) -> dict[str, object] | None:
+        """在受理新 Run 时向 Web 拉取租户/工作区名称与时区，并固化本地日期/星期参照。"""
+        from compass_agent.context_runtime.run_facts import build_run_facts
+
+        if context.scope.kind != "tenant":
+            return None
+        if type(self).authorize is not CurrentAccess.authorize or "authorize" in self.__dict__:
+            await self.authorize(context)
+            return build_run_facts(
+                tenant_id=str(context.scope.tenant_id),
+                workspace_id=str(context.scope.workspace_id),
+            )
+        raw = await self._request_authorize(context, run_facts=True)
+        if not isinstance(raw, dict):
+            return build_run_facts(
+                tenant_id=str(context.scope.tenant_id),
+                workspace_id=str(context.scope.workspace_id),
+            )
+        return build_run_facts(
+            tenant_id=str(raw.get("tenantId") or context.scope.tenant_id),
+            workspace_id=str(raw.get("workspaceId") or context.scope.workspace_id),
+            tenant_name=str(raw.get("tenantName") or ""),
+            workspace_name=str(raw.get("workspaceName") or ""),
+            timezone_name=str(raw["timezone"]) if raw.get("timezone") else None,
+        )
+
     async def authorize(self, context, *, approval=False, visibility=False):
         return await self._request_authorize(context, approval=approval, visibility=visibility)
 
     async def _request_authorize(
-        self, context, *, approval=False, visibility=False, capability_grants=False
+        self,
+        context,
+        *,
+        approval=False,
+        visibility=False,
+        capability_grants=False,
+        run_facts=False,
     ):
         try:
             async with httpx.AsyncClient(timeout=3, trust_env=False) as client:
@@ -81,6 +119,7 @@ class CurrentAccess:
                         "approval": approval,
                         **({"visibility": True} if visibility else {}),
                         **({"capabilityGrants": True} if capability_grants else {}),
+                        **({"runFacts": True} if run_facts else {}),
                     },
                 )
                 if response.status_code in {403, 404}:
@@ -88,6 +127,9 @@ class CurrentAccess:
                 if response.status_code != 200 or response.json().get("allowed") is not True:
                     raise ModelError("authorization_unavailable", 503)
                 body = response.json()
+                if run_facts:
+                    rf = body.get("runFacts")
+                    return rf if isinstance(rf, dict) else {}
                 if capability_grants:
                     cg = body.get("capabilityGrants")
                     if not isinstance(cg, dict):
@@ -97,6 +139,12 @@ class CurrentAccess:
                             "modelsInvoke": True,
                             "plugins": False,
                             "automations": False,
+                            "semanticsRead": False,
+                            "semanticsDraft": False,
+                            "semanticsQuery": False,
+                            "semanticsManage": False,
+                            "semanticsApprove": False,
+                            "semanticsPublish": False,
                         }
                     return cg
                 if visibility:
@@ -203,14 +251,30 @@ class DurableRuntime:
         from compass_agent.context_runtime.source_access import SourceAccessChecker
         from compass_agent.data_connections.connections import DataConnections
         from compass_agent.promptops.reader import PromptReader
+        from compass_agent.semantic.client import WebSemanticClient
+        from compass_agent.semantic.decisions import SemanticDecisionService
+        from compass_agent.semantic.offers import SemanticOfferStore
 
         self.store.context_runtime_enabled = settings.compass_context_runtime_enabled
         self.store.prompt_reader = PromptReader()
         self.store.metric_dictionary = MetricDictionary.load(
             settings.compass_metric_dictionary_path
         )
+        self.semantic_client = WebSemanticClient.from_settings(settings)
+        self.store.semantic_client = self.semantic_client
         self.store.source_access = SourceAccessChecker(
-            engine, data_connections=DataConnections(engine, settings)
+            engine,
+            data_connections=DataConnections(engine, settings),
+            semantic_client=self.semantic_client,
+        )
+        state_key = settings.compass_runtime_state_key.get_secret_value()
+        self.semantic_decisions = (
+            SemanticDecisionService(
+                web_client=self.semantic_client,
+                offer_store=SemanticOfferStore(engine, state_key),
+            )
+            if state_key
+            else None
         )
         self.streams = RedisStream(
             settings.compass_redis_url, settings.compass_redis_password.get_secret_value()
@@ -294,12 +358,40 @@ class DurableRuntime:
                     return root.headers()
                 return saved.get("headers", {})
 
+    async def pin_semantic_registry(self, context) -> dict | None:
+        """若当前工作区启用了企业语义治理，受理新 Run 时向 Web 固定发布清单摘要。"""
+        if context.scope.kind != "tenant":
+            return None
+        if not self.settings.semantic_workspace_enabled(str(context.scope.workspace_id)):
+            return None
+        if not self.settings.semantic_internal_base_url:
+            return None
+        manifest = await self.semantic_client.manifest(context)
+        if not manifest.get("hasRegistry"):
+            return None
+        pins = list(manifest.get("pins") or [])
+        release_ids = [
+            str(p["releaseId"]) for p in pins if isinstance(p, dict) and p.get("releaseId")
+        ]
+        if not release_ids:
+            return None
+        return {
+            "mode": "registry",
+            "releaseIds": release_ids,
+            "manifestHash": str(manifest.get("manifestHash") or ""),
+            "pins": pins,
+        }
+
     async def wait_access(self, context, run_id, wait_id, *, approval):
-        scheduled = await asyncio.to_thread(self.hitl.authorization_kind, run_id, wait_id, context)
-        if scheduled:
+        kind = await asyncio.to_thread(self.hitl.authorization_kind, run_id, wait_id, context)
+        if kind == "schedule" or kind is True:
             await self.access.check(context, purpose="schedule_owner")
+        elif kind == "semantic":
+            # 语义口径选择、草稿确认与修订确认仅需会话所有者具备当前工作区访问权限
+            await self.access.check(context)
         else:
             await self.access.check(context, approval=approval)
+        return kind
 
     def require_owner(self):
         if not self.owner_healthy or self.closing:
@@ -584,8 +676,14 @@ class DurableRuntime:
                 checker = getattr(self.store, "source_access", None)
                 if checker is not None:
                     _checker = checker
+                    _pinned_releases = (
+                        list((journal.semantic_registry or {}).get("releaseIds") or []) or None
+                    )
                     journal.source_access_check = lambda refs: _checker.authorize_refs(
-                        context, refs, purpose="recovery"
+                        context,
+                        refs,
+                        purpose="recovery",
+                        pinned_release_ids=_pinned_releases,
                     )
             journal.fault = self.fault
             if hasattr(executor.models, "repository"):
@@ -615,7 +713,9 @@ class DurableRuntime:
             if approved:
                 approver = context.model_copy(update={"actor_user_id": approved[1].decider_user_id})
                 action, wait = approved
-                if action.state != "applied" or not self.hitl.is_schedule_approval(wait):
+                if action.state != "applied" or not (
+                    self.hitl.is_schedule_approval(wait) or self.hitl.is_semantic_wait(wait)
+                ):
                     try:
                         await self.wait_access(approver, run_id, wait.id, approval=True)
                     except ModelError as error:

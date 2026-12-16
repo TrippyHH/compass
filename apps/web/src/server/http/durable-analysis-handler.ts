@@ -14,7 +14,7 @@ export function isDurableAnalysisRoute(route: string, request: Request) {
     route === "analysis/runtime/usage" ||
     /^analysis\/schedules(?:\/|$)/.test(route) ||
     /^analysis\/sessions(?:\/|$)/.test(route) ||
-    /^analysis\/runs\/[^/]+\/(events|pause|resume|decisions|reconcile|waits|timeline)(?:\/|$)/.test(
+    /^analysis\/runs\/[^/]+\/(events|pause|resume|decisions|reconcile|waits|timeline|semantic-results)(?:\/|$)/.test(
       route,
     ) ||
     (/^analysis\/runs\/[^/]+\/cancel$/.test(route) &&
@@ -94,6 +94,14 @@ export async function handleDurableAnalysis(request: Request, token: string) {
       } else if (parts.length === 5 && parts[3] === "waits" && request.method === "GET") {
         uuid.parse(parts[4]);
         result = "WaitView";
+      } else if (parts.length === 4 && parts[3] === "semantic-results") {
+        // 第 22 课：Chat 回答下方的可勾选指标保存建议卡读取与逐项保存/暂不保存
+        if (request.method === "GET") {
+          result = "SemanticResultsListResponse";
+        } else if (request.method === "POST") {
+          contract = "SemanticResultActionRequest";
+          result = "SemanticResultActionResponse";
+        }
       }
     }
     if (!result) reject("not_found");
@@ -218,7 +226,13 @@ export async function handleDurableAnalysis(request: Request, token: string) {
                     ? "请输入有效的会话标题。"
                     : body.error.code === "source_access_denied"
                       ? "您对关联数据源的访问权限已变更，部分历史结果受限。"
-                      : upstream.status === 403
+                      : body.error.code === "semantic_choice_stale"
+                        ? "口径候选项已变化或权限已撤回，请刷新卡片后重新选择。"
+                        : body.error.code === "semantic_offer_expired"
+                          ? "所选查询结果已过期，请重新查询后再保存为指标。"
+                          : body.error.code === "semantic_access_denied"
+                            ? "您对所选语义指标或数据范围的权限不足。"
+                            : upstream.status === 403
                         ? "当前权限不足。"
                         : upstream.status === 429
                           ? "当前任务已满，请稍后重试。你的问题已保留。"

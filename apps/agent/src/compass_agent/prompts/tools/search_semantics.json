@@ -1,0 +1,107 @@
+{
+  "name": "search_semantics",
+  "description": "在当前工作区已授权的已发布语义目录中搜索实体、术语和指标，返回匹配原因与续页游标。单次运行最多允许 8 轮不同检索，分页结果不代表唯一性，正式取数前须调用 resolve_semantics。",
+  "parameters": {
+    "type": "object",
+    "additionalProperties": false,
+    "description": "search_semantics 工具输入契约。",
+    "properties": {
+      "query": {
+        "default": "",
+        "description": "搜索关键词（名称、别名、代码或口径说明）",
+        "maxLength": 200,
+        "title": "Query",
+        "type": "string"
+      },
+      "kinds": {
+        "anyOf": [
+          {
+            "items": {
+              "enum": [
+                "entity",
+                "term",
+                "metric"
+              ],
+              "type": "string"
+            },
+            "type": "array"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "description": "限定检索资产类型（entity/term/metric），留空检索全部类型",
+        "title": "Kinds"
+      },
+      "domain": {
+        "anyOf": [
+          {
+            "maxLength": 64,
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "description": "按业务域过滤，如 sales/finance/marketing/inventory",
+        "title": "Domain"
+      },
+      "scope_filter": {
+        "anyOf": [
+          {
+            "enum": [
+              "all",
+              "shared",
+              "personal"
+            ],
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "description": "按可见范围过滤：all（全部可见）、shared（共享组织）、personal（个人私有）",
+        "title": "Scope Filter"
+      },
+      "cursor": {
+        "anyOf": [
+          {
+            "maxLength": 64,
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "description": "上一页返回的分页游标",
+        "title": "Cursor"
+      },
+      "limit": {
+        "default": 12,
+        "description": "单页返回条数，默认 12，上限 50",
+        "maximum": 50,
+        "minimum": 1,
+        "title": "Limit",
+        "type": "integer"
+      }
+    },
+    "title": "SearchSemanticsInput"
+  },
+  "examples": [
+    {
+      "description": "按关键词检索可见的销售额相关指标与术语",
+      "arguments": {
+        "query": "销售额",
+        "kinds": [
+          "metric",
+          "term"
+        ],
+        "limit": 12
+      }
+    }
+  ]
+}

@@ -87,6 +87,15 @@ MESSAGES = {
     "scene_catalog_immutable": "禁止修改场景目录的固定路由属性。",
     "source_access_denied": "您对关联数据源或行/列范围的访问权限已变更，无法打开该派生结果。",
     "authorization_unavailable": "权限校验服务暂不可用，请稍后重试。",
+    # 第 22 课企业经营语义治理与受控指标执行错误码
+    "semantic_unavailable": "经营语义注册服务暂不可用，请稍后重试。",
+    "semantic_access_denied": "当前身份无权访问该语义定义、执行绑定或查询结果。",
+    "semantic_binding_mismatch": "执行绑定模板摘要与发布记录不一致，已拒绝执行。",
+    "semantic_invalid_parameters": "指标查询参数不符合绑定 Schema 或时间区间约定。",
+    "semantic_offer_expired": "该口径计划或临时结果引用已过期，请重新查询后再操作。",
+    "semantic_offer_not_found": "未找到对应的口径计划或查询结果引用。",
+    "semantic_choice_stale": "可选口径已更新，请重新选择。",
+    "semantic_search_budget_exhausted": "本次运行的语义检索轮次已达上限。",
 }
 
 

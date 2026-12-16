@@ -18,7 +18,7 @@ ROOT = Path(__file__).parents[1] / "src/compass_agent"
 
 
 def test_production_registry_contains_only_generic_tools():
-    assert {tool.name for tool in TOOLS} == {
+    builtin_names = {
         "todo_write",
         "database_query",
         "python_analysis",
@@ -27,7 +27,18 @@ def test_production_registry_contains_only_generic_tools():
         "schedule_read",
         "schedule_write",
     }
-    assert all(tool.category == "builtin" for tool in TOOLS)
+    semantic_business_names = {
+        "search_semantics",
+        "get_metric_definition",
+        "resolve_semantics",
+        "query_metric",
+        "discover_semantic_candidates",
+        "review_semantic_change",
+        "submit_semantic_change",
+    }
+    assert {tool.name for tool in TOOLS} == builtin_names | semantic_business_names
+    assert {tool.name for tool in TOOLS if tool.category == "builtin"} == builtin_names
+    assert {tool.name for tool in TOOLS if tool.category == "business"} == semantic_business_names
     for folder in (ROOT / "runtime", ROOT / "harness"):
         for path in folder.rglob("*.py"):
             for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
@@ -90,18 +101,13 @@ def test_production_wheel_excludes_showcases(tmp_path):
     )
     with zipfile.ZipFile(next(tmp_path.glob("*.whl"))) as wheel:
         names = wheel.namelist()
-    assert not any(
-        "examples/" in name
-        or ("/tools/business/" in name and not name.endswith("business/__init__.py"))
-        or "weekly-retail-review" in name
-        for name in names
-    )
-    tools = {
+    assert not any("examples/" in name or "weekly-retail-review" in name for name in names)
+    builtin_tools = {
         name.split("/")[3]
         for name in names
         if name.startswith("compass_agent/tools/builtin/") and len(name.split("/")) > 4
     }
-    assert tools == {
+    assert builtin_tools == {
         "todo_write",
         "database_query",
         "python_analysis",
@@ -109,4 +115,18 @@ def test_production_wheel_excludes_showcases(tmp_path):
         "sub_agent",
         "schedule_read",
         "schedule_write",
+    }
+    business_tools = {
+        name.split("/")[3]
+        for name in names
+        if name.startswith("compass_agent/tools/business/") and len(name.split("/")) > 4
+    }
+    assert business_tools == {
+        "search_semantics",
+        "get_metric_definition",
+        "resolve_semantics",
+        "query_metric",
+        "discover_semantic_candidates",
+        "review_semantic_change",
+        "submit_semantic_change",
     }

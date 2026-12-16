@@ -1611,6 +1611,11 @@ class DecisionCommand(ControlCommand):
     proposal_digest: str = Field(alias="proposalDigest", pattern=r"^[a-f0-9]{64}$")
     decision_id: UUID = Field(alias="decisionId", strict=False)
     decision: Literal["approve", "reject"]
+    # 第 22 课语义确认等待扩展载荷（口径选择、自填算法、草稿字段修订、多结果指认）
+    choice_id: str | None = Field(default=None, alias="choiceId", max_length=160)
+    custom_definition: str | None = Field(default=None, alias="customDefinition", max_length=2000)
+    draft_fields: dict[str, Any] | None = Field(default=None, alias="draftFields")
+    selected_offer_id: UUID | None = Field(default=None, alias="selectedOfferId", strict=False)
 
 
 class ReconcileCommand(ControlCommand):
@@ -1692,6 +1697,11 @@ class PublicApproval(RunContractModel):
     expires_at: str | None = Field(alias="expiresAt")
     decision_id: RunUUID | None = Field(alias="decisionId")
     reason_code: str | None = Field(alias="reasonCode", max_length=80)
+    # 第 22 课语义等待分类与公开结构化载荷（由服务端实时刷新并剥离失权候选）
+    semantic_kind: (
+        Literal["choice", "semantic_result_choice", "semantic_draft", "semantic_revision"] | None
+    ) = Field(default=None, alias="semanticKind")
+    semantic_payload: dict[str, Any] | None = Field(default=None, alias="semanticPayload")
 
 
 class PublicArtifact(RunContractModel):
@@ -2411,3 +2421,67 @@ class PromptStarterCards(RunContractModel):
     groups: list[dict[str, Any]] | None = None
     presets: list[dict[str, Any]] | None = None
     generation_defaults: dict[str, Any] | None = Field(default=None, alias="generationDefaults")
+
+
+# ==============================================================================
+# 第 22 课：企业经营语义治理 HTTP 契约（绑定试算 & Chat 建议保存卡）
+# ==============================================================================
+
+
+class SemanticTrialRequest(RunContractModel):
+    """Web 治理端向 Agent 发起的真实受管连接试算请求。"""
+
+    binding_id: RunUUID = Field(alias="bindingId")
+    connection_id: RunUUID = Field(alias="connectionId")
+    sql_body: str = Field(alias="sqlBody", min_length=1, max_length=65536)
+    target_hash: str = Field(alias="targetHash", pattern=r"^[0-9a-f]{64}$")
+    param_schema: dict[str, Any] = Field(alias="paramSchema")
+    access_requirements: dict[str, Any] = Field(default_factory=dict, alias="accessRequirements")
+    params: dict[str, Any] = Field(default_factory=dict)
+
+
+class SemanticTrialResponse(RunContractModel):
+    """受管连接执行试算后的实测返回值与状态。"""
+
+    actual_value: str | int | float | None = Field(default=None, alias="actualValue")
+    actual_status: str = Field(alias="actualStatus", max_length=64)
+    row_count: int = Field(alias="rowCount", ge=0)
+    data_release: str = Field(default="", alias="dataRelease", max_length=120)
+
+
+class SemanticResultSuggestion(RunContractModel):
+    """Chat 回答下方可勾选保存为指标草稿的单条建议项。"""
+
+    offer_id: RunUUID = Field(alias="offerId")
+    status: Literal["active", "saved", "dismissed", "consumed"]
+    reuse_reason: str = Field(default="", alias="reuseReason", max_length=500)
+    result_ref: str | None = Field(default=None, alias="resultRef", max_length=64)
+    fields: dict[str, Any] = Field(default_factory=dict)
+    saved_asset_id: RunUUID | None = Field(default=None, alias="savedAssetId")
+    saved_version_id: RunUUID | None = Field(default=None, alias="savedVersionId")
+    expires_at: str = Field(alias="expiresAt")
+
+
+class SemanticResultsListResponse(RunContractModel):
+    """指定 Run 下的主动建议保存卡列表。"""
+
+    run_id: RunUUID = Field(alias="runId")
+    items: list[SemanticResultSuggestion] = Field(default_factory=list)
+
+
+class SemanticResultActionRequest(RunContractModel):
+    """用户在 Chat 建议卡勾选保存或忽略单项建议的动作命令。"""
+
+    offer_id: UUID = Field(alias="offerId", strict=False)
+    action: Literal["save", "dismiss"]
+    fields: dict[str, Any] | None = None
+    request_key: str | None = Field(default=None, alias="requestKey", max_length=160)
+
+
+class SemanticResultActionResponse(RunContractModel):
+    """处理单项建议动作后的幂等回执。"""
+
+    offer_id: RunUUID = Field(alias="offerId")
+    status: Literal["saved", "dismissed"]
+    asset_id: RunUUID | None = Field(default=None, alias="assetId")
+    version_id: RunUUID | None = Field(default=None, alias="versionId")

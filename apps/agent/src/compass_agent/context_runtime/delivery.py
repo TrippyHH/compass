@@ -359,3 +359,172 @@ def build_repair_message(
         refs = "、".join(accepted_fact_ids[:20])
         parts.append(f"本次已确认可引用的 factRefs 标识：{refs}")
     return "\n\n".join(parts)
+
+
+def check_non_additive_guard(
+    text: str,
+    formal_receipts: list[dict[str, Any]],
+) -> tuple[str, ...]:
+    """检查交付内容是否对不可加指标（比率、期末快照）做了禁止的跨维/跨期直接求和。"""
+    errors: list[str] = []
+    lowered = text or ""
+    for receipt in formal_receipts:
+        metric = receipt.get("metric") or {}
+        additivity = str(metric.get("additivity") or "additive")
+        name = str(metric.get("name") or metric.get("code") or "")
+        rows = receipt.get("rows") or []
+        if additivity in {"non_additive", "semi_additive_last"} and len(rows) > 1 and name:
+            # 若模型文本中在提及该不可加指标的同时构造了“合计/总计求和”表达且未声明重查，则告警
+            pattern = re.compile(
+                rf"{re.escape(name)}[^。\n]{{0,24}}(?:直接相加|求和合计|加总)",
+                re.IGNORECASE,
+            )
+            if pattern.search(lowered):
+                errors.append(
+                    f"指标「{name}」的可加性为 {additivity}，"
+                    "禁止直接加总分组合计，须按目标粒度重新查询。"
+                )
+    return tuple(errors)
+
+
+def build_deterministic_formal_fallback(
+    *,
+    deliverable: str,
+    formal_receipts: list[dict[str, Any]],
+    errors: tuple[str, ...],
+) -> DeliveryValidationResult | None:
+    """报告或分析表经单次修正仍失败时，基于正式回执确定性导出 Markdown 表与 CSV。
+
+    遵循 TECH_DESIGN §4.4：仅当所需指标均具当前可用正式回执时生成原始数据表。
+    """
+    if not formal_receipts:
+        return None
+    md_lines: list[str] = [
+        "# 已核实正式指标原始数据交付",
+        "",
+        "> 说明：自动解读未通过完整性校验（"
+        + "；".join(errors)
+        + "）。以下结果直接来自本次已核实正式指标回执的原行与列，未附加模型自由推演。",
+        "",
+    ]
+    fact_refs: list[str] = []
+    artifacts: list[DeliveryArtifactCandidate] = []
+    for idx, receipt in enumerate(formal_receipts, 1):
+        rid = str(receipt.get("resultId") or "")
+        if rid:
+            fact_refs.append(rid)
+        metric = receipt.get("metric") or {}
+        mname = str(metric.get("name") or metric.get("code") or f"指标 {idx}")
+        mver = metric.get("versionNo") or 1
+        unit = str(metric.get("unit") or "")
+        additivity = str(metric.get("additivity") or "additive")
+        tr = receipt.get("timeRange") or {}
+        as_of = str(receipt.get("asOf") or "")
+        columns = [str(c) for c in (receipt.get("columns") or [])]
+        raw_rows = list(receipt.get("rows") or [])
+        # 兼容结构化对象行（MetricExecutionReceipt.to_public_dict 的 list[dict]）与二维数组行
+        rows: list[list[Any]] = []
+        if raw_rows and isinstance(raw_rows[0], dict):
+            if not columns:
+                preferred = (
+                    [
+                        "groupLabel",
+                        "displayValue",
+                        "previousDisplayValue",
+                        "deltaDisplayValue",
+                        "deltaPercent",
+                        "status",
+                        "unit",
+                    ]
+                    if receipt.get("operation") == "compare"
+                    else [
+                        "groupLabel",
+                        "displayValue",
+                        "value",
+                        "status",
+                        "unit",
+                        "dataRelease",
+                    ]
+                )
+                present = [
+                    k for k in preferred if any(k in r for r in raw_rows if isinstance(r, dict))
+                ]
+                if present:
+                    columns = present
+                else:
+                    columns = [
+                        str(k)
+                        for k in raw_rows[0]
+                        if not isinstance(raw_rows[0].get(k), (dict, list))
+                    ]
+            for item in raw_rows:
+                if isinstance(item, dict):
+                    rows.append([item.get(col) for col in columns])
+        else:
+            rows = [list(r) if isinstance(r, (list, tuple)) else [r] for r in raw_rows]
+
+        md_lines.append(f"## {idx}. {mname}（v{mver}）")
+        md_lines.append(
+            f"- 业务期间：`{tr.get('start', '')}` 至 `{tr.get('end', '')}` · 截止时刻：`{as_of}` · "
+            f"单位：`{unit or '默认'}` · 可加性：`{additivity}` · 回执：`{rid}`"
+        )
+        md_lines.append("")
+        if columns and rows:
+            md_lines.append("| " + " | ".join(columns) + " |")
+            md_lines.append("| " + " | ".join("---" for _ in columns) + " |")
+            for row in rows:
+                cells = [str("" if v is None else v).replace("|", "\\|") for v in row]
+                md_lines.append("| " + " | ".join(cells) + " |")
+            md_lines.append("")
+            # 同时产出防公式注入的安全 CSV 供业务下载复核
+            try:
+                csv_bytes = format_safe_csv(columns, rows)
+                artifacts.append(
+                    DeliveryArtifactCandidate(
+                        slot=f"formal-csv-{idx}",
+                        filename=sanitize_filename(
+                            f"{mname}-formal", ".csv", fallback=f"metric-{idx}"
+                        ),
+                        media_type="text/csv",
+                        document_kind="csv",
+                        content=csv_bytes,
+                        sha256=sha256(csv_bytes).hexdigest(),
+                        summary_text=f"{mname} 正式回执 CSV",
+                        fact_refs=(rid,) if rid else (),
+                    )
+                )
+            except ValueError:
+                pass
+        else:
+            md_lines.append("_本次正式回执返回空结果集。_")
+            md_lines.append("")
+
+    md_body = "\n".join(md_lines).rstrip("\n") + "\n"
+    md_bytes = md_body.encode("utf-8")
+    if len(md_bytes) <= SINGLE_ARTIFACT_LIMIT_BYTES:
+        artifacts.insert(
+            0,
+            DeliveryArtifactCandidate(
+                slot="formal-fallback-report",
+                filename=sanitize_filename(
+                    "正式指标回执交付" if deliverable == "business_report" else "正式指标数据表",
+                    ".md",
+                    fallback="formal-metrics",
+                ),
+                media_type="text/markdown",
+                document_kind="report",
+                content=md_bytes,
+                sha256=sha256(md_bytes).hexdigest(),
+                summary_text=md_body[:600],
+                fact_refs=tuple(dict.fromkeys(fact_refs)),
+            ),
+        )
+    summary = (
+        "自动解读未通过完整性校验，系统已依据已核实的正式指标回执输出原始数据表格"
+        "（含指标版本、统计窗口、截止时刻与可加性说明，可下载 Markdown 与 CSV 复核）。"
+    )
+    return DeliveryValidationResult(
+        ok=True,
+        answer_text=summary,
+        artifacts=tuple(artifacts),
+    )

@@ -1,6 +1,7 @@
 import { reject } from "../../../platform/errors.ts";
 
-export const PERMISSION_CATALOG_VERSION = "2";
+// 权限目录版本（随 0004_semantic_governance 新增 6 项语义治理权限升级至 v3）
+export const PERMISSION_CATALOG_VERSION = "3";
 export type GrantScope = "tenant" | "workspace";
 const entries = [
   ["module.analysis", "分析入口", "both"],
@@ -27,6 +28,13 @@ const entries = [
   ["overview.read", "查看总览数据", "both"],
   ["audit.read", "读取审计", "both"],
   ["audit.export", "导出审计", "both"],
+  // 第 22 课企业经营语义治理：查看、建草稿、正式查询、组织管理、审批与发布独立授权
+  ["semantics.read", "查看语义资产", "both"],
+  ["semantics.draft", "创建语义草稿", "both"],
+  ["semantics.query", "执行正式指标查询", "both"],
+  ["semantics.manage", "管理组织语义资产", "both"],
+  ["semantics.approve", "审批语义变更", "both"],
+  ["semantics.publish", "发布与回滚语义版本", "both"],
 ] as const;
 
 export type Permission = (typeof entries)[number][0];

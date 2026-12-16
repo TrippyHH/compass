@@ -352,13 +352,39 @@ class RunService(RuntimeTurn):
         return result
 
     async def tool_catalog(self, context, journal, entries, discovered, snapshot):
-        capabilities = self.definition.builtin_tools
+        capabilities = set(self.definition.builtin_tools)
         schedules = self.schedules if journal and journal.schedule_tools else None
         if schedules:
             capabilities |= await self.schedule_capabilities(context, journal, snapshot)
+        # 仅在当前 Run 已绑定企业语义 Registry 时按实时授权装配语义工具能力
+        # （未开通工作区保持零回归）
+        sem_read = sem_query = sem_propose = sem_govern = False
+        if journal is not None and getattr(journal, "semantic_registry", None) is not None:
+            grants = getattr(journal, "capability_grants", None) or {}
+            # 严格 Fail-Closed：缺失或非 True 的语义能力标志绝不放行对应工具
+            sem_read = grants.get("semanticsRead") is True
+            sem_query = grants.get("semanticsQuery") is True
+            sem_propose = (
+                grants.get("semanticsDraft") is True or grants.get("semanticsManage") is True
+            )
+            sem_govern = (
+                grants.get("semanticsManage") is True or grants.get("semanticsApprove") is True
+            )
+            if sem_read:
+                capabilities.add("semantic_read")
+            if sem_query:
+                capabilities.add("semantic_query")
+            if sem_propose:
+                capabilities.add("semantic_propose")
+            if sem_govern:
+                capabilities.add("semantic_govern")
         catalog = CatalogContext(
             frozenset(capabilities),
             sandbox=self.tool_loader.sandbox is not None,
+            semantic_read=sem_read,
+            semantic_query=sem_query,
+            semantic_propose=sem_propose,
+            semantic_govern=sem_govern,
             schedules=schedules,
             schedule_effect=execute_effect if schedules else None,
         )

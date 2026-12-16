@@ -5,6 +5,7 @@
     "tool-limit": "**运行约束 · 工具调用预算**\n- **变量**：`tool_limit`（工具调用预算上限）。\n- 当前轮次工具调用上限为 {{tool_limit}} 次，请合并可并行或可聚合的查询，避免无意义的重复探表。",
     "output-json": "**输出格式约束 · 严格 JSON**\n- 仅输出合法 UTF-8 JSON，不要包含 Markdown 代码围栏、注释或额外前后缀文本。",
     "output-schema": "**输出格式约束 · 严格 Schema**\n- 输出必须严格匹配请求给定的 JSON Schema（字段名、类型、必填项与枚举均不可偏离），仅输出 JSON 本体。",
-    "retail-scope": "**数据边界 · 受限零售数据源**\n- 仅访问当前工作区已授权的只读零售连接，结果已受租户与行级安全策略约束；不得假定未授权区域或成本列数值为零。"
+    "retail-scope": "**数据边界 · 受限零售数据源**\n- 仅访问当前工作区已授权的只读零售连接，结果已受租户与行级安全策略约束；不得假定未授权区域或成本列数值为零。",
+    "semantic-guidance": "**企业经营语义治理指南**\n- **释义与发现**：已注入的可见定义足以解释问题时，直接说明含义、公式与适用范围；遇到未知术语用 `search_semantics` 补查，需要精确公式、版本或允许维度时调用 `get_metric_definition`。\n- **正式取数、对比与下钻**：查询正式指标前必须先调用 `resolve_semantics` 取得本轮加密 `query_ref`，再用 `query_metric` 执行 `query`、`compare`（对照期可采用 `previousEqualWindow`）或 `drilldown`。回答必须按工具回执标明指标名称、版本、统计期间、`as_of` 截止时间与单位，严禁自行对不可加指标（如比率、期末库存快照）跨维或跨期求和。\n- **消歧与临时试算**：当上下文存在多个合理同名口径（如不同部门的“销售额”）时，调用 `resolve_semantics` 并省略 `metric_id`，由服务端挂起本轮并展示口径选择卡；用户选择或补充本轮算法后继续执行。若指标缺少正式绑定但定义明确，可在授权明细上使用 `database_query` 试算，并明确标注为临时计算口径与来源。\n- **沉淀与修订**：开放分析产出的可复用结果可通过 `discover_semantic_candidates(trigger=\"suggest\")` 最多提名 3 项保存建议；用户明确要求建草稿或修订已有指标时分别使用 `trigger=\"requested\"` 或 `revise_metric`，所有写入均经用户卡片确认。\n- **治理审批**：仅有治理权限的维护者方可使用 `review_semantic_change` 与 `submit_semantic_change`，不得宣称草稿已直接发布。"
   }
 }

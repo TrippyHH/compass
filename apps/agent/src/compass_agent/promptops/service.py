@@ -39,7 +39,7 @@ from compass_agent.promptops.entities import (
     PromptHead,
     PromptVersion,
 )
-from compass_agent.promptops.errors import PromptOpsError
+from compass_agent.promptops.errors import IncompleteGeneration, PromptOpsError
 from compass_agent.promptops.imports import (
     ImportChoice,
     execute_bundled_import,
@@ -74,6 +74,7 @@ _MODEL_STARTER_PATHS: tuple[str, ...] = (
 )
 _MODEL_DEFAULTS_PATH = "support/starters/models/generation-defaults.json"
 _CHAT_STARTERS_PATH = "support/starters/analysis.json"
+_SEMANTIC_STARTERS_PATH = "support/starters/semantic-analysis.json"
 
 
 def format_snapshot_label(snapshot_no: int | None) -> str | None:
@@ -671,7 +672,19 @@ class PromptOpsService:
             if purpose == "chat":
                 (prompt,) = self._reader.load_exact(session, generation, (_CHAT_STARTERS_PATH,))
                 payload = json.loads(prompt.body)
-                groups = payload.get("groups", [])
+                groups: list[dict[str, Any]] = []
+                # 优先前置第 22 课语义治理课堂卡片（兼容尚未包含该文件的 L21 历史快照）
+                try:
+                    (sem_prompt,) = self._reader.load_exact(
+                        session, generation, (_SEMANTIC_STARTERS_PATH,)
+                    )
+                    sem_payload = json.loads(sem_prompt.body)
+                    if isinstance(sem_payload.get("groups"), list):
+                        groups.extend(sem_payload["groups"])
+                except IncompleteGeneration:
+                    pass
+                if isinstance(payload.get("groups"), list):
+                    groups.extend(payload["groups"])
                 cards: list[dict[str, Any]] = []
                 for group in groups:
                     gid = str(group.get("id", ""))

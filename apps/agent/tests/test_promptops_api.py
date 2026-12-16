@@ -108,7 +108,7 @@ def test_all_15_promptops_starter_and_dashboard_endpoints(tmp_path: Path, monkey
             headers=_platform_headers(),
             json={"includeConflictBodies": True},
         )
-        assert imp_prev.status_code == 200 and imp_prev.json()["total"] == 32
+        assert imp_prev.status_code == 200 and imp_prev.json()["total"] == 40
         imp_req_id = str(uuid4())
         imp_res = client.post(
             "/v1/promptops/import",
@@ -119,7 +119,7 @@ def test_all_15_promptops_starter_and_dashboard_endpoints(tmp_path: Path, monkey
                 "requestId": imp_req_id,
             },
         )
-        assert imp_res.status_code == 200 and imp_res.json()["adopted"] == 32
+        assert imp_res.status_code == 200 and imp_res.json()["adopted"] == 40
 
         # 4. 通过 /commands 按 request_id 查回执
         cmd_res = client.get(
@@ -218,7 +218,7 @@ def test_all_15_promptops_starter_and_dashboard_endpoints(tmp_path: Path, monkey
         snaps_res = client.get("/v1/promptops/snapshots", headers=_platform_headers())
         assert snaps_res.status_code == 200 and snaps_res.json()["items"][0]["label"] == "S001"
         snap_res = client.get("/v1/promptops/snapshot?snapshot_no=1", headers=_platform_headers())
-        assert snap_res.status_code == 200 and snap_res.json()["total"] == 32
+        assert snap_res.status_code == 200 and snap_res.json()["total"] == 40
 
         # 8. 看板产物重开端点（有效权限返回 DashboardDocumentV1，失权返回 403）
         now_ts = datetime.now(UTC)

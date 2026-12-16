@@ -128,4 +128,8 @@ async def call_model(
     )
     receipt = holder.get("frame", {}).get("receipt", {})
     journal.last_context_receipt = receipt
+    # 检查点重放时 frame_factory 不再执行，须同步将已密封帧内的语义来源凭据回填到 Run 血缘
+    for sref in receipt.get("semanticSourceRefs") or ():
+        if isinstance(sref, dict) and sref not in journal.accepted_source_refs:
+            journal.accepted_source_refs.append(sref)
     return response, receipt

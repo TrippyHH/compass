@@ -1,9 +1,9 @@
 {
   "owner": "web",
   "databaseKey": "main",
-  "feature": "993",
+  "feature": "974",
   "from": "empty",
-  "to": "0003_model_invocation_permission",
+  "to": "0004_semantic_governance",
   "engine": "PostgreSQL 17",
   "tool": "node-pg-migrate 9.0.0",
   "sourceRevision": "working-tree; fixed by source SHA-256",
@@ -19,15 +19,19 @@
     {
       "source": "migrations/0003_model_invocation_permission.sql",
       "sha256": "6b6c6923caf5049b629870b9c58d37dc21a2deafed7c7ada4422a09e5696f98d"
+    },
+    {
+      "source": "migrations/0004_semantic_governance.sql",
+      "sha256": "bcfc2d60164c56a18b6bd992485e174015e389c3dda42aefe2b95341adda7aa7"
     }
   ],
   "bootstrap": "sql/bootstrap.sql",
-  "bootstrapSha256": "984984058da5e8250747ae55735612b25b5eb5f82c09898849f1e30629cda6af",
-  "incremental": "sql/upgrades/0002_readable_routes__0003_model_invocation_permission.sql",
+  "bootstrapSha256": "a2ed7b93da6bd6dd4f191f9c9a6252e069e3be01664d3a6c2a42c7808e19542b",
+  "incremental": "sql/upgrades/0003_model_invocation_permission__0004_semantic_governance.sql",
   "generate": "pnpm db:sql -F web",
-  "apply": "pnpm db:apply-sql -F web -- --from empty --to 0003_model_invocation_permission",
+  "apply": "pnpm db:apply-sql -F web -- --from empty --to 0004_semantic_governance",
   "prerequisites": "Provisioned owned empty web/main database, owner/migrator/runtime roles; managed target checks and lock",
   "transaction": "single transaction",
-  "dataImpact": "Creates Web schema, stable slugs and models.invoke permission eligibility; existing grants remain unchanged",
+  "dataImpact": "Creates Web schema, stable slugs, models.invoke and semantic governance permissions plus 16 semantic governance tables and FTS indexes; existing grants remain unchanged",
   "recovery": "Restore verified backup into a new owned database; verify permissions/revision; revoke sessions before switching"
 }

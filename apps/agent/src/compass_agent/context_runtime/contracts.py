@@ -21,7 +21,15 @@ DeliverableType = Literal[
 ContextPhase = Literal["identify", "plan", "query", "analyze", "generate"]
 TrustLevel = Literal["system_published", "trusted_metadata", "authorized_data", "user_input"]
 SelectionDecision = Literal["selected", "dropped", "excluded"]
-AccessKind = Literal["workspace", "retail_tenant", "retail_region", "mcp", "ephemeral"]
+AccessKind = Literal[
+    "workspace",
+    "retail_tenant",
+    "retail_region",
+    "mcp",
+    "ephemeral",
+    "semantic_definition",
+    "semantic_binding",
+]
 
 # 单次模型输入帧的硬性 UTF-8 字节上界（与 harness/context.py 对齐）
 FRAME_BYTE_LIMIT = 192 * 1024
@@ -100,7 +108,16 @@ class AccessRef:
         raw_kind = str(data.get("kind", "workspace"))
         valid_kind: AccessKind = (
             cast(AccessKind, raw_kind)
-            if raw_kind in {"workspace", "retail_tenant", "retail_region", "mcp", "ephemeral"}
+            if raw_kind
+            in {
+                "workspace",
+                "retail_tenant",
+                "retail_region",
+                "mcp",
+                "ephemeral",
+                "semantic_definition",
+                "semantic_binding",
+            }
             else "ephemeral"
         )
         return cls(

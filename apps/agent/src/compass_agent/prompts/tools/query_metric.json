@@ -1,0 +1,88 @@
+{
+  "name": "query_metric",
+  "description": "使用本轮 resolve_semantics 签发的 query_ref 在受限只读连接上执行已核准指标绑定，支持单期查询（query）、同截止双期对比（compare）与父级约束下钻（drilldown），返回带 resultId、版本、口径、单位与可加性的正式回执。",
+  "parameters": {
+    "type": "object",
+    "additionalProperties": false,
+    "description": "query_metric 工具输入契约。",
+    "properties": {
+      "query_ref": {
+        "description": "本轮 resolve_semantics 签发的加密 query_ref UUID",
+        "maxLength": 64,
+        "minLength": 1,
+        "title": "Query Ref",
+        "type": "string"
+      },
+      "operation": {
+        "default": "query",
+        "description": "执行模式：query（单期查询）、compare（与对照期比较）、drilldown（在父级分组约束下细分下钻）",
+        "enum": [
+          "query",
+          "compare",
+          "drilldown"
+        ],
+        "title": "Operation",
+        "type": "string"
+      },
+      "parameters": {
+        "anyOf": [
+          {
+            "additionalProperties": true,
+            "type": "object"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "description": "drilldown 模式下用于指定子分组（如 group_by）的参数对象；变更本期或过滤须重新 resolve_semantics",
+        "title": "Parameters"
+      },
+      "comparison": {
+        "anyOf": [
+          {
+            "additionalProperties": true,
+            "type": "object"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "description": "compare 模式必填的对照期窗口对象（包含 start 与 end，可直接采用 previousEqualWindow）",
+        "title": "Comparison"
+      },
+      "parent_group": {
+        "anyOf": [
+          {
+            "additionalProperties": true,
+            "type": "object"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "description": "drilldown 模式可选的父级筛选条件键值对（从 total 开始时可省略）",
+        "title": "Parent Group"
+      }
+    },
+    "required": [
+      "query_ref"
+    ],
+    "title": "QueryMetricInput"
+  },
+  "examples": [
+    {
+      "description": "使用已签发的 query_ref 执行双期同比或环比对比",
+      "arguments": {
+        "query_ref": "00000000-0000-4000-8000-000000000002",
+        "operation": "compare",
+        "comparison": {
+          "start": "2025-11-10",
+          "end": "2025-11-17"
+        }
+      }
+    }
+  ]
+}

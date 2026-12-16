@@ -84,7 +84,7 @@ def readiness_engine():
     Base.metadata.create_all(engine)
     with engine.begin() as connection:
         connection.execute(text("CREATE TABLE alembic_version (version_num VARCHAR(32))"))
-        connection.execute(text("INSERT INTO alembic_version VALUES ('0016')"))
+        connection.execute(text("INSERT INTO alembic_version VALUES ('0017')"))
     yield engine
     engine.dispose()
 
@@ -109,6 +109,7 @@ def test_readiness_accepts_current_empty_schema_without_model_key(readiness_engi
         "UPDATE alembic_version SET version_num='0002'",
         "UPDATE alembic_version SET version_num='0004'",
         "UPDATE alembic_version SET version_num='0005'",
+        "UPDATE alembic_version SET version_num='0016'",
         "DELETE FROM alembic_version",
         "DROP TABLE alembic_version",
         "ALTER TABLE model_provider DROP COLUMN api_key_ciphertext",

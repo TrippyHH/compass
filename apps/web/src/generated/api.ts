@@ -245,6 +245,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/analysis/runs/{run_id}/semantic-results": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Run Semantic Results
+         * @description 读取指定 Run 下属于当前用户的待保存指标建议卡列表（最多 3 项）。
+         */
+        get: operations["list_run_semantic_results"];
+        put?: never;
+        /**
+         * Act On Run Semantic Result
+         * @description 逐项确认保存某条建议为指标草稿或标记暂不保存（支持失败单项独立重试与幂等返回）。
+         */
+        post: operations["act_on_run_semantic_result"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/analysis/runs/{run_id}/timeline": {
         parameters: {
             query?: never;
@@ -1159,6 +1183,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/semantic/trial": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Run Semantic Trial
+         * @description 在当前工作区受管只读数据库连接上校验并执行绑定试算，返回实测汇总值与状态。
+         */
+        post: operations["semantic_binding_trial"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -2033,6 +2077,16 @@ export interface components {
         /** DecisionCommand */
         DecisionCommand: {
             /**
+             * Choiceid
+             * @default null
+             */
+            choiceId: string | null;
+            /**
+             * Customdefinition
+             * @default null
+             */
+            customDefinition: string | null;
+            /**
              * Decision
              * @enum {string}
              */
@@ -2042,6 +2096,13 @@ export interface components {
              * Format: uuid
              */
             decisionId: string;
+            /**
+             * Draftfields
+             * @default null
+             */
+            draftFields: {
+                [key: string]: unknown;
+            } | null;
             /** Expectedversion */
             expectedVersion: number;
             /** Proposaldigest */
@@ -2058,6 +2119,11 @@ export interface components {
              * Format: uuid
              */
             requestId: string;
+            /**
+             * Selectedofferid
+             * @default null
+             */
+            selectedOfferId: string | null;
             /**
              * Waitid
              * Format: uuid
@@ -4023,6 +4089,18 @@ export interface components {
             /** Reasoncode */
             reasonCode: string | null;
             /**
+             * Semantickind
+             * @default null
+             */
+            semanticKind: ("choice" | "semantic_result_choice" | "semantic_draft" | "semantic_revision") | null;
+            /**
+             * Semanticpayload
+             * @default null
+             */
+            semanticPayload: {
+                [key: string]: unknown;
+            } | null;
+            /**
              * Status
              * @enum {string}
              */
@@ -5122,6 +5200,152 @@ export interface components {
             /** Summary */
             summary: string;
         };
+        /**
+         * SemanticResultActionRequest
+         * @description 用户在 Chat 建议卡勾选保存或忽略单项建议的动作命令。
+         */
+        SemanticResultActionRequest: {
+            /**
+             * Action
+             * @enum {string}
+             */
+            action: "save" | "dismiss";
+            /**
+             * Fields
+             * @default null
+             */
+            fields: {
+                [key: string]: unknown;
+            } | null;
+            /**
+             * Offerid
+             * Format: uuid
+             */
+            offerId: string;
+            /**
+             * Requestkey
+             * @default null
+             */
+            requestKey: string | null;
+        };
+        /**
+         * SemanticResultActionResponse
+         * @description 处理单项建议动作后的幂等回执。
+         */
+        SemanticResultActionResponse: {
+            /**
+             * Assetid
+             * @default null
+             */
+            assetId: string | null;
+            /** Offerid */
+            offerId: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "saved" | "dismissed";
+            /**
+             * Versionid
+             * @default null
+             */
+            versionId: string | null;
+        };
+        /**
+         * SemanticResultSuggestion
+         * @description Chat 回答下方可勾选保存为指标草稿的单条建议项。
+         */
+        SemanticResultSuggestion: {
+            /** Expiresat */
+            expiresAt: string;
+            /** Fields */
+            fields?: {
+                [key: string]: unknown;
+            };
+            /** Offerid */
+            offerId: string;
+            /**
+             * Resultref
+             * @default null
+             */
+            resultRef: string | null;
+            /**
+             * Reusereason
+             * @default
+             */
+            reuseReason: string;
+            /**
+             * Savedassetid
+             * @default null
+             */
+            savedAssetId: string | null;
+            /**
+             * Savedversionid
+             * @default null
+             */
+            savedVersionId: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "active" | "saved" | "dismissed" | "consumed";
+        };
+        /**
+         * SemanticResultsListResponse
+         * @description 指定 Run 下的主动建议保存卡列表。
+         */
+        SemanticResultsListResponse: {
+            /** Items */
+            items?: components["schemas"]["SemanticResultSuggestion"][];
+            /** Runid */
+            runId: string;
+        };
+        /**
+         * SemanticTrialRequest
+         * @description Web 治理端向 Agent 发起的真实受管连接试算请求。
+         */
+        SemanticTrialRequest: {
+            /** Accessrequirements */
+            accessRequirements?: {
+                [key: string]: unknown;
+            };
+            /** Bindingid */
+            bindingId: string;
+            /** Connectionid */
+            connectionId: string;
+            /** Paramschema */
+            paramSchema: {
+                [key: string]: unknown;
+            };
+            /** Params */
+            params?: {
+                [key: string]: unknown;
+            };
+            /** Sqlbody */
+            sqlBody: string;
+            /** Targethash */
+            targetHash: string;
+        };
+        /**
+         * SemanticTrialResponse
+         * @description 受管连接执行试算后的实测返回值与状态。
+         */
+        SemanticTrialResponse: {
+            /** Actualstatus */
+            actualStatus: string;
+            /**
+             * Actualvalue
+             * @default null
+             */
+            actualValue: string | number | null;
+            /**
+             * Datarelease
+             * @default
+             */
+            dataRelease: string;
+            /** Rowcount */
+            rowCount: number;
+        };
         /** SessionAccepted */
         SessionAccepted: {
             /** Runid */
@@ -5863,6 +6087,18 @@ export interface components {
             reasonCode: string | null;
             /** Runversion */
             runVersion: number;
+            /**
+             * Semantickind
+             * @default null
+             */
+            semanticKind: ("choice" | "semantic_result_choice" | "semantic_draft" | "semantic_revision") | null;
+            /**
+             * Semanticpayload
+             * @default null
+             */
+            semanticPayload: {
+                [key: string]: unknown;
+            } | null;
             /**
              * Status
              * @enum {string}
@@ -6705,6 +6941,168 @@ export interface operations {
             };
             /** @description Too Many Requests */
             429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelErrorResponse"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelErrorResponse"];
+                };
+            };
+        };
+    };
+    list_run_semantic_results: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-compass-context"?: string | null;
+            };
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SemanticResultsListResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelErrorResponse"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelErrorResponse"];
+                };
+            };
+        };
+    };
+    act_on_run_semantic_result: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-compass-context"?: string | null;
+            };
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SemanticResultActionRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SemanticResultActionResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -10962,6 +11360,87 @@ export interface operations {
             };
             /** @description Content Too Large */
             413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelErrorResponse"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelErrorResponse"];
+                };
+            };
+        };
+    };
+    semantic_binding_trial: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-compass-context"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SemanticTrialRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SemanticTrialResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

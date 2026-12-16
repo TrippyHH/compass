@@ -1,0 +1,433 @@
+[
+  {
+    "code": "entity.order_header",
+    "domain": "sales",
+    "name": "订单头",
+    "summary": "每租户每笔客户下单主记录，记录原销售渠道、原销售地区与可空销售门店。",
+    "table": "retail_course.order_header",
+    "grain": "1 行 = 1 笔订单 (tenant_id, order_id)",
+    "primaryKey": ["tenant_id", "order_id"],
+    "businessTime": "ordered_at",
+    "visibleTime": "available_at",
+    "fields": [
+      { "name": "order_id", "type": "bigint", "meaning": "订单主键" },
+      { "name": "channel_id", "type": "bigint", "meaning": "原销售渠道 ID" },
+      { "name": "region_id", "type": "bigint", "meaning": "原销售大区 ID（RLS 行权列）" },
+      { "name": "selling_site_id", "type": "bigint", "meaning": "原销售门店 ID（可空，空值保留未归属）" },
+      { "name": "ordered_at", "type": "timestamptz", "meaning": "下单事件时间" },
+      { "name": "payable_cent", "type": "bigint", "meaning": "应付金额（人民币分）" }
+    ],
+    "joins": [
+      { "target": "entity.channel", "keys": ["tenant_id", "channel_id"], "cardinality": "N:1", "direction": "allowed" },
+      { "target": "entity.geo_area", "keys": ["tenant_id", "region_id=geo_id"], "cardinality": "N:1", "direction": "allowed" },
+      { "target": "entity.site", "keys": ["tenant_id", "selling_site_id=site_id"], "cardinality": "N:1", "nullable": true, "role": "original_selling_site" }
+    ]
+  },
+  {
+    "code": "entity.order_line",
+    "domain": "sales",
+    "name": "订单行",
+    "summary": "订单下按 SKU 拆分的商品明细行，用于按商品筛选订单数时走 EXISTS 避免扇出。",
+    "table": "retail_course.order_line",
+    "grain": "1 行 = 1 笔订单下的 1 条 SKU 明细 (tenant_id, order_line_id)",
+    "primaryKey": ["tenant_id", "order_line_id"],
+    "businessTime": "available_at",
+    "visibleTime": "available_at",
+    "fields": [
+      { "name": "order_line_id", "type": "bigint", "meaning": "订单行主键" },
+      { "name": "order_id", "type": "bigint", "meaning": "所属订单 ID" },
+      { "name": "sku_id", "type": "bigint", "meaning": "商品 SKU ID" },
+      { "name": "quantity", "type": "integer", "meaning": "购买件数" },
+      { "name": "net_cent", "type": "bigint", "meaning": "行净额（分）" }
+    ],
+    "joins": [
+      { "target": "entity.order_header", "keys": ["tenant_id", "order_id", "region_id"], "cardinality": "N:1", "fanoutRisk": "按商品筛选订单数须用 EXISTS" },
+      { "target": "entity.sku", "keys": ["tenant_id", "sku_id"], "cardinality": "N:1" }
+    ]
+  },
+  {
+    "code": "entity.order_unit",
+    "domain": "sales",
+    "name": "订单单件",
+    "summary": "订单行的物理单件粒度，是确认收入与退货冲减关联原订单及 SKU 的桥梁。",
+    "table": "retail_course.order_unit",
+    "grain": "1 行 = 1 件履约计价单件 (tenant_id, order_unit_id)",
+    "primaryKey": ["tenant_id", "order_unit_id"],
+    "businessTime": "available_at",
+    "visibleTime": "available_at",
+    "fields": [
+      { "name": "order_unit_id", "type": "bigint", "meaning": "单件主键" },
+      { "name": "order_id", "type": "bigint", "meaning": "所属订单 ID" },
+      { "name": "sku_id", "type": "bigint", "meaning": "商品 SKU ID" },
+      { "name": "net_cent", "type": "bigint", "meaning": "单件净价（分）" }
+    ],
+    "joins": [
+      { "target": "entity.order_header", "keys": ["tenant_id", "order_id", "region_id"], "cardinality": "N:1" },
+      { "target": "entity.sku", "keys": ["tenant_id", "sku_id"], "cardinality": "N:1" }
+    ]
+  },
+  {
+    "code": "entity.payment",
+    "domain": "sales",
+    "name": "支付尝试",
+    "summary": "记录每次支付尝试；仅 status='SUCCEEDED' 构成支付 GMV，按 attempted_at 归期。",
+    "table": "retail_course.payment",
+    "grain": "1 行 = 1 次支付尝试 (tenant_id, payment_id)",
+    "primaryKey": ["tenant_id", "payment_id"],
+    "businessTime": "attempted_at",
+    "visibleTime": "available_at",
+    "fields": [
+      { "name": "payment_id", "type": "bigint", "meaning": "支付主键" },
+      { "name": "order_id", "type": "bigint", "meaning": "关联订单 ID" },
+      { "name": "method", "type": "text", "meaning": "支付方式" },
+      { "name": "status", "type": "text", "meaning": "支付状态（SUCCEEDED/FAILED 等）" },
+      { "name": "amount_cent", "type": "bigint", "meaning": "支付金额（人民币分）" },
+      { "name": "attempted_at", "type": "timestamptz", "meaning": "支付尝试时间" }
+    ],
+    "joins": [
+      { "target": "entity.order_header", "keys": ["tenant_id", "order_id", "region_id"], "cardinality": "N:1", "fanoutRisk": "禁止直接联结 refund 表" }
+    ]
+  },
+  {
+    "code": "entity.refund",
+    "domain": "sales",
+    "name": "退款记录",
+    "summary": "记录退款流水；amount_cent 为正数，仅 status='SUCCEEDED' 且原支付成功时参与现金流净 GMV 扣减。",
+    "table": "retail_course.refund",
+    "grain": "1 行 = 1 笔退款流水 (tenant_id, refund_id)",
+    "primaryKey": ["tenant_id", "refund_id"],
+    "businessTime": "attempted_at",
+    "visibleTime": "available_at",
+    "fields": [
+      { "name": "refund_id", "type": "bigint", "meaning": "退款主键" },
+      { "name": "payment_id", "type": "bigint", "meaning": "原支付 ID" },
+      { "name": "order_id", "type": "bigint", "meaning": "原订单 ID" },
+      { "name": "status", "type": "text", "meaning": "退款状态" },
+      { "name": "amount_cent", "type": "bigint", "meaning": "退款金额（正数，人民币分）" },
+      { "name": "attempted_at", "type": "timestamptz", "meaning": "退款事件时间" }
+    ],
+    "joins": [
+      { "target": "entity.payment", "keys": ["tenant_id", "payment_id", "order_id", "region_id"], "cardinality": "N:1" },
+      { "target": "entity.order_header", "keys": ["tenant_id", "order_id", "region_id"], "cardinality": "N:1" }
+    ]
+  },
+  {
+    "code": "entity.revenue_entry",
+    "domain": "finance",
+    "name": "会计收入分录",
+    "summary": "按单件确认收入与退货冲减分录，DELIVERY 为正项、RETURN_ACCEPTED 自带负号，按 recognized_at 归期。",
+    "table": "retail_course.revenue_entry",
+    "grain": "1 行 = 1 笔收入会计分录 (tenant_id, revenue_entry_id)",
+    "primaryKey": ["tenant_id", "revenue_entry_id"],
+    "businessTime": "recognized_at",
+    "visibleTime": "available_at",
+    "fields": [
+      { "name": "revenue_entry_id", "type": "bigint", "meaning": "收入分录主键" },
+      { "name": "order_unit_id", "type": "bigint", "meaning": "关联订单单件 ID" },
+      { "name": "entry_type", "type": "text", "meaning": "分录类型（DELIVERY / RETURN_ACCEPTED）" },
+      { "name": "amount_cent", "type": "bigint", "meaning": "带符号确认收入金额（分）" },
+      { "name": "recognized_at", "type": "timestamptz", "meaning": "财务入账时间" }
+    ],
+    "joins": [
+      { "target": "entity.order_unit", "keys": ["tenant_id", "order_unit_id", "region_id"], "cardinality": "N:1" }
+    ]
+  },
+  {
+    "code": "entity.campaign",
+    "domain": "marketing",
+    "name": "营销活动",
+    "summary": "广告投放与促销活动计划，定义目标平台渠道与生效时间区间。",
+    "table": "retail_course.campaign",
+    "grain": "1 行 = 1 个营销活动 (tenant_id, campaign_id)",
+    "primaryKey": ["tenant_id", "campaign_id"],
+    "businessTime": "starts_at",
+    "visibleTime": "available_at",
+    "fields": [
+      { "name": "campaign_id", "type": "bigint", "meaning": "活动主键" },
+      { "name": "campaign_name", "type": "text", "meaning": "活动名称" },
+      { "name": "target_channel_id", "type": "bigint", "meaning": "目标平台渠道 ID" },
+      { "name": "starts_at", "type": "timestamptz", "meaning": "活动开始时间" },
+      { "name": "ends_at", "type": "timestamptz", "meaning": "活动结束时间" }
+    ],
+    "joins": [
+      { "target": "entity.channel", "keys": ["tenant_id", "target_channel_id=channel_id"], "cardinality": "N:1" }
+    ]
+  },
+  {
+    "code": "entity.campaign_daily",
+    "domain": "marketing",
+    "name": "活动区域投放消耗日报",
+    "summary": "按活动×渠道×报表日×大区记录曝光、点击与广告消耗，支持多报表版本。",
+    "table": "retail_course.campaign_daily",
+    "grain": "1 行 = 活动 × 渠道 × 报表日 × 地区 × report_version",
+    "primaryKey": ["tenant_id", "report_date", "campaign_id", "channel_id", "region_id", "report_version"],
+    "businessTime": "report_date",
+    "visibleTime": "available_at",
+    "fields": [
+      { "name": "report_date", "type": "date", "meaning": "消耗报表日" },
+      { "name": "campaign_id", "type": "bigint", "meaning": "活动 ID" },
+      { "name": "channel_id", "type": "bigint", "meaning": "渠道 ID" },
+      { "name": "region_id", "type": "bigint", "meaning": "投放计划地区 ID（1–7）" },
+      { "name": "spend_cent", "type": "bigint", "meaning": "广告消耗（分）" },
+      { "name": "report_version", "type": "integer", "meaning": "报表修订版本" }
+    ],
+    "joins": [
+      { "target": "entity.campaign", "keys": ["tenant_id", "campaign_id"], "cardinality": "N:1" },
+      { "target": "entity.channel", "keys": ["tenant_id", "channel_id"], "cardinality": "N:1" }
+    ]
+  },
+  {
+    "code": "entity.campaign_attribution_daily",
+    "domain": "marketing",
+    "name": "平台归因回款日报",
+    "summary": "全租户级平台归因报表（无地区字段），包含 v1（+8 天）与 v2（+61 天含累计退款）修订版。",
+    "table": "retail_course.campaign_attribution_daily",
+    "grain": "1 行 = 活动 × 渠道 × 归因日 × 归因模型 × report_version（全租户无地区粒度）",
+    "primaryKey": ["tenant_id", "campaign_id", "channel_id", "cohort_date", "attribution_model", "model_version", "report_version"],
+    "businessTime": "cohort_date",
+    "visibleTime": "available_at",
+    "fields": [
+      { "name": "cohort_date", "type": "date", "meaning": "归因日期（对齐 campaign_daily.report_date）" },
+      { "name": "attribution_model", "type": "text", "meaning": "归因模型（PLATFORM_LAST_CLICK_7D）" },
+      { "name": "coverage_status", "type": "text", "meaning": "覆盖状态（KNOWN / UNKNOWN）" },
+      { "name": "attributed_paid_cent", "type": "bigint", "meaning": "归因支付金额（分）" },
+      { "name": "attributed_refund_cent", "type": "bigint", "meaning": "归因累计退款金额（分）" },
+      { "name": "report_version", "type": "integer", "meaning": "归因修订版本（v1 / v2）" }
+    ],
+    "joins": [
+      { "target": "entity.campaign", "keys": ["tenant_id", "campaign_id"], "cardinality": "N:1" },
+      { "target": "entity.channel", "keys": ["tenant_id", "channel_id"], "cardinality": "N:1" }
+    ]
+  },
+  {
+    "code": "entity.channel_product_daily",
+    "domain": "sales",
+    "name": "渠道商品实付日报",
+    "summary": "渠道×SKU×地区的多版本商品实付日报，区分首报（report_version=1）与最新修订版本。",
+    "table": "retail_course.channel_product_daily",
+    "grain": "1 行 = 报表日 × 渠道 × SKU × 地区 × report_version",
+    "primaryKey": ["tenant_id", "report_date", "channel_id", "sku_id", "region_id", "report_version"],
+    "businessTime": "report_date",
+    "visibleTime": "available_at",
+    "fields": [
+      { "name": "report_date", "type": "date", "meaning": "报表自然日" },
+      { "name": "channel_id", "type": "bigint", "meaning": "报表渠道 ID" },
+      { "name": "sku_id", "type": "bigint", "meaning": "商品 SKU ID" },
+      { "name": "region_id", "type": "bigint", "meaning": "报表地区 ID" },
+      { "name": "paid_amount_cent", "type": "bigint", "meaning": "实付金额（分）" },
+      { "name": "report_version", "type": "integer", "meaning": "报表修订版本（1=首报）" }
+    ],
+    "joins": [
+      { "target": "entity.channel", "keys": ["tenant_id", "channel_id"], "cardinality": "N:1" },
+      { "target": "entity.sku", "keys": ["tenant_id", "sku_id"], "cardinality": "N:1" },
+      { "target": "entity.geo_area", "keys": ["tenant_id", "region_id=geo_id"], "cardinality": "N:1" }
+    ]
+  },
+  {
+    "code": "entity.inventory_snapshot",
+    "domain": "inventory",
+    "name": "库存期末快照",
+    "summary": "每个持货地点×SKU 在自然日上海 23:59:59 的期末库存快照，禁止跨日相加。",
+    "table": "retail_course.inventory_snapshot",
+    "grain": "1 行 = 租户 × 快照日 × 持货地点 × SKU × as_of",
+    "primaryKey": ["tenant_id", "snapshot_date", "site_id", "sku_id", "as_of"],
+    "businessTime": "as_of",
+    "visibleTime": "available_at",
+    "fields": [
+      { "name": "snapshot_date", "type": "date", "meaning": "快照业务日期" },
+      { "name": "site_id", "type": "bigint", "meaning": "持货地点 ID" },
+      { "name": "sku_id", "type": "bigint", "meaning": "商品 SKU ID" },
+      { "name": "sellable_qty", "type": "integer", "meaning": "可售库存件数" },
+      { "name": "reserved_qty", "type": "integer", "meaning": "预留库存件数" },
+      { "name": "available_qty", "type": "integer", "meaning": "可用库存件数（sellable - reserved）" },
+      { "name": "as_of", "type": "timestamptz", "meaning": "快照业务时点（收盘 23:59:59+08）" }
+    ],
+    "joins": [
+      { "target": "entity.site", "keys": ["tenant_id", "site_id"], "cardinality": "N:1", "role": "holding_site" },
+      { "target": "entity.sku", "keys": ["tenant_id", "sku_id"], "cardinality": "N:1" },
+      { "target": "entity.assortment", "keys": ["tenant_id", "site_id", "sku_id"], "cardinality": "N:1" }
+    ]
+  },
+  {
+    "code": "entity.assortment",
+    "domain": "inventory",
+    "name": "网点配货范围",
+    "summary": "记录各持货地点在 [valid_from, valid_to) 期间应配货的 SKU 集合，用于核验期末快照完整性。",
+    "table": "retail_course.assortment",
+    "grain": "1 行 = 地点 × SKU × 生效区间",
+    "primaryKey": ["tenant_id", "assortment_id"],
+    "businessTime": "valid_from",
+    "visibleTime": "available_at",
+    "fields": [
+      { "name": "site_id", "type": "bigint", "meaning": "持货地点 ID" },
+      { "name": "sku_id", "type": "bigint", "meaning": "商品 SKU ID" },
+      { "name": "valid_from", "type": "date", "meaning": "配货生效起日（含）" },
+      { "name": "valid_to", "type": "date", "meaning": "配货失效止日（不含）" }
+    ],
+    "joins": [
+      { "target": "entity.site", "keys": ["tenant_id", "site_id"], "cardinality": "N:1" },
+      { "target": "entity.sku", "keys": ["tenant_id", "sku_id"], "cardinality": "N:1" }
+    ]
+  },
+  {
+    "code": "entity.channel",
+    "domain": "sales",
+    "name": "销售渠道",
+    "summary": "渠道主数据，区分平台渠道（PLATFORM）、自营线上（OWNED）和线下门店（OFFLINE）。",
+    "table": "retail_course.channel",
+    "grain": "1 行 = 1 个销售渠道",
+    "primaryKey": ["tenant_id", "channel_id"],
+    "businessTime": "",
+    "visibleTime": "",
+    "fields": [
+      { "name": "channel_id", "type": "bigint", "meaning": "渠道 ID" },
+      { "name": "channel_code", "type": "text", "meaning": "渠道编码（TMALL/JD/DOUYIN/MINIAPP/APP/POS/OUTLET）" },
+      { "name": "channel_name", "type": "text", "meaning": "渠道中文名" },
+      { "name": "channel_type", "type": "text", "meaning": "渠道大类" }
+    ],
+    "joins": []
+  },
+  {
+    "code": "entity.site",
+    "domain": "inventory",
+    "name": "门店与仓库网点",
+    "summary": "统一建模门店与仓库，区分原销售地点、持货地点与退货受理地点。",
+    "table": "retail_course.site",
+    "grain": "1 行 = 1 个物理网点",
+    "primaryKey": ["tenant_id", "site_id"],
+    "businessTime": "opened_on",
+    "visibleTime": "",
+    "fields": [
+      { "name": "site_id", "type": "bigint", "meaning": "网点 ID" },
+      { "name": "site_name", "type": "text", "meaning": "网点名称" },
+      { "name": "site_type", "type": "text", "meaning": "网点类型（STORE / WAREHOUSE）" },
+      { "name": "region_id", "type": "bigint", "meaning": "所属大区 ID" }
+    ],
+    "joins": [
+      { "target": "entity.geo_area", "keys": ["tenant_id", "region_id=geo_id"], "cardinality": "N:1" }
+    ]
+  },
+  {
+    "code": "entity.geo_area",
+    "domain": "sales",
+    "name": "地理与经营大区",
+    "summary": "经营大区维度主数据，也是受限连接的行级权限控制键。",
+    "table": "retail_course.geo_area",
+    "grain": "1 行 = 1 个地理区域",
+    "primaryKey": ["tenant_id", "geo_id"],
+    "businessTime": "",
+    "visibleTime": "",
+    "fields": [
+      { "name": "geo_id", "type": "bigint", "meaning": "地区 ID" },
+      { "name": "geo_name", "type": "text", "meaning": "地区名称" },
+      { "name": "geo_level", "type": "text", "meaning": "层级" }
+    ],
+    "joins": []
+  },
+  {
+    "code": "entity.sku",
+    "domain": "sales",
+    "name": "商品 SKU",
+    "summary": "颜色/尺码级最小库存与售卖规格，向上归属 SPU。",
+    "table": "retail_course.sku",
+    "grain": "1 行 = 1 个 SKU",
+    "primaryKey": ["tenant_id", "sku_id"],
+    "businessTime": "launch_on",
+    "visibleTime": "",
+    "fields": [
+      { "name": "sku_id", "type": "bigint", "meaning": "SKU 主键" },
+      { "name": "spu_id", "type": "bigint", "meaning": "所属 SPU ID" },
+      { "name": "sku_code", "type": "text", "meaning": "SKU 编码" }
+    ],
+    "joins": [
+      { "target": "entity.spu", "keys": ["tenant_id", "spu_id"], "cardinality": "N:1" }
+    ]
+  },
+  {
+    "code": "entity.spu",
+    "domain": "sales",
+    "name": "商品 SPU",
+    "summary": "商品款主数据，向上归属品类与品牌。",
+    "table": "retail_course.spu",
+    "grain": "1 行 = 1 个商品款",
+    "primaryKey": ["tenant_id", "spu_id"],
+    "businessTime": "launch_on",
+    "visibleTime": "",
+    "fields": [
+      { "name": "spu_id", "type": "bigint", "meaning": "SPU 主键" },
+      { "name": "spu_name", "type": "text", "meaning": "商品款名称" },
+      { "name": "category_id", "type": "bigint", "meaning": "品类 ID" },
+      { "name": "brand_id", "type": "bigint", "meaning": "品牌 ID" }
+    ],
+    "joins": [
+      { "target": "entity.category", "keys": ["tenant_id", "category_id"], "cardinality": "N:1" },
+      { "target": "entity.brand", "keys": ["tenant_id", "brand_id"], "cardinality": "N:1" }
+    ]
+  },
+  {
+    "code": "entity.category",
+    "domain": "sales",
+    "name": "商品品类",
+    "summary": "树状商品类目维度。",
+    "table": "retail_course.category",
+    "grain": "1 行 = 1 个品类节点",
+    "primaryKey": ["tenant_id", "category_id"],
+    "businessTime": "",
+    "visibleTime": "",
+    "fields": [
+      { "name": "category_id", "type": "bigint", "meaning": "品类 ID" },
+      { "name": "category_name", "type": "text", "meaning": "品类名称" }
+    ],
+    "joins": []
+  },
+  {
+    "code": "entity.brand",
+    "domain": "sales",
+    "name": "商品品牌",
+    "summary": "品牌主数据。",
+    "table": "retail_course.brand",
+    "grain": "1 行 = 1 个品牌",
+    "primaryKey": ["tenant_id", "brand_id"],
+    "businessTime": "",
+    "visibleTime": "",
+    "fields": [
+      { "name": "brand_id", "type": "bigint", "meaning": "品牌 ID" },
+      { "name": "brand_name", "type": "text", "meaning": "品牌名称" }
+    ],
+    "joins": []
+  },
+  {
+    "code": "entity.source_watermark",
+    "domain": "sales",
+    "name": "来源数据水位",
+    "summary": "记录 OMS/ERP/WMS/ADS 等系统在观测时刻的 complete_through 截止时间，判断数据是否迟到。",
+    "table": "retail_course.source_watermark",
+    "grain": "1 行 = 租户 × 来源系统 × observed_at",
+    "primaryKey": ["tenant_id", "source_system", "observed_at"],
+    "businessTime": "observed_at",
+    "visibleTime": "observed_at",
+    "fields": [
+      { "name": "source_system", "type": "text", "meaning": "来源系统（OMS/ERP/ADS/WMS 等）" },
+      { "name": "complete_through", "type": "timestamptz", "meaning": "已齐备截止时间" },
+      { "name": "status", "type": "text", "meaning": "水位状态（COMPLETE / DELAYED）" }
+    ],
+    "joins": []
+  },
+  {
+    "code": "entity.asset_period_status",
+    "domain": "sales",
+    "name": "报表周期对账状态",
+    "summary": "记录 core.channel_product_daily 等按日资产的 COMPLETE / PARTIAL / PENDING 状态。",
+    "table": "retail_course.asset_period_status",
+    "grain": "1 行 = 租户 × 资产 × 业务日 × observed_at",
+    "primaryKey": ["tenant_id", "asset_id", "period_start", "observed_at"],
+    "businessTime": "period_start",
+    "visibleTime": "available_at",
+    "fields": [
+      { "name": "asset_id", "type": "text", "meaning": "逻辑资产标识（core.channel_product_daily）" },
+      { "name": "period_start", "type": "date", "meaning": "业务日期" },
+      { "name": "status", "type": "text", "meaning": "对账状态（COMPLETE / PARTIAL / PENDING）" }
+    ],
+    "joins": []
+  }
+]

@@ -152,6 +152,7 @@ class RuntimeStore:
         self.prompt_reader: Any = None
         self.metric_dictionary: Any = None
         self.source_access: Any = None
+        self.semantic_client: Any = None
 
     @contextmanager
     def transaction(self, *, admission=False):
@@ -313,12 +314,25 @@ class RuntimeStore:
         tx.add(box)
         return box
 
-    def submit(self, command: SessionSubmit, context: TrustedContext, imported_history=None):
+    def submit(
+        self,
+        command: SessionSubmit,
+        context: TrustedContext,
+        imported_history=None,
+        *,
+        run_facts=None,
+        registry_binding=None,
+    ):
         if context.scope.kind != "tenant":
             raise ModelError("forbidden", 403)
         with self.transaction(admission=True) as tx:
             return self.submit_in_transaction(
-                tx, command, context, imported_history=imported_history
+                tx,
+                command,
+                context,
+                imported_history=imported_history,
+                run_facts=run_facts,
+                registry_binding=registry_binding,
             )
 
     @staticmethod
@@ -328,7 +342,17 @@ class RuntimeStore:
             payload.pop("constraints", None)
         return payload
 
-    def submit_in_transaction(self, tx, command, context, *, imported_history=None, schedule=None):
+    def submit_in_transaction(
+        self,
+        tx,
+        command,
+        context,
+        *,
+        imported_history=None,
+        schedule=None,
+        run_facts=None,
+        registry_binding=None,
+    ):
         payload = self.submission_payload(command)
         kind = "schedule_submit" if schedule else "submit"
         old = self.command(tx, context, command.request_id, payload)
@@ -415,13 +439,20 @@ class RuntimeStore:
             config["schedule"] = schedule
         if imported_history:
             config["importedHistory"] = imported_history
+        if run_facts:
+            config["runFacts"] = run_facts
         if self.context_runtime_enabled:
             # 受管模式受理时同事务固定已提交代次；缺少基线或策略不兼容时 Fail-Closed 拒单
             from compass_agent.context_runtime.pipeline import pin
             from compass_agent.promptops.reader import PromptReader
 
             reader = self.prompt_reader or PromptReader()
-            config["contextRuntime"] = pin(tx, reader, metric_dictionary=self.metric_dictionary)
+            pinned_ctx = pin(tx, reader, metric_dictionary=self.metric_dictionary)
+            if registry_binding:
+                pinned_ctx["registry"] = registry_binding
+            config["contextRuntime"] = pinned_ctx
+        elif registry_binding:
+            config["semanticRegistry"] = registry_binding
         run = AgentRun(
             id=run_id,
             session_id=session.id,

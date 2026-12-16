@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import "./globals.css";
+import "../features/semantic/semantic.css";
 
 export const metadata: Metadata = {
   title: "Compass · 电商经营分析",

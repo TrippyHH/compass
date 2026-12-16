@@ -57,8 +57,15 @@ async def submit(
     response: Response,
     request: Request,
 ):
-    await service.access.check(context)
-    receipt = await asyncio.to_thread(service.store.submit, command, context)
+    run_facts = await service.access.run_facts(context)
+    registry_binding = await service.pin_semantic_registry(context)
+    receipt = await asyncio.to_thread(
+        service.store.submit,
+        command,
+        context,
+        run_facts=run_facts,
+        registry_binding=registry_binding,
+    )
     run_id = UUID(receipt["runId"])
     run = await asyncio.to_thread(service.store.read_run, run_id, context)
     response.headers.update(
@@ -387,9 +394,37 @@ async def decide(
     executor: Executor,
     response: Response,
 ):
-    await service.wait_access(
+    wait_kind = await service.wait_access(
         context, run_id, command.wait_id, approval=command.decision == "approve"
     )
+    # 仅对第 22 课语义等待执行前置 CAS/过期预检与 Web 语义写入，不影响管理员审批他人普通 HITL 等待
+    semantic_decision = None
+    decisions = getattr(service, "semantic_decisions", None)
+    if wait_kind == "semantic" and decisions is not None:
+        cached_receipt, session_id, wait_action_id, private_snap = await asyncio.to_thread(
+            service.hitl.preflight_semantic_decision, run_id, command, context
+        )
+        if cached_receipt is not None:
+            if cached_receipt.get("code") == "approval_expired":
+                response.status_code = 409
+            response.headers["Cache-Control"] = "no-store"
+            return cached_receipt
+        if isinstance(private_snap, dict) and private_snap.get("semanticKind"):
+            semantic_payload = private_snap.get("semanticPayload") or private_snap
+            semantic_decision = await decisions.apply_wait_decision(
+                principal=context,
+                session_id=session_id,
+                run_id=run_id,
+                action_id=wait_action_id,
+                wait_payload=semantic_payload,
+                decision=command.decision,
+                choice_id=command.choice_id,
+                custom_definition=command.custom_definition,
+                draft_fields=command.draft_fields,
+                selected_offer_id=(
+                    str(command.selected_offer_id) if command.selected_offer_id else None
+                ),
+            )
     receipt = await asyncio.to_thread(
         service.hitl.decide,
         run_id,
@@ -397,6 +432,7 @@ async def decide(
         context,
         may_approve=command.decision == "approve",
         boot_id=service.boot_id,
+        semantic_decision=semantic_decision,
     )
     if receipt.get("code") == "approval_expired":
         response.status_code = 409
@@ -419,9 +455,31 @@ async def wait(
         if error.status != 403:
             raise
     response.headers["Cache-Control"] = "no-store"
-    return await asyncio.to_thread(
+    view = await asyncio.to_thread(
         service.hitl.get, run_id, wait_id, context, may_approve=may_approve
     )
+    # 展示语义等待卡时实时刷新候选项或原指标差异，确保已撤权选项不再投影（TECH_DESIGN §4.2-4.3）
+    decisions = getattr(service, "semantic_decisions", None)
+    if view.status == "pending" and view.semantic_kind and decisions is not None:
+        payload = dict(view.semantic_payload or {})
+        if view.semantic_kind == "choice":
+            live_choices = await decisions.refresh_choice_options(
+                principal=context, wait_payload=payload
+            )
+            payload["choices"] = live_choices
+            view = view.model_copy(update={"semantic_payload": payload})
+        elif view.semantic_kind == "semantic_revision" and payload.get("assetId"):
+            preview = await service.semantic_client.revision_preview(
+                context,
+                str(payload["assetId"]),
+                dict(payload.get("proposedFields") or {}),
+            )
+            payload["expectedContentHash"] = preview.get(
+                "contentHash", payload.get("expectedContentHash")
+            )
+            payload["diffs"] = preview.get("diffs", payload.get("diffs"))
+            view = view.model_copy(update={"semantic_payload": payload})
+    return view
 
 
 @router.post("/runs/{run_id}/reconcile", response_model=ControlReceipt)

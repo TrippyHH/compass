@@ -1,0 +1,44 @@
+{
+  "name": "get_metric_definition",
+  "description": "读取当前运行固定清单中指定可见资产（实体、术语或指标）的完整口径定义、公式、单位、粒度、别名与可见关联关系。仅释义查询无需访问业务明细库。",
+  "parameters": {
+    "type": "object",
+    "additionalProperties": false,
+    "description": "get_metric_definition 工具输入契约。",
+    "properties": {
+      "asset_id": {
+        "description": "目标语义资产 UUID（实体、术语或指标均可）",
+        "maxLength": 64,
+        "minLength": 1,
+        "title": "Asset Id",
+        "type": "string"
+      },
+      "version_id": {
+        "anyOf": [
+          {
+            "maxLength": 64,
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "description": "可选的特定版本 UUID，省略则读取固定清单中的生效版本",
+        "title": "Version Id"
+      }
+    },
+    "required": [
+      "asset_id"
+    ],
+    "title": "GetMetricDefinitionInput"
+  },
+  "examples": [
+    {
+      "description": "读取指定语义资产的完整公式与关联实体",
+      "arguments": {
+        "asset_id": "00000000-0000-4000-8000-000000000001"
+      }
+    }
+  ]
+}

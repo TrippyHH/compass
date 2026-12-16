@@ -112,7 +112,7 @@ _DEFAULT_SCENE_PATHS: dict[TaskType, str] = {
     "business_report": "tasks/business_report/scenes/weekly/report.md",
 }
 
-# 各阶段允许暴露给模型的工具集合上界（identify 绝不开放执行工具）
+# 各阶段允许暴露给模型的工具集合上界（identify 绝不开放执行工具；语义治理工具仍由实时权限交集门控）
 _PHASE_TOOLS: dict[ContextPhase, tuple[str, ...]] = {
     "identify": (),
     "plan": ("todo_write",),
@@ -124,6 +124,13 @@ _PHASE_TOOLS: dict[ContextPhase, tuple[str, ...]] = {
         "create_workflow",
         "schedule_read",
         "schedule_write",
+        "search_semantics",
+        "get_metric_definition",
+        "resolve_semantics",
+        "query_metric",
+        "discover_semantic_candidates",
+        "review_semantic_change",
+        "submit_semantic_change",
     ),
     "analyze": (
         "database_query",
@@ -131,6 +138,11 @@ _PHASE_TOOLS: dict[ContextPhase, tuple[str, ...]] = {
         "sub_agent",
         "todo_write",
         "create_workflow",
+        "search_semantics",
+        "get_metric_definition",
+        "resolve_semantics",
+        "query_metric",
+        "discover_semantic_candidates",
     ),
     "generate": ("todo_write", "create_workflow"),
 }

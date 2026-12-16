@@ -61,6 +61,14 @@ export const MODEL_ERRORS = {
   invalid_tool_example_arguments: { message: "工具示例参数不符合代码 Schema。", status: 422 },
   tool_description_too_long: { message: "工具描述与示例总长超出 2000 字符上限。", status: 422 },
   scene_catalog_immutable: { message: "禁止修改场景目录的固定路由属性。", status: 422 },
+  semantic_unavailable: { message: "企业语义治理服务暂时不可用，请稍后重试。", status: 503 },
+  semantic_access_denied: { message: "您无权访问或计算该语义指标，请联系管理员核对授权。", status: 403 },
+  semantic_offer_not_found: { message: "引用的指标计划或查询回执不存在。", status: 404 },
+  semantic_offer_expired: { message: "所选查询结果或计划已过期，请重新查询后再试。", status: 410 },
+  semantic_choice_stale: { message: "候选中部分口径版本或权限已变更，请刷新后重新选择。", status: 409 },
+  semantic_binding_mismatch: { message: "指标执行绑定模板摘要校验未通过，请重新核准绑定。", status: 422 },
+  semantic_as_of_out_of_range: { message: "指定的历史截止时刻晚于本轮允许的可见范围。", status: 422 },
+  semantic_invalid_parameters: { message: "指标查询参数不符合定义要求，请核对日期、维度或筛选值。", status: 422 },
 } as const;
 
 /** Stable safe wording for streamed and synchronous model failures. */

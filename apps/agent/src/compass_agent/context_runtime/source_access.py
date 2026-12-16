@@ -14,7 +14,7 @@ from __future__ import annotations
 
 import logging
 from collections.abc import Sequence
-from typing import Any, Literal
+from typing import TYPE_CHECKING, Any, Literal
 
 import psycopg
 from sqlalchemy import Engine, select
@@ -26,6 +26,9 @@ from compass_agent.data_connections.connections import DataConnections
 from compass_agent.data_connections.retail_access_refs import verify_retail_access_ref
 from compass_agent.models.errors import ModelError
 from compass_agent.schemas import TenantScope, TrustedContext
+
+if TYPE_CHECKING:
+    from compass_agent.semantic.client import WebSemanticClient
 
 logger = logging.getLogger(__name__)
 
@@ -53,9 +56,11 @@ class SourceAccessChecker:
         engine: Engine,
         *,
         data_connections: DataConnections | None = None,
+        semantic_client: WebSemanticClient | None = None,
     ) -> None:
         self._engine = engine
         self._data_connections = data_connections
+        self._semantic_client = semantic_client
 
     def _active_mcp_connections(self, principal: TrustedContext) -> set[str]:
         """读取当前用户在当前工作空间内仍有效的个人 MCP 连接 ID 集合。"""
@@ -80,6 +85,7 @@ class SourceAccessChecker:
         raw_refs: Sequence[Any] | None,
         *,
         purpose: AccessPurpose,
+        pinned_release_ids: list[str] | None = None,
     ) -> None:
         """核验全部来源凭据当前仍获授权；任一项失效抛出 403 source_access_denied。"""
         refs = parse_access_refs(raw_refs)
@@ -101,11 +107,45 @@ class SourceAccessChecker:
 
         bindings_by_id = None
         mcp_ids: set[str] | None = None
+        semantic_refs: list[dict[str, Any]] = []
 
         for ref in refs:
             # 1. 强校验租户与工作空间归属，防跨租户/同租户跨部门重放
             if ref.tenant_id != str(scope.tenant_id) or ref.workspace_id != str(scope.workspace_id):
                 raise ModelError("source_access_denied", 403)
+
+            # 1b. 语义定义与语义绑定来源归集后一次性向 Web 实时复核（严格对齐 verify-access 契约）
+            if ref.kind in {"semantic_definition", "semantic_binding"}:
+                if ref.kind == "semantic_definition":
+                    parts = ref.binding.split(":", 1)
+                    entry: dict[str, Any] = {
+                        "kind": "semantic_definition",
+                        "assetId": parts[0],
+                    }
+                    if len(parts) > 1 and parts[1]:
+                        entry["versionId"] = parts[1]
+                    semantic_refs.append(entry)
+                else:
+                    # 与 execution.py 写入格式 `assetId:versionId:bindingId` 严格对齐
+                    parts = ref.binding.split(":", 2)
+                    if len(parts) == 3 and parts[0] and parts[2]:
+                        entry = {
+                            "kind": "semantic_binding",
+                            "assetId": parts[0],
+                            "bindingId": parts[2],
+                        }
+                        if parts[1]:
+                            entry["versionId"] = parts[1]
+                    elif len(parts) == 2 and parts[0] and parts[1]:
+                        entry = {
+                            "kind": "semantic_binding",
+                            "assetId": parts[0],
+                            "bindingId": parts[1],
+                        }
+                    else:
+                        raise ModelError("source_access_denied", 403)
+                    semantic_refs.append(entry)
+                continue
 
             # 2. 一次性来源不得用于持久产物重开、下载、追问历史或跨步恢复复用
             if ref.kind == "ephemeral":
@@ -164,16 +204,34 @@ class SourceAccessChecker:
                 if not ok:
                     raise ModelError("source_access_denied", 403)
 
+        # 6. 批量实时核验语义定义与语义执行绑定（未配置客户端时 Fail-Closed）
+        if semantic_refs:
+            if self._semantic_client is None:
+                raise ModelError("source_access_denied", 403)
+            verdict = await self._semantic_client.verify_access(
+                principal,
+                refs=semantic_refs,
+                pinned_release_ids=pinned_release_ids,
+            )
+            if not verdict.get("allAllowed"):
+                raise ModelError("source_access_denied", 403)
+
     async def is_authorized(
         self,
         principal: TrustedContext,
         raw_refs: Sequence[Any] | None,
         *,
         purpose: AccessPurpose,
+        pinned_release_ids: list[str] | None = None,
     ) -> bool:
         """便捷布尔封装：仅将 403 转为 False，503 基础设施故障继续上抛避免误判。"""
         try:
-            await self.authorize_refs(principal, raw_refs, purpose=purpose)
+            await self.authorize_refs(
+                principal,
+                raw_refs,
+                purpose=purpose,
+                pinned_release_ids=pinned_release_ids,
+            )
             return True
         except ModelError as exc:
             if exc.code == "source_access_denied" or exc.status == 403:

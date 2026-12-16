@@ -10,6 +10,7 @@ import { RetailConnectionPage } from "@/features/data/retail-connection-page";
 import { AutomationsPage } from "@/features/automations/page";
 import { ModelsPages } from "@/features/models/pages";
 import { PromptOpsPage } from "@/features/promptops/page";
+import { SemanticGovernancePage } from "@/features/semantic/page";
 import type { WorkflowAssetRef } from "@/client/analysis-run";
 import { isModelContract } from "@/contracts/model-contract";
 
@@ -63,6 +64,8 @@ export function ProductContent({ payload }: { payload: PagePayload }) {
       <PromptOpsPage payload={payload} />
     ) : page.id === "data-sources" ? (
       <RetailConnectionPage session={payload.session} />
+    ) : page.id === "data-metrics" ? (
+      <SemanticGovernancePage payload={payload} />
     ) : page.kind === "placeholder" ? (
       <section className="module-placeholder">
         <div className="placeholder-icon">

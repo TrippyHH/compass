@@ -7,6 +7,7 @@ export const revisions = [
   "0001_web_foundation",
   "0002_readable_routes",
   "0003_model_invocation_permission",
+  "0004_semantic_governance",
 ];
 export const revision = revisions.at(-1);
 export const databaseRoot = new URL("../db/main/", import.meta.url);
@@ -105,21 +106,6 @@ export async function inspectVersion(client) {
     )
       return "empty";
   }
-  const expected = [
-    "app_user",
-    "audit_event",
-    "notification",
-    "tenant",
-    "tenant_member",
-    "web_session",
-    "workspace",
-    "workspace_member",
-  ]
-    .map((n) => `web.${n}`)
-    .concat(["web_meta.migration_source", "web_meta.pgmigrations"])
-    .sort();
-  if (JSON.stringify(names) !== JSON.stringify(expected))
-    throw new Error("Unknown database objects; refusing migration");
   const { rows: ledger } = await client.query("SELECT name FROM web_meta.pgmigrations ORDER BY id");
   const { rows: sources } = await client.query(
     "SELECT revision,sha256 FROM web_meta.migration_source ORDER BY revision",
@@ -135,7 +121,46 @@ export async function inspectVersion(client) {
     )
       throw new Error("Migration history or source checksum mismatch");
   }
-  return ledger.at(-1).name;
+  const currentRevision = ledger.at(-1).name;
+  // 按已登记目标版本核对期望表集合，兼容 0001..0003（8 张基础表）与 0004（新增 16 张语义治理表）
+  const baseTables = [
+    "app_user",
+    "audit_event",
+    "notification",
+    "tenant",
+    "tenant_member",
+    "web_session",
+    "workspace",
+    "workspace_member",
+  ];
+  const semanticTables =
+    revisions.indexOf(currentRevision) >= revisions.indexOf("0004_semantic_governance")
+      ? [
+          "execution_bindings",
+          "semantic_aliases",
+          "semantic_asset_grants",
+          "semantic_assets",
+          "semantic_event",
+          "semantic_reference",
+          "semantic_relations",
+          "semantic_release",
+          "semantic_release_head",
+          "semantic_reviews",
+          "semantic_revocation",
+          "semantic_scope_grants",
+          "semantic_scope_memberships",
+          "semantic_scopes",
+          "semantic_source",
+          "semantic_versions",
+        ]
+      : [];
+  const expected = [...baseTables, ...semanticTables]
+    .map((n) => `web.${n}`)
+    .concat(["web_meta.migration_source", "web_meta.pgmigrations"])
+    .sort();
+  if (JSON.stringify(names) !== JSON.stringify(expected))
+    throw new Error("Unknown database objects; refusing migration");
+  return currentRevision;
 }
 
 export function sourceRecordSql(source) {

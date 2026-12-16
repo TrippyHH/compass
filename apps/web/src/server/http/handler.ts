@@ -5,6 +5,7 @@ import { handleDurableAnalysis, isDurableAnalysisRoute } from "./durable-analysi
 import { handleModelRequest, isModelRoute } from "./model-handler";
 import { handlePromptOpsRequest, isPromptOpsRoute } from "./promptops-handler";
 import { handleRetailConnection } from "./retail-connection-handler";
+import { handleSemanticRequest, isSemanticRoute } from "./semantic-handler";
 import * as dto from "../../contracts/web";
 import {
   sessionSchema,
@@ -57,6 +58,8 @@ async function dispatchWebRequest(request: Request): Promise<Response> {
     const token = tokenFromCookie(request.headers.get("cookie"));
     // 精确匹配 PromptOps 与启动卡片路由，防止落入 analysis / models 通配分支
     if (isPromptOpsRoute(route)) return handlePromptOpsRequest(request, token);
+    // 第 22 课企业经营语义治理管理台与授权接口
+    if (isSemanticRoute(route)) return handleSemanticRequest(request, token);
     if (isDurableAnalysisRoute(route, request)) return handleDurableAnalysis(request, token);
     if (isAnalysisRunRoute(route)) return handleAnalysisRunRequest(request, token);
     if (isModelRoute(route)) return handleModelRequest(request, token);

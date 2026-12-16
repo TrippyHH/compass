@@ -1,0 +1,39 @@
+{
+  "packageLocator": "compass-retail/semantic-content",
+  "datasetRelease": "diagnostic-v3-20261019",
+  "defaultSchema": "retail_course",
+  "defaultTimezone": "Asia/Shanghai",
+  "platformAdminUserId": "99500000-0000-4000-8000-000000000001",
+  "tenants": [
+    {
+      "key": "t101",
+      "retailTenantId": 101,
+      "tenantId": "99500000-0000-4000-8000-000000000010",
+      "workspaceId": "99500000-0000-4000-8000-000000000020",
+      "tenantName": "远山零售",
+      "workspaceName": "经营总部",
+      "adminUserId": "99500000-0000-4000-8000-000000000002",
+      "analystUserId": "99500000-0000-4000-8000-000000000003",
+      "departments": [
+        { "key": "sales", "displayName": "销售部" },
+        { "key": "finance", "displayName": "财务部" },
+        { "key": "marketing", "displayName": "营销部" }
+      ]
+    },
+    {
+      "key": "t102",
+      "retailTenantId": 102,
+      "tenantId": "99500000-0000-4000-8000-000000000011",
+      "workspaceId": "99500000-0000-4000-8000-000000000022",
+      "tenantName": "星河商贸",
+      "workspaceName": "电商运营",
+      "adminUserId": "99500000-0000-4000-8000-000000000006",
+      "analystUserId": null,
+      "departments": [
+        { "key": "sales", "displayName": "销售部" },
+        { "key": "finance", "displayName": "财务部" },
+        { "key": "marketing", "displayName": "营销部" }
+      ]
+    }
+  ]
+}

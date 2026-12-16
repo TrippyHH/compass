@@ -1,0 +1,71 @@
+{
+  "name": "submit_semantic_change",
+  "description": "仅在获授权语义维护者明确要求送审且前置审查无阻断项时调用，校验草稿摘要后提交进入业务与数据两级人工审批。不直接发布或跳过双人审批。",
+  "parameters": {
+    "type": "object",
+    "additionalProperties": false,
+    "description": "submit_semantic_change 工具输入契约。",
+    "properties": {
+      "version_id": {
+        "description": "待送审的语义资产草稿版本 UUID",
+        "maxLength": 64,
+        "minLength": 1,
+        "title": "Version Id",
+        "type": "string"
+      },
+      "expected_digest": {
+        "description": "review_semantic_change 返回的草稿内容摘要，用于防并发漂移",
+        "maxLength": 128,
+        "minLength": 1,
+        "title": "Expected Digest",
+        "type": "string"
+      },
+      "note": {
+        "description": "本次送审的业务变更说明",
+        "maxLength": 500,
+        "minLength": 1,
+        "title": "Note",
+        "type": "string"
+      },
+      "request_key": {
+        "description": "本次送审动作的幂等请求键",
+        "maxLength": 128,
+        "minLength": 1,
+        "title": "Request Key",
+        "type": "string"
+      },
+      "binding_id": {
+        "anyOf": [
+          {
+            "maxLength": 64,
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "description": "可选关联的本地可执行绑定 UUID",
+        "title": "Binding Id"
+      }
+    },
+    "required": [
+      "version_id",
+      "expected_digest",
+      "note",
+      "request_key"
+    ],
+    "title": "SubmitSemanticChangeInput"
+  },
+  "examples": [
+    {
+      "description": "在维护者明确要求时提交已审查草稿进入两级人工审批",
+      "arguments": {
+        "version_id": "00000000-0000-4000-8000-000000000003",
+        "expected_digest": "0000000000000000000000000000000000000000000000000000000000000000",
+        "note": "完成净 ROAS 扣减渠道返点口径修订，申请业务与数据审批",
+        "request_key": "submit-net-roas-v2"
+      }
+    }
+  ]
+}

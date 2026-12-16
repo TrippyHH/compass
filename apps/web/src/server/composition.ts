@@ -175,19 +175,52 @@ export async function authorizeRuntime(
         requirePermission(current, "models.invoke", scope);
       }
     }
-    // 第 21 课：基于现有有效权限目录输出有界 capabilityGrants，供 Agent 按阶段门控工具与 Skill
+    // 第 21/22 课：输出有界 capabilityGrants 与可信组织时区信息，供 Agent 受理与工具装配使用
+    const tenantInfoRow = await client.query<{ name: string; timezone: string }>(
+      "SELECT name, timezone FROM web.tenant WHERE id = $1",
+      [context.scope.tenant_id],
+    );
+    const hasAnalysis = allowed(current, "module.analysis", scope);
+    const hasAdminData = allowed(current, "module.admin.data", scope);
     return {
       details: current.role === "admin",
       revision: current.authzVersion,
+      runFacts: {
+        tenantId: context.scope.tenant_id,
+        tenantName: tenantInfoRow.rows[0]?.name ?? "",
+        workspaceId: context.scope.workspace_id,
+        workspaceName: workspace.name,
+        timezone: tenantInfoRow.rows[0]?.timezone || "Asia/Shanghai",
+      },
       capabilityGrants: {
-        analysis: allowed(current, "module.analysis", scope),
+        analysis: hasAnalysis,
         modelsInvoke: allowed(current, "models.invoke", scope),
         plugins: allowed(current, "module.plugins", scope),
         automations: allowed(current, "module.automations", scope),
+        semanticsRead:
+          allowed(current, "semantics.read", scope) || hasAnalysis || hasAdminData || current.role === "admin",
+        semanticsDraft:
+          allowed(current, "semantics.draft", scope) || hasAdminData || current.role === "admin",
+        semanticsQuery:
+          allowed(current, "semantics.query", scope) || hasAdminData || current.role === "admin",
+        semanticsManage:
+          allowed(current, "semantics.manage", scope) || hasAdminData || current.role === "admin",
+        semanticsApprove:
+          allowed(current, "semantics.approve", scope) || hasAdminData || current.role === "admin",
+        semanticsPublish:
+          allowed(current, "semantics.publish", scope) || hasAdminData || current.role === "admin",
         revision: current.authzVersion,
       },
     };
   });
+}
+
+/** 在既有数据库事务快照内计算当前会话的 X-Compass-View-Revision，防止前端视图版本漂移误刷新。 */
+export async function snapshotViewRevision(
+  client: SqlClient,
+  actor: Awaited<ReturnType<ReturnType<typeof bindIdentity>["requireActor"]>>,
+): Promise<string> {
+  return bindUseCases(client).queries.snapshotRevision(actor);
 }
 
 /** One request owns one connection and snapshot. Revision is read before that transaction commits. */
@@ -219,10 +252,11 @@ export async function ready() {
       "SELECT name FROM web_meta.pgmigrations ORDER BY id",
     );
     if (
-      rows.length !== 3 ||
+      rows.length !== 4 ||
       rows[0].name !== "0001_web_foundation" ||
       rows[1].name !== "0002_readable_routes" ||
-      rows[2].name !== "0003_model_invocation_permission"
+      rows[2].name !== "0003_model_invocation_permission" ||
+      rows[3].name !== "0004_semantic_governance"
     )
       throw new ApplicationError("unavailable", "数据库版本不可用。");
     return { status: "ready" as const };

@@ -2190,6 +2190,32 @@
       "DecisionCommand": {
         "additionalProperties": false,
         "properties": {
+          "choiceId": {
+            "anyOf": [
+              {
+                "maxLength": 160,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Choiceid"
+          },
+          "customDefinition": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Customdefinition"
+          },
           "decision": {
             "enum": [
               "approve",
@@ -2202,6 +2228,19 @@
             "format": "uuid",
             "title": "Decisionid",
             "type": "string"
+          },
+          "draftFields": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Draftfields"
           },
           "expectedVersion": {
             "minimum": 1,
@@ -2227,6 +2266,19 @@
             "format": "uuid",
             "title": "Requestid",
             "type": "string"
+          },
+          "selectedOfferId": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Selectedofferid"
           },
           "waitId": {
             "format": "uuid",
@@ -7272,6 +7324,37 @@
             ],
             "title": "Reasoncode"
           },
+          "semanticKind": {
+            "anyOf": [
+              {
+                "enum": [
+                  "choice",
+                  "semantic_result_choice",
+                  "semantic_draft",
+                  "semantic_revision"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Semantickind"
+          },
+          "semanticPayload": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Semanticpayload"
+          },
           "status": {
             "enum": [
               "pending",
@@ -10478,6 +10561,310 @@
         "title": "SchedulingPublic",
         "type": "object"
       },
+      "SemanticResultActionRequest": {
+        "additionalProperties": false,
+        "description": "用户在 Chat 建议卡勾选保存或忽略单项建议的动作命令。",
+        "properties": {
+          "action": {
+            "enum": [
+              "save",
+              "dismiss"
+            ],
+            "title": "Action",
+            "type": "string"
+          },
+          "fields": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Fields"
+          },
+          "offerId": {
+            "format": "uuid",
+            "title": "Offerid",
+            "type": "string"
+          },
+          "requestKey": {
+            "anyOf": [
+              {
+                "maxLength": 160,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Requestkey"
+          }
+        },
+        "required": [
+          "offerId",
+          "action"
+        ],
+        "title": "SemanticResultActionRequest",
+        "type": "object"
+      },
+      "SemanticResultActionResponse": {
+        "additionalProperties": false,
+        "description": "处理单项建议动作后的幂等回执。",
+        "properties": {
+          "assetId": {
+            "anyOf": [
+              {
+                "pattern": "^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Assetid"
+          },
+          "offerId": {
+            "pattern": "^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$",
+            "title": "Offerid",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "saved",
+              "dismissed"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "versionId": {
+            "anyOf": [
+              {
+                "pattern": "^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Versionid"
+          }
+        },
+        "required": [
+          "offerId",
+          "status"
+        ],
+        "title": "SemanticResultActionResponse",
+        "type": "object"
+      },
+      "SemanticResultSuggestion": {
+        "additionalProperties": false,
+        "description": "Chat 回答下方可勾选保存为指标草稿的单条建议项。",
+        "properties": {
+          "expiresAt": {
+            "title": "Expiresat",
+            "type": "string"
+          },
+          "fields": {
+            "additionalProperties": true,
+            "title": "Fields",
+            "type": "object"
+          },
+          "offerId": {
+            "pattern": "^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$",
+            "title": "Offerid",
+            "type": "string"
+          },
+          "resultRef": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Resultref"
+          },
+          "reuseReason": {
+            "default": "",
+            "maxLength": 500,
+            "title": "Reusereason",
+            "type": "string"
+          },
+          "savedAssetId": {
+            "anyOf": [
+              {
+                "pattern": "^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Savedassetid"
+          },
+          "savedVersionId": {
+            "anyOf": [
+              {
+                "pattern": "^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Savedversionid"
+          },
+          "status": {
+            "enum": [
+              "active",
+              "saved",
+              "dismissed",
+              "consumed"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "offerId",
+          "status",
+          "expiresAt"
+        ],
+        "title": "SemanticResultSuggestion",
+        "type": "object"
+      },
+      "SemanticResultsListResponse": {
+        "additionalProperties": false,
+        "description": "指定 Run 下的主动建议保存卡列表。",
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/SemanticResultSuggestion"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "runId": {
+            "pattern": "^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$",
+            "title": "Runid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "runId"
+        ],
+        "title": "SemanticResultsListResponse",
+        "type": "object"
+      },
+      "SemanticTrialRequest": {
+        "additionalProperties": false,
+        "description": "Web 治理端向 Agent 发起的真实受管连接试算请求。",
+        "properties": {
+          "accessRequirements": {
+            "additionalProperties": true,
+            "title": "Accessrequirements",
+            "type": "object"
+          },
+          "bindingId": {
+            "pattern": "^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$",
+            "title": "Bindingid",
+            "type": "string"
+          },
+          "connectionId": {
+            "pattern": "^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$",
+            "title": "Connectionid",
+            "type": "string"
+          },
+          "paramSchema": {
+            "additionalProperties": true,
+            "title": "Paramschema",
+            "type": "object"
+          },
+          "params": {
+            "additionalProperties": true,
+            "title": "Params",
+            "type": "object"
+          },
+          "sqlBody": {
+            "maxLength": 65536,
+            "minLength": 1,
+            "title": "Sqlbody",
+            "type": "string"
+          },
+          "targetHash": {
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Targethash",
+            "type": "string"
+          }
+        },
+        "required": [
+          "bindingId",
+          "connectionId",
+          "sqlBody",
+          "targetHash",
+          "paramSchema"
+        ],
+        "title": "SemanticTrialRequest",
+        "type": "object"
+      },
+      "SemanticTrialResponse": {
+        "additionalProperties": false,
+        "description": "受管连接执行试算后的实测返回值与状态。",
+        "properties": {
+          "actualStatus": {
+            "maxLength": 64,
+            "title": "Actualstatus",
+            "type": "string"
+          },
+          "actualValue": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "integer"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Actualvalue"
+          },
+          "dataRelease": {
+            "default": "",
+            "maxLength": 120,
+            "title": "Datarelease",
+            "type": "string"
+          },
+          "rowCount": {
+            "minimum": 0,
+            "title": "Rowcount",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "actualStatus",
+          "rowCount"
+        ],
+        "title": "SemanticTrialResponse",
+        "type": "object"
+      },
       "SessionAccepted": {
         "additionalProperties": false,
         "properties": {
@@ -12566,6 +12953,37 @@
             "title": "Runversion",
             "type": "integer"
           },
+          "semanticKind": {
+            "anyOf": [
+              {
+                "enum": [
+                  "choice",
+                  "semantic_result_choice",
+                  "semantic_draft",
+                  "semantic_revision"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Semantickind"
+          },
+          "semanticPayload": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Semanticpayload"
+          },
           "status": {
             "enum": [
               "pending",
@@ -14224,6 +14642,266 @@
         "summary": "Inspect Sandbox",
         "tags": [
           "analysis"
+        ]
+      }
+    },
+    "/v1/analysis/runs/{run_id}/semantic-results": {
+      "get": {
+        "description": "读取指定 Run 下属于当前用户的待保存指标建议卡列表（最多 3 项）。",
+        "operationId": "list_run_semantic_results",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Run Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-compass-context",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Compass-Context"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SemanticResultsListResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ModelErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ModelErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ModelErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ModelErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ModelErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ModelErrorResponse"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "List Run Semantic Results",
+        "tags": [
+          "semantic"
+        ]
+      },
+      "post": {
+        "description": "逐项确认保存某条建议为指标草稿或标记暂不保存（支持失败单项独立重试与幂等返回）。",
+        "operationId": "act_on_run_semantic_result",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Run Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-compass-context",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Compass-Context"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SemanticResultActionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SemanticResultActionResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ModelErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ModelErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ModelErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ModelErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ModelErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ModelErrorResponse"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Act On Run Semantic Result",
+        "tags": [
+          "semantic"
         ]
       }
     },
@@ -21673,6 +22351,132 @@
         "summary": "Get Tree",
         "tags": [
           "promptops"
+        ]
+      }
+    },
+    "/v1/semantic/trial": {
+      "post": {
+        "description": "在当前工作区受管只读数据库连接上校验并执行绑定试算，返回实测汇总值与状态。",
+        "operationId": "semantic_binding_trial",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-compass-context",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Compass-Context"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SemanticTrialRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SemanticTrialResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ModelErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ModelErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ModelErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ModelErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ModelErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ModelErrorResponse"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Run Semantic Trial",
+        "tags": [
+          "semantic"
         ]
       }
     }

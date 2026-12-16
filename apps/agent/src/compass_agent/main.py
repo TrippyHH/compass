@@ -19,6 +19,7 @@ from compass_agent.api.runs import router as run_router
 from compass_agent.api.runtime_diagnostics import router as runtime_diagnostics_router
 from compass_agent.api.scheduler_triggers import router as scheduler_triggers_router
 from compass_agent.api.schedules import router as schedules_router
+from compass_agent.api.semantic import router as semantic_router
 from compass_agent.api.sessions import internal_router
 from compass_agent.api.sessions import router as session_router
 from compass_agent.api.workflows import router as workflow_asset_router
@@ -42,6 +43,7 @@ from compass_agent.runtime.deployment import REVISION
 from compass_agent.runtime.durable_service import DurableRuntime
 from compass_agent.runtime.session_management import process_titles
 from compass_agent.schemas import DemoOverview, Health
+from compass_agent.semantic.entities import SemanticMetricOffer
 from compass_agent.settings import get_settings
 from compass_agent.tools.contracts import ToolBatchPolicy
 from compass_agent.tools.loader import ToolLoader
@@ -198,6 +200,7 @@ def readiness(request: Request) -> Health:
                 PromptGeneration,
                 PromptHead,
                 PromptCommand,
+                SemanticMetricOffer,
             ):
                 connection.execute(select(model).limit(0))
             for table in Base.metadata.tables.values():
@@ -254,6 +257,7 @@ app.include_router(runtime_diagnostics_router)
 app.include_router(retail_connection_router)
 app.include_router(promptops_router)
 app.include_router(prompt_starters_router)
+app.include_router(semantic_router)
 
 
 @app.exception_handler(PromptOpsError)
@@ -300,6 +304,7 @@ async def request_validation_handler(request, error):
             "/v1/mcp/",
             "/v1/promptops",
             "/v1/prompt-starters",
+            "/v1/semantic",
             "/v1/internal/analysis/",
             "/internal/runtime/",
         )

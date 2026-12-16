@@ -4,6 +4,8 @@
 
 `compose/compose.yaml` 提供带 pgvector 的 PostgreSQL 17 与持久 Redis，镜像以 digest 固定；当前不启用向量扩展或创建向量索引。`app` profile 加入 Agent 迁移与 seed、Web 独立数据库供应/迁移、FastAPI 与 Next.js standalone。`web` profile 只启动 PostgreSQL、Web 迁移和 Web，无 Python 服务依赖。所有宿主机端口绑定 127.0.0.1；演示账号和合成数据仅供本地。
 
+Redis 默认映射到 `127.0.0.1:56379`。如果 Windows 将该端口列入 TCP 排除范围，使用 `pnpm start` 时可在根 `.env` 设置 `COMPASS_REDIS_HOST_PORT=16379`，并将 `COMPASS_REDIS_URL` 中的端口同步改为 `16379`，保留原数据库编号。容器间仍通过 `redis:6379` 连接。
+
 根目录使用以下统一入口，镜像构建上下文始终为 Compass 根目录：
 
 ```bash

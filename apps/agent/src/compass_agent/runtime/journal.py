@@ -109,6 +109,14 @@ class ExecutionJournal:
         self.prompt_reader = getattr(store, "prompt_reader", None)
         self.source_access_check: Callable[[list[dict]], Awaitable[None]] | None = None
         self.grants_refresh: Callable[[], Awaitable[dict[str, bool]]] | None = None
+        # 第 22 课：固定时间/组织快照、固定语义发布清单、本轮正式回执与实时上下文缓存
+        self.run_facts: dict | None = run.config_snapshot.get("runFacts")
+        self.semantic_registry: dict | None = (self.context_runtime or {}).get(
+            "registry"
+        ) or run.config_snapshot.get("semanticRegistry")
+        self.session_id: UUID = run.session_id
+        self.formal_receipts: list[dict] = []
+        self.semantic_context_cache: dict | None = None
 
     def business_state(self):
         return {path: provider() for path, provider in self.state_providers.items()}
@@ -848,6 +856,72 @@ class ExecutionJournal:
                     action.state, action.updated_at = "denied", now()
             attempt.status, attempt.finished_at = "canceled", now()
             attempt.error_code = "user_canceled"
+
+    def read_accepted(self, key: str, inputs, definition: dict | None = None):
+        """只读检查给定 node_key 是否已有已接受结果；命中则核对摘要并原样返回，不新建尝试。"""
+        request_digest = digest(inputs)
+        with Session(self.store.engine) as tx:
+            step = tx.scalar(
+                select(AgentStep).where(AgentStep.run_id == self.run_id, AgentStep.node_key == key)
+            )
+            if step is None or not step.accepted_attempt_id:
+                return None
+            if step.input_sha256 != request_digest or step.definition_snapshot != (
+                definition or {}
+            ):
+                raise ModelError("workflow_replay_mismatch", 409)
+            attempt = tx.get(AgentAttempt, step.accepted_attempt_id)
+            if attempt is None or attempt.output_content is None:
+                raise ModelError("checkpoint_corrupt", 409)
+            value = self.store.private.open(self.run_id, "attempt-output", attempt.output_content)
+            if digest(value) != attempt.output_sha256:
+                raise ModelError("checkpoint_corrupt", 409)
+            return value["result"]
+
+    async def local_read_settled(self, key: str, inputs, operation, *, should_accept):
+        """对可能挂起等待人工决策的进程内工具提供确定性日记记录与检查点重放。
+
+        关键不变量：
+        - 已接受步骤在 BoundaryYield 或接管恢复时直接重放原字节载荷，
+          绝不重复调外部服务或重建随机 UUID；
+        - 若本次求值仍需人工介入（should_accept(result) 为 False），不写入已接受步骤，
+          允许用户提交决策后在原 call_id 上再次求值；
+        - 一旦求值收敛（should_accept(result) 为 True），原子写入步骤与检查点，
+          维持后续续接摘要一致。
+        """
+        definition = {"environment": "in_process"}
+        saved = await asyncio.to_thread(self.read_accepted, key, inputs, definition)
+        if saved is not None:
+            return saved
+        await self.gate()
+        result = await operation()
+        if not should_accept(result):
+            return result
+        step, attempt, existing = await asyncio.to_thread(
+            self.prepare, "tool", key, inputs, definition
+        )
+        if existing is not None:
+            return existing["result"]
+        state = self.business_state()
+
+        def accept():
+            with self.store.transaction() as tx:
+                session, run = self.store.lock(tx, self.run_id)
+                return self.accept_in_transaction(
+                    tx,
+                    session,
+                    run,
+                    step,
+                    attempt,
+                    {"result": result, "continuation": None, "budget": {}},
+                    business_state=state,
+                    boundary=True,
+                    expected_attempt_status="prepared",
+                )
+
+        if await asyncio.to_thread(accept):
+            raise BoundaryYield()
+        return result
 
     async def local_read(self, key, inputs, operation):
         step, attempt, saved = await asyncio.to_thread(

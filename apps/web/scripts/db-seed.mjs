@@ -2,6 +2,11 @@ import { randomUUID } from "node:crypto";
 import { parseArgs } from "node:util";
 import { pathToFileURL } from "node:url";
 import { cli, connectManaged } from "./db-common.mjs";
+import {
+  installRetailSemanticsV1,
+  publishRetailSemanticsV2,
+  publishRetailSemanticsV3,
+} from "./retail-semantic-release.mjs";
 import { encodePassword } from "../src/server/modules/identity/infrastructure/password.ts";
 import { DEFAULT_TEMPLATES } from "../src/server/modules/access/domain/permissions.ts";
 
@@ -93,10 +98,25 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href)
   cli(async () => {
     const { values } = parseArgs({ options: { fixture: { type: "string" } } });
     if (!values.fixture) {
-      console.log("Web seed skipped: request --fixture teaching explicitly.");
+      console.log("Web seed skipped: request --fixture teaching|retail-semantics|retail-semantics-v2|retail-semantics-v3 explicitly.");
       return;
     }
-    if (values.fixture !== "teaching") throw new Error("Unknown fixture");
-    if (!process.env.WEB_FIXTURE_PASSWORD) throw new Error("WEB_FIXTURE_PASSWORD is required");
-    console.log(JSON.stringify(await seedTeaching(process.env.WEB_FIXTURE_PASSWORD)));
+    if (values.fixture === "teaching") {
+      if (!process.env.WEB_FIXTURE_PASSWORD) throw new Error("WEB_FIXTURE_PASSWORD is required");
+      console.log(JSON.stringify(await seedTeaching(process.env.WEB_FIXTURE_PASSWORD)));
+      return;
+    }
+    if (values.fixture === "retail-semantics") {
+      console.log(JSON.stringify(await installRetailSemanticsV1()));
+      return;
+    }
+    if (values.fixture === "retail-semantics-v2") {
+      console.log(JSON.stringify(await publishRetailSemanticsV2()));
+      return;
+    }
+    if (values.fixture === "retail-semantics-v3") {
+      console.log(JSON.stringify(await publishRetailSemanticsV3()));
+      return;
+    }
+    throw new Error("Unknown fixture");
   });

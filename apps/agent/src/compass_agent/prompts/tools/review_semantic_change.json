@@ -1,0 +1,30 @@
+{
+  "name": "review_semantic_change",
+  "description": "审查指定语义资产草稿版本，返回口径摘要、阻断性校验发现、同名冲突告警与下游引用影响清单，供获授权维护者在送审前评估变更风险。",
+  "parameters": {
+    "type": "object",
+    "additionalProperties": false,
+    "description": "review_semantic_change 工具输入契约。",
+    "properties": {
+      "version_id": {
+        "description": "待审查的语义资产草稿版本 UUID",
+        "maxLength": 64,
+        "minLength": 1,
+        "title": "Version Id",
+        "type": "string"
+      }
+    },
+    "required": [
+      "version_id"
+    ],
+    "title": "ReviewSemanticChangeInput"
+  },
+  "examples": [
+    {
+      "description": "送审前审查指标草稿的校验发现与反向依赖影响",
+      "arguments": {
+        "version_id": "00000000-0000-4000-8000-000000000003"
+      }
+    }
+  ]
+}

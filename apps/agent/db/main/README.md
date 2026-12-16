@@ -1,6 +1,6 @@
 # Agent / main 数据库
 
-Owner 为 `agent/main`，PostgreSQL 17。迁移唯一源为 [Alembic revisions](../../migrations/versions/)，受管工具为 [database.py](../../scripts/database.py)。当前版本 `0016`：保留 `0001` 的演示数据，0002 增加 `model_provider`、`model_change`、`model_call`，0003 将已有 `aliyun_decision` 绑定迁移为通用 `systemone_decision`，保持 ID、型号、凭据、配置版本和历史记录。0004 为调用表追加可空 `execution` JSON，记录至多两次尝试的安全摘要；旧行保持 null。0005 新增每个工作区一行的 `retail_connection`，配置密码加密，更新按 revision 比较。0006 将旧 Retail 记录复制为工作区默认连接，保留密码密文和 revision，再移除原表。新 `data_connection` 同时支持普通 PostgreSQL 与 MySQL。0007 追加 `workflow_asset`，保存工作区个人的 JS 源码、摘要与运行契约。0008 增加 MCP 配置和 Sandbox 租约。0009 增加持久运行实体及物理模型尝试，扩展调用表的加密输入/输出。0010 增加运行调度。`0011` 增加会话标题状态、任务领取信息与软删除时间。0012 给工作流资产增加工具说明和参数 JSON Schema。0013 为 Provider 增加可空的模型容量元数据和生成默认值。0014 新增工作流软删除。0015 新增计划、触发、角色控制及回收和发布租约。0016 新增 PromptOps 五张受管表、步骤准备上下文、消息来源引用与 JSON/Markdown 交付物 MIME 约束，并清空执行策略指纹。Provider 凭据与 Runtime 内容使用不同用途的密文。
+Owner 为 `agent/main`，PostgreSQL 17。迁移唯一源为 [Alembic revisions](../../migrations/versions/)，受管工具为 [database.py](../../scripts/database.py)。当前版本 `0017`：保留 `0001` 的演示数据，0002 增加 `model_provider`、`model_change`、`model_call`，0003 将已有 `aliyun_decision` 绑定迁移为通用 `systemone_decision`，保持 ID、型号、凭据、配置版本和历史记录。0004 为调用表追加可空 `execution` JSON，记录至多两次尝试的安全摘要；旧行保持 null。0005 新增每个工作区一行的 `retail_connection`，配置密码加密，更新按 revision 比较。0006 将旧 Retail 记录复制为工作区默认连接，保留密码密文和 revision，再移除原表。新 `data_connection` 同时支持普通 PostgreSQL 与 MySQL。0007 追加 `workflow_asset`，保存工作区个人的 JS 源码、摘要与运行契约。0008 增加 MCP 配置和 Sandbox 租约。0009 增加持久运行实体及物理模型尝试，扩展调用表的加密输入/输出。0010 增加运行调度。`0011` 增加会话标题状态、任务领取信息与软删除时间。0012 给工作流资产增加工具说明和参数 JSON Schema。0013 为 Provider 增加可空的模型容量元数据和生成默认值。0014 新增工作流软删除。0015 新增计划、触发、角色控制及回收和发布租约。0016 新增 PromptOps 五张受管表、步骤准备上下文、消息来源引用与 JSON/Markdown 交付物 MIME 约束，并清空执行策略指纹。Provider 凭据与 Runtime 内容使用不同用途的密文。
 
 ## 配置与执行
 
@@ -88,3 +88,7 @@ Feature 985，owner `agent/main`，起点 0008、终点 0009。迁移真源为 `
 ## 0016 PromptOps 资产与 Context Runtime
 
 Feature 975，owner `agent/main`，从 0015 升至 0016。迁移真源见 [0016_prompt_context.py](../../migrations/versions/0016_prompt_context.py)，派生增量见 [0015__0016.sql](sql/upgrades/0015__0016.sql)。新增 `prompt_file`、`prompt_version`、`prompt_generation`、`prompt_head`（初始化 `(1, NULL, 0)`）与 `prompt_command`；扩展 `agent_step.prepared_context`、`agent_message.source_refs` 与 `agent_artifact.media_type`（新增 `application/json`、`text/markdown`）；并清空 `agent_runtime_control` 的 `execution` 策略指纹供新版消费者重新登记。运行账号对不可变版本、代次与命令表仅获 `SELECT, INSERT` 权限，Scheduler 不获提示词写权限。迁移、重启与普通 seed 均不自动导入或覆盖线上提示词，须由平台管理员在 PromptOps 显式导入并整体发布生成 `S001`。
+
+## 0017 企业经营语义运行时私有引用
+
+Feature 974，owner `agent/main`，从 0016 升至 0017。迁移真源见 [0017_semantic_runtime.py](../../migrations/versions/0017_semantic_runtime.py)，派生增量见 [0016__0017.sql](sql/upgrades/0016__0017.sql)。新增 `semantic_metric_offer` 表保存经 `PrivateState` AES-GCM 加密的查询计划 `query_ref`、搜索游标、正式/开放查询回执、口径选择与草稿提议；Run 固定的语义发布清单 ID 与摘要直接写入 `agent_run.config_snapshot.contextRuntime.registry`。运行角色仅获 `SELECT, INSERT, UPDATE`（禁止 `DELETE`），Scheduler 无任何权限；并清空执行策略指纹供新版消费者重新登记。

@@ -1,0 +1,138 @@
+{
+  "name": "discover_semantic_candidates",
+  "description": "基于同会话已授权查询结果提名可复用指标保存建议（trigger=suggest，单轮最多 3 项，自动排重），或响应用户明确要求创建指标草稿（trigger=requested）及修订已有可维护指标（填写 revise_metric 与 fields）。未获用户卡片确认前不会直接写入或发布目录。",
+  "parameters": {
+    "type": "object",
+    "additionalProperties": false,
+    "description": "discover_semantic_candidates 工具输入契约。",
+    "properties": {
+      "source_refs": {
+        "anyOf": [
+          {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "description": "可选的已授权来源或结果引用 ID 列表",
+        "title": "Source Refs"
+      },
+      "owner_scope_id": {
+        "anyOf": [
+          {
+            "maxLength": 64,
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "description": "可选的目标维护归属范围 UUID，默认归属本人个人范围",
+        "title": "Owner Scope Id"
+      },
+      "usage_scope_id": {
+        "anyOf": [
+          {
+            "maxLength": 64,
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "description": "可选的目标使用可见范围 UUID",
+        "title": "Usage Scope Id"
+      },
+      "result_ref": {
+        "anyOf": [
+          {
+            "maxLength": 64,
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "description": "关联的同会话开放查询或正式查询回执 UUID",
+        "title": "Result Ref"
+      },
+      "trigger": {
+        "default": "suggest",
+        "description": "触发方式：suggest（本轮开放查询后主动提名，最多 3 项）；requested（用户明确要求建草稿或修订）",
+        "enum": [
+          "suggest",
+          "requested"
+        ],
+        "title": "Trigger",
+        "type": "string"
+      },
+      "reuse_reason": {
+        "anyOf": [
+          {
+            "maxLength": 300,
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "description": "提名该指标具备团队或周期复用价值的简明理由",
+        "title": "Reuse Reason"
+      },
+      "revise_metric": {
+        "anyOf": [
+          {
+            "maxLength": 120,
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "description": "修订已有指标时填写目标指标名称、代码或资产 UUID",
+        "title": "Revise Metric"
+      },
+      "fields": {
+        "anyOf": [
+          {
+            "additionalProperties": true,
+            "type": "object"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "description": "提议保存或修订的指标字段（name/code/domain/unit/summary/formula/grain/eventTimeField 等）",
+        "title": "Fields"
+      }
+    },
+    "title": "DiscoverSemanticCandidatesInput"
+  },
+  "examples": [
+    {
+      "description": "在开放查询完成后提名具备复用价值的指标保存建议",
+      "arguments": {
+        "trigger": "suggest",
+        "reuse_reason": "每周经营例会复核渠道首报与终报差异时均需使用",
+        "fields": {
+          "name": "渠道首报终报差额",
+          "domain": "sales",
+          "unit": "cny_cent",
+          "summary": "同一周期最新报送实付额减去首次报送实付额",
+          "formula": "SUM(latest_paid_cent) - SUM(first_paid_cent)"
+        }
+      }
+    }
+  ]
+}

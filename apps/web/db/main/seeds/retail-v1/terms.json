@@ -1,0 +1,143 @@
+[
+  {
+    "code": "term.sales_amount",
+    "domain": "sales",
+    "scopeType": "tenant",
+    "name": "销售额",
+    "summary": "跨部门核心歧义词，可指按成功支付归期的支付 GMV、扣退款后的现金流净 GMV 或按妥投/退货入账的财务确认收入。",
+    "summaryV3": "跨部门歧义词：按成功支付事件归期请用「支付 GMV」，按支付减同期退款请用「现金流净 GMV」，按履约妥投/退货财务入账请用「确认收入」；上下文仍不明确时须请用户选择口径。",
+    "aliases": [
+      { "text": "销售额", "kind": "preferred" },
+      { "text": "成交额", "kind": "synonym" },
+      { "text": "销售金额", "kind": "synonym" },
+      { "text": "GMV", "kind": "abbreviation" }
+    ],
+    "denotes": ["sales.paid_gmv", "sales.net_gmv", "finance.recognized_revenue"],
+    "examples": ["上月销售额是多少？", "本月成交额同比变化"],
+    "antiExamples": ["不要把单件库存估值或退款金额单独当成销售额。"]
+  },
+  {
+    "code": "term.paid_gmv",
+    "domain": "sales",
+    "scopeType": "department:sales",
+    "name": "支付 GMV",
+    "summary": "成功支付的款项总额，按成功支付事件时间归期，剔除失败支付尝试。",
+    "aliases": [
+      { "text": "支付 GMV", "kind": "preferred" },
+      { "text": "支付成交额", "kind": "synonym" },
+      { "text": "成功支付金额", "kind": "synonym" }
+    ],
+    "denotes": ["sales.paid_gmv"],
+    "examples": ["9 月成功支付金额是多少？"],
+    "antiExamples": ["问支付订单数时走去重订单计数，不用支付金额。"]
+  },
+  {
+    "code": "term.net_gmv",
+    "domain": "sales",
+    "scopeType": "tenant",
+    "name": "净 GMV",
+    "summary": "首期采用现金流口径：本期成功支付总额减去本期成功退款总额，历史订单的本期退款可使净额为负。",
+    "aliases": [
+      { "text": "净 GMV", "kind": "preferred" },
+      { "text": "现金流净 GMV", "kind": "synonym" },
+      { "text": "退款后成交额", "kind": "synonym" },
+      { "text": "净回款", "kind": "synonym" }
+    ],
+    "denotes": ["sales.net_gmv"],
+    "examples": ["扣退款后的成交额是多少？"],
+    "antiExamples": ["按原支付批次追踪最终退款属于队列口径，不是本期现金流净 GMV。"]
+  },
+  {
+    "code": "term.recognized_revenue",
+    "domain": "finance",
+    "scopeType": "department:finance",
+    "name": "确认收入",
+    "summary": "履约妥投产生正项、受理退货产生负项，按财务入账时间 recognized_at 归期。",
+    "aliases": [
+      { "text": "确认收入", "kind": "preferred" },
+      { "text": "妥投净收入", "kind": "synonym" },
+      { "text": "财务营收", "kind": "synonym" },
+      { "text": "营收", "kind": "synonym" }
+    ],
+    "denotes": ["finance.recognized_revenue"],
+    "examples": ["11 月财务确认收入是多少？"],
+    "antiExamples": ["未妥投的已支付订单尚未确认收入，不能用支付 GMV 替代。"]
+  },
+  {
+    "code": "term.ad_roi",
+    "domain": "marketing",
+    "scopeType": "department:marketing",
+    "name": "广告投放净回报倍数",
+    "summary": "平台归因净回款除以全租户投放消耗。营销域内「广告 ROI」可能指净 ROAS 或利润 ROI，存在歧义时请用户选择。",
+    "aliases": [
+      { "text": "广告投放净回报倍数", "kind": "preferred" },
+      { "text": "净 ROAS", "kind": "abbreviation" },
+      { "text": "ROAS", "kind": "abbreviation" },
+      { "text": "广告 ROI", "kind": "confusable" }
+    ],
+    "denotes": ["marketing.net_roas", "marketing.profit_roi"],
+    "examples": ["活动 30 在 6 月 1 日的净 ROAS 是多少？"],
+    "antiExamples": ["净 ROAS 不扣除商品成本，不等同于利润 ROI。"]
+  },
+  {
+    "code": "term.order_count",
+    "domain": "sales",
+    "scopeType": "platform",
+    "name": "下单订单数",
+    "summary": "平台公共口径，按下单时间 ordered_at 去重统计创建的订单数，取消订单仍计入下单事件。",
+    "aliases": [
+      { "text": "下单订单数", "kind": "preferred" },
+      { "text": "下单数", "kind": "synonym" },
+      { "text": "订单数", "kind": "synonym" }
+    ],
+    "denotes": ["sales.order_count"],
+    "examples": ["上月各渠道下单数是多少？"],
+    "antiExamples": ["不等同于商品件数或订单行数；跨品类合计须重新去重。"]
+  },
+  {
+    "code": "term.available_inventory",
+    "domain": "inventory",
+    "scopeType": "tenant",
+    "name": "期末可用库存",
+    "summary": "期末自然日上海 23:59:59 的可售未预留库存件数（sellable - reserved），禁止跨日相加。",
+    "aliases": [
+      { "text": "期末可用库存", "kind": "preferred" },
+      { "text": "可用库存", "kind": "synonym" },
+      { "text": "可售未预留件数", "kind": "synonym" }
+    ],
+    "denotes": ["inventory.closing_available_qty", "inventory.closing_value"],
+    "examples": ["10 月 1 日地点 1 SKU 9 的期末可用库存件数是多少？"],
+    "antiExamples": ["不含在途、损坏与隔离库存；库存件数与库存估值分开核算。"]
+  },
+  {
+    "code": "term.channel_report_paid",
+    "domain": "sales",
+    "scopeType": "department:sales",
+    "name": "渠道商品日报实付",
+    "summary": "来自渠道商品实付日报，区分按最新修订汇总（reported_paid_amount）与固定首报（report_version=1）。",
+    "aliases": [
+      { "text": "渠道商品日报实付", "kind": "preferred" },
+      { "text": "日报实付金额", "kind": "synonym" },
+      { "text": "POS 首报实付", "kind": "synonym" },
+      { "text": "首报实付金额", "kind": "synonym" }
+    ],
+    "denotes": ["channel.reported_paid_amount", "channel.first_report_paid_amount"],
+    "examples": ["核对 2025-11-17 至 2025-11-23 POS 渠道首报实付金额"],
+    "antiExamples": ["首报不含后续订正版本，两周对比应使用同一数据截止时点 K。"]
+  },
+  {
+    "code": "term.org_dimensions",
+    "domain": "sales",
+    "scopeType": "platform",
+    "name": "地区 / 门店 / 渠道",
+    "summary": "纯解释术语：订单按原销售地区、原销售门店与销售渠道归属；库存按持货地点；退货可在不同地点受理。",
+    "aliases": [
+      { "text": "地区 / 门店 / 渠道", "kind": "preferred" },
+      { "text": "原销售门店", "kind": "synonym" },
+      { "text": "持货地点", "kind": "synonym" }
+    ],
+    "denotes": [],
+    "examples": ["门店销售额与从该门店发货的金额有何区别？"],
+    "antiExamples": ["禁止把仓库发货地或退货接收地替代原销售门店。"]
+  }
+]

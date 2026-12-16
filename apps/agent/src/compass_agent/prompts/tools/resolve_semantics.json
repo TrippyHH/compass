@@ -1,0 +1,94 @@
+{
+  "name": "resolve_semantics",
+  "description": "在完整授权可见目录中解析指标称谓与查询参数。唯一匹配且具正式绑定时签发本轮加密 query_ref；存在多个可见同名候选且语境不足以唯一确定时，将暂停本轮并向用户展示口径选择卡。",
+  "parameters": {
+    "type": "object",
+    "additionalProperties": false,
+    "description": "resolve_semantics 工具输入契约。",
+    "properties": {
+      "mention": {
+        "description": "用户原话或当前语境下的指标称谓/别名/代码",
+        "maxLength": 200,
+        "minLength": 1,
+        "title": "Mention",
+        "type": "string"
+      },
+      "metric_id": {
+        "anyOf": [
+          {
+            "maxLength": 64,
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "description": "已通过上下文或检索唯一确认时的指标资产 UUID；有歧义时须省略",
+        "title": "Metric Id"
+      },
+      "dimensions": {
+        "anyOf": [
+          {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 12,
+            "type": "array"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "description": "期望的分组维度名称列表",
+        "title": "Dimensions"
+      },
+      "parameters": {
+        "anyOf": [
+          {
+            "additionalProperties": true,
+            "type": "object"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "description": "查询参数对象（如 start、end、group_by、filters 等，须使用 YYYY-MM-DD 日期与已定义字段）",
+        "title": "Parameters"
+      },
+      "historical_as_of": {
+        "anyOf": [
+          {
+            "maxLength": 64,
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "description": "可选的历史可见截止时刻（须带时区 ISO-8601，且不得晚于本轮有效截止时间）",
+        "title": "Historical As Of"
+      }
+    },
+    "required": [
+      "mention"
+    ],
+    "title": "ResolveSemanticsInput"
+  },
+  "examples": [
+    {
+      "description": "解析带期间与分组维度的指标称谓并签发 query_ref",
+      "arguments": {
+        "mention": "支付 GMV",
+        "parameters": {
+          "start": "2025-11-17",
+          "end": "2025-11-24",
+          "group_by": "channel"
+        }
+      }
+    }
+  ]
+}

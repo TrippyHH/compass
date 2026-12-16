@@ -16,10 +16,17 @@ if TYPE_CHECKING:
 
 @dataclass(frozen=True)
 class CatalogContext:
+    """单次 Run 的工具目录启用上下文（统一驱动模型声明与执行注册）。"""
+
     enabled: frozenset[str]
     database: bool = False
     sandbox: bool = False
     workflow: bool = False
+    # 语义治理四类细粒度能力开关（与 ToolSpec.capability 保持一一对应）
+    semantic_read: bool = False
+    semantic_query: bool = False
+    semantic_propose: bool = False
+    semantic_govern: bool = False
     schedules: ScheduleService | None = None
     schedule_effect: Callable | None = None
 

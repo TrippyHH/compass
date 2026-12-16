@@ -119,6 +119,27 @@ class Settings(BaseSettings):
     compass_context_results_root: str = ""
     compass_context_scope_profiles: str = "{}"
     compass_metric_dictionary_path: str = ""
+    # 第 22 课企业经营语义治理运行配置：为空或 '*' 表示对已发布工作区自动启用，否则为逗号分隔 UUID
+    compass_semantic_workspaces: str = "*"
+    compass_web_semantic_base_url: str = ""
+
+    def semantic_workspace_enabled(self, workspace_id: UUID | str) -> bool:
+        """判断指定工作空间是否启用了数据库语义治理注册表。"""
+        raw = self.compass_semantic_workspaces.strip()
+        if not raw or raw == "*":
+            return True
+        if raw.lower() in {"none", "false", "0"}:
+            return False
+        allowed_ids = {item.strip().lower() for item in raw.split(",") if item.strip()}
+        return str(workspace_id).lower() in allowed_ids
+
+    @property
+    def semantic_internal_base_url(self) -> str:
+        """推导 Web 服务间内部语义协议根路径（默认复用 compass_web_authz_url 的源站）。"""
+        if self.compass_web_semantic_base_url.strip():
+            return self.compass_web_semantic_base_url.strip().rstrip("/")
+        parsed = urlsplit(self.compass_web_authz_url)
+        return f"{parsed.scheme}://{parsed.netloc}/api/internal/semantic"
 
     def retail_run_configuration(
         self,

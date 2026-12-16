@@ -56,6 +56,14 @@ export function DurableRunActions({
   const [wait, setWait] = useState<components["schemas"]["WaitView"] | null>(null);
   const waitId = approval?.waitId;
   const scopeQuery = new URLSearchParams(scope).toString();
+  // 第 22 课语义等待卡状态（口径单选/自填算法、多结果指认、草稿/修订可编辑字段）
+  const [selectedChoiceId, setSelectedChoiceId] = useState<string>("");
+  const [useCustomDef, setUseCustomDef] = useState<boolean>(false);
+  const [customDefText, setCustomDefText] = useState<string>("");
+  const [selectedResultOfferId, setSelectedResultOfferId] = useState<string>("");
+  const [draftEdits, setDraftEdits] = useState<Record<string, string>>({});
+  const [waitRefreshNonce, setWaitRefreshNonce] = useState(0);
+
   useEffect(() => {
     if (!waitId) return;
     const controller = new AbortController();
@@ -65,11 +73,45 @@ export function DurableRunActions({
         retainOnNotFound: true,
       })
       .then((value) => {
-        if (!controller.signal.aborted) setWait(parseModelContract("WaitView", value));
+        if (controller.signal.aborted) return;
+        const parsed = parseModelContract("WaitView", value) as components["schemas"]["WaitView"];
+        setWait(parsed);
+        const sp = (parsed.semanticPayload ?? {}) as Record<string, unknown>;
+        if (parsed.semanticKind === "choice") {
+          const choices = Array.isArray(sp.choices) ? (sp.choices as Array<Record<string, unknown>>) : [];
+          if (choices[0] && typeof choices[0].choiceId === "string") {
+            setSelectedChoiceId(choices[0].choiceId);
+          }
+          setUseCustomDef(false);
+        } else if (parsed.semanticKind === "semantic_result_choice") {
+          const opts = Array.isArray(sp.options) ? (sp.options as Array<Record<string, unknown>>) : [];
+          if (opts[0] && typeof opts[0].offerId === "string") {
+            setSelectedResultOfferId(opts[0].offerId);
+          }
+        } else if (parsed.semanticKind === "semantic_draft") {
+          const fields = (sp.fields ?? {}) as Record<string, unknown>;
+          setDraftEdits({
+            name: String(fields.name ?? ""),
+            code: String(fields.code ?? ""),
+            domain: String(fields.domain ?? "sales"),
+            unit: String(fields.unit ?? "cny_cent"),
+            summary: String(fields.summary ?? ""),
+            formula: String(fields.formula ?? ""),
+            grain: String(fields.grain ?? ""),
+            eventTimeField: String(fields.eventTimeField ?? ""),
+          });
+        } else if (parsed.semanticKind === "semantic_revision") {
+          const proposed = (sp.proposedFields ?? {}) as Record<string, unknown>;
+          const mapped: Record<string, string> = {};
+          for (const [k, v] of Object.entries(proposed)) {
+            mapped[k] = typeof v === "string" ? v : JSON.stringify(v ?? "");
+          }
+          setDraftEdits(mapped);
+        }
       })
       .catch(() => {});
     return () => controller.abort();
-  }, [api, run.runId, run.run?.version, scopeQuery, waitId]);
+  }, [api, run.runId, run.run?.version, scopeQuery, waitId, waitRefreshNonce]);
   const [clock, setClock] = useState(0);
   const pendingExpiration = approval?.status === "pending" ? approval.expiresAt : undefined;
   useEffect(() => {
@@ -104,9 +146,14 @@ export function DurableRunActions({
       pending.current = null;
       reload();
     } catch (failure) {
-      if (failure instanceof ApiError && [409, 410].includes(failure.status)) {
+      if (failure instanceof ApiError && [400, 403, 404, 409, 410, 422].includes(failure.status)) {
+        // 确定性客户端错误清除缓存请求体，避免用户修正字段后再次提交仍复用旧载荷
         pending.current = null;
-        reload();
+        if ([409, 410].includes(failure.status)) {
+          // 遇到 409 候选漂移或版本冲突时，自动重新拉取实时 WaitView 刷新可见选项
+          setWaitRefreshNonce((n) => n + 1);
+          reload();
+        }
       }
       setError(failure instanceof Error ? failure.message : "操作未确认，请重试。");
     } finally {
@@ -130,6 +177,17 @@ export function DurableRunActions({
         {canPause ? "暂停" : "继续"}
       </UiButton>
     ) : undefined;
+
+  const activeSemanticPayload = (wait?.semanticPayload ?? {}) as Record<string, unknown>;
+  const choiceOptions = (
+    Array.isArray(activeSemanticPayload.choices) ? activeSemanticPayload.choices : []
+  ) as Array<Record<string, unknown>>;
+  const resultChoiceOptions = (
+    Array.isArray(activeSemanticPayload.options) ? activeSemanticPayload.options : []
+  ) as Array<Record<string, unknown>>;
+  const revisionDiffs = (
+    Array.isArray(activeSemanticPayload.diffs) ? activeSemanticPayload.diffs : []
+  ) as Array<Record<string, unknown>>;
 
   return (
     <>
@@ -171,7 +229,260 @@ export function DurableRunActions({
               </p>
             )}
             {busy && !action && <p role="status">正在提交…</p>}
-            {wait && wait.waitId === waitId && (
+
+            {/* 第 22 课：口径消歧选择卡（semanticKind === "choice"） */}
+            {wait && wait.waitId === waitId && wait.semanticKind === "choice" && (
+              <div className="semantic-choice-list" role="radiogroup" aria-label="选择适用口径">
+                {choiceOptions.slice(0, 3).map((ch) => {
+                  const cid = String(ch.choiceId ?? "");
+                  const isSel = !useCustomDef && selectedChoiceId === cid;
+                  return (
+                    <label
+                      key={cid}
+                      className="semantic-choice-option"
+                      data-selected={isSel ? "true" : "false"}
+                    >
+                      <input
+                        type="radio"
+                        name={`sem-choice-${waitId}`}
+                        checked={isSel}
+                        onChange={() => {
+                          setUseCustomDef(false);
+                          setSelectedChoiceId(cid);
+                        }}
+                      />
+                      <div style={{ flex: 1 }}>
+                        <div style={{ display: "flex", gap: "6px", flexWrap: "wrap", alignItems: "center" }}>
+                          <strong>{String(ch.name ?? "")}</strong>
+                          <span className="semantic-badge">v{String(ch.versionNo ?? 1)}</span>
+                          {Boolean(ch.usageScopeName) && (
+                            <span className="semantic-badge">{String(ch.usageScopeName)}</span>
+                          )}
+                          {Boolean(ch.unit) && <span className="semantic-badge">{String(ch.unit)}</span>}
+                          <span
+                            className="semantic-badge"
+                            data-tone={ch.hasBinding && ch.canQuery ? "primary" : "warning"}
+                          >
+                            {ch.hasBinding && ch.canQuery ? "正式取数" : "仅定义（可明细试算）"}
+                          </span>
+                        </div>
+                        {Boolean(ch.summary) && (
+                          <p style={{ margin: "4px 0 0", fontSize: "0.875rem", color: "var(--muted)" }}>
+                            {String(ch.summary)}
+                          </p>
+                        )}
+                      </div>
+                    </label>
+                  );
+                })}
+                <label
+                  className="semantic-choice-option"
+                  data-selected={useCustomDef ? "true" : "false"}
+                >
+                  <input
+                    type="radio"
+                    name={`sem-choice-${waitId}`}
+                    checked={useCustomDef}
+                    onChange={() => setUseCustomDef(true)}
+                  />
+                  <div style={{ flex: 1 }}>
+                    <strong>都不合适，我来补充算法</strong>
+                    {useCustomDef && (
+                      <textarea
+                        style={{ width: "100%", marginTop: "8px", minHeight: "68px" }}
+                        value={customDefText}
+                        onChange={(e) => setCustomDefText(e.target.value)}
+                        placeholder="请描述本轮期望的计算口径与筛选条件（仅本轮生效）"
+                        aria-label="补充本轮算法说明"
+                      />
+                    )}
+                  </div>
+                </label>
+                <div className="actions">
+                  <button
+                    disabled={busy || (useCustomDef ? !customDefText.trim() : !selectedChoiceId)}
+                    onClick={() =>
+                      command("decisions", {
+                        waitId: approval.waitId,
+                        proposalId: approval.proposalId,
+                        proposalRevision: approval.proposalRevision,
+                        proposalDigest: approval.proposalDigest,
+                        decisionId: crypto.randomUUID(),
+                        decision: "approve",
+                        ...(useCustomDef
+                          ? { customDefinition: customDefText.trim() }
+                          : { choiceId: selectedChoiceId }),
+                      })
+                    }
+                  >
+                    选择并继续
+                  </button>
+                  <button
+                    className="secondary"
+                    disabled={busy}
+                    onClick={() =>
+                      command("decisions", {
+                        waitId: approval.waitId,
+                        proposalId: approval.proposalId,
+                        proposalRevision: approval.proposalRevision,
+                        proposalDigest: approval.proposalDigest,
+                        decisionId: crypto.randomUUID(),
+                        decision: "reject",
+                      })
+                    }
+                  >
+                    取消本次查询
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {/* 第 22 课：多结果指认卡（semanticKind === "semantic_result_choice"） */}
+            {wait && wait.waitId === waitId && wait.semanticKind === "semantic_result_choice" && (
+              <div className="semantic-choice-list" role="radiogroup" aria-label="选择要保存的查询结果">
+                {resultChoiceOptions.map((opt) => {
+                  const oid = String(opt.offerId ?? "");
+                  return (
+                    <label
+                      key={oid}
+                      className="semantic-choice-option"
+                      data-selected={selectedResultOfferId === oid ? "true" : "false"}
+                    >
+                      <input
+                        type="radio"
+                        name={`sem-res-${waitId}`}
+                        checked={selectedResultOfferId === oid}
+                        onChange={() => setSelectedResultOfferId(oid)}
+                      />
+                      <div style={{ flex: 1 }}>
+                        <strong>{String(opt.title ?? "查询结果")}</strong>
+                        <span className="semantic-code">{String(opt.summary ?? "")}</span>
+                      </div>
+                    </label>
+                  );
+                })}
+                <div className="actions">
+                  <button
+                    disabled={busy || !selectedResultOfferId}
+                    onClick={() =>
+                      command("decisions", {
+                        waitId: approval.waitId,
+                        proposalId: approval.proposalId,
+                        proposalRevision: approval.proposalRevision,
+                        proposalDigest: approval.proposalDigest,
+                        decisionId: crypto.randomUUID(),
+                        decision: "approve",
+                        selectedOfferId: selectedResultOfferId,
+                      })
+                    }
+                  >
+                    选择该结果
+                  </button>
+                  <button
+                    className="secondary"
+                    disabled={busy}
+                    onClick={() =>
+                      command("decisions", {
+                        waitId: approval.waitId,
+                        proposalId: approval.proposalId,
+                        proposalRevision: approval.proposalRevision,
+                        proposalDigest: approval.proposalDigest,
+                        decisionId: crypto.randomUUID(),
+                        decision: "reject",
+                      })
+                    }
+                  >
+                    取消
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {/* 第 22 课：显式建草稿 / 修订原指标确认卡 */}
+            {wait &&
+              wait.waitId === waitId &&
+              (wait.semanticKind === "semantic_draft" ||
+                wait.semanticKind === "semantic_revision") && (
+                <div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
+                  {wait.semanticKind === "semantic_revision" && revisionDiffs.length > 0 && (
+                    <table className="semantic-diff-table">
+                      <thead>
+                        <tr>
+                          <th>字段</th>
+                          <th>原值</th>
+                          <th>拟改值</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {revisionDiffs.map((d, idx) => (
+                          <tr key={idx}>
+                            <td>
+                              <code>{String(d.field ?? "")}</code>
+                            </td>
+                            <td>{String(d.before ?? "—")}</td>
+                            <td>
+                              <strong>{String(d.after ?? "—")}</strong>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  )}
+                  <div className="semantic-form-grid">
+                    {Object.entries(draftEdits).map(([key, val]) => (
+                      <div key={key} className="semantic-field">
+                        <label htmlFor={`sem-edit-${waitId}-${key}`}>{key}</label>
+                        <input
+                          id={`sem-edit-${waitId}-${key}`}
+                          value={val}
+                          onChange={(e) =>
+                            setDraftEdits((prev) => ({ ...prev, [key]: e.target.value }))
+                          }
+                        />
+                      </div>
+                    ))}
+                  </div>
+                  <div className="actions">
+                    <button
+                      disabled={busy}
+                      onClick={() =>
+                        command("decisions", {
+                          waitId: approval.waitId,
+                          proposalId: approval.proposalId,
+                          proposalRevision: approval.proposalRevision,
+                          proposalDigest: approval.proposalDigest,
+                          decisionId: crypto.randomUUID(),
+                          decision: "approve",
+                          draftFields: draftEdits,
+                        })
+                      }
+                    >
+                      {wait.semanticKind === "semantic_revision"
+                        ? "确认提交修订草稿"
+                        : "确认保存指标草稿"}
+                    </button>
+                    <button
+                      className="secondary"
+                      disabled={busy}
+                      onClick={() =>
+                        command("decisions", {
+                          waitId: approval.waitId,
+                          proposalId: approval.proposalId,
+                          proposalRevision: approval.proposalRevision,
+                          proposalDigest: approval.proposalDigest,
+                          decisionId: crypto.randomUUID(),
+                          decision: "reject",
+                        })
+                      }
+                    >
+                      取消
+                    </button>
+                  </div>
+                </div>
+              )}
+
+            {/* 通用审批卡（非语义等待） */}
+            {wait && wait.waitId === waitId && !wait.semanticKind && (
               <div className="actions">
                 {wait.allowedActions.includes("approve") && (
                   <button

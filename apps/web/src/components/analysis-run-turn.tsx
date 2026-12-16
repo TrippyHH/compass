@@ -13,6 +13,7 @@ import type {
 import type { RunView } from "@/contracts/agent-response";
 import { DurableRunActions } from "./durable-run-actions";
 import { WorkflowSaveCard } from "./workflow-save-card";
+import { SemanticResultActions } from "@/features/semantic/result-actions";
 import {
   executionEntries,
   UiExecutionTimeline,
@@ -41,6 +42,9 @@ const runErrors: Record<string, string> = {
     "平台管理员尚未发布首个提示词基线（S001），请联系管理员完成首次发布后重试。",
   source_access_denied: "当前账号缺少此任务所依赖数据来源的读取权限，请联系工作区管理员核对权限。",
   authorization_unavailable: "权限校验服务暂时不可用，请稍后重试。",
+  semantic_unavailable: "企业语义治理服务暂时不可用，请稍后重试。",
+  semantic_access_denied: "您对所选语义指标或数据范围的权限不足。",
+  semantic_choice_stale: "候选中部分口径版本或权限已变更，请重新选择。",
   step_limit: "本轮已达到最大分析轮数，未能形成有效结论。",
   internal_error: "Agent 执行遇到异常，请稍后重试。",
 };
@@ -423,6 +427,35 @@ export const AnalysisRunTurn = memo(function AnalysisRunTurn({
     turn.workflowDraft?.draftId ??
     turn.workflow?.find((node) => node.source === "dynamic" && node.key === "save_offer")?.detail;
   const readyFile = completed?.file.status === "ready" ? completed.file : undefined;
+  // 从本轮工具执行详情提取正式指标回执（query_metric）徽章，清晰区分正式指标与开放明细试算
+  const formalMetricBadges = useMemo(() => {
+    const formalModes = new Set(["trusted_sql", "metric_query", "aggregate", "view", "formal"]);
+    const badges: Array<{
+      id: string;
+      name: string;
+      versionNo: number;
+      window: string;
+      unit: string;
+      mode: string;
+    }> = [];
+    for (const entry of entries) {
+      if (entry.kind !== "tool" || !entry.output) continue;
+      const parsed = parsePreview(entry.output);
+      if (!parsed || !formalModes.has(String(parsed.calculationMode ?? ""))) continue;
+      const metric = parsed.metric as Record<string, unknown> | undefined;
+      const tr = parsed.timeRange as Record<string, unknown> | undefined;
+      if (!metric?.name) continue;
+      badges.push({
+        id: String(parsed.resultId ?? entry.id),
+        name: String(metric.name),
+        versionNo: Number(metric.versionNo ?? 1),
+        window: tr?.start && tr?.end ? `${String(tr.start)} ~ ${String(tr.end)}` : "",
+        unit: String(metric.unit ?? ""),
+        mode: String(parsed.calculationMode ?? "metric_query"),
+      });
+    }
+    return badges;
+  }, [entries]);
   const timeline = {
     entries,
     latestId: turn.latestExecutionId,
@@ -441,6 +474,17 @@ export const AnalysisRunTurn = memo(function AnalysisRunTurn({
       )}
       {completed && (
         <section className="analysis-final-answer" aria-label="最终回答">
+          {formalMetricBadges.length > 0 && (
+            <div className="semantic-receipt-bar" aria-label="正式指标回执依据">
+              {formalMetricBadges.map((b) => (
+                <span key={b.id} className="semantic-badge" data-tone="primary">
+                  正式指标 · {b.name} v{b.versionNo}
+                  {b.window ? ` · ${b.window}` : ""}
+                  {b.unit ? ` · ${b.unit}` : ""}
+                </span>
+              ))}
+            </div>
+          )}
           {saved ? (
             <AnalysisMarkdown source={completed.finalAnswer} revealing={false} />
           ) : (
@@ -484,6 +528,9 @@ export const AnalysisRunTurn = memo(function AnalysisRunTurn({
               scope={scope}
               pluginHref={pluginHref}
             />
+          )}
+          {scope && turn.runId && (
+            <SemanticResultActions runId={turn.runId} scope={scope} />
           )}
         </section>
       )}

@@ -20,6 +20,7 @@ from compass_agent.models import entities
 from compass_agent.promptops.entities import PROMPT_TABLES
 from compass_agent.runtime.entities import RUNTIME_TABLES, SCHEDULER_TABLES
 from compass_agent.scheduler.entities import AgentSchedule, AgentScheduleTrigger, RuntimeControl
+from compass_agent.semantic.entities import SEMANTIC_TABLES
 from compass_agent.tools.mcp.entities import McpConnection
 from compass_agent.tools.sandbox.entities import SandboxAllocation
 from compass_agent.workflows.assets import UNIQUE_SCRIPT, WorkflowAsset
@@ -45,8 +46,9 @@ REVISIONS = {
     "0014": "0014_workflow_asset_deletion.py",
     "0015": "0015_scheduled_tasks.py",
     "0016": "0016_prompt_context.py",
+    "0017": "0017_semantic_runtime.py",
 }
-TARGET = "0016"
+TARGET = "0017"
 MARKER = "compass:agent/main"
 OWNER = "compass_agent_owner"
 MIGRATOR = "compass_agent_migrator"
@@ -155,6 +157,8 @@ def inspect_version(connection, *, legacy: bool = False) -> str:
         expected |= PLAN_TABLES
     if revision >= "0016":
         expected |= PROMPT_TABLES
+    if revision >= "0017":
+        expected |= SEMANTIC_TABLES
     views = inspect(connection).get_view_names(schema="public")
     if views != ([SUMMARY_VIEW] if revision >= "0015" else []):
         raise DatabaseError("Agent view drift at current revision")
@@ -228,6 +232,8 @@ def inspect_version(connection, *, legacy: bool = False) -> str:
                 if revision < "0015" and table.name in PLAN_TABLES:
                     continue
                 if revision < "0016" and table.name in PROMPT_TABLES:
+                    continue
+                if revision < "0017" and table.name in SEMANTIC_TABLES:
                     continue
                 copied = table.to_metadata(metadata)
                 if revision < "0016":
@@ -395,6 +401,10 @@ GRANT UPDATE (origin, edit_rev, max_version, active_epoch, draft_body, draft_bas
     ON prompt_file TO {RUNTIME};
 GRANT SELECT, UPDATE (generation, last_snapshot_no) ON prompt_head TO {RUNTIME};
 GRANT USAGE, SELECT ON SEQUENCE prompt_generation_id_seq TO {RUNTIME};"""
+    if target >= "0017":
+        # 最小权限原则：语义私有引用表仅授予运行角色读写，禁止 DELETE，Scheduler 无任何访问权
+        grants += f"""
+GRANT SELECT, INSERT, UPDATE ON semantic_metric_offer TO {RUNTIME};"""
     return grants
 
 
@@ -424,6 +434,7 @@ def sql_delivery(start: str, target: str = TARGET) -> str:
         "0014": "977",
         "0015": "984",
         "0016": "975",
+        "0017": "974",
     }[target]
     change = "transactional Retail copy" if target == "0006" else "additive schema"
     return (
@@ -451,14 +462,14 @@ def write_sql(*, check: bool = False) -> None:
         files[f"upgrades/{start}__0005.sql"] = sql_delivery(start, "0005")
     for start in ("0001", "0002", "0003", "0004", "0005"):
         files[f"upgrades/{start}__0006.sql"] = sql_delivery(start, "0006")
-    for target in ("0007", "0008", "0010", "0011", "0012", "0013", "0014", "0015", TARGET):
+    for target in ("0007", "0008", "0010", "0011", "0012", "0013", "0014", "0015", "0016", TARGET):
         for start in REVISIONS:
             if start < target:
                 files[f"upgrades/{start}__{target}.sql"] = sql_delivery(start, target)
     manifest = {
         "owner": "agent",
         "databaseKey": "main",
-        "feature": "975",
+        "feature": "974",
         "from": "empty",
         "to": TARGET,
         "engine": "PostgreSQL 17",
@@ -483,6 +494,8 @@ def write_sql(*, check: bool = False) -> None:
             "adds PromptOps files, immutable versions, generations, singleton head, "
             "idempotent commands, prepared step context, message source refs, "
             "JSON/Markdown artifact media types and resets execution policy fingerprint; "
+            "adds encrypted semantic_metric_offer for run-bound plans, "
+            "cursors, receipts and choices; "
             "backfills historical model attempt metadata without raw content; "
             "preserves existing Retail configuration, credentials and revisions"
         ),

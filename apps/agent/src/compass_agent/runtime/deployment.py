@@ -8,7 +8,8 @@ from compass_agent.models.errors import ModelError
 from compass_agent.runtime.private_state import digest
 from compass_agent.scheduler.entities import RuntimeControl
 
-REVISION = "0016"
+# 第 22 课要求 agent/main 升级至 0017（含 semantic_metric_offer 加密私有引用表）
+REVISION = "0017"
 MODE_LOCK = 985002
 LEGACY_OWNER_LOCK = 985001
 

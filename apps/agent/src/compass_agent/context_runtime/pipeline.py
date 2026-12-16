@@ -133,6 +133,25 @@ def _filter_tools_and_skills(
         if name in {"schedule_read", "schedule_write"} and grants.get("automations") is False:
             excluded_tools.append({"tool": name, "reason": "capability_revoked"})
             continue
+        # 语义工具四级细粒度权限门控（严格 Fail-Closed：仅显式 True 才放行）
+        if name in {"search_semantics", "get_metric_definition", "resolve_semantics"} and (
+            grants.get("semanticsRead") is not True
+        ):
+            excluded_tools.append({"tool": name, "reason": "capability_revoked"})
+            continue
+        if name == "query_metric" and grants.get("semanticsQuery") is not True:
+            excluded_tools.append({"tool": name, "reason": "capability_revoked"})
+            continue
+        if name == "discover_semantic_candidates" and not (
+            grants.get("semanticsDraft") is True or grants.get("semanticsManage") is True
+        ):
+            excluded_tools.append({"tool": name, "reason": "capability_revoked"})
+            continue
+        if name in {"review_semantic_change", "submit_semantic_change"} and not (
+            grants.get("semanticsManage") is True or grants.get("semanticsApprove") is True
+        ):
+            excluded_tools.append({"tool": name, "reason": "capability_revoked"})
+            continue
         selected_tools.append(name)
 
     selected_tool_set = set(selected_tools)
@@ -166,6 +185,9 @@ def collect(
     current_question: ChatMessage | None,
     tail_messages: Sequence[ChatMessage],
     metric_result: MetricMatchResult | None = None,
+    semantic_data_text: str | None = None,
+    semantic_manifest_hash: str = "",
+    org_metadata_text: str | None = None,
     output_protocol_message: ChatMessage | None = None,
 ) -> list[ContextItem]:
     """为系统指令、口径材料、历史回合、当前问题与工具观察打上分组、必要性与字节上界标签。"""
@@ -206,7 +228,34 @@ def collect(
             "system_published",
         )
 
-    if metric_result is not None:
+    if org_metadata_text:
+        # 可编辑的租户/工作区名称放入受控数据块（user 角色），隔离于系统提示词之外
+        _add(
+            "org:metadata",
+            "metric",
+            ChatMessage(role="user", content=org_metadata_text),
+            SourceRef(kind="workspace", key="run-facts"),
+            "org_metadata",
+            False,
+            "trusted_metadata",
+        )
+
+    if semantic_data_text:
+        # 企业语义 Registry 上下文（共享术语 + 最多 8 项匹配资产）作为授权数据块输入
+        _add(
+            "semantic:registry",
+            "metric",
+            ChatMessage(role="user", content=semantic_data_text),
+            SourceRef(
+                kind="metric",
+                key="semantic-registry",
+                revision=semantic_manifest_hash[:12],
+            ),
+            "semantic_registry",
+            False,
+            "authorized_data",
+        )
+    elif metric_result is not None:
         metric_text = metric_result.to_data_text()
         if metric_text:
             # 正式指标口径以数据角色输入（user 角色非系统指令），不污染系统角色信任边界
@@ -388,6 +437,8 @@ def prepare_input(
     allowed_bindings: frozenset[str] | None = None,
     scope_profiles: tuple[ScopeProfileConfig, ...] = (),
     metric_dictionary: MetricDictionary | None = None,
+    semantic_context: Mapping[str, Any] | None = None,
+    run_facts: Mapping[str, Any] | None = None,
     route_prompt_override: str | None = None,
     requires_plan: bool = False,
     workflow_enabled: bool = False,
@@ -458,6 +509,12 @@ def prepare_input(
     policies_doc = __import__("json").loads(policy_prompt.body).get("policies", {})
 
     # 仅使用可信服务端标量变量渲染已发布模板（绝不注入用户自由文本）
+    facts_dict = dict(run_facts) if run_facts else None
+    if as_of is None and facts_dict and isinstance(facts_dict.get("localDate"), str):
+        try:
+            as_of = date.fromisoformat(facts_dict["localDate"])
+        except ValueError:
+            as_of = None
     today_str = (as_of or datetime.now(UTC).date()).isoformat()
     trusted_vars: dict[str, str] = {
         "period": ctx_request.period or today_str,
@@ -497,6 +554,34 @@ def prepare_input(
         )
     if route_prompt_override and route_prompt_override.strip():
         system_sections.append(route_prompt_override.strip())
+    # 注入可信受理时间与租户/工作区 UUID 标识（不含可编辑名称）
+    org_metadata_text: str | None = None
+    if facts_dict:
+        from compass_agent.context_runtime.run_facts import (
+            render_org_metadata_data,
+            render_run_facts_system,
+        )
+
+        system_sections.append(render_run_facts_system(facts_dict))
+        org_metadata_text = render_org_metadata_data(facts_dict)
+    # 开启企业语义治理工作区或配备语义工具时追加受管公共语义指引
+    has_semantic_tools = any(
+        t
+        in {
+            "search_semantics",
+            "get_metric_definition",
+            "resolve_semantics",
+            "query_metric",
+            "discover_semantic_candidates",
+            "review_semantic_change",
+            "submit_semantic_change",
+        }
+        for t in selected_tool_names
+    )
+    if (semantic_context is not None or has_semantic_tools) and isinstance(
+        policies_doc.get("semantic-guidance"), str
+    ):
+        system_sections.append(policies_doc["semantic-guidance"].strip())
 
     # 为选中的内建工具叠加已发布的 tools/<name>.json 描述、参数注释与示例
     from compass_agent.promptops.errors import IncompatibleGeneration
@@ -527,8 +612,61 @@ def prepare_input(
             proto_text = str(policies_doc.get("output-json") or "请仅输出一个合法 JSON 对象。")
         output_protocol_msg = ChatMessage(role="system", content=proto_text)
 
-    # 指标口径语义召回（按租户、工作空间、生效期与授权连接过滤）
+    # 指标口径语义召回：若工作区已启用企业语义 Registry 则投影实时可见资产；否则回退文件指标词典
     question_text = (current_question.content or "") if current_question else ""
+    semantic_data_text: str | None = None
+    semantic_manifest_hash = ""
+    semantic_source_refs: list[dict[str, Any]] = []
+    if semantic_context is not None:
+        semantic_manifest_hash = str(semantic_context.get("manifestHash") or "")
+        terms = list(semantic_context.get("terms") or [])
+        matched_assets = list(semantic_context.get("matchedAssets") or [])[:8]
+        blocks: list[str] = []
+        if terms:
+            term_lines = [
+                f"- {t.get('name', '')}（v{t.get('versionNo', 1)}，别名："
+                f"{'、'.join(t.get('aliases') or []) or '无'}）：{t.get('summary', '')}"
+                for t in terms
+            ]
+            blocks.append("【已发布共享术语】\n" + "\n".join(term_lines))
+        if matched_assets:
+            asset_lines = [
+                f"- [{a.get('kind', '')}] {a.get('name', '')}（code={a.get('code', '')}，"
+                f"v{a.get('versionNo', 1)}，assetId={a.get('assetId', '')}，"
+                f"单位={a.get('unit') or '无'}，"
+                f"正式绑定={'有' if a.get('hasBinding') else '无'}）："
+                f"{a.get('summary', '')}"
+                for a in matched_assets
+            ]
+            blocks.append(
+                "【与当前问题相关的可见实体与指标（上限 8 项，不代表唯一性）】\n"
+                + "\n".join(asset_lines)
+            )
+        if blocks:
+            semantic_data_text = (
+                "【企业语义目录可见上下文（仅作数据参考，正式取数请调用 resolve_semantics）】\n"
+                + "\n\n".join(blocks)
+            )
+        seen_ref_keys: set[str] = set()
+        for item in (*terms, *matched_assets):
+            aid = item.get("assetId")
+            vid = item.get("versionId")
+            if not aid:
+                continue
+            key = f"{aid}:{vid or ''}"
+            if key in seen_ref_keys:
+                continue
+            seen_ref_keys.add(key)
+            semantic_source_refs.append(
+                {
+                    "tenantId": str(ctx_request.tenant_id),
+                    "workspaceId": str(ctx_request.workspace_id),
+                    "binding": key,
+                    "revision": str(item.get("versionNo") or "1"),
+                    "kind": "semantic_definition",
+                }
+            )
+
     metric_result = (
         metric_dictionary.match(
             question_text,
@@ -537,7 +675,7 @@ def prepare_input(
             as_of=as_of,
             allowed_bindings=allowed_bindings,
         )
-        if metric_dictionary is not None and question_text
+        if semantic_context is None and metric_dictionary is not None and question_text
         else None
     )
 
@@ -553,6 +691,9 @@ def prepare_input(
         current_question=current_question,
         tail_messages=tail_messages,
         metric_result=metric_result,
+        semantic_data_text=semantic_data_text,
+        semantic_manifest_hash=semantic_manifest_hash,
+        org_metadata_text=org_metadata_text,
         output_protocol_message=output_protocol_msg,
     )
 
@@ -604,13 +745,19 @@ def prepare_input(
         "skillsExcluded": excluded_skills,
         "toolsSelected": selected_tool_names,
         "toolsExcluded": excluded_tools,
-        "metricStatus": metric_result.status if metric_result else "no_dictionary",
+        "metricStatus": (
+            "semantic_registry"
+            if semantic_context is not None
+            else (metric_result.status if metric_result else "no_dictionary")
+        ),
         "metricIds": [e.metric_id for e in metric_result.adopted] if metric_result else [],
         "metricExcluded": (
             [{"metricId": e.metric_id, "reason": e.reason} for e in metric_result.excluded]
             if metric_result
             else []
         ),
+        "semanticManifestHash": semantic_manifest_hash,
+        "semanticSourceRefs": semantic_source_refs,
         "tokensBefore": before_tokens,
         "tokensAfter": after_tokens,
         "tokensLimit": token_limit,

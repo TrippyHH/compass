@@ -1,0 +1,412 @@
+/* 企业语义治理管理台、右侧滑出抽屉与 Chat 交互卡片样式（遵循 docs/ui-style-guide.md） */
+
+.semantic-page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+.semantic-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.semantic-header-title h1 {
+  margin: 0;
+  font-size: 1.35rem;
+  color: var(--ink);
+}
+
+.semantic-header-title p {
+  margin: var(--space-1) 0 0;
+  font-size: var(--text-control);
+  color: var(--muted);
+}
+
+.semantic-header-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.semantic-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  align-items: center;
+  padding: var(--space-3) var(--space-4);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-panel);
+}
+
+.semantic-filter-tabs {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
+
+.semantic-tab {
+  min-height: 36px;
+  padding: 0 var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--surface);
+  color: var(--ink);
+  font-size: var(--text-control);
+  cursor: pointer;
+  transition: background var(--ui-fast) var(--ui-ease), border-color var(--ui-fast) var(--ui-ease);
+}
+
+.semantic-tab[aria-pressed="true"] {
+  background: var(--primary-soft);
+  border-color: var(--primary);
+  color: var(--primary);
+  font-weight: 600;
+}
+
+.semantic-filter-input,
+.semantic-filter-select {
+  min-height: 38px;
+  padding: 6px var(--space-3);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-control);
+  background: var(--surface);
+  color: var(--ink);
+  font-size: var(--text-control);
+}
+
+.semantic-filter-input {
+  flex: 1 1 200px;
+  min-width: 160px;
+}
+
+.semantic-table-wrap {
+  width: 100%;
+  overflow-x: auto;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-panel);
+}
+
+.semantic-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--text-control);
+  min-width: 740px;
+}
+
+.semantic-table th {
+  text-align: left;
+  padding: var(--space-3) var(--space-4);
+  border-bottom: 1px solid var(--border);
+  background: var(--surface-subtle);
+  color: var(--muted);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.semantic-table td {
+  padding: var(--space-3) var(--space-4);
+  border-bottom: 1px solid var(--border);
+  vertical-align: top;
+  color: var(--ink);
+}
+
+.semantic-table tbody tr {
+  cursor: pointer;
+  transition: background var(--ui-fast) var(--ui-ease);
+}
+
+.semantic-table tbody tr:hover,
+.semantic-table tbody tr:focus-within {
+  background: var(--surface-subtle);
+}
+
+.semantic-name-btn {
+  border: 0;
+  background: transparent;
+  padding: 0;
+  text-align: left;
+  color: var(--primary);
+  font-weight: 600;
+  font-size: var(--text-control);
+  cursor: pointer;
+}
+
+.semantic-name-btn:hover {
+  text-decoration: underline;
+}
+
+.semantic-code {
+  display: block;
+  margin-top: 2px;
+  font-family: var(--font-code);
+  font-size: var(--text-meta);
+  color: var(--muted);
+}
+
+.semantic-summary-cell {
+  max-width: 340px;
+  color: var(--muted);
+  line-height: 1.45;
+}
+
+.semantic-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: var(--text-meta);
+  font-weight: 500;
+  white-space: nowrap;
+  border: 1px solid var(--border);
+  background: var(--surface-subtle);
+  color: var(--ink);
+}
+
+.semantic-badge[data-tone="primary"] {
+  background: var(--primary-soft);
+  border-color: var(--primary);
+  color: var(--primary);
+}
+
+.semantic-badge[data-tone="warning"] {
+  background: var(--warning-soft);
+  border-color: #d7b272;
+  color: var(--warning);
+}
+
+.semantic-badge[data-tone="danger"] {
+  background: var(--danger-soft);
+  border-color: #e4a89e;
+  color: var(--danger);
+}
+
+/* 右侧滑出抽屉（保持左侧表格上下文可见，支持 Esc、焦点限制与窄屏全宽） */
+.semantic-drawer-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  background: rgba(20, 32, 27, 0.34);
+  display: flex;
+  justify-content: flex-end;
+}
+
+.semantic-drawer {
+  width: min(680px, 100vw);
+  height: 100%;
+  background: var(--surface);
+  border-left: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  box-shadow: -8px 0 32px rgba(15, 25, 21, 0.14);
+}
+
+.semantic-drawer-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-4) var(--space-5);
+  border-bottom: 1px solid var(--border);
+  background: var(--canvas);
+}
+
+.semantic-drawer-body {
+  flex: 1 1 auto;
+  overflow-y: auto;
+  padding: var(--space-5);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.semantic-drawer-foot {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-5);
+  border-top: 1px solid var(--border);
+  background: var(--canvas);
+}
+
+.semantic-form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3);
+}
+
+.semantic-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.semantic-field-full {
+  grid-column: 1 / -1;
+}
+
+.semantic-field label {
+  font-size: var(--text-control);
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.semantic-field input,
+.semantic-field select,
+.semantic-field textarea {
+  width: 100%;
+  padding: 8px 10px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-control);
+  background: var(--surface);
+  color: var(--ink);
+  font-size: var(--text-control);
+  font-family: inherit;
+}
+
+.semantic-field textarea {
+  min-height: 76px;
+  resize: vertical;
+}
+
+.semantic-field .semantic-mono {
+  font-family: var(--font-code);
+  font-size: 0.8125rem;
+}
+
+.semantic-link-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.semantic-link-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 4px 10px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-control);
+  background: var(--surface-subtle);
+  color: var(--primary);
+  font-size: var(--text-control);
+  cursor: pointer;
+}
+
+.semantic-link-chip:hover {
+  background: var(--primary-soft);
+}
+
+.semantic-grant-columns {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3);
+}
+
+.semantic-checklist {
+  max-height: 260px;
+  overflow-y: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  padding: var(--space-2);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  background: var(--canvas);
+}
+
+.semantic-check-row {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  padding: 6px 8px;
+  border-radius: 6px;
+  cursor: pointer;
+  min-height: 40px;
+}
+
+.semantic-check-row:hover {
+  background: var(--surface);
+}
+
+/* Chat 语义交互卡片（口径选择、开放查询保存建议、草稿与修订确认） */
+.semantic-chat-card {
+  margin-top: var(--space-3);
+  padding: var(--space-4);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-panel);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.semantic-choice-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.semantic-choice-option {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  padding: var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--canvas);
+  cursor: pointer;
+  min-height: 44px;
+}
+
+.semantic-choice-option[data-selected="true"] {
+  border-color: var(--primary);
+  background: var(--primary-soft);
+}
+
+.semantic-diff-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--text-control);
+}
+
+.semantic-diff-table th,
+.semantic-diff-table td {
+  text-align: left;
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--border);
+  vertical-align: top;
+}
+
+.semantic-receipt-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: var(--space-2);
+}
+
+@media (max-width: 720px) {
+  .semantic-form-grid,
+  .semantic-grant-columns {
+    grid-template-columns: 1fr;
+  }
+  .semantic-drawer {
+    width: 100vw;
+  }
+  .semantic-drawer-head,
+  .semantic-drawer-body,
+  .semantic-drawer-foot {
+    padding-left: var(--space-4);
+    padding-right: var(--space-4);
+  }
+}

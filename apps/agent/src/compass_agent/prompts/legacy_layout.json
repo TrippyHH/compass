@@ -24,6 +24,10 @@
       "asset": "shared/policies.json",
       "keys": ["policies", "retail-scope"]
     },
+    "shared/fragments/semantic-guidance.md": {
+      "asset": "shared/policies.json",
+      "keys": ["policies", "semantic-guidance"]
+    },
     "shared/fragments/output-json.md": {
       "asset": "shared/policies.json",
       "keys": ["policies", "output-json"]

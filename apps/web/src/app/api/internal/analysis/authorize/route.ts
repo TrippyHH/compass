@@ -25,6 +25,7 @@ const input = z.strictObject({
   approval: z.boolean(),
   visibility: z.boolean().optional(),
   capabilityGrants: z.boolean().optional(),
+  runFacts: z.boolean().optional(),
 });
 export async function POST(request: Request) {
   const expected = process.env.COMPASS_AGENT_SERVICE_TOKEN;
@@ -47,6 +48,7 @@ export async function POST(request: Request) {
           ? { visibility: { details: result.details, revision: result.revision } }
           : {}),
         ...(value.capabilityGrants ? { capabilityGrants: result.capabilityGrants } : {}),
+        ...(value.runFacts && "runFacts" in result ? { runFacts: result.runFacts } : {}),
       },
       { headers },
     );
