@@ -9,9 +9,12 @@ from pydantic import (
     Field,
     SecretStr,
     ValidationError,
+    field_validator,
     model_validator,
 )
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+from compass_agent.context_runtime.profiles import ScopeRule
 
 
 class RetailRunScopeConfig(BaseModel):
@@ -64,6 +67,10 @@ class Settings(BaseSettings):
     compass_model_max_concurrency: int = Field(default=8, ge=1, le=64)
     compass_model_max_inflight: int = Field(default=32, ge=1, le=256)
     compass_observability_enabled: bool = False
+    compass_context_runtime_enabled: bool = True
+    compass_context_scope_profiles: list[ScopeRule] = Field(default_factory=list, max_length=512)
+
+    compass_metric_dictionary_path: str = ""
     compass_observability_sample_ratio: float = Field(default=1, ge=0, le=1, allow_inf_nan=False)
     compass_observability_instance_id: str = Field(
         default="", max_length=128, pattern=r"^[a-zA-Z0-9_.:-]*$"
@@ -137,6 +144,13 @@ class Settings(BaseSettings):
         return (
             self.compass_observability_environment == "local" if configured is None else configured
         )
+
+    @field_validator("compass_context_scope_profiles")
+    @classmethod
+    def unique_context_scopes(cls, rules):
+        if len({(r.tenant_id, r.workspace_id) for r in rules}) != len(rules):
+            raise ValueError("duplicate context scope rule")
+        return rules
 
     @model_validator(mode="after")
     def execution_limits(self):

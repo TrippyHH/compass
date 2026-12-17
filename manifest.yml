@@ -2,9 +2,9 @@ id: compass
 title: Compass 电商经营分析 Agent
 status: active
 version: 0.0.1
-updated: 2026-11-16
+updated: 2026-11-21
 scope: cross-course-learner-project
-implementation_stage: lesson-20-production-runtime-implementation
+implementation_stage: lesson-21-context-runtime-promptops
 repository_url: https://github.com/shanggqm/compass
 scaffold_release: v0.0.1
 course_submodule_path: learner-kit/code/compass
@@ -24,6 +24,8 @@ canonical:
   tool_execution: docs/lesson-18-tool-runtime.md
   durable_runtime: docs/lesson-19-durable-runtime.md
   production_runtime: docs/lesson-20-production-runtime.md
+  context_runtime: mai-specs/975-lesson-21-context-runtime-promptops/design/TECH_DESIGN.md
+  promptops: mai-specs/975-lesson-21-context-runtime-promptops/design/PROMPTOPS_TECH_DESIGN.md
   lesson_resources: apps/home/src/lib/lesson-resources.json
   learner_data: data/retail/README.md
   business_data_tool: tools/data-seed/README.md
@@ -61,12 +63,12 @@ related_apps:
     status: review
   web:
     path: apps/web
-    responsibility: product-web-bff-and-engineering-crud
+    responsibility: product-web-bff-engineering-crud
     port: 8100
     status: review
   agent:
     path: apps/agent
-    responsibility: replica-agent-runtime-and-durable-schedule-delivery
+    responsibility: context-runtime-promptops-and-durable-schedule-delivery
     port: 8102
     status: review
   memory:

@@ -42,12 +42,15 @@ export const primaryIcons: Record<string, NavigationIconName> = {
 export const governanceIcons: Record<string, NavigationIconName> = {
   "admin-overview": "chart",
   data: "database",
-  capabilities: "code",
+  models: "spark",
+  promptops: "folder",
+  sandbox: "code",
   runs: "play",
   quality: "check",
   security: "shield",
   memory: "book",
   organization: "users",
+  platform: "shield",
 };
 export const secondaryIcons: Record<string, NavigationIconName> = {
   "reports-all": "folder",

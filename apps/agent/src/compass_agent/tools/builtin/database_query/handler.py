@@ -1,5 +1,6 @@
 """Per-Run database registration and authorized query-result inputs."""
 
+import asyncio
 import json
 from collections.abc import Awaitable, Callable
 from typing import cast
@@ -52,8 +53,33 @@ def registration(
             raise ToolRejected("tool_scope_denied")
 
     async def execute(args, context):
+        from compass_agent.execution_context import current_execution
+
+        journal = current_execution.get()
         action = DATABASE_ACTION.validate_python(args)
         if isinstance(action, ListConnections):
+            visible = bindings
+            if getattr(journal, "search_snapshot", None):
+                from compass_agent.context_runtime.source_access import record_sources
+
+                authorized = await current() if current else ()
+                visible = tuple(b for b in bindings if b in authorized)
+                await asyncio.to_thread(
+                    record_sources,
+                    journal,
+                    [
+                        {
+                            "kind": "metadata",
+                            "connection": str(b.connection_id or b.workspace_id),
+                            "tenant": str(b.tenant_id),
+                            "workspace": str(b.workspace_id),
+                            "revision": b.revision,
+                            "role": b.role,
+                            "columns": {},
+                        }
+                        for b in visible
+                    ],
+                )
             return ExecutionReceipt(
                 context.call_id,
                 "ok",
@@ -65,7 +91,7 @@ def registration(
                             "name": item.name,
                             "engine": "postgresql",
                         }
-                        for item in bindings
+                        for item in visible
                     ]
                 },
             )
@@ -134,7 +160,12 @@ def registration(
                 context.call_id, "error", "confirmed", {"status": "error", "code": result}
             )
         payload = json.loads(result.observation())
-        context.sources[result.id] = AuthorizedInput(
+        from compass_agent.context_runtime.source_access import record_source
+
+        witness = result.source_ref or {"kind": "transient"}
+        if journal and getattr(journal, "context_binding", None):
+            await asyncio.to_thread(record_source, journal, witness)
+        context.sources[payload["resultId"]] = AuthorizedInput(
             context.run_id, context.owner, payload, revalidate
         )
         preview = result.observation(include_result_id=False)

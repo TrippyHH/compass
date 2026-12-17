@@ -18,7 +18,7 @@ pnpm dev -F web
 
 账号工具从隐藏终端输入读取密码（12–128 字符），流水线须显式使用 `--password-stdin`；密码不作为命令参数。打开 <http://127.0.0.1:8100/login>，平台管理员创建租户时指定已有账号为初始租户管理员。平台管理员可直接进入所有有效租户及其工作区，获得完整模块与管理权限；登录后恢复最近工作区或首个可用入口，平台页保留完整导航。租户停用、空间归档、资源归属及个人资料/会话边界继续校验。
 
-本地演示可显式设置 `WEB_FIXTURE_PASSWORD` 后执行 `pnpm db:seed -F web -- --fixture teaching`，初始化 `teaching.platform/admin/analyst/viewer/auditor/outsider` 六个合成账号及两租户三空间；重复执行不重置账号或覆盖业务修改。默认 seed 不写演示数据。禁止在共享环境使用此 fixture。
+本地演示可显式设置 `WEB_FIXTURE_PASSWORD` 后执行 `pnpm db:seed -F web -- --fixture teaching`，初始化 `teaching.platform/admin/analyst/viewer/auditor/outsider` 六个合成账号及两租户三空间。演示首选 `teaching.platform`，同时拥有平台管理员角色和两个教学租户的管理员成员身份；`teaching.admin` 管理远山零售。已有环境重复执行同一命令即可补齐缺失的演示管理员成员身份，无需重新设置密码。已有角色或停用状态会保留。默认 seed 不写演示数据。禁止在共享环境使用此 fixture。
 
 `WEB_DATABASE_URL` 仅供服务端运行；`WEB_MIGRATION_DATABASE_URL` 供迁移和受管账号工具；`WEB_PROVISION_DATABASE_URL` 仅供本地数据库供应。迁移与完整 SQL、权限、恢复见 [web/main](db/main/README.md)。`WEB_PUBLIC_ORIGIN` 必须与浏览器来源完全一致；正式环境使用 HTTPS，本地 HTTP 必须显式设置 `WEB_AUTH_ALLOW_LOCAL_HTTP=true` 并使用 loopback。会话固定有效期默认 12 小时，上限 12 小时。
 
@@ -26,7 +26,7 @@ pnpm dev -F web
 
 开发启动 `pnpm dev -F web` 会先停止目标端口的监听进程及当前 Web 目录的旧 Next 开发实例，再启动自身；先正常退出，5 秒后仍未退出则强制结束。默认端口 8100，支持 `PORT` 或 `-- --port 8105`。该入口依赖 macOS / Linux / WSL2 的 `lsof` 和 `ps`，会终止占用目标端口的其他应用。
 
-页面地址使用稳定短标识，例如 `/t/yuanshan/w/huadong/analysis`。创建租户或空间时填写地址短标识；改名保持地址不变。旧 UUID 链接自动跳转，API 与权限上下文继续使用 UUID。分析侧栏仅保留新建按钮及按时间/主题的会话分组选项；侧栏顶部仅在分析模块显示“Compass / 分析空间”；其他模块直接显示一级导航标题，正文不重复标题。导航图标直接使用原型 SVG 图形，一级与二级菜单逐项映射；按钮、菜单行、浮层和移动抽屉按 [导航 UI 对照规范](../../mai-specs/995-web-management-foundation/design/NAVIGATION_UI.md) 维护。
+页面地址使用稳定短标识，例如 `/t/yuanshan/w/huadong/analysis`。创建租户或空间时填写地址短标识；改名保持地址不变。旧 UUID 链接自动跳转，API 与权限上下文继续使用 UUID。分析侧栏提供新建按钮，会话按最近更新时间倒序分组，滚动接近底部时自动加载更早会话。侧栏顶部仅在分析模块显示“Compass / 分析空间”；其他模块直接显示一级导航标题，正文不重复标题。导航图标直接使用原型 SVG 图形，一级与二级菜单逐项映射；按钮、菜单行、浮层和移动抽屉按 [导航 UI 对照规范](../../mai-specs/995-web-management-foundation/design/NAVIGATION_UI.md) 维护。
 
 ## 工程边界
 
@@ -67,7 +67,7 @@ pnpm test:e2e -F web
 
 ## 模型 Runtime 集成
 
-平台入口 `/platform/models` 不要求租户成员身份；租户“Agent 与能力 → 模型路由”仅提供开放摘要。Chat 同时要求分析入口与 `models.invoke`，升级不自动授予新动作。BFF 在授权事务结束后调用 Agent，使用服务端 `AGENT_API_URL` 与 `COMPASS_AGENT_SERVICE_TOKEN`，不接收浏览器声明的内部身份。Provider 凭据只由 Agent 加密保存，Web 数据库不保存副本。配置步骤见 [Agent 模型接入](../agent/README.md#模型接入)。
+平台入口 `/platform/models` 不要求租户成员身份；租户「管理与治理 → 模型路由」提供开放摘要。「模型路由」与「代码环境」是治理侧栏的独立入口，共用 `module.admin.capabilities` 访问权限，地址分别为 `admin/capabilities/models` 和 `admin/capabilities/sandbox`。代码环境页当前展示待接入状态。Chat 同时要求分析入口与 `models.invoke`，升级不自动授予新动作。BFF 在授权事务结束后调用 Agent，使用服务端 `AGENT_API_URL` 与 `COMPASS_AGENT_SERVICE_TOKEN`，不接收浏览器声明的内部身份。Provider 凭据只由 Agent 加密保存，Web 数据库不保存副本。配置步骤见 [Agent 模型接入](../agent/README.md#模型接入)。
 
 模型浏览器测试需要额外启动 `apps/agent/tests/e2e_app.py`，配置专用 Agent 测试数据库、同一服务令牌和加密密钥，并使 `AGENT_API_URL` 指向该宿主。它只替换上游 HTTP，Web、BFF、Agent API 与数据库均实际运行。Playwright 使用 `.next-e2e-<端口>` 独立输出目录，保留日常开发服务。真实供应商验收单独记录在 [993 实施记录](../../mai-specs/993-lesson-11-llm-runtime/IMPLEMENTATION.md)。
 
@@ -108,3 +108,17 @@ Chat Run 与流式 Provider 诊断均在唯一终态及干净 EOF 后提交成�
 分析 Chat 使用 `UiExecutionTimeline` 展示运行事件。运行时默认折叠，单行显示最近更新的事件和用时。展开后按时间排列思考与工具等事件，支持独立查看公开详情。完成时自动折叠为完成状态和总用时。`/guide#ui-execution` 演示同一个组件的状态和详情交互。样式遵循[全局 UI 规范](../../docs/ui-style-guide.md)。
 
 课程案例按钮只填普通问题和通用约束。默认工具为 Todo、数据库查询与可用时的 Python，另按用户配置加载 MCP。Workflow 页面保留历史资产查看、改名、启停和脚本导出，旧执行契约已停止。临时课程能力按 [Showcase 规范](../../examples/showcases/README.md) 独立管理。
+
+第 21 课在新建分析输入框下提供两个案例，可在独立教学工作区对照获准的本地指标词典与查询结果，再由讲师单独发布一份经营问答提示词，比较同一周会填报请求的两版回复。[第 21 课课堂演示](../../docs/lesson-21-context-runtime.md)
+
+## 平台提示词管理
+
+平台管理员从「管理与治理 → PromptOps」进入资产库，也可访问 `/platform/promptops`。首次上线时，先导入 Agent 安装包中的 Markdown 与 JSON 资产，核对使用位置，再整体发布。场景目录集中在一个 JSON 中；工具编辑器展示完整声明，参数 Schema 由代码维护并只读，描述、参数说明与示例可在线编辑发布。阶段、公共规则和前端示例按职责归组。[资产结构与升级入口](../../mai-specs/975-lesson-21-context-runtime-promptops/design/ASSET_MODEL_UPDATE.md)
+
+线上修改先进入草稿；Markdown 可试填模板，JSON 使用源码与代码预览，工具使用专用表单。发布前查看受影响资产和版本，示例参数由服务端按代码 Schema 校验。发布后，新任务、分析预填和模型示例使用发布版本。整库快照可预览并恢复，已受理任务保留原先绑定的版本。
+
+PromptOps 使用左右布局，目录铺满可用高度并独立滚动，默认展开全部层级。悬停或键盘聚焦目录行时显示新建加号，触屏直接显示；新建表单固定所选相对目录，只填写文件名与 Markdown 正文。右侧工具栏和文件操作各自横向排列。Markdown 与 JSON 预览随内容展开，正文最大高度为 800 px，超过后内部滚动。
+
+Web 通过 Agent HTTP 契约访问提示词库。分析页只读取当前租户和工作区有权使用的预填，模型测试页按平台测试权限读取预设。预填服务暂不可用时，仍可在原页面手工输入问题。
+
+隔离的 PostgreSQL 测试库完成迁移后，使用 `COMPASS_PROMPTOPS_E2E=true` 运行 `tests/e2e/promptops.spec.ts`。该用例会在 Agent 测试库发布并恢复快照。四类交付的浏览器用例位于 `tests/e2e/context-delivery.spec.ts`，用 `COMPASS_CONTEXT_E2E=true` 启用。它使用已发布提示词、保留型 Redis、已授权零售测试连接与运行中的 Agent 消费者。测试模型宿主 `apps/agent/tests/context_e2e_app.py` 将模型请求转送至 `COMPASS_E2E_MODEL_PORT` 指定的本地端口，`apps/agent/tests/context_runtime_provider.py` 在该端口提供受控响应。两个套件共用上述 Web 登录夹具与 `WEB_TEST_EXTERNAL_SERVER=true` 配置。两个验收开关同时开启时，还会在意图识别进行中发布一份系统提示词，实测新 Run 生效用时、在途 Run 的旧版本以及历史会话和恢复后的回答。

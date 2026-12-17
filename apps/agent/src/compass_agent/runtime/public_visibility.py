@@ -7,6 +7,52 @@ from compass_agent.schemas import AgentResponse
 SUMMARY = {"policy": "summary", "inputPreview": None, "outputPreview": None, "language": "text"}
 
 
+def managed_events(store, tx, run, events):
+    """Only publish progress metadata. Authorized reads hydrate the final private answer."""
+    output = []
+    for event in events:
+        if event["type"] == "message.delta":
+            continue
+        if event["type"] == "view.upsert":
+            kind = event["payload"]["kind"]
+            if kind == "artifact":
+                output.append(event)
+                continue
+            from compass_agent.context_runtime.source_access import save_view
+
+            original = public_event(event)
+            save_view(store, tx, run, original)
+            if kind == "execution.node":
+                event = public_event(event, details=False)
+                node = event["payload"]["value"]
+                node["title"] = {"model": "生成", "tool": "执行工具"}.get(node["kind"], "执行任务")
+                node["summary"] = None
+            else:
+                meta = original["payload"]
+                event = {
+                    "type": "view.upsert",
+                    "payload": {
+                        "objectId": meta["objectId"],
+                        "revision": meta["revision"],
+                        "kind": "timeline",
+                        "value": {
+                            "ordinal": meta["value"].get("ordinal", 1),
+                            "event": {
+                                "type": "stream.extension",
+                                "payload": {
+                                    "name": "compass.runtime.protected_view",
+                                    "version": 1,
+                                    "required": False,
+                                    "data": {},
+                                },
+                            },
+                        },
+                    },
+                }
+        output.append(event)
+    return output
+
+
 def public_event(event, *, details=True):
     value = deepcopy(event)
     if value["type"] != "view.upsert":

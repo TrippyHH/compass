@@ -144,5 +144,24 @@
         "href": "/resources/lessons/20/technical-design.html"
       }
     ]
+  },
+  {
+    "number": 21,
+    "title": "Context Runtime 与 PromptOps",
+    "description": "运行上下文契约与提示词管理。",
+    "artifacts": [
+      {
+        "id": "technical-design",
+        "title": "Context Runtime · 技术方案",
+        "source": "mai-specs/975-lesson-21-context-runtime-promptops/design/TECH_DESIGN.html",
+        "href": "/resources/lessons/21/technical-design.html"
+      },
+      {
+        "id": "promptops-design",
+        "title": "PromptOps · 技术方案",
+        "source": "mai-specs/975-lesson-21-context-runtime-promptops/design/PROMPTOPS_TECH_DESIGN.html",
+        "href": "/resources/lessons/21/promptops-design.html"
+      }
+    ]
   }
 ]

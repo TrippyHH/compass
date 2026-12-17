@@ -24,6 +24,7 @@ from cryptography.fernet import Fernet
 from psycopg import sql
 from sqlalchemy import create_engine
 
+from .context_fixture import install_prompts
 from .test_agent_run import CHAT, FakeModels, FakeRouting, model_result, run_command, selected_route
 from .test_database_tools_integration import db
 from .test_database_tools_integration import targets as targets
@@ -36,7 +37,7 @@ from .test_tool_runtime_integration import real_backend
 def data_source(targets):
     runtime, _ = targets("generic_tools")
     db.migrate()
-    engine = create_engine(runtime)
+    engine = install_prompts(create_engine(runtime))
     admin = urlsplit(os.environ["AGENT_TEST_ADMIN_URL"])
     admin_target = urlunsplit(admin._replace(path=urlsplit(runtime).path))
     role = "generic978_" + uuid4().hex[:12]

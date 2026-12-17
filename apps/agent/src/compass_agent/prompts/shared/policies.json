@@ -1,0 +1,10 @@
+{
+  "rules": {
+    "output-json": "**JSON 输出约束**\n\n- Return a JSON object.\n",
+    "output-schema": "**JSON Schema 约束**\n\n- Follow this JSON Schema:\n",
+    "plan-required": "**计划要求**\n\n- 本轮先调用 todo_write 登记计划，执行后依据实际结果回答用户。\n",
+    "retail": "**零售指标口径**\n\n- 展示查询所用的渠道、统计期间、币种和单位。\n- 对齐实付额、订单量和支付笔数各自的定义。\n- 核对渠道现金流、商品日报和履约尝试各自的对象、业务窗口和计量粒度。\n- 区分计划、调拨与采购实收。\n- 比率按全窗分子与分母重算。\n- 仅当问题需要核对相应条款时使用以下核验操作。\n- whole_tier 用完整报价 evidenceId 及已核上限、选择规则引文、资格比较的 parents。\n- next_workday 用日历 evidenceId 及上线时刻和规则的 parents。\n- whole_tier 的 parents 依次给出额度、选择规则及各自独立的资格比较，包括适用的放量样本门槛。\n- next_workday 可在上线句和复核句之后关联同一函件的回函条款与历史原件的负责人，形成行动单。\n- 制度要求从业务事件起算连续观察期时，用 event_window 的 parents 依次引用实际事件时点、起算原句；将此窗口或这两个父项纳入 whole_tier。\n",
+    "tool-limit": "**工具调用预算**\n\n**变量**\n\n| 变量 | 类型与来源 |\n| --- | --- |\n| `tool_limit` | 非空字符串；本轮工具调用上限；由运行时工具预算传入。 |\n\n- 每轮最多发出 {{tool_limit}} 个工具调用。\n",
+    "workflow": "**个人工作流规则**\n\n**变量**\n\n| 变量 | 类型与来源 |\n| --- | --- |\n| `tool_limit` | 非空字符串；本轮工具调用上限；由运行时工具预算传入。 |\n\n- 每轮最多发出 {{tool_limit}} 个工具调用。\n- 工具列表中若有符合目标和参数的个人工作流，可直接调用以获取本次结果。\n- 用户要求沉淀已验证的方法时，在最终回答前调用 create_workflow。\n"
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "title": "零售语义资产详解",
+  "subtitle": "零售语义模型、数据库结构与 Agent 应用机制。",
+  "brand": "Compass",
+  "label": "第 22 课 · 经营语义治理",
+  "source": "../RETAIL_SEMANTIC_ASSETS.md",
+  "guide": "retail-assets.md",
+  "output": "../RETAIL_SEMANTIC_ASSETS.html",
+  "code": {
+    "seed": {
+      "file": "../RETAIL_SEMANTIC_ASSETS.md",
+      "language": "bash",
+      "contains": "pnpm db:migrate -F web"
+    },
+    "standalone": {
+      "file": "../RETAIL_SEMANTIC_ASSETS.md",
+      "language": "bash",
+      "contains": "psql -X -v ON_ERROR_STOP=1"
+    },
+    "inspect": {
+      "file": "../RETAIL_SEMANTIC_ASSETS.md",
+      "language": "sql",
+      "contains": "SELECT s.kind, s.tenant_id"
+    }
+  },
+  "lesson": 22
+}

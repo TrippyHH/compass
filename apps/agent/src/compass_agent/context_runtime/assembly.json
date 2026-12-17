@@ -1,0 +1,48 @@
+{
+  "scopeProfiles": {
+    "platform": {
+      "audience": "经营团队"
+    },
+    "operations": {
+      "audience": "运营负责人"
+    },
+    "finance": {
+      "audience": "财务负责人",
+      "toolCeiling": {
+        "base": ["todo_write", "database_query"]
+      }
+    }
+  },
+  "sceneTemplates": [
+    {
+      "task": "business_qa",
+      "scene": "SC-01",
+      "path": "tasks/business_qa/scenes/metric_lookup/answer.md"
+    },
+    {
+      "task": "data_analysis",
+      "scene": "SC-02",
+      "path": "tasks/data_analysis/scenes/period_comparison/answer.md"
+    },
+    {
+      "task": "dashboard",
+      "scene": "SC-25",
+      "path": "tasks/dashboard/scenes/channel_overview/layout.md"
+    },
+    {
+      "task": "business_report",
+      "scene": "SC-29",
+      "path": "tasks/business_report/scenes/weekly/report.md",
+      "variables": ["period", "unit", "audience"]
+    },
+    {
+      "task": "business_report",
+      "scene": "SC-29",
+      "scope": "finance",
+      "path": "tasks/business_report/scenes/weekly/finance.md",
+      "variables": ["period", "unit"]
+    }
+  ],
+  "numericIntents": ["查数查询", "对比拆解"],
+  "definitionIntents": ["指标解释"]
+}

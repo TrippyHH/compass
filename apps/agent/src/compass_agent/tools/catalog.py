@@ -27,7 +27,13 @@ def selected(context: CatalogContext) -> tuple[ToolSpec, ...]:
 
 
 def definitions(context: CatalogContext):
-    return [value for spec in selected(context) if (value := spec.definition(context)) is not None]
+    from compass_agent.promptops.structured import enrich_definition
+
+    return [
+        enrich_definition(value)
+        for spec in selected(context)
+        if (value := spec.definition(context)) is not None
+    ]
 
 
 def registrations(context: CatalogContext, handler):

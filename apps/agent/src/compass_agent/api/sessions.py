@@ -1,6 +1,7 @@
 """Durable Session commands, Message JSON and the shared v2 Run SSE protocol."""
 
 import asyncio
+from datetime import UTC, datetime
 from typing import Annotated
 from uuid import UUID
 
@@ -8,6 +9,7 @@ from fastapi import APIRouter, Depends, Query, Request, Response
 from fastapi.responses import StreamingResponse
 
 from compass_agent.api.runs import Executor, RunContext
+from compass_agent.context_runtime.source_access import project_sources
 from compass_agent.models.errors import ModelError
 from compass_agent.runtime.commands import context_reset, control
 from compass_agent.runtime.durable_service import DurableRuntime
@@ -57,8 +59,10 @@ async def submit(
     response: Response,
     request: Request,
 ):
-    await service.access.check(context)
-    receipt = await asyncio.to_thread(service.store.submit, command, context)
+    environment = await service.access.check(context, run_environment=True)
+    receipt = await asyncio.to_thread(
+        service.store.submit, command, context, run_environment=environment
+    )
     run_id = UUID(receipt["runId"])
     run = await asyncio.to_thread(service.store.read_run, run_id, context)
     response.headers.update(
@@ -134,7 +138,8 @@ async def messages(
     result = await asyncio.to_thread(
         service.reader.messages, session_id, context, cursor=cursor, run_id=runId
     )
-    return visible_response(result, details=visibility["details"])
+    projected = await asyncio.to_thread(project_sources, service.store, result, context)
+    return visible_response(projected, details=visibility["details"])
 
 
 @router.patch("/sessions/{session_id}", response_model=SessionListItem)
@@ -167,6 +172,11 @@ async def delete_session(
 async def events(run_id: UUID, context: RunContext, service: Runtime, after: str = "0-0"):
     visibility = await service.access.visibility(context)
     run = await asyncio.to_thread(service.store.read_run, run_id, context)
+    live_since = (
+        datetime.now(UTC).isoformat()
+        if run.config_snapshot.get("contextRuntime") and run.status not in TERMINAL
+        else None
+    )
     try:
         await service.streams.validate(run, after)
     except ModelError as error:
@@ -213,6 +223,10 @@ async def events(run_id: UUID, context: RunContext, service: Runtime, after: str
                         "page": None,
                     }
                 )
+                if run.config_snapshot.get("contextRuntime"):
+                    response = await asyncio.to_thread(
+                        project_sources, service.store, response, context, live_since=live_since
+                    )
                 response = visible_response(response, details=visibility["details"])
                 body = response.model_dump_json(by_alias=True)
                 while len(body.encode()) > 256 * 1024 and len(visible) > 1:

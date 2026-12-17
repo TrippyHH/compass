@@ -3,6 +3,8 @@
 import { CheckCircle2, CircleAlert, Workflow } from "lucide-react";
 import { useId, useRef, useState } from "react";
 import { UiButton } from "./button";
+import { UiPageHeading } from "./page-heading";
+import { Modal } from "./dialog";
 import { UiCodeBlock } from "./code-block";
 import { UiDisclosure } from "./disclosure";
 import { UiExecutionExample } from "./execution-example";
@@ -35,6 +37,8 @@ export function UiGuide() {
   const [name, setName] = useState("");
   const [attempted, setAttempted] = useState(false);
   const [savedName, setSavedName] = useState("");
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const drawerInput = useRef<HTMLInputElement>(null);
   const invalid = attempted && !name.trim();
 
   return (
@@ -149,7 +153,11 @@ export function UiGuide() {
         id="ui-interaction"
         aria-labelledby="ui-interaction-title"
       >
-        <h2 id="ui-interaction-title">交互演示</h2>
+        <UiPageHeading title="交互演示" titleId="ui-interaction-title">
+          <UiButton variant="secondary" onClick={() => setDrawerOpen(true)}>
+            在抽屉中编辑
+          </UiButton>
+        </UiPageHeading>
         <div className="ui-panel ui-guide-example">
           <h3>填写名称并确认保存</h3>
           <form
@@ -198,6 +206,39 @@ export function UiGuide() {
         </div>
       </section>
 
+      {drawerOpen && (
+        <Modal
+          open
+          placement="right"
+          title="编辑工作流名称"
+          initialFocus={drawerInput}
+          onClose={() => setDrawerOpen(false)}
+          footer={
+            <>
+              <UiButton variant="secondary" onClick={() => setDrawerOpen(false)}>
+                取消
+              </UiButton>
+              <UiButton form={`${id}-drawer`} type="submit">
+                应用名称
+              </UiButton>
+            </>
+          }
+        >
+          <form
+            id={`${id}-drawer`}
+            onSubmit={(event) => {
+              event.preventDefault();
+              setName(drawerInput.current!.value.trim());
+              setDrawerOpen(false);
+            }}
+          >
+            <label className="ui-field">
+              工作流名称
+              <input className="ui-input" ref={drawerInput} defaultValue={name} required />
+            </label>
+          </form>
+        </Modal>
+      )}
       <dialog ref={dialog} className="ui-panel ui-dialog" aria-labelledby={`${id}-dialog-title`}>
         <h2 id={`${id}-dialog-title`}>保存工作流</h2>
         <p className="ui-panel-description">将「{name.trim()}」保存为可复用的工作流。</p>

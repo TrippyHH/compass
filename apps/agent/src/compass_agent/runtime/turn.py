@@ -2,10 +2,11 @@
 
 from __future__ import annotations
 
+import json
 from collections.abc import Callable
 from typing import TYPE_CHECKING
 
-from compass_agent.harness.contracts import RunFailure
+from compass_agent.harness.contracts import RepeatStep, RunFailure
 from compass_agent.harness.executor import AgentExecutor
 from compass_agent.runtime.context import (
     AgentDefinition,
@@ -17,6 +18,7 @@ from compass_agent.runtime.task_state import TaskState
 from compass_agent.schemas import (
     RUN_STREAM_LIMITS,
     AnalysisFileNone,
+    ChatMessage,
     RunCompleted,
     RunProgressEvent,
     RunResult,
@@ -53,9 +55,55 @@ class RuntimeTurn(AgentExecutor):
     ) -> RunResult:
         from compass_agent.execution_context import current_execution, execution_path
 
-        if controlled and (journal := current_execution.get()):
+        journal = current_execution.get()
+        managed = bool(getattr(journal, "context_binding", None)) and route.deliverable in (
+            "business_qa",
+            "data_analysis",
+            "dashboard",
+            "business_report",
+        )
+        structured_delivery = (
+            managed
+            and route.deliverable != "business_qa"
+            and "/subagent:" not in execution_path.get()
+        )
+        if controlled and journal:
             journal.state_providers[execution_path.get()] = controlled.checkpoint_state
         budget = controlled.budget if controlled else None
+        repaired = False
+        next_phase = None
+        original_messages = list(state.messages)
+        question = next(
+            (m.content or "" for m in reversed(original_messages) if m.role == "user"), ""
+        )
+
+        def begin_phase(phase, correction=None, analysis=None):
+            nonlocal next_phase
+            next_phase = phase
+            facts = [
+                {
+                    "tool": call.function.name,
+                    "callId": call.id,
+                    "status": result.status,
+                    "observation": result.observation_json,
+                }
+                for previous in state.steps
+                for call, result in zip(previous.tool_calls, previous.tool_results, strict=False)
+            ]
+            material = {"question": question, "observations": facts}
+            if phase == "generate" and structured_delivery:
+                from compass_agent.context_runtime.delivery import accepted_views
+
+                material["acceptedViews"] = accepted_views(state)
+            if analysis:
+                material["analysis"] = analysis
+            if correction:
+                material["formatCorrection"] = correction
+            state.messages = [
+                *original_messages[:-1],
+                ChatMessage(role="user", content=json.dumps(material, ensure_ascii=False)),
+            ]
+            state.continuation_token = None
 
         def prepare():
             request = generate_input(
@@ -64,20 +112,106 @@ class RuntimeTurn(AgentExecutor):
                 state.continuation_token,
                 route,
                 controlled=controlled is not None,
+                defer_budget=managed,
             )
             if state.tools is not None:
                 request = request.model_copy(update={"tools": state.tools.definitions()})
+            if managed:
+                journal.context_questions[execution_path.get()] = question
+                if not state.continuation_token:
+                    if next_phase is not None:
+                        journal.context_phase = next_phase
+                    elif not request.tools:
+                        journal.context_phase = "generate"
+                        if structured_delivery:
+                            begin_phase("generate")
+                            request = request.model_copy(update={"messages": state.messages})
+                    elif route.requires_plan and any(
+                        t.function.name == "todo_write" for t in request.tools
+                    ):
+                        journal.context_phase = "plan"
+                    else:
+                        journal.context_phase = "query"
             return request, None
 
+        async def finish_delivery(step, text):
+            from compass_agent.context_runtime.delivery import complete_delivery
+
+            completed = complete_delivery(
+                route.deliverable,
+                text,
+                state,
+                step,
+                journal,
+            )
+            return completed
+
         async def handle(step, result, prepared):
+            nonlocal repaired
             calls = tuple(result.tool_calls)
             if state.trace:
                 state.trace.bind_calls(str(step.id), calls, ())
             if not calls:
                 control.require_running()
+                if managed and journal.context_phase == "plan":
+                    begin_phase("query")
+                    return RepeatStep()
+                if managed and route.deliverable != "business_qa":
+                    if journal.context_phase != "generate":
+                        observed = any(
+                            call.function.name in {"database_query"} and observation.status == "ok"
+                            for prior in state.steps
+                            for call, observation in zip(
+                                prior.tool_calls, prior.tool_results, strict=False
+                            )
+                        )
+                        if (
+                            route.deliverable == "data_analysis"
+                            and observed
+                            and journal.context_phase == "query"
+                        ):
+                            begin_phase("analyze")
+                        else:
+                            begin_phase(
+                                "generate",
+                                analysis=result.text
+                                if journal.context_phase == "analyze"
+                                else None,
+                            )
+                        return RepeatStep()
+                    if route.deliverable == "dashboard" and not any(
+                        call.function.name in {"database_query"} and observation.status == "ok"
+                        for prior in state.steps
+                        for call, observation in zip(
+                            prior.tool_calls, prior.tool_results, strict=False
+                        )
+                    ):
+                        return RunCompleted(
+                            status="completed",
+                            finalAnswer="本次没有取得可用于看板的授权数据。请确认数据连接和指标范围后重试。",
+                            file=AnalysisFileNone(status="none"),
+                        )
+                    try:
+                        return await finish_delivery(step, result.text)
+                    except ValueError as error:
+                        if repaired:
+                            raise RunFailure("model_incomplete") from None
+                        repaired = True
+                        from compass_agent.context_runtime.delivery import validation_feedback
+                        from compass_agent.prompt_assets import prompt_text
+
+                        begin_phase(
+                            "generate",
+                            {
+                                "instruction": prompt_text("support/delivery/repair.md"),
+                                "validation": validation_feedback(error),
+                            },
+                        )
+                        return RepeatStep()
+                answer = self._final_answer(result.text)
                 candidate = RunCompleted(
                     status="completed",
-                    finalAnswer=self._final_answer(result.text),
+                    finalAnswer=answer,
                     file=AnalysisFileNone(status="none"),
                 )
                 return candidate
@@ -90,7 +224,27 @@ class RuntimeTurn(AgentExecutor):
         async def dispatch(step, request):
             if state.tools is None:
                 raise RunFailure("internal_error")
-            return await state.tools.dispatch(step, request.tools)
+            waiting = await state.tools.dispatch(step, request.tools)
+            return waiting
+
+        async def handle_incomplete(step, result):
+            nonlocal repaired
+            if result.error_code == "empty_output":
+                return None
+            if (
+                not structured_delivery
+                or journal.context_phase != "generate"
+                or result.error_code
+                not in {"invalid_json", "schema_validation_failed", "output_truncated"}
+            ):
+                return None
+            if repaired:
+                return None
+            from compass_agent.prompt_assets import prompt_text
+
+            repaired = True
+            begin_phase("generate", prompt_text("support/delivery/repair.md"))
+            return RepeatStep()
 
         return await self.execute_tools(
             state,
@@ -103,4 +257,6 @@ class RuntimeTurn(AgentExecutor):
             dispatch,
             budget=budget,
             publish_text=publish_text,
+            model_timeout=25,
+            handle_incomplete=handle_incomplete,
         )
