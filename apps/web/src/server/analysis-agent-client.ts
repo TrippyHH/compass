@@ -3,6 +3,8 @@ import type { components } from "../generated/api";
 import { isModelContract } from "../contracts/model-contract";
 import {
   parseAnalysisCancelAck,
+  autonomyExtensions,
+  projectAutonomyExtension,
   projectRunBody,
   ProtocolError,
   type AnalysisCancelAck,
@@ -197,7 +199,10 @@ export async function startAnalysisRunAgent(options: StartOptions): Promise<Resp
     const projected = await projectRunBody(upstream.body, {
       requestId: options.input.requestId,
       signal: active.controller.signal,
-      batch: false,
+      batch: true,
+      extensions: autonomyExtensions,
+      publicExtensions: autonomyExtensions,
+      translateExtension: projectAutonomyExtension,
     });
     const body = ownedStream(projected, active.controller, active.dispose, options.onStreamFailure);
     return new Response(body, {

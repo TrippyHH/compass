@@ -12,6 +12,7 @@ from starlette.concurrency import run_in_threadpool
 
 from compass_agent.llm.admission import ExecutionGate
 from compass_agent.llm.contracts import (
+    AttemptBudget,
     ExecutionRequest,
     GenerationOutput,
     ProviderAccess,
@@ -245,6 +246,7 @@ class ModelService:
         *,
         logical_policy: LogicalPolicy | None = None,
         tool_output_validation: ToolOutputValidation = "strict",
+        attempt_budget: AttemptBudget | None = None,
     ):
         result = self._initial(prepared, request)
         task = watcher = None
@@ -268,6 +270,7 @@ class ModelService:
                     logical_policy or LogicalPolicy(),
                     emit,
                     observation=self.observations.get(prepared.context.call_id),
+                    **({"attempt_budget": attempt_budget} if attempt_budget is not None else {}),
                 )
             )
             if disconnect:

@@ -1,6 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
 import {
+  autonomyExtensions,
   encodeRunPacket,
+  projectAutonomyExtension,
   parseAnalysisCancelAck,
   parseRunPacket,
   projectRunBody,
@@ -95,6 +97,92 @@ async function collect<T>(source: AsyncIterable<T>): Promise<T[]> {
 }
 
 describe("analysis Run stream protocol", () => {
+  it("passes only validated autonomy actions and matches the result to the core terminal", async () => {
+    const plan: StreamExtension = {
+      type: "stream.extension",
+      payload: {
+        name: "compass.autonomy.action",
+        version: 1,
+        required: false,
+        data: {
+          stepId,
+          actionIndex: 1,
+          action: "replace",
+          code: "ok",
+          planVersion: 1,
+          selectedTodoId: null,
+          items: [
+            {
+              id: "t1",
+              goal: "channel_summary",
+              status: "pending",
+              dependsOn: [],
+              optional: false,
+              period: { start: "2025-11-17", end: "2025-11-24" },
+              compareTo: { start: "2025-11-24", end: "2025-12-01" },
+            },
+          ],
+        },
+      },
+    };
+    const usage = { limit: 1, used: 1, remaining: 0 };
+    const result: StreamExtension = {
+      type: "stream.extension",
+      payload: {
+        name: "compass.autonomy.result",
+        version: 1,
+        required: false,
+        data: {
+          outcome: "budget_exhausted",
+          reason: "max_tool_calls",
+          planVersion: 1,
+          firstPlanStep: 1,
+          budget: {
+            steps: usage,
+            tools: usage,
+            tokens: usage,
+            costMicrousd: usage,
+            attempts: 1,
+            unknownAttempts: 0,
+          },
+          partial: [],
+        },
+      },
+    };
+    const failed: RunEvent = {
+      type: "run.finished",
+      payload: { status: "failed", errorCode: "internal_error" },
+    };
+    const m2Options = { ...options(), extensions: autonomyExtensions };
+    const projected = await projectRunBody(
+      body(frames([start, step, unknown, plan, stepDone, result, failed])),
+      {
+        ...m2Options,
+        batch: false,
+        publicExtensions: autonomyExtensions,
+        translateExtension: projectAutonomyExtension,
+      },
+    );
+    expect((await collect(readRun(projected, m2Options))).map(({ event }) => event)).toEqual([
+      start,
+      step,
+      plan,
+      stepDone,
+      result,
+      failed,
+    ]);
+    await expect(
+      collect(readRun(body(frames([start, step, plan, stepDone, result, terminal])), m2Options)),
+    ).rejects.toThrow("autonomy_terminal_mismatch");
+    const invalid = {
+      ...plan,
+      payload: { ...plan.payload, data: { ...plan.payload.data, raw: "private" } },
+    };
+    await expect(
+      collect(readRun(body(frames([start, step, invalid, stepDone, failed])), m2Options)),
+    ).rejects.toThrow("extension_shape");
+  });
+
   it("decodes arbitrary UTF-8 cuts, CRLF packets, and keepalive frames", async () => {
     const wire = frames([start, step, stepDone, terminal])
       .map((value) => new TextDecoder().decode(value))

@@ -93,6 +93,8 @@ class RetailQueryResult:
     params: ChannelRunParams | ProductRunParams
     rows: tuple[RetailRow, ...] = ()
     error_code: RunToolError | None = None
+    base_covered: bool = False
+    comparison_covered: bool = False
 
 
 class RetailIdentityMismatch(Exception):
@@ -202,18 +204,17 @@ def _strict_object(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
     return result
 
 
-def _parse_arguments(value: str) -> ChannelRunParams | ProductRunParams:
-    if len(value.encode()) > 8192:
+def parse_tool_arguments(value: str, maximum: int = 8192) -> object:
+    if len(value.encode()) > maximum:
         raise ValueError("tool arguments too large")
-    parsed = json.loads(
+    return json.loads(
         value,
         object_pairs_hook=_strict_object,
         parse_constant=lambda _: (_ for _ in ()).throw(ValueError("invalid JSON constant")),
     )
-    return PARAMS.validate_python(parsed)
 
 
-def _validate_period(start: str, end: str) -> tuple[date, date]:
+def validate_period(start: str, end: str) -> tuple[date, date]:
     left, right = date.fromisoformat(start), date.fromisoformat(end)
     days = (right - left).days
     if left < MIN_DAY or right > MAX_DAY or not 1 <= days <= 31:
@@ -230,11 +231,11 @@ def prepare_retail_call(call: ToolCall, binding: RetailBinding | None) -> Prepar
             safe_error="unknown_tool",
         )
     try:
-        params = _parse_arguments(call.function.arguments)
-        start, end = _validate_period(params.period.start, params.period.end)
+        params = PARAMS.validate_python(parse_tool_arguments(call.function.arguments))
+        start, end = validate_period(params.period.start, params.period.end)
         compare_start = compare_end = None
         if params.compare_to is not None:
-            compare_start, compare_end = _validate_period(
+            compare_start, compare_end = validate_period(
                 params.compare_to.start,
                 params.compare_to.end,
             )
@@ -394,6 +395,57 @@ async def _settle_retail(
     return confirmed
 
 
+async def read_retail[T](
+    binding: RetailBinding,
+    control: RunControl,
+    read: Callable[[Any], Awaitable[T]],
+    *,
+    connect: Callable[[RetailBinding, UUID], Awaitable[Any]] = open_retail_connection,
+) -> T:
+    connection = cursor = None
+    command: asyncio.Task | None = None
+    connecting = asyncio.ensure_future(connect(binding, control.id))
+    interrupted = False
+    try:
+        connection = await asyncio.shield(connecting)
+        control.require_running()
+        cursor = connection.cursor()
+        command = asyncio.create_task(_execute(cursor, "BEGIN READ ONLY"))
+        await asyncio.shield(command)
+        control.require_running()
+        command = asyncio.create_task(_fetch(cursor, RETAIL_IDENTITY_SQL))
+        identity_rows = await asyncio.shield(command)
+        if len(identity_rows) != 1:
+            raise RetailIdentityMismatch("identity row missing")
+        session_user, current_user, read_only, rls_active = identity_rows[0]
+        if (
+            session_user != binding.role
+            or current_user != binding.role
+            or read_only != "on"
+            or rls_active is not True
+        ):
+            raise RetailIdentityMismatch("read-only identity mismatch")
+        control.require_running()
+        if (
+            control.phase_deadline is not None
+            and asyncio.get_running_loop().time() >= control.phase_deadline
+        ):
+            raise TimeoutError
+        command = asyncio.ensure_future(read(cursor))
+        return await asyncio.shield(command)
+    except (asyncio.CancelledError, StopRequested):
+        interrupted = True
+        raise
+    finally:
+        receipt = await _settle_retail(
+            connecting, connection, cursor, command, interrupted=interrupted
+        )
+        if interrupted:
+            raise PhaseCanceled(cleanup_confirmed=receipt)
+        if not receipt:
+            raise ResourceUnconfirmed("retail cleanup unconfirmed")
+
+
 async def query_retail(
     prepared: PreparedRetailCall,
     control: RunControl,
@@ -408,33 +460,13 @@ async def query_retail(
     ):
         return failed_retail_result(prepared)
 
-    connection = cursor = None
-    command: asyncio.Task | None = None
-    connecting = asyncio.ensure_future(connect(prepared.binding, control.id))
-    interrupted = False
-    outcome: RetailQueryResult | None = None
     try:
-        connection = await asyncio.shield(connecting)
-        control.require_running()
-        cursor = connection.cursor()
-        command = asyncio.create_task(_execute(cursor, "BEGIN READ ONLY"))
-        await asyncio.shield(command)
-        control.require_running()
-        command = asyncio.create_task(_fetch(cursor, RETAIL_IDENTITY_SQL))
-        identity_rows = await asyncio.shield(command)
-        if len(identity_rows) != 1:
-            raise RetailIdentityMismatch("identity row missing")
-        session_user, current_user, read_only, rls_active = identity_rows[0]
-        if (
-            session_user != prepared.binding.role
-            or current_user != prepared.binding.role
-            or read_only != "on"
-            or rls_active is not True
-        ):
-            raise RetailIdentityMismatch("read-only identity mismatch")
-        control.require_running()
-        command = asyncio.create_task(_fetch(cursor, prepared.statement, prepared.values))
-        values = await asyncio.shield(command)
+        values = await read_retail(
+            prepared.binding,
+            control,
+            lambda cursor: _fetch(cursor, prepared.statement, prepared.values),
+            connect=connect,
+        )
         if len(values) > 200:
             outcome = RetailQueryResult(
                 status="error",
@@ -458,9 +490,9 @@ async def query_retail(
                 dimension=prepared.params.dimension,
                 params=prepared.params,
                 rows=rows,
+                base_covered=bool(values and len(values[0]) >= 7 and values[0][5]),
+                comparison_covered=bool(values and len(values[0]) >= 7 and values[0][6]),
             )
-    except (asyncio.CancelledError, StopRequested):
-        interrupted = True
     except RetailIdentityMismatch:
         outcome = RetailQueryResult(
             status="error",
@@ -489,24 +521,15 @@ async def query_retail(
             params=prepared.params,
             error_code="retail_query_failed",
         )
-    finally:
-        receipt = await _settle_retail(
-            connecting,
-            connection,
-            cursor,
-            command,
-            interrupted=interrupted,
-        )
-    if interrupted:
-        raise PhaseCanceled(cleanup_confirmed=receipt)
-    if not receipt:
-        raise ResourceUnconfirmed("retail cleanup unconfirmed")
-    if outcome is None:
-        raise RuntimeError("retail query completed without outcome")
     return outcome
 
 
-def retail_observation(result: RetailQueryResult) -> str:
+def retail_observation(
+    result: RetailQueryResult,
+    *,
+    query_id: str | None = None,
+    todo_completion: dict[str, object] | None = None,
+) -> str:
     if result.status == "error":
         return json.dumps(
             {"status": "error", "errorCode": result.error_code},
@@ -540,6 +563,10 @@ def retail_observation(result: RetailQueryResult) -> str:
         },
         "rows": rows,
     }
+    if query_id is not None:
+        payload["queryId"] = query_id
+    if todo_completion is not None:
+        payload["completeTodo"] = todo_completion
     encoded = json.dumps(payload, ensure_ascii=False, separators=(",", ":"))
     while len(encoded.encode()) > 4096 and payload["rows"]:
         payload["rows"].pop()

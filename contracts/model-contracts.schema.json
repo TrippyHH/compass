@@ -197,6 +197,9 @@
     "AnalysisRunInput": {
       "additionalProperties": false,
       "properties": {
+        "constraints": {
+          "$ref": "#/$defs/RunConstraints"
+        },
         "history": {
           "items": {
             "$ref": "#/$defs/AnalysisHistoryTurn"
@@ -1688,7 +1691,7 @@
           "items": {
             "$ref": "#/$defs/ChatMessage"
           },
-          "maxItems": 64,
+          "maxItems": 128,
           "minItems": 1,
           "title": "Messages",
           "type": "array"
@@ -3138,6 +3141,250 @@
       "title": "RoutingMetrics",
       "type": "object"
     },
+    "RunAutonomyAction": {
+      "additionalProperties": false,
+      "properties": {
+        "action": {
+          "enum": [
+            "replace",
+            "select",
+            "complete",
+            "skip",
+            "retail",
+            "database",
+            "submit",
+            "unknown"
+          ],
+          "title": "Action",
+          "type": "string"
+        },
+        "actionIndex": {
+          "maximum": 4,
+          "minimum": 1,
+          "title": "Actionindex",
+          "type": "integer"
+        },
+        "code": {
+          "pattern": "^[a-z][a-z0-9_]{0,79}$",
+          "title": "Code",
+          "type": "string"
+        },
+        "items": {
+          "items": {
+            "$ref": "#/$defs/RunTodoItem"
+          },
+          "maxItems": 6,
+          "title": "Items",
+          "type": "array"
+        },
+        "layer": {
+          "anyOf": [
+            {
+              "enum": [
+                "rule",
+                "schema",
+                "tool_result"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Layer"
+        },
+        "level": {
+          "anyOf": [
+            {
+              "enum": [
+                "step",
+                "run"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Level"
+        },
+        "planVersion": {
+          "maximum": 80,
+          "minimum": 0,
+          "title": "Planversion",
+          "type": "integer"
+        },
+        "selectedTodoId": {
+          "anyOf": [
+            {
+              "pattern": "^t[1-9][0-9]{0,2}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Selectedtodoid"
+        },
+        "stepId": {
+          "pattern": "^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$",
+          "title": "Stepid",
+          "type": "string"
+        },
+        "todoId": {
+          "anyOf": [
+            {
+              "pattern": "^t[1-9][0-9]{0,2}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Todoid"
+        }
+      },
+      "required": [
+        "stepId",
+        "actionIndex",
+        "action",
+        "code",
+        "planVersion",
+        "selectedTodoId",
+        "items"
+      ],
+      "title": "RunAutonomyAction",
+      "type": "object"
+    },
+    "RunAutonomyBudget": {
+      "additionalProperties": false,
+      "properties": {
+        "attempts": {
+          "minimum": 0,
+          "title": "Attempts",
+          "type": "integer"
+        },
+        "costMicrousd": {
+          "$ref": "#/$defs/RunAutonomyUsage"
+        },
+        "steps": {
+          "$ref": "#/$defs/RunAutonomyUsage"
+        },
+        "tokens": {
+          "$ref": "#/$defs/RunAutonomyUsage"
+        },
+        "tools": {
+          "$ref": "#/$defs/RunAutonomyUsage"
+        },
+        "unknownAttempts": {
+          "minimum": 0,
+          "title": "Unknownattempts",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "steps",
+        "tools",
+        "tokens",
+        "costMicrousd",
+        "attempts",
+        "unknownAttempts"
+      ],
+      "title": "RunAutonomyBudget",
+      "type": "object"
+    },
+    "RunAutonomyResult": {
+      "additionalProperties": false,
+      "properties": {
+        "budget": {
+          "$ref": "#/$defs/RunAutonomyBudget"
+        },
+        "firstPlanStep": {
+          "anyOf": [
+            {
+              "maximum": 20,
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Firstplanstep"
+        },
+        "outcome": {
+          "enum": [
+            "completed",
+            "failed",
+            "budget_exhausted",
+            "human_required",
+            "canceled",
+            "cleanup_unconfirmed"
+          ],
+          "title": "Outcome",
+          "type": "string"
+        },
+        "partial": {
+          "items": {
+            "$ref": "#/$defs/RunVerifiedSummary"
+          },
+          "maxItems": 2,
+          "title": "Partial",
+          "type": "array"
+        },
+        "planVersion": {
+          "maximum": 80,
+          "minimum": 0,
+          "title": "Planversion",
+          "type": "integer"
+        },
+        "reason": {
+          "pattern": "^[a-z][a-z0-9_]{0,79}$",
+          "title": "Reason",
+          "type": "string"
+        }
+      },
+      "required": [
+        "outcome",
+        "reason",
+        "planVersion",
+        "firstPlanStep",
+        "budget",
+        "partial"
+      ],
+      "title": "RunAutonomyResult",
+      "type": "object"
+    },
+    "RunAutonomyUsage": {
+      "additionalProperties": false,
+      "properties": {
+        "limit": {
+          "minimum": 0,
+          "title": "Limit",
+          "type": "integer"
+        },
+        "remaining": {
+          "minimum": 0,
+          "title": "Remaining",
+          "type": "integer"
+        },
+        "used": {
+          "minimum": 0,
+          "title": "Used",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "limit",
+        "used",
+        "remaining"
+      ],
+      "title": "RunAutonomyUsage",
+      "type": "object"
+    },
     "RunCanceled": {
       "additionalProperties": false,
       "properties": {
@@ -3256,6 +3503,36 @@
       "title": "RunCompleted",
       "type": "object"
     },
+    "RunConstraints": {
+      "additionalProperties": false,
+      "properties": {
+        "maxSteps": {
+          "default": 20,
+          "maximum": 20,
+          "minimum": 1,
+          "title": "Maxsteps",
+          "type": "integer"
+        },
+        "plan": {
+          "default": "auto",
+          "enum": [
+            "auto",
+            "required"
+          ],
+          "title": "Plan",
+          "type": "string"
+        },
+        "timeoutSeconds": {
+          "default": 180,
+          "maximum": 180,
+          "minimum": 1,
+          "title": "Timeoutseconds",
+          "type": "integer"
+        }
+      },
+      "title": "RunConstraints",
+      "type": "object"
+    },
     "RunContractModel": {
       "additionalProperties": false,
       "properties": {},
@@ -3336,6 +3613,18 @@
     "RunFinished": {
       "additionalProperties": false,
       "properties": {
+        "durationMs": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Durationms"
+        },
         "payload": {
           "discriminator": {
             "mapping": {
@@ -3440,7 +3729,7 @@
           "type": "string"
         },
         "seq": {
-          "maximum": 96,
+          "maximum": 320,
           "minimum": 1,
           "title": "Seq",
           "type": "integer"
@@ -3552,6 +3841,184 @@
         "payload"
       ],
       "title": "RunStarted",
+      "type": "object"
+    },
+    "RunTodoItem": {
+      "additionalProperties": false,
+      "properties": {
+        "channelCode": {
+          "anyOf": [
+            {
+              "pattern": "^[A-Z0-9_]{1,24}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Channelcode"
+        },
+        "compareTo": {
+          "$ref": "#/$defs/RunPeriod"
+        },
+        "dependsOn": {
+          "items": {
+            "pattern": "^t[1-9][0-9]{0,2}$",
+            "type": "string"
+          },
+          "maxItems": 5,
+          "title": "Dependson",
+          "type": "array"
+        },
+        "goal": {
+          "enum": [
+            "channel_summary",
+            "product_breakdown"
+          ],
+          "title": "Goal",
+          "type": "string"
+        },
+        "id": {
+          "pattern": "^t[1-9][0-9]{0,2}$",
+          "title": "Id",
+          "type": "string"
+        },
+        "optional": {
+          "title": "Optional",
+          "type": "boolean"
+        },
+        "period": {
+          "$ref": "#/$defs/RunPeriod"
+        },
+        "reason": {
+          "anyOf": [
+            {
+              "enum": [
+                "out_of_scope",
+                "duplicate_optional"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Reason"
+        },
+        "status": {
+          "enum": [
+            "pending",
+            "failed",
+            "verified",
+            "skipped"
+          ],
+          "title": "Status",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "goal",
+        "status",
+        "dependsOn",
+        "optional",
+        "period",
+        "compareTo"
+      ],
+      "title": "RunTodoItem",
+      "type": "object"
+    },
+    "RunVerifiedSummary": {
+      "additionalProperties": false,
+      "properties": {
+        "channelCode": {
+          "anyOf": [
+            {
+              "pattern": "^[A-Z0-9_]{1,24}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Channelcode"
+        },
+        "comparePaidCent": {
+          "anyOf": [
+            {
+              "pattern": "^(?:0|-?[1-9][0-9]{0,19})$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Comparepaidcent"
+        },
+        "compareTo": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RunPeriod"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "dimension": {
+          "enum": [
+            "channel",
+            "product"
+          ],
+          "title": "Dimension",
+          "type": "string"
+        },
+        "paidCent": {
+          "pattern": "^(?:0|-?[1-9][0-9]{0,19})$",
+          "title": "Paidcent",
+          "type": "string"
+        },
+        "period": {
+          "$ref": "#/$defs/RunPeriod"
+        },
+        "queryId": {
+          "pattern": "^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$",
+          "title": "Queryid",
+          "type": "string"
+        },
+        "rowCount": {
+          "maximum": 200,
+          "minimum": 1,
+          "title": "Rowcount",
+          "type": "integer"
+        },
+        "stepId": {
+          "pattern": "^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$",
+          "title": "Stepid",
+          "type": "string"
+        },
+        "toolCallId": {
+          "maxLength": 200,
+          "minLength": 1,
+          "title": "Toolcallid",
+          "type": "string"
+        }
+      },
+      "required": [
+        "queryId",
+        "stepId",
+        "toolCallId",
+        "dimension",
+        "period",
+        "compareTo",
+        "channelCode",
+        "rowCount",
+        "paidCent",
+        "comparePaidCent"
+      ],
+      "title": "RunVerifiedSummary",
       "type": "object"
     },
     "SavedProvider": {
@@ -3982,7 +4449,7 @@
           "type": "string"
         },
         "stepIndex": {
-          "maximum": 6,
+          "maximum": 20,
           "minimum": 1,
           "title": "Stepindex",
           "type": "integer"
@@ -4323,6 +4790,18 @@
     "ToolEmptyPayload": {
       "additionalProperties": false,
       "properties": {
+        "resultPreview": {
+          "anyOf": [
+            {
+              "maxLength": 4096,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Resultpreview"
+        },
         "rowCount": {
           "const": 0,
           "title": "Rowcount",
@@ -4400,10 +4879,23 @@
             "retail_unavailable",
             "retail_query_failed",
             "retail_query_timeout",
+            "database_query_failed",
             "result_limit"
           ],
           "title": "Errorcode",
           "type": "string"
+        },
+        "resultPreview": {
+          "anyOf": [
+            {
+              "maxLength": 4096,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Resultpreview"
         },
         "status": {
           "const": "error",
@@ -4476,6 +4968,47 @@
       "title": "ToolFinished",
       "type": "object"
     },
+    "ToolFinishedKey": {
+      "additionalProperties": false,
+      "properties": {
+        "resultPreview": {
+          "anyOf": [
+            {
+              "maxLength": 4096,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Resultpreview"
+        },
+        "stepId": {
+          "pattern": "^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$",
+          "title": "Stepid",
+          "type": "string"
+        },
+        "toolCallId": {
+          "maxLength": 200,
+          "minLength": 1,
+          "title": "Toolcallid",
+          "type": "string"
+        },
+        "toolIndex": {
+          "maximum": 4,
+          "minimum": 1,
+          "title": "Toolindex",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "stepId",
+        "toolCallId",
+        "toolIndex"
+      ],
+      "title": "ToolFinishedKey",
+      "type": "object"
+    },
     "ToolFunction": {
       "additionalProperties": false,
       "properties": {
@@ -4524,6 +5057,18 @@
     "ToolStartedPayload": {
       "additionalProperties": false,
       "properties": {
+        "inputPreview": {
+          "anyOf": [
+            {
+              "maxLength": 8192,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Inputpreview"
+        },
         "params": {
           "anyOf": [
             {
@@ -4569,6 +5114,7 @@
         "toolKind": {
           "enum": [
             "retail_sales",
+            "database_query",
             "unavailable"
           ],
           "title": "Toolkind",
@@ -4588,6 +5134,18 @@
     "ToolSucceededPayload": {
       "additionalProperties": false,
       "properties": {
+        "resultPreview": {
+          "anyOf": [
+            {
+              "maxLength": 4096,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Resultpreview"
+        },
         "rowCount": {
           "maximum": 200,
           "minimum": 1,

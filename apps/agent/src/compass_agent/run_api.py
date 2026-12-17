@@ -16,6 +16,7 @@ from compass_agent.model_api import get_model_service, require, trusted_context
 from compass_agent.models.errors import ModelError
 from compass_agent.models.service import ModelService
 from compass_agent.routing.service import RoutingService
+from compass_agent.runtime.autonomy import AutonomyLimits
 from compass_agent.runtime.control import (
     OwnerKey,
     RunCapacityExceeded,
@@ -191,7 +192,19 @@ def get_agent_executor(
     _context: RunContext,
     service: Annotated[ModelService, Depends(get_model_service)],
 ) -> AgentExecutor:
-    return AgentExecutor(service, RoutingService(service), get_settings())
+    settings = get_settings()
+    return AgentExecutor(
+        service,
+        RoutingService(service),
+        settings,
+        autonomy_profiles=tuple(settings.compass_autonomy_model_profiles)
+        if settings.compass_controlled_autonomy_enabled
+        else None,
+        autonomy_limits=AutonomyLimits(
+            tokens=settings.compass_autonomy_token_budget,
+            cost_microusd=settings.compass_autonomy_cost_budget_microusd,
+        ),
+    )
 
 
 Executor = Annotated[AgentExecutor, Depends(get_agent_executor)]
@@ -253,7 +266,7 @@ async def start_run(
 ):
     owner = _owner(context)
     try:
-        control = registry.register(owner)
+        control = registry.register(owner, lifetime_s=body.constraints.timeout_seconds)
     except RunCapacityExceeded:
         raise ModelError("runtime_overloaded", 429) from None
     except RunRegistryClosed:
@@ -311,7 +324,11 @@ async def start_run(
                     while not progress.empty():
                         yield writer.write(progress.get_nowait())
                     result = runner.result()
-                    yield writer.write(RunFinished(type="run.finished", payload=result))
+                    yield writer.write(
+                        RunFinished(
+                            type="run.finished", payload=result, durationMs=control.duration_ms
+                        )
+                    )
                     return
                 pending = asyncio.create_task(progress.get())
                 done, _ = await asyncio.wait(

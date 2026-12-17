@@ -221,7 +221,7 @@ class ChatMessage(StrictModel):
 
 class GenerateInput(StrictModel):
     kind: Literal["generate"] = "generate"
-    messages: list[ChatMessage] = Field(min_length=1, max_length=64)
+    messages: list[ChatMessage] = Field(min_length=1, max_length=128)
     stream: bool = False
     thinking: bool = False
     reasoning_effort: Literal["low", "medium", "high", "max"] | None = None
@@ -294,18 +294,20 @@ RUN_STREAM_PROTOCOL: Literal["compass.run"] = "compass.run"
 RUN_STREAM_VERSION: Literal[1] = 1
 RUN_STREAM_LIMITS = {
     "frameBytes": 256 * 1024,
-    "streamBytes": 2 * 1024 * 1024,
-    "events": 96,
+    "streamBytes": 4 * 1024 * 1024,
+    "events": 320,
     "batchItems": 16,
     "batchBytes": 32 * 1024,
-    "batchWaitMs": 100,
+    "batchWaitMs": 24,
     "heartbeatMs": 15_000,
     "extensionBytes": 4 * 1024,
+    "toolInputBytes": 8 * 1024,
+    "toolResultBytes": 4 * 1024,
     "jsonDepth": 20,
     "answerBytes": 32 * 1024,
     "fileBytes": 128 * 1024,
     "fileRows": 200,
-    "steps": 6,
+    "steps": 20,
     "toolsPerStep": 4,
 }
 
@@ -320,6 +322,7 @@ RunToolError = Literal[
     "retail_unavailable",
     "retail_query_failed",
     "retail_query_timeout",
+    "database_query_failed",
     "result_limit",
 ]
 RunError = Literal[
@@ -345,12 +348,21 @@ class AnalysisHistoryTurn(RunContractModel):
     answer: str = Field(min_length=1, max_length=RUN_STREAM_LIMITS["answerBytes"])
 
 
+class RunConstraints(RunContractModel):
+    plan: Literal["auto", "required"] = "auto"
+    max_steps: int = Field(
+        default=RUN_STREAM_LIMITS["steps"], alias="maxSteps", ge=1, le=RUN_STREAM_LIMITS["steps"]
+    )
+    timeout_seconds: int = Field(default=180, alias="timeoutSeconds", ge=1, le=180)
+
+
 class AnalysisRunInput(RunContractModel):
     # JSON carries UUID text; keep the rest of the Run contract strictly typed.
     request_id: UUID = Field(alias="requestId", strict=False)
     question: str = Field(min_length=1, max_length=8000)
     history: list[AnalysisHistoryTurn] = Field(default_factory=list, max_length=12)
     selection: MainModelSelection
+    constraints: RunConstraints = Field(default_factory=RunConstraints)
 
     @model_validator(mode="after")
     def validate_visible_context_bytes(self):
@@ -417,21 +429,34 @@ class ToolEventKey(RunContractModel):
 
 
 class ToolStartedPayload(ToolEventKey):
-    tool_kind: Literal["retail_sales", "unavailable"] = Field(alias="toolKind")
+    tool_kind: Literal["retail_sales", "database_query", "unavailable"] = Field(alias="toolKind")
     params: RetailRunParams | None
+    input_preview: str | None = Field(
+        default_factory=lambda: None,
+        alias="inputPreview",
+        max_length=RUN_STREAM_LIMITS["toolInputBytes"],
+    )
 
 
-class ToolSucceededPayload(ToolEventKey):
+class ToolFinishedKey(ToolEventKey):
+    result_preview: str | None = Field(
+        default_factory=lambda: None,
+        alias="resultPreview",
+        max_length=RUN_STREAM_LIMITS["toolResultBytes"],
+    )
+
+
+class ToolSucceededPayload(ToolFinishedKey):
     status: Literal["ok"]
     row_count: RunRowCount = Field(alias="rowCount")
 
 
-class ToolEmptyPayload(ToolEventKey):
+class ToolEmptyPayload(ToolFinishedKey):
     status: Literal["empty"]
     row_count: Literal[0] = Field(alias="rowCount")
 
 
-class ToolFailedPayload(ToolEventKey):
+class ToolFailedPayload(ToolFinishedKey):
     status: Literal["error"]
     error_code: RunToolError = Field(alias="errorCode")
 
@@ -516,6 +541,88 @@ RunResult = Annotated[
 ]
 
 
+RunTodoId = Annotated[str, Field(pattern=r"^t[1-9][0-9]{0,2}$")]
+RunAutonomyCode = Annotated[str, Field(pattern=r"^[a-z][a-z0-9_]{0,79}$")]
+RunMoney = Annotated[str, Field(pattern=r"^(?:0|-?[1-9][0-9]{0,19})$")]
+
+
+class RunTodoItem(RunContractModel):
+    id: RunTodoId
+    goal: Literal["channel_summary", "product_breakdown"]
+    status: Literal["pending", "failed", "verified", "skipped"]
+    depends_on: list[RunTodoId] = Field(alias="dependsOn", max_length=5)
+    optional: bool
+    period: RunPeriod
+    compare_to: RunPeriod = Field(alias="compareTo")
+    channel_code: str | None = Field(
+        default=None, alias="channelCode", pattern=r"^[A-Z0-9_]{1,24}$"
+    )
+    reason: Literal["out_of_scope", "duplicate_optional"] | None = None
+
+
+class RunAutonomyAction(RunContractModel):
+    step_id: RunUUID = Field(alias="stepId")
+    action_index: int = Field(alias="actionIndex", ge=1, le=4)
+    action: Literal[
+        "replace", "select", "complete", "skip", "retail", "database", "submit", "unknown"
+    ]
+    code: RunAutonomyCode
+    todo_id: RunTodoId | None = Field(default=None, alias="todoId")
+    level: Literal["step", "run"] | None = None
+    layer: Literal["rule", "schema", "tool_result"] | None = None
+    plan_version: int = Field(
+        alias="planVersion", ge=0, le=RUN_STREAM_LIMITS["steps"] * RUN_STREAM_LIMITS["toolsPerStep"]
+    )
+    selected_todo_id: RunTodoId | None = Field(alias="selectedTodoId")
+    items: list[RunTodoItem] = Field(max_length=6)
+
+
+class RunAutonomyUsage(RunContractModel):
+    limit: int = Field(ge=0)
+    used: int = Field(ge=0)
+    remaining: int = Field(ge=0)
+
+
+class RunAutonomyBudget(RunContractModel):
+    steps: RunAutonomyUsage
+    tools: RunAutonomyUsage
+    tokens: RunAutonomyUsage
+    cost_microusd: RunAutonomyUsage = Field(alias="costMicrousd")
+    attempts: int = Field(ge=0)
+    unknown_attempts: int = Field(alias="unknownAttempts", ge=0)
+
+
+class RunVerifiedSummary(RunContractModel):
+    query_id: RunUUID = Field(alias="queryId")
+    step_id: RunUUID = Field(alias="stepId")
+    tool_call_id: RunToolId = Field(alias="toolCallId")
+    dimension: Literal["channel", "product"]
+    period: RunPeriod
+    compare_to: RunPeriod | None = Field(alias="compareTo")
+    channel_code: str | None = Field(alias="channelCode", pattern=r"^[A-Z0-9_]{1,24}$")
+    row_count: RunRowCount = Field(alias="rowCount")
+    paid_cent: RunMoney = Field(alias="paidCent")
+    compare_paid_cent: RunMoney | None = Field(alias="comparePaidCent")
+
+
+class RunAutonomyResult(RunContractModel):
+    outcome: Literal[
+        "completed",
+        "failed",
+        "budget_exhausted",
+        "human_required",
+        "canceled",
+        "cleanup_unconfirmed",
+    ]
+    reason: RunAutonomyCode
+    plan_version: int = Field(
+        alias="planVersion", ge=0, le=RUN_STREAM_LIMITS["steps"] * RUN_STREAM_LIMITS["toolsPerStep"]
+    )
+    first_plan_step: int | None = Field(alias="firstPlanStep", ge=1, le=RUN_STREAM_LIMITS["steps"])
+    budget: RunAutonomyBudget
+    partial: list[RunVerifiedSummary] = Field(max_length=2)
+
+
 class RunExtensionPayload(RunContractModel):
     name: Annotated[
         str,
@@ -578,6 +685,7 @@ class StreamBatch(RunContractModel):
 class RunFinished(RunContractModel):
     type: Literal["run.finished"]
     payload: RunResult
+    duration_ms: int | None = Field(default_factory=lambda: None, alias="durationMs", ge=0)
 
 
 RunStreamEvent = Annotated[

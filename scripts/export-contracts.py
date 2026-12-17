@@ -10,6 +10,8 @@ from compass_agent.schemas import (
     RUN_STREAM_VERSION,
     AnalysisCancelAck,
     DemoOverview,
+    RunAutonomyAction,
+    RunAutonomyResult,
     RunPacket,
 )
 from pydantic import BaseModel
@@ -35,7 +37,12 @@ openapi.setdefault("components", {}).setdefault("schemas", {}).update(
     json.loads(json.dumps(model_contracts["$defs"]).replace("#/$defs/", "#/components/schemas/"))
 )
 _, run_contracts = models_json_schema(
-    [(RunPacket, "validation"), (AnalysisCancelAck, "validation")],
+    [
+        (RunPacket, "validation"),
+        (AnalysisCancelAck, "validation"),
+        (RunAutonomyAction, "validation"),
+        (RunAutonomyResult, "validation"),
+    ],
     by_alias=True,
 )
 run_stream = {

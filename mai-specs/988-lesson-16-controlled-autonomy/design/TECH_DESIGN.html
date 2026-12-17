@@ -1,0 +1,1243 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light" />
+    <meta name="description" content="Todo 计划、零售核验与执行预算。" />
+    <title>第 16 课 · 受控自主执行 · Compass</title>
+    <!-- prettier-ignore -->
+    <style>/* Adapted from the approved lesson 13 reading edition; no product-app dependency. */
+:root {
+  color-scheme: light;
+  --paper: #f9faf7;
+  --surface: #fff;
+  --ink: #172c25;
+  --muted: #5d6b64;
+  --green: #245847;
+  --soft: #edf2eb;
+  --line: #dce4db;
+  --lime: #d7edb4;
+  --mono: "SFMono-Regular", Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+  --sans:
+    -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+}
+* {
+  box-sizing: border-box;
+}
+html {
+  scroll-padding-top: 96px;
+}
+body {
+  margin: 0;
+  color: var(--ink);
+  background: var(--paper);
+  font: 14px/1.9 var(--sans);
+  -webkit-font-smoothing: antialiased;
+}
+button,
+input {
+  font: inherit;
+}
+button,
+summary {
+  cursor: pointer;
+}
+button {
+  touch-action: manipulation;
+}
+a {
+  color: var(--green);
+  text-underline-offset: 4px;
+}
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+summary:focus-visible,
+[tabindex]:focus-visible {
+  outline: 3px solid #598547;
+  outline-offset: 4px;
+}
+svg {
+  display: block;
+}
+.icon {
+  width: 19px;
+  height: 19px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+}
+.skip {
+  position: fixed;
+  z-index: 100;
+  top: -80px;
+  left: 20px;
+  padding: 12px 20px;
+  background: var(--green);
+  color: white;
+}
+.skip:focus {
+  top: 10px;
+}
+.topbar {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  height: 72px;
+  background: rgba(249, 250, 247, 0.97);
+  border-bottom: 1px solid var(--line);
+}
+.topbar-inner {
+  max-width: 1440px;
+  height: 100%;
+  margin: auto;
+  padding: 0 40px;
+  display: flex;
+  align-items: center;
+  gap: 24px;
+}
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  color: var(--ink);
+  font-size: 21px;
+  font-weight: 650;
+  text-decoration: none;
+}
+.brand span {
+  border-left: 1px solid var(--line);
+  padding-left: 16px;
+  color: var(--muted);
+  font: 10px/1.3 var(--mono);
+}
+.top-links {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  font-size: 13px;
+}
+.top-links a {
+  text-decoration: none;
+  color: var(--muted);
+}
+.search-trigger,
+.plain-button,
+.close-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 6px 12px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: white;
+  color: var(--ink);
+  font-size: 12px;
+}
+.close-button {
+  min-width: 44px;
+  font-size: 24px;
+}
+kbd {
+  padding: 4px;
+  border-radius: 3px;
+  background: var(--soft);
+  color: var(--muted);
+  font: 11px var(--mono);
+}
+.reading-progress {
+  position: absolute;
+  bottom: -1px;
+  height: 2px;
+  width: 100%;
+  background: var(--green);
+  transform: scaleX(0);
+  transform-origin: left;
+}
+.hero {
+  max-width: 1200px;
+  margin: auto;
+  padding: 70px 40px 0;
+}
+.eyebrow {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 30px;
+  color: var(--green);
+  font: 11px/1.5 var(--mono);
+  letter-spacing: 0.06em;
+}
+.dash {
+  width: 25px;
+  height: 2px;
+  background: var(--green);
+}
+.hero-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 52px;
+  align-items: center;
+}
+.hero-grid--solo {
+  grid-template-columns: 1fr;
+}
+h1 {
+  margin: 0 0 26px;
+  font-size: clamp(32px, 3.4vw, 50px);
+  line-height: 1.25;
+  letter-spacing: -0.04em;
+  overflow-wrap: anywhere;
+}
+h1 > span {
+  display: block;
+  margin-top: 18px;
+  font-size: clamp(22px, 2.4vw, 32px);
+  font-weight: 450;
+  line-height: 1.5;
+  letter-spacing: -0.02em;
+  color: var(--green);
+}
+h1 > span:empty {
+  display: none;
+}
+.hero-topics {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 28px;
+}
+.hero-topics:empty {
+  display: none;
+}
+.hero-topics span {
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  background: white;
+  padding: 5px 11px;
+  color: var(--green);
+  font: 12px/1.6 var(--mono);
+}
+.primary-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 24px;
+  padding: 12px 18px;
+  border-radius: 5px;
+  background: var(--green);
+  color: white;
+  text-decoration: none;
+  font-size: 13px;
+}
+.hero-note {
+  margin-top: 22px;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.status-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #67885b;
+}
+.metrics {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  margin-top: 48px;
+  padding: 28px 0;
+  border-top: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+}
+.metric {
+  padding: 0 24px;
+  border-left: 1px solid var(--line);
+}
+.metric:first-child {
+  padding-left: 0;
+  border-left: 0;
+}
+.metric strong {
+  font-size: 31px;
+  font-weight: 500;
+  letter-spacing: -0.04em;
+  margin-right: 8px;
+}
+.metric small {
+  color: var(--muted);
+  font-size: 12px;
+}
+.metric p {
+  margin: 5px 0 0;
+  color: var(--muted);
+  font-size: 12px;
+}
+.doc-layout {
+  max-width: 1200px;
+  margin: auto;
+  padding: 0 40px;
+}
+.document {
+  min-width: 0;
+  padding-top: 20px;
+}
+.document h2 {
+  margin: 64px 0 24px;
+  padding-top: 32px;
+  border-top: 1px solid var(--line);
+  font-size: 30px;
+  line-height: 1.4;
+  letter-spacing: -0.025em;
+}
+.document h3 {
+  margin: 40px 0 20px;
+  font-size: 24px;
+  font-weight: 600;
+  line-height: 1.5;
+}
+.document h4 {
+  margin: 32px 0 18px;
+  font-size: 19px;
+  font-weight: 600;
+}
+.document p {
+  margin: 16px 0;
+}
+.document strong {
+  font-weight: 650;
+}
+.document :not(pre) > code {
+  padding: 2px 5px;
+  border-radius: 4px;
+  color: var(--green);
+  background: var(--soft);
+  font: 13px/1.7 var(--mono);
+  overflow-wrap: anywhere;
+}
+.table-wrap {
+  overflow-x: auto;
+  margin: 24px 0 40px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+}
+table {
+  border-collapse: collapse;
+  width: 100%;
+  text-align: left;
+}
+th,
+td {
+  min-width: 130px;
+  padding: 14px 16px;
+  vertical-align: top;
+  border-bottom: 1px solid var(--line);
+  font-size: 14px;
+  line-height: 1.9;
+  overflow-wrap: anywhere;
+}
+th {
+  background: var(--soft);
+  color: #355442;
+  font-weight: 600;
+}
+td:first-child {
+  color: #305344;
+  font-weight: 500;
+}
+tr:last-child td {
+  border-bottom: 0;
+}
+.diagram {
+  overflow: hidden;
+  margin: 28px 0 40px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: white;
+}
+.hero .diagram {
+  margin: 0;
+}
+.figure-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--line);
+  background: #f3f6ef;
+}
+.figure-label {
+  font-size: 13px;
+  font-weight: 600;
+}
+.figure-label small {
+  margin-right: 13px;
+  color: var(--muted);
+  font: 10px var(--mono);
+}
+.figure-bar button {
+  flex: none;
+}
+.diagram-stage {
+  padding: 22px;
+  overflow: auto;
+  background-image: radial-gradient(#dce6d8 0.7px, transparent 0.7px);
+  background-size: 16px 16px;
+}
+.diagram-stage > svg {
+  display: block;
+  margin-inline: auto;
+  max-height: none;
+}
+.source-details {
+  border-top: 1px solid var(--line);
+}
+.source-details summary {
+  padding: 10px 16px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.source-details .code-block {
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+}
+.code-block {
+  overflow: hidden;
+  margin: 24px 0 36px;
+  border: 1px solid #2d493d;
+  border-radius: 9px;
+  background: #182d25;
+  color: #e1eada;
+}
+.code-bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  min-height: 49px;
+  padding: 8px 16px;
+  background: #213a2e;
+  border-bottom: 1px solid #365141;
+}
+.code-bar > span {
+  font: 11px/1.6 var(--mono);
+  color: #bad1af;
+  overflow-wrap: anywhere;
+}
+.code-tools {
+  display: flex;
+  gap: 8px;
+  flex: none;
+}
+.code-tools button {
+  min-height: 44px;
+  padding: 6px 10px;
+  border: 1px solid #54725a;
+  border-radius: 5px;
+  color: #d4e1ca;
+  background: transparent;
+  font-size: 12px;
+}
+.code-block pre {
+  overflow: auto;
+  max-height: 480px;
+  margin: 0;
+  padding: 20px 0;
+  font: 14px/1.85 var(--mono);
+  tab-size: 4;
+}
+.code-block.expanded pre {
+  max-height: none;
+}
+.code-block pre > code {
+  display: block;
+  min-width: max-content;
+}
+.code-line {
+  display: block;
+  padding-right: 24px;
+}
+.line-num {
+  display: inline-block;
+  width: 4ch;
+  margin: 0 20px 0 12px;
+  color: #819582;
+  text-align: right;
+  user-select: none;
+}
+.line-content {
+  white-space: pre;
+}
+.hljs-keyword,
+.hljs-meta {
+  color: #d8bded;
+}
+.hljs-string,
+.hljs-regexp {
+  color: #c9dfaa;
+}
+.hljs-title,
+.hljs-title.class_,
+.hljs-title.function_ {
+  color: #bce3dd;
+}
+.hljs-number,
+.hljs-literal {
+  color: #efcb91;
+}
+.hljs-comment {
+  color: #9daf9b;
+  font-style: italic;
+}
+.hljs-built_in,
+.hljs-type {
+  color: #b3d9e7;
+}
+.hljs-attr,
+.hljs-params,
+.hljs-property {
+  color: #e1eada;
+}
+.footer {
+  display: flex;
+  justify-content: space-between;
+  gap: 24px;
+  max-width: 1120px;
+  margin: 72px auto 0;
+  padding: 24px 0 36px;
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 12px;
+}
+.footer a {
+  margin-left: 18px;
+}
+dialog {
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--paper);
+  color: var(--ink);
+  box-shadow: 0 20px 80px #102c2533;
+}
+dialog::backdrop {
+  background: #12261f77;
+  backdrop-filter: blur(3px);
+}
+.dialog-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 16px 20px;
+  border-bottom: 1px solid var(--line);
+}
+.dialog-header h2 {
+  margin: 0;
+  font-size: 18px;
+}
+#search-dialog {
+  width: min(720px, calc(100vw - 32px));
+  max-height: 85dvh;
+}
+.search-field {
+  padding: 18px 20px;
+}
+.search-field input {
+  width: 100%;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 12px 14px;
+  color: var(--ink);
+  background: white;
+}
+#search-results {
+  max-height: 50dvh;
+  overflow: auto;
+  padding: 0 20px;
+}
+.search-result {
+  display: block;
+  padding: 12px;
+  margin: 0 0 8px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: white;
+  text-decoration: none;
+}
+.search-result:hover,
+.search-result:focus {
+  background: var(--soft);
+}
+.search-result strong {
+  font-size: 14px;
+}
+.search-result p {
+  margin: 6px 0 0;
+  font-size: 12px;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+.search-meta {
+  padding: 0 20px 16px;
+  font-size: 12px;
+  color: var(--muted);
+}
+#diagram-dialog {
+  width: calc(100vw - 40px);
+  height: calc(100dvh - 40px);
+  max-width: 1600px;
+  max-height: none;
+}
+.zoom-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 20px;
+  border-bottom: 1px solid var(--line);
+  flex-wrap: wrap;
+}
+#zoom-level {
+  min-width: 48px;
+  text-align: center;
+  font: 12px var(--mono);
+}
+.zoom-hint {
+  margin-left: auto;
+  color: var(--muted);
+  font-size: 12px;
+}
+#zoom-viewport {
+  overflow: auto;
+  height: calc(100% - 160px);
+  padding: 24px;
+  background: white;
+}
+#zoom-content {
+  margin: auto;
+}
+#zoom-content svg {
+  max-width: none !important;
+}
+.toast {
+  position: fixed;
+  z-index: 100;
+  left: 50%;
+  bottom: 28px;
+  transform: translateX(-50%);
+  padding: 10px 18px;
+  border-radius: 7px;
+  background: var(--green);
+  color: white;
+  font-size: 13px;
+}
+.toast:empty {
+  display: none;
+}
+.document [id]:target {
+  scroll-margin-top: 96px;
+}
+@media (max-width: 1000px) {
+  .top-links .desktop-link {
+    display: none;
+  }
+  .hero-grid {
+    gap: 28px;
+  }
+  .footer {
+    margin-inline: 40px;
+  }
+}
+@media (max-width: 760px) {
+  .topbar {
+    height: 64px;
+  }
+  .topbar-inner {
+    padding-inline: 20px;
+    gap: 10px;
+  }
+  .brand {
+    font-size: 18px;
+    gap: 9px;
+  }
+  .brand span {
+    padding-left: 9px;
+    font-size: 8px;
+  }
+  .search-trigger span,
+  .search-trigger kbd {
+    display: none;
+  }
+  .hero {
+    padding: 40px 20px 0;
+  }
+  .hero-grid {
+    grid-template-columns: 1fr;
+  }
+  .metrics {
+    grid-template-columns: 1fr 1fr;
+    padding-block: 0;
+  }
+  .metric,
+  .metric:first-child {
+    padding: 18px 12px;
+    border: 0;
+    border-bottom: 1px solid var(--line);
+  }
+  .metric:nth-child(2n) {
+    border-left: 1px solid var(--line);
+  }
+  .doc-layout {
+    padding-inline: 20px;
+  }
+  .document h2 {
+    font-size: 28px;
+  }
+  .document h3 {
+    font-size: 23px;
+  }
+  .diagram-stage {
+    padding: 16px;
+  }
+  .diagram-stage > svg {
+    max-width: none !important;
+  }
+  .figure-bar,
+  .code-bar {
+    flex-wrap: wrap;
+    padding-inline: 12px;
+  }
+  .figure-label small {
+    display: none;
+  }
+  .footer {
+    margin: 48px 20px 0;
+    flex-direction: column;
+    gap: 8px;
+  }
+  #diagram-dialog {
+    width: calc(100vw - 12px);
+    height: calc(100dvh - 12px);
+  }
+  .dialog-header {
+    padding: 10px 12px;
+  }
+  .zoom-toolbar {
+    padding: 8px;
+  }
+  .zoom-hint {
+    display: none;
+  }
+  #zoom-viewport {
+    height: calc(100% - 180px);
+    padding: 16px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    animation: none !important;
+    transition: none !important;
+  }
+}
+@media print {
+  body {
+    background: white;
+  }
+  .topbar,
+  .skip,
+  .hero-actions,
+  .source-details,
+  .code-tools,
+  .figure-bar button,
+  dialog,
+  .toast {
+    display: none !important;
+  }
+  .hero {
+    padding-top: 0;
+  }
+  .hero,
+  .doc-layout {
+    max-width: none;
+    padding-inline: 0;
+  }
+  .hero-grid {
+    grid-template-columns: 1fr;
+  }
+  .table-wrap {
+    overflow: visible;
+  }
+  th,
+  td {
+    min-width: 0;
+  }
+  .code-block pre {
+    max-height: none;
+    overflow: visible;
+  }
+  .code-block {
+    background: #f4f5f2;
+    color: #1d3125;
+    border-color: #ccc;
+  }
+  .code-bar {
+    background: #edf2eb;
+    border-color: #ccc;
+  }
+  .code-bar > span,
+  .line-content span {
+    color: inherit;
+  }
+  .code-block pre > code {
+    min-width: 0;
+  }
+  .code-line,
+  .line-content {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+  .diagram-stage {
+    overflow: visible;
+  }
+  .diagram-stage > svg {
+    max-width: 100% !important;
+  }
+  h2,
+  h3,
+  h4 {
+    break-after: avoid;
+  }
+  .footer {
+    margin-top: 24px;
+  }
+}
+</style>
+  </head>
+  <body>
+    <a class="skip" href="#document">跳至设计正文</a>
+    <header class="topbar">
+      <div class="topbar-inner">
+        <a class="brand" href="#top"
+          >Compass<span>ENGINEERING<br />DESIGN NOTES</span></a
+        >
+        <nav class="top-links" aria-label="快捷导航">
+          <a class="desktop-link" href="#section-1">目标</a><a class="desktop-link" href="#section-2">整体架构</a><a class="desktop-link" href="#section-3">Runtime 类型设计</a><a class="desktop-link" href="#section-4">一次受控经营诊断</a>
+          <button class="search-trigger" type="button" data-search aria-label="检索文档">
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+              <circle cx="10.5" cy="10.5" r="6.5" />
+              <path d="m16 16 5 5" />
+            </svg>
+            <span>检索文档</span><kbd>⌘ K</kbd>
+          </button>
+        </nav>
+      </div>
+      <div class="reading-progress" aria-hidden="true"></div>
+    </header>
+    <main id="top">
+      <section class="hero" aria-labelledby="page-title">
+        <div class="eyebrow"><span class="dash"></span>TECHNICAL DESIGN / HUMAN REVIEW</div>
+        <div class="hero-grid ">
+          <div class="hero-copy">
+            <h1 id="page-title">第 16 课 · 受控自主执行<span>Todo 计划、零售核验与执行预算。</span></h1>
+            <div class="hero-topics"><span>ReAct</span><span>Todo 计划</span><span>独立核验</span></div>
+            <div class="hero-actions">
+              <a class="primary-link" href="#section-0"
+                >从目标开始阅读 <span aria-hidden="true">→</span></a
+              >
+            </div>
+            <div class="hero-note"><span class="status-dot"></span>技术方案 · 第 16 课工程节点</div>
+          </div>
+          <figure class="diagram" id="figure-3" data-title="第 16 课 · 受控自主执行"><div class="figure-bar"><span class="figure-label"><small>OVERVIEW</small>第 16 课 · 受控自主执行</span><button class="plain-button" type="button" data-diagram>放大图表 ↗</button></div><div class="diagram-stage"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 318" role="img" aria-labelledby="drawing-3-overview-title" aria-label="第 16 课 · 受控自主执行" style="width: 640px; max-width: 100%; height: auto;">
+  <title id="drawing-3-overview-title">同一 AgentExecutor 循环承载任务规划、工具调用与模型回答</title>
+  <defs>
+    <marker id="drawing-3-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 0 10 5 0 10Z" fill="#357253"/>
+    </marker>
+  </defs>
+  <rect x="1" y="1" width="638" height="316" rx="16" fill="#f4f7ef" stroke="#d4e0d1"/>
+  <g font-family="system-ui, PingFang SC, Microsoft YaHei, sans-serif" text-anchor="middle">
+    <rect x="172" y="33" width="296" height="63" rx="12" fill="#164f40"/>
+    <text x="320" y="62" fill="#ffffff" font-size="21" font-weight="700">AgentExecutor</text>
+    <text x="320" y="82" fill="#e4f3e8" font-size="13">同一个 ReAct 循环</text>
+    <path d="M320 96V135H141V154M320 135H499V154" fill="none" stroke="#357253" stroke-width="2" marker-end="url(#drawing-3-arrow)"/>
+    <path d="M141 135V154" fill="none" stroke="#357253" stroke-width="2" marker-end="url(#drawing-3-arrow)"/>
+    <rect x="46" y="155" width="190" height="58" rx="11" fill="#ffeedb" stroke="#b65b21"/>
+    <text x="141" y="190" fill="#512508" font-size="18" font-weight="650">可选 Todo 计划</text>
+    <rect x="404" y="155" width="190" height="58" rx="11" fill="#e1efdf" stroke="#6b9578"/>
+    <text x="499" y="181" fill="#164f40" font-size="18" font-weight="650">通用工具</text>
+    <text x="499" y="201" fill="#285641" font-size="13">SQL / Python / MCP</text>
+    <path d="M141 213V242H320M499 213V242H320V256" fill="none" stroke="#357253" stroke-width="2" marker-end="url(#drawing-3-arrow)"/>
+    <rect x="196" y="257" width="248" height="38" rx="9" fill="#ffffff" stroke="#6b9578"/>
+    <text x="320" y="282" fill="#164f40" font-size="16" font-weight="700">模型组织最终回答</text>
+  </g>
+</svg></div></figure>
+        </div>
+
+      </section>
+      <div class="doc-layout"><article class="document" id="document"><h1 id="section-0">第 16 课 · 受控自主执行技术方案</h1>
+<p>《企业级Agent工程架构实战营》 · Compass Feature 988</p>
+<h2 id="section-1">目标</h2>
+<p>在第 15 课的同步 ReAct Run 上支持 Todo 规划与调整，独立验证零售分析的关键结果，并在轮次、工具、Token、费用与执行期限内结束。</p>
+<h2 id="section-2">整体架构</h2>
+<figure class="diagram" id="figure-0" data-title="执行与终态"><div class="figure-bar"><span class="figure-label"><small>FIG. 01</small>执行与终态</span><button class="plain-button" type="button" data-diagram>放大图表 ↗</button></div><div class="diagram-stage"><svg xmlns="http://www.w3.org/2000/svg" id="drawing-0-render-0" width="100%" class="flowchart" style="max-width: 100%; width: 981.141px; height: auto;" viewBox="0 0 981.140625 825" role="img" aria-roledescription="flowchart-v2" aria-label="执行与终态"><style>#drawing-0-render-0{font-family:-apple-system,BlinkMacSystemFont,PingFang SC,Microsoft YaHei,sans-serif;font-size:15px;fill:#20372a;}@keyframes edge-animation-frame{from{stroke-dashoffset:0;}}@keyframes dash{to{stroke-dashoffset:0;}}#drawing-0-render-0 .edge-animation-slow{stroke-dasharray:9,5!important;stroke-dashoffset:900;animation:dash 50s linear infinite;stroke-linecap:round;}#drawing-0-render-0 .edge-animation-fast{stroke-dasharray:9,5!important;stroke-dashoffset:900;animation:dash 20s linear infinite;stroke-linecap:round;}#drawing-0-render-0 .error-icon{fill:#e9eff0;}#drawing-0-render-0 .error-text{fill:#16100f;stroke:#16100f;}#drawing-0-render-0 .edge-thickness-normal{stroke-width:1px;}#drawing-0-render-0 .edge-thickness-thick{stroke-width:3.5px;}#drawing-0-render-0 .edge-pattern-solid{stroke-dasharray:0;}#drawing-0-render-0 .edge-thickness-invisible{stroke-width:0;fill:none;}#drawing-0-render-0 .edge-pattern-dashed{stroke-dasharray:3;}#drawing-0-render-0 .edge-pattern-dotted{stroke-dasharray:2;}#drawing-0-render-0 .marker{fill:#6c8265;stroke:#6c8265;}#drawing-0-render-0 .marker.cross{stroke:#6c8265;}#drawing-0-render-0 svg{font-family:-apple-system,BlinkMacSystemFont,PingFang SC,Microsoft YaHei,sans-serif;font-size:15px;}#drawing-0-render-0 p{margin:0;}#drawing-0-render-0 .label{font-family:-apple-system,BlinkMacSystemFont,PingFang SC,Microsoft YaHei,sans-serif;color:#20372a;}#drawing-0-render-0 .cluster-label text{fill:#16100f;}#drawing-0-render-0 .cluster-label span{color:#16100f;}#drawing-0-render-0 .cluster-label span p{background-color:transparent;}#drawing-0-render-0 .label text,#drawing-0-render-0 span{fill:#20372a;color:#20372a;}#drawing-0-render-0 .node rect,#drawing-0-render-0 .node circle,#drawing-0-render-0 .node ellipse,#drawing-0-render-0 .node polygon,#drawing-0-render-0 .node path{fill:#eef4e7;stroke:#8ba67c;stroke-width:1px;}#drawing-0-render-0 .rough-node .label text,#drawing-0-render-0 .node .label text,#drawing-0-render-0 .image-shape .label,#drawing-0-render-0 .icon-shape .label{text-anchor:middle;}#drawing-0-render-0 .node .katex path{fill:#000;stroke:#000;stroke-width:1px;}#drawing-0-render-0 .rough-node .label,#drawing-0-render-0 .node .label,#drawing-0-render-0 .image-shape .label,#drawing-0-render-0 .icon-shape .label{text-align:center;}#drawing-0-render-0 .node.clickable{cursor:pointer;}#drawing-0-render-0 .root .anchor path{fill:#6c8265!important;stroke-width:0;stroke:#6c8265;}#drawing-0-render-0 .arrowheadPath{fill:#0b0b0b;}#drawing-0-render-0 .edgePath .path{stroke:#6c8265;stroke-width:2.0px;}#drawing-0-render-0 .flowchart-link{stroke:#6c8265;fill:none;}#drawing-0-render-0 .edgeLabel{background-color:#fff;text-align:center;}#drawing-0-render-0 .edgeLabel p{background-color:#fff;}#drawing-0-render-0 .edgeLabel rect{opacity:0.5;background-color:#fff;fill:#fff;}#drawing-0-render-0 .labelBkg{background-color:rgba(255, 255, 255, 0.5);}#drawing-0-render-0 .cluster rect{fill:#f6f8f1;stroke:#b4c6aa;stroke-width:1px;}#drawing-0-render-0 .cluster text{fill:#16100f;}#drawing-0-render-0 .cluster span{color:#16100f;}#drawing-0-render-0 div.mermaidTooltip{position:absolute;text-align:center;max-width:200px;padding:2px;font-family:-apple-system,BlinkMacSystemFont,PingFang SC,Microsoft YaHei,sans-serif;font-size:12px;background:#e9eff0;border:1px solid hsl(188.5714285714, 0%, 82.7450980392%);border-radius:2px;pointer-events:none;z-index:100;}#drawing-0-render-0 .flowchartTitleText{text-anchor:middle;font-size:18px;fill:#20372a;}#drawing-0-render-0 rect.text{fill:none;stroke-width:0;}#drawing-0-render-0 .icon-shape,#drawing-0-render-0 .image-shape{background-color:#fff;text-align:center;}#drawing-0-render-0 .icon-shape p,#drawing-0-render-0 .image-shape p{background-color:#fff;padding:2px;}#drawing-0-render-0 .icon-shape rect,#drawing-0-render-0 .image-shape rect{opacity:0.5;background-color:#fff;fill:#fff;}#drawing-0-render-0 .label-icon{display:inline-block;height:1em;overflow:visible;vertical-align:-0.125em;}#drawing-0-render-0 .node .label-icon path{fill:currentColor;stroke:revert;stroke-width:revert;}#drawing-0-render-0 :root{--mermaid-font-family:-apple-system,BlinkMacSystemFont,PingFang SC,Microsoft YaHei,sans-serif;}</style><g><marker id="drawing-0-render-0_flowchart-v2-pointEnd" class="marker flowchart-v2" viewBox="0 0 10 10" refX="5" refY="5" markerUnits="userSpaceOnUse" markerWidth="8" markerHeight="8" orient="auto"><path d="M 0 0 L 10 5 L 0 10 z" class="arrowMarkerPath" style="stroke-width: 1; stroke-dasharray: 1, 0;"/></marker><marker id="drawing-0-render-0_flowchart-v2-pointStart" class="marker flowchart-v2" viewBox="0 0 10 10" refX="4.5" refY="5" markerUnits="userSpaceOnUse" markerWidth="8" markerHeight="8" orient="auto"><path d="M 0 5 L 10 10 L 10 0 z" class="arrowMarkerPath" style="stroke-width: 1; stroke-dasharray: 1, 0;"/></marker><marker id="drawing-0-render-0_flowchart-v2-circleEnd" class="marker flowchart-v2" viewBox="0 0 10 10" refX="11" refY="5" markerUnits="userSpaceOnUse" markerWidth="11" markerHeight="11" orient="auto"><circle cx="5" cy="5" r="5" class="arrowMarkerPath" style="stroke-width: 1; stroke-dasharray: 1, 0;"/></marker><marker id="drawing-0-render-0_flowchart-v2-circleStart" class="marker flowchart-v2" viewBox="0 0 10 10" refX="-1" refY="5" markerUnits="userSpaceOnUse" markerWidth="11" markerHeight="11" orient="auto"><circle cx="5" cy="5" r="5" class="arrowMarkerPath" style="stroke-width: 1; stroke-dasharray: 1, 0;"/></marker><marker id="drawing-0-render-0_flowchart-v2-crossEnd" class="marker cross flowchart-v2" viewBox="0 0 11 11" refX="12" refY="5.2" markerUnits="userSpaceOnUse" markerWidth="11" markerHeight="11" orient="auto"><path d="M 1,1 l 9,9 M 10,1 l -9,9" class="arrowMarkerPath" style="stroke-width: 2; stroke-dasharray: 1, 0;"/></marker><marker id="drawing-0-render-0_flowchart-v2-crossStart" class="marker cross flowchart-v2" viewBox="0 0 11 11" refX="-1" refY="5.2" markerUnits="userSpaceOnUse" markerWidth="11" markerHeight="11" orient="auto"><path d="M 1,1 l 9,9 M 10,1 l -9,9" class="arrowMarkerPath" style="stroke-width: 2; stroke-dasharray: 1, 0;"/></marker><g class="root"><g class="clusters"/><g class="edgePaths"><path d="M515.141,58L515.141,83L515.141,104" id="drawing-0-L_Chat_API_0" class="edge-thickness-normal edge-pattern-solid edge-thickness-normal edge-pattern-solid flowchart-link" data-edge="true" data-et="edge" data-id="L_Chat_API_0" data-points="W3sieCI6NTE1LjE0MDYyNSwieSI6NTh9LHsieCI6NTE1LjE0MDYyNSwieSI6ODN9LHsieCI6NTE1LjE0MDYyNSwieSI6MTA4fV0=" marker-end="url(#drawing-0-render-0_flowchart-v2-pointEnd)"/><path d="M515.141,158L515.141,183L515.141,204" id="drawing-0-L_API_Loop_0" class="edge-thickness-normal edge-pattern-solid edge-thickness-normal edge-pattern-solid flowchart-link" data-edge="true" data-et="edge" data-id="L_API_Loop_0" data-points="W3sieCI6NTE1LjE0MDYyNSwieSI6MTU4fSx7IngiOjUxNS4xNDA2MjUsInkiOjE4M30seyJ4Ijo1MTUuMTQwNjI1LCJ5IjoyMDh9XQ==" marker-end="url(#drawing-0-render-0_flowchart-v2-pointEnd)"/><path d="M435.757,274.5L376.07,299.5L376.07,320.5" id="drawing-0-L_Loop_Model_0" class="edge-thickness-normal edge-pattern-solid edge-thickness-normal edge-pattern-solid flowchart-link" data-edge="true" data-et="edge" data-id="L_Loop_Model_0" data-points="W3sieCI6NDM1Ljc1NzE0MTg5OTE0MTYzLCJ5IjoyNzQuNX0seyJ4IjozNzYuMDcwMzEyNSwieSI6Mjk5LjV9LHsieCI6Mzc2LjA3MDMxMjUsInkiOjMyNC41fV0=" marker-end="url(#drawing-0-render-0_flowchart-v2-pointEnd)"/><path d="M376.07,391L376.07,427L376.07,459" id="drawing-0-L_Model_Choice_0" class="edge-thickness-normal edge-pattern-solid edge-thickness-normal edge-pattern-solid flowchart-link" data-edge="true" data-et="edge" data-id="L_Model_Choice_0" data-points="W3sieCI6Mzc2LjA3MDMxMjUsInkiOjM5MX0seyJ4IjozNzYuMDcwMzEyNSwieSI6NDI3fSx7IngiOjM3Ni4wNzAzMTI1LCJ5Ijo0NjN9XQ==" marker-end="url(#drawing-0-render-0_flowchart-v2-pointEnd)"/><path d="M334.54,531.469L95.488,609L105.785,641.19" id="drawing-0-L_Choice_Plan_0" class="edge-thickness-normal edge-pattern-solid edge-thickness-normal edge-pattern-solid flowchart-link" data-edge="true" data-et="edge" data-id="L_Choice_Plan_0" data-points="W3sieCI6MzM0LjUzOTc0NzQ1NDAwNzksInkiOjUzMS40Njk0MzQ5NTQwMDc5fSx7IngiOjk1LjQ4ODI4MTI1LCJ5Ijo2MDl9LHsieCI6MTA3LjAwMzM5Mzk1NDkxODA0LCJ5Ijo2NDV9XQ==" marker-end="url(#drawing-0-render-0_flowchart-v2-pointEnd)"/><path d="M376.07,573L376.07,609L376.07,641" id="drawing-0-L_Choice_Query_0" class="edge-thickness-normal edge-pattern-solid edge-thickness-normal edge-pattern-solid flowchart-link" data-edge="true" data-et="edge" data-id="L_Choice_Query_0" data-points="W3sieCI6Mzc2LjA3MDMxMjUsInkiOjU3M30seyJ4IjozNzYuMDcwMzEyNSwieSI6NjA5fSx7IngiOjM3Ni4wNzAzMTI1LCJ5Ijo2NDV9XQ==" marker-end="url(#drawing-0-render-0_flowchart-v2-pointEnd)"/><path d="M376.07,695L376.07,731L414.101,764.362" id="drawing-0-L_Query_Check_0" class="edge-thickness-normal edge-pattern-solid edge-thickness-normal edge-pattern-solid flowchart-link" data-edge="true" data-et="edge" data-id="L_Query_Check_0" data-points="W3sieCI6Mzc2LjA3MDMxMjUsInkiOjY5NX0seyJ4IjozNzYuMDcwMzEyNSwieSI6NzMxfSx7IngiOjQxNy4xMDc0NTM4OTM0NDI2NSwieSI6NzY3fV0=" marker-end="url(#drawing-0-render-0_flowchart-v2-pointEnd)"/><path d="M416.111,532.959L619.641,609L648.015,641.968" id="drawing-0-L_Choice_Verify_0" class="edge-thickness-normal edge-pattern-solid edge-thickness-normal edge-pattern-solid flowchart-link" data-edge="true" data-et="edge" data-id="L_Choice_Verify_0" data-points="W3sieCI6NDE2LjExMDgyNjIxODYyMjMsInkiOjUzMi45NTk0ODYyODEzNzc3fSx7IngiOjYxOS42NDA2MjUsInkiOjYwOX0seyJ4Ijo2NTAuNjI0MjMxNTU3Mzc3LCJ5Ijo2NDV9XQ==" marker-end="url(#drawing-0-render-0_flowchart-v2-pointEnd)"/><path d="M141.732,645L180.227,609L180.227,518L180.227,427L180.227,357.75L180.227,299.5L385.637,263.774" id="drawing-0-L_Plan_Loop_0" class="edge-thickness-normal edge-pattern-solid edge-thickness-normal edge-pattern-solid flowchart-link" data-edge="true" data-et="edge" data-id="L_Plan_Loop_0" data-points="W3sieCI6MTQxLjczMjE5Nzc0NTkwMTYzLCJ5Ijo2NDV9LHsieCI6MTgwLjIyNjU2MjUsInkiOjYwOX0seyJ4IjoxODAuMjI2NTYyNSwieSI6NTE4fSx7IngiOjE4MC4yMjY1NjI1LCJ5Ijo0Mjd9LHsieCI6MTgwLjIyNjU2MjUsInkiOjM1Ny43NX0seyJ4IjoxODAuMjI2NTYyNSwieSI6Mjk5LjV9LHsieCI6Mzg5LjU3ODEyNSwieSI6MjYzLjA4ODQ4NDY4NTkwMzU1fV0=" marker-end="url(#drawing-0-render-0_flowchart-v2-pointEnd)"/><path d="M474.103,767L515.141,731L515.141,670L515.141,609L515.141,518L515.141,427L515.141,357.75L515.141,299.5L515.141,278.5" id="drawing-0-L_Check_Loop_0" class="edge-thickness-normal edge-pattern-solid edge-thickness-normal edge-pattern-solid flowchart-link" data-edge="true" data-et="edge" data-id="L_Check_Loop_0" data-points="W3sieCI6NDc0LjEwMzQ4MzYwNjU1NzM1LCJ5Ijo3Njd9LHsieCI6NTE1LjE0MDYyNSwieSI6NzMxfSx7IngiOjUxNS4xNDA2MjUsInkiOjY3MH0seyJ4Ijo1MTUuMTQwNjI1LCJ5Ijo2MDl9LHsieCI6NTE1LjE0MDYyNSwieSI6NTE4fSx7IngiOjUxNS4xNDA2MjUsInkiOjQyN30seyJ4Ijo1MTUuMTQwNjI1LCJ5IjozNTcuNzV9LHsieCI6NTE1LjE0MDYyNSwieSI6Mjk5LjV9LHsieCI6NTE1LjE0MDYyNSwieSI6Mjc0LjV9XQ==" marker-end="url(#drawing-0-render-0_flowchart-v2-pointEnd)"/><path d="M704.723,645L751.641,609L751.641,518L751.641,427L751.641,357.75L751.641,299.5L644.587,273.133" id="drawing-0-L_Verify_Loop_0" class="edge-thickness-normal edge-pattern-solid edge-thickness-normal edge-pattern-solid flowchart-link" data-edge="true" data-et="edge" data-id="L_Verify_Loop_0" data-points="W3sieCI6NzA0LjcyMjU5MjIxMzExNDcsInkiOjY0NX0seyJ4Ijo3NTEuNjQwNjI1LCJ5Ijo2MDl9LHsieCI6NzUxLjY0MDYyNSwieSI6NTE4fSx7IngiOjc1MS42NDA2MjUsInkiOjQyN30seyJ4Ijo3NTEuNjQwNjI1LCJ5IjozNTcuNzV9LHsieCI6NzUxLjY0MDYyNSwieSI6Mjk5LjV9LHsieCI6NjQwLjcwMzEyNSwieSI6MjcyLjE3NjA3MDI5NTk4MzF9XQ==" marker-end="url(#drawing-0-render-0_flowchart-v2-pointEnd)"/><path d="M672.141,695L672.141,731L779.875,765.771" id="drawing-0-L_Verify_Commit_0" class="edge-thickness-normal edge-pattern-solid edge-thickness-normal edge-pattern-solid flowchart-link" data-edge="true" data-et="edge" data-id="L_Verify_Commit_0" data-points="W3sieCI6NjcyLjE0MDYyNSwieSI6Njk1fSx7IngiOjY3Mi4xNDA2MjUsInkiOjczMX0seyJ4Ijo3ODMuNjgxNjA4NjA2NTU3MywieSI6NzY3fV0=" marker-end="url(#drawing-0-render-0_flowchart-v2-pointEnd)"/><path d="M422.382,526.688L861.141,609L861.141,670L861.141,731L861.141,763" id="drawing-0-L_Choice_Commit_0" class="edge-thickness-normal edge-pattern-solid edge-thickness-normal edge-pattern-solid flowchart-link" data-edge="true" data-et="edge" data-id="L_Choice_Commit_0" data-points="W3sieCI6NDIyLjM4MjEzNjk1NzE5MjUsInkiOjUyNi42ODgxNzU1NDI4MDc2fSx7IngiOjg2MS4xNDA2MjUsInkiOjYwOX0seyJ4Ijo4NjEuMTQwNjI1LCJ5Ijo2NzB9LHsieCI6ODYxLjE0MDYyNSwieSI6NzMxfSx7IngiOjg2MS4xNDA2MjUsInkiOjc2N31d" marker-end="url(#drawing-0-render-0_flowchart-v2-pointEnd)"/><path d="M640.703,259.627L913.141,299.5L913.141,357.75L913.141,427L913.141,518L913.141,609L913.141,670L913.141,731L885.047,763.956" id="drawing-0-L_Loop_Commit_0" class="edge-thickness-normal edge-pattern-solid edge-thickness-normal edge-pattern-solid flowchart-link" data-edge="true" data-et="edge" data-id="L_Loop_Commit_0" data-points="W3sieCI6NjQwLjcwMzEyNSwieSI6MjU5LjYyNjkyMzY4MDkwNDV9LHsieCI6OTEzLjE0MDYyNSwieSI6Mjk5LjV9LHsieCI6OTEzLjE0MDYyNSwieSI6MzU3Ljc1fSx7IngiOjkxMy4xNDA2MjUsInkiOjQyN30seyJ4Ijo5MTMuMTQwNjI1LCJ5Ijo1MTh9LHsieCI6OTEzLjE0MDYyNSwieSI6NjA5fSx7IngiOjkxMy4xNDA2MjUsInkiOjY3MH0seyJ4Ijo5MTMuMTQwNjI1LCJ5Ijo3MzF9LHsieCI6ODgyLjQ1MjEwMDQwOTgzNiwieSI6NzY3fV0=" marker-end="url(#drawing-0-render-0_flowchart-v2-pointEnd)"/></g><g class="edgeLabels"><g><rect class="background" style="stroke: none;"/></g><g><rect class="background" style="stroke: none;"/></g><g><rect class="background" style="stroke: none;"/></g><g><rect class="background" style="stroke: none;"/></g><g><rect class="background" style="stroke: none;"/></g><g><rect class="background" style="stroke: none;"/></g><g><rect class="background" style="stroke: none;"/></g><g class="edgeLabel"><g class="label" data-id="L_Chat_API_0" transform="translate(0, 0)"><text y="-10.1"><tspan class="text-outer-tspan" x="0" y="-0.1em" dy="1.1em"/></text></g></g><g class="edgeLabel"><g class="label" data-id="L_API_Loop_0" transform="translate(0, 0)"><text y="-10.1"><tspan class="text-outer-tspan" x="0" y="-0.1em" dy="1.1em"/></text></g></g><g class="edgeLabel"><g class="label" data-id="L_Loop_Model_0" transform="translate(0, 0)"><text y="-10.1"><tspan class="text-outer-tspan" x="0" y="-0.1em" dy="1.1em"/></text></g></g><g class="edgeLabel"><g class="label" data-id="L_Model_Choice_0" transform="translate(0, 0)"><text y="-10.1"><tspan class="text-outer-tspan" x="0" y="-0.1em" dy="1.1em"/></text></g></g><g class="edgeLabel" transform="translate(95.48828125, 609)"><g class="label" data-id="L_Choice_Plan_0" transform="translate(-19.0234375, -11)"><g><rect class="background" x="-2" y="-2" width="38.046875" height="22"/><text y="-10.1"><tspan class="text-outer-tspan" x="0" y="-0.1em" dy="1.1em"><tspan font-style="normal" class="text-inner-tspan" font-weight="normal">Todo</tspan></tspan></text></g></g></g><g class="edgeLabel" transform="translate(376.0703125, 609)"><g class="label" data-id="L_Choice_Query_0" transform="translate(-17, -11)"><g><rect class="background" x="-2" y="-2" width="34" height="22"/><text y="-10.1"><tspan class="text-outer-tspan" x="0" y="-0.1em" dy="1.1em"><tspan font-style="normal" class="text-inner-tspan" font-weight="normal">查询</tspan></tspan></text></g></g></g><g class="edgeLabel"><g class="label" data-id="L_Query_Check_0" transform="translate(0, 0)"><text y="-10.1"><tspan class="text-outer-tspan" x="0" y="-0.1em" dy="1.1em"/></text></g></g><g class="edgeLabel" transform="translate(619.640625, 609)"><g class="label" data-id="L_Choice_Verify_0" transform="translate(-32, -11)"><g><rect class="background" x="-2" y="-2" width="64" height="22"/><text y="-10.1"><tspan class="text-outer-tspan" x="0" y="-0.1em" dy="1.1em"><tspan font-style="normal" class="text-inner-tspan" font-weight="normal">关键结论</tspan></tspan></text></g></g></g><g class="edgeLabel"><g class="label" data-id="L_Plan_Loop_0" transform="translate(0, 0)"><text y="-10.1"><tspan class="text-outer-tspan" x="0" y="-0.1em" dy="1.1em"/></text></g></g><g class="edgeLabel"><g class="label" data-id="L_Check_Loop_0" transform="translate(0, 0)"><text y="-10.1"><tspan class="text-outer-tspan" x="0" y="-0.1em" dy="1.1em"/></text></g></g><g class="edgeLabel" transform="translate(751.640625, 427)"><g class="label" data-id="L_Verify_Loop_0" transform="translate(-24.5, -11)"><g><rect class="background" x="-2" y="-2" width="49" height="22"/><text y="-10.1"><tspan class="text-outer-tspan" x="0" y="-0.1em" dy="1.1em"><tspan font-style="normal" class="text-inner-tspan" font-weight="normal">可修订</tspan></tspan></text></g></g></g><g class="edgeLabel" transform="translate(672.140625, 731)"><g class="label" data-id="L_Verify_Commit_0" transform="translate(-17, -11)"><g><rect class="background" x="-2" y="-2" width="34" height="22"/><text y="-10.1"><tspan class="text-outer-tspan" x="0" y="-0.1em" dy="1.1em"><tspan font-style="normal" class="text-inner-tspan" font-weight="normal">通过</tspan></tspan></text></g></g></g><g class="edgeLabel" transform="translate(861.140625, 670)"><g class="label" data-id="L_Choice_Commit_0" transform="translate(-32, -11)"><g><rect class="background" x="-2" y="-2" width="64" height="22"/><text y="-10.1"><tspan class="text-outer-tspan" x="0" y="-0.1em" dy="1.1em"><tspan font-style="normal" class="text-inner-tspan" font-weight="normal">普通回答</tspan></tspan></text></g></g></g><g class="edgeLabel" transform="translate(913.140625, 518)"><g class="label" data-id="L_Loop_Commit_0" transform="translate(-62, -11)"><g><rect class="background" x="-2" y="-2" width="124" height="22"/><text y="-10.1"><tspan class="text-outer-tspan" x="0" y="-0.1em" dy="1.1em"><tspan font-style="normal" class="text-inner-tspan" font-weight="normal">额度、超时或取消</tspan></tspan></text></g></g></g></g><g class="nodes"><g class="node default" id="drawing-0-flowchart-Chat-0" transform="translate(515.140625, 33)"><rect class="basic label-container" x="-102.671875" y="-25" width="205.34375" height="50"/><g class="label" transform="translate(0, -9)"><rect/><g><rect class="background" style="stroke: none;"/><text y="-10.1"><tspan class="text-outer-tspan" x="0" y="-0.1em" dy="1.1em"><tspan font-style="normal" class="text-inner-tspan" font-weight="normal">Chat</tspan><tspan font-style="normal" class="text-inner-tspan" font-weight="normal"> 问题与本次约束</tspan></tspan></text></g></g></g><g class="node default" id="drawing-0-flowchart-API-1" transform="translate(515.140625, 133)"><rect class="basic label-container" x="-120.3203125" y="-25" width="240.640625" height="50"/><g class="label" transform="translate(0, -9)"><rect/><g><rect class="background" style="stroke: none;"/><text y="-10.1"><tspan class="text-outer-tspan" x="0" y="-0.1em" dy="1.1em"><tspan font-style="normal" class="text-inner-tspan" font-weight="normal">Run</tspan><tspan font-style="normal" class="text-inner-tspan" font-weight="normal"> API</tspan><tspan font-style="normal" class="text-inner-tspan" font-weight="normal"> ·</tspan><tspan font-style="normal" class="text-inner-tspan" font-weight="normal"> 创建</tspan><tspan font-style="normal" class="text-inner-tspan" font-weight="normal"> RunControl</tspan></tspan></text></g></g></g><g class="node default" id="drawing-0-flowchart-Loop-3" transform="translate(515.140625, 241.25)"><rect class="basic label-container" x="-125.5625" y="-33.25" width="251.125" height="66.5"/><g class="label" transform="translate(0, -17.25)"><rect/><g><rect class="background" style="stroke: none;"/><text y="-10.1"><tspan class="text-outer-tspan" x="0" y="-0.1em" dy="1.1em"><tspan font-style="normal" class="text-inner-tspan" font-weight="normal">AgentExecutor</tspan><tspan font-style="normal" class="text-inner-tspan" font-weight="normal"> ·</tspan><tspan font-style="normal" class="text-inner-tspan" font-weight="normal"> 同一</tspan><tspan font-style="normal" class="text-inner-tspan" font-weight="normal"> ReAct</tspan></tspan><tspan class="text-outer-tspan" x="0" y="1em" dy="1.1em"><tspan font-style="normal" class="text-inner-tspan" font-weight="normal">循环</tspan></tspan></text></g></g></g><g class="node default" id="drawing-0-flowchart-Model-5" transform="translate(376.0703125, 357.75)"><rect class="basic label-container" x="-95.6171875" y="-33.25" width="191.234375" height="66.5"/><g class="label" transform="translate(0, -17.25)"><rect/><g><rect class="background" style="stroke: none;"/><text y="-10.1"><tspan class="text-outer-tspan" x="0" y="-0.1em" dy="1.1em"><tspan font-style="normal" class="text-inner-tspan" font-weight="normal">模型决策</tspan><tspan font-style="normal" class="text-inner-tspan" font-weight="normal"> ·</tspan><tspan font-style="normal" class="text-inner-tspan" font-weight="normal"> Attempt</tspan></tspan><tspan class="text-outer-tspan" x="0" y="1em" dy="1.1em"><tspan font-style="normal" class="text-inner-tspan" font-weight="normal">准入与结算</tspan></tspan></text></g></g></g><g class="node default" id="drawing-0-flowchart-Choice-7" transform="translate(376.0703125, 518)"><polygon points="55,0 110,-55 55,-110 0,-55" class="label-container" transform="translate(-54.5, 55)"/><g class="label" transform="translate(0, -9)"><rect/><g><rect class="background" style="stroke: none;"/><text y="-10.1"><tspan class="text-outer-tspan" x="0" y="-0.1em" dy="1.1em"><tspan font-style="normal" class="text-inner-tspan" font-weight="normal">选择动作</tspan></tspan></text></g></g></g><g class="node default" id="drawing-0-flowchart-Plan-9" transform="translate(115, 670)"><rect class="basic label-container" x="-107" y="-25" width="214" height="50"/><g class="label" transform="translate(0, -9)"><rect/><g><rect class="background" style="stroke: none;"/><text y="-10.1"><tspan class="text-outer-tspan" x="0" y="-0.1em" dy="1.1em"><tspan font-style="normal" class="text-inner-tspan" font-weight="normal">校验版本、依赖和状态</tspan></tspan></text></g></g></g><g class="node default" id="drawing-0-flowchart-Query-11" transform="translate(376.0703125, 670)"><rect class="basic label-container" x="-104.0703125" y="-25" width="208.140625" height="50"/><g class="label" transform="translate(0, -9)"><rect/><g><rect class="background" style="stroke: none;"/><text y="-10.1"><tspan class="text-outer-tspan" x="0" y="-0.1em" dy="1.1em"><tspan font-style="normal" class="text-inner-tspan" font-weight="normal">授权</tspan><tspan font-style="normal" class="text-inner-tspan" font-weight="normal"> Retail</tspan><tspan font-style="normal" class="text-inner-tspan" font-weight="normal"> ·</tspan><tspan font-style="normal" class="text-inner-tspan" font-weight="normal"> 只读执行</tspan></tspan></text></g></g></g><g class="node default" id="drawing-0-flowchart-Check-13" transform="translate(445.60546875, 792)"><rect class="basic label-container" x="-115.046875" y="-25" width="230.09375" height="50"/><g class="label" transform="translate(0, -9)"><rect/><g><rect class="background" style="stroke: none;"/><text y="-10.1"><tspan class="text-outer-tspan" x="0" y="-0.1em" dy="1.1em"><tspan font-style="normal" class="text-inner-tspan" font-weight="normal">Verifier</tspan><tspan font-style="normal" class="text-inner-tspan" font-weight="normal"> ·</tspan><tspan font-style="normal" class="text-inner-tspan" font-weight="normal"> 核对来源与覆盖</tspan></tspan></text></g></g></g><g class="node default" id="drawing-0-flowchart-Verify-15" transform="translate(672.140625, 670)"><rect class="basic label-container" x="-122" y="-25" width="244" height="50"/><g class="label" transform="translate(0, -9)"><rect/><g><rect class="background" style="stroke: none;"/><text y="-10.1"><tspan class="text-outer-tspan" x="0" y="-0.1em" dy="1.1em"><tspan font-style="normal" class="text-inner-tspan" font-weight="normal">核对金额、排名和查询来源</tspan></tspan></text></g></g></g><g class="node default" id="drawing-0-flowchart-Commit-23" transform="translate(861.140625, 792)"><rect class="basic label-container" x="-102.453125" y="-25" width="204.90625" height="50"/><g class="label" transform="translate(0, -9)"><rect/><g><rect class="background" style="stroke: none;"/><text y="-10.1"><tspan class="text-outer-tspan" x="0" y="-0.1em" dy="1.1em"><tspan font-style="normal" class="text-inner-tspan" font-weight="normal">RunControl</tspan><tspan font-style="normal" class="text-inner-tspan" font-weight="normal"> 裁决终态</tspan></tspan></text></g></g></g></g></g></g></svg></div><details class="source-details"><summary>查看 Mermaid 源码</summary><div class="code-block" id="code-0"><div class="code-bar"><span>执行与终态 · 图表源 · text / 15 LINES</span><div class="code-tools"><button type="button" data-copy="0">复制代码</button></div></div><pre id="code-0-pre" tabindex="0"><code><span class="code-line"><span class="line-num" aria-hidden="true">1</span><span class="line-content">flowchart TD</span></span><span class="code-line"><span class="line-num" aria-hidden="true">2</span><span class="line-content">    Chat[&quot;Chat 问题与本次约束&quot;] --&gt; API[&quot;Run API · 创建 RunControl&quot;]</span></span><span class="code-line"><span class="line-num" aria-hidden="true">3</span><span class="line-content">    API --&gt; Loop[&quot;AgentExecutor · 同一 ReAct 循环&quot;]</span></span><span class="code-line"><span class="line-num" aria-hidden="true">4</span><span class="line-content">    Loop --&gt; Model[&quot;模型决策 · Attempt 准入与结算&quot;]</span></span><span class="code-line"><span class="line-num" aria-hidden="true">5</span><span class="line-content">    Model --&gt; Choice{&quot;选择动作&quot;}</span></span><span class="code-line"><span class="line-num" aria-hidden="true">6</span><span class="line-content">    Choice --&gt;|Todo| Plan[&quot;校验版本、依赖和状态&quot;]</span></span><span class="code-line"><span class="line-num" aria-hidden="true">7</span><span class="line-content">    Choice --&gt;|查询| Query[&quot;授权 Retail · 只读执行&quot;]</span></span><span class="code-line"><span class="line-num" aria-hidden="true">8</span><span class="line-content">    Query --&gt; Check[&quot;Verifier · 核对来源与覆盖&quot;]</span></span><span class="code-line"><span class="line-num" aria-hidden="true">9</span><span class="line-content">    Choice --&gt;|关键结论| Verify[&quot;核对金额、排名和查询来源&quot;]</span></span><span class="code-line"><span class="line-num" aria-hidden="true">10</span><span class="line-content">    Plan --&gt; Loop</span></span><span class="code-line"><span class="line-num" aria-hidden="true">11</span><span class="line-content">    Check --&gt; Loop</span></span><span class="code-line"><span class="line-num" aria-hidden="true">12</span><span class="line-content">    Verify --&gt;|可修订| Loop</span></span><span class="code-line"><span class="line-num" aria-hidden="true">13</span><span class="line-content">    Verify --&gt;|通过| Commit[&quot;RunControl 裁决终态&quot;]</span></span><span class="code-line"><span class="line-num" aria-hidden="true">14</span><span class="line-content">    Choice --&gt;|普通回答| Commit</span></span><span class="code-line"><span class="line-num" aria-hidden="true">15</span><span class="line-content">    Loop --&gt;|额度、超时或取消| Commit</span></span></code></pre></div></details></figure><h2 id="section-3">Runtime 类型设计</h2>
+<figure class="diagram" id="figure-1" data-title="规划、核验与预算"><div class="figure-bar"><span class="figure-label"><small>FIG. 02</small>规划、核验与预算</span><button class="plain-button" type="button" data-diagram>放大图表 ↗</button></div><div class="diagram-stage"><svg xmlns="http://www.w3.org/2000/svg" id="drawing-1-render-1" width="100%" class="classDiagram" style="max-width: 100%; width: 801.438px; height: auto;" viewBox="0 0 801.4375 478" role="img" aria-roledescription="class" aria-label="规划、核验与预算"><style>#drawing-1-render-1{font-family:-apple-system,BlinkMacSystemFont,PingFang SC,Microsoft YaHei,sans-serif;font-size:15px;fill:#20372a;}@keyframes edge-animation-frame{from{stroke-dashoffset:0;}}@keyframes dash{to{stroke-dashoffset:0;}}#drawing-1-render-1 .edge-animation-slow{stroke-dasharray:9,5!important;stroke-dashoffset:900;animation:dash 50s linear infinite;stroke-linecap:round;}#drawing-1-render-1 .edge-animation-fast{stroke-dasharray:9,5!important;stroke-dashoffset:900;animation:dash 20s linear infinite;stroke-linecap:round;}#drawing-1-render-1 .error-icon{fill:#e9eff0;}#drawing-1-render-1 .error-text{fill:#16100f;stroke:#16100f;}#drawing-1-render-1 .edge-thickness-normal{stroke-width:1px;}#drawing-1-render-1 .edge-thickness-thick{stroke-width:3.5px;}#drawing-1-render-1 .edge-pattern-solid{stroke-dasharray:0;}#drawing-1-render-1 .edge-thickness-invisible{stroke-width:0;fill:none;}#drawing-1-render-1 .edge-pattern-dashed{stroke-dasharray:3;}#drawing-1-render-1 .edge-pattern-dotted{stroke-dasharray:2;}#drawing-1-render-1 .marker{fill:#6c8265;stroke:#6c8265;}#drawing-1-render-1 .marker.cross{stroke:#6c8265;}#drawing-1-render-1 svg{font-family:-apple-system,BlinkMacSystemFont,PingFang SC,Microsoft YaHei,sans-serif;font-size:15px;}#drawing-1-render-1 p{margin:0;}#drawing-1-render-1 g.classGroup text{fill:#8ba67c;stroke:none;font-family:-apple-system,BlinkMacSystemFont,PingFang SC,Microsoft YaHei,sans-serif;font-size:10px;}#drawing-1-render-1 g.classGroup text .title{font-weight:bolder;}#drawing-1-render-1 .nodeLabel,#drawing-1-render-1 .edgeLabel{color:#20372a;}#drawing-1-render-1 .edgeLabel .label rect{fill:#eef4e7;}#drawing-1-render-1 .label text{fill:#20372a;}#drawing-1-render-1 .labelBkg{background:#eef4e7;}#drawing-1-render-1 .edgeLabel .label span{background:#eef4e7;}#drawing-1-render-1 .classTitle{font-weight:bolder;}#drawing-1-render-1 .node rect,#drawing-1-render-1 .node circle,#drawing-1-render-1 .node ellipse,#drawing-1-render-1 .node polygon,#drawing-1-render-1 .node path{fill:#eef4e7;stroke:#8ba67c;stroke-width:1px;}#drawing-1-render-1 .divider{stroke:#8ba67c;stroke-width:1;}#drawing-1-render-1 g.clickable{cursor:pointer;}#drawing-1-render-1 g.classGroup rect{fill:#eef4e7;stroke:#8ba67c;}#drawing-1-render-1 g.classGroup line{stroke:#8ba67c;stroke-width:1;}#drawing-1-render-1 .classLabel .box{stroke:none;stroke-width:0;fill:#eef4e7;opacity:0.5;}#drawing-1-render-1 .classLabel .label{fill:#8ba67c;font-size:10px;}#drawing-1-render-1 .relation{stroke:#6c8265;stroke-width:1;fill:none;}#drawing-1-render-1 .dashed-line{stroke-dasharray:3;}#drawing-1-render-1 .dotted-line{stroke-dasharray:1 2;}#drawing-1-render-1 #compositionStart,#drawing-1-render-1 .composition{fill:#6c8265!important;stroke:#6c8265!important;stroke-width:1;}#drawing-1-render-1 #compositionEnd,#drawing-1-render-1 .composition{fill:#6c8265!important;stroke:#6c8265!important;stroke-width:1;}#drawing-1-render-1 #dependencyStart,#drawing-1-render-1 .dependency{fill:#6c8265!important;stroke:#6c8265!important;stroke-width:1;}#drawing-1-render-1 #dependencyStart,#drawing-1-render-1 .dependency{fill:#6c8265!important;stroke:#6c8265!important;stroke-width:1;}#drawing-1-render-1 #extensionStart,#drawing-1-render-1 .extension{fill:transparent!important;stroke:#6c8265!important;stroke-width:1;}#drawing-1-render-1 #extensionEnd,#drawing-1-render-1 .extension{fill:transparent!important;stroke:#6c8265!important;stroke-width:1;}#drawing-1-render-1 #aggregationStart,#drawing-1-render-1 .aggregation{fill:transparent!important;stroke:#6c8265!important;stroke-width:1;}#drawing-1-render-1 #aggregationEnd,#drawing-1-render-1 .aggregation{fill:transparent!important;stroke:#6c8265!important;stroke-width:1;}#drawing-1-render-1 #lollipopStart,#drawing-1-render-1 .lollipop{fill:#eef4e7!important;stroke:#6c8265!important;stroke-width:1;}#drawing-1-render-1 #lollipopEnd,#drawing-1-render-1 .lollipop{fill:#eef4e7!important;stroke:#6c8265!important;stroke-width:1;}#drawing-1-render-1 .edgeTerminals{font-size:11px;line-height:initial;}#drawing-1-render-1 .classTitleText{text-anchor:middle;font-size:18px;fill:#20372a;}#drawing-1-render-1 .label-icon{display:inline-block;height:1em;overflow:visible;vertical-align:-0.125em;}#drawing-1-render-1 .node .label-icon path{fill:currentColor;stroke:revert;stroke-width:revert;}#drawing-1-render-1 :root{--mermaid-font-family:-apple-system,BlinkMacSystemFont,PingFang SC,Microsoft YaHei,sans-serif;}</style><g><defs><marker id="drawing-1-render-1_class-aggregationStart" class="marker aggregation class" refX="18" refY="7" markerWidth="190" markerHeight="240" orient="auto"><path d="M 18,7 L9,13 L1,7 L9,1 Z"/></marker></defs><defs><marker id="drawing-1-render-1_class-aggregationEnd" class="marker aggregation class" refX="1" refY="7" markerWidth="20" markerHeight="28" orient="auto"><path d="M 18,7 L9,13 L1,7 L9,1 Z"/></marker></defs><defs><marker id="drawing-1-render-1_class-extensionStart" class="marker extension class" refX="18" refY="7" markerWidth="190" markerHeight="240" orient="auto"><path d="M 1,7 L18,13 V 1 Z"/></marker></defs><defs><marker id="drawing-1-render-1_class-extensionEnd" class="marker extension class" refX="1" refY="7" markerWidth="20" markerHeight="28" orient="auto"><path d="M 1,1 V 13 L18,7 Z"/></marker></defs><defs><marker id="drawing-1-render-1_class-compositionStart" class="marker composition class" refX="18" refY="7" markerWidth="190" markerHeight="240" orient="auto"><path d="M 18,7 L9,13 L1,7 L9,1 Z"/></marker></defs><defs><marker id="drawing-1-render-1_class-compositionEnd" class="marker composition class" refX="1" refY="7" markerWidth="20" markerHeight="28" orient="auto"><path d="M 18,7 L9,13 L1,7 L9,1 Z"/></marker></defs><defs><marker id="drawing-1-render-1_class-dependencyStart" class="marker dependency class" refX="6" refY="7" markerWidth="190" markerHeight="240" orient="auto"><path d="M 5,7 L9,13 L1,7 L9,1 Z"/></marker></defs><defs><marker id="drawing-1-render-1_class-dependencyEnd" class="marker dependency class" refX="13" refY="7" markerWidth="20" markerHeight="28" orient="auto"><path d="M 18,7 L9,13 L14,7 L9,1 Z"/></marker></defs><defs><marker id="drawing-1-render-1_class-lollipopStart" class="marker lollipop class" refX="13" refY="7" markerWidth="190" markerHeight="240" orient="auto"><circle stroke="black" fill="transparent" cx="7" cy="7" r="6"/></marker></defs><defs><marker id="drawing-1-render-1_class-lollipopEnd" class="marker lollipop class" refX="1" refY="7" markerWidth="190" markerHeight="240" orient="auto"><circle stroke="black" fill="transparent" cx="7" cy="7" r="6"/></marker></defs><g class="root"><g class="clusters"/><g class="edgePaths"><path d="M283.609,72.222L266.621,78.685C249.633,85.148,215.656,98.074,198.668,107.704C181.68,117.333,181.68,123.667,181.68,126.833L181.68,130" id="drawing-1-id_AgentExecutor_RunControl_1" class="edge-thickness-normal edge-pattern-solid relation" data-edge="true" data-et="edge" data-id="id_AgentExecutor_RunControl_1" data-points="W3sieCI6MjgzLjYwOTM3NSwieSI6NzIuMjIxOTM4NDIwMDk5Mzh9LHsieCI6MTgxLjY3OTY4NzUsInkiOjExMX0seyJ4IjoxODEuNjc5Njg3NSwieSI6MTM2fV0=" marker-end="url(#drawing-1-render-1_class-dependencyEnd)"/><path d="M349.906,86L349.906,90.167C349.906,94.333,349.906,102.667,349.906,110C349.906,117.333,349.906,123.667,349.906,126.833L349.906,130" id="drawing-1-id_AgentExecutor_ControlledRun_2" class="edge-thickness-normal edge-pattern-solid relation" data-edge="true" data-et="edge" data-id="id_AgentExecutor_ControlledRun_2" data-points="W3sieCI6MzQ5LjkwNjI1LCJ5Ijo4Nn0seyJ4IjozNDkuOTA2MjUsInkiOjExMX0seyJ4IjozNDkuOTA2MjUsInkiOjEzNn1d" marker-end="url(#drawing-1-render-1_class-dependencyEnd)"/><path d="M416.203,57.876L470.173,66.73C524.143,75.584,632.083,93.292,686.053,105.313C740.023,117.333,740.023,123.667,740.023,126.833L740.023,130" id="drawing-1-id_AgentExecutor_AgentState_3" class="edge-thickness-normal edge-pattern-solid relation" data-edge="true" data-et="edge" data-id="id_AgentExecutor_AgentState_3" data-points="W3sieCI6NDE2LjIwMzEyNSwieSI6NTcuODc2MjE5MDg0ODEwMjV9LHsieCI6NzQwLjAyMzQzNzUsInkiOjExMX0seyJ4Ijo3NDAuMDIzNDM3NSwieSI6MTM2fV0=" marker-end="url(#drawing-1-render-1_class-dependencyEnd)"/><path d="M268.359,193.888L235.897,201.406C203.435,208.925,138.51,223.963,106.048,235.648C73.586,247.333,73.586,255.667,73.586,259.833L73.586,264" id="drawing-1-id_ControlledRun_ExecutionPlan_4" class="edge-thickness-normal edge-pattern-solid relation" data-edge="true" data-et="edge" data-id="id_ControlledRun_ExecutionPlan_4" data-points="W3sieCI6Mjg1LjE2NDA2MjUsInkiOjE4OS45OTUyNzgzNTEwOTg0Mn0seyJ4Ijo3My41ODU5Mzc1LCJ5IjoyMzl9LHsieCI6NzMuNTg1OTM3NSwieSI6MjY0fV0=" marker-start="url(#drawing-1-render-1_class-compositionStart)"/><path d="M286.019,224.575L282.921,226.979C279.822,229.383,273.626,234.192,270.528,240.763C267.43,247.333,267.43,255.667,267.43,259.833L267.43,264" id="drawing-1-id_ControlledRun_Verifier_5" class="edge-thickness-normal edge-pattern-solid relation" data-edge="true" data-et="edge" data-id="id_ControlledRun_Verifier_5" data-points="W3sieCI6Mjk5LjY0NzA5NDcyNjU2MjUsInkiOjIxNH0seyJ4IjoyNjcuNDI5Njg3NSwieSI6MjM5fSx7IngiOjI2Ny40Mjk2ODc1LCJ5IjoyNjR9XQ==" marker-start="url(#drawing-1-render-1_class-compositionStart)"/><path d="M413.794,224.575L416.892,226.979C419.99,229.383,426.186,234.192,429.285,240.763C432.383,247.333,432.383,255.667,432.383,259.833L432.383,264" id="drawing-1-id_ControlledRun_AutonomyBudget_6" class="edge-thickness-normal edge-pattern-solid relation" data-edge="true" data-et="edge" data-id="id_ControlledRun_AutonomyBudget_6" data-points="W3sieCI6NDAwLjE2NTQwNTI3MzQzNzUsInkiOjIxNH0seyJ4Ijo0MzIuMzgyODEyNSwieSI6MjM5fSx7IngiOjQzMi4zODI4MTI1LCJ5IjoyNjR9XQ==" marker-start="url(#drawing-1-render-1_class-compositionStart)"/><path d="M431.398,195.076L461.114,202.396C490.83,209.717,550.263,224.359,579.979,235.846C609.695,247.333,609.695,255.667,609.695,259.833L609.695,264" id="drawing-1-id_ControlledRun_StopPolicy_7" class="edge-thickness-normal edge-pattern-solid relation" data-edge="true" data-et="edge" data-id="id_ControlledRun_StopPolicy_7" data-points="W3sieCI6NDE0LjY0ODQzNzUsInkiOjE5MC45NDk0NzgyNDI1NjQ1N30seyJ4Ijo2MDkuNjk1MzEyNSwieSI6MjM5fSx7IngiOjYwOS42OTUzMTI1LCJ5IjoyNjR9XQ==" marker-start="url(#drawing-1-render-1_class-compositionStart)"/><path d="M73.586,342L73.586,346.167C73.586,350.333,73.586,358.667,73.586,366C73.586,373.333,73.586,379.667,73.586,382.833L73.586,386" id="drawing-1-id_ExecutionPlan_TodoDefinition_8" class="edge-thickness-normal edge-pattern-solid relation" data-edge="true" data-et="edge" data-id="id_ExecutionPlan_TodoDefinition_8" data-points="W3sieCI6NzMuNTg1OTM3NSwieSI6MzQyfSx7IngiOjczLjU4NTkzNzUsInkiOjM2N30seyJ4Ijo3My41ODU5Mzc1LCJ5IjozOTJ9XQ==" marker-end="url(#drawing-1-render-1_class-dependencyEnd)"/><path d="M267.43,342L267.43,346.167C267.43,350.333,267.43,358.667,267.43,366C267.43,373.333,267.43,379.667,267.43,382.833L267.43,386" id="drawing-1-id_Verifier_RetailQueryResult_9" class="edge-thickness-normal edge-pattern-solid relation" data-edge="true" data-et="edge" data-id="id_Verifier_RetailQueryResult_9" data-points="W3sieCI6MjY3LjQyOTY4NzUsInkiOjM0Mn0seyJ4IjoyNjcuNDI5Njg3NSwieSI6MzY3fSx7IngiOjI2Ny40Mjk2ODc1LCJ5IjozOTJ9XQ==" marker-end="url(#drawing-1-render-1_class-dependencyEnd)"/><path d="M740.023,231.25L740.023,232.542C740.023,233.833,740.023,236.417,740.023,241.875C740.023,247.333,740.023,255.667,740.023,259.833L740.023,264" id="drawing-1-id_AgentState_Step_10" class="edge-thickness-normal edge-pattern-solid relation" data-edge="true" data-et="edge" data-id="id_AgentState_Step_10" data-points="W3sieCI6NzQwLjAyMzQzNzUsInkiOjIxNH0seyJ4Ijo3NDAuMDIzNDM3NSwieSI6MjM5fSx7IngiOjc0MC4wMjM0Mzc1LCJ5IjoyNjR9XQ==" marker-start="url(#drawing-1-render-1_class-compositionStart)"/><path d="M740.023,359.25L740.023,360.542C740.023,361.833,740.023,364.417,740.023,369.875C740.023,375.333,740.023,383.667,740.023,387.833L740.023,392" id="drawing-1-id_Step_ToolResult_11" class="edge-thickness-normal edge-pattern-solid relation" data-edge="true" data-et="edge" data-id="id_Step_ToolResult_11" data-points="W3sieCI6NzQwLjAyMzQzNzUsInkiOjM0Mn0seyJ4Ijo3NDAuMDIzNDM3NSwieSI6MzY3fSx7IngiOjc0MC4wMjM0Mzc1LCJ5IjozOTJ9XQ==" marker-start="url(#drawing-1-render-1_class-compositionStart)"/></g><g class="edgeLabels"><g><rect class="background" style="stroke: none;"/></g><g><rect class="background" style="stroke: none;"/></g><g><rect class="background" style="stroke: none;"/></g><g><rect class="background" style="stroke: none;"/></g><g><rect class="background" style="stroke: none;"/></g><g><rect class="background" style="stroke: none;"/></g><g><rect class="background" style="stroke: none;"/></g><g><rect class="background" style="stroke: none;"/></g><g><rect class="background" style="stroke: none;"/></g><g><rect class="background" style="stroke: none;"/></g><g><rect class="background" style="stroke: none;"/></g><g class="edgeLabel"><g class="label" data-id="id_AgentExecutor_RunControl_1" transform="translate(0, 0)"><text y="-10.1"><tspan class="text-outer-tspan" x="0" y="-0.1em" dy="1.1em"/></text></g></g><g class="edgeLabel"><g class="label" data-id="id_AgentExecutor_ControlledRun_2" transform="translate(0, 0)"><text y="-10.1"><tspan class="text-outer-tspan" x="0" y="-0.1em" dy="1.1em"/></text></g></g><g class="edgeLabel"><g class="label" data-id="id_AgentExecutor_AgentState_3" transform="translate(0, 0)"><text y="-10.1"><tspan class="text-outer-tspan" x="0" y="-0.1em" dy="1.1em"/></text></g></g><g class="edgeLabel"><g class="label" data-id="id_ControlledRun_ExecutionPlan_4" transform="translate(0, 0)"><text y="-10.1"><tspan class="text-outer-tspan" x="0" y="-0.1em" dy="1.1em"/></text></g></g><g class="edgeLabel"><g class="label" data-id="id_ControlledRun_Verifier_5" transform="translate(0, 0)"><text y="-10.1"><tspan class="text-outer-tspan" x="0" y="-0.1em" dy="1.1em"/></text></g></g><g class="edgeLabel"><g class="label" data-id="id_ControlledRun_AutonomyBudget_6" transform="translate(0, 0)"><text y="-10.1"><tspan class="text-outer-tspan" x="0" y="-0.1em" dy="1.1em"/></text></g></g><g class="edgeLabel"><g class="label" data-id="id_ControlledRun_StopPolicy_7" transform="translate(0, 0)"><text y="-10.1"><tspan class="text-outer-tspan" x="0" y="-0.1em" dy="1.1em"/></text></g></g><g class="edgeLabel"><g class="label" data-id="id_ExecutionPlan_TodoDefinition_8" transform="translate(0, 0)"><text y="-10.1"><tspan class="text-outer-tspan" x="0" y="-0.1em" dy="1.1em"/></text></g></g><g class="edgeLabel"><g class="label" data-id="id_Verifier_RetailQueryResult_9" transform="translate(0, 0)"><text y="-10.1"><tspan class="text-outer-tspan" x="0" y="-0.1em" dy="1.1em"/></text></g></g><g class="edgeLabel"><g class="label" data-id="id_AgentState_Step_10" transform="translate(0, 0)"><text y="-10.1"><tspan class="text-outer-tspan" x="0" y="-0.1em" dy="1.1em"/></text></g></g><g class="edgeLabel"><g class="label" data-id="id_Step_ToolResult_11" transform="translate(0, 0)"><text y="-10.1"><tspan class="text-outer-tspan" x="0" y="-0.1em" dy="1.1em"/></text></g></g></g><g class="nodes"><g class="node default" id="drawing-1-classId-AgentExecutor-0" transform="translate(349.90625, 47)"><g class="basic label-container"><path d="M-66.296875 -39 L66.296875 -39 L66.296875 39 L-66.296875 39" stroke="none" stroke-width="0" fill="#eef4e7"/><path d="M-66.296875 -39 C-20.31840704559525 -39, 25.6600609088095 -39, 66.296875 -39 M-66.296875 -39 C-13.288129310115757 -39, 39.72061637976849 -39, 66.296875 -39 M66.296875 -39 C66.296875 -21.06175527871882, 66.296875 -3.1235105574376405, 66.296875 39 M66.296875 -39 C66.296875 -21.26972013353507, 66.296875 -3.539440267070141, 66.296875 39 M66.296875 39 C32.73299942801181 39, -0.8308761439763828 39, -66.296875 39 M66.296875 39 C33.79713512297312 39, 1.297395245946234 39, -66.296875 39 M-66.296875 39 C-66.296875 16.778185751278297, -66.296875 -5.443628497443406, -66.296875 -39 M-66.296875 39 C-66.296875 8.02844448007535, -66.296875 -22.9431110398493, -66.296875 -39" stroke="#8ba67c" stroke-width="1.3" fill="none" stroke-dasharray="0 0"/></g><g class="annotation-group text" transform="translate(0, -19)"/><g class="label-group text" transform="translate(-54.296875, -19)"><g class="label" style="font-weight: bolder;" transform="translate(0,-9)"><g><rect class="background" style="stroke: none;"/><text y="-10.1"><tspan class="text-outer-tspan" x="0" y="-0.1em" dy="1.1em" font-weight=""><tspan font-style="normal" class="text-inner-tspan" font-weight="">AgentExecutor</tspan></tspan></text></g></g></g><g class="members-group text" transform="translate(-54.296875, 23)"/><g class="methods-group text" transform="translate(-54.296875, 53)"/><g class="divider"><path d="M-66.296875 3 C-20.7311761596363 3, 24.834522680727403 3, 66.296875 3 M-66.296875 3 C-30.1655887356602 3, 5.965697528679598 3, 66.296875 3" stroke="#8ba67c" stroke-width="1.3" fill="none" stroke-dasharray="0 0"/></g><g class="divider"><path d="M-66.296875 21 C-17.51865662873925 21, 31.259561742521498 21, 66.296875 21 M-66.296875 21 C-37.331900232425305 21, -8.36692546485061 21, 66.296875 21" stroke="#8ba67c" stroke-width="1.3" fill="none" stroke-dasharray="0 0"/></g></g><g class="node default" id="drawing-1-classId-RunControl-1" transform="translate(181.6796875, 175)"><g class="basic label-container"><path d="M-53.484375 -39 L53.484375 -39 L53.484375 39 L-53.484375 39" stroke="none" stroke-width="0" fill="#eef4e7"/><path d="M-53.484375 -39 C-19.219669591332675 -39, 15.04503581733465 -39, 53.484375 -39 M-53.484375 -39 C-15.923705315719737 -39, 21.636964368560527 -39, 53.484375 -39 M53.484375 -39 C53.484375 -13.88714250488237, 53.484375 11.22571499023526, 53.484375 39 M53.484375 -39 C53.484375 -21.751208480704353, 53.484375 -4.502416961408706, 53.484375 39 M53.484375 39 C19.494425808320884 39, -14.495523383358233 39, -53.484375 39 M53.484375 39 C22.847214822258103 39, -7.789945355483795 39, -53.484375 39 M-53.484375 39 C-53.484375 20.845614403978256, -53.484375 2.691228807956513, -53.484375 -39 M-53.484375 39 C-53.484375 12.678250787822297, -53.484375 -13.643498424355407, -53.484375 -39" stroke="#8ba67c" stroke-width="1.3" fill="none" stroke-dasharray="0 0"/></g><g class="annotation-group text" transform="translate(0, -19)"/><g class="label-group text" transform="translate(-41.484375, -19)"><g class="label" style="font-weight: bolder;" transform="translate(0,-9)"><g><rect class="background" style="stroke: none;"/><text y="-10.1"><tspan class="text-outer-tspan" x="0" y="-0.1em" dy="1.1em" font-weight=""><tspan font-style="normal" class="text-inner-tspan" font-weight="">RunControl</tspan></tspan></text></g></g></g><g class="members-group text" transform="translate(-41.484375, 23)"/><g class="methods-group text" transform="translate(-41.484375, 53)"/><g class="divider"><path d="M-53.484375 3 C-23.479640509091315 3, 6.5250939818173705 3, 53.484375 3 M-53.484375 3 C-24.990425283127284 3, 3.503524433745433 3, 53.484375 3" stroke="#8ba67c" stroke-width="1.3" fill="none" stroke-dasharray="0 0"/></g><g class="divider"><path d="M-53.484375 21 C-17.397425503800825 21, 18.68952399239835 21, 53.484375 21 M-53.484375 21 C-29.37469543274726 21, -5.265015865494519 21, 53.484375 21" stroke="#8ba67c" stroke-width="1.3" fill="none" stroke-dasharray="0 0"/></g></g><g class="node default" id="drawing-1-classId-ControlledRun-2" transform="translate(349.90625, 175)"><g class="basic label-container"><path d="M-64.7421875 -39 L64.7421875 -39 L64.7421875 39 L-64.7421875 39" stroke="none" stroke-width="0" fill="#eef4e7"/><path d="M-64.7421875 -39 C-14.52649654966352 -39, 35.68919440067296 -39, 64.7421875 -39 M-64.7421875 -39 C-35.573178402282196 -39, -6.404169304564398 -39, 64.7421875 -39 M64.7421875 -39 C64.7421875 -12.873528781538177, 64.7421875 13.252942436923647, 64.7421875 39 M64.7421875 -39 C64.7421875 -15.112338954880641, 64.7421875 8.775322090238717, 64.7421875 39 M64.7421875 39 C31.32587867667398 39, -2.0904301466520394 39, -64.7421875 39 M64.7421875 39 C36.75461232131994 39, 8.767037142639879 39, -64.7421875 39 M-64.7421875 39 C-64.7421875 23.351618337722847, -64.7421875 7.703236675445698, -64.7421875 -39 M-64.7421875 39 C-64.7421875 11.295369608472914, -64.7421875 -16.409260783054172, -64.7421875 -39" stroke="#8ba67c" stroke-width="1.3" fill="none" stroke-dasharray="0 0"/></g><g class="annotation-group text" transform="translate(0, -19)"/><g class="label-group text" transform="translate(-52.7421875, -19)"><g class="label" style="font-weight: bolder;" transform="translate(0,-9)"><g><rect class="background" style="stroke: none;"/><text y="-10.1"><tspan class="text-outer-tspan" x="0" y="-0.1em" dy="1.1em" font-weight=""><tspan font-style="normal" class="text-inner-tspan" font-weight="">ControlledRun</tspan></tspan></text></g></g></g><g class="members-group text" transform="translate(-52.7421875, 23)"/><g class="methods-group text" transform="translate(-52.7421875, 53)"/><g class="divider"><path d="M-64.7421875 3 C-25.795900740320505 3, 13.15038601935899 3, 64.7421875 3 M-64.7421875 3 C-29.99463166911371 3, 4.752924161772583 3, 64.7421875 3" stroke="#8ba67c" stroke-width="1.3" fill="none" stroke-dasharray="0 0"/></g><g class="divider"><path d="M-64.7421875 21 C-28.903443044450356 21, 6.935301411099289 21, 64.7421875 21 M-64.7421875 21 C-35.21227321328271 21, -5.6823589265654135 21, 64.7421875 21" stroke="#8ba67c" stroke-width="1.3" fill="none" stroke-dasharray="0 0"/></g></g><g class="node default" id="drawing-1-classId-AgentState-3" transform="translate(740.0234375, 175)"><g class="basic label-container"><path d="M-53.4140625 -39 L53.4140625 -39 L53.4140625 39 L-53.4140625 39" stroke="none" stroke-width="0" fill="#eef4e7"/><path d="M-53.4140625 -39 C-14.176417281444422 -39, 25.061227937111155 -39, 53.4140625 -39 M-53.4140625 -39 C-20.269619064448577 -39, 12.874824371102846 -39, 53.4140625 -39 M53.4140625 -39 C53.4140625 -21.43681699173186, 53.4140625 -3.8736339834637192, 53.4140625 39 M53.4140625 -39 C53.4140625 -17.346742752575874, 53.4140625 4.306514494848251, 53.4140625 39 M53.4140625 39 C21.98513994430951 39, -9.443782611380982 39, -53.4140625 39 M53.4140625 39 C15.111966990797299 39, -23.190128518405402 39, -53.4140625 39 M-53.4140625 39 C-53.4140625 20.492400873588128, -53.4140625 1.984801747176256, -53.4140625 -39 M-53.4140625 39 C-53.4140625 12.614112251663908, -53.4140625 -13.771775496672184, -53.4140625 -39" stroke="#8ba67c" stroke-width="1.3" fill="none" stroke-dasharray="0 0"/></g><g class="annotation-group text" transform="translate(0, -19)"/><g class="label-group text" transform="translate(-41.4140625, -19)"><g class="label" style="font-weight: bolder;" transform="translate(0,-9)"><g><rect class="background" style="stroke: none;"/><text y="-10.1"><tspan class="text-outer-tspan" x="0" y="-0.1em" dy="1.1em" font-weight=""><tspan font-style="normal" class="text-inner-tspan" font-weight="">AgentState</tspan></tspan></text></g></g></g><g class="members-group text" transform="translate(-41.4140625, 23)"/><g class="methods-group text" transform="translate(-41.4140625, 53)"/><g class="divider"><path d="M-53.4140625 3 C-16.36778977526548 3, 20.678482949469043 3, 53.4140625 3 M-53.4140625 3 C-31.036399287921817 3, -8.658736075843635 3, 53.4140625 3" stroke="#8ba67c" stroke-width="1.3" fill="none" stroke-dasharray="0 0"/></g><g class="divider"><path d="M-53.4140625 21 C-25.806569316196544 21, 1.8009238676069117 21, 53.4140625 21 M-53.4140625 21 C-21.98667955449935 21, 9.4407033910013 21, 53.4140625 21" stroke="#8ba67c" stroke-width="1.3" fill="none" stroke-dasharray="0 0"/></g></g><g class="node default" id="drawing-1-classId-ExecutionPlan-4" transform="translate(73.5859375, 303)"><g class="basic label-container"><path d="M-63.8984375 -39 L63.8984375 -39 L63.8984375 39 L-63.8984375 39" stroke="none" stroke-width="0" fill="#eef4e7"/><path d="M-63.8984375 -39 C-19.701076538924752 -39, 24.496284422150495 -39, 63.8984375 -39 M-63.8984375 -39 C-13.189798258365542 -39, 37.518840983268916 -39, 63.8984375 -39 M63.8984375 -39 C63.8984375 -16.73251117261992, 63.8984375 5.534977654760162, 63.8984375 39 M63.8984375 -39 C63.8984375 -11.445781006330893, 63.8984375 16.108437987338213, 63.8984375 39 M63.8984375 39 C36.36782579454448 39, 8.83721408908896 39, -63.8984375 39 M63.8984375 39 C34.39341873801985 39, 4.888399976039686 39, -63.8984375 39 M-63.8984375 39 C-63.8984375 15.745139713453987, -63.8984375 -7.509720573092025, -63.8984375 -39 M-63.8984375 39 C-63.8984375 12.127860123519696, -63.8984375 -14.744279752960608, -63.8984375 -39" stroke="#8ba67c" stroke-width="1.3" fill="none" stroke-dasharray="0 0"/></g><g class="annotation-group text" transform="translate(0, -19)"/><g class="label-group text" transform="translate(-51.8984375, -19)"><g class="label" style="font-weight: bolder;" transform="translate(0,-9)"><g><rect class="background" style="stroke: none;"/><text y="-10.1"><tspan class="text-outer-tspan" x="0" y="-0.1em" dy="1.1em" font-weight=""><tspan font-style="normal" class="text-inner-tspan" font-weight="">ExecutionPlan</tspan></tspan></text></g></g></g><g class="members-group text" transform="translate(-51.8984375, 23)"/><g class="methods-group text" transform="translate(-51.8984375, 53)"/><g class="divider"><path d="M-63.8984375 3 C-28.895126637925387 3, 6.108184224149227 3, 63.8984375 3 M-63.8984375 3 C-24.01293570553448 3, 15.872566088931038 3, 63.8984375 3" stroke="#8ba67c" stroke-width="1.3" fill="none" stroke-dasharray="0 0"/></g><g class="divider"><path d="M-63.8984375 21 C-16.29483675418036 21, 31.30876399163928 21, 63.8984375 21 M-63.8984375 21 C-36.51109339273654 21, -9.123749285473075 21, 63.8984375 21" stroke="#8ba67c" stroke-width="1.3" fill="none" stroke-dasharray="0 0"/></g></g><g class="node default" id="drawing-1-classId-Verifier-5" transform="translate(267.4296875, 303)"><g class="basic label-container"><path d="M-38.9453125 -39 L38.9453125 -39 L38.9453125 39 L-38.9453125 39" stroke="none" stroke-width="0" fill="#eef4e7"/><path d="M-38.9453125 -39 C-20.24190733457774 -39, -1.5385021691554783 -39, 38.9453125 -39 M-38.9453125 -39 C-9.168237815818596 -39, 20.608836868362808 -39, 38.9453125 -39 M38.9453125 -39 C38.9453125 -13.989439127202598, 38.9453125 11.021121745594805, 38.9453125 39 M38.9453125 -39 C38.9453125 -13.78607471982222, 38.9453125 11.427850560355559, 38.9453125 39 M38.9453125 39 C11.207536078534826 39, -16.530240342930348 39, -38.9453125 39 M38.9453125 39 C21.38527076084591 39, 3.8252290216918183 39, -38.9453125 39 M-38.9453125 39 C-38.9453125 19.85366990655107, -38.9453125 0.7073398131021378, -38.9453125 -39 M-38.9453125 39 C-38.9453125 22.83307041658776, -38.9453125 6.666140833175518, -38.9453125 -39" stroke="#8ba67c" stroke-width="1.3" fill="none" stroke-dasharray="0 0"/></g><g class="annotation-group text" transform="translate(0, -19)"/><g class="label-group text" transform="translate(-26.9453125, -19)"><g class="label" style="font-weight: bolder;" transform="translate(0,-9)"><g><rect class="background" style="stroke: none;"/><text y="-10.1"><tspan class="text-outer-tspan" x="0" y="-0.1em" dy="1.1em" font-weight=""><tspan font-style="normal" class="text-inner-tspan" font-weight="">Verifier</tspan></tspan></text></g></g></g><g class="members-group text" transform="translate(-26.9453125, 23)"/><g class="methods-group text" transform="translate(-26.9453125, 53)"/><g class="divider"><path d="M-38.9453125 3 C-16.359832343535135 3, 6.225647812929729 3, 38.9453125 3 M-38.9453125 3 C-21.081643060104078 3, -3.2179736202081557 3, 38.9453125 3" stroke="#8ba67c" stroke-width="1.3" fill="none" stroke-dasharray="0 0"/></g><g class="divider"><path d="M-38.9453125 21 C-11.90687155541487 21, 15.13156938917026 21, 38.9453125 21 M-38.9453125 21 C-21.847408753449294 21, -4.749505006898588 21, 38.9453125 21" stroke="#8ba67c" stroke-width="1.3" fill="none" stroke-dasharray="0 0"/></g></g><g class="node default" id="drawing-1-classId-AutonomyBudget-6" transform="translate(432.3828125, 303)"><g class="basic label-container"><path d="M-76.0078125 -39 L76.0078125 -39 L76.0078125 39 L-76.0078125 39" stroke="none" stroke-width="0" fill="#eef4e7"/><path d="M-76.0078125 -39 C-27.521468839541235 -39, 20.96487482091753 -39, 76.0078125 -39 M-76.0078125 -39 C-44.84621701846616 -39, -13.684621536932333 -39, 76.0078125 -39 M76.0078125 -39 C76.0078125 -17.695616679613796, 76.0078125 3.6087666407724086, 76.0078125 39 M76.0078125 -39 C76.0078125 -16.596782402877302, 76.0078125 5.806435194245395, 76.0078125 39 M76.0078125 39 C36.85119656549937 39, -2.3054193690012568 39, -76.0078125 39 M76.0078125 39 C16.706004999804392 39, -42.595802500391216 39, -76.0078125 39 M-76.0078125 39 C-76.0078125 10.42436851217219, -76.0078125 -18.15126297565562, -76.0078125 -39 M-76.0078125 39 C-76.0078125 9.963221512374552, -76.0078125 -19.073556975250895, -76.0078125 -39" stroke="#8ba67c" stroke-width="1.3" fill="none" stroke-dasharray="0 0"/></g><g class="annotation-group text" transform="translate(0, -19)"/><g class="label-group text" transform="translate(-64.0078125, -19)"><g class="label" style="font-weight: bolder;" transform="translate(0,-9)"><g><rect class="background" style="stroke: none;"/><text y="-10.1"><tspan class="text-outer-tspan" x="0" y="-0.1em" dy="1.1em" font-weight=""><tspan font-style="normal" class="text-inner-tspan" font-weight="">AutonomyBudget</tspan></tspan></text></g></g></g><g class="members-group text" transform="translate(-64.0078125, 23)"/><g class="methods-group text" transform="translate(-64.0078125, 53)"/><g class="divider"><path d="M-76.0078125 3 C-41.1843833458998 3, -6.360954191799607 3, 76.0078125 3 M-76.0078125 3 C-35.57958593670269 3, 4.848640626594616 3, 76.0078125 3" stroke="#8ba67c" stroke-width="1.3" fill="none" stroke-dasharray="0 0"/></g><g class="divider"><path d="M-76.0078125 21 C-26.20998109440606 21, 23.58785031118788 21, 76.0078125 21 M-76.0078125 21 C-32.2038425726079 21, 11.600127354784206 21, 76.0078125 21" stroke="#8ba67c" stroke-width="1.3" fill="none" stroke-dasharray="0 0"/></g></g><g class="node default" id="drawing-1-classId-StopPolicy-7" transform="translate(609.6953125, 303)"><g class="basic label-container"><path d="M-51.3046875 -39 L51.3046875 -39 L51.3046875 39 L-51.3046875 39" stroke="none" stroke-width="0" fill="#eef4e7"/><path d="M-51.3046875 -39 C-17.79903707074805 -39, 15.706613358503901 -39, 51.3046875 -39 M-51.3046875 -39 C-15.853454226843397 -39, 19.597779046313207 -39, 51.3046875 -39 M51.3046875 -39 C51.3046875 -9.31738557250334, 51.3046875 20.36522885499332, 51.3046875 39 M51.3046875 -39 C51.3046875 -18.137799366177802, 51.3046875 2.724401267644396, 51.3046875 39 M51.3046875 39 C26.80904293463717 39, 2.3133983692743385 39, -51.3046875 39 M51.3046875 39 C14.037618148153143 39, -23.229451203693714 39, -51.3046875 39 M-51.3046875 39 C-51.3046875 8.308978910804676, -51.3046875 -22.38204217839065, -51.3046875 -39 M-51.3046875 39 C-51.3046875 22.00421071640057, -51.3046875 5.008421432801143, -51.3046875 -39" stroke="#8ba67c" stroke-width="1.3" fill="none" stroke-dasharray="0 0"/></g><g class="annotation-group text" transform="translate(0, -19)"/><g class="label-group text" transform="translate(-39.3046875, -19)"><g class="label" style="font-weight: bolder;" transform="translate(0,-9)"><g><rect class="background" style="stroke: none;"/><text y="-10.1"><tspan class="text-outer-tspan" x="0" y="-0.1em" dy="1.1em" font-weight=""><tspan font-style="normal" class="text-inner-tspan" font-weight="">StopPolicy</tspan></tspan></text></g></g></g><g class="members-group text" transform="translate(-39.3046875, 23)"/><g class="methods-group text" transform="translate(-39.3046875, 53)"/><g class="divider"><path d="M-51.3046875 3 C-29.717426164272634 3, -8.130164828545269 3, 51.3046875 3 M-51.3046875 3 C-15.928013867287653 3, 19.448659765424694 3, 51.3046875 3" stroke="#8ba67c" stroke-width="1.3" fill="none" stroke-dasharray="0 0"/></g><g class="divider"><path d="M-51.3046875 21 C-15.580353612338534 21, 20.14398027532293 21, 51.3046875 21 M-51.3046875 21 C-24.891528019211037 21, 1.5216314615779254 21, 51.3046875 21" stroke="#8ba67c" stroke-width="1.3" fill="none" stroke-dasharray="0 0"/></g></g><g class="node default" id="drawing-1-classId-TodoDefinition-8" transform="translate(73.5859375, 431)"><g class="basic label-container"><path d="M-65.5859375 -39 L65.5859375 -39 L65.5859375 39 L-65.5859375 39" stroke="none" stroke-width="0" fill="#eef4e7"/><path d="M-65.5859375 -39 C-24.717500500559275 -39, 16.15093649888145 -39, 65.5859375 -39 M-65.5859375 -39 C-15.216357251553056 -39, 35.15322299689389 -39, 65.5859375 -39 M65.5859375 -39 C65.5859375 -9.671090129162994, 65.5859375 19.65781974167401, 65.5859375 39 M65.5859375 -39 C65.5859375 -15.443289552576335, 65.5859375 8.11342089484733, 65.5859375 39 M65.5859375 39 C31.07911594265118 39, -3.4277056146976435 39, -65.5859375 39 M65.5859375 39 C20.782068795005607 39, -24.021799909988786 39, -65.5859375 39 M-65.5859375 39 C-65.5859375 20.761423180245767, -65.5859375 2.5228463604915348, -65.5859375 -39 M-65.5859375 39 C-65.5859375 13.263668815321797, -65.5859375 -12.472662369356406, -65.5859375 -39" stroke="#8ba67c" stroke-width="1.3" fill="none" stroke-dasharray="0 0"/></g><g class="annotation-group text" transform="translate(0, -19)"/><g class="label-group text" transform="translate(-53.5859375, -19)"><g class="label" style="font-weight: bolder;" transform="translate(0,-9)"><g><rect class="background" style="stroke: none;"/><text y="-10.1"><tspan class="text-outer-tspan" x="0" y="-0.1em" dy="1.1em" font-weight=""><tspan font-style="normal" class="text-inner-tspan" font-weight="">TodoDefinition</tspan></tspan></text></g></g></g><g class="members-group text" transform="translate(-53.5859375, 23)"/><g class="methods-group text" transform="translate(-53.5859375, 53)"/><g class="divider"><path d="M-65.5859375 3 C-21.061497959205738 3, 23.462941581588524 3, 65.5859375 3 M-65.5859375 3 C-36.77473130532681 3, -7.963525110653613 3, 65.5859375 3" stroke="#8ba67c" stroke-width="1.3" fill="none" stroke-dasharray="0 0"/></g><g class="divider"><path d="M-65.5859375 21 C-27.766650750059632 21, 10.052635999880735 21, 65.5859375 21 M-65.5859375 21 C-25.86023321896168 21, 13.865471062076637 21, 65.5859375 21" stroke="#8ba67c" stroke-width="1.3" fill="none" stroke-dasharray="0 0"/></g></g><g class="node default" id="drawing-1-classId-RetailQueryResult-9" transform="translate(267.4296875, 431)"><g class="basic label-container"><path d="M-78.2578125 -39 L78.2578125 -39 L78.2578125 39 L-78.2578125 39" stroke="none" stroke-width="0" fill="#eef4e7"/><path d="M-78.2578125 -39 C-42.55566197993227 -39, -6.853511459864535 -39, 78.2578125 -39 M-78.2578125 -39 C-46.41850016416718 -39, -14.579187828334355 -39, 78.2578125 -39 M78.2578125 -39 C78.2578125 -22.527822239111906, 78.2578125 -6.055644478223812, 78.2578125 39 M78.2578125 -39 C78.2578125 -16.47370986057593, 78.2578125 6.05258027884814, 78.2578125 39 M78.2578125 39 C24.784319095099065 39, -28.68917430980187 39, -78.2578125 39 M78.2578125 39 C22.232043871476385 39, -33.79372475704723 39, -78.2578125 39 M-78.2578125 39 C-78.2578125 13.402411599266152, -78.2578125 -12.195176801467696, -78.2578125 -39 M-78.2578125 39 C-78.2578125 16.571060145202097, -78.2578125 -5.857879709595807, -78.2578125 -39" stroke="#8ba67c" stroke-width="1.3" fill="none" stroke-dasharray="0 0"/></g><g class="annotation-group text" transform="translate(0, -19)"/><g class="label-group text" transform="translate(-66.2578125, -19)"><g class="label" style="font-weight: bolder;" transform="translate(0,-9)"><g><rect class="background" style="stroke: none;"/><text y="-10.1"><tspan class="text-outer-tspan" x="0" y="-0.1em" dy="1.1em" font-weight=""><tspan font-style="normal" class="text-inner-tspan" font-weight="">RetailQueryResult</tspan></tspan></text></g></g></g><g class="members-group text" transform="translate(-66.2578125, 23)"/><g class="methods-group text" transform="translate(-66.2578125, 53)"/><g class="divider"><path d="M-78.2578125 3 C-39.072231562943884 3, 0.11334937411223223 3, 78.2578125 3 M-78.2578125 3 C-39.242870982608906 3, -0.22792946521781232 3, 78.2578125 3" stroke="#8ba67c" stroke-width="1.3" fill="none" stroke-dasharray="0 0"/></g><g class="divider"><path d="M-78.2578125 21 C-44.77939766513715 21, -11.300982830274293 21, 78.2578125 21 M-78.2578125 21 C-20.040135050447972 21, 38.177542399104055 21, 78.2578125 21" stroke="#8ba67c" stroke-width="1.3" fill="none" stroke-dasharray="0 0"/></g></g><g class="node default" id="drawing-1-classId-Step-10" transform="translate(740.0234375, 303)"><g class="basic label-container"><path d="M-29.0234375 -39 L29.0234375 -39 L29.0234375 39 L-29.0234375 39" stroke="none" stroke-width="0" fill="#eef4e7"/><path d="M-29.0234375 -39 C-6.76168854749622 -39, 15.50006040500756 -39, 29.0234375 -39 M-29.0234375 -39 C-10.664259701506513 -39, 7.694918096986974 -39, 29.0234375 -39 M29.0234375 -39 C29.0234375 -15.25139913516383, 29.0234375 8.49720172967234, 29.0234375 39 M29.0234375 -39 C29.0234375 -11.585718669359387, 29.0234375 15.828562661281225, 29.0234375 39 M29.0234375 39 C9.256888423713836 39, -10.509660652572329 39, -29.0234375 39 M29.0234375 39 C12.49432190452595 39, -4.034793690948099 39, -29.0234375 39 M-29.0234375 39 C-29.0234375 15.066889504495709, -29.0234375 -8.866220991008582, -29.0234375 -39 M-29.0234375 39 C-29.0234375 21.902876947587277, -29.0234375 4.805753895174554, -29.0234375 -39" stroke="#8ba67c" stroke-width="1.3" fill="none" stroke-dasharray="0 0"/></g><g class="annotation-group text" transform="translate(0, -19)"/><g class="label-group text" transform="translate(-17.0234375, -19)"><g class="label" style="font-weight: bolder;" transform="translate(0,-9)"><g><rect class="background" style="stroke: none;"/><text y="-10.1"><tspan class="text-outer-tspan" x="0" y="-0.1em" dy="1.1em" font-weight=""><tspan font-style="normal" class="text-inner-tspan" font-weight="">Step</tspan></tspan></text></g></g></g><g class="members-group text" transform="translate(-17.0234375, 23)"/><g class="methods-group text" transform="translate(-17.0234375, 53)"/><g class="divider"><path d="M-29.0234375 3 C-10.065444164598436 3, 8.892549170803129 3, 29.0234375 3 M-29.0234375 3 C-13.791668738587102 3, 1.4401000228257956 3, 29.0234375 3" stroke="#8ba67c" stroke-width="1.3" fill="none" stroke-dasharray="0 0"/></g><g class="divider"><path d="M-29.0234375 21 C-13.587454225807642 21, 1.8485290483847159 21, 29.0234375 21 M-29.0234375 21 C-14.916087964412686 21, -0.8087384288253716 21, 29.0234375 21" stroke="#8ba67c" stroke-width="1.3" fill="none" stroke-dasharray="0 0"/></g></g><g class="node default" id="drawing-1-classId-ToolResult-11" transform="translate(740.0234375, 431)"><g class="basic label-container"><path d="M-50.4375 -39 L50.4375 -39 L50.4375 39 L-50.4375 39" stroke="none" stroke-width="0" fill="#eef4e7"/><path d="M-50.4375 -39 C-25.614617057097316 -39, -0.7917341141946324 -39, 50.4375 -39 M-50.4375 -39 C-20.961796839822515 -39, 8.51390632035497 -39, 50.4375 -39 M50.4375 -39 C50.4375 -21.672139070122455, 50.4375 -4.34427814024491, 50.4375 39 M50.4375 -39 C50.4375 -13.82879332241728, 50.4375 11.34241335516544, 50.4375 39 M50.4375 39 C17.767240050680535 39, -14.90301989863893 39, -50.4375 39 M50.4375 39 C18.747444920603964 39, -12.942610158792071 39, -50.4375 39 M-50.4375 39 C-50.4375 18.09696498288461, -50.4375 -2.8060700342307783, -50.4375 -39 M-50.4375 39 C-50.4375 11.493736908067074, -50.4375 -16.01252618386585, -50.4375 -39" stroke="#8ba67c" stroke-width="1.3" fill="none" stroke-dasharray="0 0"/></g><g class="annotation-group text" transform="translate(0, -19)"/><g class="label-group text" transform="translate(-38.4375, -19)"><g class="label" style="font-weight: bolder;" transform="translate(0,-9)"><g><rect class="background" style="stroke: none;"/><text y="-10.1"><tspan class="text-outer-tspan" x="0" y="-0.1em" dy="1.1em" font-weight=""><tspan font-style="normal" class="text-inner-tspan" font-weight="">ToolResult</tspan></tspan></text></g></g></g><g class="members-group text" transform="translate(-38.4375, 23)"/><g class="methods-group text" transform="translate(-38.4375, 53)"/><g class="divider"><path d="M-50.4375 3 C-15.782072725530732 3, 18.873354548938536 3, 50.4375 3 M-50.4375 3 C-26.24587969173592 3, -2.0542593834718375 3, 50.4375 3" stroke="#8ba67c" stroke-width="1.3" fill="none" stroke-dasharray="0 0"/></g><g class="divider"><path d="M-50.4375 21 C-27.862978100182 21, -5.288456200364003 21, 50.4375 21 M-50.4375 21 C-25.460783990056115 21, -0.4840679801122292 21, 50.4375 21" stroke="#8ba67c" stroke-width="1.3" fill="none" stroke-dasharray="0 0"/></g></g></g></g></g></svg></div><details class="source-details"><summary>查看 Mermaid 源码</summary><div class="code-block" id="code-1"><div class="code-bar"><span>规划、核验与预算 · 图表源 · text / 12 LINES</span><div class="code-tools"><button type="button" data-copy="1">复制代码</button></div></div><pre id="code-1-pre" tabindex="0"><code><span class="code-line"><span class="line-num" aria-hidden="true">1</span><span class="line-content">classDiagram</span></span><span class="code-line"><span class="line-num" aria-hidden="true">2</span><span class="line-content">    AgentExecutor --&gt; RunControl</span></span><span class="code-line"><span class="line-num" aria-hidden="true">3</span><span class="line-content">    AgentExecutor --&gt; ControlledRun</span></span><span class="code-line"><span class="line-num" aria-hidden="true">4</span><span class="line-content">    AgentExecutor --&gt; AgentState</span></span><span class="code-line"><span class="line-num" aria-hidden="true">5</span><span class="line-content">    ControlledRun *-- ExecutionPlan</span></span><span class="code-line"><span class="line-num" aria-hidden="true">6</span><span class="line-content">    ControlledRun *-- Verifier</span></span><span class="code-line"><span class="line-num" aria-hidden="true">7</span><span class="line-content">    ControlledRun *-- AutonomyBudget</span></span><span class="code-line"><span class="line-num" aria-hidden="true">8</span><span class="line-content">    ControlledRun *-- StopPolicy</span></span><span class="code-line"><span class="line-num" aria-hidden="true">9</span><span class="line-content">    ExecutionPlan --&gt; TodoDefinition</span></span><span class="code-line"><span class="line-num" aria-hidden="true">10</span><span class="line-content">    Verifier --&gt; RetailQueryResult</span></span><span class="code-line"><span class="line-num" aria-hidden="true">11</span><span class="line-content">    AgentState *-- Step</span></span><span class="code-line"><span class="line-num" aria-hidden="true">12</span><span class="line-content">    Step *-- ToolResult</span></span></code></pre></div></details></figure><div class="table-wrap" tabindex="0" role="region" aria-label="设计表格"><table><thead>
+<tr>
+<th>对象</th>
+<th>职责</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>AgentExecutor</code></td>
+<td>路由、驱动模型循环、派发工具、回填观察以及提交候选结果。</td>
+</tr>
+<tr>
+<td><code>ControlledRun</code></td>
+<td>处理 Todo 动作与结构化结果提交，组织计划、核验与预算；通过扩展事件报告进度和停止原因。</td>
+</tr>
+<tr>
+<td><code>ExecutionPlan</code></td>
+<td>保存计划版本、事项、依赖与状态。模型调用 <code>todo_write</code> 建立、选择、完成或跳过事项。</td>
+</tr>
+<tr>
+<td><code>Verifier</code></td>
+<td>核对同一 Run 的真实查询、对比时段覆盖和结构化结论。校验反馈供模型重查或调整计划。</td>
+</tr>
+<tr>
+<td><code>AutonomyBudget</code></td>
+<td>在模型 Attempt 前预留 Token 与费用，在回执后结算；工具派发和模型轮次分别计数。</td>
+</tr>
+<tr>
+<td><code>StopPolicy</code></td>
+<td>识别重复查询、连续失败、无进展与证据冲突。</td>
+</tr>
+<tr>
+<td><code>RunControl</code></td>
+<td>处理期限、取消和资源清理，并统一裁决终态。</td>
+</tr>
+</tbody>
+</table></div><h2 id="section-4">一次受控经营诊断</h2>
+<figure class="diagram" id="figure-2" data-title="规划和核验时序"><div class="figure-bar"><span class="figure-label"><small>FIG. 03</small>规划和核验时序</span><button class="plain-button" type="button" data-diagram>放大图表 ↗</button></div><div class="diagram-stage"><svg xmlns="http://www.w3.org/2000/svg" id="drawing-2-render-2" width="856" height="896" viewBox="-50 -10 856 896" role="img" aria-roledescription="sequence" aria-label="规划和核验时序" style="width: 856px; max-width: 100%; height: auto;"><g><rect x="606" y="810" fill="#eaeaea" stroke="#666" width="150" height="65" name="R" rx="3" ry="3" class="actor actor-bottom"/><text x="681" y="842.5" dominant-baseline="central" alignment-baseline="central" class="actor actor-box" style="text-anchor: middle; font-size: 16px; font-weight: 400; font-family: -apple-system, BlinkMacSystemFont, &quot;PingFang SC&quot;, &quot;Microsoft YaHei&quot;, sans-serif;"><tspan x="681" dy="0">Retail 与 Verifier</tspan></text></g><g><rect x="418" y="810" fill="#eaeaea" stroke="#666" width="150" height="65" name="M" rx="3" ry="3" class="actor actor-bottom"/><text x="493" y="842.5" dominant-baseline="central" alignment-baseline="central" class="actor actor-box" style="text-anchor: middle; font-size: 16px; font-weight: 400; font-family: -apple-system, BlinkMacSystemFont, &quot;PingFang SC&quot;, &quot;Microsoft YaHei&quot;, sans-serif;"><tspan x="493" dy="0">模型</tspan></text></g><g><rect x="209" y="810" fill="#eaeaea" stroke="#666" width="150" height="65" name="A" rx="3" ry="3" class="actor actor-bottom"/><text x="284" y="842.5" dominant-baseline="central" alignment-baseline="central" class="actor actor-box" style="text-anchor: middle; font-size: 16px; font-weight: 400; font-family: -apple-system, BlinkMacSystemFont, &quot;PingFang SC&quot;, &quot;Microsoft YaHei&quot;, sans-serif;"><tspan x="284" dy="0">AgentExecutor</tspan></text></g><g><rect x="0" y="810" fill="#eaeaea" stroke="#666" width="150" height="65" name="C" rx="3" ry="3" class="actor actor-bottom"/><text x="75" y="842.5" dominant-baseline="central" alignment-baseline="central" class="actor actor-box" style="text-anchor: middle; font-size: 16px; font-weight: 400; font-family: -apple-system, BlinkMacSystemFont, &quot;PingFang SC&quot;, &quot;Microsoft YaHei&quot;, sans-serif;"><tspan x="75" dy="0">Chat</tspan></text></g><g><line id="drawing-2-actor3" x1="681" y1="65" x2="681" y2="810" class="actor-line 200" stroke-width="0.5px" stroke="#999" name="R"/><g id="drawing-2-root-3"><rect x="606" y="0" fill="#eaeaea" stroke="#666" width="150" height="65" name="R" rx="3" ry="3" class="actor actor-top"/><text x="681" y="32.5" dominant-baseline="central" alignment-baseline="central" class="actor actor-box" style="text-anchor: middle; font-size: 16px; font-weight: 400; font-family: -apple-system, BlinkMacSystemFont, &quot;PingFang SC&quot;, &quot;Microsoft YaHei&quot;, sans-serif;"><tspan x="681" dy="0">Retail 与 Verifier</tspan></text></g></g><g><line id="drawing-2-actor2" x1="493" y1="65" x2="493" y2="810" class="actor-line 200" stroke-width="0.5px" stroke="#999" name="M"/><g id="drawing-2-root-2"><rect x="418" y="0" fill="#eaeaea" stroke="#666" width="150" height="65" name="M" rx="3" ry="3" class="actor actor-top"/><text x="493" y="32.5" dominant-baseline="central" alignment-baseline="central" class="actor actor-box" style="text-anchor: middle; font-size: 16px; font-weight: 400; font-family: -apple-system, BlinkMacSystemFont, &quot;PingFang SC&quot;, &quot;Microsoft YaHei&quot;, sans-serif;"><tspan x="493" dy="0">模型</tspan></text></g></g><g><line id="drawing-2-actor1" x1="284" y1="65" x2="284" y2="810" class="actor-line 200" stroke-width="0.5px" stroke="#999" name="A"/><g id="drawing-2-root-1"><rect x="209" y="0" fill="#eaeaea" stroke="#666" width="150" height="65" name="A" rx="3" ry="3" class="actor actor-top"/><text x="284" y="32.5" dominant-baseline="central" alignment-baseline="central" class="actor actor-box" style="text-anchor: middle; font-size: 16px; font-weight: 400; font-family: -apple-system, BlinkMacSystemFont, &quot;PingFang SC&quot;, &quot;Microsoft YaHei&quot;, sans-serif;"><tspan x="284" dy="0">AgentExecutor</tspan></text></g></g><g><line id="drawing-2-actor0" x1="75" y1="65" x2="75" y2="810" class="actor-line 200" stroke-width="0.5px" stroke="#999" name="C"/><g id="drawing-2-root-0"><rect x="0" y="0" fill="#eaeaea" stroke="#666" width="150" height="65" name="C" rx="3" ry="3" class="actor actor-top"/><text x="75" y="32.5" dominant-baseline="central" alignment-baseline="central" class="actor actor-box" style="text-anchor: middle; font-size: 16px; font-weight: 400; font-family: -apple-system, BlinkMacSystemFont, &quot;PingFang SC&quot;, &quot;Microsoft YaHei&quot;, sans-serif;"><tspan x="75" dy="0">Chat</tspan></text></g></g><style>#drawing-2-render-2{font-family:-apple-system,BlinkMacSystemFont,PingFang SC,Microsoft YaHei,sans-serif;font-size:15px;fill:#20372a;}@keyframes edge-animation-frame{from{stroke-dashoffset:0;}}@keyframes dash{to{stroke-dashoffset:0;}}#drawing-2-render-2 .edge-animation-slow{stroke-dasharray:9,5!important;stroke-dashoffset:900;animation:dash 50s linear infinite;stroke-linecap:round;}#drawing-2-render-2 .edge-animation-fast{stroke-dasharray:9,5!important;stroke-dashoffset:900;animation:dash 20s linear infinite;stroke-linecap:round;}#drawing-2-render-2 .error-icon{fill:#e9eff0;}#drawing-2-render-2 .error-text{fill:#16100f;stroke:#16100f;}#drawing-2-render-2 .edge-thickness-normal{stroke-width:1px;}#drawing-2-render-2 .edge-thickness-thick{stroke-width:3.5px;}#drawing-2-render-2 .edge-pattern-solid{stroke-dasharray:0;}#drawing-2-render-2 .edge-thickness-invisible{stroke-width:0;fill:none;}#drawing-2-render-2 .edge-pattern-dashed{stroke-dasharray:3;}#drawing-2-render-2 .edge-pattern-dotted{stroke-dasharray:2;}#drawing-2-render-2 .marker{fill:#6c8265;stroke:#6c8265;}#drawing-2-render-2 .marker.cross{stroke:#6c8265;}#drawing-2-render-2 svg{font-family:-apple-system,BlinkMacSystemFont,PingFang SC,Microsoft YaHei,sans-serif;font-size:15px;}#drawing-2-render-2 p{margin:0;}#drawing-2-render-2 .actor{stroke:#8ba67c;fill:#e8f1df;}#drawing-2-render-2 text.actor&gt;tspan{fill:#20372a;stroke:none;}#drawing-2-render-2 .actor-line{stroke:#8ba67c;}#drawing-2-render-2 .innerArc{stroke-width:1.5;stroke-dasharray:none;}#drawing-2-render-2 .messageLine0{stroke-width:1.5;stroke-dasharray:none;stroke:#56704d;}#drawing-2-render-2 .messageLine1{stroke-width:1.5;stroke-dasharray:2,2;stroke:#56704d;}#drawing-2-render-2 #drawing-2-arrowhead path{fill:#56704d;stroke:#56704d;}#drawing-2-render-2 .sequenceNumber{fill:#937d9a;}#drawing-2-render-2 #drawing-2-sequencenumber{fill:#56704d;}#drawing-2-render-2 #drawing-2-crosshead path{fill:#56704d;stroke:#56704d;}#drawing-2-render-2 .messageText{fill:#20372a;stroke:none;}#drawing-2-render-2 .labelBox{stroke:#8ba67c;fill:#e8f1df;}#drawing-2-render-2 .labelText,#drawing-2-render-2 .labelText&gt;tspan{fill:#20372a;stroke:none;}#drawing-2-render-2 .loopText,#drawing-2-render-2 .loopText&gt;tspan{fill:#20372a;stroke:none;}#drawing-2-render-2 .loopLine{stroke-width:2px;stroke-dasharray:2,2;stroke:#8ba67c;fill:#8ba67c;}#drawing-2-render-2 .note{stroke:hsl(52.6829268293, 60%, 73.9215686275%);fill:#fff5ad;}#drawing-2-render-2 .noteText,#drawing-2-render-2 .noteText&gt;tspan{fill:#333;stroke:none;}#drawing-2-render-2 .activation0{fill:#f7f8ee;stroke:hsl(66, 41.6666666667%, 85.2941176471%);}#drawing-2-render-2 .activation1{fill:#f7f8ee;stroke:hsl(66, 41.6666666667%, 85.2941176471%);}#drawing-2-render-2 .activation2{fill:#f7f8ee;stroke:hsl(66, 41.6666666667%, 85.2941176471%);}#drawing-2-render-2 .actorPopupMenu{position:absolute;}#drawing-2-render-2 .actorPopupMenuPanel{position:absolute;fill:#e8f1df;box-shadow:0px 8px 16px 0px rgba(0,0,0,0.2);filter:drop-shadow(3px 5px 2px rgb(0 0 0 / 0.4));}#drawing-2-render-2 .actor-man line{stroke:#8ba67c;fill:#e8f1df;}#drawing-2-render-2 .actor-man circle,#drawing-2-render-2 line{stroke:#8ba67c;fill:#e8f1df;stroke-width:2px;}#drawing-2-render-2 :root{--mermaid-font-family:-apple-system,BlinkMacSystemFont,PingFang SC,Microsoft YaHei,sans-serif;}</style><g/><defs><symbol id="drawing-2-computer" width="24" height="24"><path transform="scale(.5)" d="M2 2v13h20v-13h-20zm18 11h-16v-9h16v9zm-10.228 6l.466-1h3.524l.467 1h-4.457zm14.228 3h-24l2-6h2.104l-1.33 4h18.45l-1.297-4h2.073l2 6zm-5-10h-14v-7h14v7z"/></symbol></defs><defs><symbol id="drawing-2-database" fill-rule="evenodd" clip-rule="evenodd"><path transform="scale(.5)" d="M12.258.001l.256.004.255.005.253.008.251.01.249.012.247.015.246.016.242.019.241.02.239.023.236.024.233.027.231.028.229.031.225.032.223.034.22.036.217.038.214.04.211.041.208.043.205.045.201.046.198.048.194.05.191.051.187.053.183.054.18.056.175.057.172.059.168.06.163.061.16.063.155.064.15.066.074.033.073.033.071.034.07.034.069.035.068.035.067.035.066.035.064.036.064.036.062.036.06.036.06.037.058.037.058.037.055.038.055.038.053.038.052.038.051.039.05.039.048.039.047.039.045.04.044.04.043.04.041.04.04.041.039.041.037.041.036.041.034.041.033.042.032.042.03.042.029.042.027.042.026.043.024.043.023.043.021.043.02.043.018.044.017.043.015.044.013.044.012.044.011.045.009.044.007.045.006.045.004.045.002.045.001.045v17l-.001.045-.002.045-.004.045-.006.045-.007.045-.009.044-.011.045-.012.044-.013.044-.015.044-.017.043-.018.044-.02.043-.021.043-.023.043-.024.043-.026.043-.027.042-.029.042-.03.042-.032.042-.033.042-.034.041-.036.041-.037.041-.039.041-.04.041-.041.04-.043.04-.044.04-.045.04-.047.039-.048.039-.05.039-.051.039-.052.038-.053.038-.055.038-.055.038-.058.037-.058.037-.06.037-.06.036-.062.036-.064.036-.064.036-.066.035-.067.035-.068.035-.069.035-.07.034-.071.034-.073.033-.074.033-.15.066-.155.064-.16.063-.163.061-.168.06-.172.059-.175.057-.18.056-.183.054-.187.053-.191.051-.194.05-.198.048-.201.046-.205.045-.208.043-.211.041-.214.04-.217.038-.22.036-.223.034-.225.032-.229.031-.231.028-.233.027-.236.024-.239.023-.241.02-.242.019-.246.016-.247.015-.249.012-.251.01-.253.008-.255.005-.256.004-.258.001-.258-.001-.256-.004-.255-.005-.253-.008-.251-.01-.249-.012-.247-.015-.245-.016-.243-.019-.241-.02-.238-.023-.236-.024-.234-.027-.231-.028-.228-.031-.226-.032-.223-.034-.22-.036-.217-.038-.214-.04-.211-.041-.208-.043-.204-.045-.201-.046-.198-.048-.195-.05-.19-.051-.187-.053-.184-.054-.179-.056-.176-.057-.172-.059-.167-.06-.164-.061-.159-.063-.155-.064-.151-.066-.074-.033-.072-.033-.072-.034-.07-.034-.069-.035-.068-.035-.067-.035-.066-.035-.064-.036-.063-.036-.062-.036-.061-.036-.06-.037-.058-.037-.057-.037-.056-.038-.055-.038-.053-.038-.052-.038-.051-.039-.049-.039-.049-.039-.046-.039-.046-.04-.044-.04-.043-.04-.041-.04-.04-.041-.039-.041-.037-.041-.036-.041-.034-.041-.033-.042-.032-.042-.03-.042-.029-.042-.027-.042-.026-.043-.024-.043-.023-.043-.021-.043-.02-.043-.018-.044-.017-.043-.015-.044-.013-.044-.012-.044-.011-.045-.009-.044-.007-.045-.006-.045-.004-.045-.002-.045-.001-.045v-17l.001-.045.002-.045.004-.045.006-.045.007-.045.009-.044.011-.045.012-.044.013-.044.015-.044.017-.043.018-.044.02-.043.021-.043.023-.043.024-.043.026-.043.027-.042.029-.042.03-.042.032-.042.033-.042.034-.041.036-.041.037-.041.039-.041.04-.041.041-.04.043-.04.044-.04.046-.04.046-.039.049-.039.049-.039.051-.039.052-.038.053-.038.055-.038.056-.038.057-.037.058-.037.06-.037.061-.036.062-.036.063-.036.064-.036.066-.035.067-.035.068-.035.069-.035.07-.034.072-.034.072-.033.074-.033.151-.066.155-.064.159-.063.164-.061.167-.06.172-.059.176-.057.179-.056.184-.054.187-.053.19-.051.195-.05.198-.048.201-.046.204-.045.208-.043.211-.041.214-.04.217-.038.22-.036.223-.034.226-.032.228-.031.231-.028.234-.027.236-.024.238-.023.241-.02.243-.019.245-.016.247-.015.249-.012.251-.01.253-.008.255-.005.256-.004.258-.001.258.001zm-9.258 20.499v.01l.001.021.003.021.004.022.005.021.006.022.007.022.009.023.01.022.011.023.012.023.013.023.015.023.016.024.017.023.018.024.019.024.021.024.022.025.023.024.024.025.052.049.056.05.061.051.066.051.07.051.075.051.079.052.084.052.088.052.092.052.097.052.102.051.105.052.11.052.114.051.119.051.123.051.127.05.131.05.135.05.139.048.144.049.147.047.152.047.155.047.16.045.163.045.167.043.171.043.176.041.178.041.183.039.187.039.19.037.194.035.197.035.202.033.204.031.209.03.212.029.216.027.219.025.222.024.226.021.23.02.233.018.236.016.24.015.243.012.246.01.249.008.253.005.256.004.259.001.26-.001.257-.004.254-.005.25-.008.247-.011.244-.012.241-.014.237-.016.233-.018.231-.021.226-.021.224-.024.22-.026.216-.027.212-.028.21-.031.205-.031.202-.034.198-.034.194-.036.191-.037.187-.039.183-.04.179-.04.175-.042.172-.043.168-.044.163-.045.16-.046.155-.046.152-.047.148-.048.143-.049.139-.049.136-.05.131-.05.126-.05.123-.051.118-.052.114-.051.11-.052.106-.052.101-.052.096-.052.092-.052.088-.053.083-.051.079-.052.074-.052.07-.051.065-.051.06-.051.056-.05.051-.05.023-.024.023-.025.021-.024.02-.024.019-.024.018-.024.017-.024.015-.023.014-.024.013-.023.012-.023.01-.023.01-.022.008-.022.006-.022.006-.022.004-.022.004-.021.001-.021.001-.021v-4.127l-.077.055-.08.053-.083.054-.085.053-.087.052-.09.052-.093.051-.095.05-.097.05-.1.049-.102.049-.105.048-.106.047-.109.047-.111.046-.114.045-.115.045-.118.044-.12.043-.122.042-.124.042-.126.041-.128.04-.13.04-.132.038-.134.038-.135.037-.138.037-.139.035-.142.035-.143.034-.144.033-.147.032-.148.031-.15.03-.151.03-.153.029-.154.027-.156.027-.158.026-.159.025-.161.024-.162.023-.163.022-.165.021-.166.02-.167.019-.169.018-.169.017-.171.016-.173.015-.173.014-.175.013-.175.012-.177.011-.178.01-.179.008-.179.008-.181.006-.182.005-.182.004-.184.003-.184.002h-.37l-.184-.002-.184-.003-.182-.004-.182-.005-.181-.006-.179-.008-.179-.008-.178-.01-.176-.011-.176-.012-.175-.013-.173-.014-.172-.015-.171-.016-.17-.017-.169-.018-.167-.019-.166-.02-.165-.021-.163-.022-.162-.023-.161-.024-.159-.025-.157-.026-.156-.027-.155-.027-.153-.029-.151-.03-.15-.03-.148-.031-.146-.032-.145-.033-.143-.034-.141-.035-.14-.035-.137-.037-.136-.037-.134-.038-.132-.038-.13-.04-.128-.04-.126-.041-.124-.042-.122-.042-.12-.044-.117-.043-.116-.045-.113-.045-.112-.046-.109-.047-.106-.047-.105-.048-.102-.049-.1-.049-.097-.05-.095-.05-.093-.052-.09-.051-.087-.052-.085-.053-.083-.054-.08-.054-.077-.054v4.127zm0-5.654v.011l.001.021.003.021.004.021.005.022.006.022.007.022.009.022.01.022.011.023.012.023.013.023.015.024.016.023.017.024.018.024.019.024.021.024.022.024.023.025.024.024.052.05.056.05.061.05.066.051.07.051.075.052.079.051.084.052.088.052.092.052.097.052.102.052.105.052.11.051.114.051.119.052.123.05.127.051.131.05.135.049.139.049.144.048.147.048.152.047.155.046.16.045.163.045.167.044.171.042.176.042.178.04.183.04.187.038.19.037.194.036.197.034.202.033.204.032.209.03.212.028.216.027.219.025.222.024.226.022.23.02.233.018.236.016.24.014.243.012.246.01.249.008.253.006.256.003.259.001.26-.001.257-.003.254-.006.25-.008.247-.01.244-.012.241-.015.237-.016.233-.018.231-.02.226-.022.224-.024.22-.025.216-.027.212-.029.21-.03.205-.032.202-.033.198-.035.194-.036.191-.037.187-.039.183-.039.179-.041.175-.042.172-.043.168-.044.163-.045.16-.045.155-.047.152-.047.148-.048.143-.048.139-.05.136-.049.131-.05.126-.051.123-.051.118-.051.114-.052.11-.052.106-.052.101-.052.096-.052.092-.052.088-.052.083-.052.079-.052.074-.051.07-.052.065-.051.06-.05.056-.051.051-.049.023-.025.023-.024.021-.025.02-.024.019-.024.018-.024.017-.024.015-.023.014-.023.013-.024.012-.022.01-.023.01-.023.008-.022.006-.022.006-.022.004-.021.004-.022.001-.021.001-.021v-4.139l-.077.054-.08.054-.083.054-.085.052-.087.053-.09.051-.093.051-.095.051-.097.05-.1.049-.102.049-.105.048-.106.047-.109.047-.111.046-.114.045-.115.044-.118.044-.12.044-.122.042-.124.042-.126.041-.128.04-.13.039-.132.039-.134.038-.135.037-.138.036-.139.036-.142.035-.143.033-.144.033-.147.033-.148.031-.15.03-.151.03-.153.028-.154.028-.156.027-.158.026-.159.025-.161.024-.162.023-.163.022-.165.021-.166.02-.167.019-.169.018-.169.017-.171.016-.173.015-.173.014-.175.013-.175.012-.177.011-.178.009-.179.009-.179.007-.181.007-.182.005-.182.004-.184.003-.184.002h-.37l-.184-.002-.184-.003-.182-.004-.182-.005-.181-.007-.179-.007-.179-.009-.178-.009-.176-.011-.176-.012-.175-.013-.173-.014-.172-.015-.171-.016-.17-.017-.169-.018-.167-.019-.166-.02-.165-.021-.163-.022-.162-.023-.161-.024-.159-.025-.157-.026-.156-.027-.155-.028-.153-.028-.151-.03-.15-.03-.148-.031-.146-.033-.145-.033-.143-.033-.141-.035-.14-.036-.137-.036-.136-.037-.134-.038-.132-.039-.13-.039-.128-.04-.126-.041-.124-.042-.122-.043-.12-.043-.117-.044-.116-.044-.113-.046-.112-.046-.109-.046-.106-.047-.105-.048-.102-.049-.1-.049-.097-.05-.095-.051-.093-.051-.09-.051-.087-.053-.085-.052-.083-.054-.08-.054-.077-.054v4.139zm0-5.666v.011l.001.02.003.022.004.021.005.022.006.021.007.022.009.023.01.022.011.023.012.023.013.023.015.023.016.024.017.024.018.023.019.024.021.025.022.024.023.024.024.025.052.05.056.05.061.05.066.051.07.051.075.052.079.051.084.052.088.052.092.052.097.052.102.052.105.051.11.052.114.051.119.051.123.051.127.05.131.05.135.05.139.049.144.048.147.048.152.047.155.046.16.045.163.045.167.043.171.043.176.042.178.04.183.04.187.038.19.037.194.036.197.034.202.033.204.032.209.03.212.028.216.027.219.025.222.024.226.021.23.02.233.018.236.017.24.014.243.012.246.01.249.008.253.006.256.003.259.001.26-.001.257-.003.254-.006.25-.008.247-.01.244-.013.241-.014.237-.016.233-.018.231-.02.226-.022.224-.024.22-.025.216-.027.212-.029.21-.03.205-.032.202-.033.198-.035.194-.036.191-.037.187-.039.183-.039.179-.041.175-.042.172-.043.168-.044.163-.045.16-.045.155-.047.152-.047.148-.048.143-.049.139-.049.136-.049.131-.051.126-.05.123-.051.118-.052.114-.051.11-.052.106-.052.101-.052.096-.052.092-.052.088-.052.083-.052.079-.052.074-.052.07-.051.065-.051.06-.051.056-.05.051-.049.023-.025.023-.025.021-.024.02-.024.019-.024.018-.024.017-.024.015-.023.014-.024.013-.023.012-.023.01-.022.01-.023.008-.022.006-.022.006-.022.004-.022.004-.021.001-.021.001-.021v-4.153l-.077.054-.08.054-.083.053-.085.053-.087.053-.09.051-.093.051-.095.051-.097.05-.1.049-.102.048-.105.048-.106.048-.109.046-.111.046-.114.046-.115.044-.118.044-.12.043-.122.043-.124.042-.126.041-.128.04-.13.039-.132.039-.134.038-.135.037-.138.036-.139.036-.142.034-.143.034-.144.033-.147.032-.148.032-.15.03-.151.03-.153.028-.154.028-.156.027-.158.026-.159.024-.161.024-.162.023-.163.023-.165.021-.166.02-.167.019-.169.018-.169.017-.171.016-.173.015-.173.014-.175.013-.175.012-.177.01-.178.01-.179.009-.179.007-.181.006-.182.006-.182.004-.184.003-.184.001-.185.001-.185-.001-.184-.001-.184-.003-.182-.004-.182-.006-.181-.006-.179-.007-.179-.009-.178-.01-.176-.01-.176-.012-.175-.013-.173-.014-.172-.015-.171-.016-.17-.017-.169-.018-.167-.019-.166-.02-.165-.021-.163-.023-.162-.023-.161-.024-.159-.024-.157-.026-.156-.027-.155-.028-.153-.028-.151-.03-.15-.03-.148-.032-.146-.032-.145-.033-.143-.034-.141-.034-.14-.036-.137-.036-.136-.037-.134-.038-.132-.039-.13-.039-.128-.041-.126-.041-.124-.041-.122-.043-.12-.043-.117-.044-.116-.044-.113-.046-.112-.046-.109-.046-.106-.048-.105-.048-.102-.048-.1-.05-.097-.049-.095-.051-.093-.051-.09-.052-.087-.052-.085-.053-.083-.053-.08-.054-.077-.054v4.153zm8.74-8.179l-.257.004-.254.005-.25.008-.247.011-.244.012-.241.014-.237.016-.233.018-.231.021-.226.022-.224.023-.22.026-.216.027-.212.028-.21.031-.205.032-.202.033-.198.034-.194.036-.191.038-.187.038-.183.04-.179.041-.175.042-.172.043-.168.043-.163.045-.16.046-.155.046-.152.048-.148.048-.143.048-.139.049-.136.05-.131.05-.126.051-.123.051-.118.051-.114.052-.11.052-.106.052-.101.052-.096.052-.092.052-.088.052-.083.052-.079.052-.074.051-.07.052-.065.051-.06.05-.056.05-.051.05-.023.025-.023.024-.021.024-.02.025-.019.024-.018.024-.017.023-.015.024-.014.023-.013.023-.012.023-.01.023-.01.022-.008.022-.006.023-.006.021-.004.022-.004.021-.001.021-.001.021.001.021.001.021.004.021.004.022.006.021.006.023.008.022.01.022.01.023.012.023.013.023.014.023.015.024.017.023.018.024.019.024.02.025.021.024.023.024.023.025.051.05.056.05.06.05.065.051.07.052.074.051.079.052.083.052.088.052.092.052.096.052.101.052.106.052.11.052.114.052.118.051.123.051.126.051.131.05.136.05.139.049.143.048.148.048.152.048.155.046.16.046.163.045.168.043.172.043.175.042.179.041.183.04.187.038.191.038.194.036.198.034.202.033.205.032.21.031.212.028.216.027.22.026.224.023.226.022.231.021.233.018.237.016.241.014.244.012.247.011.25.008.254.005.257.004.26.001.26-.001.257-.004.254-.005.25-.008.247-.011.244-.012.241-.014.237-.016.233-.018.231-.021.226-.022.224-.023.22-.026.216-.027.212-.028.21-.031.205-.032.202-.033.198-.034.194-.036.191-.038.187-.038.183-.04.179-.041.175-.042.172-.043.168-.043.163-.045.16-.046.155-.046.152-.048.148-.048.143-.048.139-.049.136-.05.131-.05.126-.051.123-.051.118-.051.114-.052.11-.052.106-.052.101-.052.096-.052.092-.052.088-.052.083-.052.079-.052.074-.051.07-.052.065-.051.06-.05.056-.05.051-.05.023-.025.023-.024.021-.024.02-.025.019-.024.018-.024.017-.023.015-.024.014-.023.013-.023.012-.023.01-.023.01-.022.008-.022.006-.023.006-.021.004-.022.004-.021.001-.021.001-.021-.001-.021-.001-.021-.004-.021-.004-.022-.006-.021-.006-.023-.008-.022-.01-.022-.01-.023-.012-.023-.013-.023-.014-.023-.015-.024-.017-.023-.018-.024-.019-.024-.02-.025-.021-.024-.023-.024-.023-.025-.051-.05-.056-.05-.06-.05-.065-.051-.07-.052-.074-.051-.079-.052-.083-.052-.088-.052-.092-.052-.096-.052-.101-.052-.106-.052-.11-.052-.114-.052-.118-.051-.123-.051-.126-.051-.131-.05-.136-.05-.139-.049-.143-.048-.148-.048-.152-.048-.155-.046-.16-.046-.163-.045-.168-.043-.172-.043-.175-.042-.179-.041-.183-.04-.187-.038-.191-.038-.194-.036-.198-.034-.202-.033-.205-.032-.21-.031-.212-.028-.216-.027-.22-.026-.224-.023-.226-.022-.231-.021-.233-.018-.237-.016-.241-.014-.244-.012-.247-.011-.25-.008-.254-.005-.257-.004-.26-.001-.26.001z"/></symbol></defs><defs><symbol id="drawing-2-clock" width="24" height="24"><path transform="scale(.5)" d="M12 2c5.514 0 10 4.486 10 10s-4.486 10-10 10-10-4.486-10-10 4.486-10 10-10zm0-2c-6.627 0-12 5.373-12 12s5.373 12 12 12 12-5.373 12-12-5.373-12-12-12zm5.848 12.459c.202.038.202.333.001.372-1.907.361-6.045 1.111-6.547 1.111-.719 0-1.301-.582-1.301-1.301 0-.512.77-5.447 1.125-7.445.034-.192.312-.181.343.014l.985 6.238 5.394 1.011z"/></symbol></defs><defs><marker id="drawing-2-arrowhead" refX="7.9" refY="5" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" orient="auto-start-reverse"><path d="M -1 0 L 10 5 L 0 10 z"/></marker></defs><defs><marker id="drawing-2-crosshead" markerWidth="15" markerHeight="8" orient="auto" refX="4" refY="4.5"><path fill="none" stroke="#000000" stroke-width="1pt" d="M 1,2 L 6,7 M 6,2 L 1,7" style="stroke-dasharray: 0, 0;"/></marker></defs><defs><marker id="drawing-2-filled-head" refX="15.5" refY="7" markerWidth="20" markerHeight="28" orient="auto"><path d="M 18,7 L9,13 L14,7 L9,1 Z"/></marker></defs><defs><marker id="drawing-2-sequencenumber" refX="15" refY="15" markerWidth="60" markerHeight="40" orient="auto"><circle cx="15" cy="15" r="6"/></marker></defs><g><line x1="64" y1="167" x2="504" y2="167" class="loopLine"/><line x1="504" y1="167" x2="504" y2="304" class="loopLine"/><line x1="64" y1="304" x2="504" y2="304" class="loopLine"/><line x1="64" y1="167" x2="64" y2="304" class="loopLine"/><polygon points="64,167 114,167 114,180 105.6,187 64,187" class="labelBox"/><text x="89" y="180" text-anchor="middle" dominant-baseline="middle" alignment-baseline="middle" class="labelText" style="font-family: -apple-system, BlinkMacSystemFont, &quot;PingFang SC&quot;, &quot;Microsoft YaHei&quot;, sans-serif; font-size: 16px; font-weight: 400;">opt</text><text x="309" y="185" text-anchor="middle" class="loopText" style="font-family: -apple-system, BlinkMacSystemFont, &quot;PingFang SC&quot;, &quot;Microsoft YaHei&quot;, sans-serif; font-size: 16px; font-weight: 400;"><tspan x="309">[模型建立计划]</tspan></text></g><g><line x1="64" y1="590" x2="504" y2="590" class="loopLine"/><line x1="504" y1="590" x2="504" y2="790" class="loopLine"/><line x1="64" y1="790" x2="504" y2="790" class="loopLine"/><line x1="64" y1="590" x2="64" y2="790" class="loopLine"/><line x1="64" y1="686" x2="504" y2="686" class="loopLine" style="stroke-dasharray: 3, 3;"/><polygon points="64,590 114,590 114,603 105.6,610 64,610" class="labelBox"/><text x="89" y="603" text-anchor="middle" dominant-baseline="middle" alignment-baseline="middle" class="labelText" style="font-family: -apple-system, BlinkMacSystemFont, &quot;PingFang SC&quot;, &quot;Microsoft YaHei&quot;, sans-serif; font-size: 16px; font-weight: 400;">alt</text><text x="309" y="608" text-anchor="middle" class="loopText" style="font-family: -apple-system, BlinkMacSystemFont, &quot;PingFang SC&quot;, &quot;Microsoft YaHei&quot;, sans-serif; font-size: 16px; font-weight: 400;"><tspan x="309">[核验通过]</tspan></text><text x="284" y="704" text-anchor="middle" class="loopText" style="font-family: -apple-system, BlinkMacSystemFont, &quot;PingFang SC&quot;, &quot;Microsoft YaHei&quot;, sans-serif; font-size: 16px; font-weight: 400;">[可以调整]</text></g><text x="178" y="80" text-anchor="middle" dominant-baseline="middle" alignment-baseline="middle" class="messageText" dy="1em" style="font-family: -apple-system, BlinkMacSystemFont, &quot;PingFang SC&quot;, &quot;Microsoft YaHei&quot;, sans-serif; font-size: 16px; font-weight: 400;">提交问题和运行约束</text><line x1="76" y1="111" x2="280" y2="111" class="messageLine0" stroke-width="2" stroke="none" marker-end="url(#drawing-2-arrowhead)" style="fill: none;"/><text x="387" y="126" text-anchor="middle" dominant-baseline="middle" alignment-baseline="middle" class="messageText" dy="1em" style="font-family: -apple-system, BlinkMacSystemFont, &quot;PingFang SC&quot;, &quot;Microsoft YaHei&quot;, sans-serif; font-size: 16px; font-weight: 400;">提供已注册工具</text><line x1="285" y1="157" x2="489" y2="157" class="messageLine0" stroke-width="2" stroke="none" marker-end="url(#drawing-2-arrowhead)" style="fill: none;"/><text x="390" y="217" text-anchor="middle" dominant-baseline="middle" alignment-baseline="middle" class="messageText" dy="1em" style="font-family: -apple-system, BlinkMacSystemFont, &quot;PingFang SC&quot;, &quot;Microsoft YaHei&quot;, sans-serif; font-size: 16px; font-weight: 400;">todo_write replace</text><line x1="492" y1="248" x2="288" y2="248" class="messageLine0" stroke-width="2" stroke="none" marker-end="url(#drawing-2-arrowhead)" style="fill: none;"/><text x="181" y="263" text-anchor="middle" dominant-baseline="middle" alignment-baseline="middle" class="messageText" dy="1em" style="font-family: -apple-system, BlinkMacSystemFont, &quot;PingFang SC&quot;, &quot;Microsoft YaHei&quot;, sans-serif; font-size: 16px; font-weight: 400;">发布计划快照</text><line x1="283" y1="294" x2="79" y2="294" class="messageLine1" stroke-width="2" stroke="none" marker-end="url(#drawing-2-arrowhead)" style="stroke-dasharray: 3, 3; fill: none;"/><text x="390" y="319" text-anchor="middle" dominant-baseline="middle" alignment-baseline="middle" class="messageText" dy="1em" style="font-family: -apple-system, BlinkMacSystemFont, &quot;PingFang SC&quot;, &quot;Microsoft YaHei&quot;, sans-serif; font-size: 16px; font-weight: 400;">retail_sales</text><line x1="492" y1="350" x2="288" y2="350" class="messageLine0" stroke-width="2" stroke="none" marker-end="url(#drawing-2-arrowhead)" style="fill: none;"/><text x="481" y="365" text-anchor="middle" dominant-baseline="middle" alignment-baseline="middle" class="messageText" dy="1em" style="font-family: -apple-system, BlinkMacSystemFont, &quot;PingFang SC&quot;, &quot;Microsoft YaHei&quot;, sans-serif; font-size: 16px; font-weight: 400;">校验权限后查询</text><line x1="285" y1="396" x2="677" y2="396" class="messageLine0" stroke-width="2" stroke="none" marker-end="url(#drawing-2-arrowhead)" style="fill: none;"/><text x="484" y="411" text-anchor="middle" dominant-baseline="middle" alignment-baseline="middle" class="messageText" dy="1em" style="font-family: -apple-system, BlinkMacSystemFont, &quot;PingFang SC&quot;, &quot;Microsoft YaHei&quot;, sans-serif; font-size: 16px; font-weight: 400;">行、覆盖标记和查询引用</text><line x1="680" y1="442" x2="288" y2="442" class="messageLine1" stroke-width="2" stroke="none" marker-end="url(#drawing-2-arrowhead)" style="stroke-dasharray: 3, 3; fill: none;"/><text x="387" y="457" text-anchor="middle" dominant-baseline="middle" alignment-baseline="middle" class="messageText" dy="1em" style="font-family: -apple-system, BlinkMacSystemFont, &quot;PingFang SC&quot;, &quot;Microsoft YaHei&quot;, sans-serif; font-size: 16px; font-weight: 400;">回填工具观察</text><line x1="285" y1="488" x2="489" y2="488" class="messageLine0" stroke-width="2" stroke="none" marker-end="url(#drawing-2-arrowhead)" style="fill: none;"/><text x="390" y="503" text-anchor="middle" dominant-baseline="middle" alignment-baseline="middle" class="messageText" dy="1em" style="font-family: -apple-system, BlinkMacSystemFont, &quot;PingFang SC&quot;, &quot;Microsoft YaHei&quot;, sans-serif; font-size: 16px; font-weight: 400;">submit_analysis</text><line x1="492" y1="534" x2="288" y2="534" class="messageLine0" stroke-width="2" stroke="none" marker-end="url(#drawing-2-arrowhead)" style="fill: none;"/><text x="481" y="549" text-anchor="middle" dominant-baseline="middle" alignment-baseline="middle" class="messageText" dy="1em" style="font-family: -apple-system, BlinkMacSystemFont, &quot;PingFang SC&quot;, &quot;Microsoft YaHei&quot;, sans-serif; font-size: 16px; font-weight: 400;">核对来源、金额和排名</text><line x1="285" y1="580" x2="677" y2="580" class="messageLine0" stroke-width="2" stroke="none" marker-end="url(#drawing-2-arrowhead)" style="fill: none;"/><text x="181" y="640" text-anchor="middle" dominant-baseline="middle" alignment-baseline="middle" class="messageText" dy="1em" style="font-family: -apple-system, BlinkMacSystemFont, &quot;PingFang SC&quot;, &quot;Microsoft YaHei&quot;, sans-serif; font-size: 16px; font-weight: 400;">已核验结论及可选商品 CSV</text><line x1="283" y1="671" x2="79" y2="671" class="messageLine1" stroke-width="2" stroke="none" marker-end="url(#drawing-2-arrowhead)" style="stroke-dasharray: 3, 3; fill: none;"/><text x="387" y="731" text-anchor="middle" dominant-baseline="middle" alignment-baseline="middle" class="messageText" dy="1em" style="font-family: -apple-system, BlinkMacSystemFont, &quot;PingFang SC&quot;, &quot;Microsoft YaHei&quot;, sans-serif; font-size: 16px; font-weight: 400;">核验反馈，继续受额度约束的循-</text><text x="387" y="749" text-anchor="middle" dominant-baseline="middle" alignment-baseline="middle" class="messageText" dy="1em" style="font-family: -apple-system, BlinkMacSystemFont, &quot;PingFang SC&quot;, &quot;Microsoft YaHei&quot;, sans-serif; font-size: 16px; font-weight: 400;">环</text><line x1="285" y1="780" x2="489" y2="780" class="messageLine0" stroke-width="2" stroke="none" marker-end="url(#drawing-2-arrowhead)" style="fill: none;"/></svg></div><details class="source-details"><summary>查看 Mermaid 源码</summary><div class="code-block" id="code-2"><div class="code-bar"><span>规划和核验时序 · 图表源 · text / 22 LINES</span><div class="code-tools"><button type="button" data-copy="2">复制代码</button></div></div><pre id="code-2-pre" tabindex="0"><code><span class="code-line"><span class="line-num" aria-hidden="true">1</span><span class="line-content">sequenceDiagram</span></span><span class="code-line"><span class="line-num" aria-hidden="true">2</span><span class="line-content">    participant C as Chat</span></span><span class="code-line"><span class="line-num" aria-hidden="true">3</span><span class="line-content">    participant A as AgentExecutor</span></span><span class="code-line"><span class="line-num" aria-hidden="true">4</span><span class="line-content">    participant M as 模型</span></span><span class="code-line"><span class="line-num" aria-hidden="true">5</span><span class="line-content">    participant R as Retail 与 Verifier</span></span><span class="code-line"><span class="line-num" aria-hidden="true">6</span><span class="line-content">    C-&gt;&gt;A: 提交问题和运行约束</span></span><span class="code-line"><span class="line-num" aria-hidden="true">7</span><span class="line-content">    A-&gt;&gt;M: 提供已注册工具</span></span><span class="code-line"><span class="line-num" aria-hidden="true">8</span><span class="line-content">    opt 模型建立计划</span></span><span class="code-line"><span class="line-num" aria-hidden="true">9</span><span class="line-content">        M-&gt;&gt;A: todo_write replace</span></span><span class="code-line"><span class="line-num" aria-hidden="true">10</span><span class="line-content">        A--&gt;&gt;C: 发布计划快照</span></span><span class="code-line"><span class="line-num" aria-hidden="true">11</span><span class="line-content">    end</span></span><span class="code-line"><span class="line-num" aria-hidden="true">12</span><span class="line-content">    M-&gt;&gt;A: retail_sales</span></span><span class="code-line"><span class="line-num" aria-hidden="true">13</span><span class="line-content">    A-&gt;&gt;R: 校验权限后查询</span></span><span class="code-line"><span class="line-num" aria-hidden="true">14</span><span class="line-content">    R--&gt;&gt;A: 行、覆盖标记和查询引用</span></span><span class="code-line"><span class="line-num" aria-hidden="true">15</span><span class="line-content">    A-&gt;&gt;M: 回填工具观察</span></span><span class="code-line"><span class="line-num" aria-hidden="true">16</span><span class="line-content">    M-&gt;&gt;A: submit_analysis</span></span><span class="code-line"><span class="line-num" aria-hidden="true">17</span><span class="line-content">    A-&gt;&gt;R: 核对来源、金额和排名</span></span><span class="code-line"><span class="line-num" aria-hidden="true">18</span><span class="line-content">    alt 核验通过</span></span><span class="code-line"><span class="line-num" aria-hidden="true">19</span><span class="line-content">        A--&gt;&gt;C: 已核验结论及可选商品 CSV</span></span><span class="code-line"><span class="line-num" aria-hidden="true">20</span><span class="line-content">    else 可以调整</span></span><span class="code-line"><span class="line-num" aria-hidden="true">21</span><span class="line-content">        A-&gt;&gt;M: 核验反馈，继续受额度约束的循环</span></span><span class="code-line"><span class="line-num" aria-hidden="true">22</span><span class="line-content">    end</span></span></code></pre></div></details></figure><p>临时查数走工作区 Retail 只读身份。工具支持列授权表、查看字段和执行受限单条 SELECT，结果最多 50 行、4 KiB。对比诊断保留按渠道及商品的专用查询与核验。</p>
+<h2 id="section-5">预算与课堂预置</h2>
+<div class="code-block" id="code-3"><div class="code-bar"><span>本次运行约束 · json / 5 LINES</span><div class="code-tools"><button type="button" data-copy="3">复制代码</button></div></div><pre id="code-3-pre" tabindex="0"><code><span class="code-line"><span class="line-num" aria-hidden="true">1</span><span class="line-content"><span class="hljs-punctuation">{</span></span></span><span class="code-line"><span class="line-num" aria-hidden="true">2</span><span class="line-content">  <span class="hljs-attr">&quot;plan&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-string">&quot;required&quot;</span><span class="hljs-punctuation">,</span></span></span><span class="code-line"><span class="line-num" aria-hidden="true">3</span><span class="line-content">  <span class="hljs-attr">&quot;maxSteps&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-number">2</span><span class="hljs-punctuation">,</span></span></span><span class="code-line"><span class="line-num" aria-hidden="true">4</span><span class="line-content">  <span class="hljs-attr">&quot;timeoutSeconds&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-number">5</span></span></span><span class="code-line"><span class="line-num" aria-hidden="true">5</span><span class="line-content"><span class="hljs-punctuation">}</span></span></span></code></pre></div><p>轮次可设为 1–20，时限可设为 1–180 秒。受控档默认 40 个工具动作、160,000 Token 和 500,000 微美元。配置档案缺失时模型出站前停止。付费档案由部署环境验收。课堂可编辑计划开关、轮次和时限；Run 状态保存在进程内，持久恢复由后续课次接入。</p>
+<p>计划扩展事件驱动输入框上方的浮条，支持鼠标与键盘查看事项；业务查询与最终结果继续显示在消息区。达到上限、超时、用户取消、证据冲突分别记录，并保留适用的已核验结果。</p>
+</article></div>
+    </main>
+    <footer class="footer">
+      <span>Compass · 技术方案 · 第 16 课工程节点</span><span>单文件 · 离线阅读 <a href="#top">返回顶部 ↑</a></span>
+    </footer>
+    <dialog id="search-dialog" aria-labelledby="search-title">
+      <div class="dialog-header">
+        <h2 id="search-title">检索设计与代码</h2>
+        <button class="close-button" type="button" data-close aria-label="关闭检索">×</button>
+      </div>
+      <div class="search-field">
+        <input
+          id="search-input"
+          aria-label="搜索章节、类型或设计内容"
+          placeholder="输入章节、类型或关键词…"
+          autocomplete="off"
+        />
+      </div>
+      <div id="search-results"></div>
+      <p class="search-meta" id="search-meta" role="status"></p>
+    </dialog>
+    <dialog id="diagram-dialog" aria-labelledby="zoom-title">
+      <div class="dialog-header">
+        <h2 id="zoom-title">设计图</h2>
+        <button class="close-button" type="button" data-close aria-label="关闭图表">×</button>
+      </div>
+      <div class="zoom-toolbar">
+        <button class="plain-button" type="button" data-zoom="out" aria-label="缩小图表">−</button>
+        <output id="zoom-level" aria-label="缩放比例">100%</output>
+        <button class="plain-button" type="button" data-zoom="in" aria-label="放大图表">+</button>
+        <button class="plain-button" type="button" data-zoom="fit">适应窗口</button>
+        <button class="plain-button" type="button" data-zoom="actual">原始尺寸</button>
+        <button class="plain-button" type="button" id="download-svg">下载 SVG</button>
+        <span class="zoom-hint">可横向、纵向滚动 · Esc 关闭</span>
+      </div>
+      <div id="zoom-viewport" tabindex="0" aria-label="图表滚动区域">
+        <div id="zoom-content"></div>
+      </div>
+    </dialog>
+    <div class="toast" role="status" aria-live="polite"></div>
+    <!-- prettier-ignore -->
+    <script type="application/json" id="document-data">{"search":[{"id":"section-0","title":"第 16 课 · 受控自主执行技术方案","text":"《企业级Agent工程架构实战营》 · Compass Feature 988"},{"id":"section-1","title":"目标","text":"在第 15 课的同步 ReAct Run 上支持 Todo 规划与调整，独立验证零售分析的关键结果，并在轮次、工具、Token、费用与执行期限内结束。"},{"id":"section-2","title":"整体架构","text":"flowchart TD\n    Chat[\"Chat 问题与本次约束\"] --> API[\"Run API · 创建 RunControl\"]\n    API --> Loop[\"AgentExecutor · 同一 ReAct 循环\"]\n    Loop --> Model[\"模型决策 · Attempt 准入与结算\"]\n    Model --> Choice{\"选择动作\"}\n    Choice -->|Todo| Plan[\"校验版本、依赖和状态\"]\n    Choice -->|查询| Query[\"授权 Retail · 只读执行\"]\n    Query --> Check[\"Verifier · 核对来源与覆盖\"]\n    Choice -->|关键结论| Verify[\"核对金额、排名和查询来源\"]\n    Plan --> Loop\n    Check --> Loop\n    Verify -->|可修订| Loop\n    Verify -->|通过| Commit[\"RunControl 裁决终态\"]\n    Choice -->|普通回答| Commit\n    Loop -->|额度、超时或取消| Commit\n"},{"id":"section-3","title":"Runtime 类型设计","text":"classDiagram\n    AgentExecutor --> RunControl\n    AgentExecutor --> ControlledRun\n    AgentExecutor --> AgentState\n    ControlledRun *-- ExecutionPlan\n    ControlledRun *-- Verifier\n    ControlledRun *-- AutonomyBudget\n    ControlledRun *-- StopPolicy\n    ExecutionPlan --> TodoDefinition\n    Verifier --> RetailQueryResult\n    AgentState *-- Step\n    Step *-- ToolResult\n 对象 职责 `AgentExecutor` 路由、驱动模型循环、派发工具、回填观察以及提交候选结果。 `ControlledRun` 处理 Todo 动作与结构化结果提交，组织计划、核验与预算；通过扩展事件报告进度和停止原因。 `ExecutionPlan` 保存计划版本、事项、依赖与状态。模型调用 `todo_write` 建立、选择、完成或跳过事项。 `Verifier` 核对同一 Run 的真实查询、对比时段覆盖和结构化结论。校验反馈供模型重查或调整计划。 `AutonomyBudget` 在模型 Attempt 前预留 Token 与费用，在回执后结算；工具派发和模型轮次分别计数。 `StopPolicy` 识别重复查询、连续失败、无进展与证据冲突。 `RunControl` 处理期限、取消和资源清理，并统一裁决终态。"},{"id":"section-4","title":"一次受控经营诊断","text":"sequenceDiagram\n    participant C as Chat\n    participant A as AgentExecutor\n    participant M as 模型\n    participant R as Retail 与 Verifier\n    C->>A: 提交问题和运行约束\n    A->>M: 提供已注册工具\n    opt 模型建立计划\n        M->>A: todo_write replace\n        A-->>C: 发布计划快照\n    end\n    M->>A: retail_sales\n    A->>R: 校验权限后查询\n    R-->>A: 行、覆盖标记和查询引用\n    A->>M: 回填工具观察\n    M->>A: submit_analysis\n    A->>R: 核对来源、金额和排名\n    alt 核验通过\n        A-->>C: 已核验结论及可选商品 CSV\n    else 可以调整\n        A->>M: 核验反馈，继续受额度约束的循环\n    end\n 临时查数走工作区 Retail 只读身份。工具支持列授权表、查看字段和执行受限单条 SELECT，结果最多 50 行、4 KiB。对比诊断保留按渠道及商品的专用查询与核验。"},{"id":"section-5","title":"预算与课堂预置","text":"{\n  \"plan\": \"required\",\n  \"maxSteps\": 2,\n  \"timeoutSeconds\": 5\n}\n 轮次可设为 1–20，时限可设为 1–180 秒。受控档默认 40 个工具动作、160,000 Token 和 500,000 微美元。配置档案缺失时模型出站前停止。付费档案由部署环境验收。课堂可编辑计划开关、轮次和时限；Run 状态保存在进程内，持久恢复由后续课次接入。 计划扩展事件驱动输入框上方的浮条，支持鼠标与键盘查看事项；业务查询与最终结果继续显示在消息区。达到上限、超时、用户取消、证据冲突分别记录，并保留适用的已核验结果。"},{"id":"code-0","title":"执行与终态 · 图表源","text":"flowchart TD\n    Chat[\"Chat 问题与本次约束\"] --> API[\"Run API · 创建 RunControl\"]\n    API --> Loop[\"AgentExecutor · 同一 ReAct 循环\"]\n    Loop --> Model[\"模型决策 · Attempt 准入与结算\"]\n    Model --> Choice{\"选择动作\"}\n    Choice -->|Todo| Plan[\"校验版本、依赖和状态\"]\n    Choice -->|查询| Query[\"授权 Retail · 只读执行\"]\n    Query --> Check[\"Verifier · 核对来源与覆盖\"]\n    Choice -->|关键结论| Verify[\"核对金额、排名和查询来源\"]\n    Plan --> Loop\n    Check --> Loop\n    Verify -->|可修订| Loop\n    Verify -->|通过| Commit[\"RunControl 裁决终态\"]\n    Choice -->|普通回答| Commit\n    Loop -->|额度、超时或取消| Commit\n"},{"id":"code-1","title":"规划、核验与预算 · 图表源","text":"classDiagram\n    AgentExecutor --> RunControl\n    AgentExecutor --> ControlledRun\n    AgentExecutor --> AgentState\n    ControlledRun *-- ExecutionPlan\n    ControlledRun *-- Verifier\n    ControlledRun *-- AutonomyBudget\n    ControlledRun *-- StopPolicy\n    ExecutionPlan --> TodoDefinition\n    Verifier --> RetailQueryResult\n    AgentState *-- Step\n    Step *-- ToolResult\n"},{"id":"code-2","title":"规划和核验时序 · 图表源","text":"sequenceDiagram\n    participant C as Chat\n    participant A as AgentExecutor\n    participant M as 模型\n    participant R as Retail 与 Verifier\n    C->>A: 提交问题和运行约束\n    A->>M: 提供已注册工具\n    opt 模型建立计划\n        M->>A: todo_write replace\n        A-->>C: 发布计划快照\n    end\n    M->>A: retail_sales\n    A->>R: 校验权限后查询\n    R-->>A: 行、覆盖标记和查询引用\n    A->>M: 回填工具观察\n    M->>A: submit_analysis\n    A->>R: 核对来源、金额和排名\n    alt 核验通过\n        A-->>C: 已核验结论及可选商品 CSV\n    else 可以调整\n        A->>M: 核验反馈，继续受额度约束的循环\n    end\n"},{"id":"code-3","title":"本次运行约束","text":"{\n  \"plan\": \"required\",\n  \"maxSteps\": 2,\n  \"timeoutSeconds\": 5\n}\n"}],"codes":["flowchart TD\n    Chat[\"Chat 问题与本次约束\"] --> API[\"Run API · 创建 RunControl\"]\n    API --> Loop[\"AgentExecutor · 同一 ReAct 循环\"]\n    Loop --> Model[\"模型决策 · Attempt 准入与结算\"]\n    Model --> Choice{\"选择动作\"}\n    Choice -->|Todo| Plan[\"校验版本、依赖和状态\"]\n    Choice -->|查询| Query[\"授权 Retail · 只读执行\"]\n    Query --> Check[\"Verifier · 核对来源与覆盖\"]\n    Choice -->|关键结论| Verify[\"核对金额、排名和查询来源\"]\n    Plan --> Loop\n    Check --> Loop\n    Verify -->|可修订| Loop\n    Verify -->|通过| Commit[\"RunControl 裁决终态\"]\n    Choice -->|普通回答| Commit\n    Loop -->|额度、超时或取消| Commit\n","classDiagram\n    AgentExecutor --> RunControl\n    AgentExecutor --> ControlledRun\n    AgentExecutor --> AgentState\n    ControlledRun *-- ExecutionPlan\n    ControlledRun *-- Verifier\n    ControlledRun *-- AutonomyBudget\n    ControlledRun *-- StopPolicy\n    ExecutionPlan --> TodoDefinition\n    Verifier --> RetailQueryResult\n    AgentState *-- Step\n    Step *-- ToolResult\n","sequenceDiagram\n    participant C as Chat\n    participant A as AgentExecutor\n    participant M as 模型\n    participant R as Retail 与 Verifier\n    C->>A: 提交问题和运行约束\n    A->>M: 提供已注册工具\n    opt 模型建立计划\n        M->>A: todo_write replace\n        A-->>C: 发布计划快照\n    end\n    M->>A: retail_sales\n    A->>R: 校验权限后查询\n    R-->>A: 行、覆盖标记和查询引用\n    A->>M: 回填工具观察\n    M->>A: submit_analysis\n    A->>R: 核对来源、金额和排名\n    alt 核验通过\n        A-->>C: 已核验结论及可选商品 CSV\n    else 可以调整\n        A->>M: 核验反馈，继续受额度约束的循环\n    end\n","{\n  \"plan\": \"required\",\n  \"maxSteps\": 2,\n  \"timeoutSeconds\": 5\n}\n"]}</script>
+    <!-- prettier-ignore -->
+    <script>(() => {
+  "use strict";
+  const $ = (selector, root = document) => root.querySelector(selector);
+  const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
+  const { search: searchIndex, codes } = JSON.parse($("#document-data").textContent);
+  const toast = $(".toast");
+  let toastTimer;
+  function announce(message) {
+    toast.textContent = message;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => {
+      toast.textContent = "";
+    }, 2400);
+  }
+  async function copy(text) {
+    try {
+      if (!navigator.clipboard) throw new Error("Clipboard unavailable");
+      await navigator.clipboard.writeText(text);
+    } catch {
+      const field = document.createElement("textarea");
+      field.value = text;
+      field.style.cssText = "position:fixed;left:-10000px;top:0";
+      document.body.append(field);
+      field.select();
+      const succeeded = document.execCommand("copy");
+      field.remove();
+      if (!succeeded) {
+        announce("请选中代码后复制");
+        return;
+      }
+    }
+    announce("代码已复制");
+  }
+  $$("[data-copy]").forEach((button) =>
+    button.addEventListener("click", () => {
+      void copy(codes[Number(button.dataset.copy)]);
+    }),
+  );
+  $$("[data-expand]").forEach((button) =>
+    button.addEventListener("click", () => {
+      const expanded = button.closest(".code-block").classList.toggle("expanded");
+      button.textContent = expanded ? "收起代码" : "展开代码";
+      button.setAttribute("aria-expanded", String(expanded));
+    }),
+  );
+  function reveal(id) {
+    const node = document.getElementById(id);
+    if (!node) return;
+    let parent = node.parentElement;
+    while (parent) {
+      if (parent.tagName === "DETAILS") parent.open = true;
+      parent = parent.parentElement;
+    }
+    const code = node.closest(".code-block");
+    if (code) {
+      code.classList.add("expanded");
+      const expand = $("[data-expand]", code);
+      if (expand) {
+        expand.textContent = "收起代码";
+        expand.setAttribute("aria-expanded", "true");
+      }
+    }
+    node.scrollIntoView({ block: "start" });
+    if (!node.hasAttribute("tabindex")) node.setAttribute("tabindex", "-1");
+    node.focus({ preventScroll: true });
+  }
+  document.addEventListener("click", (event) => {
+    const link = event.target.closest('a[href^="#"]');
+    if (!link) return;
+    const id = decodeURIComponent(link.hash.slice(1));
+    if (!document.getElementById(id)) return;
+    event.preventDefault();
+    $$(".mobile-nav[open]").forEach((details) => {
+      details.open = false;
+    });
+    history.pushState(null, "", "#" + id);
+    reveal(id);
+  });
+  window.addEventListener("hashchange", () => reveal(decodeURIComponent(location.hash.slice(1))));
+  if (location.hash)
+    requestAnimationFrame(() => reveal(decodeURIComponent(location.hash.slice(1))));
+
+  const searchDialog = $("#search-dialog");
+  const searchInput = $("#search-input");
+  const results = $("#search-results");
+  function search() {
+    const query = searchInput.value.trim().toLowerCase();
+    const words = query.split(/\s+/).filter(Boolean);
+    const matches = searchIndex
+      .filter((item) =>
+        words.every((word) => (item.title + " " + item.text).toLowerCase().includes(word)),
+      )
+      .sort(
+        (a, b) =>
+          Number(b.title.toLowerCase().includes(query)) -
+          Number(a.title.toLowerCase().includes(query)),
+      );
+    results.replaceChildren();
+    for (const item of matches.slice(0, 25)) {
+      const a = document.createElement("a");
+      a.className = "search-result";
+      a.href = "#" + item.id;
+      const title = document.createElement("strong");
+      title.textContent = item.title;
+      const description = document.createElement("p");
+      const index = query ? item.text.toLowerCase().indexOf(query) : 0;
+      const start = Math.max(0, index - 24);
+      description.textContent = item.text.slice(start, start + 110);
+      a.append(title, description);
+      a.addEventListener("click", () => searchDialog.close());
+      results.append(a);
+    }
+    $("#search-meta").textContent = query
+      ? "找到 " + matches.length + " 项" + (matches.length > 25 ? "，显示前 25 项" : "")
+      : "输入章节、字段或关键词 · Tab 选择结果 · Enter 跳转";
+  }
+  $$("[data-search]").forEach((button) =>
+    button.addEventListener("click", () => {
+      searchDialog.showModal();
+      search();
+      searchInput.focus();
+    }),
+  );
+  searchInput.addEventListener("input", search);
+  searchInput.addEventListener("keydown", (event) => {
+    if (event.key === "ArrowDown") {
+      event.preventDefault();
+      $(".search-result", results)?.focus();
+    }
+    if (event.key === "Enter") $(".search-result", results)?.click();
+  });
+  document.addEventListener("keydown", (event) => {
+    if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
+      event.preventDefault();
+      if (!searchDialog.open) searchDialog.showModal();
+      search();
+      searchInput.focus();
+    }
+  });
+  $$("[data-close]").forEach((button) =>
+    button.addEventListener("click", () => button.closest("dialog").close()),
+  );
+  $$("dialog").forEach((dialog) =>
+    dialog.addEventListener("click", (event) => {
+      if (event.target !== dialog) return;
+      const bounds = dialog.getBoundingClientRect();
+      if (
+        event.clientX < bounds.left ||
+        event.clientX > bounds.right ||
+        event.clientY < bounds.top ||
+        event.clientY > bounds.bottom
+      )
+        dialog.close();
+    }),
+  );
+
+  const diagramDialog = $("#diagram-dialog");
+  const zoomContent = $("#zoom-content");
+  const zoomViewport = $("#zoom-viewport");
+  let diagramSource,
+    diagramName,
+    svgWidth = 1,
+    svgHeight = 1,
+    scale = 1;
+  function setScale(next) {
+    scale = Math.max(0.07, Math.min(3, next));
+    const svg = $("svg", zoomContent);
+    if (!svg) return;
+    svg.style.width = svgWidth * scale + "px";
+    svg.style.height = svgHeight * scale + "px";
+    zoomContent.style.width = svgWidth * scale + "px";
+    $("#zoom-level").textContent = Math.round(scale * 100) + "%";
+  }
+  function fit() {
+    setScale(
+      Math.min(
+        (zoomViewport.clientWidth - 64) / svgWidth,
+        (zoomViewport.clientHeight - 64) / svgHeight,
+      ),
+    );
+  }
+  $$("[data-diagram]").forEach((button) =>
+    button.addEventListener("click", () => {
+      const figure = button.closest(".diagram");
+      const original = $(".diagram-stage > svg", figure);
+      diagramSource = original.outerHTML;
+      diagramName = figure.dataset.title;
+      $("#zoom-title").textContent = diagramName;
+      const svg = original.cloneNode(true);
+      // Namespace the copy so SVG marker references do not collide with the source.
+      const nodes = [svg, ...$$("*", svg)];
+      const ids = new Map(
+        nodes.filter((node) => node.id).map((node) => [node.id, "zoom-" + node.id]),
+      );
+      for (const node of nodes) {
+        for (const attribute of [...node.attributes]) {
+          let value = attribute.value.replace(/url\(['"]?#([^)'"]+)['"]?\)/g, (match, id) =>
+            ids.has(id) ? `url(#${ids.get(id)})` : match,
+          );
+          if (attribute.name === "id") value = ids.get(value);
+          else if (/^(?:xlink:)?href$/.test(attribute.name) && ids.has(value.slice(1)))
+            value = "#" + ids.get(value.slice(1));
+          else if (/^aria-(?:labelledby|describedby)$/.test(attribute.name))
+            value = value
+              .split(/\s+/)
+              .map((id) => ids.get(id) ?? id)
+              .join(" ");
+          node.setAttribute(attribute.name, value);
+        }
+        if (node.localName === "style")
+          node.textContent = node.textContent.replace(/#([A-Za-z_][\w:-]*)/g, (match, id) =>
+            ids.has(id) ? "#" + ids.get(id) : match,
+          );
+      }
+      zoomContent.replaceChildren(svg);
+      const viewBox = original.viewBox.baseVal;
+      svgWidth = viewBox.width;
+      svgHeight = viewBox.height;
+      diagramDialog.showModal();
+      fit();
+      zoomViewport.scrollTop = 0;
+      zoomViewport.scrollLeft = 0;
+    }),
+  );
+  $$("[data-zoom]").forEach((button) =>
+    button.addEventListener("click", () => {
+      const mode = button.dataset.zoom;
+      if (mode === "fit") fit();
+      else setScale(mode === "actual" ? 1 : scale * (mode === "in" ? 1.3 : 1 / 1.3));
+    }),
+  );
+  $("#download-svg").addEventListener("click", () => {
+    if (!diagramSource) return;
+    const url = URL.createObjectURL(
+      new Blob([diagramSource], { type: "image/svg+xml;charset=utf-8" }),
+    );
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = "design-" + diagramName.replace(/[^\w\u4e00-\u9fff-]+/g, "-") + ".svg";
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  });
+
+  let scheduled = false;
+  function updateReading() {
+    scheduled = false;
+    const total = document.documentElement.scrollHeight - innerHeight;
+    $(".reading-progress").style.transform =
+      "scaleX(" + (total > 0 ? Math.min(1, scrollY / total) : 0) + ")";
+  }
+  addEventListener(
+    "scroll",
+    () => {
+      if (!scheduled) {
+        scheduled = true;
+        requestAnimationFrame(updateReading);
+      }
+    },
+    { passive: true },
+  );
+  addEventListener("resize", updateReading);
+  updateReading();
+})();
+</script>
+  </body>
+</html>

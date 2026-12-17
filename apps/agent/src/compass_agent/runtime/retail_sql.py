@@ -39,20 +39,31 @@ WITH latest AS (
             WHERE %(compare_start)s::date IS NOT NULL
               AND d.report_date >= %(compare_start)s::date
               AND d.report_date < %(compare_end)s::date
-        ), 0) AS compared
+        ), 0) AS compared,
+        SUM(d.paid_amount_cent) AS total_paid,
+        BOOL_OR(COUNT(*) FILTER (
+            WHERE d.report_date >= %(start)s AND d.report_date < %(end)s
+        ) > 0) OVER () AS base_covered,
+        BOOL_OR(COUNT(*) FILTER (
+            WHERE %(compare_start)s::date IS NOT NULL
+              AND d.report_date >= %(compare_start)s::date
+              AND d.report_date < %(compare_end)s::date
+        ) > 0) OVER () AS comparison_covered
     FROM latest AS d
     JOIN core.channel AS ch
       ON ch.tenant_id = d.tenant_id AND ch.channel_id = d.channel_id
     GROUP BY ch.channel_code, ch.channel_name
-    HAVING SUM(d.paid_amount_cent) <> 0
 )
 SELECT
     channel_code,
     channel_name,
     paid,
     CASE WHEN %(compare_start)s::date IS NOT NULL THEN compared END AS compared,
-    CASE WHEN %(compare_start)s::date IS NOT NULL THEN compared - paid END AS delta
+    CASE WHEN %(compare_start)s::date IS NOT NULL THEN compared - paid END AS delta,
+    base_covered,
+    comparison_covered
 FROM totals
+WHERE total_paid <> 0
 ORDER BY
     CASE
       WHEN %(compare_start)s::date IS NULL THEN paid
@@ -105,20 +116,31 @@ WITH latest AS (
             WHERE %(compare_start)s::date IS NOT NULL
               AND d.report_date >= %(compare_start)s::date
               AND d.report_date < %(compare_end)s::date
-        ), 0) AS compared
+        ), 0) AS compared,
+        SUM(d.paid_amount_cent) AS total_paid,
+        BOOL_OR(COUNT(*) FILTER (
+            WHERE d.report_date >= %(start)s AND d.report_date < %(end)s
+        ) > 0) OVER () AS base_covered,
+        BOOL_OR(COUNT(*) FILTER (
+            WHERE %(compare_start)s::date IS NOT NULL
+              AND d.report_date >= %(compare_start)s::date
+              AND d.report_date < %(compare_end)s::date
+        ) > 0) OVER () AS comparison_covered
     FROM latest AS d
     JOIN core.sku AS k ON k.tenant_id = d.tenant_id AND k.sku_id = d.sku_id
     JOIN core.spu AS p ON p.tenant_id = k.tenant_id AND p.spu_id = k.spu_id
     GROUP BY p.spu_code, p.spu_name
-    HAVING SUM(d.paid_amount_cent) <> 0
 )
 SELECT
     spu_code,
     spu_name,
     paid,
     CASE WHEN %(compare_start)s::date IS NOT NULL THEN compared END AS compared,
-    CASE WHEN %(compare_start)s::date IS NOT NULL THEN compared - paid END AS delta
+    CASE WHEN %(compare_start)s::date IS NOT NULL THEN compared - paid END AS delta,
+    base_covered,
+    comparison_covered
 FROM totals
+WHERE total_paid <> 0
 ORDER BY
     CASE
       WHEN %(compare_start)s::date IS NULL THEN paid

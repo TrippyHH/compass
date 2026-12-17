@@ -461,7 +461,7 @@ test("composer starts centered, docks on the first send, keeps history scrolling
   } finally {
     model.release();
   }
-  await expect(page.locator(".analysis-final-answer ol li").nth(54)).toContainText("销售分析示例");
+  await expect(page.locator(".analysis-final-answer ol li").last()).toContainText("销售分析示例");
   await expect(page.getByRole("button", { name: "停止任务", exact: true })).toHaveCount(0);
   const process = page.getByRole("button", { name: /分析过程/ });
   await expect(process).toHaveAttribute("aria-expanded", "false");
@@ -473,7 +473,7 @@ test("composer starts centered, docks on the first send, keeps history scrolling
   await expect(page.locator(".model-call-trace")).toHaveCount(3);
   await page.locator(".analysis-step .model-call-trace summary").first().click();
   await expect(page.getByRole("button", { name: "复制调用编号" }).first()).toBeVisible();
-  await expect(page.locator(".analysis-final-answer ol li").nth(54)).toContainText("销售分析示例");
+  await expect(page.locator(".analysis-final-answer ol li").last()).toContainText("销售分析示例");
   await expect(page.locator(".analysis-file-card")).toContainText(`retail-products-`);
   const history = page.locator(".model-chat-history");
   expect(await history.evaluate((element) => element.scrollHeight > element.clientHeight)).toBe(
@@ -718,9 +718,7 @@ for (const width of [375, 768, 1440]) {
     await select.selectOption(providerId);
     await page.getByLabel("分析问题").fill("分析本月销售趋势");
     await send.click();
-    await expect(page.locator(".analysis-final-answer ol li").nth(54)).toContainText(
-      "销售分析示例",
-    );
+    await expect(page.locator(".analysis-final-answer ol li").last()).toContainText("销售分析示例");
     await expectNoOverflow(page);
     const form = await page.locator(".analysis-composer").boundingBox();
     expect(page.viewportSize()!.height - (form!.y + form!.height)).toBeLessThan(90);
@@ -781,4 +779,146 @@ test("docked composer keeps attachment removal and send reachable in short mobil
       fullPage: true,
     });
   }
+});
+
+test("planned Retail preset updates only the dock and hides completed tasks", async ({
+  page,
+  context,
+}) => {
+  const fixture = await enter(page, context);
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.evaluate(
+    ({ revision, providerId }) => {
+      const fetchOriginal = window.fetch.bind(window);
+      window.fetch = async (input, init) => {
+        const url = new URL(input instanceof Request ? input.url : String(input), location.href);
+        if (url.pathname !== "/api/web/v1/analysis/runs" || init?.method !== "POST")
+          return fetchOriginal(input, init);
+
+        const { requestId } = JSON.parse(String(init.body)) as { requestId: string };
+        const runId = "98800000-0000-4000-8000-000000000011";
+        const stepId = "98800000-0000-4000-8000-000000000012";
+        const modelCallId = "98800000-0000-4000-8000-000000000013";
+        const encoder = new TextEncoder();
+        let seq = 0;
+        const body = new ReadableStream<Uint8Array>({
+          start(controller) {
+            const send = (type: string, payload: unknown) =>
+              controller.enqueue(
+                encoder.encode(
+                  `data: ${JSON.stringify({
+                    protocol: "compass.run",
+                    version: 1,
+                    requestId,
+                    runId,
+                    seq: ++seq,
+                    event: { type, payload },
+                  })}\n\n`,
+                ),
+              );
+            const item = (id: string, goal: string, status: string, dependsOn: string[]) => ({
+              id,
+              goal,
+              status,
+              dependsOn,
+              optional: false,
+              period: { start: "2025-11-17", end: "2025-11-24" },
+              compareTo: { start: "2025-11-24", end: "2025-12-01" },
+              channelCode: id === "t2" ? "POS" : null,
+              reason: null,
+            });
+            const action = (
+              actionIndex: number,
+              planVersion: number,
+              selectedTodoId: string | null,
+              first: string,
+              second: string,
+              operation: string,
+            ) =>
+              send("stream.extension", {
+                name: "compass.autonomy.action",
+                version: 1,
+                required: false,
+                data: {
+                  stepId,
+                  actionIndex,
+                  action: operation,
+                  code: "ok",
+                  level: null,
+                  layer: null,
+                  planVersion,
+                  selectedTodoId,
+                  items: [
+                    item("t1", "channel_summary", first, []),
+                    item("t2", "product_breakdown", second, ["t1"]),
+                  ],
+                },
+              });
+            send("run.started", {});
+            send("run.routed", {
+              providerId,
+              modelLabel: "Retail Pro",
+              sceneId: "SC-02",
+              toolsEnabled: true,
+            });
+            send("step.started", { stepId, stepIndex: 1, modelCallId });
+            action(1, 1, "t1", "pending", "pending", "select");
+            Reflect.set(window, "__finishM2Plan", () => {
+              action(2, 1, "t2", "verified", "pending", "select");
+            });
+            Reflect.set(window, "__finishM2Run", () => {
+              action(3, 1, null, "verified", "verified", "complete");
+              send("step.finished", { stepId, status: "completed" });
+              send("run.finished", {
+                status: "completed",
+                finalAnswer: "已核对两周渠道变化与商品贡献。",
+                file: { status: "none" },
+              });
+              controller.close();
+            });
+          },
+        });
+        return new Response(body, {
+          headers: {
+            "Content-Type": "text/event-stream",
+            "X-Compass-View-Revision": revision,
+          },
+        });
+      };
+    },
+    { revision: fixture.revision, providerId },
+  );
+
+  const input = page.getByRole("textbox", { name: "分析问题" });
+  await page.getByRole("button", { name: "先列计划 · 渠道与商品诊断" }).click();
+  await expect(input).toHaveValue(/^比较 2025/);
+  await expect(page.getByRole("checkbox", { name: "先列计划" })).toBeChecked();
+  await page.getByLabel("选择 Chat 主模型").selectOption("auto");
+  await page.getByRole("button", { name: "发送消息" }).click();
+  const panel = page.getByRole("region", { name: "分析计划" });
+  const disclosure = panel.getByRole("button", { name: "展开分析计划" });
+  await expect(disclosure).toHaveAttribute("aria-expanded", "false");
+  await expect(disclosure).toContainText("比较渠道实付金额");
+  await expect(panel.getByText("分析商品贡献")).toBeHidden();
+  await expect(
+    page.locator(".analysis-composer-dock > .analysis-todo + .analysis-composer"),
+  ).toBeVisible();
+  await expect(panel.locator("[data-active=true]")).toHaveCSS("animation-name", "none");
+  await disclosure.focus();
+  await page.keyboard.press("Enter");
+  await expect(panel.getByRole("listitem")).toHaveCount(2);
+  await expect(panel.getByText("进行中", { exact: true })).toBeVisible();
+
+  await page.evaluate(() => Reflect.get(window, "__finishM2Plan")());
+  await expect(panel.locator('[data-status="verified"] .analysis-todo-label')).toHaveCSS(
+    "text-decoration-line",
+    "line-through",
+  );
+  await expect(panel.locator('[data-status="active"]')).toContainText("分析商品贡献");
+  await expect(page.locator(".model-chat-turn")).not.toContainText("分析商品贡献");
+
+  await page.evaluate(() => Reflect.get(window, "__finishM2Run")());
+  await expect(panel.getByRole("status")).toContainText("计划已完成");
+  await expect(page.getByLabel("最终回答")).toContainText("已核对两周渠道变化与商品贡献。");
+  await expect(panel).toBeHidden();
 });

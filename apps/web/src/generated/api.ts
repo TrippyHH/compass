@@ -398,6 +398,7 @@ export interface components {
         };
         /** AnalysisRunInput */
         AnalysisRunInput: {
+            constraints?: components["schemas"]["RunConstraints"];
             /** History */
             history?: components["schemas"]["AnalysisHistoryTurn"][];
             /** Question */
@@ -1660,6 +1661,78 @@ export interface components {
              */
             usage_complete: boolean;
         };
+        /** RunAutonomyAction */
+        RunAutonomyAction: {
+            /**
+             * Action
+             * @enum {string}
+             */
+            action: "replace" | "select" | "complete" | "skip" | "retail" | "database" | "submit" | "unknown";
+            /** Actionindex */
+            actionIndex: number;
+            /** Code */
+            code: string;
+            /** Items */
+            items: components["schemas"]["RunTodoItem"][];
+            /**
+             * Layer
+             * @default null
+             */
+            layer: ("rule" | "schema" | "tool_result") | null;
+            /**
+             * Level
+             * @default null
+             */
+            level: ("step" | "run") | null;
+            /** Planversion */
+            planVersion: number;
+            /** Selectedtodoid */
+            selectedTodoId: string | null;
+            /** Stepid */
+            stepId: string;
+            /**
+             * Todoid
+             * @default null
+             */
+            todoId: string | null;
+        };
+        /** RunAutonomyBudget */
+        RunAutonomyBudget: {
+            /** Attempts */
+            attempts: number;
+            costMicrousd: components["schemas"]["RunAutonomyUsage"];
+            steps: components["schemas"]["RunAutonomyUsage"];
+            tokens: components["schemas"]["RunAutonomyUsage"];
+            tools: components["schemas"]["RunAutonomyUsage"];
+            /** Unknownattempts */
+            unknownAttempts: number;
+        };
+        /** RunAutonomyResult */
+        RunAutonomyResult: {
+            budget: components["schemas"]["RunAutonomyBudget"];
+            /** Firstplanstep */
+            firstPlanStep: number | null;
+            /**
+             * Outcome
+             * @enum {string}
+             */
+            outcome: "completed" | "failed" | "budget_exhausted" | "human_required" | "canceled" | "cleanup_unconfirmed";
+            /** Partial */
+            partial: components["schemas"]["RunVerifiedSummary"][];
+            /** Planversion */
+            planVersion: number;
+            /** Reason */
+            reason: string;
+        };
+        /** RunAutonomyUsage */
+        RunAutonomyUsage: {
+            /** Limit */
+            limit: number;
+            /** Remaining */
+            remaining: number;
+            /** Used */
+            used: number;
+        };
         /** RunCanceled */
         RunCanceled: {
             /**
@@ -1705,6 +1778,25 @@ export interface components {
              */
             status: "completed";
         };
+        /** RunConstraints */
+        RunConstraints: {
+            /**
+             * Maxsteps
+             * @default 20
+             */
+            maxSteps: number;
+            /**
+             * Plan
+             * @default auto
+             * @enum {string}
+             */
+            plan: "auto" | "required";
+            /**
+             * Timeoutseconds
+             * @default 180
+             */
+            timeoutSeconds: number;
+        };
         /** RunContractModel */
         RunContractModel: Record<string, never>;
         /** RunEmpty */
@@ -1737,6 +1829,8 @@ export interface components {
         };
         /** RunFinished */
         RunFinished: {
+            /** Durationms */
+            durationMs?: number | null;
             /** Payload */
             payload: components["schemas"]["RunCompleted"] | components["schemas"]["RunFailed"] | components["schemas"]["RunCanceled"] | components["schemas"]["RunCleanupUnconfirmed"];
             /**
@@ -1801,6 +1895,61 @@ export interface components {
              * @enum {string}
              */
             type: "run.started";
+        };
+        /** RunTodoItem */
+        RunTodoItem: {
+            /**
+             * Channelcode
+             * @default null
+             */
+            channelCode: string | null;
+            compareTo: components["schemas"]["RunPeriod"];
+            /** Dependson */
+            dependsOn: string[];
+            /**
+             * Goal
+             * @enum {string}
+             */
+            goal: "channel_summary" | "product_breakdown";
+            /** Id */
+            id: string;
+            /** Optional */
+            optional: boolean;
+            period: components["schemas"]["RunPeriod"];
+            /**
+             * Reason
+             * @default null
+             */
+            reason: ("out_of_scope" | "duplicate_optional") | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "pending" | "failed" | "verified" | "skipped";
+        };
+        /** RunVerifiedSummary */
+        RunVerifiedSummary: {
+            /** Channelcode */
+            channelCode: string | null;
+            /** Comparepaidcent */
+            comparePaidCent: string | null;
+            compareTo: components["schemas"]["RunPeriod"] | null;
+            /**
+             * Dimension
+             * @enum {string}
+             */
+            dimension: "channel" | "product";
+            /** Paidcent */
+            paidCent: string;
+            period: components["schemas"]["RunPeriod"];
+            /** Queryid */
+            queryId: string;
+            /** Rowcount */
+            rowCount: number;
+            /** Stepid */
+            stepId: string;
+            /** Toolcallid */
+            toolCallId: string;
         };
         /** SavedProvider */
         SavedProvider: {
@@ -2141,6 +2290,8 @@ export interface components {
         };
         /** ToolEmptyPayload */
         ToolEmptyPayload: {
+            /** Resultpreview */
+            resultPreview?: string | null;
             /**
              * Rowcount
              * @constant
@@ -2173,7 +2324,9 @@ export interface components {
              * Errorcode
              * @enum {string}
              */
-            errorCode: "unknown_tool" | "invalid_parameters" | "retail_unavailable" | "retail_query_failed" | "retail_query_timeout" | "result_limit";
+            errorCode: "unknown_tool" | "invalid_parameters" | "retail_unavailable" | "retail_query_failed" | "retail_query_timeout" | "database_query_failed" | "result_limit";
+            /** Resultpreview */
+            resultPreview?: string | null;
             /**
              * @description discriminator enum property added by openapi-typescript
              * @enum {string}
@@ -2195,6 +2348,17 @@ export interface components {
              * @enum {string}
              */
             type: "tool.finished";
+        };
+        /** ToolFinishedKey */
+        ToolFinishedKey: {
+            /** Resultpreview */
+            resultPreview?: string | null;
+            /** Stepid */
+            stepId: string;
+            /** Toolcallid */
+            toolCallId: string;
+            /** Toolindex */
+            toolIndex: number;
         };
         /** ToolFunction */
         ToolFunction: {
@@ -2221,6 +2385,8 @@ export interface components {
         };
         /** ToolStartedPayload */
         ToolStartedPayload: {
+            /** Inputpreview */
+            inputPreview?: string | null;
             /** Params */
             params: (components["schemas"]["ChannelRunParams"] | components["schemas"]["ProductRunParams"]) | null;
             /** Stepid */
@@ -2233,10 +2399,12 @@ export interface components {
              * Toolkind
              * @enum {string}
              */
-            toolKind: "retail_sales" | "unavailable";
+            toolKind: "retail_sales" | "database_query" | "unavailable";
         };
         /** ToolSucceededPayload */
         ToolSucceededPayload: {
+            /** Resultpreview */
+            resultPreview?: string | null;
             /** Rowcount */
             rowCount: number;
             /**

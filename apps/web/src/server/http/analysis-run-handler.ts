@@ -29,6 +29,13 @@ const startInput = z
     question: z.string().trim().min(1).max(8_000),
     history: z.array(historyEntry).max(12),
     selection,
+    constraints: z
+      .strictObject({
+        plan: z.enum(["auto", "required"]).optional(),
+        maxSteps: z.number().int().min(1).max(20).optional(),
+        timeoutSeconds: z.number().int().min(1).max(180).optional(),
+      })
+      .optional(),
   })
   .superRefine((value, ctx) => {
     const visible = [
@@ -77,6 +84,13 @@ export async function handleAnalysisRunRequest(request: Request, token: string):
         requestId: value.requestId,
         question: value.question,
         history: value.history,
+        ...(value.constraints && {
+          constraints: {
+            plan: value.constraints.plan ?? "auto",
+            maxSteps: value.constraints.maxSteps ?? 20,
+            timeoutSeconds: value.constraints.timeoutSeconds ?? 180,
+          },
+        }),
         selection:
           value.selection.mode === "auto" ? { mode: "auto", provider_id: null } : value.selection,
       };

@@ -209,3 +209,11 @@ class RuntimeCancelled(asyncio.CancelledError):
     def __init__(self, result: RuntimeResult):
         self.result = result
         super().__init__("model call canceled")
+
+
+class AttemptBudget(Protocol):
+    reason: str | None
+
+    def reserve(self, request: ExecutionRequest, attempt_id: UUID) -> bool: ...
+
+    def settle(self, attempt_id: UUID, result: RuntimeResult | None) -> None: ...

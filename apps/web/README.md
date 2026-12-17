@@ -92,3 +92,7 @@ BFF 严格校验 `compass.run` v1 的 UTF-8 SSE、包 Schema、序号、Run / St
 平台管理员进入 `/platform/models`（Agent 与模型）即可运行 11 个固定场景：正常、429/503 恢复、次数耗尽、认证失败、超时、半途断流、Schema 拦截、取消、并发过载及关闭失败隔离。页面展示真实事件、预览、尝试摘要、未知用量、容量及可提交结果；无需模型密钥。普通租户用户不能访问模拟接口。
 
 Chat 与 Provider 诊断均在唯一 final 及干净 EOF 后提交成功结果；失败时清除嵌套终态与续接 token。普通调用详情展示 execution 摘要，旧记录没有明细时保持原显示。浏览器验收位于 `tests/e2e/reliability.spec.ts`，使用独立 PostgreSQL 测试库及 Agent。
+
+## 分析计划面板
+
+分析 Chat 将当前 Run 的 Todo 显示在输入框上方。用「先列计划 · 渠道与商品诊断」填入预置问题。Agent 启用与课堂配置见 [第 16 课运行说明](../../docs/lesson-16-controlled-autonomy.md)。

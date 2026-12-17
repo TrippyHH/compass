@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import {
   ArrowUp,
   ChartNoAxesColumn,
@@ -12,24 +12,37 @@ import {
 import {
   AnalysisRunClient,
   completedAnalysisHistory,
+  type AnalysisRunConstraints,
   type AnalysisTurnView,
 } from "@/client/analysis-run";
 import type { PagePayload } from "@/contracts/page";
 import type { AvailableModels } from "@/features/models/types";
 import { AnalysisAttachments, type ComposerAttachment } from "./analysis-attachments";
 import { AnalysisRunTurn } from "./analysis-run-turn";
+import { AnalysisTodoPanel, planResolved } from "./analysis-todo-panel";
 import { useDocumentSession } from "./shell/session-boundary";
+
+const planPrompt =
+  "请先列计划：比较 2025-11-17 至 11-23 和 11-24 至 11-30 两周的渠道实付金额，找到变化最大的渠道，再查询这个渠道的商品贡献并核对前三项。";
 
 const suggestions = [
   "比较 2025-11-17 至 11-23 和 11-24 至 11-30 两周，哪个渠道的实付金额变化最大？变化主要来自哪些商品？",
   "如何拆解销售增长的影响因素？",
   "怎样评估库存健康度？",
+  "先列计划 · 渠道与商品诊断",
+  "最多两轮 · 渠道与商品诊断",
+  "5 秒超时 · 渠道与商品诊断",
 ];
 
 export function AnalysisComposer({ payload }: { payload: PagePayload }) {
   const api = useDocumentSession();
   const input = useRef<HTMLTextAreaElement>(null);
   const form = useRef<HTMLFormElement>(null);
+  const stopButton = useRef<HTMLButtonElement>(null);
+  const focusInput = useCallback(() => {
+    if (input.current?.disabled) stopButton.current?.focus();
+    else input.current?.focus();
+  }, []);
   const fileInput = useRef<HTMLInputElement>(null);
   const history = useRef<HTMLDivElement>(null);
   const followOutput = useRef(true);
@@ -37,6 +50,7 @@ export function AnalysisComposer({ payload }: { payload: PagePayload }) {
   const [attachments, setAttachments] = useState<ComposerAttachment[]>([]);
   const [attachmentError, setAttachmentError] = useState("");
   const [question, setQuestion] = useState("");
+  const [constraints, setConstraints] = useState<AnalysisRunConstraints>();
   const [models, setModels] = useState<AvailableModels | null>(null);
   const [providerId, setProviderId] = useState("");
   const [turns, setTurns] = useState<AnalysisTurnView[]>([]);
@@ -49,7 +63,15 @@ export function AnalysisComposer({ payload }: { payload: PagePayload }) {
   const automatic = providerId === "auto";
   const selected = models?.items.find((model) => model.id === providerId);
   const started = turns.length > 0;
-  const activeTurn = busy ? turns.at(-1) : undefined;
+  const latestTurn = turns.at(-1);
+  const activeTurn = busy ? latestTurn : undefined;
+  const dockTurn =
+    latestTurn?.phase === "running" ||
+    (latestTurn?.terminal?.status === "completed" &&
+      latestTurn.plan &&
+      planResolved(latestTurn.plan))
+      ? latestTurn
+      : undefined;
 
   useLayoutEffect(() => {
     const node = history.current;
@@ -82,6 +104,7 @@ export function AnalysisComposer({ payload }: { payload: PagePayload }) {
       active.current?.dispose();
       active.current = null;
       setQuestion("");
+      setConstraints(undefined);
       setModels(null);
       setProviderId("");
       setTurns([]);
@@ -141,6 +164,7 @@ export function AnalysisComposer({ payload }: { payload: PagePayload }) {
         api,
         scope: { tenantId, workspaceId },
         question: text,
+        constraints,
         history: completedAnalysisHistory(turns.slice(historyStart)),
         selection: automatic
           ? { mode: "auto", provider_id: null }
@@ -167,6 +191,7 @@ export function AnalysisComposer({ payload }: { payload: PagePayload }) {
     active.current = client;
     setBusy(true);
     setQuestion("");
+    setConstraints(undefined);
     setFormError("");
     followOutput.current = true;
     api.setDirty(true);
@@ -186,6 +211,7 @@ export function AnalysisComposer({ payload }: { payload: PagePayload }) {
     setHistoryStart(0);
     setBusy(false);
     setQuestion("");
+    setConstraints(undefined);
     setProviderId("");
     setRetry((value) => value + 1);
     setFormError("");
@@ -278,6 +304,9 @@ export function AnalysisComposer({ payload }: { payload: PagePayload }) {
         </>
       )}
       <div className="analysis-composer-dock">
+        {dockTurn?.plan && (
+          <AnalysisTodoPanel key={dockTurn.id} plan={dockTurn.plan} onFocusReturn={focusInput} />
+        )}
         <form ref={form} className="analysis-composer" data-editor onSubmit={send}>
           <input
             ref={fileInput}
@@ -288,6 +317,57 @@ export function AnalysisComposer({ payload }: { payload: PagePayload }) {
             onChange={(event) => addAttachments(event.target.files)}
             disabled={!allowed || busy}
           />
+          {constraints && (
+            <fieldset disabled={busy} className="analysis-constraints">
+              <legend>本次运行约束</legend>
+              <label>
+                <input
+                  type="checkbox"
+                  checked={constraints.plan === "required"}
+                  onChange={(event) =>
+                    setConstraints({
+                      ...constraints,
+                      plan: event.target.checked ? "required" : "auto",
+                    })
+                  }
+                />
+                先列计划
+              </label>
+              <label>
+                最多轮次
+                <input
+                  type="number"
+                  min={1}
+                  max={20}
+                  value={constraints.maxSteps ?? ""}
+                  onChange={(event) =>
+                    setConstraints({
+                      ...constraints,
+                      maxSteps: event.target.valueAsNumber || undefined,
+                    })
+                  }
+                />
+              </label>
+              <label>
+                时限（秒）
+                <input
+                  type="number"
+                  min={1}
+                  max={180}
+                  value={constraints.timeoutSeconds ?? ""}
+                  onChange={(event) =>
+                    setConstraints({
+                      ...constraints,
+                      timeoutSeconds: event.target.valueAsNumber || undefined,
+                    })
+                  }
+                />
+              </label>
+              <button type="button" onClick={() => setConstraints(undefined)}>
+                清除约束
+              </button>
+            </fieldset>
+          )}
           <AnalysisAttachments items={attachments} disabled={busy} onRemove={removeAttachment} />
           <textarea
             ref={input}
@@ -344,6 +424,7 @@ export function AnalysisComposer({ payload }: { payload: PagePayload }) {
               </button>
               {busy ? (
                 <button
+                  ref={stopButton}
                   type="button"
                   className="composer-stop-task"
                   disabled={Boolean(stopWaiting)}
@@ -403,11 +484,30 @@ export function AnalysisComposer({ payload }: { payload: PagePayload }) {
           <div className="analysis-suggestions">
             {suggestions.map((suggestion) => (
               <button
+                type="button"
                 className="secondary"
                 key={suggestion}
                 disabled={busy}
                 onClick={() => {
-                  setQuestion(suggestion);
+                  const plan = suggestion.startsWith("先列计划 ·");
+                  const steps = suggestion.startsWith("最多两轮 ·");
+                  const deadline = suggestion.startsWith("5 秒超时 ·");
+                  setQuestion(
+                    plan
+                      ? planPrompt.replace("请先列计划：", "")
+                      : steps || deadline
+                        ? suggestions[0]
+                        : suggestion,
+                  );
+                  setConstraints(
+                    plan
+                      ? { plan: "required" }
+                      : steps
+                        ? { plan: "required", maxSteps: 2 }
+                        : deadline
+                          ? { timeoutSeconds: 5 }
+                          : undefined,
+                  );
                   api.setDirty(true);
                   input.current?.focus();
                 }}

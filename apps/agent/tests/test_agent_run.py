@@ -767,6 +767,7 @@ def test_cancel_immediately_after_first_packet_returns_canceled_terminal_without
         control.request_stop("user")
         terminal = await anext(iterator)
         packet = json.loads(terminal.removeprefix(b"data: ").removesuffix(b"\n\n"))
+        assert packet["event"].pop("durationMs") >= 0
         assert packet["event"] == {
             "type": "run.finished",
             "payload": {"status": "canceled", "reason": "user", "cleanup": "confirmed"},

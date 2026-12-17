@@ -1,9 +1,14 @@
 import type { components } from "../generated/api";
 import {
+  autonomyAction,
+  autonomyExtensions,
+  autonomyResult,
   parseAnalysisCancelAck,
   ProtocolError,
   readRun,
   type AnalysisCancelAck,
+  type RunAutonomyAction,
+  type RunAutonomyResult,
   type RunEvent,
   type RunFinished,
 } from "../contracts/analysis-run";
@@ -33,6 +38,8 @@ export type AnalysisToolView = {
   status: AnalysisToolStatus;
   rowCount?: number;
   errorCode?: string;
+  inputPreview?: string | null;
+  resultPreview?: string | null;
 };
 
 export type AnalysisStepView = {
@@ -79,6 +86,10 @@ export type AnalysisTurnView = TraceInfo & {
   acknowledgedTerminalStatus?: AcknowledgedTerminalStatus;
   terminal?: AnalysisTurnTerminal;
   errorMessage?: string;
+  plan?: RunAutonomyAction;
+  autonomy?: RunAutonomyResult;
+  startedAtMs?: number;
+  durationMs?: number;
 };
 
 export type AnalysisRunScope = { tenantId: string; workspaceId: string };
@@ -98,12 +109,15 @@ type AnalysisRunTransport = {
   ): Promise<T>;
 };
 
+export type AnalysisRunConstraints = Partial<components["schemas"]["RunConstraints"]>;
+
 type AnalysisRunClientOptions = {
   api: AnalysisRunTransport;
   scope: AnalysisRunScope;
   question: string;
   history: AnalysisHistoryItem[];
   selection: MainModelSelection;
+  constraints?: AnalysisRunConstraints;
   modelLabel: string;
   onChange: (turn: AnalysisTurnView) => void;
   onSettled?: (client: AnalysisRunClient) => void;
@@ -213,8 +227,15 @@ export function interruptAnalysisTurn(turn: AnalysisTurnView, message: string): 
     phase: "interrupted",
     terminal: undefined,
     steps: closeInterruptedSteps(turn),
+    durationMs: elapsed(turn),
     errorMessage: message,
   };
+}
+
+function elapsed(turn: AnalysisTurnView): number | undefined {
+  return turn.startedAtMs === undefined
+    ? undefined
+    : Math.max(0, performance.now() - turn.startedAtMs);
 }
 
 /** Apply already protocol-validated logical events to the browser-facing turn. */
@@ -292,8 +313,12 @@ export function applyAnalysisRunEvent(
       };
       return { ...turn, runId, steps };
     }
-    case "stream.extension":
-      return turn;
+    case "stream.extension": {
+      const plan = autonomyAction(event);
+      if (plan) return { ...turn, plan };
+      const autonomy = autonomyResult(event);
+      return autonomy ? { ...turn, autonomy } : turn;
+    }
     case "stream.batch":
       return event.payload.reduce(
         (current, item) => applyAnalysisRunEvent(current, runId, item),
@@ -305,6 +330,7 @@ export function applyAnalysisRunEvent(
         runId,
         steps: event.payload.status === "canceled" ? confirmCanceledSteps(turn.steps) : turn.steps,
         phase: "finished",
+        durationMs: event.durationMs ?? elapsed(turn),
         terminal: terminalView(event.payload),
         errorMessage: undefined,
       };
@@ -331,6 +357,7 @@ export class AnalysisRunClient {
   private readonly scope: AnalysisRunScope;
   private readonly history: AnalysisHistoryItem[];
   private readonly selection: MainModelSelection;
+  private readonly constraints?: AnalysisRunConstraints;
   private readonly onChange: (turn: AnalysisTurnView) => void;
   private readonly onSettled?: (client: AnalysisRunClient) => void;
   private readonly streamController = new AbortController();
@@ -338,6 +365,7 @@ export class AnalysisRunClient {
   private cancelPromise: Promise<void> | null = null;
   private started = false;
   private disposed = false;
+  private publishFrame: number | undefined;
   private turn: AnalysisTurnView;
 
   constructor(options: AnalysisRunClientOptions) {
@@ -346,6 +374,7 @@ export class AnalysisRunClient {
     this.scope = options.scope;
     this.history = selectAnalysisHistory(options.history, options.question);
     this.selection = options.selection;
+    this.constraints = options.constraints;
     this.onChange = options.onChange;
     this.onSettled = options.onSettled;
     this.turn = {
@@ -366,6 +395,7 @@ export class AnalysisRunClient {
   async start() {
     if (this.started) throw new Error("Analysis run already started");
     this.started = true;
+    this.turn = { ...this.turn, startedAtMs: performance.now() };
     this.publish();
     try {
       await this.api.streamRequest(
@@ -376,6 +406,7 @@ export class AnalysisRunClient {
           question: this.turn.question,
           history: this.history,
           selection: this.selection,
+          ...(this.constraints && { constraints: this.constraints }),
         },
         {
           signal: this.streamController.signal,
@@ -389,6 +420,7 @@ export class AnalysisRunClient {
             for await (const { runId, event } of readRun(body, {
               requestId: this.turn.requestId,
               signal,
+              extensions: autonomyExtensions,
             })) {
               if (this.disposed) throw new DOMException("页面已清理。", "AbortError");
               if (
@@ -404,7 +436,7 @@ export class AnalysisRunClient {
               )
                 throw new ProtocolError("cancel_terminal_status_mismatch");
               this.turn = applyAnalysisRunEvent(this.turn, runId, event);
-              this.publish();
+              this.publish(event.type === "run.finished");
               if (event.type === "run.finished")
                 this.cancelController?.abort(new DOMException("运行已返回终态。", "AbortError"));
               if (event.type === "run.started" && this.turn.stopState === "waiting_for_run")
@@ -447,11 +479,24 @@ export class AnalysisRunClient {
   dispose() {
     if (this.disposed) return;
     this.disposed = true;
+    if (this.publishFrame !== undefined) cancelAnimationFrame(this.publishFrame);
     this.streamController.abort(new DOMException("页面已清理。", "AbortError"));
     this.cancelController?.abort(new DOMException("页面已清理。", "AbortError"));
   }
 
-  private publish() {
+  private publish(immediate = true) {
+    if (this.disposed || !this.api.retainsContent) return;
+    if (!immediate && typeof requestAnimationFrame === "function") {
+      this.publishFrame ??= requestAnimationFrame(() => {
+        this.publishFrame = undefined;
+        this.publish();
+      });
+      return;
+    }
+    if (this.publishFrame !== undefined) {
+      cancelAnimationFrame(this.publishFrame);
+      this.publishFrame = undefined;
+    }
     if (!this.disposed && this.api.retainsContent) this.onChange(this.turn);
   }
 

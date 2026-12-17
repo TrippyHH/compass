@@ -3146,3 +3146,214 @@ dd {
   text-align: left;
   border-bottom: 1px solid var(--border);
 }
+
+.analysis-todo {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  flex: 0 0 auto;
+  justify-items: center;
+  padding: 0 3px 3px;
+  pointer-events: none;
+}
+
+.analysis-todo-toggle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  max-width: min(420px, 100%);
+  min-height: 36px;
+  padding: 0 12px;
+  border: 1px solid #dce3db;
+  border-radius: 999px;
+  background: var(--surface);
+  box-shadow: 0 2px 8px #20392b0a;
+  color: #294238;
+  cursor: pointer;
+  pointer-events: auto;
+  text-align: left;
+}
+
+.analysis-todo-toggle:hover,
+.analysis-todo-toggle[aria-expanded="true"] {
+  border-color: #a9bdae;
+  background: #f3f7f2;
+}
+
+.analysis-todo[data-complete="true"] .analysis-todo-toggle {
+  border-color: #ccdfce;
+  background: #ecf5e9;
+  color: #276043;
+}
+
+.analysis-todo-toggle:focus-visible,
+.analysis-todo-items:focus-visible {
+  outline: 2px solid #347255;
+  outline-offset: -2px;
+}
+
+.analysis-todo-ring {
+  flex-shrink: 0;
+  fill: none;
+  stroke: #347255;
+  stroke-width: 2.2px;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.analysis-todo-ring-track {
+  stroke: #adc6b5;
+}
+
+.analysis-todo-ring-progress {
+  transition: stroke-dashoffset 200ms ease-out;
+}
+
+.analysis-todo-headline {
+  min-width: 0;
+  overflow: hidden;
+  font-size: 13px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.analysis-todo-count,
+.analysis-todo-separator {
+  flex: none;
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.analysis-todo-count {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+
+.analysis-todo-separator {
+  color: #52685c;
+}
+
+.analysis-todo-popover {
+  position: absolute;
+  bottom: 100%;
+  width: min(440px, calc(100% - 6px));
+  padding-bottom: 6px;
+  pointer-events: auto;
+}
+
+.analysis-todo-items {
+  max-height: min(240px, 34dvh);
+  margin: 0;
+  padding: 6px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  border: 1px solid #dce3db;
+  border-radius: 14px;
+  background: var(--surface);
+  box-shadow: 0 8px 24px #20392b1a;
+  color: #294238;
+  list-style: none;
+}
+
+.analysis-todo-items li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 8px;
+  min-height: 32px;
+  padding: 7px 8px;
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+.analysis-todo-items svg {
+  margin-top: 1px;
+}
+
+.analysis-todo-label {
+  overflow-wrap: anywhere;
+}
+
+.analysis-todo-status {
+  color: #52685c;
+  font-size: 12px;
+}
+
+.analysis-todo-items li[data-status="active"] {
+  border-radius: 8px;
+  background: linear-gradient(100deg, #e9f4e7 25%, #f8fcf7 48%, #e9f4e7 70%);
+  background-size: 220% 100%;
+  color: #276043;
+  animation: analysis-todo-sweep 2.6s linear infinite;
+}
+
+.analysis-todo-items li[data-status="verified"] {
+  color: #276043;
+}
+
+.analysis-todo-items li[data-status="verified"] .analysis-todo-label {
+  text-decoration: line-through;
+}
+
+.analysis-todo-items li[data-status="failed"],
+.analysis-todo-items li[data-status="failed"] .analysis-todo-status {
+  color: #8b3829;
+}
+
+@media (max-height: 420px) {
+  .analysis-todo-popover {
+    top: calc(100% - 3px);
+    bottom: auto;
+    padding: 6px 0 0;
+  }
+  .analysis-todo-items {
+    max-height: min(104px, 34dvh);
+  }
+}
+
+.analysis-todo-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+@keyframes analysis-todo-sweep {
+  from {
+    background-position: 100% 0;
+  }
+  to {
+    background-position: 0 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .analysis-todo-items li[data-status="active"] {
+    background: #e9f4e7;
+    animation: none;
+  }
+}
+
+.analysis-constraints {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  margin: 0 10px;
+  padding: 4px 8px;
+  border: 1px solid #dce3db;
+  border-radius: 6px;
+  font-size: 0.8rem;
+}
+
+.analysis-constraints label {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.analysis-constraints input[type="number"] {
+  width: 4.5em;
+}

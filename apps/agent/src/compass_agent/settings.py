@@ -28,6 +28,19 @@ class RetailRunScopeConfig(BaseModel):
     schema_name: Literal["core"] = Field(alias="schema")
 
 
+class AutonomyModelProfile(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    provider_id: UUID
+    binding_version: int = Field(ge=1)
+    sdk_model: str = Field(min_length=1, max_length=200)
+    api_base: str = Field(max_length=2048)
+    input_tokens: int = Field(ge=1, le=1_048_576)
+    output_tokens: int = Field(ge=1, le=32768)
+    input_microusd: int = Field(ge=0, le=100_000)
+    output_microusd: int = Field(ge=0, le=100_000)
+
+
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(extra="ignore")
     database_url: str = "postgresql+psycopg://compass:compass_local_only@127.0.0.1:55432/compass"
@@ -35,6 +48,12 @@ class Settings(BaseSettings):
     compass_routing_flash_provider_id: UUID | None = None
     compass_routing_pro_provider_id: UUID | None = None
     compass_routing_mode: str = "jev_with_flash"
+    compass_controlled_autonomy_enabled: bool = False
+    compass_autonomy_model_profiles: list[AutonomyModelProfile] = Field(
+        default_factory=list, max_length=32
+    )
+    compass_autonomy_token_budget: int = Field(default=160_000, ge=1, le=10_000_000)
+    compass_autonomy_cost_budget_microusd: int = Field(default=500_000, ge=1, le=10_000_000)
     compass_model_max_concurrency: int = Field(default=8, ge=1, le=64)
     compass_model_max_inflight: int = Field(default=32, ge=1, le=256)
     compass_observability_enabled: bool = False

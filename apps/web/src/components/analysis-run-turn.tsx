@@ -30,6 +30,7 @@ const toolErrors: Record<string, string> = {
   invalid_parameters: "查询参数不符合当前数据范围。",
   retail_unavailable: "当前工作区未开放 Retail 查询。",
   retail_query_failed: "Retail 查询失败。",
+  database_query_failed: "SQL 查询失败，请检查表名、字段和查询权限。",
   retail_query_timeout: "Retail 查询超时。",
   result_limit: "查询结果超过本轮限制。",
 };
@@ -76,6 +77,7 @@ function dateRange(period: { start: string; end: string }) {
 }
 
 function toolTitle(tool: AnalysisToolView) {
+  if (tool.toolKind === "database_query") return "数据库查询";
   if (!tool.params) return "校验工具调用";
   return tool.params.dimension === "channel"
     ? "比较渠道实付金额"
@@ -96,7 +98,11 @@ function resultText(tool: AnalysisToolView) {
   if (tool.status === "running") return "查询正在执行。";
   if (tool.status === "ok") return `返回 ${tool.rowCount ?? 0} 条记录。`;
   if (tool.status === "empty") return "查询成功，没有匹配记录。";
-  if (tool.status === "error") return toolErrors[tool.errorCode ?? ""] ?? "工具调用失败。";
+  if (tool.status === "error") {
+    if (tool.toolKind === "database_query" && tool.errorCode === "invalid_parameters")
+      return "请使用当前连接可访问的表，并提交一条受支持的只读 SELECT。";
+    return toolErrors[tool.errorCode ?? ""] ?? "工具调用失败。";
+  }
   if (tool.status === "canceled") return "本次调用已停止。";
   return "尚未确认本次调用结果。";
 }
@@ -140,13 +146,38 @@ function ToolCard({ tool, step }: { tool: AnalysisToolView; step: AnalysisStepVi
   );
 }
 
+const autonomyReasons: Record<string, string> = {
+  max_steps: "已达到本轮模型步骤上限。",
+  max_tool_calls: "已达到本轮工具调用上限。",
+  token_budget: "剩余 Token 额度不足以执行下一次模型调用。",
+  cost_budget: "剩余费用额度不足以执行下一次模型调用。",
+  deadline: "本轮已达到总时限。",
+  execution_timeout: "当前模型调用或零售查询超过执行时限。",
+  model_budget_unavailable: "所选模型没有可用的预算档案，请联系平台管理员。",
+  repeated_query: "同一范围的查询已达到尝试次数上限。",
+  consecutive_failures: "连续多次执行或核验失败。",
+  no_progress: "连续多次尝试未取得新的已验证结果。",
+  evidence_conflict: "同一查询范围出现冲突，请核对数据后再发起分析。",
+  usage_bound_violation: "模型回执超出预算档案的上界，请核对配置后再试。",
+  unverified_answer: "当前结果未完成核验。",
+};
+
+function displayCent(value: string): string {
+  const cents = BigInt(value);
+  const absolute = cents < 0n ? -cents : cents;
+  return `${cents < 0n ? "-" : ""}${(absolute / 100n).toLocaleString("zh-CN")}.${String(absolute % 100n).padStart(2, "0")} 元`;
+}
+
 function TurnNotice({ turn }: { turn: AnalysisTurnView }) {
   let title = "";
   let detail = "";
   let tone: "neutral" | "waiting" | "error" = "neutral";
   if (turn.terminal?.status === "failed") {
-    title = "本轮分析未完成";
-    detail = runErrors[turn.terminal.errorCode] ?? "本轮分析执行失败。";
+    title = turn.autonomy?.outcome === "human_required" ? "需要人工核对" : "本轮分析未完成";
+    detail =
+      (turn.autonomy && autonomyReasons[turn.autonomy.reason]) ??
+      runErrors[turn.terminal.errorCode] ??
+      "本轮分析执行失败。";
     tone = "error";
   } else if (turn.terminal?.status === "canceled") {
     title = "任务已终止";
@@ -169,6 +200,23 @@ function TurnNotice({ turn }: { turn: AnalysisTurnView }) {
     <section className="analysis-run-notice" data-tone={tone} role="status">
       <strong>{title}</strong>
       <p>{detail}</p>
+      {turn.terminal?.status === "failed" && Boolean(turn.autonomy?.partial.length) && (
+        <ul aria-label="已验证的部分结果">
+          {turn.autonomy?.partial.map((item) => (
+            <li key={item.queryId}>
+              {item.dimension === "channel" ? "渠道汇总" : `商品拆分 · ${item.channelCode}`}
+              {" · "} {item.period.start} 至 {item.period.end}（不含）实付{" "}
+              {displayCent(item.paidCent)}
+              {item.compareTo && item.comparePaidCent !== null && (
+                <>
+                  ，比较期 {item.compareTo.start} 至 {item.compareTo.end}（不含）实付{" "}
+                  {displayCent(item.comparePaidCent)}
+                </>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
     </section>
   );
 }

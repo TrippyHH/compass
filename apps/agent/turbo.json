@@ -13,6 +13,18 @@
     },
     "test": {
       "env": ["PYTHON_TOOLCHAIN_ID"]
+    },
+    "dev": {
+      "passThroughEnv": [
+        "$TURBO_EXTENDS$",
+        "COMPASS_RETAIL_RUN_SCOPE",
+        "COMPASS_RETAIL_RUN_READONLY_DSN",
+        "COMPASS_RETAIL_ALLOWED_ENDPOINTS",
+        "COMPASS_CONTROLLED_AUTONOMY_ENABLED",
+        "COMPASS_AUTONOMY_MODEL_PROFILES",
+        "COMPASS_AUTONOMY_TOKEN_BUDGET",
+        "COMPASS_AUTONOMY_COST_BUDGET_MICROUSD"
+      ]
     }
   }
 }
