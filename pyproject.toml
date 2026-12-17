@@ -23,6 +23,8 @@ extend-exclude = [".agents", ".cursor", "mai-specs", "work", "**/reference", "**
 select = ["E", "F", "I", "UP", "B"]
 
 [tool.ruff.format]
+# The live lesson verifies published code blocks against content-baseline.json.
+exclude = ["docs/assets/live-02/jev-playground/content/api-comparison.md"]
 quote-style = "double"
 indent-style = "space"
 line-ending = "lf"
