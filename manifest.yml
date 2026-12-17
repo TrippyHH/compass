@@ -2,14 +2,15 @@ id: compass
 title: Compass 电商经营分析 Agent
 status: active
 version: 0.0.1
-updated: 2026-11-21
+updated: 2026-11-23
 scope: cross-course-learner-project
-implementation_stage: lesson-23-agentic-search-acceptance
+implementation_stage: lesson-24-context-selection-and-compression
 repository_url: https://github.com/shanggqm/compass
 scaffold_release: v0.0.1
 course_submodule_path: learner-kit/code/compass
 canonical:
   control_page: README.md
+  context_optimization: apps/agent/README.md
   source: .
   verification: docs/verification.md
   database_migrations: docs/database-migrations.md
