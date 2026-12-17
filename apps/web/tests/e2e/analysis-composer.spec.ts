@@ -461,7 +461,7 @@ test("composer starts centered, docks on the first send, keeps history scrolling
   } finally {
     model.release();
   }
-  await expect(page.locator(".model-chat-history")).toContainText("55. 销售分析示例");
+  await expect(page.locator(".analysis-final-answer ol li").nth(54)).toContainText("销售分析示例");
   await expect(page.getByRole("button", { name: "停止任务", exact: true })).toHaveCount(0);
   const process = page.getByRole("button", { name: /分析过程/ });
   await expect(process).toHaveAttribute("aria-expanded", "false");
@@ -473,7 +473,7 @@ test("composer starts centered, docks on the first send, keeps history scrolling
   await expect(page.locator(".model-call-trace")).toHaveCount(3);
   await page.locator(".analysis-step .model-call-trace summary").first().click();
   await expect(page.getByRole("button", { name: "复制调用编号" }).first()).toBeVisible();
-  await expect(page.locator(".analysis-final-answer")).toContainText("55. 销售分析示例");
+  await expect(page.locator(".analysis-final-answer ol li").nth(54)).toContainText("销售分析示例");
   await expect(page.locator(".analysis-file-card")).toContainText(`retail-products-`);
   const history = page.locator(".model-chat-history");
   expect(await history.evaluate((element) => element.scrollHeight > element.clientHeight)).toBe(
@@ -718,7 +718,9 @@ for (const width of [375, 768, 1440]) {
     await select.selectOption(providerId);
     await page.getByLabel("分析问题").fill("分析本月销售趋势");
     await send.click();
-    await expect(page.locator(".model-chat-history")).toContainText("55. 销售分析示例");
+    await expect(page.locator(".analysis-final-answer ol li").nth(54)).toContainText(
+      "销售分析示例",
+    );
     await expectNoOverflow(page);
     const form = await page.locator(".analysis-composer").boundingBox();
     expect(page.viewportSize()!.height - (form!.y + form!.height)).toBeLessThan(90);

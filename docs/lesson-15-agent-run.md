@@ -6,7 +6,7 @@
 
 1. 按根 [README](../README.md)完成 Web、Agent 与两套应用数据库初始化，并创建具备 `module.analysis` 与 `models.invoke` 的课堂账号。
 2. 在平台模型管理中启用一个支持 Tools 的生成模型。自动选模还需要现有路由所需的分类模型。
-3. 使用 Feature 998 发布工具准备独立 Retail PostgreSQL。课堂基线为 release `retail-dev-20261022b`、内容摘要 `7ae26405a71589c98ca8379bec1e1ec1ff77e16232ff2e1bf26b6d4501b8183e`、schema `core`、只读 profile `a_east`（Retail tenant 101 / region 1）。不要使用应用数据库账号、迁移账号或扁平 `retail_course` 导入代替受限身份。
+3. 使用 Feature 998 发布工具准备独立 Retail PostgreSQL。课堂基线为 release `retail-dev-20261022b`、内容摘要 `86fd2d541b88d304755bf134156be1bf8ad17b98dd6c378826bda0955d8bc18f`、schema `core`、只读 profile `a_east`（Retail tenant 101 / region 1）。不要使用应用数据库账号、迁移账号或扁平 `retail_course` 导入代替受限身份。
 4. 运行 Agent 的 libpq 必须支持有界 `cancel_safe`；运行时预检不满足时不会开放 Retail 工具。
 
 发布、活动清单和受限身份的生成方法见 [业务数据操作说明](data-seeding.md#权限失败与回切)。只读 DSN 属私密部署材料，不写入仓库、日志或浏览器配置。
@@ -16,7 +16,7 @@
 在根 `.env`（宿主开发）或 Agent 私有部署环境中成对设置：
 
 ```dotenv
-COMPASS_RETAIL_RUN_SCOPE={"tenantId":"<Web tenant UUID>","workspaceId":"<Web workspace UUID>","release":"retail-dev-20261022b","contentHash":"7ae26405a71589c98ca8379bec1e1ec1ff77e16232ff2e1bf26b6d4501b8183e","role":"<private record accounts.a_east.role>","retailTenantId":101,"schema":"core"}
+COMPASS_RETAIL_RUN_SCOPE={"tenantId":"<Web tenant UUID>","workspaceId":"<Web workspace UUID>","release":"retail-dev-20261022b","contentHash":"86fd2d541b88d304755bf134156be1bf8ad17b98dd6c378826bda0955d8bc18f","role":"<private record accounts.a_east.role>","retailTenantId":101,"schema":"core"}
 COMPASS_RETAIL_RUN_READONLY_DSN=postgresql://<a_east login>:<private password>@<retail host>:<port>/<published database>
 ```
 
@@ -46,12 +46,12 @@ pnpm dev -F web -F agent
 正常路径应满足：
 
 1. 页面先得到 Run ID，再展示第一轮渠道汇总工具卡。
-2. 模型读取第一轮观察后选择 `POS`，第二轮使用相同两个时段查询该渠道商品拆分。
+2. 模型读取第一轮观察后选择 `JD`，第二轮使用相同两个时段查询该渠道商品拆分。
 3. 页面收到完整成功终态后只自动折叠分析过程一次；用户仍可重新展开。
 4. 最终回答独立显示，并出现 `retail-products-<runId>.csv` 下载卡。CSV 使用 UTF-8 BOM、CRLF，最多 200 行 / 128 KiB。
 5. 只有完整成功的问题与 `finalAnswer` 进入下一次追问历史；内部工具消息和文件字节不会回传为可见历史。
 
-该发布包的课堂对照值为：POS 基准期 1,410,889 分，比较期 543,596 分，变化 −867,293 分；SPU3、SPU1、SPU2 的变化分别为 −511,199、−259,344、−96,750 分。验收必须用当前活动清单对应的真实发布库重新查询，不能只比较文档数字。
+本课使用仓库自带的 compass-retail-3 生成器，保留发布名并以新摘要区分历史数据。JD 基准期 32,955 分，比较期 257,370 分，变化 +224,415 分。前三个商品 101-P062、101-P063、101-P037 分别变化 +153,375、+34,200、+32,560 分。验收必须用当前活动清单对应的真实发布库重新查询，不能只比较文档数字。
 
 ## 对照 SQL
 
@@ -111,7 +111,7 @@ ORDER BY ABS(
 ) DESC, ch.channel_code COLLATE "C";
 ```
 
-商品对照使用相同 `latest` CTE，增加 `channel_code = 'POS'` 过滤，并通过同租户 `core.sku → core.spu` 聚合。运行时固定 SQL 和字段顺序位于 `apps/agent/src/compass_agent/runtime/retail_sql.py`，它是课堂对照查询的实现源。
+商品对照使用相同 `latest` CTE，增加 `channel_code = 'JD'` 过滤，并通过同租户 `core.sku → core.spu` 聚合。运行时固定 SQL 和字段顺序位于 `apps/agent/src/compass_agent/runtime/retail_sql.py`，它是课堂对照查询的实现源。
 
 ## 停止与故障演示
 
@@ -144,3 +144,24 @@ pnpm smoke
 ```
 
 单元与受控链路覆盖协议、竞态和清理分支；上述 Retail 专项覆盖专用发布库的固定查询、数据库端取消、清理和后续查询。真实模型配置、浏览器交互及课堂活动库仍需按 [Feature 989 AC](../mai-specs/989-lesson-15-agent-execution-kernel/spec/PRD.md#9-验收标准)逐项验收。
+
+## 复现本标签的零售专项
+
+使用独立 PostgreSQL 17 实例，按[数据准备说明](data-seeding.md)配置专用的 `COMPASS_RETAIL_ADMIN_URL`。先运行以下两条命令。
+
+```bash
+pnpm data:seed generate --profile dev --seed 20261019 --output work/data-seed/dev --release retail-dev-20261022b
+pnpm data:seed validate work/data-seed/dev
+```
+
+复制 `deploy/retail-local.example.json` 为 `work/data-seed/dev.json`。使用空闲的专用测试前缀 `compass_retail_test_dev` 作为 database_prefix，设置 state_directory 为 `work/data-seed/dev-state`。执行以下命令。
+
+```bash
+pnpm data:seed publish work/data-seed/dev --config work/data-seed/dev.json --state work/data-seed/dev-state
+```
+
+核对发布摘要及受限账号。用发布记录的 a_east 连接和同库管理连接分别设置 `AGENT_RETAIL_TEST_DATABASE_URL` 和 `AGENT_RETAIL_TEST_ADMIN_URL`。仅在专用测试库运行下列命令。
+
+```bash
+(cd apps/agent && uv run --locked pytest tests/test_agent_run_integration.py)
+```

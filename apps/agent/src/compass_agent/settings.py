@@ -14,10 +14,10 @@ class RetailRunScopeConfig(BaseModel):
 
     tenant_id: UUID = Field(alias="tenantId")
     workspace_id: UUID = Field(alias="workspaceId")
-    release: Literal["retail-dev-20261022b"]
+    release: str = Field(min_length=1, max_length=120)
     content_hash: str = Field(
         alias="contentHash",
-        pattern=r"^7ae26405a71589c98ca8379bec1e1ec1ff77e16232ff2e1bf26b6d4501b8183e$",
+        pattern=r"^[0-9a-f]{64}$",
     )
     role: str = Field(
         min_length=8,

@@ -27,7 +27,7 @@ from psycopg.conninfo import conninfo_to_dict
 from pydantic import SecretStr
 
 RELEASE = "retail-dev-20261022b"
-CONTENT_HASH = "7ae26405a71589c98ca8379bec1e1ec1ff77e16232ff2e1bf26b6d4501b8183e"
+CONTENT_HASH = "86fd2d541b88d304755bf134156be1bf8ad17b98dd6c378826bda0955d8bc18f"
 TENANT_ID = UUID("10000000-0000-0000-0000-000000000001")
 WORKSPACE_ID = UUID("20000000-0000-0000-0000-000000000002")
 ACTOR_ID = UUID("30000000-0000-0000-0000-000000000003")
@@ -194,12 +194,12 @@ def test_published_retail_channel_then_product_path(retail_target: RetailTarget)
 
         channels = await _perform(control, retail_target, _channel_call("call_channels"))
         assert channels.status == "ok"
-        assert channels.rows[0].code == "POS"
+        assert channels.rows[0].code == "JD"
         assert (
             channels.rows[0].paid_cent,
             channels.rows[0].compare_paid_cent,
             channels.rows[0].delta_cent,
-        ) == (1_410_889, 543_596, -867_293)
+        ) == (32_955, 257_370, 224_415)
 
         selected_channel = channels.rows[0].code
         products = await _perform(
@@ -209,9 +209,13 @@ def test_published_retail_channel_then_product_path(retail_target: RetailTarget)
         )
         assert products.status == "ok"
         assert [(row.code, row.delta_cent) for row in products.rows] == [
-            ("SPU3", -511_199),
-            ("SPU1", -259_344),
-            ("SPU2", -96_750),
+            ("101-P062", 153_375),
+            ("101-P063", 34_200),
+            ("101-P037", 32_560),
+            ("101-P088", 29_925),
+            ("101-P087", -28_405),
+            ("101-P115", 5_100),
+            ("101-P114", -2_340),
         ]
         assert sum(row.paid_cent for row in products.rows) == channels.rows[0].paid_cent
         assert sum(row.compare_paid_cent or 0 for row in products.rows) == (
@@ -316,8 +320,8 @@ def test_blocked_retail_query_stops_cleans_up_and_allows_next_query(
             retail_target,
             _channel_call("call_after_cancel"),
         )
-        assert result.status == "ok" and result.rows[0].code == "POS"
-        assert result.rows[0].delta_cent == -867_293
+        assert result.status == "ok" and result.rows[0].code == "JD"
+        assert result.rows[0].delta_cent == 224_415
         _complete(next_control)
 
     asyncio.run(scenario())
