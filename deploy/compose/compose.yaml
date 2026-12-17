@@ -41,19 +41,30 @@ services:
       context: ../..
       dockerfile: deploy/containers/agent.Dockerfile
     environment:
-      DATABASE_URL: postgresql+psycopg://compass:compass_local_only@postgres:5432/compass
+      DATABASE_URL: ${COMPASS_AGENT_RUNTIME_URL:-postgresql+psycopg://compass_agent_runtime:compass_agent_runtime_local_only@postgres:5432/compass_agent}
+      AGENT_MIGRATION_DATABASE_URL: ${COMPASS_AGENT_MIGRATOR_URL:-postgresql+psycopg://compass_agent_migrator:compass_agent_migration_local_only@postgres:5432/compass_agent}
+      AGENT_PROVISION_DATABASE_URL: postgresql://compass:compass_local_only@postgres:5432/compass
     depends_on:
       postgres:
         condition: service_healthy
-    command: ["/bin/sh", "-c", "alembic upgrade head && python -m compass_agent.seed"]
+    command:
+      [
+        "/bin/sh",
+        "-c",
+        "python scripts/database.py provision && python scripts/database.py migrate && python -m compass_agent.seed",
+      ]
   agent:
     profiles: [app]
     build:
       context: ../..
       dockerfile: deploy/containers/agent.Dockerfile
     environment:
-      DATABASE_URL: postgresql+psycopg://compass:compass_local_only@postgres:5432/compass
+      DATABASE_URL: ${COMPASS_AGENT_RUNTIME_URL:-postgresql+psycopg://compass_agent_runtime:compass_agent_runtime_local_only@postgres:5432/compass_agent}
       COMPASS_DEMO_ENABLED: "true"
+      COMPASS_AGENT_SERVICE_TOKEN: ${COMPASS_AGENT_SERVICE_TOKEN:-}
+      COMPASS_MODEL_ENCRYPTION_KEY: ${COMPASS_MODEL_ENCRYPTION_KEY:-}
+      COMPASS_MODEL_ALLOWED_ORIGINS: ${COMPASS_MODEL_ALLOWED_ORIGINS:-https://api.deepseek.com}
+      LITELLM_LOCAL_MODEL_COST_MAP: "True"
     ports:
       - "127.0.0.1:8000:8000"
     depends_on:
@@ -94,6 +105,7 @@ services:
         COMPASS_NPM_REGISTRY: ${COMPASS_NPM_REGISTRY:-https://registry.npmjs.org/}
     environment:
       AGENT_API_URL: http://agent:8000
+      COMPASS_AGENT_SERVICE_TOKEN: ${COMPASS_AGENT_SERVICE_TOKEN:-}
       COMPASS_DEMO_ENABLED: "true"
       WEB_DATABASE_URL: postgresql://compass_web_runtime:compass_web_runtime_local_only@postgres:5432/compass_web
       WEB_PUBLIC_ORIGIN: http://127.0.0.1:3000

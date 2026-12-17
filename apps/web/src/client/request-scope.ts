@@ -1,11 +1,14 @@
 import { sessionSchema } from "../contracts/page-schema";
 import type { PagePayload } from "../contracts/page";
+import { readModelEvents } from "./model-stream";
 
 export class ApiError extends Error {
   status: number;
-  constructor(status: number, message: string) {
+  code?: string;
+  constructor(status: number, message: string, code?: string) {
     super(message);
     this.status = status;
+    this.code = code;
   }
 }
 export type DocumentPhase = "boot" | "active" | "retired";
@@ -16,12 +19,13 @@ export class DocumentSession {
   message = "正在确认登录状态和页面权限…";
   private generation = 0;
   private sequence = 0;
-  private deadline = 0;
   private csrf = "";
   private controllers = new Set<AbortController>();
   private listeners = new Set<() => void>();
+  private clearers = new Set<() => void>();
   private urls = new Set<string>();
   private inFlight = false;
+  private probeController: AbortController | null = null;
   private root: HTMLElement | null = null;
   private channel: BroadcastChannel | null = null;
   private reloading = false;
@@ -30,15 +34,22 @@ export class DocumentSession {
   setDirty(value: boolean) {
     this.dirty = value;
   }
+  onClear(clear: () => void) {
+    this.clearers.add(clear);
+    return () => {
+      this.clearers.delete(clear);
+    };
+  }
+  private clearSensitiveState() {
+    for (const clear of this.clearers) clear();
+    this.clearers.clear();
+  }
   constructor(
     readonly payload: Pick<PagePayload, "page" | "session" | "viewKey">,
     private navigation?: { push(path: string): void; refresh(): void },
-    previousDeadline = 0,
-  ) {
-    this.deadline = previousDeadline;
-  }
-  get displayDeadline() {
-    return this.deadline;
+  ) {}
+  get retainsContent() {
+    return this.phase === "active";
   }
   subscribe = (listener: () => void) => {
     this.listeners.add(listener);
@@ -54,6 +65,12 @@ export class DocumentSession {
   private emit() {
     for (const listener of this.listeners) listener();
   }
+  private invalidateProbe() {
+    this.sequence++;
+    this.probeController?.abort();
+    this.probeController = null;
+    this.inFlight = false;
+  }
   retire(message: string, destination?: string) {
     if (this.disposed) return;
     if (this.phase !== "retired") {
@@ -68,11 +85,13 @@ export class DocumentSession {
         element.inert = true;
       });
       this.generation++;
+      this.invalidateProbe();
       this.csrf = "";
       this.dirty = false;
       this.message = message;
       for (const controller of this.controllers) controller.abort();
       this.controllers.clear();
+      this.clearSensitiveState();
       for (const url of this.urls) URL.revokeObjectURL(url);
       this.urls.clear();
       this.emit();
@@ -104,31 +123,36 @@ export class DocumentSession {
     this.reloading = true;
     location.replace(destination);
   }
-  private current(generation: number, allowBoot = false) {
+  private current(generation: number) {
     return (
       generation === this.generation &&
       locationKey() === this.payload.viewKey &&
-      (this.phase === "active"
-        ? performance.now() < this.deadline
-        : allowBoot && this.phase === "boot")
+      this.phase === "active"
     );
   }
   private assertCurrent(generation: number) {
     if (this.disposed || generation !== this.generation)
       throw new DOMException("页面已切换。", "AbortError");
     if (this.phase === "boot") throw new ApiError(409, "页面正在加载，请稍候。");
+    if (this.retainsContent && Date.now() >= Date.parse(this.payload.session.expiresAt)) {
+      this.retire("登录已过期，请重新登录。", "/login");
+      throw new ApiError(401, "登录已过期，请重新登录。");
+    }
     if (!this.current(generation)) {
       this.retire("页面授权校验已失效，请重新加载。");
       throw new ApiError(401, "页面已关闭，请重新加载。");
     }
   }
+  private isRetired() {
+    return this.phase === "retired";
+  }
   async probe() {
-    if (this.disposed || this.inFlight || this.phase === "retired") return;
+    if (this.disposed || this.inFlight || this.isRetired()) return;
     this.inFlight = true;
     const generation = this.generation,
-      sequence = ++this.sequence,
-      sentAt = performance.now();
+      sequence = ++this.sequence;
     const controller = new AbortController();
+    this.probeController = controller;
     this.controllers.add(controller);
     const timeout = setTimeout(() => controller.abort(), 5000);
     try {
@@ -142,11 +166,20 @@ export class DocumentSession {
         signal: controller.signal,
       });
       const body = await response.json();
-      if (!this.current(generation, true) || sequence !== this.sequence) return;
+      if (
+        this.disposed ||
+        generation !== this.generation ||
+        sequence !== this.sequence ||
+        locationKey() !== this.payload.viewKey ||
+        this.isRetired() ||
+        controller.signal.aborted
+      )
+        return;
       if (!response.ok) {
+        if (response.status >= 500 && this.retainsContent) return;
         this.retire(
           response.status === 401 ? "登录已失效，请重新登录。" : "暂时无法确认页面访问权限。",
-          this.phase === "active" && response.status === 401 ? "/login" : undefined,
+          this.retainsContent && response.status === 401 ? "/login" : undefined,
         );
         return;
       }
@@ -166,42 +199,47 @@ export class DocumentSession {
         view.data.viewRevision !== this.payload.session.viewRevision ||
         view.data.sessionId !== this.payload.session.sessionId
       ) {
-        const wasActive = this.phase === "active";
+        const wasActive = this.retainsContent;
         this.retire("访问权限已更新，请重新加载。", wasActive ? locationKey() : undefined);
         return;
       }
-      this.deadline = Math.min(
-        sentAt + 30000,
-        performance.now() + Math.max(0, Date.parse(view.data.expiresAt) - Date.now()),
-      );
-      if (performance.now() >= this.deadline) {
+      if (Date.now() >= Date.parse(view.data.expiresAt)) {
         this.retire("登录已过期，请重新登录。");
         return;
       }
       this.csrf = body.csrfToken;
       this.phase = "active";
+      if (this.root) {
+        this.root.hidden = false;
+        this.root.inert = false;
+      }
       this.emit();
     } catch {
-      if (generation === this.generation && !this.snapshot().startsWith("retired:"))
-        this.retire("连接暂时不可用，页面内容已收起。请恢复连接后重新加载。");
+      if (
+        !this.disposed &&
+        generation === this.generation &&
+        sequence === this.sequence &&
+        !this.isRetired()
+      ) {
+        if (!this.retainsContent)
+          this.retire("连接暂时不可用，页面内容已收起。请恢复连接后重新加载。");
+      }
     } finally {
       clearTimeout(timeout);
       this.controllers.delete(controller);
-      this.inFlight = false;
+      if (this.probeController === controller) {
+        this.probeController = null;
+        this.inFlight = false;
+      }
     }
   }
   start() {
     void this.probe();
     const heartbeat = setInterval(() => void this.probe(), 15000);
-    const deadline = setInterval(() => {
-      if (this.deadline > 0 && this.phase !== "retired" && performance.now() >= this.deadline)
-        this.retire("权限确认已超时，请重新加载。");
-    }, 250);
-    const visibility = () => {
-      if (document.visibilityState === "hidden")
-        this.retire("页面已离开前台，返回后将重新确认权限。");
-      else if (this.phase === "retired") this.reload();
-    };
+    const expiry = setInterval(() => {
+      if (this.retainsContent && Date.now() >= Date.parse(this.payload.session.expiresAt))
+        this.retire("登录已过期，请重新登录。", "/login");
+    }, 1000);
     const pagehide = () => this.retire("页面已关闭。");
     const pageshow = (event: PageTransitionEvent) => {
       if (event.persisted) {
@@ -214,12 +252,11 @@ export class DocumentSession {
       if (this.phase === "retired") this.reload();
     };
     const beforeunload = (event: BeforeUnloadEvent) => {
-      if (this.dirty && this.phase === "active") {
+      if (this.dirty && this.retainsContent) {
         event.preventDefault();
         event.returnValue = "";
       }
     };
-    document.addEventListener("visibilitychange", visibility);
     window.addEventListener("pagehide", pagehide);
     window.addEventListener("pageshow", pageshow);
     window.addEventListener("offline", offline);
@@ -232,9 +269,8 @@ export class DocumentSession {
     return () => {
       clearInterval(heartbeat);
       this.generation++;
-      this.inFlight = false;
-      clearInterval(deadline);
-      document.removeEventListener("visibilitychange", visibility);
+      this.invalidateProbe();
+      clearInterval(expiry);
       window.removeEventListener("pagehide", pagehide);
       window.removeEventListener("pageshow", pageshow);
       window.removeEventListener("offline", offline);
@@ -249,14 +285,21 @@ export class DocumentSession {
   dispose() {
     this.disposed = true;
     this.generation++;
+    this.invalidateProbe();
     this.dirty = false;
     this.root = null;
     for (const controller of this.controllers) controller.abort();
     this.controllers.clear();
+    this.clearSensitiveState();
     for (const url of this.urls) URL.revokeObjectURL(url);
     this.urls.clear();
   }
-  async request<T>(path: string, method = "GET", body?: unknown): Promise<T> {
+  async request<T>(
+    path: string,
+    method = "GET",
+    body?: unknown,
+    options?: { retainOnNotFound?: boolean },
+  ): Promise<T> {
     const generation = this.generation;
     this.assertCurrent(generation);
     const controller = new AbortController();
@@ -277,9 +320,13 @@ export class DocumentSession {
         const error = await response.json();
         this.assertCurrent(generation);
         if (response.status === 401) this.retire("登录已失效。", "/login");
-        if (response.status === 403 || response.status === 404)
+        if (response.status === 403 || (response.status === 404 && !options?.retainOnNotFound))
           this.retire("访问范围已变化，请重新加载。", locationKey());
-        throw new ApiError(response.status, error.error?.message ?? "操作失败，请重试。");
+        throw new ApiError(
+          response.status,
+          error.error?.message ?? "操作失败，请重试。",
+          error.error?.code,
+        );
       }
       if (response.headers.get("X-Compass-View-Revision") !== this.payload.session.viewRevision) {
         this.retire("权限配置已更新，正在重新加载。", locationKey());
@@ -295,6 +342,110 @@ export class DocumentSession {
       return value as T;
     } finally {
       clearTimeout(timeout);
+      this.controllers.delete(controller);
+    }
+  }
+  async modelRequest<T, E extends { type: string; call_id: string }>(
+    path: string,
+    body: { call_id: string } & Record<string, unknown>,
+    options: {
+      signal: AbortSignal;
+      parseResult: (value: unknown) => T;
+      parseEvent: (value: unknown) => E;
+      onEvent: (event: E) => void;
+    },
+  ): Promise<T | undefined> {
+    const generation = this.generation;
+    this.assertCurrent(generation);
+    const serialized = JSON.stringify(body);
+    if (new TextEncoder().encode(serialized).byteLength > 2 * 1024 * 1024)
+      throw new ApiError(422, "本次输入过大，请减少历史消息或工具内容。");
+    const controller = new AbortController();
+    const abort = () => controller.abort();
+    options.signal.addEventListener("abort", abort, { once: true });
+    if (options.signal.aborted) controller.abort();
+    this.controllers.add(controller);
+    let expired = false;
+    const timeout = setTimeout(() => {
+      expired = true;
+      controller.abort();
+    }, 200000);
+    try {
+      const response = await fetch(`/api/web/v1/${path}`, {
+        method: "POST",
+        cache: "no-store",
+        credentials: "same-origin",
+        signal: controller.signal,
+        headers: { "Content-Type": "application/json", "X-CSRF-Token": this.csrf },
+        body: serialized,
+      });
+      this.assertCurrent(generation);
+      if (controller.signal.aborted) throw new DOMException("调用已停止。", "AbortError");
+      if (!response.ok) {
+        const error = await response.json();
+        this.assertCurrent(generation);
+        if (response.status === 401) this.retire("登录已失效。", "/login");
+        if (response.status === 403) this.retire("访问范围已变化，请重新加载。", locationKey());
+        throw new ApiError(
+          response.status,
+          error.error?.message ?? "模型调用失败，请重试。",
+          error.error?.code,
+        );
+      }
+      if (response.headers.get("X-Compass-View-Revision") !== this.payload.session.viewRevision) {
+        this.retire("权限配置已更新，正在重新加载。", locationKey());
+        throw new ApiError(409, "页面正在重新加载。");
+      }
+      if (!response.body) throw new ApiError(503, "模型服务未返回结果。");
+      if (response.headers.get("content-type")?.includes("text/event-stream")) {
+        let final = false;
+        for await (const value of readModelEvents(response.body, controller.signal)) {
+          this.assertCurrent(generation);
+          if (controller.signal.aborted) throw new DOMException("调用已停止。", "AbortError");
+          const event = options.parseEvent(value);
+          if (final || event.call_id !== body.call_id)
+            throw new ApiError(503, "模型返回顺序异常，结果不完整。");
+          final = event.type === "final";
+          options.onEvent(event);
+        }
+        this.assertCurrent(generation);
+        if (!final) throw new ApiError(503, "输出连接已中断，结果不完整。");
+        return undefined;
+      }
+      const reader = response.body.getReader();
+      const chunks: Uint8Array[] = [];
+      let size = 0;
+      try {
+        while (true) {
+          const { done, value } = await reader.read();
+          this.assertCurrent(generation);
+          if (controller.signal.aborted) throw new DOMException("调用已停止。", "AbortError");
+          if (done) break;
+          size += value.byteLength;
+          if (size > 2 * 1024 * 1024) throw new ApiError(503, "模型返回内容超过限制。");
+          chunks.push(value);
+        }
+      } finally {
+        await reader.cancel().catch(() => undefined);
+        reader.releaseLock();
+      }
+      const data = new Uint8Array(size);
+      let offset = 0;
+      for (const chunk of chunks) {
+        data.set(chunk, offset);
+        offset += chunk.byteLength;
+      }
+      const result = options.parseResult(JSON.parse(new TextDecoder().decode(data)));
+      this.assertCurrent(generation);
+      if (controller.signal.aborted) throw new DOMException("调用已停止。", "AbortError");
+      return result;
+    } catch (error) {
+      if (expired) throw new ApiError(503, "本次调用已超时，请稍后手动重试。");
+      throw error;
+    } finally {
+      clearTimeout(timeout);
+      controller.abort();
+      options.signal.removeEventListener("abort", abort);
       this.controllers.delete(controller);
     }
   }

@@ -1,6 +1,7 @@
 node_modules/
 .venv/
 .next/
+.next-e2e/
 .turbo/
 .ruff_cache/
 .pytest_cache/
@@ -15,6 +16,9 @@ coverage/
 *.log
 .DS_Store
 /.claude/settings.local.json
+
+# Lesson 12 requirements remain local while recording the lesson 11 milestone.
+/mai-specs/992-lesson-12-multi-model-routing/
 
 # Derived from the Git LFS learner dataset by pnpm data:prepare.
 /data/retail/compass-retail.sql
@@ -135,10 +139,3 @@ coverage/
 /.cursor/hooks/my-format.mjs
 /.cursor/hooks.json
 # <!-- my-ai-infra:end -->
-
-# Standalone release rules.
-work/
-build/
-.cache/
-!/.agents/rules/
-!/.agents/rules/AGENTS.md

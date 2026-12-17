@@ -67,3 +67,9 @@ docker compose -f deploy/compose/compose.yaml --profile web run --rm web-migrate
 `web-migrate` 使用 Web Dockerfile 的 `database-tools` 阶段，拥有独立供应/迁移凭据；运行容器仅得到 Web runtime 连接。迁移成功后 `/readyz` 才就绪；不会自动创建账号或写教学 fixture。账号命令交互输入隐藏密码；打开 <http://127.0.0.1:3000/login>。已有库保留，供应拒绝未知角色/数据库。跨服务旧演示只在 `app` profile 下可用，失败不影响 Web 管理。
 
 完整 SQL 与备份恢复见 [Web 数据库说明](../apps/web/db/main/README.md)。首次发布顺序为供应角色/库、独立迁移、受管建账号、启动 Web；恢复时切换到已验证且已撤销旧会话的新库。此 Compose 为 loopback 教学环境；共享环境自行供应私有数据库凭据、HTTPS 来源和备份/审计保留策略。
+
+## 模型 Runtime 配置
+
+Agent 迁移容器先供应独立 `compass_agent` 库，再迁移至 `0003` 并写入幂等工程样本；运行容器仅持有 `compass_agent_runtime` 凭据。既有旧版 `compass` 演示库保留，接管步骤见 [agent/main](../apps/agent/db/main/README.md)。自定义已存在角色时可通过 `COMPASS_AGENT_RUNTIME_URL` / `COMPASS_AGENT_MIGRATOR_URL` 提供原凭据，供应不会覆盖密码。
+
+`pnpm run deploy` 不读取根 `.env`。启用模型能力时从受控进程环境传入 `COMPASS_AGENT_SERVICE_TOKEN`、`COMPASS_MODEL_ENCRYPTION_KEY`、`COMPASS_MODEL_ALLOWED_ORIGINS`；前两项默认空，模型入口会明确不可用。模型 Key 经平台页面录入；数据库备份与加密密钥分别保存。完整接入见 [Agent 说明](../apps/agent/README.md#模型接入)。

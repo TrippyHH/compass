@@ -1,2 +1,4 @@
 # The accepted learner dataset is distributed through Git LFS.
 /data/retail/compass-retail.sql.gz filter=lfs diff=lfs merge=lfs -text
+# The lesson 11 learner package contains the final documents and their visuals.
+/mai-specs/993-lesson-11-llm-runtime/lesson-11-learning-materials.zip filter=lfs diff=lfs merge=lfs -text

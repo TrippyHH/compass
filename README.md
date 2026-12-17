@@ -4,19 +4,7 @@
 
 当前交付包括 **Web 工程基座与完整界面框架**，并保留 M0 工程链路：Turborepo + pnpm + uv，Next.js 前端与 BFF、FastAPI、PostgreSQL、Alembic、契约生成、测试与容器构建。通过合成经营数据验证 Web → BFF → API → 数据库链路。
 
-产品、PRD、设计与交互原型统一维护在 [Feature 999 需求目录](mai-specs/999-compass-product-course-landing-app/README.md)。工程实施决策见 [ADR](docs/adr/0001-workspace.md)。学员脚手架仓库为 [shanggqm/compass](https://github.com/shanggqm/compass)，本次交付标签为 `v0.0.1`。仓库当前为 private，克隆需要访问权限。
-
-## 获取 v0.0.1
-
-先安装 Git LFS，再执行：
-
-```bash
-git lfs install
-git clone --branch v0.0.1 https://github.com/shanggqm/compass.git
-cd compass
-```
-
-`v0.0.1` 是整套学员脚手架的交付版本，各应用保留自身的包版本。
+产品、PRD、设计与交互原型统一维护在 [Feature 999 需求目录](mai-specs/999-compass-product-course-landing-app/README.md)。工程实施决策见 [ADR](docs/adr/0001-workspace.md)。当前开发源码由课程仓库管理。独立学员仓库为 [shanggqm/compass](https://github.com/shanggqm/compass)，当前为 private；首个脚手架交付标签为 [v0.0.1](https://github.com/shanggqm/compass/releases/tag/v0.0.1)。
 
 ## 本地启动
 
@@ -31,6 +19,7 @@ pnpm setup
 pnpm doctor
 pnpm db:up
 pnpm db:provision -F web
+pnpm db:provision -F agent
 pnpm db:migrate
 pnpm db:seed
 pnpm db:manage -F web -- create-user --login-name local.admin --display-name 本地管理员 --platform-admin true
@@ -71,7 +60,7 @@ pnpm test:tooling    # 验证任务转发、工具链隔离与 Turbo 依赖图
 
 完整工程初次安装后先运行 `pnpm setup`；只开发 home 无需此步骤。数据库相关任务和网络 smoke 不缓存；构建和静态测试缓存包含实际工具链版本，Python 版本指纹仅影响三个 Python app、数据准备工具与契约任务。开发任务使用 `.env`，缓存任务不加载 `.env`。Web 的 build / typecheck 通过 Turbo 依赖根 contracts 任务；home 不触发契约生成。契约生成无需数据库、模型密钥或运行中的 API。
 
-数据归属与 SQL 迁移遵循 [全项目规范](docs/database-migrations.md)：Web / BFF 负责账户、权限与通用配置等工程 CRUD；Agent 负责推理运行及相关状态；各 app 按逻辑数据库独立管理迁移、完整 SQL 与增量交付。Web 自有数据库使用独立迁移与 SQL 交付，见 [web/main](apps/web/db/main/README.md)。`pnpm db:migrate` 会运行 Web 与 Agent 已登记迁移；用 `-F web` 或 `-F agent` 明确选择目标。
+数据归属与 SQL 迁移遵循 [全项目规范](docs/database-migrations.md)：Web / BFF 负责账户、权限与通用配置等工程 CRUD；Agent 负责推理运行及相关状态；各 app 按逻辑数据库独立管理迁移、完整 SQL 与增量交付。Web 与 Agent 分别使用独立迁移、运行角色和 SQL 交付，见 [web/main](apps/web/db/main/README.md) 与 [agent/main](apps/agent/db/main/README.md)。`pnpm db:migrate` 会运行 Web 与 Agent 已登记迁移；用 `-F web` 或 `-F agent` 明确选择目标。
 
 编码风格与排除范围见 [编码规范](docs/coding-style.md)：前端使用 ESLint + Prettier，Python 使用 Ruff，跨编辑器使用 EditorConfig。以 Compass 根目录打开 VS Code / Cursor 并安装推荐扩展后，保存时自动格式化；仅开发前端可使用 `pnpm format:frontend`，无需 Python。
 
@@ -110,14 +99,18 @@ pnpm deploy:down       # 停止整个 Compose 项目，保留数据卷与镜像
 | [scripts](scripts/README.md)         | 契约、工具链、依赖边界与 smoke                                              |
 | [docs](docs/README.md)               | 工程决策、验证记录与后续阶段边界                                            |
 
-CI 由本仓库的 [Compass workflow](.github/workflows/compass.yml) 执行。
+课程工作区 CI 由 [Compass workflow](../../../.github/workflows/compass.yml) 执行；独立学员仓库已迁移该入口，工作目录为仓库根目录。
+
+## 课程完成节点
+
+课程完成节点使用附注标签，名称统一为 `compass/LNN-complete`：`NN` 为至少两位的正式课课次编号，例如第 11 课为 `compass/L11-complete`。标签指向本课代码与学习资料的交付提交，附注记录课次、交付范围及保留事项。课程节点标签与 `vMAJOR.MINOR.PATCH` 正式版本分别管理；已有标签保留原指向。
 
 ## 当前能力边界
 
 - 示例接口显式启用 `COMPASS_DEMO_ENABLED=true` 后才开放，数据全部为固定合成数据。接口不接受租户、SQL 或自由代码输入；尚未接入真实经营数据。
-- 本地登录、数据库会话、租户与成员、个人权限、CSRF、设置、通知和审计已接入；企业 OIDC、委托身份、Run / SSE、模型执行、Sandbox、EvalOps 留待后续 Feature。共享部署需配置 HTTPS、私有凭据及备份策略。
+- 本地登录、数据库会话、租户与成员、个人权限、CSRF、设置、通知和审计已接入；企业 OIDC、运行编排、Sandbox、EvalOps 留待后续 Feature。模型 Runtime 的管理、测试和 Chat 调用见 [993](mai-specs/993-lesson-11-llm-runtime/BRIEF.md)。共享部署需配置 HTTPS、私有凭据及备份策略。
 - Python 应用已创建：`agent`（原 agent-api）、`memory`、`worker`。memory 当前仅有服务健康检查，worker 仅有进程生命周期；普通分析 Runner、记忆业务、Temporal / Outbox 与共享执行包仍按 [实施任务](mai-specs/999-compass-product-course-landing-app/design/scaffold-design.md#8-部署收敛实施任务)推进。
-- 当前 Web 已搭齐原型框架；分析、报告、看板及 Agent/Memory 业务页面为空页。实现及验收见 [995](mai-specs/995-web-management-foundation/README.md)。
+- 当前 Web 已搭齐原型框架；分析 Chat 已接入本页对话与平台开放的 LiteLLM 生成模型选择，模型路由提供平台管理与租户只读摘要；数据查询、文件上传、报告、看板及其余 Agent/Memory 业务继续保持待接入状态。实现及验收见 [995](mai-specs/995-web-management-foundation/README.md)。
 - 本工程没有授予开源许可证；依赖许可证由各上游项目提供。
 
 ## 独立产品官网

@@ -15,3 +15,5 @@ export async function getDemoOverview() {
   if (error || !data) throw new Error("Agent API unavailable");
   return parseOverview(data);
 }
+
+export { requestModelAgent } from "./model-agent-client";

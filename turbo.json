@@ -50,12 +50,20 @@
         "WEB_DATABASE_URL",
         "WEB_PUBLIC_ORIGIN",
         "WEB_AUTH_ALLOW_LOCAL_HTTP",
-        "WEB_SESSION_TTL_SECONDS"
+        "WEB_SESSION_TTL_SECONDS",
+        "COMPASS_AGENT_SERVICE_TOKEN",
+        "COMPASS_MODEL_ENCRYPTION_KEY",
+        "COMPASS_MODEL_ALLOWED_ORIGINS",
+        "LITELLM_LOCAL_MODEL_COST_MAP"
       ]
     },
     "db:migrate": {
       "cache": false,
-      "passThroughEnv": ["DATABASE_URL", "WEB_MIGRATION_DATABASE_URL"]
+      "passThroughEnv": [
+        "DATABASE_URL",
+        "WEB_MIGRATION_DATABASE_URL",
+        "AGENT_MIGRATION_DATABASE_URL"
+      ]
     },
     "seed": {
       "cache": false,
@@ -69,7 +77,7 @@
     },
     "db:apply-sql": {
       "cache": false,
-      "passThroughEnv": ["WEB_MIGRATION_DATABASE_URL"]
+      "passThroughEnv": ["WEB_MIGRATION_DATABASE_URL", "AGENT_MIGRATION_DATABASE_URL"]
     },
     "db:manage": {
       "cache": false,
@@ -84,7 +92,10 @@
         "WEB_AUTH_ALLOW_LOCAL_HTTP",
         "WEB_SESSION_TTL_SECONDS",
         "WEB_MIGRATION_DATABASE_URL",
-        "WEB_PROVISION_DATABASE_URL"
+        "WEB_PROVISION_DATABASE_URL",
+        "DATABASE_URL",
+        "AGENT_MIGRATION_DATABASE_URL",
+        "AGENT_PROVISION_DATABASE_URL"
       ]
     },
     "test:integration": {
@@ -94,7 +105,13 @@
         "WEB_TEST_MIGRATION_DATABASE_URL",
         "WEB_TEST_ADMIN_URL",
         "WEB_TEST_PORT",
-        "WEB_TEST_PG_CONTAINER"
+        "WEB_TEST_PG_CONTAINER",
+        "AGENT_TEST_DATABASE_URL",
+        "AGENT_TEST_MIGRATION_DATABASE_URL",
+        "AGENT_TEST_ADMIN_URL",
+        "AGENT_TEST_PG_CONTAINER",
+        "COMPASS_MODEL_ENCRYPTION_KEY",
+        "LITELLM_LOCAL_MODEL_COST_MAP"
       ]
     },
     "test:e2e": {
@@ -105,7 +122,16 @@
         "WEB_TEST_ADMIN_URL",
         "WEB_TEST_PORT",
         "WEB_TEST_EXTERNAL_SERVER",
-        "WEB_TEST_PASSWORD"
+        "WEB_TEST_PASSWORD",
+        "AGENT_TEST_DATABASE_URL",
+        "AGENT_TEST_MIGRATION_DATABASE_URL",
+        "AGENT_TEST_ADMIN_URL",
+        "AGENT_TEST_PG_CONTAINER",
+        "COMPASS_AGENT_SERVICE_TOKEN",
+        "COMPASS_MODEL_ENCRYPTION_KEY",
+        "COMPASS_MODEL_ALLOWED_ORIGINS",
+        "LITELLM_LOCAL_MODEL_COST_MAP",
+        "AGENT_API_URL"
       ]
     },
     "test:setup": {
@@ -114,7 +140,11 @@
         "WEB_TEST_DATABASE_URL",
         "WEB_TEST_MIGRATION_DATABASE_URL",
         "WEB_TEST_ADMIN_URL",
-        "WEB_TEST_PASSWORD"
+        "WEB_TEST_PASSWORD",
+        "AGENT_TEST_DATABASE_URL",
+        "AGENT_TEST_MIGRATION_DATABASE_URL",
+        "AGENT_TEST_ADMIN_URL",
+        "AGENT_TEST_PG_CONTAINER"
       ]
     }
   }

@@ -5,17 +5,41 @@
 从工程根运行 `pnpm dev -F agent`，统一加载根 `.env`。本目录 `turbo.json` 为构建和静态检查声明 Python 工具链缓存指纹；开发、迁移及 seed 不缓存。
 
 - `/healthz`：进程存活，无数据库依赖。
-- `/readyz`：数据库连接与初始表可用性，未迁移时返回 503。
+- `/readyz`：数据库连接、演示表与模型配置表可用性，未迁移至 0003 时返回 503。
 - `/v1/demo/overview`：固定合成数据聚合；默认关闭，启用后仍只读。空数据或数据库故障返回 503。
 
-目标业务为推理、工具执行、分析任务、Run / Step / Event、证据产物、执行预算和运行相关配置。账户、租户、权限与通用工程配置由 Web / BFF 拥有；Agent 校验委托身份，并通过 Web 契约核验当前权限，禁止直接访问 Web 的业务表。当前这些业务仍待对应需求实现。数据库所有权与 SQL 交付遵守 [全项目规范](../../docs/database-migrations.md)。
+Feature 993 增加进程内 LLM Runtime、平台模型 Provider 配置、能力测试和 Chat 调用。`models/` 拥有配置与元记录，`llm/` 统一参数、适配器、结果和错误；`model_api.py` 提供内部 HTTP 入口。账户、租户与权限由 Web / BFF 拥有，每次调用先完成短事务鉴权，再携服务令牌及可信上下文调用 Agent。Agent 校验上下文与 Provider 状态，不访问 Web 业务表。工具执行、Run / Step / Event、执行预算及分析编排留在后续课程范围。
 
-数据库迁移唯一源为 `migrations/`。从工程根运行 `pnpm db:migrate` / `pnpm db:seed`。seed 幂等写入三天虚构数据，不读取外部文件。API 迁移账号目前仅供本地演示，共享环境需引入分离账号与正式权限体系。
+数据库迁移唯一源为 `migrations/`，受管入口和 SQL 交付见 [agent/main](db/main/README.md)。首次运行 `pnpm db:provision -F agent`，再执行 `pnpm db:migrate -F agent`。供应、迁移与运行凭据分离；`pnpm db:seed -F agent` 使用运行账号幂等写入三天虚构数据。
 
 单元测试使用内存 SQLite 验证聚合、seed 幂等、开关和错误行为；PostgreSQL 差异通过真实迁移、seed 和根 `pnpm smoke` 验收。迁移与运行初始化分开，模块导入和 OpenAPI 导出不会连接数据库。
+
+## 模型接入
+
+在根 `.env` 设置 `COMPASS_AGENT_SERVICE_TOKEN`（Web 与 Agent 一致）、`COMPASS_MODEL_ENCRYPTION_KEY`（Fernet 密钥）和 `COMPASS_MODEL_ALLOWED_ORIGINS`（逗号分隔的精确 HTTPS origin）。可分别用 `uv run python -c 'import secrets; print(secrets.token_urlsafe(32))'` 与 `uv run python -c 'from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())'` 在本机生成前两项，妥善保存。密钥留空时模型入口返回不可用，既有工程演示保持独立。
+
+模型凭据从平台管理页面录入，数据库只保存密文。加密密钥须与数据库备份独立保存；直接替换加密密钥会使旧配置无法解密。本期没有在线密钥轮换工具。
+
+目录读取锁定版本 LiteLLM 的本地清单，并补充课程重点模型及 System One 决策预设。DeepSeek API 标识为 `deepseek-v4-pro`、`deepseek-flash`；别称可使用课程名称。阿里云决策服务配置工作区 Base URL `https://<工作区>.<地域>.maas.aliyuncs.com/compatible-mode/v1`；JEV 官方使用 `https://api.typesafe.ai/v1`。通用 `SystemOneDecisionAdapter` 追加 `/systemone`，两家均需 Bearer API Key，并将对应 origin 加入允许列表。目录含 `aliyun/decision-model-preview` 与 `typesafe/jev-latest` 预设，也可手工使用 `aliyun/<model>`、`typesafe/<model>`、`systemone/<model>`，API 模型名无白名单。支持 Choice/Noul/Score、结构化指令及判据、实际输入/输出用量；图片与 Box 实验能力暂未开放。升级前备份 Agent 库与加密密钥，运行 `pnpm db:migrate -F agent` 到 0003 后启动新版应用，旧阿里云配置自动保留。平台测试和 Chat 复用 LiteLLM 支持的生成模型协议，决策模型在管理端测试。各租户管理员须显式授予 `models.invoke`，旧权限模板不会自动获得该动作。
+
+每个生成调用执行一次 LiteLLM SDK 推理调用，关闭重试与 fallback；认证及协议交互由 SDK 处理，超时上限 180 秒；取消与错误保留安全元记录，不保存对话正文。工具测试只接收手工填写的结果，Thinking 只显示开关与强度元信息。复杂路由、重试、Fallback、代理服务和 Agent Loop 未包含在本期。
+
+V2 按 [Runtime 目录说明](src/compass_agent/llm/README.md)和[模型应用服务说明](src/compass_agent/models/README.md)划分生命周期：Runtime 管模型执行、绝对期限、取消和资源关闭；ModelService 管配置快照、凭据与调用记录；HTTP 层管 SSE 队列和事件编码。两类适配器实现同一类型化入口，Runtime 可通过 FakeAdapter 独立验证。数据库已升级至 0003，公共 HTTP DTO 与事件名保持兼容。
+
+验证入口：`pnpm lint -F agent`、`pnpm typecheck -F agent`、`pnpm test -F agent`、`pnpm test:integration -F agent`。最后一项需要独立 PostgreSQL 配置，见数据库说明。`tests/e2e_app.py` 是显式测试宿主，以真实 API/数据库配合受控上游 HTTP 验证 Web 调用链；生产入口使用 `compass_agent.main:app`。真实供应商验收另外使用已授权账号与密钥，状态见 [993 实施记录](../../mai-specs/993-lesson-11-llm-runtime/IMPLEMENTATION.md)。
 
 ## 离线业务数据准备
 
 完整零售业务数据由独立的 [tools/data-seed](../../tools/data-seed/README.md) 生成、校验和发布，使用 `pnpm data:seed`。工具及其零售迁移、测试已移出 Agent；Agent 包和运行镜像只携带自身代码。
 
-普通分析 Runner、Dispatcher、Sandbox 控制与 Memory Tools 按后续切片接入；当前仍提供健康检查、演示查询及应用样本初始化。`AGENT_API_URL` 保留为 Web 的 HTTP 接口地址配置，Compose 内服务地址为 `http://agent:8000`。
+普通分析 Runner、Dispatcher、Sandbox 控制与 Memory Tools 按后续切片接入。`AGENT_API_URL` 为 Web 的内部 HTTP 接口地址配置，Compose 内服务地址为 `http://agent:8000`。
+
+上层 Agent 的工作流、调度与恢复目录随实现创建，当前不保留空的 `src/compass_agent/runtime/`。已交付的单次模型调用位于 `src/compass_agent/llm/runtime.py`；模块职责和目录扩展规则见 [LLM Runtime 说明](src/compass_agent/llm/README.md#目录演进)。
+
+## 供应商协议与连接配置
+
+生成模型复用当前锁定的 LiteLLM Core 协议和供应商注册表，目录包含 SDK 的 Chat / Completion / Responses 桥接模型，支持手工 `provider/model`。DeepSeek 的两款型号和阿里云决策模型是课程重点联调对象；接入与 Chat 没有型号白名单。SDK 负责原生协议、参数映射、认证、响应和流事件归一，Compass 负责配置/权限、期限/取消、可见结果边界及元记录。
+
+Base URL 可留空使用 SDK 默认端点；自定义端点须在 `COMPASS_MODEL_ALLOWED_ORIGINS` 中配置 HTTPS origin，路径按供应商接口填写。API Key 可留空，使用供应商原生认证或 SDK 服务端凭据。添加窗口的供应商连接参数 JSON 直接承接 SDK 连接字段，例如 `api_version`、`aws_region_name`、`aws_access_key_id`、`aws_secret_access_key`、`vertex_project`、`vertex_location`、内联 `vertex_credentials`；已声明 boto3、google-auth、azure-identity 原生认证依赖，以及 Responses 桥接所需的 mcp 2.x；其他供应商可选依赖按 SDK 文档安装。执行参数、SDK 客户端/回调、模型绑定及重试字段由应用维护。
+
+连接参数与 Key 使用已有 Fernet envelope 加密保存，旧密文兼容；接口仅返回是否配置。编辑留空保留，连接参数 `{}` 清空。SDK 自有连接池由 SDK 管理，Runtime 关闭自己持有的流。原生非流式响应由 SDK 缓冲，应用校验归一后结果和续接大小；旧 DeepSeek 分支保留锁定 SDK 版本的 HTTP 守卫，原生协议不套用 OpenAI 的流结束格式。

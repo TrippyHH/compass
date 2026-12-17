@@ -1,0 +1,36 @@
+{
+  "owner": "agent",
+  "databaseKey": "main",
+  "feature": "993",
+  "from": "empty",
+  "to": "0003",
+  "engine": "PostgreSQL 17",
+  "tool": "Alembic 1.20.0",
+  "sourceRevision": "working-tree; fixed by source SHA-256",
+  "sources": [
+    {
+      "source": "../../migrations/versions/0001_demo_fixture.py",
+      "sha256": "9513f1fcaa4a4f65d43e3942745c4e794dab30b10425d31be26c427dc379d1ac"
+    },
+    {
+      "source": "../../migrations/versions/0002_llm_runtime.py",
+      "sha256": "98c56506d80e00c70a9ff542ea252d0e51fbf6aae310e61b9e21ae0dd2b72202"
+    },
+    {
+      "source": "../../migrations/versions/0003_systemone_decision.py",
+      "sha256": "fca5d24e5ec8a8d83e3e2195a42c0842e2768111b46e3046897e9e9bde199c08"
+    }
+  ],
+  "files": {
+    "bootstrap.sql": "7f71d6c96ba5e258575d3650920b1e423c689dc6c71890ec08a00adb62e3ac15",
+    "upgrades/0001__0002.sql": "471825e3af6e2d456e1973e62bd3545a5fc47fa4a84a6e599df86173753772ea",
+    "upgrades/0001__0003.sql": "80d749841c34b3567a5d085892068d7de4e273c92c2248ebb7f99e173ae77565",
+    "upgrades/0002__0003.sql": "fbc8e5d4c434c7d06c4326a697b62789ea959ee8d1df59bb26cbd2b1daaf96e1"
+  },
+  "generate": "pnpm db:sql -F agent",
+  "apply": "pnpm db:apply-sql -F agent -- --from empty --to 0003",
+  "transaction": "single transaction with advisory lock",
+  "prerequisites": "Provisioned Agent-owned database; expected start and source checksums",
+  "dataImpact": "Adds model configuration and metadata; renames decision adapter; preserves keys and rows",
+  "recovery": "Restore verified backup to new owned database with original encryption key"
+}
