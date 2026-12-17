@@ -1,0 +1,28 @@
+{
+  "lesson": 37,
+  "title": "从经营问题到可复用的评测集",
+  "subtitle": "用一道销售额问题讲清题源、金标准和版本，再按 27 批规划 260 道题、280 个评测集成员。",
+  "brand": "Compass",
+  "label": "技术方案",
+  "topics": ["Case 生产", "金标准复核", "通用评测集管理"],
+  "source": "../TECH_DESIGN.md",
+  "guide": "guide.md",
+  "output": "../TECH_DESIGN.html",
+  "code": {
+    "projection": {
+      "file": "../TECH_DESIGN.md",
+      "contains": "function publicInput",
+      "language": "typescript"
+    },
+    "checks": {
+      "file": "../TECH_DESIGN.md",
+      "contains": "function blockers",
+      "language": "typescript"
+    },
+    "publish": {
+      "file": "../TECH_DESIGN.md",
+      "contains": "async function publish",
+      "language": "typescript"
+    }
+  }
+}

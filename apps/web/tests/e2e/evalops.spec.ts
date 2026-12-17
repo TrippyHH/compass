@@ -76,7 +76,7 @@ test("候选库只接受业务来源，字典按价值分级", async ({ page }) 
   await page.locator('a[href="#dictionary"]').click();
   const fields = page.locator(".eval-fields tbody tr");
   await expect(fields).toHaveCount(20);
-  for (const [grade, count] of Object.entries({ P1: 15, P2: 44, P3: 8, all: 87 })) {
+  for (const [grade, count] of Object.entries({ P1: 16, P2: 44, P3: 8, all: 88 })) {
     await page.locator(`[data-level="${grade}"]`).click();
     await expect(fields).toHaveCount(count);
   }
@@ -116,15 +116,19 @@ test("字典按枚举和使用能力检索，动态选项按需读取，失败�
   await type.selectOption({ label: "单选枚举" });
   await expect(page.getByText(/没有符合条件的特征/)).toBeVisible();
   await button("清空筛选").press("Enter");
-  await expect(rows).toHaveCount(87);
+  await expect(rows).toHaveCount(88);
   await expect(type).toHaveValue("");
   await expect(capability).toHaveValue("");
   await capability.selectOption({ label: "支持分布" });
-  await expect(rows).toHaveCount(17);
+  await expect(rows).toHaveCount(18);
+  await button("历史对话轮数").press("Enter");
+  await expect(dialog).toContainText("按精确整数统计");
+  await expect(dialog).toContainText("评测集详情");
+  await page.keyboard.press("Escape");
   await page.locator('[data-level="P3"]').click();
   await expect(rows).toHaveCount(0);
   await button("清空筛选").press("Enter");
-  await expect(rows).toHaveCount(87);
+  await expect(rows).toHaveCount(88);
   expect(dynamicRequests).toBe(0);
 
   const authorized = (await pool(page)).options;
@@ -180,7 +184,7 @@ test("覆盖率读取失败保留字典，重试后按可见样本核对采集�
   expect(response.status()).toBe(200);
   const summary: EvalCoverage = await response.json();
   expect(summary.total).toBe(expected);
-  expect(Object.keys(summary.fields)).toHaveLength(87);
+  expect(Object.keys(summary.fields)).toHaveLength(88);
   const section = dialog.getByRole("region", { name: "采集状态与覆盖率" });
   const field = summary.fields.scenarios;
   const applicable = expected - field.notApplicable;
@@ -209,7 +213,7 @@ test("覆盖率读取失败保留字典，重试后按可见样本核对采集�
   expect(displayed.length).toBeGreaterThan(0);
   expect(displayed.every((s) => s === classification)).toBe(true);
   await page.getByRole("button", { name: "清空筛选" }).press("Enter");
-  await expect(rows).toHaveCount(87);
+  await expect(rows).toHaveCount(88);
 });
 
 test("按业务运行原文预览、取消、无金标入库、按修订重开", async ({ page }) => {

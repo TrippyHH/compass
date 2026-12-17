@@ -6,12 +6,14 @@ import type { PagePayload } from "@/contracts/page";
 import { evalClient, type Scope } from "./client";
 import { Pool, initial } from "./pool";
 import { Dictionary } from "./dictionary";
+import { Sets } from "./sets";
 import "./evalops.css";
+import "./sets.css";
 
 const sections = [
   ["pool", "候选样本库", Database, ""],
   ["dictionary", "特征字典", BookOpen, ""],
-  ["sets", "评测集", Folder, "评测集管理将在后续课程开放。"],
+  ["sets", "评测集", Folder, ""],
   ["rules", "评估标准", ClipboardCheck, "第 38 课开放评估标准和版本管理。"],
   ["jobs", "评测任务", Play, "批量评测任务将在后续课程开放。"],
 ] as const;
@@ -33,7 +35,7 @@ export function EvalOpsPage({ scope }: { payload: PagePayload; scope: Scope }) {
     [session, tenantId, workspaceId],
   );
   const [state, setState] = useState(initial);
-  const [tab, param] = useSyncExternalStore(listen, current, server).split("/");
+  const [tab, param, detailTab, version] = useSyncExternalStore(listen, current, server).split("/");
   const [id, title, , hint] = sections.find(([k]) => k === tab) ?? sections[0];
   return (
     <section className="evalops" aria-label="EvalOps">
@@ -49,6 +51,14 @@ export function EvalOpsPage({ scope }: { payload: PagePayload; scope: Scope }) {
         <Pool client={client} state={state} change={setState} />
       ) : id === "dictionary" ? (
         <Dictionary active={param} client={client} />
+      ) : id === "sets" ? (
+        <Sets
+          key={[tenantId, workspaceId, param, detailTab, version].join("/")}
+          client={client}
+          id={param}
+          view={detailTab}
+          version={version}
+        />
       ) : (
         <div className="eval-empty">
           <h2>{title}</h2>

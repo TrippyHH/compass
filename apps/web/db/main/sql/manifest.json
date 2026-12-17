@@ -1,9 +1,9 @@
 {
   "owner": "web",
   "databaseKey": "main",
-  "feature": "959",
+  "feature": "958",
   "from": "empty",
-  "to": "0013_workspace_permissions",
+  "to": "0014_evalops_sets",
   "engine": "PostgreSQL 17",
   "tool": "node-pg-migrate 9.0.0",
   "sourceRevision": "working-tree; fixed by source SHA-256",
@@ -59,16 +59,20 @@
     {
       "source": "migrations/0013_workspace_permissions.sql",
       "sha256": "688eb8632adb0fb085c781d3a9ddc6770b781e4388749f22ff120f5e0e329738"
+    },
+    {
+      "source": "migrations/0014_evalops_sets.sql",
+      "sha256": "69339d0c9a70e8631e416cf07a65e34930c7e2eff9a285c99658ddf0d63f0456"
     }
   ],
   "bootstrap": "sql/bootstrap.sql",
-  "bootstrapSha256": "f4e25e9727d8f65f5d688681fe3727c68af66fe2e893cedddfda3ae0215a7f2c",
-  "incremental": "sql/upgrades/0012_evalops_search__0013_workspace_permissions.sql",
+  "bootstrapSha256": "5a1d3e66ce7bf9220f50d0d404e5027c3d5bfcac254f9b0186581bfa5f83aa6a",
+  "incremental": "sql/upgrades/0013_workspace_permissions__0014_evalops_sets.sql",
   "generate": "pnpm db:sql -F web",
-  "apply": "pnpm db:apply-sql -F web -- --from empty --to 0013_workspace_permissions",
+  "apply": "pnpm db:apply-sql -F web -- --from empty --to 0014_evalops_sets",
   "prerequisites": "pgvector provisioned in public; owned empty web/main database, owner/migrator/runtime roles; managed target checks and lock",
   "transaction": "single transaction",
-  "dataImpact": "0012 rewrites evalops_case under an exclusive lock, preserving every payload. Stop old Web writers before 0013, which merges grants into workspace_member, advances affected authorization versions and drops evalops_grant after verification.",
+  "dataImpact": "0012 rewrites evalops_case under an exclusive lock, preserving every payload. Stop old Web writers before 0013, which merges grants into workspace_member, advances affected authorization versions and drops evalops_grant after verification. 0014 preserves v2 Run cases, adds offline case constraints, datasets, import receipts, gold revisions, reviews and frozen releases.",
   "recovery": "Restore verified backup into a new owned database; verify permissions/revision; revoke sessions before switching",
-  "incrementalSha256": "c5501cb6e8fa6fa151b1737e8c991af77d85ddfe1e6ac48ceeb1887d9ceb7f7c"
+  "incrementalSha256": "622848052cf11d046885ff13cd955ca3e8145dd7cffe8bf6b7205ed98324c906"
 }

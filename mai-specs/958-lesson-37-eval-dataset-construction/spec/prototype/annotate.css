@@ -1,0 +1,262 @@
+.mark-meta,
+.mark-facts,
+.mark-hint,
+.mark-options legend span,
+.mark-difficulty legend span {
+  font-size: 13px;
+  color: var(--muted);
+}
+.mark-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+.mark-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+}
+.mark-facts strong {
+  margin-left: 4px;
+  color: var(--ink);
+  font-weight: 500;
+}
+.mark-source {
+  margin-bottom: 4px;
+}
+.mark-source summary {
+  line-height: 44px;
+  color: var(--primary);
+  font-weight: 500;
+}
+.mark-source h4 {
+  margin-top: 12px;
+}
+.mark-source dl {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: 24px;
+}
+.mark-source .pair {
+  grid-template-columns: 113px 1fr;
+}
+.mark-context {
+  background: var(--surface-subtle);
+  border-radius: var(--radius-control);
+  padding: 10px 12px;
+  margin-top: 10px;
+  font-size: 13px;
+  line-height: 1.85;
+}
+.mark-nav {
+  position: sticky;
+  z-index: 2;
+  top: -20px;
+  display: flex;
+  gap: 24px;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface);
+  padding-top: 4px;
+}
+.mark-nav button {
+  background: none;
+  border: none;
+  border-bottom: 2px solid transparent;
+  color: var(--muted);
+  padding: 0 2px;
+}
+.mark-nav button:is([aria-current], :hover) {
+  color: var(--primary);
+  border-bottom-color: var(--primary);
+}
+.mark-nav button[aria-current] {
+  font-weight: 600;
+}
+.mark-nav [data-mark="top"] {
+  margin-left: auto;
+  color: var(--primary);
+}
+.mark-block {
+  padding-top: 20px;
+  scroll-margin-top: 48px;
+}
+.mark-block + .mark-block {
+  margin-top: 20px;
+  border-top: 1px solid var(--border);
+}
+.mark-block h3 {
+  font-size: 16px;
+  margin-bottom: 12px;
+}
+#mark-form :is(input, select, textarea, button) {
+  scroll-margin-top: 88px;
+  scroll-margin-bottom: 28px;
+}
+#mark-form fieldset {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+#mark-form .mark-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+#mark-form :is(.mark-options, .mark-grid, #mark-no-primary) + .mark-options,
+#mark-no-primary:not([hidden]) {
+  margin-top: 16px;
+}
+#mark-form .mark-difficulty {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr)) minmax(96px, 0.62fr);
+  gap: 8px;
+  margin-top: 20px;
+}
+.mark-difficulty label {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  border-radius: var(--radius-control);
+  border: 1px solid var(--border);
+  padding: 10px 12px;
+  cursor: pointer;
+  font-weight: 500;
+}
+.mark-difficulty input[type="radio"] {
+  margin-top: 3px;
+}
+.mark-difficulty small {
+  display: block;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 400;
+}
+#mark-special summary {
+  color: var(--primary);
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 44px;
+}
+#mark-special summary span {
+  margin-left: 8px;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 400;
+}
+#mark-special .mark-grid {
+  margin-top: 12px;
+}
+#mark-form legend {
+  font-size: 15px;
+  font-weight: 600;
+  padding: 0;
+  margin-bottom: 8px;
+}
+.mark-options legend span,
+.mark-difficulty legend span {
+  font-weight: 400;
+  margin-left: 8px;
+}
+.mark-options label {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 0 12px;
+  min-height: 44px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  cursor: pointer;
+}
+:is(.mark-options, .mark-difficulty) label:hover {
+  border-color: var(--border-strong);
+}
+:is(.mark-options, .mark-difficulty) label:has(:checked) {
+  background: var(--primary-soft);
+  color: var(--primary);
+  border-color: var(--primary);
+}
+.mark-options label:has(:disabled) {
+  display: none;
+}
+.mark-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px 16px;
+}
+.mark-double {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.mark-grid label,
+.mark-note {
+  display: grid;
+  min-width: 0;
+  gap: 4px;
+  font-size: 13px;
+  color: var(--muted);
+}
+#mark-form :is(.input, .select) {
+  width: 100%;
+  color: var(--ink);
+}
+.mark-grid .select:disabled {
+  background: var(--surface-subtle);
+  color: var(--muted);
+  cursor: not-allowed;
+  opacity: 1;
+}
+.mark-grid label:has([name="terms"]),
+.mark-grid label:has([name="dimensions"]),
+.mark-grid label:has([name="conflictWith"]),
+#mark-error {
+  grid-column: 1/-1;
+}
+.mark-grid label:has([name="word"]) {
+  grid-column: span 2;
+}
+#mark-form .mark-check {
+  position: relative;
+  margin: 24px 0 16px;
+  padding: 0 14px 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+}
+#mark-form .mark-check legend {
+  padding: 0 6px;
+  margin: 0 0 14px -6px;
+  font-size: 14px;
+}
+.mark-check button {
+  position: absolute;
+  right: 4px;
+  top: -34px;
+  padding: 0 10px;
+  background: var(--surface);
+}
+.mark-check button:hover {
+  background: var(--surface-subtle);
+}
+#mark-checks:empty {
+  margin-top: 14px;
+}
+.mark-note {
+  font-size: 15px;
+  color: var(--ink);
+  font-weight: 600;
+}
+.mark-note textarea.input {
+  height: auto;
+  resize: vertical;
+  font-weight: 400;
+}
+#mark-form [aria-invalid] {
+  border-color: var(--danger);
+}
+#mark-error {
+  font-size: 13px;
+  color: var(--danger);
+  margin: 4px 0 12px;
+}

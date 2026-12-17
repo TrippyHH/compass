@@ -155,6 +155,11 @@ function FeatureDetail({
           </span>
           <span className="eval-tag">{field.type}</span>
         </div>
+        {field.setDistribution && (
+          <p className="eval-muted">
+            下方覆盖率只统计候选库中的运行样本。评测集会根据每道题保存的前文自动计算轮数。
+          </p>
+        )}
         <CoverageDetail fieldKey={field.key} reading={coverage} />
         {field.question && (
           <>
@@ -219,7 +224,7 @@ function FeatureDetail({
           </div>
           <div>
             <dt>分布统计</dt>
-            <dd>{field.aggregatable ? "支持" : "不支持"}</dd>
+            <dd>{field.setDistribution ? "评测集详情" : field.aggregatable ? "支持" : "不支持"}</dd>
           </div>
           <div>
             <dt>人工标注</dt>
@@ -295,13 +300,7 @@ export function Dictionary({ active, client }: { active?: string; client: Client
             </span>
           </UiButton>
         ))}
-        <span className="eval-end" role="status">
-          共 {rows.length} 项
-        </span>
       </div>
-      <p className="eval-muted">
-        {level === "all" ? "可按评测价值、分组、类型和使用能力组合筛选。" : levels[level][1]}
-      </p>
       <div className="eval-line eval-searches">
         <SearchBox label="搜索特征、字段或枚举值" value={query} change={setQuery} />
         <select aria-label="特征分组" value={group} onChange={(e) => setGroup(e.target.value)}>

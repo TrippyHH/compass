@@ -55,6 +55,10 @@ export async function handleEvalOps(
     requireSameOrigin(request);
     requireCsrf(request, token);
   }
+  if (route === "evalops/sets") {
+    const { handleSets } = await import("./evalops-sets-handler");
+    return handleSets(request, token, scope, params);
+  }
   const detail = route.match(/^evalops\/cases\/([^/]+)\/([1-9]\d*)$/);
   if (
     !detail &&

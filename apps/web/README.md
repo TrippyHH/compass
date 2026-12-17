@@ -217,16 +217,16 @@ ContextOps 节点详情的「工具装配」可折叠查看授权池、常驻/�
 
 [第 36 课跟随开发](../../docs/guides/lessons/lesson-36.md) · [取样与权限复验](../../docs/guides/references/evalops.md)
 
-在当前工作区的「管理与治理」侧栏点击「EvalOps」，直接打开候选样本库。地址为 `/t/<租户>/w/<工作区>/admin/evalops`。原 `admin/quality/evalops` 书签会跳转到同一工作区的新地址。可切换到只读特征字典。评测集、评估标准和评测任务保留占位入口。
+在当前工作区的「管理与治理」侧栏点击「EvalOps」，直接打开候选样本库。地址为 `/t/<租户>/w/<工作区>/admin/evalops`。原 `admin/quality/evalops` 书签会跳转到同一工作区的新地址。可切换到只读特征字典和[评测集](#第-37-课-评测集与金标准)。
 
 平台管理员可在「组织设置 → 成员与组 → 配置权限」选择具体工作区，在「直接授予」中勾选或取消「EvalOps 管理」，核对变更后与其他权限一起保存。该权限存入 `workspace_member.permission_keys`，只适用于所选工作区。仅授予这一项时，成员不会得到查看者模板、定向文档或分析权限。仅平台管理员和获显式授权的活跃成员能访问工作区内其他成员的提问摘要。答复全文、轨迹和工具明细按原系统权限读取。租户管理员和已有质量模块权限不会自动取得 EvalOps 资格。
 
-1. 按 [Web 数据库说明](db/main/README.md#evalops-工作区授权与候选样本) 将 Web 升级到 `0013_workspace_permissions`。业务运行依赖 Agent 与 Web 之间现有的内部授权和服务凭证。
+1. 按 [Web 数据库说明](db/main/README.md#evalops-工作区授权与候选样本) 核对第 36 课的 `0013_workspace_permissions` 授权迁移。当前 Web 需继续升级至 `0014_evalops_sets`。业务运行依赖 Agent 与 Web 之间现有的内部授权和服务凭证。
 2. 在候选样本库选择「从运行入库」，核对来源、原问题、可见过程、样本特征和缺项后确认。相同任务重复保存返回原样本。无金标可直接入库。
 3. 「从运行入库」仅接受可回查的已结算任务。`web.evalops_case.payload` 保留 v2 快照，数据库提取 11 个 P0 单值与 4 个运行事实列。BFF 复核来源，PostgreSQL 组合筛选、分页和统计。每页最多 12 条，点击分布条可筛选全部命中样本。查询示例见[特征存储与查询](../../mai-specs/959-lesson-36-agent-eval-design/design/TECH_DESIGN.md#case-的特征与查询)。
 4. 在「特征字典」按采集状态、类型、能力、名称或枚举编码筛选。列表覆盖率按本工作区可回查候选计算，分母排除不适用项。详情展示四类缺失分布和人工补充数。统计读取失败可独立重试。点击特征名查看完整取值、业务释义和采集方式。部门、技能及路由场景详情按需读取本工作区可见候选的选项。场景缺失时仅在入库预览中可补选。
 
-字段在[注册表](src/contracts/evalops-registry.ts)中维护，固定取值在[值集](src/contracts/evalops-values.ts)中定义。[查询定义](src/contracts/evalops-query.ts)供 Web 页面和 BFF 共用。使用[样本 Schema](src/contracts/case-v2.schema.ts)校验入库及读取。特征字典沿用 v2。改动后从 Compass 根目录执行以下命令同步第 36 课的原型和离线契约。
+字段在[注册表](src/contracts/evalops-registry.ts)中维护，固定取值在[值集](src/contracts/evalops-values.ts)中定义。[查询定义](src/contracts/evalops-query.ts)供 Web 页面和 BFF 共用。使用[样本 Schema](src/contracts/case-v2.schema.ts)校验入库及读取。特征字典沿用 v2，独立于第 37 课新增的集合与金标表。改动后从 Compass 根目录执行以下命令同步第 36 课的原型和离线契约。
 
 ```sh
 node mai-specs/959-lesson-36-agent-eval-design/spec/sync-registry.mjs --write
@@ -234,3 +234,43 @@ node mai-specs/959-lesson-36-agent-eval-design/spec/sync-registry.mjs --check
 ```
 
 使用独立 Web 测试库执行 `pnpm test:integration -F web -- tests/integration/evalops.integration.ts tests/integration/evalops-filters.integration.ts`，覆盖组合筛选、整库分布、授权、撤权、并发去重、来源关联、故障回滚和普通任务隔离。运行委托由 Web 服务端生成，浏览器仅提交页面范围、选择和来源修订。使用独立教学测试库与 `WEB_TEST_PASSWORD`，将 `WEB_TEST_EVALOPS_RUN_ID` 指向同一隔离 Agent 工作区中可预览的已结算任务，执行 `pnpm test:e2e -F web -- tests/e2e/evalops.spec.ts tests/e2e/evalops-grant.spec.ts` 可验证候选入库、版本重开、权限授予及撤销。准备至少 13 条可见的业务样本可同时验证跨页对比。
+
+## 第 37 课 评测集与金标准
+
+[第 37 课跟随开发](../../docs/guides/lessons/lesson-37.md) · [评测集构建与复验](../../docs/guides/references/eval-datasets.md) · [借助 AI 构建评测集](../../mai-specs/958-lesson-37-eval-dataset-construction/design/AI_DATASET_GUIDE.md)
+
+在当前工作区打开「管理与治理 → EvalOps → 评测集」，地址为 `/t/<租户>/w/<工作区>/admin/evalops#sets`。可从有权访问的候选中创建集合，也可导入已有分层计划和成员。集合按工作区数据展示。详情页默认展示业务场景、任务难度、风险标签和历史对话轮数，点选图表可筛选样本。更多特征、交叉分析和建设缺口可按需展开。
+
+在「特征字典 → P1 专项」可查看历史对话轮数（`history_turns`）。系统按题面前文 `visible_input.history` 中的用户发言计轮，助手回复、当前提问和后续脚本不计入。空前文为 0 轮。运行快照 v2 缺少前文时显示「未采集」。详情页用柱状图展示轮数分布，横轴按实际轮数升序排列，柱高表示样本数，柱顶标明数量和占比。验证集可点击柱子或用键盘筛选，再次选择即可取消。
+
+验证集和待划分样本的列表直接显示每题的金标准。AI 生成的内容标为「待复核」，打开或关闭详情都保留原状态。在右侧「操作」列选择「标注」或「复核」。复核时可查看完整判据与核验材料、修订或退回，点击「复核通过」并确认后才计入已确认。没有 AI 建议的题保留独立作答入口。发布前预检，冻结后从版本列表重开，修改时进入下一版。
+
+**测试集**。切换至「测试集」后，可直接查看复核进度及业务场景、任务难度、风险标签、业务域、记忆依赖、环境条件和历史对话轮数七项分布。各图完整列出所有已出现的标签、数量和占比。服务端从成员列表、单题复核、候选选题和划分操作中排除测试题，发布预检只汇总测试组的阻塞数。导入时保留每道题的 AI 金标准和待复核状态。专属核验材料在注册表中标记 `testOnly: true`，仅用于内部校验。
+
+**升级和兼容**。从 Compass 根目录运行 `pnpm db:migrate -F web`，将 `web/main` 升级到 `0014_evalops_sets`。[迁移说明](db/main/README.md#第-37-课-评测集与金标准)列出新增表、运行权限、固定区间 SQL 和恢复步骤。第 36 课的运行样本继续使用 v2 快照，回查需要 Agent。模型合成、人工编写和外部导入走离线 v3 分支，无需先创建 Run。两类题源共用特征字典 v2。标注和金标绑定本集成员，保留原始题源。
+
+**导入草稿**。先准备[离线包](src/server/modules/evalops/sets/offline-package-v1.schema.json)和工作区核验资料。按[脚本说明](db/main/README.md#导入草稿)配置 Web 运行连接、有效会话和授权材料。操作者须具备当前工作区的 `evalops.manage`。核对预检返回的 `added`、`reused`、`pending` 与 `draft_coverage` 后，将 `content_digest`、`plan_digest` 分别填入 `CONTENT`、`PLAN`。通过私有环境变量向脚本提供现有会话令牌，避免令牌进入命令参数、日志或题包。
+
+```sh
+node apps/web/scripts/evalops-import.mjs --dry-run --file "$FILE" --tenant "$TENANT" --workspace "$WORKSPACE"
+node apps/web/scripts/evalops-import.mjs --apply --file "$FILE" --tenant "$TENANT" --workspace "$WORKSPACE" --expect-digest "$CONTENT" --expect-plan "$PLAN"
+```
+
+**复核条件**。Web 进程与脚本通过 `COMPASS_EVALOPS_MATERIALS` 读取同一份有效注册表。注册表按工作区和 `readers` 中的用户 UUID 限制访问。需 Gold 的成员还要在 `roster` 中登记复核人 `actor`、可确认的调用方法 `methods` 与资格修订 `revision`。注册表保存在服务端受控目录。内容更新后要重新核对受影响的题目和判据。脚本只导入题面及待复核建议，正式金标经 Web 签认后随版本冻结。
+
+在专用测试库执行 `pnpm test:integration -F web -- tests/integration/evalops-import.integration.ts tests/integration/migrations.integration.ts`，覆盖授权、预检、重复提交、审计失败回滚、AI 金标准复核、独立作答、签认发布、冻结版重载和旧库升级。专用教学库导入第 37 课验证题包后，可用 `pnpm test:e2e -F web -- tests/e2e/sets37.spec.ts` 检查图表筛选、标注、复核和窄屏布局。
+
+### 第 37 课浏览器验收
+
+在 Compass 根目录运行。准备本机 PostgreSQL 17 与 pgvector，用 `WEB_TEST_DATABASE_URL` 和 `WEB_TEST_MIGRATION_DATABASE_URL` 指向同一份全新的 `compass_web_test_*` 专用库，配置同一实例的 `WEB_TEST_ADMIN_URL` 与教学密码 `WEB_TEST_PASSWORD`。运行账号和迁移账号分别用 `compass_web_runtime`、`compass_web_migrator`。首次运行按上文安装 Chromium。使用默认教学身份、工作区和 Playwright 自启服务。
+
+```bash
+pnpm test:setup -F web -- --fixture teaching
+WEB_TEST_EXTERNAL_SERVER=false WEB_TEST_SETS37_FIXTURE=true \
+  COMPASS_EVALOPS_MATERIALS="$(mktemp -d)/materials.json" \
+  pnpm test:e2e -F web -- tests/e2e/sets37.spec.ts
+```
+
+[浏览器夹具](tests/fixtures/sets37.mjs)用登录后的教学会话从公开 A01、B 两批组装 90 道 JEV 验证题，补充 5、10、20 轮各一道合成样例和 60 道隔离占位题。测试使用临时模拟核验材料，经导入脚本预检和提交。清单有效期一小时，重复运行时使用新的临时路径。测试数据只用于界面和流程验收。
+
+预期三项全部通过。第一项走通选题、标注、独立复核、冻结与重开。第二项检查 93 条验证样本、轮数筛选和取消复核。第三项检查测试集的七项汇总分布与题面隔离。关闭 `WEB_TEST_SETS37_FIXTURE` 时，测试沿用现有隔离库，缺少对应数据的项目会跳过。

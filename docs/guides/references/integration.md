@@ -15,6 +15,7 @@
 | 32～34 | 检查 Memory 独立数据库、内部令牌和就绪探针。异步抽取、个人开关与检索模型按课开启。                                                                    |
 | 35     | 完成对应开发后，在隔离的 Memory 测试库中按课程资料执行 [MemoryOps 联调与复验](memoryops.md)。                                                         |
 | 36     | [EvalOps 取样与复验](evalops.md)覆盖真实任务入库、特征字典与跨工作区权限检查。                                                                        |
+| 37     | 先升级 Web 至 `0014_evalops_sets`，按[评测集构建与复验](eval-datasets.md)用已有候选建集，导入专项题包时另备授权材料。                                 |
 
 [应用库隔离](database-isolation.md) · [零售数据](retail-data.md) · [模型接入](model-providers.md)
 
@@ -48,3 +49,4 @@
 | 34       | `COMPASS_MEMORY_EMBED_SEARCH_TIMEOUT_MS`、`COMPASS_MEMORY_ENABLED`、`COMPASS_MEMORY_PROACTIVE_EXTENSION_ENABLED`                                                                                                                                                                                                                                  | agent、memory  |
 | 35       | `COMPASS_MEMORY_CONSOLIDATION_INTERVAL_HOURS`、`COMPASS_MEMORY_JEV_ENABLED`、`COMPASS_MEMORY_JEV_TIMEOUT_MS`、`COMPASS_MEMORY_MAINTENANCE_ENABLED`、`COMPASS_MEMORY_MAINTENANCE_INTERVAL_SECONDS`、`COMPASS_MEMORY_POISON_BLOCK_ENABLED`                                                                                                          | memory         |
 | 36       | 沿用 Web 与 Agent 的内部服务凭证，无新增环境变量。                                                                                                                                                                                                                                                                                                |
+| 37       | 环境模板沿用。专项复核另挂载 `COMPASS_EVALOPS_MATERIALS`，导入脚本单独读取 `COMPASS_EVALOPS_SESSION`。                                                                                                                                                                                                                                            | web            |

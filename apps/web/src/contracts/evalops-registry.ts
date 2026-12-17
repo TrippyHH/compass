@@ -50,6 +50,7 @@ type Definition = {
   values?: ValueSet;
   dynamic?: keyof EvalPool["options"];
   annotation?: "missingScenario";
+  setDistribution?: boolean;
   filter?: {
     key: string;
     group: "常用" | "指标" | "提交" | "结果";
@@ -317,6 +318,20 @@ const definitions: readonly Definition[] = [
     rule: "核对参考路径是否需要工具、多个工具或跨数据源。",
     question: "需要多工具或跨数据源的任务，失败率是否上升？",
     values: "tool_dependency",
+  },
+  {
+    key: "history_turns",
+    name: "历史对话轮数",
+    path: "history_turns",
+    group: "能力依赖",
+    level: "P1",
+    status: "A",
+    kind: "number",
+    collection: "评测集按题面前文自动计算",
+    source: "visible_input.history 中的用户发言。运行样本 v2 未保存前文，显示未采集。",
+    rule: "每次用户发言计 1 轮，助手回复、当前提问和后续交互不计入。空前文为 0 轮，按精确整数统计。",
+    question: "对话变长后，能否找回较早确认的条件，并按最近一次修改回答？",
+    setDistribution: true,
   },
   {
     key: "context_dependency",
@@ -1257,6 +1272,6 @@ export const registry: readonly Feature[] = definitions.map((field) => ({
         ? valueSets[field.values]
         : [],
   filterable: !!field.filter,
-  aggregatable: !!field.filter?.dimension,
+  aggregatable: !!field.filter?.dimension || !!field.setDistribution,
   annotatable: field.annotation === "missingScenario",
 }));

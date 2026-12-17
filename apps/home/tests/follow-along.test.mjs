@@ -119,7 +119,7 @@ test("chapter catalog, individual readers and checked-in guides agree", async (t
   const rows = JSON.parse(await readFile(path.join(source, "lessons/lessons.json"), "utf8"));
   assert.deepEqual(
     rows.map((x) => x.number),
-    Array.from({ length: 26 }, (_, i) => 11 + i),
+    Array.from({ length: 27 }, (_, i) => 11 + i),
   );
   for (const [i, row] of rows.entries()) {
     assert.ok(row.completedTag, "缺少完成标签 " + row.number);
@@ -142,32 +142,29 @@ test("chapter catalog, individual readers and checked-in guides agree", async (t
     assert.ok(index.includes('href="lesson-' + n + '.html"'));
     const page = await readFile(path.join(dir, file + ".html"), "utf8");
     const md = await readFile(path.join(source, file + ".md"), "utf8");
-    assert.equal(
-      await readFile(path.join(dir, file + ".md"), "utf8"),
-      md
-        .replace("../follow-along/README.md", "../compass-follow-along.zip")
-        .replace("../pre-lesson-14-setup.md", "../library/pre-lesson-14-setup.html")
-        .replace("../references/memoryops.md", "../library/references-memoryops.html")
-        .replace("../references/evalops.md", "../library/references-evalops.html")
-        .replace("../references/integration.md", "../library/references-integration.html"),
-    );
-    if ([14, 35, 36].includes(n)) {
-      const { guide } = resources.find((lesson) => lesson.number === n);
-      const file = guide.href.slice("/follow-along/".length);
-      assert.ok(page.includes('href="../' + file + '"'));
-      if (n === 36)
-        assert.match(await readFile(path.join(dir, file), "utf8"), /重复入库并刷新列表/);
+    const resource = resources.find((lesson) => lesson.number === n);
+    let download = md
+      .replace("../follow-along/README.md", "../compass-follow-along.zip")
+      .replace("../references/integration.md", "../library/references-integration.html");
+    if (resource?.guide) {
+      const { guide } = resource;
+      const sourceLink = path.posix.relative("docs/guides/lessons", guide.source);
+      const targetLink = path.posix.relative("/follow-along/lessons", guide.href);
+      assert.ok(md.split("## 04")[1].includes(`](${sourceLink})`));
+      download = download.replace(sourceLink, targetLink);
+      assert.ok(page.includes(`href="${targetLink}"`));
+      const topic = await readFile(path.join(dir, "lessons", targetLink), "utf8");
+      if (n === 36) assert.match(topic, /重复入库并刷新列表/);
+      if (n === 37) assert.match(topic, /评测集构建与复验/);
     }
+    assert.equal(await readFile(path.join(dir, file + ".md"), "utf8"), download);
     assert.match(page, /<h2>本课目标概述<\/h2>/);
     const banner = page.match(/<svg class="banner"[\s\S]*?(?=<div class="layout">)/)?.[0];
     assert.ok(banner?.includes('height="100"'));
     assert.doesNotMatch(banner, /<text|<image/);
     assert.ok(!banners.has(banner));
     banners.add(banner);
-    const prototypes =
-      resources
-        .find((lesson) => lesson.number === n)
-        ?.artifacts.filter((a) => a.id.endsWith("-prototype")) ?? [];
+    const prototypes = resource?.artifacts.filter((a) => a.id.endsWith("-prototype")) ?? [];
     assert.equal(page.includes("<iframe "), prototypes.length > 0);
     assert.equal(page.includes('aria-label="选择产品原型"'), prototypes.length > 1);
     for (const item of prototypes) assert.ok(page.includes("../.." + item.href));
@@ -215,7 +212,7 @@ test("chapter catalog, individual readers and checked-in guides agree", async (t
   const supplements = resources.filter((item) => item.guide);
   assert.deepEqual(
     supplements.map((item) => item.number),
-    [14, 35, 36],
+    [14, 35, 36, 37],
   );
   const extras = supplements.map(({ guide }) => path.basename(guide.href));
   for (const extra of extras) assert.ok(!links.includes(extra));

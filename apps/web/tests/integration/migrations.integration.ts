@@ -910,3 +910,64 @@ it("projects immutable v11 snapshots through native and SQL upgrades without a s
   }
   expect(await schema(urls[0])).toEqual(await schema(urls[1]));
 });
+
+it("upgrades v13 Run candidates to v14 without changing snapshots and enforces draft-only updates", async () => {
+  const native = await target("sets_native"),
+    sql = await target("sets_sql");
+  const from = "0013_workspace_permissions",
+    to = "0014_evalops_sets";
+  const tenantId = randomUUID(),
+    workspaceId = randomUUID();
+  await migrate({ url: native, to: from });
+  const old = await connectManaged(native);
+  let saved;
+  try {
+    await old.query(
+      "INSERT INTO web.tenant(id,name,slug,timezone) VALUES($1,'EvalOps','evalops','UTC')",
+      [tenantId],
+    );
+    await old.query(
+      "INSERT INTO web.workspace(id,tenant_id,name,slug) VALUES($1,$2,'Workspace','workspace')",
+      [workspaceId, tenantId],
+    );
+    saved = await saveSnapshot(old, tenantId, workspaceId);
+  } finally {
+    await old.end();
+  }
+  postgresTool("pg_restore", sql, postgresTool("pg_dump", native));
+  for (const [url, mode] of [
+    [native, "native"],
+    [sql, "sql"],
+  ]) {
+    expect(await migrate({ url, mode, from, to })).toBe("applied");
+    expect(await migrate({ url, mode, from, to })).toBe("already_applied");
+    const db = await connectManaged(url);
+    try {
+      expect((await db.query("SELECT payload,external_id FROM web.evalops_case")).rows).toEqual([
+        { payload: saved, external_id: null },
+      ]);
+      await expect(db.query("UPDATE web.evalops_case SET task_id=NULL")).rejects.toMatchObject({
+        code: "23514",
+      });
+      await expect(
+        db.query("UPDATE web.evalops_case SET source_kind='synthetic'"),
+      ).rejects.toMatchObject({ code: "23514" });
+      const { rows } = await db.query<{ name: string; editable: boolean; removable: boolean }>(`
+        SELECT table_name AS name,
+          has_table_privilege('compass_web_runtime','web.'||table_name,'UPDATE') AS editable,
+          has_table_privilege('compass_web_runtime','web.'||table_name,'DELETE') AS removable
+        FROM information_schema.tables WHERE table_schema='web' AND table_name LIKE 'evalops_%'
+        ORDER BY table_name`);
+      expect(rows).toHaveLength(11);
+      expect(rows.filter((r) => r.editable).map((r) => r.name)).toEqual([
+        "evalops_gold_standard",
+        "evalops_set",
+        "evalops_set_member",
+      ]);
+      expect(rows.some((r) => r.removable)).toBe(false);
+    } finally {
+      await db.end();
+    }
+  }
+  expect(await schema(native)).toEqual(await schema(sql));
+}, 30000);

@@ -1,0 +1,257 @@
+.dist-panel,
+.dist-empty {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-panel);
+  display: grid;
+  font-variant-numeric: tabular-nums;
+}
+.dist-empty {
+  min-height: 112px;
+  color: var(--muted);
+  place-items: center;
+}
+.dist-charts {
+  display: grid;
+  grid-template-columns: 1fr 1.2fr 1fr;
+  padding: 12px 0;
+  --dist-fill: var(--focus-ring);
+  --dist-L1: var(--focus-ring);
+  --dist-L2: #678fb4;
+  --dist-L3: #dc9b4d;
+  --dist-L4: #aa645d;
+  --dist-extra: #85baaa;
+  --dist-unknown: #b9c4bf;
+}
+.dist-charts > section {
+  display: grid;
+  grid-template-rows: 44px 1fr;
+  gap: 4px;
+  min-width: 0;
+  padding-inline: 16px;
+}
+.dist-charts > section + section {
+  border-left: 1px solid var(--border);
+}
+.dist-head,
+.dist-composition {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.dist-head h3 {
+  white-space: nowrap;
+  font-size: 16px;
+  font-weight: 600;
+}
+.dist-head .select {
+  max-width: calc(100% - 94px);
+}
+.dist-name {
+  max-width: 9em;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.dist-list {
+  min-height: 220px;
+  display: grid;
+  grid-template-columns: max-content 1fr max-content 36px;
+  gap: 0 8px;
+  align-content: safe center;
+  grid-auto-rows: 44px;
+}
+.dist-row {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  align-items: center;
+  border: 0;
+  border-radius: var(--radius-control);
+  padding: 0 4px;
+  background: transparent;
+  text-align: left;
+}
+.dist-row:not(:disabled):is(:hover, :focus-visible) {
+  background: var(--surface-subtle);
+}
+.dist-row:disabled {
+  color: var(--muted);
+  opacity: 1;
+}
+.dist-row strong,
+.dist-pct {
+  text-align: right;
+}
+.dist-pct {
+  color: var(--muted);
+  font-size: 12px;
+}
+.dist-track {
+  height: 8px;
+  border-radius: 4px;
+  background: #edf1ed;
+}
+.dist-track::after {
+  content: "";
+  display: block;
+  height: 100%;
+  width: var(--dist-share);
+  border-radius: inherit;
+  background: var(--dist-fill);
+}
+.dist-donut {
+  position: relative;
+  width: min(40%, 160px);
+  aspect-ratio: 1;
+}
+.dist-ring,
+.dist-center {
+  position: absolute;
+  inset: 0;
+}
+.dist-ring svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.dist-ring circle {
+  cursor: pointer;
+}
+.dist-ring circle:hover {
+  opacity: 0.84;
+}
+.dist-center {
+  display: grid;
+  place-content: center;
+  text-align: center;
+  pointer-events: none;
+}
+.dist-total {
+  font-size: 24px;
+  line-height: 1.2;
+}
+.dist-legend {
+  grid-template-columns: 14px 1fr max-content 36px;
+  flex: 1;
+}
+.dist-legend .dist-track {
+  grid-area: 1 / 1;
+  height: 10px;
+  background: var(--dist-fill);
+  border-radius: 50%;
+}
+.dist-legend .dist-track::after {
+  display: none;
+}
+@media (pointer: fine) {
+  .dist-list:has(> :nth-child(6)) {
+    grid-auto-rows: 36px;
+  }
+  .dist-list:has(> :nth-child(7)) {
+    grid-auto-rows: 32px;
+  }
+  .dist-list:has(> :nth-child(6)) .dist-row {
+    min-height: 0;
+  }
+}
+.dist-foot {
+  position: relative;
+  border-top: 1px solid var(--border);
+  padding-inline: 16px;
+}
+.dist-foot > small {
+  position: absolute;
+  top: 13px;
+  right: 16px;
+  pointer-events: none;
+}
+.dist-matrix summary {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.dist-matrix summary::-webkit-details-marker {
+  display: none;
+}
+.dist-matrix summary::before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  margin: 0 2px;
+  border-right: 1.5px solid;
+  border-bottom: 1.5px solid;
+  transform: rotate(-45deg);
+}
+.dist-matrix[open] summary::before {
+  transform: rotate(45deg) translate(-1px, -1px);
+}
+.dist-key {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  color: var(--muted);
+  padding-bottom: 8px;
+}
+.dist-key span:first-child {
+  margin-right: auto;
+}
+.dist-key span:not(:first-child) {
+  text-align: center;
+  min-width: 36px;
+  padding: 2px 4px;
+  border-radius: 4px;
+}
+.dist-matrix table {
+  border-collapse: separate;
+  border-spacing: 4px;
+  table-layout: fixed;
+  margin-bottom: 12px;
+}
+.dist-matrix :is(th, td) {
+  padding: 0;
+  vertical-align: middle;
+  border: 0;
+  text-align: center;
+  border-radius: 6px;
+}
+.dist-matrix th {
+  padding-block: 6px;
+  font-size: 13px;
+  background: transparent;
+}
+.dist-matrix th:first-child {
+  width: 96px;
+  text-align: left;
+}
+.dist-matrix td {
+  height: 44px;
+}
+.dist-matrix button {
+  width: 100%;
+  border: 0;
+  border-radius: inherit;
+  font-weight: 600;
+}
+.dist-matrix button:is(:hover, :focus-visible) {
+  outline: 2px solid var(--primary-hover);
+  outline-offset: 0;
+}
+.dist-zero {
+  background: var(--surface-subtle);
+  color: var(--muted);
+}
+.dist-one {
+  background: var(--primary-soft);
+  color: var(--primary);
+}
+.dist-few {
+  background: #b6d8ca;
+  color: var(--primary-hover);
+}
+.dist-many {
+  background: var(--focus-ring);
+  color: var(--surface);
+}

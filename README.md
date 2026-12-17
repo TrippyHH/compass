@@ -24,7 +24,7 @@ Compass 采用 Monorepo 组织代码。TypeScript 项目用 pnpm 管理，Python
 | `apps/mcp-gateway/` | Node.js、TypeScript        | 接入和管理 MCP 工具                          |
 | `apps/home/`        | Next.js、React、TypeScript | 课程官网，提供跟课手册、技术方案和原型       |
 
-当前课程检查点已到第 36 课。[第 36 课跟随开发](docs/guides/lessons/lesson-36.md)从真实运行中选取候选样本，完成后按[EvalOps 联调手册](docs/guides/references/evalops.md)复验。
+当前课程检查点已到第 37 课。接着[第 36 课的候选样本](docs/guides/references/evalops.md)，按[第 37 课跟随开发手册](docs/guides/lessons/lesson-37.md)建集、复核金标准和冻结版本。开发完成后，按[评测集构建与复验](docs/guides/references/eval-datasets.md)检查同一道题在不同集合中的预期。
 
 ## 怎么跟课
 

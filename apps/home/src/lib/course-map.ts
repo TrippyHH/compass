@@ -583,16 +583,16 @@ export const courseChapters: CourseChapter[] = [
       },
       {
         number: 37,
-        title: "可复现数据与环境",
+        title: "可信评测集构建——业务抽样、AI 辅助标注与可复现环境",
         engineering: output(
-          ["eval-dataset", "fixture", "version-tuple"],
-          "固定数据、时间、权限、工具和外部系统状态，管理数据集分层及完整资产版本。",
+          ["评测集", "金标准", "版本清单"],
+          "从候选库选题，按决策点复核预期，发布可重新加载的评测集版本。",
         ),
         algorithm: output(
-          ["路由与 SQL 数据集", "分析与 Tool / Skill 数据集", "Memory 与 Writer 数据集"],
-          "覆盖正常任务、缺失、故障、越权、审批拒绝和历史回归，保持调优与测试集隔离。",
+          ["首轮决策", "业务语义", "查询执行", "答案交付"],
+          "区分覆盖配额与流量分布，按母题隔离分区，结合预标、盲标与争议仲裁复核。",
         ),
-        acceptance: "Baseline 与 Candidate 在同一环境公平比较，能够归因版本变化。",
+        acceptance: "四套评测集均有已复核的题目，修改草稿后仍能重载原版本的成员、预期和来源。",
       },
       {
         number: 38,

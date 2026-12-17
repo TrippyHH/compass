@@ -63,7 +63,8 @@ beforeAll(async () => {
   await owner.connect();
   await owner.query("SET ROLE compass_web_owner");
   await owner.query(
-    `TRUNCATE web.evalops_case, web.document_vectors, web.knowledge_chunk, web.knowledge_file, web.knowledge_base, web.semantic_asset_grants, web.semantic_reference, web.semantic_revocation, web.semantic_event, web.semantic_release_head, web.semantic_release, web.semantic_reviews, web.semantic_scope_grants, web.semantic_scope_memberships, web.execution_bindings, web.semantic_relations, web.semantic_aliases,
+    `TRUNCATE web.evalops_import_batch, web.evalops_set, web.evalops_set_member, web.evalops_set_change, web.evalops_gold_proposal, web.evalops_gold_standard, web.evalops_gold_revision, web.evalops_gold_review, web.evalops_set_release, web.evalops_set_release_member,
+     web.evalops_case, web.document_vectors, web.knowledge_chunk, web.knowledge_file, web.knowledge_base, web.semantic_asset_grants, web.semantic_reference, web.semantic_revocation, web.semantic_event, web.semantic_release_head, web.semantic_release, web.semantic_reviews, web.semantic_scope_grants, web.semantic_scope_memberships, web.execution_bindings, web.semantic_relations, web.semantic_aliases,
      web.semantic_versions, web.semantic_assets, web.semantic_scopes, web.semantic_source,
      web.notification, web.audit_event, web.workspace_member, web.tenant_member, web.workspace,
      web.tenant, web.web_session, web.app_user`,

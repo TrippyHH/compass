@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>评测集 · EvalOps · Compass</title>
+    <link rel="stylesheet" href="../../../_ui/base.css" />
+    <link rel="stylesheet" href="evalops.css" />
+    <link rel="stylesheet" href="distribution.css" />
+    <link rel="stylesheet" href="annotate.css" />
+    <link rel="stylesheet" href="sets.css" />
+    <link rel="stylesheet" href="gold.css" />
+  </head>
+  <body>
+    <div class="app-shell">
+      <aside class="rail" aria-label="Compass 主导航示意">
+        <img
+          src="../../../../docs/assets/readme/compass-logo.svg"
+          alt="Compass"
+          width="34"
+          height="34"
+        />
+        <div id="rail-items"></div>
+        <div class="rail-spacer"></div>
+        <span class="avatar" id="avatar">产</span>
+      </aside>
+      <nav class="secondary-nav" aria-label="管理与治理导航示意">
+        <div class="secondary-title"><strong>管理与治理</strong><i data-icon="panel"></i></div>
+        <div id="side-items"></div>
+        <div class="rail-spacer"></div>
+        <div class="space">
+          <i data-icon="building"></i>华东零售<span id="member">产品人员</span>
+        </div>
+      </nav>
+      <main class="main-area">
+        <div class="top">
+          <div class="breadcrumb">
+            <span>管理与治理 <b>/</b></span> 质量与发布 <b>/</b> <strong>EvalOps</strong>
+          </div>
+          <div class="workspace">
+            <i data-icon="building"></i><span class="tenant">华东零售 / </span>华东区域工作区
+          </div>
+        </div>
+        <div class="content">
+          <nav id="tabs" aria-label="EvalOps 页签" class="tabs"></nav>
+          <div id="page"></div>
+        </div>
+      </main>
+    </div>
+    <footer class="proto-bar" aria-label="原型状态切换栏">
+      <div class="proto-bar-group">
+        <label for="state" class="proto-label">演示状态</label>
+        <select id="state" aria-label="演示状态">
+          <option value="default">评测集列表</option>
+          <option value="gold">金标准管理</option>
+          <option value="gold-loading">金标准加载</option>
+          <option value="gold-error">资料不可用</option>
+          <option value="denied">无访问权限</option>
+          <option value="grant">产品授权</option>
+        </select>
+        <select id="role" aria-label="切换访问身份">
+          <option>产品人员</option>
+          <option>平台管理员</option>
+          <option>普通成员</option>
+        </select>
+        <button class="proto-btn" id="reset">重置演示</button>
+      </div>
+      <span class="proto-disclaimer">第 37 课 · 模拟数据，刷新还原</span>
+    </footer>
+    <dialog id="gold-sheet" aria-labelledby="gold-title"></dialog>
+    <dialog id="gold-confirm" aria-labelledby="gold-confirm-title"></dialog>
+    <dialog id="sheet" aria-labelledby="sheet-title"></dialog>
+    <script src="feature-fields.js"></script>
+    <script src="field-catalog.js"></script>
+    <script src="profiles.js"></script>
+    <script src="distribution.js"></script>
+    <script src="annotate.js"></script>
+    <script src="gold-samples.js"></script>
+    <script src="gold.js"></script>
+    <script src="sets.js"></script>
+    <script src="evalops.js"></script>
+  </body>
+</html>

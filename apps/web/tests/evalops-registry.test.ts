@@ -1,4 +1,5 @@
 import { expect, it } from "vitest";
+import { historyTurns, turnDistribution } from "@/contracts/evalops-sets";
 import { registry } from "@/contracts/evalops-registry";
 import { valueSets } from "@/contracts/evalops-values";
 import { byKey, dimensions, groups } from "@/contracts/evalops-query";
@@ -7,7 +8,7 @@ import { makeCase, validateCase } from "@/server/modules/evalops/case";
 import { classroomPreview } from "./fixtures/evalops";
 
 it("registers distinct keys and complete, unambiguous fixed choices", () => {
-  expect(new Set(registry.map((f) => f.key)).size).toBe(87);
+  expect(new Set(registry.map((f) => f.key)).size).toBe(88);
   expect(new Set(registry.map((f) => f.values).filter(Boolean))).toEqual(
     new Set(Object.keys(valueSets)),
   );
@@ -80,4 +81,25 @@ it("stores all nine scenario codes as typed values and rejects display text at t
     expect(JSON.parse(String(args[0]))).toEqual({ features: { scenarios: [value] } });
   }
   expect(source.features.scenarios).toBeNull();
+});
+
+it("按历史用户发言精确计轮，区分空前文与未采集，按数值顺序统计", () => {
+  const user = { role: "user", text: "输入" };
+  const answer = { role: "assistant", text: "回复" };
+  const count = (history: (typeof user)[]) => historyTurns({ sourceKind: "synthetic", history });
+  expect(count([])).toBe(0);
+  expect(count([user])).toBe(1);
+  expect(count([user, answer, answer, user, answer])).toBe(2);
+  expect(historyTurns({ sourceKind: "run", history: [] })).toBeNull();
+  expect(
+    turnDistribution(
+      [10, 0, null, 2, 20, 2].map((history_turns) => ({ features: { history_turns } })),
+    ),
+  ).toEqual([
+    ["0 轮", 1],
+    ["2 轮", 2],
+    ["10 轮", 1],
+    ["20 轮", 1],
+    ["未采集", 1],
+  ]);
 });

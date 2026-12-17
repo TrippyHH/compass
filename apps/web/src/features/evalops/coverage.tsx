@@ -86,11 +86,9 @@ export function CoverageNotice({ reading }: { reading: CoverageRead }) {
       </div>
     );
   if (!reading.value) return <Reading retry={reading.retry} label="正在统计采集覆盖率…" />;
-  return (
+  return reading.value.total ? null : (
     <p className="eval-muted" role="status">
-      {reading.value.total
-        ? `当前工作区有 ${reading.value.total} 条可见候选样本。覆盖率按有值样本数 ÷ 适用样本数计算。`
-        : "当前工作区暂无可见候选样本。可先查看字段定义，入库后再查看覆盖率。"}
+      当前工作区暂无可见候选样本。
     </p>
   );
 }

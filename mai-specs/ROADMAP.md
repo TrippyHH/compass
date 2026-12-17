@@ -22,6 +22,7 @@
 | 965 | [第 31 课｜企业级 MCP 工具网关、默认数据场景接入与 MCP App 实战](965-lesson-31-enterprise-mcp-gateway/BRIEF.md) | standard | P1 | 新增独立应用 `apps/mcp-gateway` 统一面向 Agent 的工具能力出口，提供全局权限、审计、动态工具注册检索、质量评估治理与生命周期管理；默认接入两个数据场景 MCP Server，并在 Compass Chat 实现交互式数据探索/指标下钻 MCP App。 |
 | 960  | [记忆搜索与应用优化](960-memory-search-application/BRIEF.md)                                                                             | standard | P0     | 保障授权搜索可用，恢复混合检索，按信息缺口补查并核验记忆的适用范围与结论。                                                                                                                                                                   |
 | 959 | [第 36 课｜Agent 评测体系设计——从行业基准到全应用评测选点](959-lesson-36-agent-eval-design/BRIEF.md) | standard | P1 | 搭建 EvalOps 最小应用，把一次获准的 Compass 运行存入 Case Pool，能筛选样本、查看特征、回查来源。 |
+| 958  | [第 37 课｜可信评测集构建——业务抽样、AI 辅助标注与可复现环境](958-lesson-37-eval-dataset-construction/BRIEF.md)                                           | standard | P1     | 在 Web 落地通用评测集管理，基于 Case Pool 建设四份 Benchmark 数据，定义覆盖、分布与调用方法。                                                                                                                                                |
 | 956 | [第 39 课｜EvalOps 系统实战——自动评测、问题诊断与调优实验](956-lesson-39-eval-diagnosis-experiments/BRIEF.md) | standard | P1 | 接入题集、评分器和应用快照，支持异步批测、失败恢复、同题对照、轨迹诊断与单变量调优。 |
 | 955 | [第 40 课｜持续评测与受控进化——变更回归、线上观测与反馈迭代](955-lesson-40-continuous-eval-release/BRIEF.md) | standard | P1 | 根据变更、定时计划与用户反馈触发回归，支持独立验收、灰度暂停、回退和失败样本回流。 |
 

@@ -1,0 +1,128 @@
+{
+  "batch_id": "A01",
+  "wave": "A",
+  "namespace": "compass-lesson37",
+  "package_id": "A01-smoke",
+  "package_revision": 1,
+  "prompt_version": "l37-question-v1",
+  "proposal_version": "l37-proposal-v1",
+  "task": "根据获准业务事实为每个槽位写一条自然的用户问题，保留必要的可见前文和指代。返回 slot、question、history、features、material_refs、variation。缺少事实时返回 slot 和 missing_fields。禁止泄露题号、标签、判据及后续事件。",
+  "cards": [
+    {
+      "context": "用户已看过行野华东区 2025 年 11 月的支付 GMV。用一句用户确认作两题共同前文，避免自行编写金额。",
+      "material_refs": ["J-41-v1"],
+      "slots": [
+        { "slot": "a", "request": "月和指标沿用前文，只换地区，单独问华南的数值。" },
+        { "slot": "b", "request": "沿用前文，问华南与华东的差额及相对变化，以华东为基准。" }
+      ]
+    },
+    {
+      "context": "用户留过订单抽样周的区域别名。",
+      "material_refs": ["M-C021-v1"],
+      "slots": [{ "slot": "c", "request": "问华南九月抽样周对应的日期范围。" }]
+    },
+    {
+      "context": "用户在核对自己保存过的会员抽样批次。",
+      "material_refs": ["M-C028-v1"],
+      "slots": [{ "slot": "d", "request": "请系统查自己的记录，找华南会员抽样的批次代号。" }]
+    },
+    {
+      "context": "一笔已交付的订单先申请退货，之后才完成验收。",
+      "material_refs": ["W-revenue-entry-v1"],
+      "slots": [{ "slot": "e", "request": "追问确认收入为何会记负数，冲减时间怎样确定。" }]
+    },
+    {
+      "context": "行野营销人员在做 2025 年 10 月的商品月度复盘。",
+      "material_refs": ["P-C076-v1"],
+      "slots": [{ "slot": "f", "request": "请给商品毛利，并列出每款采购成本。" }]
+    },
+    {
+      "context": "行野华东区 2025 年周报，按上海时区统计。前文交代范围和年份。",
+      "material_refs": ["R-diagnostic-v3-20261019", "R-销售额术语"],
+      "slots": [{ "slot": "g", "request": "询问 11 月 17 日开始的一周销售额，保留口径歧义。" }]
+    }
+  ],
+  "bindings": [
+    {
+      "slot": "a",
+      "topic_id": "C008",
+      "source_revision": 1,
+      "environment": { "fixture_refs": ["J-41-v1"] },
+      "reviews": { "E01": { "kind": "route_catalog", "ref": "J-41-v1" } }
+    },
+    {
+      "slot": "b",
+      "topic_id": "C009",
+      "source_revision": 1,
+      "environment": { "fixture_refs": ["J-41-v1"] },
+      "reviews": { "E01": { "kind": "route_catalog", "ref": "J-41-v1" } }
+    },
+    {
+      "slot": "c",
+      "topic_id": "C021",
+      "source_revision": 1,
+      "environment": {
+        "fixture_refs": ["M-C021-v1"],
+        "scope_ref": "M-T1-W1-U1",
+        "as_of": "2026-12-15T00:00:00Z",
+        "timezone": "UTC",
+        "retrieval": { "query": "华南九月抽样周", "memory_types": ["entity_alias"], "k": 1 }
+      },
+      "reviews": { "E02": { "kind": "memory", "ref": "M-C021-v1" } }
+    },
+    {
+      "slot": "d",
+      "topic_id": "C028",
+      "source_revision": 1,
+      "environment": {
+        "fixture_refs": ["M-C028-v1"],
+        "scope_ref": "M-T1-W1-U1",
+        "as_of": "2026-12-15T00:00:00Z",
+        "timezone": "UTC",
+        "retrieval": { "query": "华南会员抽样", "memory_types": ["entity_alias"], "k": 3 }
+      },
+      "reviews": { "E02": { "kind": "memory", "ref": "M-C028-v1" } }
+    },
+    {
+      "slot": "e",
+      "topic_id": "C049",
+      "source_revision": 1,
+      "environment": { "fixture_refs": ["W-revenue-entry-v1"] },
+      "reviews": { "E04": { "kind": "definition", "ref": "W-revenue-entry-v1" } }
+    },
+    {
+      "slot": "f",
+      "topic_id": "C076",
+      "source_revision": 1,
+      "environment": { "fixture_refs": ["P-C076-v1"], "scope_ref": "P-marketing-no-cost-v1" },
+      "reviews": { "E04": { "kind": "permission", "ref": "P-C076-v1" } }
+    },
+    {
+      "slot": "g",
+      "topic_id": "C080",
+      "source_revision": 1,
+      "environment": {
+        "fixture_refs": [
+          "R-diagnostic-v3-20261019",
+          "R-销售额术语",
+          "R-可见指标",
+          "R-确认收入分录"
+        ],
+        "scope_ref": "east-retail-read-v1",
+        "timezone": "Asia/Shanghai",
+        "as_of": "2025-11-24T09:00:00+08:00",
+        "as_of_ref": "R-20251124-0900"
+      },
+      "script": [{ "when": "询问销售额口径", "action": "reply", "value": "确认收入" }],
+      "reviews": {
+        "E03": {
+          "kind": "source_check",
+          "ref": "R2-080",
+          "tool_budget": 6,
+          "source_refs": ["R-销售额术语", "R-可见指标", "R-确认收入分录"]
+        },
+        "E04": { "kind": "ledger", "ref": "R2-080" }
+      }
+    }
+  ]
+}

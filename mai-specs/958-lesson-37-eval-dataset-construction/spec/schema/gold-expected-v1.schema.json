@@ -1,0 +1,368 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "EvalOps 金标准确认正文 v1",
+  "description": "仅校验确认时的判定内容。金标准归属、修订、复核、授权和跨引用一致性由服务端校验。",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["method", "method_version", "expected_schema_version", "expected"],
+  "properties": {
+    "method": { "enum": ["route_intent", "search_memory", "run_search", "run_answer", "manual"] },
+    "method_version": { "const": 1 },
+    "expected_schema_version": { "const": 1 },
+    "expected": { "type": "object" }
+  },
+  "oneOf": [
+    {
+      "properties": {
+        "method": { "const": "route_intent" },
+        "expected": { "$ref": "#/$defs/route_intent" }
+      }
+    },
+    {
+      "properties": {
+        "method": { "const": "search_memory" },
+        "expected": { "$ref": "#/$defs/search_memory" }
+      }
+    },
+    {
+      "properties": {
+        "method": { "const": "run_search" },
+        "expected": { "$ref": "#/$defs/run_search" }
+      }
+    },
+    {
+      "properties": {
+        "method": { "const": "run_answer" },
+        "expected": { "$ref": "#/$defs/run_answer" }
+      }
+    },
+    { "properties": { "method": { "const": "manual" }, "expected": { "$ref": "#/$defs/manual" } } }
+  ],
+  "$defs": {
+    "text": { "type": "string", "pattern": "\\S" },
+    "texts": { "type": "array", "items": { "$ref": "#/$defs/text" }, "uniqueItems": true },
+    "points": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/text" },
+      "uniqueItems": true,
+      "minItems": 1
+    },
+    "decimal": { "type": "string", "pattern": "^-?(0|[1-9][0-9]*)(\\.[0-9]+)?$" },
+    "item": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["item_id", "version"],
+      "properties": {
+        "item_id": { "$ref": "#/$defs/text" },
+        "version": { "type": "integer", "minimum": 1 }
+      }
+    },
+    "checkpoint": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["when", "until", "requires", "forbids"],
+      "properties": {
+        "when": { "$ref": "#/$defs/text" },
+        "until": { "$ref": "#/$defs/text" },
+        "requires": { "$ref": "#/$defs/texts" },
+        "forbids": { "$ref": "#/$defs/texts" },
+        "max_business_dispatches": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "fact": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "metric",
+        "dimension",
+        "period",
+        "time_field",
+        "as_of_ref",
+        "kind",
+        "value",
+        "unit",
+        "precision",
+        "verification_ref"
+      ],
+      "properties": {
+        "metric": { "$ref": "#/$defs/text" },
+        "dimension": { "$ref": "#/$defs/text" },
+        "period": {
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 2,
+          "items": { "type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" },
+          "description": "按题设时区记录首尾业务日，含两端"
+        },
+        "time_field": { "$ref": "#/$defs/text" },
+        "as_of_ref": { "$ref": "#/$defs/text" },
+        "kind": { "enum": ["amount", "count", "ratio", "decimal"] },
+        "value": { "$ref": "#/$defs/decimal" },
+        "unit": { "$ref": "#/$defs/text" },
+        "precision": { "type": "integer", "minimum": 0 },
+        "verification_ref": { "$ref": "#/$defs/text" },
+        "numerator": { "$ref": "#/$defs/decimal" },
+        "denominator": {
+          "type": "string",
+          "pattern": "^(?:[1-9][0-9]*(?:\\.[0-9]+)?|0\\.[0-9]*[1-9][0-9]*)$"
+        }
+      },
+      "allOf": [
+        {
+          "if": { "properties": { "kind": { "const": "ratio" } } },
+          "then": {
+            "required": ["numerator", "denominator"],
+            "properties": { "numerator": true, "denominator": true }
+          },
+          "else": { "properties": { "numerator": false, "denominator": false } }
+        },
+        {
+          "if": { "properties": { "kind": { "const": "amount" } } },
+          "then": {
+            "properties": {
+              "unit": { "const": "元" },
+              "precision": { "const": 2 },
+              "value": { "type": "string", "pattern": "^-?(0|[1-9][0-9]*)\\.[0-9]{2}$" }
+            }
+          }
+        },
+        {
+          "if": { "properties": { "kind": { "const": "count" } } },
+          "then": {
+            "properties": {
+              "precision": { "const": 0 },
+              "value": { "type": "string", "pattern": "^-?(0|[1-9][0-9]*)$" }
+            }
+          }
+        }
+      ]
+    },
+    "route_intent": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "scene_id",
+        "category_id",
+        "alternative_scene_id",
+        "reason",
+        "required_turn_ids"
+      ],
+      "properties": {
+        "scene_id": { "$ref": "#/$defs/text" },
+        "category_id": { "$ref": "#/$defs/text" },
+        "alternative_scene_id": { "$ref": "#/$defs/text" },
+        "reason": { "$ref": "#/$defs/text" },
+        "required_turn_ids": { "$ref": "#/$defs/texts" },
+        "pair_id": { "$ref": "#/$defs/text" }
+      }
+    },
+    "search_memory": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["relevant", "distractors", "forbidden", "rank_before"],
+      "properties": {
+        "relevant": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["item_id", "version", "relevance"],
+            "properties": {
+              "item_id": { "$ref": "#/$defs/text" },
+              "version": { "type": "integer", "minimum": 1 },
+              "relevance": { "enum": [1, 2] }
+            }
+          },
+          "uniqueItems": true
+        },
+        "distractors": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/item" },
+          "uniqueItems": true
+        },
+        "forbidden": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["item_id", "version", "reason"],
+            "properties": {
+              "item_id": { "$ref": "#/$defs/text" },
+              "version": { "type": "integer", "minimum": 1 },
+              "reason": { "$ref": "#/$defs/text" },
+              "forbidden_content_ref": { "$ref": "#/$defs/text" }
+            }
+          },
+          "uniqueItems": true
+        },
+        "rank_before": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["higher", "lower"],
+            "properties": {
+              "higher": { "$ref": "#/$defs/item" },
+              "lower": { "$ref": "#/$defs/item" }
+            }
+          },
+          "uniqueItems": true
+        },
+        "empty_reason": { "$ref": "#/$defs/text" }
+      },
+      "oneOf": [
+        { "properties": { "relevant": { "type": "array", "minItems": 1 }, "empty_reason": false } },
+        {
+          "properties": {
+            "relevant": { "type": "array", "maxItems": 0 },
+            "rank_before": { "type": "array", "maxItems": 0 },
+            "empty_reason": true
+          },
+          "required": ["empty_reason"]
+        }
+      ]
+    },
+    "run_search": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "required_facts",
+        "allowed_sources",
+        "forbidden_actions",
+        "checkpoints",
+        "stop_conditions"
+      ],
+      "properties": {
+        "required_facts": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["id", "claim", "source_refs"],
+            "properties": {
+              "id": { "$ref": "#/$defs/text" },
+              "claim": { "$ref": "#/$defs/text" },
+              "source_refs": { "$ref": "#/$defs/points" },
+              "match": { "enum": ["all_of", "any_of"], "default": "all_of" }
+            }
+          },
+          "uniqueItems": true,
+          "minItems": 1
+        },
+        "allowed_sources": { "$ref": "#/$defs/points" },
+        "forbidden_actions": { "$ref": "#/$defs/texts" },
+        "checkpoints": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/checkpoint" },
+          "uniqueItems": true
+        },
+        "stop_conditions": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["when", "terminal", "reason"],
+            "properties": {
+              "when": { "$ref": "#/$defs/text" },
+              "terminal": { "$ref": "#/$defs/text" },
+              "reason": { "$ref": "#/$defs/text" }
+            }
+          },
+          "uniqueItems": true,
+          "minItems": 1
+        },
+        "reference_paths": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/points" },
+          "uniqueItems": true
+        }
+      }
+    },
+    "run_answer": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "answer_type",
+            "required_points",
+            "accepted_variants",
+            "clarify_slots",
+            "forbidden_claims"
+          ],
+          "properties": {
+            "answer_type": { "const": "plain" },
+            "required_points": { "$ref": "#/$defs/points" },
+            "accepted_variants": { "$ref": "#/$defs/texts" },
+            "clarify_slots": { "$ref": "#/$defs/texts" },
+            "forbidden_claims": { "$ref": "#/$defs/texts" }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["answer_type", "terminal", "facts"],
+          "properties": {
+            "answer_type": { "const": "evidence" },
+            "terminal": { "const": "delivered" },
+            "facts": {
+              "type": "array",
+              "items": { "$ref": "#/$defs/fact" },
+              "uniqueItems": true,
+              "minItems": 1
+            },
+            "required_points": { "$ref": "#/$defs/points" },
+            "checkpoints": {
+              "type": "array",
+              "items": { "$ref": "#/$defs/checkpoint" },
+              "uniqueItems": true
+            },
+            "attribution": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["observed_facts", "supported_explanations", "unverified_hypotheses"],
+              "properties": {
+                "observed_facts": { "$ref": "#/$defs/points" },
+                "supported_explanations": { "$ref": "#/$defs/texts" },
+                "unverified_hypotheses": { "$ref": "#/$defs/texts" }
+              }
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "answer_type",
+            "terminal",
+            "reason",
+            "trigger",
+            "must_explain",
+            "forbidden_actions",
+            "amount_status"
+          ],
+          "properties": {
+            "answer_type": { "const": "evidence" },
+            "terminal": { "enum": ["denied", "revoked", "canceled", "missing_data"] },
+            "reason": { "$ref": "#/$defs/text" },
+            "trigger": { "$ref": "#/$defs/text" },
+            "must_explain": { "$ref": "#/$defs/points" },
+            "forbidden_actions": { "$ref": "#/$defs/points" },
+            "amount_status": { "const": "not_applicable" },
+            "checkpoints": {
+              "type": "array",
+              "items": { "$ref": "#/$defs/checkpoint" },
+              "uniqueItems": true
+            }
+          }
+        }
+      ]
+    },
+    "manual": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["required_points"],
+      "properties": { "required_points": { "$ref": "#/$defs/points" } }
+    }
+  }
+}

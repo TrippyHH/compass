@@ -8,7 +8,7 @@
 
 连续跟课沿用个人代码，独立选练从该课指定的前置标签创建工程。两种方式都从老师 main 固定本课规格，开发后再用完成标签对照。
 
-[模型接入](guides/references/model-providers.md) · [按课联调](guides/references/integration.md) · [第 36 课取样与复验](guides/references/evalops.md) · [故障排查](guides/references/troubleshooting.md)
+[模型接入](guides/references/model-providers.md) · [按课联调](guides/references/integration.md) · [第 36 课取样与复验](guides/references/evalops.md) · [第 37 课评测集构建与复验](guides/references/eval-datasets.md) · [故障排查](guides/references/troubleshooting.md)
 
 ## 工程规范与架构文档
 

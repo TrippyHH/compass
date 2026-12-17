@@ -29,10 +29,10 @@ function matches(rows: EvalRow[], picks: Picks = {}, q = "") {
 it("v2 dictionary separates value from feasibility and shows core first", () => {
   expect(
     ["P0", "P1", "P2", "P3"].map((level) => registry.filter((item) => item.level === level).length),
-  ).toEqual([20, 15, 44, 8]);
+  ).toEqual([20, 16, 44, 8]);
   expect(
     ["A", "B", "C"].map((status) => registry.filter((item) => item.status === status).length),
-  ).toEqual([20, 43, 24]);
+  ).toEqual([21, 43, 24]);
   expect(
     registry.filter((item) => item.level === "P0").every((item) => item.question.length > 0),
   ).toBe(true);

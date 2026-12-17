@@ -110,11 +110,56 @@
   color: var(--ink);
   padding-inline: 10px;
 }
-.eval-searches [data-filter] {
-  width: 109px;
+:is(.evalops, .eval-drawer) select:not([multiple]) {
+  appearance: none;
+  padding-right: 32px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%2364726c' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 10px center;
+  text-overflow: ellipsis;
 }
-.eval-searches [data-filter="skillSource"] {
-  width: 120px;
+@media (forced-colors: active) {
+  :is(.evalops, .eval-drawer) select:not([multiple]) {
+    appearance: auto;
+    background-image: none;
+    padding-right: 10px;
+  }
+}
+.evalops {
+  container-type: inline-size;
+}
+.eval-pool-filters .eval-search {
+  min-width: 180px;
+  max-width: 320px;
+}
+.eval-pool-filters [data-filter] {
+  width: 104px;
+}
+.eval-pool-filters [data-filter="skillSource"] {
+  width: 116px;
+}
+@container (890px <= width <= 960px) {
+  .eval-pool-filters .eval-search {
+    min-width: 168px;
+  }
+  .eval-pool-filters select[data-filter] {
+    width: 98px;
+    padding-inline: 8px 28px;
+    background-position: right 8px center;
+  }
+  .eval-pool-filters .ui-button {
+    padding-inline: 8px;
+  }
+}
+@container (width < 890px) {
+  .eval-pool-filters .eval-search {
+    flex-basis: 100%;
+    min-width: 0;
+    max-width: none;
+  }
+  .eval-pool-filters [data-filter] {
+    flex: 1 1 116px;
+  }
 }
 .eval-extra,
 .eval-distribution,
@@ -456,6 +501,10 @@ button.eval-bucket:is(:hover, [aria-pressed="true"]) {
 .eval-tag:is([data-tone="B"], [data-tone="P1"]) {
   background: var(--warning-soft);
   color: var(--warning);
+}
+.eval-tag[data-tone="scene"] {
+  background: color-mix(in srgb, #678fb4 14%, var(--surface));
+  color: color-mix(in srgb, #678fb4 48%, var(--ink));
 }
 .eval-tag[data-tone="D"] {
   background: var(--danger-soft);

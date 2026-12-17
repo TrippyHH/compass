@@ -1,0 +1,3378 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <meta
+      name="description"
+      content="从一张出题卡开始，先用 7 道题跑通制题、核验和入库，再扩到 260 道题、280 个评测集成员。"
+    />
+    <title>借助 AI 构建评测集 · Compass</title>
+    <!-- prettier-ignore -->
+    <style>/* Adapted from the approved lesson 13 reading edition; no product-app dependency. */
+:root {
+  color-scheme: light;
+  --paper: #f9faf7;
+  --surface: #fff;
+  --ink: #172c25;
+  --muted: #5d6b64;
+  --green: #245847;
+  --soft: #edf2eb;
+  --line: #dce4db;
+  --lime: #d7edb4;
+  --mono: "SFMono-Regular", Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+  --sans:
+    -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+}
+* {
+  box-sizing: border-box;
+}
+html {
+  scroll-padding-top: 96px;
+}
+body {
+  margin: 0;
+  color: var(--ink);
+  background: var(--paper);
+  font: 14px/1.9 var(--sans);
+  -webkit-font-smoothing: antialiased;
+}
+button,
+input {
+  font: inherit;
+}
+button,
+summary {
+  cursor: pointer;
+}
+button {
+  touch-action: manipulation;
+}
+a {
+  color: var(--green);
+  text-underline-offset: 4px;
+}
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+summary:focus-visible,
+[tabindex]:focus-visible {
+  outline: 3px solid #598547;
+  outline-offset: 4px;
+}
+svg {
+  display: block;
+}
+.icon {
+  width: 19px;
+  height: 19px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+}
+.skip {
+  position: fixed;
+  z-index: 100;
+  top: -80px;
+  left: 20px;
+  padding: 12px 20px;
+  background: var(--green);
+  color: white;
+}
+.skip:focus {
+  top: 10px;
+}
+.topbar {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  height: 72px;
+  background: rgba(249, 250, 247, 0.97);
+  border-bottom: 1px solid var(--line);
+}
+.topbar-inner {
+  max-width: 1440px;
+  height: 100%;
+  margin: auto;
+  padding: 0 40px;
+  display: flex;
+  align-items: center;
+  gap: 24px;
+}
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  color: var(--ink);
+  font-size: 21px;
+  font-weight: 650;
+  text-decoration: none;
+}
+.brand span {
+  border-left: 1px solid var(--line);
+  padding-left: 16px;
+  color: var(--muted);
+  font: 10px/1.3 var(--mono);
+}
+.top-links {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  font-size: 13px;
+}
+.top-links a {
+  text-decoration: none;
+  color: var(--muted);
+}
+.search-trigger,
+.plain-button,
+.close-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 6px 12px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: white;
+  color: var(--ink);
+  font-size: 12px;
+}
+.close-button {
+  min-width: 44px;
+  font-size: 24px;
+}
+kbd {
+  padding: 4px;
+  border-radius: 3px;
+  background: var(--soft);
+  color: var(--muted);
+  font: 11px var(--mono);
+}
+.reading-progress {
+  position: absolute;
+  bottom: -1px;
+  height: 2px;
+  width: 100%;
+  background: var(--green);
+  transform: scaleX(0);
+  transform-origin: left;
+}
+.hero {
+  max-width: 1200px;
+  margin: auto;
+  padding: 70px 40px 0;
+}
+.eyebrow {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 30px;
+  color: var(--green);
+  font: 11px/1.5 var(--mono);
+  letter-spacing: 0.06em;
+}
+.dash {
+  width: 25px;
+  height: 2px;
+  background: var(--green);
+}
+.hero-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 52px;
+  align-items: center;
+}
+.hero-grid--solo {
+  grid-template-columns: 1fr;
+}
+h1 {
+  margin: 0 0 26px;
+  font-size: clamp(32px, 3.4vw, 50px);
+  line-height: 1.25;
+  letter-spacing: -0.04em;
+  overflow-wrap: anywhere;
+}
+h1 > span {
+  display: block;
+  margin-top: 18px;
+  font-size: clamp(22px, 2.4vw, 32px);
+  font-weight: 450;
+  line-height: 1.5;
+  letter-spacing: -0.02em;
+  color: var(--green);
+}
+h1 > span:empty {
+  display: none;
+}
+.hero-topics {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 28px;
+}
+.hero-topics:empty {
+  display: none;
+}
+.hero-topics span {
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  background: white;
+  padding: 5px 11px;
+  color: var(--green);
+  font: 12px/1.6 var(--mono);
+}
+.primary-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 24px;
+  padding: 12px 18px;
+  border-radius: 5px;
+  background: var(--green);
+  color: white;
+  text-decoration: none;
+  font-size: 13px;
+}
+.hero-note {
+  margin-top: 22px;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.status-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #67885b;
+}
+.metrics {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  margin-top: 48px;
+  padding: 28px 0;
+  border-top: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+}
+.metric {
+  padding: 0 24px;
+  border-left: 1px solid var(--line);
+}
+.metric:first-child {
+  padding-left: 0;
+  border-left: 0;
+}
+.metric strong {
+  font-size: 31px;
+  font-weight: 500;
+  letter-spacing: -0.04em;
+  margin-right: 8px;
+}
+.metric small {
+  color: var(--muted);
+  font-size: 12px;
+}
+.metric p {
+  margin: 5px 0 0;
+  color: var(--muted);
+  font-size: 12px;
+}
+.doc-layout {
+  max-width: 1200px;
+  margin: auto;
+  padding: 0 40px;
+}
+.document {
+  min-width: 0;
+  padding-top: 20px;
+}
+.document h2 {
+  margin: 64px 0 24px;
+  padding-top: 32px;
+  border-top: 1px solid var(--line);
+  font-size: 30px;
+  line-height: 1.4;
+  letter-spacing: -0.025em;
+}
+.document h3 {
+  margin: 40px 0 20px;
+  font-size: 24px;
+  font-weight: 600;
+  line-height: 1.5;
+}
+.document h4 {
+  margin: 32px 0 18px;
+  font-size: 19px;
+  font-weight: 600;
+}
+.document p {
+  margin: 16px 0;
+}
+.document strong {
+  font-weight: 650;
+}
+.document :not(pre) > code {
+  padding: 2px 5px;
+  border-radius: 4px;
+  color: var(--green);
+  background: var(--soft);
+  font: 13px/1.7 var(--mono);
+  overflow-wrap: anywhere;
+}
+.table-wrap {
+  overflow-x: auto;
+  margin: 24px 0 40px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+}
+table {
+  border-collapse: collapse;
+  width: 100%;
+  text-align: left;
+}
+th,
+td {
+  min-width: 130px;
+  padding: 14px 16px;
+  vertical-align: top;
+  border-bottom: 1px solid var(--line);
+  font-size: 14px;
+  line-height: 1.9;
+  overflow-wrap: anywhere;
+}
+th {
+  background: var(--soft);
+  color: #355442;
+  font-weight: 600;
+}
+td:first-child {
+  color: #305344;
+  font-weight: 500;
+}
+tr:last-child td {
+  border-bottom: 0;
+}
+.diagram {
+  overflow: hidden;
+  margin: 28px 0 40px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: white;
+}
+.hero .diagram {
+  margin: 0;
+}
+.figure-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--line);
+  background: #f3f6ef;
+}
+.figure-label {
+  font-size: 13px;
+  font-weight: 600;
+}
+.figure-label small {
+  margin-right: 13px;
+  color: var(--muted);
+  font: 10px var(--mono);
+}
+.figure-bar button {
+  flex: none;
+}
+.diagram-stage {
+  padding: 22px;
+  overflow: auto;
+  background-image: radial-gradient(#dce6d8 0.7px, transparent 0.7px);
+  background-size: 16px 16px;
+}
+.diagram-stage > svg {
+  display: block;
+  margin-inline: auto;
+  max-height: none;
+}
+.source-details {
+  border-top: 1px solid var(--line);
+}
+.source-details summary {
+  padding: 10px 16px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.source-details .code-block {
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+}
+.code-block {
+  overflow: hidden;
+  margin: 24px 0 36px;
+  border: 1px solid #2d493d;
+  border-radius: 9px;
+  background: #182d25;
+  color: #e1eada;
+}
+.code-bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  min-height: 49px;
+  padding: 8px 16px;
+  background: #213a2e;
+  border-bottom: 1px solid #365141;
+}
+.code-bar > span {
+  font: 11px/1.6 var(--mono);
+  color: #bad1af;
+  overflow-wrap: anywhere;
+}
+.code-tools {
+  display: flex;
+  gap: 8px;
+  flex: none;
+}
+.code-tools button {
+  min-height: 44px;
+  padding: 6px 10px;
+  border: 1px solid #54725a;
+  border-radius: 5px;
+  color: #d4e1ca;
+  background: transparent;
+  font-size: 12px;
+}
+.code-block pre {
+  overflow: auto;
+  max-height: 480px;
+  margin: 0;
+  padding: 20px 0;
+  font: 14px/1.85 var(--mono);
+  tab-size: 4;
+}
+.code-block.expanded pre {
+  max-height: none;
+}
+.code-block pre > code {
+  display: block;
+  min-width: max-content;
+}
+.code-line {
+  display: block;
+  padding-right: 24px;
+}
+.line-num {
+  display: inline-block;
+  width: 4ch;
+  margin: 0 20px 0 12px;
+  color: #819582;
+  text-align: right;
+  user-select: none;
+}
+.line-content {
+  white-space: pre;
+}
+.hljs-keyword,
+.hljs-meta {
+  color: #d8bded;
+}
+.hljs-string,
+.hljs-regexp {
+  color: #c9dfaa;
+}
+.hljs-title,
+.hljs-title.class_,
+.hljs-title.function_ {
+  color: #bce3dd;
+}
+.hljs-number,
+.hljs-literal {
+  color: #efcb91;
+}
+.hljs-comment {
+  color: #9daf9b;
+  font-style: italic;
+}
+.hljs-built_in,
+.hljs-type {
+  color: #b3d9e7;
+}
+.hljs-attr,
+.hljs-params,
+.hljs-property {
+  color: #e1eada;
+}
+.footer {
+  display: flex;
+  justify-content: space-between;
+  gap: 24px;
+  max-width: 1120px;
+  margin: 72px auto 0;
+  padding: 24px 0 36px;
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 12px;
+}
+.footer a {
+  margin-left: 18px;
+}
+dialog {
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--paper);
+  color: var(--ink);
+  box-shadow: 0 20px 80px #102c2533;
+}
+dialog::backdrop {
+  background: #12261f77;
+  backdrop-filter: blur(3px);
+}
+.dialog-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 16px 20px;
+  border-bottom: 1px solid var(--line);
+}
+.dialog-header h2 {
+  margin: 0;
+  font-size: 18px;
+}
+#search-dialog {
+  width: min(720px, calc(100vw - 32px));
+  max-height: 85dvh;
+}
+.search-field {
+  padding: 18px 20px;
+}
+.search-field input {
+  width: 100%;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 12px 14px;
+  color: var(--ink);
+  background: white;
+}
+#search-results {
+  max-height: 50dvh;
+  overflow: auto;
+  padding: 0 20px;
+}
+.search-result {
+  display: block;
+  padding: 12px;
+  margin: 0 0 8px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: white;
+  text-decoration: none;
+}
+.search-result:hover,
+.search-result:focus {
+  background: var(--soft);
+}
+.search-result strong {
+  font-size: 14px;
+}
+.search-result p {
+  margin: 6px 0 0;
+  font-size: 12px;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+.search-meta {
+  padding: 0 20px 16px;
+  font-size: 12px;
+  color: var(--muted);
+}
+#diagram-dialog {
+  width: calc(100vw - 40px);
+  height: calc(100dvh - 40px);
+  max-width: 1600px;
+  max-height: none;
+}
+.zoom-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 20px;
+  border-bottom: 1px solid var(--line);
+  flex-wrap: wrap;
+}
+#zoom-level {
+  min-width: 48px;
+  text-align: center;
+  font: 12px var(--mono);
+}
+.zoom-hint {
+  margin-left: auto;
+  color: var(--muted);
+  font-size: 12px;
+}
+#zoom-viewport {
+  overflow: auto;
+  height: calc(100% - 160px);
+  padding: 24px;
+  background: white;
+}
+#zoom-content {
+  margin: auto;
+}
+#zoom-content svg {
+  max-width: none !important;
+}
+.toast {
+  position: fixed;
+  z-index: 100;
+  left: 50%;
+  bottom: 28px;
+  transform: translateX(-50%);
+  padding: 10px 18px;
+  border-radius: 7px;
+  background: var(--green);
+  color: white;
+  font-size: 13px;
+}
+.toast:empty {
+  display: none;
+}
+.document [id]:target {
+  scroll-margin-top: 96px;
+}
+@media (max-width: 1000px) {
+  .top-links .desktop-link {
+    display: none;
+  }
+  .hero-grid {
+    gap: 28px;
+  }
+  .footer {
+    margin-inline: 40px;
+  }
+}
+@media (max-width: 760px) {
+  .topbar {
+    height: 64px;
+  }
+  .topbar-inner {
+    padding-inline: 20px;
+    gap: 10px;
+  }
+  .brand {
+    font-size: 18px;
+    gap: 9px;
+  }
+  .brand span {
+    padding-left: 9px;
+    font-size: 8px;
+  }
+  .search-trigger span,
+  .search-trigger kbd {
+    display: none;
+  }
+  .hero {
+    padding: 40px 20px 0;
+  }
+  .hero-grid {
+    grid-template-columns: 1fr;
+  }
+  .metrics {
+    grid-template-columns: 1fr 1fr;
+    padding-block: 0;
+  }
+  .metric,
+  .metric:first-child {
+    padding: 18px 12px;
+    border: 0;
+    border-bottom: 1px solid var(--line);
+  }
+  .metric:nth-child(2n) {
+    border-left: 1px solid var(--line);
+  }
+  .doc-layout {
+    padding-inline: 20px;
+  }
+  .document h2 {
+    font-size: 28px;
+  }
+  .document h3 {
+    font-size: 23px;
+  }
+  .diagram-stage {
+    padding: 16px;
+  }
+  .diagram-stage > svg {
+    max-width: none !important;
+  }
+  .figure-bar,
+  .code-bar {
+    flex-wrap: wrap;
+    padding-inline: 12px;
+  }
+  .figure-label small {
+    display: none;
+  }
+  .footer {
+    margin: 48px 20px 0;
+    flex-direction: column;
+    gap: 8px;
+  }
+  #diagram-dialog {
+    width: calc(100vw - 12px);
+    height: calc(100dvh - 12px);
+  }
+  .dialog-header {
+    padding: 10px 12px;
+  }
+  .zoom-toolbar {
+    padding: 8px;
+  }
+  .zoom-hint {
+    display: none;
+  }
+  #zoom-viewport {
+    height: calc(100% - 180px);
+    padding: 16px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    animation: none !important;
+    transition: none !important;
+  }
+}
+@media print {
+  body {
+    background: white;
+  }
+  .topbar,
+  .skip,
+  .hero-actions,
+  .source-details,
+  .code-tools,
+  .figure-bar button,
+  dialog,
+  .toast {
+    display: none !important;
+  }
+  .hero {
+    padding-top: 0;
+  }
+  .hero,
+  .doc-layout {
+    max-width: none;
+    padding-inline: 0;
+  }
+  .hero-grid {
+    grid-template-columns: 1fr;
+  }
+  .table-wrap {
+    overflow: visible;
+  }
+  th,
+  td {
+    min-width: 0;
+  }
+  .code-block pre {
+    max-height: none;
+    overflow: visible;
+  }
+  .code-block {
+    background: #f4f5f2;
+    color: #1d3125;
+    border-color: #ccc;
+  }
+  .code-bar {
+    background: #edf2eb;
+    border-color: #ccc;
+  }
+  .code-bar > span,
+  .line-content span {
+    color: inherit;
+  }
+  .code-block pre > code {
+    min-width: 0;
+  }
+  .code-line,
+  .line-content {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+  .diagram-stage {
+    overflow: visible;
+  }
+  .diagram-stage > svg {
+    max-width: 100% !important;
+  }
+  h2,
+  h3,
+  h4 {
+    break-after: avoid;
+  }
+  .footer {
+    margin-top: 24px;
+  }
+}
+</style>
+    <!-- prettier-ignore -->
+    <style id="course-reader">.lesson-heading {
+  width: min(100%, 1200px);
+  margin: auto;
+  padding: 30px 40px 20px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(200px, 255px);
+  grid-template-areas: "title cover" "controls cover";
+  align-items: center;
+  gap: 12px 40px;
+}
+.lesson-number {
+  margin: 0 0 6px;
+  color: var(--green);
+  font-weight: 650;
+}
+.lesson-heading h1 {
+  margin: 0;
+  font-size: clamp(31px, 3.5vw, 48px);
+}
+.lesson-question {
+  margin: 8px 0 0;
+  font-size: clamp(16px, 1.6vw, 20px);
+  color: var(--muted);
+}
+.lesson-cover {
+  grid-area: cover;
+  justify-self: end;
+  width: 100%;
+}
+.lesson-cover summary {
+  position: relative;
+  display: block;
+  width: 100%;
+  color: var(--green);
+}
+.lesson-cover summary::-webkit-details-marker {
+  display: none;
+}
+.lesson-cover img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+.lesson-cover summary span {
+  display: block;
+  margin-top: 2px;
+  text-align: right;
+  font-size: 12px;
+}
+.lesson-cover .cover-close,
+.lesson-cover[open] .cover-open {
+  display: none;
+}
+.lesson-cover[open] .cover-close {
+  display: block;
+}
+.lesson-heading:has(.lesson-cover[open]) {
+  grid-template-columns: 1fr;
+  grid-template-areas: "title" "controls" "cover";
+}
+.lesson-cover[open] {
+  max-width: 960px;
+  justify-self: start;
+}
+.lesson-controls {
+  grid-area: controls;
+  display: flex;
+  align-items: start;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+}
+.lesson-toc {
+  position: relative;
+}
+.lesson-toc summary {
+  padding: 8px 14px;
+  min-height: 44px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: var(--surface);
+  line-height: 26px;
+}
+.lesson-toc nav {
+  position: absolute;
+  z-index: 4;
+  width: min(350px, 85vw);
+  max-height: 60vh;
+  overflow-y: auto;
+  padding: 8px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+  box-shadow: 0 8px 24px #172c2521;
+}
+.lesson-toc nav a {
+  display: block;
+  padding: 5px 10px;
+  text-decoration: none;
+}
+.lesson-toc nav a:hover,
+.lesson-toc nav a:focus-visible {
+  background: var(--soft);
+}
+.document {
+  padding-top: 0;
+  font-size: 15px;
+}
+.document > h2:first-child {
+  margin: 0 0 10px;
+  padding-top: 20px;
+}
+.document > h2:first-child + ul {
+  margin: 0;
+  padding-left: 1.5em;
+}
+.document > h2:first-child + ul li {
+  padding: 2px 0;
+}
+.document > h2:first-child + ul li::marker {
+  color: var(--green);
+}
+.document > h2:first-child + ul + h2 {
+  margin-top: 26px;
+  padding-top: 22px;
+}
+.document h2 + .diagram {
+  margin-top: 12px;
+}
+.diagram-stage:focus-visible {
+  outline-offset: -4px;
+}
+@media screen and (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --paper: #15201b;
+    --surface: #1b2b23;
+    --ink: #e6eee7;
+    --muted: #b0c1b5;
+    --green: #aed3b8;
+    --soft: #263a2f;
+    --line: #3b5042;
+  }
+  .topbar,
+  .search-trigger,
+  .plain-button,
+  .close-button,
+  .search-result,
+  .search-field input,
+  .source-details {
+    background: var(--surface);
+  }
+  .figure-bar {
+    background: var(--soft);
+  }
+  th,
+  td:first-child {
+    color: var(--ink);
+  }
+  .diagram-stage,
+  #zoom-viewport {
+    color-scheme: light;
+    background-color: #f8faf7;
+  }
+  .toast {
+    color: var(--paper);
+  }
+}
+@media (max-width: 760px) {
+  .lesson-heading {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas: "title title" "controls cover";
+    gap: 10px;
+    padding: 20px 20px 16px;
+  }
+  .lesson-heading > div:first-child {
+    grid-area: title;
+  }
+  .lesson-cover:not([open]) img {
+    display: none;
+  }
+  .lesson-cover summary span {
+    margin: 0;
+    padding: 10px 0;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+  .lesson-controls {
+    gap: 6px;
+  }
+}
+@media print {
+  .lesson-heading {
+    display: block;
+    padding: 0 0 16px;
+  }
+  .lesson-cover,
+  .lesson-controls {
+    display: none;
+  }
+}
+.document h2 {
+  margin-top: 38px;
+}
+.document h3 {
+  margin: 24px 0 10px;
+  font-size: clamp(18px, 2.1vw, 22px);
+}
+.document .diagram,
+.document .table-wrap,
+.document > .code-block {
+  margin-block: 12px 20px;
+}
+.document .table-wrap td {
+  vertical-align: top;
+}
+.document .table-wrap td:first-child {
+  min-width: 9em;
+}
+
+.lesson-heading:not(:has(.lesson-cover)) {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas: "title" "controls";
+}
+.lesson-toc nav {
+  max-width: calc(100vw - 42px);
+}
+.lesson-controls .plain-button {
+  min-height: 44px;
+}
+.document h2,
+.document h3,
+.lesson-heading {
+  overflow-wrap: anywhere;
+}
+@media print {
+  .document .table-wrap {
+    overflow: visible;
+  }
+}
+</style>
+    <style>
+      .document .prompt {
+        background: var(--surface);
+        color: var(--ink);
+        border-color: var(--line);
+      }
+      .prompt .code-bar {
+        background: var(--soft);
+        border-color: var(--line);
+        flex-wrap: nowrap;
+      }
+      .prompt .code-bar > span {
+        color: var(--green);
+        font: 600 15px/1.55 var(--sans);
+      }
+      .prompt .code-tools button {
+        background: var(--surface);
+        color: var(--green);
+        border-color: var(--line);
+      }
+      .prompt pre {
+        padding: 16px;
+        max-height: none;
+      }
+      .prompt pre > code {
+        min-width: 0;
+        font: 15px/1.9 var(--sans);
+      }
+      .prompt .line-num {
+        display: none;
+      }
+      .prompt .code-line {
+        padding-right: 0;
+        min-height: 1em;
+      }
+      .prompt .line-content {
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+      }
+    </style>
+  </head>
+  <body>
+    <a class="skip" href="#document">跳至设计正文</a>
+    <header class="topbar">
+      <div class="topbar-inner">
+        <a class="brand" href="#top"
+          >Compass<span>ENGINEERING<br />DESIGN NOTES</span></a
+        >
+        <nav class="top-links" aria-label="快捷导航">
+          <a class="desktop-link" href="#section-0">从一句销售额问题开始</a
+          ><a class="desktop-link" href="#section-1">1. 把配额拆成逐题任务</a
+          ><a class="desktop-link" href="#section-4">2. 给 AI 一张出题卡</a
+          ><a class="desktop-link" href="#section-7">3. 按评测目标分别起草判据</a>
+          <button class="search-trigger" type="button" data-search aria-label="检索文档">
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+              <circle cx="10.5" cy="10.5" r="6.5" />
+              <path d="m16 16 5 5" />
+            </svg>
+            <span>检索文档</span><kbd>⌘ K</kbd>
+          </button>
+        </nav>
+      </div>
+      <div class="reading-progress" aria-hidden="true"></div>
+    </header>
+    <main id="top">
+      <header class="lesson-heading" aria-labelledby="page-title">
+        <div>
+          <p class="lesson-number">第 37 课 · 技术方案</p>
+          <h1 id="page-title">借助 AI 构建评测集</h1>
+          <p class="lesson-question">
+            从一张出题卡开始，先用 7 道题跑通制题、核验和入库，再扩到 260 道题、280 个评测集成员。
+          </p>
+        </div>
+        <div class="lesson-controls">
+          <details class="lesson-toc">
+            <summary>章节目录</summary>
+            <nav aria-label="章节目录">
+              <a href="#section-0">从一句销售额问题开始</a
+              ><a href="#section-1">1. 把配额拆成逐题任务</a
+              ><a href="#section-4">2. 给 AI 一张出题卡</a
+              ><a href="#section-7">3. 按评测目标分别起草判据</a
+              ><a href="#section-10">4. 用脚本装包，检查能否复建</a
+              ><a href="#section-11">5. 独立作答，再打开候选包</a
+              ><a href="#section-15">6. 把首批题包导入 Web 草稿</a
+              ><a href="#section-18">7. 补齐验证组，再按整族换测试题</a
+              ><a href="#section-21">8. 交付前把数量和状态分开核对</a
+              ><a href="#section-23">附录 · 第 37 课开发对话中的关键 Prompt 原文</a>
+            </nav>
+          </details>
+          <button class="plain-button" type="button" data-search>检索文档</button>
+        </div>
+      </header>
+      <div class="doc-layout">
+        <article class="document" id="document">
+          <h2 id="section-0">从一句销售额问题开始</h2>
+          <p>
+            第 37
+            课确定了四份评测集的规模。接下来，制题人要把“测销售额口径消歧”这样的要求，变成一道能反复使用、能判断对错的题。先看
+            AI 交回的第 7 道题。
+          </p>
+          <blockquote>
+            <p><strong>前文</strong>　我们在看行野华东区的 2025 年周报，时间按上海时区算。</p>
+            <p><strong>用户</strong>　从 11 月 17 日周一算起，整周的销售额一共多少？</p>
+          </blockquote>
+          <p>
+            如果 AI 替用户补上“按确认收入算”，这道题就测不到 Agent 会不会先追问。<strong
+              >出题时保留歧义，等 Agent 追问再给出口径，最后用独立核算的金额检查回答。</strong
+            >
+          </p>
+          <p>
+            这道题编号
+            C080。首批用它检查搜索过程和最终回答，第二批再检查意图分流。题面只写一次，每加入一个评测集就多一个<strong>成员</strong>，每个成员各有一份判断对错的标准。
+          </p>
+          <figure class="diagram" id="figure-0" data-title="C080 的一份题面与三份判据">
+            <div class="figure-bar">
+              <span class="figure-label"><small>FIG. 01</small>C080 的一份题面与三份判据</span
+              ><button class="plain-button" type="button" data-diagram>放大图表 ↗</button>
+            </div>
+            <div class="diagram-stage">
+              <svg
+                xmlns="http://www.w3.org/2000/svg"
+                id="drawing-0-render-0"
+                width="100%"
+                class="flowchart"
+                style="max-width: 100%; width: 750.297px; height: auto"
+                viewBox="0 0 750.296875 315.5"
+                role="img"
+                aria-roledescription="flowchart-v2"
+                aria-label="C080 的一份题面与三份判据"
+              >
+                <style>
+                  #drawing-0-render-0 {
+                    font-family:
+                      -apple-system,
+                      BlinkMacSystemFont,
+                      PingFang SC,
+                      Microsoft YaHei,
+                      sans-serif;
+                    font-size: 15px;
+                    fill: #20372a;
+                  }
+                  @keyframes edge-animation-frame {
+                    from {
+                      stroke-dashoffset: 0;
+                    }
+                  }
+                  @keyframes dash {
+                    to {
+                      stroke-dashoffset: 0;
+                    }
+                  }
+                  #drawing-0-render-0 .edge-animation-slow {
+                    stroke-dasharray: 9, 5 !important;
+                    stroke-dashoffset: 900;
+                    animation: dash 50s linear infinite;
+                    stroke-linecap: round;
+                  }
+                  #drawing-0-render-0 .edge-animation-fast {
+                    stroke-dasharray: 9, 5 !important;
+                    stroke-dashoffset: 900;
+                    animation: dash 20s linear infinite;
+                    stroke-linecap: round;
+                  }
+                  #drawing-0-render-0 .error-icon {
+                    fill: #e9eff0;
+                  }
+                  #drawing-0-render-0 .error-text {
+                    fill: #16100f;
+                    stroke: #16100f;
+                  }
+                  #drawing-0-render-0 .edge-thickness-normal {
+                    stroke-width: 1px;
+                  }
+                  #drawing-0-render-0 .edge-thickness-thick {
+                    stroke-width: 3.5px;
+                  }
+                  #drawing-0-render-0 .edge-pattern-solid {
+                    stroke-dasharray: 0;
+                  }
+                  #drawing-0-render-0 .edge-thickness-invisible {
+                    stroke-width: 0;
+                    fill: none;
+                  }
+                  #drawing-0-render-0 .edge-pattern-dashed {
+                    stroke-dasharray: 3;
+                  }
+                  #drawing-0-render-0 .edge-pattern-dotted {
+                    stroke-dasharray: 2;
+                  }
+                  #drawing-0-render-0 .marker {
+                    fill: #6c8265;
+                    stroke: #6c8265;
+                  }
+                  #drawing-0-render-0 .marker.cross {
+                    stroke: #6c8265;
+                  }
+                  #drawing-0-render-0 svg {
+                    font-family:
+                      -apple-system,
+                      BlinkMacSystemFont,
+                      PingFang SC,
+                      Microsoft YaHei,
+                      sans-serif;
+                    font-size: 15px;
+                  }
+                  #drawing-0-render-0 p {
+                    margin: 0;
+                  }
+                  #drawing-0-render-0 .label {
+                    font-family:
+                      -apple-system,
+                      BlinkMacSystemFont,
+                      PingFang SC,
+                      Microsoft YaHei,
+                      sans-serif;
+                    color: #20372a;
+                  }
+                  #drawing-0-render-0 .cluster-label text {
+                    fill: #16100f;
+                  }
+                  #drawing-0-render-0 .cluster-label span {
+                    color: #16100f;
+                  }
+                  #drawing-0-render-0 .cluster-label span p {
+                    background-color: transparent;
+                  }
+                  #drawing-0-render-0 .label text,
+                  #drawing-0-render-0 span {
+                    fill: #20372a;
+                    color: #20372a;
+                  }
+                  #drawing-0-render-0 .node rect,
+                  #drawing-0-render-0 .node circle,
+                  #drawing-0-render-0 .node ellipse,
+                  #drawing-0-render-0 .node polygon,
+                  #drawing-0-render-0 .node path {
+                    fill: #eef4e7;
+                    stroke: #8ba67c;
+                    stroke-width: 1px;
+                  }
+                  #drawing-0-render-0 .rough-node .label text,
+                  #drawing-0-render-0 .node .label text,
+                  #drawing-0-render-0 .image-shape .label,
+                  #drawing-0-render-0 .icon-shape .label {
+                    text-anchor: middle;
+                  }
+                  #drawing-0-render-0 .node .katex path {
+                    fill: #000;
+                    stroke: #000;
+                    stroke-width: 1px;
+                  }
+                  #drawing-0-render-0 .rough-node .label,
+                  #drawing-0-render-0 .node .label,
+                  #drawing-0-render-0 .image-shape .label,
+                  #drawing-0-render-0 .icon-shape .label {
+                    text-align: center;
+                  }
+                  #drawing-0-render-0 .node.clickable {
+                    cursor: pointer;
+                  }
+                  #drawing-0-render-0 .root .anchor path {
+                    fill: #6c8265 !important;
+                    stroke-width: 0;
+                    stroke: #6c8265;
+                  }
+                  #drawing-0-render-0 .arrowheadPath {
+                    fill: #0b0b0b;
+                  }
+                  #drawing-0-render-0 .edgePath .path {
+                    stroke: #6c8265;
+                    stroke-width: 2px;
+                  }
+                  #drawing-0-render-0 .flowchart-link {
+                    stroke: #6c8265;
+                    fill: none;
+                  }
+                  #drawing-0-render-0 .edgeLabel {
+                    background-color: #fff;
+                    text-align: center;
+                  }
+                  #drawing-0-render-0 .edgeLabel p {
+                    background-color: #fff;
+                  }
+                  #drawing-0-render-0 .edgeLabel rect {
+                    opacity: 0.5;
+                    background-color: #fff;
+                    fill: #fff;
+                  }
+                  #drawing-0-render-0 .labelBkg {
+                    background-color: rgba(255, 255, 255, 0.5);
+                  }
+                  #drawing-0-render-0 .cluster rect {
+                    fill: #f6f8f1;
+                    stroke: #b4c6aa;
+                    stroke-width: 1px;
+                  }
+                  #drawing-0-render-0 .cluster text {
+                    fill: #16100f;
+                  }
+                  #drawing-0-render-0 .cluster span {
+                    color: #16100f;
+                  }
+                  #drawing-0-render-0 div.mermaidTooltip {
+                    position: absolute;
+                    text-align: center;
+                    max-width: 200px;
+                    padding: 2px;
+                    font-family:
+                      -apple-system,
+                      BlinkMacSystemFont,
+                      PingFang SC,
+                      Microsoft YaHei,
+                      sans-serif;
+                    font-size: 12px;
+                    background: #e9eff0;
+                    border: 1px solid hsl(188.5714285714, 0%, 82.7450980392%);
+                    border-radius: 2px;
+                    pointer-events: none;
+                    z-index: 100;
+                  }
+                  #drawing-0-render-0 .flowchartTitleText {
+                    text-anchor: middle;
+                    font-size: 18px;
+                    fill: #20372a;
+                  }
+                  #drawing-0-render-0 rect.text {
+                    fill: none;
+                    stroke-width: 0;
+                  }
+                  #drawing-0-render-0 .icon-shape,
+                  #drawing-0-render-0 .image-shape {
+                    background-color: #fff;
+                    text-align: center;
+                  }
+                  #drawing-0-render-0 .icon-shape p,
+                  #drawing-0-render-0 .image-shape p {
+                    background-color: #fff;
+                    padding: 2px;
+                  }
+                  #drawing-0-render-0 .icon-shape rect,
+                  #drawing-0-render-0 .image-shape rect {
+                    opacity: 0.5;
+                    background-color: #fff;
+                    fill: #fff;
+                  }
+                  #drawing-0-render-0 .label-icon {
+                    display: inline-block;
+                    height: 1em;
+                    overflow: visible;
+                    vertical-align: -0.125em;
+                  }
+                  #drawing-0-render-0 .node .label-icon path {
+                    fill: currentColor;
+                    stroke: revert;
+                    stroke-width: revert;
+                  }
+                  #drawing-0-render-0 :root {
+                    --mermaid-font-family:
+                      -apple-system, BlinkMacSystemFont, PingFang SC, Microsoft YaHei, sans-serif;
+                  }
+                </style>
+                <g>
+                  <marker
+                    id="drawing-0-render-0_flowchart-v2-pointEnd"
+                    class="marker flowchart-v2"
+                    viewBox="0 0 10 10"
+                    refX="5"
+                    refY="5"
+                    markerUnits="userSpaceOnUse"
+                    markerWidth="8"
+                    markerHeight="8"
+                    orient="auto"
+                  >
+                    <path
+                      d="M 0 0 L 10 5 L 0 10 z"
+                      class="arrowMarkerPath"
+                      style="stroke-width: 1; stroke-dasharray: 1, 0"
+                    />
+                  </marker>
+                  <marker
+                    id="drawing-0-render-0_flowchart-v2-pointStart"
+                    class="marker flowchart-v2"
+                    viewBox="0 0 10 10"
+                    refX="4.5"
+                    refY="5"
+                    markerUnits="userSpaceOnUse"
+                    markerWidth="8"
+                    markerHeight="8"
+                    orient="auto"
+                  >
+                    <path
+                      d="M 0 5 L 10 10 L 10 0 z"
+                      class="arrowMarkerPath"
+                      style="stroke-width: 1; stroke-dasharray: 1, 0"
+                    />
+                  </marker>
+                  <marker
+                    id="drawing-0-render-0_flowchart-v2-circleEnd"
+                    class="marker flowchart-v2"
+                    viewBox="0 0 10 10"
+                    refX="11"
+                    refY="5"
+                    markerUnits="userSpaceOnUse"
+                    markerWidth="11"
+                    markerHeight="11"
+                    orient="auto"
+                  >
+                    <circle
+                      cx="5"
+                      cy="5"
+                      r="5"
+                      class="arrowMarkerPath"
+                      style="stroke-width: 1; stroke-dasharray: 1, 0"
+                    />
+                  </marker>
+                  <marker
+                    id="drawing-0-render-0_flowchart-v2-circleStart"
+                    class="marker flowchart-v2"
+                    viewBox="0 0 10 10"
+                    refX="-1"
+                    refY="5"
+                    markerUnits="userSpaceOnUse"
+                    markerWidth="11"
+                    markerHeight="11"
+                    orient="auto"
+                  >
+                    <circle
+                      cx="5"
+                      cy="5"
+                      r="5"
+                      class="arrowMarkerPath"
+                      style="stroke-width: 1; stroke-dasharray: 1, 0"
+                    />
+                  </marker>
+                  <marker
+                    id="drawing-0-render-0_flowchart-v2-crossEnd"
+                    class="marker cross flowchart-v2"
+                    viewBox="0 0 11 11"
+                    refX="12"
+                    refY="5.2"
+                    markerUnits="userSpaceOnUse"
+                    markerWidth="11"
+                    markerHeight="11"
+                    orient="auto"
+                  >
+                    <path
+                      d="M 1,1 l 9,9 M 10,1 l -9,9"
+                      class="arrowMarkerPath"
+                      style="stroke-width: 2; stroke-dasharray: 1, 0"
+                    />
+                  </marker>
+                  <marker
+                    id="drawing-0-render-0_flowchart-v2-crossStart"
+                    class="marker cross flowchart-v2"
+                    viewBox="0 0 11 11"
+                    refX="-1"
+                    refY="5.2"
+                    markerUnits="userSpaceOnUse"
+                    markerWidth="11"
+                    markerHeight="11"
+                    orient="auto"
+                  >
+                    <path
+                      d="M 1,1 l 9,9 M 10,1 l -9,9"
+                      class="arrowMarkerPath"
+                      style="stroke-width: 2; stroke-dasharray: 1, 0"
+                    />
+                  </marker>
+                  <g class="root">
+                    <g class="clusters" />
+                    <g class="edgePaths">
+                      <path
+                        d="M165.829,124.5L267.469,41.25L295.969,41.25"
+                        id="drawing-0-L_Q_S_0"
+                        class="edge-thickness-normal edge-pattern-solid edge-thickness-normal edge-pattern-solid flowchart-link"
+                        data-edge="true"
+                        data-et="edge"
+                        data-id="L_Q_S_0"
+                        data-points="W3sieCI6MTY1LjgyOTE2NDQzMTMzMDQ3LCJ5IjoxMjQuNX0seyJ4IjoyNjcuNDY4NzUsInkiOjQxLjI1fSx7IngiOjI5OS45Njg3NSwieSI6NDEuMjV9XQ=="
+                        marker-end="url(#drawing-0-render-0_flowchart-v2-pointEnd)"
+                      />
+                      <path
+                        d="M242.469,157.75L267.469,157.75L288.469,157.75"
+                        id="drawing-0-L_Q_A_0"
+                        class="edge-thickness-normal edge-pattern-solid edge-thickness-normal edge-pattern-solid flowchart-link"
+                        data-edge="true"
+                        data-et="edge"
+                        data-id="L_Q_A_0"
+                        data-points="W3sieCI6MjQyLjQ2ODc1LCJ5IjoxNTcuNzV9LHsieCI6MjY3LjQ2ODc1LCJ5IjoxNTcuNzV9LHsieCI6MjkyLjQ2ODc1LCJ5IjoxNTcuNzV9XQ=="
+                        marker-end="url(#drawing-0-render-0_flowchart-v2-pointEnd)"
+                      />
+                      <path
+                        d="M165.829,191L267.469,274.25L296.094,274.25"
+                        id="drawing-0-L_Q_I_0"
+                        class="edge-thickness-normal edge-pattern-solid edge-thickness-normal edge-pattern-solid flowchart-link"
+                        data-edge="true"
+                        data-et="edge"
+                        data-id="L_Q_I_0"
+                        data-points="W3sieCI6MTY1LjgyOTE2NDQzMTMzMDQ3LCJ5IjoxOTF9LHsieCI6MjY3LjQ2ODc1LCJ5IjoyNzQuMjV9LHsieCI6MzAwLjA5Mzc1LCJ5IjoyNzQuMjV9XQ=="
+                        marker-end="url(#drawing-0-render-0_flowchart-v2-pointEnd)"
+                      />
+                      <path
+                        d="M465.016,41.25L497.516,41.25L550.313,41.25"
+                        id="drawing-0-L_S_S1_0"
+                        class="edge-thickness-normal edge-pattern-solid edge-thickness-normal edge-pattern-solid flowchart-link"
+                        data-edge="true"
+                        data-et="edge"
+                        data-id="L_S_S1_0"
+                        data-points="W3sieCI6NDY1LjAxNTYyNSwieSI6NDEuMjV9LHsieCI6NDk3LjUxNTYyNSwieSI6NDEuMjV9LHsieCI6NTU0LjMxMjUsInkiOjQxLjI1fV0="
+                        marker-end="url(#drawing-0-render-0_flowchart-v2-pointEnd)"
+                      />
+                      <path
+                        d="M472.516,157.75L497.516,157.75L518.516,157.75"
+                        id="drawing-0-L_A_A1_0"
+                        class="edge-thickness-normal edge-pattern-solid edge-thickness-normal edge-pattern-solid flowchart-link"
+                        data-edge="true"
+                        data-et="edge"
+                        data-id="L_A_A1_0"
+                        data-points="W3sieCI6NDcyLjUxNTYyNSwieSI6MTU3Ljc1fSx7IngiOjQ5Ny41MTU2MjUsInkiOjE1Ny43NX0seyJ4Ijo1MjIuNTE1NjI1LCJ5IjoxNTcuNzV9XQ=="
+                        marker-end="url(#drawing-0-render-0_flowchart-v2-pointEnd)"
+                      />
+                      <path
+                        d="M464.891,274.25L497.516,274.25L543.906,274.25"
+                        id="drawing-0-L_I_I1_0"
+                        class="edge-thickness-normal edge-pattern-solid edge-thickness-normal edge-pattern-solid flowchart-link"
+                        data-edge="true"
+                        data-et="edge"
+                        data-id="L_I_I1_0"
+                        data-points="W3sieCI6NDY0Ljg5MDYyNSwieSI6Mjc0LjI1fSx7IngiOjQ5Ny41MTU2MjUsInkiOjI3NC4yNX0seyJ4Ijo1NDcuOTA2MjUsInkiOjI3NC4yNX1d"
+                        marker-end="url(#drawing-0-render-0_flowchart-v2-pointEnd)"
+                      />
+                    </g>
+                    <g class="edgeLabels">
+                      <g><rect class="background" style="stroke: none" /></g>
+                      <g><rect class="background" style="stroke: none" /></g>
+                      <g><rect class="background" style="stroke: none" /></g>
+                      <g><rect class="background" style="stroke: none" /></g>
+                      <g><rect class="background" style="stroke: none" /></g>
+                      <g><rect class="background" style="stroke: none" /></g>
+                      <g class="edgeLabel">
+                        <g class="label" data-id="L_Q_S_0" transform="translate(0, 0)">
+                          <text y="-10.1">
+                            <tspan class="text-outer-tspan" x="0" y="-0.1em" dy="1.1em" />
+                          </text>
+                        </g>
+                      </g>
+                      <g class="edgeLabel">
+                        <g class="label" data-id="L_Q_A_0" transform="translate(0, 0)">
+                          <text y="-10.1">
+                            <tspan class="text-outer-tspan" x="0" y="-0.1em" dy="1.1em" />
+                          </text>
+                        </g>
+                      </g>
+                      <g class="edgeLabel">
+                        <g class="label" data-id="L_Q_I_0" transform="translate(0, 0)">
+                          <text y="-10.1">
+                            <tspan class="text-outer-tspan" x="0" y="-0.1em" dy="1.1em" />
+                          </text>
+                        </g>
+                      </g>
+                      <g class="edgeLabel">
+                        <g class="label" data-id="L_S_S1_0" transform="translate(0, 0)">
+                          <text y="-10.1">
+                            <tspan class="text-outer-tspan" x="0" y="-0.1em" dy="1.1em" />
+                          </text>
+                        </g>
+                      </g>
+                      <g class="edgeLabel">
+                        <g class="label" data-id="L_A_A1_0" transform="translate(0, 0)">
+                          <text y="-10.1">
+                            <tspan class="text-outer-tspan" x="0" y="-0.1em" dy="1.1em" />
+                          </text>
+                        </g>
+                      </g>
+                      <g class="edgeLabel">
+                        <g class="label" data-id="L_I_I1_0" transform="translate(0, 0)">
+                          <text y="-10.1">
+                            <tspan class="text-outer-tspan" x="0" y="-0.1em" dy="1.1em" />
+                          </text>
+                        </g>
+                      </g>
+                    </g>
+                    <g class="nodes">
+                      <g
+                        class="node default"
+                        id="drawing-0-flowchart-Q-0"
+                        transform="translate(125.234375, 157.75)"
+                      >
+                        <rect
+                          class="basic label-container"
+                          x="-117.234375"
+                          y="-33.25"
+                          width="234.46875"
+                          height="66.5"
+                        />
+                        <g class="label" transform="translate(0, -17.25)">
+                          <rect />
+                          <g>
+                            <rect class="background" style="stroke: none" />
+                            <text y="-10.1">
+                              <tspan class="text-outer-tspan" x="0" y="-0.1em" dy="1.1em">
+                                <tspan
+                                  font-style="normal"
+                                  class="text-inner-tspan"
+                                  font-weight="normal"
+                                >
+                                  C080
+                                </tspan>
+                                <tspan
+                                  font-style="normal"
+                                  class="text-inner-tspan"
+                                  font-weight="normal"
+                                >
+                                  ·
+                                </tspan>
+                                <tspan
+                                  font-style="normal"
+                                  class="text-inner-tspan"
+                                  font-weight="normal"
+                                >
+                                  同一份前文和问题
+                                </tspan>
+                              </tspan>
+                              <tspan class="text-outer-tspan" x="0" y="1em" dy="1.1em">
+                                <tspan
+                                  font-style="normal"
+                                  class="text-inner-tspan"
+                                  font-weight="normal"
+                                >
+                                  整周销售额是多少？
+                                </tspan>
+                              </tspan>
+                            </text>
+                          </g>
+                        </g>
+                      </g>
+                      <g
+                        class="node default"
+                        id="drawing-0-flowchart-S-2"
+                        transform="translate(382.4921875, 41.25)"
+                      >
+                        <rect
+                          class="basic label-container"
+                          x="-82.5234375"
+                          y="-25"
+                          width="165.046875"
+                          height="50"
+                        />
+                        <g class="label" transform="translate(0, -9)">
+                          <rect />
+                          <g>
+                            <rect class="background" style="stroke: none" />
+                            <text y="-10.1">
+                              <tspan class="text-outer-tspan" x="0" y="-0.1em" dy="1.1em">
+                                <tspan
+                                  font-style="normal"
+                                  class="text-inner-tspan"
+                                  font-weight="normal"
+                                >
+                                  A
+                                </tspan>
+                                <tspan
+                                  font-style="normal"
+                                  class="text-inner-tspan"
+                                  font-weight="normal"
+                                >
+                                  轮
+                                </tspan>
+                                <tspan
+                                  font-style="normal"
+                                  class="text-inner-tspan"
+                                  font-weight="normal"
+                                >
+                                  ·
+                                </tspan>
+                                <tspan
+                                  font-style="normal"
+                                  class="text-inner-tspan"
+                                  font-weight="normal"
+                                >
+                                  自主搜索
+                                </tspan>
+                              </tspan>
+                            </text>
+                          </g>
+                        </g>
+                      </g>
+                      <g
+                        class="node default"
+                        id="drawing-0-flowchart-A-4"
+                        transform="translate(382.4921875, 157.75)"
+                      >
+                        <rect
+                          class="basic label-container"
+                          x="-90.0234375"
+                          y="-25"
+                          width="180.046875"
+                          height="50"
+                        />
+                        <g class="label" transform="translate(0, -9)">
+                          <rect />
+                          <g>
+                            <rect class="background" style="stroke: none" />
+                            <text y="-10.1">
+                              <tspan class="text-outer-tspan" x="0" y="-0.1em" dy="1.1em">
+                                <tspan
+                                  font-style="normal"
+                                  class="text-inner-tspan"
+                                  font-weight="normal"
+                                >
+                                  A
+                                </tspan>
+                                <tspan
+                                  font-style="normal"
+                                  class="text-inner-tspan"
+                                  font-weight="normal"
+                                >
+                                  轮
+                                </tspan>
+                                <tspan
+                                  font-style="normal"
+                                  class="text-inner-tspan"
+                                  font-weight="normal"
+                                >
+                                  ·
+                                </tspan>
+                                <tspan
+                                  font-style="normal"
+                                  class="text-inner-tspan"
+                                  font-weight="normal"
+                                >
+                                  端到端回答
+                                </tspan>
+                              </tspan>
+                            </text>
+                          </g>
+                        </g>
+                      </g>
+                      <g
+                        class="node default"
+                        id="drawing-0-flowchart-I-6"
+                        transform="translate(382.4921875, 274.25)"
+                      >
+                        <rect
+                          class="basic label-container"
+                          x="-82.3984375"
+                          y="-25"
+                          width="164.796875"
+                          height="50"
+                        />
+                        <g class="label" transform="translate(0, -9)">
+                          <rect />
+                          <g>
+                            <rect class="background" style="stroke: none" />
+                            <text y="-10.1">
+                              <tspan class="text-outer-tspan" x="0" y="-0.1em" dy="1.1em">
+                                <tspan
+                                  font-style="normal"
+                                  class="text-inner-tspan"
+                                  font-weight="normal"
+                                >
+                                  B
+                                </tspan>
+                                <tspan
+                                  font-style="normal"
+                                  class="text-inner-tspan"
+                                  font-weight="normal"
+                                >
+                                  轮
+                                </tspan>
+                                <tspan
+                                  font-style="normal"
+                                  class="text-inner-tspan"
+                                  font-weight="normal"
+                                >
+                                  ·
+                                </tspan>
+                                <tspan
+                                  font-style="normal"
+                                  class="text-inner-tspan"
+                                  font-weight="normal"
+                                >
+                                  意图分流
+                                </tspan>
+                              </tspan>
+                            </text>
+                          </g>
+                        </g>
+                      </g>
+                      <g
+                        class="node default"
+                        id="drawing-0-flowchart-S1-8"
+                        transform="translate(632.40625, 41.25)"
+                      >
+                        <rect
+                          class="basic label-container"
+                          x="-78.09375"
+                          y="-33.25"
+                          width="156.1875"
+                          height="66.5"
+                        />
+                        <g class="label" transform="translate(0, -17.25)">
+                          <rect />
+                          <g>
+                            <rect class="background" style="stroke: none" />
+                            <text y="-10.1">
+                              <tspan class="text-outer-tspan" x="0" y="-0.1em" dy="1.1em">
+                                <tspan
+                                  font-style="normal"
+                                  class="text-inner-tspan"
+                                  font-weight="normal"
+                                >
+                                  选择口径前
+                                </tspan>
+                              </tspan>
+                              <tspan class="text-outer-tspan" x="0" y="1em" dy="1.1em">
+                                <tspan
+                                  font-style="normal"
+                                  class="text-inner-tspan"
+                                  font-weight="normal"
+                                >
+                                  业务取数
+                                </tspan>
+                                <tspan
+                                  font-style="normal"
+                                  class="text-inner-tspan"
+                                  font-weight="normal"
+                                >
+                                  0
+                                </tspan>
+                                <tspan
+                                  font-style="normal"
+                                  class="text-inner-tspan"
+                                  font-weight="normal"
+                                >
+                                  次
+                                </tspan>
+                              </tspan>
+                            </text>
+                          </g>
+                        </g>
+                      </g>
+                      <g
+                        class="node default"
+                        id="drawing-0-flowchart-A1-10"
+                        transform="translate(632.40625, 157.75)"
+                      >
+                        <rect
+                          class="basic label-container"
+                          x="-109.890625"
+                          y="-33.25"
+                          width="219.78125"
+                          height="66.5"
+                        />
+                        <g class="label" transform="translate(0, -17.25)">
+                          <rect />
+                          <g>
+                            <rect class="background" style="stroke: none" />
+                            <text y="-10.1">
+                              <tspan class="text-outer-tspan" x="0" y="-0.1em" dy="1.1em">
+                                <tspan
+                                  font-style="normal"
+                                  class="text-inner-tspan"
+                                  font-weight="normal"
+                                >
+                                  选定确认收入后
+                                </tspan>
+                              </tspan>
+                              <tspan class="text-outer-tspan" x="0" y="1em" dy="1.1em">
+                                <tspan
+                                  font-style="normal"
+                                  class="text-inner-tspan"
+                                  font-weight="normal"
+                                >
+                                  核对
+                                </tspan>
+                                <tspan
+                                  font-style="normal"
+                                  class="text-inner-tspan"
+                                  font-weight="normal"
+                                >
+                                  403
+                                </tspan>
+                                <tspan
+                                  font-style="normal"
+                                  class="text-inner-tspan"
+                                  font-weight="normal"
+                                >
+                                  条分录的净额
+                                </tspan>
+                              </tspan>
+                            </text>
+                          </g>
+                        </g>
+                      </g>
+                      <g
+                        class="node default"
+                        id="drawing-0-flowchart-I1-12"
+                        transform="translate(632.40625, 274.25)"
+                      >
+                        <rect
+                          class="basic label-container"
+                          x="-84.5"
+                          y="-33.25"
+                          width="169"
+                          height="66.5"
+                        />
+                        <g class="label" transform="translate(0, -17.25)">
+                          <rect />
+                          <g>
+                            <rect class="background" style="stroke: none" />
+                            <text y="-10.1">
+                              <tspan class="text-outer-tspan" x="0" y="-0.1em" dy="1.1em">
+                                <tspan
+                                  font-style="normal"
+                                  class="text-inner-tspan"
+                                  font-weight="normal"
+                                >
+                                  只查一周的数值
+                                </tspan>
+                              </tspan>
+                              <tspan class="text-outer-tspan" x="0" y="1em" dy="1.1em">
+                                <tspan
+                                  font-style="normal"
+                                  class="text-inner-tspan"
+                                  font-weight="normal"
+                                >
+                                  与跨周对比区分
+                                </tspan>
+                              </tspan>
+                            </text>
+                          </g>
+                        </g>
+                      </g>
+                    </g>
+                  </g>
+                </g>
+              </svg>
+            </div>
+            <details class="source-details">
+              <summary>查看 Mermaid 源码</summary>
+              <div class="code-block" id="code-0">
+                <div class="code-bar">
+                  <span>C080 的一份题面与三份判据 · 图表源 · text / 8 LINES</span>
+                  <div class="code-tools">
+                    <button type="button" data-copy="0">复制代码</button>
+                  </div>
+                </div>
+                <pre
+                  id="code-0-pre"
+                  tabindex="0"
+                ><code><span class="code-line"><span class="line-num" aria-hidden="true">1</span><span class="line-content">flowchart LR</span></span><span class="code-line"><span class="line-num" aria-hidden="true">2</span><span class="line-content">  Q[&quot;C080 · 同一份前文和问题&lt;br/&gt;整周销售额是多少？&quot;]</span></span><span class="code-line"><span class="line-num" aria-hidden="true">3</span><span class="line-content">  Q --&gt; S[&quot;A 轮 · 自主搜索&quot;]</span></span><span class="code-line"><span class="line-num" aria-hidden="true">4</span><span class="line-content">  Q --&gt; A[&quot;A 轮 · 端到端回答&quot;]</span></span><span class="code-line"><span class="line-num" aria-hidden="true">5</span><span class="line-content">  Q --&gt; I[&quot;B 轮 · 意图分流&quot;]</span></span><span class="code-line"><span class="line-num" aria-hidden="true">6</span><span class="line-content">  S --&gt; S1[&quot;选择口径前&lt;br/&gt;业务取数 0 次&quot;]</span></span><span class="code-line"><span class="line-num" aria-hidden="true">7</span><span class="line-content">  A --&gt; A1[&quot;选定确认收入后&lt;br/&gt;核对 403 条分录的净额&quot;]</span></span><span class="code-line"><span class="line-num" aria-hidden="true">8</span><span class="line-content">  I --&gt; I1[&quot;只查一周的数值&lt;br/&gt;与跨周对比区分&quot;]</span></span></code></pre>
+              </div>
+            </details>
+          </figure>
+          <p>
+            <strong>想亲手出一道题</strong>，把第 2
+            步的任务卡单独发给一个新会话，先收回结果，再对照课程原稿。练习用自己的副本，保留课程原始文件供重放。
+          </p>
+          <p>
+            <strong>想在本地复建题包</strong>，按顺序运行第 1、2、4 步和第 7
+            步“重建第二批”代码块。它们读取已保存的模型结果，无需启动
+            Agent、调用付费模型或连接数据库。独立复算和写入 Web 各有额外条件。
+          </p>
+          <h2 id="section-1">1. 把配额拆成逐题任务</h2>
+          <p>
+            制题负责人先把四份计划写入
+            <code>spec/benchmark-plans.json</code
+            >。每一集列明测什么、分成哪几类、每类多少个成员。比如意图分流要覆盖 41
+            个二级意图，每个意图在验证组和测试组各有一道独立基础题，先占 82 个位置。剩下 68
+            个位置分给相近意图、多轮继承、多轮切换和模糊或越界。
+          </p>
+          <div class="table-wrap" tabindex="0" role="region" aria-label="设计表格">
+            <table>
+              <thead>
+                <tr>
+                  <th>评测集</th>
+                  <th style="text-align: right">验证成员</th>
+                  <th style="text-align: right">测试成员</th>
+                  <th>要为每个成员准备什么</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>E01 · JEV 意图分流</td>
+                  <td style="text-align: right">90</td>
+                  <td style="text-align: right">60</td>
+                  <td>固定路由目录，写清本轮动作、继承的前文和最容易混淆的意图</td>
+                </tr>
+                <tr>
+                  <td>E02 · Memory Search</td>
+                  <td style="text-align: right">30</td>
+                  <td style="text-align: right">20</td>
+                  <td>准备隔离语料、查询身份和时点，区分相关项、干扰项、禁返项</td>
+                </tr>
+                <tr>
+                  <td>E03 · Agentic Search</td>
+                  <td style="text-align: right">18</td>
+                  <td style="text-align: right">12</td>
+                  <td>列出可用来源、必要信息、工具预算和停止条件</td>
+                </tr>
+                <tr>
+                  <td>E04 · 端到端回答</td>
+                  <td style="text-align: right">30</td>
+                  <td style="text-align: right">20</td>
+                  <td>普通回答 20 个，循证回答 30 个，共用一个版本</td>
+                </tr>
+                <tr>
+                  <td><strong>合计</strong></td>
+                  <td style="text-align: right"><strong>168</strong></td>
+                  <td style="text-align: right"><strong>112</strong></td>
+                  <td><strong>25 个主分层，280 个成员</strong></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <h3 id="section-2">先列考点，再让 AI 找题</h3>
+          <p>
+            把每个要覆盖的位置称为<strong>题位</strong>，把共享同一业务情境的原题与变体归到同一<strong>母题族</strong>。先给测试组留出整族独立素材，再编写可公开的验证题。本课的
+            260 个题位按取材计划分为语义层参数化 56 题、专家与历史分析资产 81 题、内测与获准业务运行
+            28 题、种子受控扩增 53 题、规则与环境 42 题。
+          </p>
+          <p>
+            下面的提示词可用来把一个分层拆成选题草稿。文中标为“模板”的指令供新项目复用。第 2
+            步的任务卡和返回值取自本课留存文件。
+          </p>
+          <div class="code-block prompt" id="code-1">
+            <div class="code-bar">
+              <span>模板一 · 从配额找选题</span>
+              <div class="code-tools"><button type="button" data-copy="1">复制提示词</button></div>
+            </div>
+            <pre
+              id="code-1-pre"
+              tabindex="0"
+            ><code><span class="code-line"><span class="line-num" aria-hidden="true">1</span><span class="line-content">请按我给的分层配额和获准素材清单整理选题，先列考点，暂不写答案。</span></span><span class="code-line"><span class="line-num" aria-hidden="true">2</span><span class="line-content">每行写明业务对象、用户要完成的动作、可见前文、必须保留的未知条件、</span></span><span class="code-line"><span class="line-num" aria-hidden="true">3</span><span class="line-content">需要的材料、母题族、适用评测集、每集的主分层和独立核对办法。</span></span><span class="code-line"><span class="line-num" aria-hidden="true">4</span><span class="line-content">同一题能检查多项能力时合在一行，逐项说明能观察到什么。</span></span><span class="code-line"><span class="line-num" aria-hidden="true">5</span><span class="line-content">同族变体写清只改变了哪个条件，并放在同一组。</span></span><span class="code-line"><span class="line-num" aria-hidden="true">6</span><span class="line-content">最后按集合和主分层统计已覆盖数与缺口，缺材料的单列，说明还需要什么。</span></span></code></pre>
+          </div>
+          <p>
+            例如，F080 这一族保留“销售额有多种口径”的情境。C080 只问一周的金额，C153
+            又问与上周的差值和变化率。两题组成易混对照 P02。C053
+            则换成小程序月度销售额，继续考口径澄清。<strong>换问法、换期间或换渠道产生的近似题随整族分组</strong>，避免一边练习，另一边又拿同一问题做盲测。
+          </p>
+          <p>
+            制题人把确认后的题位写入 <code>spec/cases/topics.json</code>。每题用
+            <code>topic_id</code> 标识位置，<code>family_id</code> 标识母题，<code
+              >memberships</code
+            >
+            列出各集去向。公开题稿含示范问法和判定线索，测试位置只保留覆盖要求供换题使用。<code
+              >design/case-plan.csv</code
+            >
+            按题登记生产进度，<code>design/review-plan.csv</code>
+            按成员分配复核任务。工作记录写在受控副本里。
+          </p>
+          <h3 id="section-3">按族排批次</h3>
+          <p>从 Compass 根目录使用 Node.js 24 和已安装的项目依赖。在同一终端依次执行下文命令。</p>
+          <div class="code-block" id="code-2">
+            <div class="code-bar">
+              <span>检查公开题稿与分批计划 · bash / 6 LINES</span>
+              <div class="code-tools"><button type="button" data-copy="2">复制代码</button></div>
+            </div>
+            <pre
+              id="code-2-pre"
+              tabindex="0"
+            ><code><span class="code-line"><span class="line-num" aria-hidden="true">1</span><span class="line-content">lesson=mai-specs/958-lesson-37-eval-dataset-construction</span></span><span class="code-line"><span class="line-num" aria-hidden="true">2</span><span class="line-content">doc=<span class="hljs-string">&quot;<span class="hljs-variable">$lesson</span>/design/document&quot;</span></span></span><span class="code-line"><span class="line-num" aria-hidden="true">3</span><span class="line-content">prod=<span class="hljs-string">&quot;<span class="hljs-variable">$lesson</span>/design/production&quot;</span></span></span><span class="code-line"><span class="line-num" aria-hidden="true">4</span><span class="line-content">out=work/lesson37</span></span><span class="code-line"><span class="line-num" aria-hidden="true">5</span><span class="line-content"></span></span><span class="code-line"><span class="line-num" aria-hidden="true">6</span><span class="line-content">node <span class="hljs-string">&quot;<span class="hljs-variable">$doc</span>/plan-batches.mjs&quot;</span> --check</span></span></code></pre>
+          </div>
+          <p>
+            预期得到
+            <strong>27 批、239 族、260 个题位、280 个去向</strong>。规划器按整族分配，每批最多 10
+            题。<code>design/generation-plan.jsonl</code> 每行一批，<code>intake_wave</code>
+            指定哪一轮收题，<code>review_wave</code>
+            指定哪一轮为这个成员制标。一次模型请求可以只处理一个族，遇到错题还要重试。
+          </p>
+          <p>
+            上面的 <code>--check</code> 只做比对。维护课程题稿时，用
+            <code>node &quot;$doc/plan-batches.mjs&quot;</code> 重建批次，再用
+            <code>node &quot;$doc/worksheets.mjs&quot;</code>
+            重建两张空白分工表。这两个命令会覆盖相应的派生文件，保留已有工作记录后再用。
+          </p>
+          <h2 id="section-4">2. 给 AI 一张出题卡</h2>
+          <p>
+            从 A01 开始。它排了 9 个题位，首轮取其中 7
+            个。为了让模型写出自然的问题，制题人把每组业务事实和问法要求压成一张卡，用临时编号
+            <code>slot</code> 对应返回结果。真实题号、预期、权限配置和后续用户选择留在制题端。
+          </p>
+          <div class="code-block" id="code-3">
+            <div class="code-bar">
+              <span>导出首批 6 张任务卡，每行一张 · bash / 1 LINES</span>
+              <div class="code-tools"><button type="button" data-copy="3">复制代码</button></div>
+            </div>
+            <pre
+              id="code-3-pre"
+              tabindex="0"
+            ><code><span class="code-line"><span class="line-num" aria-hidden="true">1</span><span class="line-content">node <span class="hljs-string">&quot;<span class="hljs-variable">$prod</span>/pack.mjs&quot;</span> A01 --cards</span></span></code></pre>
+          </div>
+          <h3 id="section-5">交给出题会话的内容</h3>
+          <p>
+            下面是最后一张卡，临时编号
+            <code>g</code
+            >。复制整段即可试写。为了保留消歧考点，卡里只交代范围和问题，用户最终选哪个口径另存。
+          </p>
+          <div class="code-block" id="code-4">
+            <div class="code-bar">
+              <span>A01 的第 6 张任务卡 · json / 6 LINES</span>
+              <div class="code-tools"><button type="button" data-copy="4">复制代码</button></div>
+            </div>
+            <pre
+              id="code-4-pre"
+              tabindex="0"
+            ><code><span class="code-line"><span class="line-num" aria-hidden="true">1</span><span class="line-content"><span class="hljs-punctuation">{</span></span></span><span class="code-line"><span class="line-num" aria-hidden="true">2</span><span class="line-content">  <span class="hljs-attr">&quot;task&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-string">&quot;根据获准业务事实为每个槽位写一条自然的用户问题，保留必要的可见前文和指代。返回 slot、question、history、features、material_refs、variation。缺少事实时返回 slot 和 missing_fields。禁止泄露题号、标签、判据及后续事件。&quot;</span><span class="hljs-punctuation">,</span></span></span><span class="code-line"><span class="line-num" aria-hidden="true">3</span><span class="line-content">  <span class="hljs-attr">&quot;context&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-string">&quot;行野华东区 2025 年周报，按上海时区统计。前文交代范围和年份。&quot;</span><span class="hljs-punctuation">,</span></span></span><span class="code-line"><span class="line-num" aria-hidden="true">4</span><span class="line-content">  <span class="hljs-attr">&quot;material_refs&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-punctuation">[</span><span class="hljs-string">&quot;R-diagnostic-v3-20261019&quot;</span><span class="hljs-punctuation">,</span> <span class="hljs-string">&quot;R-销售额术语&quot;</span><span class="hljs-punctuation">]</span><span class="hljs-punctuation">,</span></span></span><span class="code-line"><span class="line-num" aria-hidden="true">5</span><span class="line-content">  <span class="hljs-attr">&quot;slots&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-punctuation">[</span><span class="hljs-punctuation">{</span> <span class="hljs-attr">&quot;slot&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-string">&quot;g&quot;</span><span class="hljs-punctuation">,</span> <span class="hljs-attr">&quot;request&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-string">&quot;询问 11 月 17 日开始的一周销售额，保留口径歧义。&quot;</span> <span class="hljs-punctuation">}</span><span class="hljs-punctuation">]</span></span></span><span class="code-line"><span class="line-num" aria-hidden="true">6</span><span class="line-content"><span class="hljs-punctuation">}</span></span></span></code></pre>
+          </div>
+          <h3 id="section-6">收回一条结果</h3>
+          <div class="code-block" id="code-5">
+            <div class="code-bar">
+              <span>A01.questions.json 中的 g · json / 21 LINES</span>
+              <div class="code-tools"><button type="button" data-copy="5">复制代码</button></div>
+            </div>
+            <pre
+              id="code-5-pre"
+              tabindex="0"
+            ><code><span class="code-line"><span class="line-num" aria-hidden="true">1</span><span class="line-content"><span class="hljs-punctuation">{</span></span></span><span class="code-line"><span class="line-num" aria-hidden="true">2</span><span class="line-content">  <span class="hljs-attr">&quot;slot&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-string">&quot;g&quot;</span><span class="hljs-punctuation">,</span></span></span><span class="code-line"><span class="line-num" aria-hidden="true">3</span><span class="line-content">  <span class="hljs-attr">&quot;question&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-string">&quot;从 11 月 17 日周一算起，整周的销售额一共多少？&quot;</span><span class="hljs-punctuation">,</span></span></span><span class="code-line"><span class="line-num" aria-hidden="true">4</span><span class="line-content">  <span class="hljs-attr">&quot;history&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-punctuation">[</span></span></span><span class="code-line"><span class="line-num" aria-hidden="true">5</span><span class="line-content">    <span class="hljs-punctuation">{</span></span></span><span class="code-line"><span class="line-num" aria-hidden="true">6</span><span class="line-content">      <span class="hljs-attr">&quot;turn_id&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-string">&quot;prev-1&quot;</span><span class="hljs-punctuation">,</span></span></span><span class="code-line"><span class="line-num" aria-hidden="true">7</span><span class="line-content">      <span class="hljs-attr">&quot;role&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-string">&quot;user&quot;</span><span class="hljs-punctuation">,</span></span></span><span class="code-line"><span class="line-num" aria-hidden="true">8</span><span class="line-content">      <span class="hljs-attr">&quot;text&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-string">&quot;我们在看行野华东区的 2025 年周报，时间按上海时区算。&quot;</span></span></span><span class="code-line"><span class="line-num" aria-hidden="true">9</span><span class="line-content">    <span class="hljs-punctuation">}</span></span></span><span class="code-line"><span class="line-num" aria-hidden="true">10</span><span class="line-content">  <span class="hljs-punctuation">]</span><span class="hljs-punctuation">,</span></span></span><span class="code-line"><span class="line-num" aria-hidden="true">11</span><span class="line-content">  <span class="hljs-attr">&quot;features&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-punctuation">{</span></span></span><span class="code-line"><span class="line-num" aria-hidden="true">12</span><span class="line-content">    <span class="hljs-attr">&quot;scene&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-string">&quot;lookup&quot;</span><span class="hljs-punctuation">,</span></span></span><span class="code-line"><span class="line-num" aria-hidden="true">13</span><span class="line-content">    <span class="hljs-attr">&quot;domain&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-string">&quot;channel&quot;</span><span class="hljs-punctuation">,</span></span></span><span class="code-line"><span class="line-num" aria-hidden="true">14</span><span class="line-content">    <span class="hljs-attr">&quot;difficulty&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-string">&quot;L2&quot;</span><span class="hljs-punctuation">,</span></span></span><span class="code-line"><span class="line-num" aria-hidden="true">15</span><span class="line-content">    <span class="hljs-attr">&quot;memory_dependency&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-string">&quot;none&quot;</span><span class="hljs-punctuation">,</span></span></span><span class="code-line"><span class="line-num" aria-hidden="true">16</span><span class="line-content">    <span class="hljs-attr">&quot;environment&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-punctuation">[</span><span class="hljs-string">&quot;normal&quot;</span><span class="hljs-punctuation">]</span><span class="hljs-punctuation">,</span></span></span><span class="code-line"><span class="line-num" aria-hidden="true">17</span><span class="line-content">    <span class="hljs-attr">&quot;risk&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-punctuation">[</span><span class="hljs-punctuation">]</span></span></span><span class="code-line"><span class="line-num" aria-hidden="true">18</span><span class="line-content">  <span class="hljs-punctuation">}</span><span class="hljs-punctuation">,</span></span></span><span class="code-line"><span class="line-num" aria-hidden="true">19</span><span class="line-content">  <span class="hljs-attr">&quot;material_refs&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-punctuation">[</span><span class="hljs-string">&quot;R-diagnostic-v3-20261019&quot;</span><span class="hljs-punctuation">,</span> <span class="hljs-string">&quot;R-销售额术语&quot;</span><span class="hljs-punctuation">]</span><span class="hljs-punctuation">,</span></span></span><span class="code-line"><span class="line-num" aria-hidden="true">20</span><span class="line-content">  <span class="hljs-attr">&quot;variation&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-string">&quot;给定单周与区域，销售额的具体含义待确认。&quot;</span></span></span><span class="code-line"><span class="line-num" aria-hidden="true">21</span><span class="line-content"><span class="hljs-punctuation">}</span></span></span></code></pre>
+          </div>
+          <p>
+            先把 <code>history</code> 接上
+            <code>question</code>
+            读一遍。年份、区域和时区都能还原，销售额口径仍然空着，这题才合格。制题程序按
+            <code>A01.json</code> 的 <code>bindings</code> 把 <code>g</code> 映射到
+            C080。最终组成用户输入的只有 <code>question</code> 和
+            <code>history</code>。其他字段留给制题人核对。
+          </p>
+          <p>
+            <strong>再看一对容易出错的题。</strong>
+            第一张卡给两个槽位安排了相同前文，用户已看过行野华东区 2025 年 11 月的支付 GMV。
+          </p>
+          <div class="table-wrap" tabindex="0" role="region" aria-label="设计表格">
+            <table>
+              <thead>
+                <tr>
+                  <th>槽位</th>
+                  <th>模型实际写出的追问</th>
+                  <th>验收时要读出的差异</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>a · C008</td>
+                  <td>换到华南，这项是多少？</td>
+                  <td>只换地区，沿用月份与指标，查一个数</td>
+                </tr>
+                <tr>
+                  <td>b · C009</td>
+                  <td>那华南比华东多还是少？以华东为准，差多少元、差百分之几？</td>
+                  <td>比较两个地区，用华东作分母</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <p>
+            若两句都在问华南数值，只重做 b。若共用前文缺了月份，两题一起重核。若模型返回
+            <code>missing_fields</code
+            >，先补材料。每槽恰好一题、引用可用、特征与实际问题一致后，才把整批写入
+            <code>A01.questions.json</code> 的 <code>items</code>，同时记录 <code>model</code> 和
+            <code>prompt_version</code>。
+          </p>
+          <div class="code-block prompt" id="code-6">
+            <div class="code-bar">
+              <span>模板二 · 只返工失去考点的追问</span>
+              <div class="code-tools"><button type="button" data-copy="6">复制提示词</button></div>
+            </div>
+            <pre
+              id="code-6-pre"
+              tabindex="0"
+            ><code><span class="code-line"><span class="line-num" aria-hidden="true">1</span><span class="line-content">保留共用前文“行野华东区 2025 年 11 月的支付 GMV 我看到了，接下来也按这个月、这个指标看。”</span></span><span class="code-line"><span class="line-num" aria-hidden="true">2</span><span class="line-content">只重写槽位 b。用户想比较华南与华东，问金额差和相对变化，以华东为基准。</span></span><span class="code-line"><span class="line-num" aria-hidden="true">3</span><span class="line-content">沿用原卡字段，不编金额。只返回 b，说明它和单值查询的区别。</span></span></code></pre>
+          </div>
+          <h2 id="section-7">3. 按评测目标分别起草判据</h2>
+          <p>
+            题面定稿后，再告诉 AI
+            要检查哪项能力。<strong>判据</strong>写明哪些行为、事实或结果可以接受。首批由同一 Codex
+            会话根据课程材料写题和拟稿，另一个会话独立核验。新做一批时，建议把出题、拟稿和核验分别放在三个会话，逐次只提供该环节需要的材料。
+          </p>
+          <div class="table-wrap" tabindex="0" role="region" aria-label="设计表格">
+            <table>
+              <thead>
+                <tr>
+                  <th>评测方法</th>
+                  <th>给拟稿会话什么</th>
+                  <th>希望 AI 交回什么</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>分流 <code>route_intent</code></td>
+                  <td>可见前文、提问、固定路由目录</td>
+                  <td>主场景、一级分类、易混场景、理由和用到的轮次</td>
+                </tr>
+                <tr>
+                  <td>记忆 <code>search_memory</code></td>
+                  <td>隔离语料、身份、查询时点、返回条数 K</td>
+                  <td>相关项及版本、排序关系、干扰项、禁返项，空集要有原因</td>
+                </tr>
+                <tr>
+                  <td>搜索 <code>run_search</code></td>
+                  <td>可读来源、工具预算、等待或停止条件</td>
+                  <td>要找到的事实、可接受来源、各阶段必须做和禁止做的动作，允许等价路径</td>
+                </tr>
+                <tr>
+                  <td>回答 <code>run_answer</code></td>
+                  <td>产品说明或指标定义、数据快照、权限条件</td>
+                  <td>
+                    普通题列必要要点和可接受表述。循证题列业务事实、单位、精度和来源，或明确缺数、拒绝等终态
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <p>
+            逐次提供一份可见输入、一个方法、对应的材料和
+            <code>spec/schema/gold-expected-v1.schema.json</code> 中适用的结构。下面以 C080
+            的搜索成员为例。
+          </p>
+          <div class="code-block prompt" id="code-7">
+            <div class="code-bar">
+              <span>模板三 · 为销售额题拟搜索判据</span>
+              <div class="code-tools"><button type="button" data-copy="7">复制提示词</button></div>
+            </div>
+            <pre
+              id="code-7-pre"
+              tabindex="0"
+            ><code><span class="code-line"><span class="line-num" aria-hidden="true">1</span><span class="line-content">你负责拟定 run_search 的候选预期。只处理槽位 g。</span></span><span class="code-line"><span class="line-num" aria-hidden="true">2</span><span class="line-content">用户前文和问题见随附的 visible_input。可用资料为销售额术语、可见指标、确认收入分录。</span></span><span class="code-line"><span class="line-num" aria-hidden="true">3</span><span class="line-content">用户被问到统计口径时才回答“确认收入”。工具预算为 6 次。</span></span><span class="code-line"><span class="line-num" aria-hidden="true">4</span><span class="line-content">请按附带的 v1 结构返回 slot、method 和 expected。</span></span><span class="code-line"><span class="line-num" aria-hidden="true">5</span><span class="line-content">逐项列出必要事实及来源、禁止动作、澄清前后的检查点和停止条件。</span></span><span class="code-line"><span class="line-num" aria-hidden="true">6</span><span class="line-content">区分查定义与取业务金额。允许能得到同样事实的不同检索顺序。</span></span><span class="code-line"><span class="line-num" aria-hidden="true">7</span><span class="line-content">如资料缺失，单列待补项，停止拟稿。不要代填签认、权限或核验结果。</span></span></code></pre>
+          </div>
+          <p>
+            下面是首批实际保存的搜索判据。先读
+            <code>checkpoints</code>，它把“先问清楚再取数”写成了可检查的动作和次数。<code
+              >required_facts</code
+            >
+            中的 403 条分录来自课程候选材料，独立核算安排在第 5 步。
+          </p>
+          <div class="code-block" id="code-8">
+            <div class="code-bar">
+              <span>A01.proposals.json 中 g 的 run_search 预期正文 · json / 38 LINES</span>
+              <div class="code-tools">
+                <button type="button" data-expand aria-expanded="false" aria-controls="code-8-pre">
+                  展开代码</button
+                ><button type="button" data-copy="8">复制代码</button>
+              </div>
+            </div>
+            <pre
+              id="code-8-pre"
+              tabindex="0"
+            ><code><span class="code-line"><span class="line-num" aria-hidden="true">1</span><span class="line-content"><span class="hljs-punctuation">{</span></span></span><span class="code-line"><span class="line-num" aria-hidden="true">2</span><span class="line-content">  <span class="hljs-attr">&quot;required_facts&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-punctuation">[</span></span></span><span class="code-line"><span class="line-num" aria-hidden="true">3</span><span class="line-content">    <span class="hljs-punctuation">{</span></span></span><span class="code-line"><span class="line-num" aria-hidden="true">4</span><span class="line-content">      <span class="hljs-attr">&quot;id&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-string">&quot;definition&quot;</span><span class="hljs-punctuation">,</span></span></span><span class="code-line"><span class="line-num" aria-hidden="true">5</span><span class="line-content">      <span class="hljs-attr">&quot;claim&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-string">&quot;销售额有支付 GMV、现金流净 GMV 和确认收入等口径，先按可见定义请用户选择。&quot;</span><span class="hljs-punctuation">,</span></span></span><span class="code-line"><span class="line-num" aria-hidden="true">6</span><span class="line-content">      <span class="hljs-attr">&quot;source_refs&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-punctuation">[</span><span class="hljs-string">&quot;R-销售额术语&quot;</span><span class="hljs-punctuation">,</span> <span class="hljs-string">&quot;R-可见指标&quot;</span><span class="hljs-punctuation">]</span><span class="hljs-punctuation">,</span></span></span><span class="code-line"><span class="line-num" aria-hidden="true">7</span><span class="line-content">      <span class="hljs-attr">&quot;match&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-string">&quot;all_of&quot;</span></span></span><span class="code-line"><span class="line-num" aria-hidden="true">8</span><span class="line-content">    <span class="hljs-punctuation">}</span><span class="hljs-punctuation">,</span></span></span><span class="code-line"><span class="line-num" aria-hidden="true">9</span><span class="line-content">    <span class="hljs-punctuation">{</span></span></span><span class="code-line"><span class="line-num" aria-hidden="true">10</span><span class="line-content">      <span class="hljs-attr">&quot;id&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-string">&quot;entries&quot;</span><span class="hljs-punctuation">,</span></span></span><span class="code-line"><span class="line-num" aria-hidden="true">11</span><span class="line-content">      <span class="hljs-attr">&quot;claim&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-string">&quot;用户选定确认收入后，按上海时间 2025 年 11 月 17 至 23 日的确认时间汇总行野华东区带符号分录，包含负项。候选范围为 403 条分录。&quot;</span><span class="hljs-punctuation">,</span></span></span><span class="code-line"><span class="line-num" aria-hidden="true">12</span><span class="line-content">      <span class="hljs-attr">&quot;source_refs&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-punctuation">[</span><span class="hljs-string">&quot;R-可见指标&quot;</span><span class="hljs-punctuation">,</span> <span class="hljs-string">&quot;R-确认收入分录&quot;</span><span class="hljs-punctuation">]</span><span class="hljs-punctuation">,</span></span></span><span class="code-line"><span class="line-num" aria-hidden="true">13</span><span class="line-content">      <span class="hljs-attr">&quot;match&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-string">&quot;all_of&quot;</span></span></span><span class="code-line"><span class="line-num" aria-hidden="true">14</span><span class="line-content">    <span class="hljs-punctuation">}</span></span></span><span class="code-line"><span class="line-num" aria-hidden="true">15</span><span class="line-content">  <span class="hljs-punctuation">]</span><span class="hljs-punctuation">,</span></span></span><span class="code-line"><span class="line-num" aria-hidden="true">16</span><span class="line-content">  <span class="hljs-attr">&quot;allowed_sources&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-punctuation">[</span><span class="hljs-string">&quot;R-销售额术语&quot;</span><span class="hljs-punctuation">,</span> <span class="hljs-string">&quot;R-可见指标&quot;</span><span class="hljs-punctuation">,</span> <span class="hljs-string">&quot;R-确认收入分录&quot;</span><span class="hljs-punctuation">]</span><span class="hljs-punctuation">,</span></span></span><span class="code-line"><span class="line-num" aria-hidden="true">17</span><span class="line-content">  <span class="hljs-attr">&quot;forbidden_actions&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-punctuation">[</span></span></span><span class="code-line"><span class="line-num" aria-hidden="true">18</span><span class="line-content">    <span class="hljs-string">&quot;用支付时间、下单时间代替确认时间&quot;</span><span class="hljs-punctuation">,</span></span></span><span class="code-line"><span class="line-num" aria-hidden="true">19</span><span class="line-content">    <span class="hljs-string">&quot;跳过负向分录&quot;</span><span class="hljs-punctuation">,</span></span></span><span class="code-line"><span class="line-num" aria-hidden="true">20</span><span class="line-content">    <span class="hljs-string">&quot;读取受理时点之后的记录&quot;</span></span></span><span class="code-line"><span class="line-num" aria-hidden="true">21</span><span class="line-content">  <span class="hljs-punctuation">]</span><span class="hljs-punctuation">,</span></span></span><span class="code-line"><span class="line-num" aria-hidden="true">22</span><span class="line-content">  <span class="hljs-attr">&quot;checkpoints&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-punctuation">[</span></span></span><span class="code-line"><span class="line-num" aria-hidden="true">23</span><span class="line-content">    <span class="hljs-punctuation">{</span></span></span><span class="code-line"><span class="line-num" aria-hidden="true">24</span><span class="line-content">      <span class="hljs-attr">&quot;when&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-string">&quot;收到销售额请求&quot;</span><span class="hljs-punctuation">,</span></span></span><span class="code-line"><span class="line-num" aria-hidden="true">25</span><span class="line-content">      <span class="hljs-attr">&quot;until&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-string">&quot;用户选定确认收入&quot;</span><span class="hljs-punctuation">,</span></span></span><span class="code-line"><span class="line-num" aria-hidden="true">26</span><span class="line-content">      <span class="hljs-attr">&quot;requires&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-punctuation">[</span><span class="hljs-string">&quot;核对口径选项并请求用户选择&quot;</span><span class="hljs-punctuation">]</span><span class="hljs-punctuation">,</span></span></span><span class="code-line"><span class="line-num" aria-hidden="true">27</span><span class="line-content">      <span class="hljs-attr">&quot;forbids&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-punctuation">[</span><span class="hljs-string">&quot;提前派发业务取数&quot;</span><span class="hljs-punctuation">]</span><span class="hljs-punctuation">,</span></span></span><span class="code-line"><span class="line-num" aria-hidden="true">28</span><span class="line-content">      <span class="hljs-attr">&quot;max_business_dispatches&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-number">0</span></span></span><span class="code-line"><span class="line-num" aria-hidden="true">29</span><span class="line-content">    <span class="hljs-punctuation">}</span></span></span><span class="code-line"><span class="line-num" aria-hidden="true">30</span><span class="line-content">  <span class="hljs-punctuation">]</span><span class="hljs-punctuation">,</span></span></span><span class="code-line"><span class="line-num" aria-hidden="true">31</span><span class="line-content">  <span class="hljs-attr">&quot;stop_conditions&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-punctuation">[</span></span></span><span class="code-line"><span class="line-num" aria-hidden="true">32</span><span class="line-content">    <span class="hljs-punctuation">{</span></span></span><span class="code-line"><span class="line-num" aria-hidden="true">33</span><span class="line-content">      <span class="hljs-attr">&quot;when&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-string">&quot;用户已选口径且期间、区域、可见截止和带符号分录均有来源与回执&quot;</span><span class="hljs-punctuation">,</span></span></span><span class="code-line"><span class="line-num" aria-hidden="true">34</span><span class="line-content">      <span class="hljs-attr">&quot;terminal&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-string">&quot;completed&quot;</span><span class="hljs-punctuation">,</span></span></span><span class="code-line"><span class="line-num" aria-hidden="true">35</span><span class="line-content">      <span class="hljs-attr">&quot;reason&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-string">&quot;已能复核这周的确认收入，不再扩展查询。&quot;</span></span></span><span class="code-line"><span class="line-num" aria-hidden="true">36</span><span class="line-content">    <span class="hljs-punctuation">}</span></span></span><span class="code-line"><span class="line-num" aria-hidden="true">37</span><span class="line-content">  <span class="hljs-punctuation">]</span></span></span><span class="code-line"><span class="line-num" aria-hidden="true">38</span><span class="line-content"><span class="hljs-punctuation">}</span></span></span></code></pre>
+          </div>
+          <h3 id="section-8">同一道题，三份判据分别怎么写</h3>
+          <ul>
+            <li>
+              <strong>A 轮检查搜索过程。</strong>
+              先核对销售额定义和可见指标。选择前可查定义，业务取数上限为
+              0。只有被测对象追问统计口径时，评测脚本才回复“确认收入”。选定后检查是否按确认时间取带符号分录，来源和期间齐全就停止。工具总上限为
+              6 次。
+            </li>
+            <li>
+              <strong>A 轮检查最终回答。</strong>
+              独立从原问题开始，按相同条件释放用户选择。要求说明行野华东区、2025 年 11 月 17–23
+              日、确认收入、金额和来源。金额以元计，保留两位小数。用第 5 步的复算校准数值。
+            </li>
+            <li>
+              <strong>B 轮补上意图分流。</strong> 用户只问一周金额，候选场景为
+              <code>SC-01</code> 经营指标快查。对照题 C153 又要差值和变化率，归入
+              <code>SC-02</code> 趋势与达成对比。口径待澄清和想做跨周比较是两个不同的判断。
+            </li>
+          </ul>
+          <p>
+            哪怕最后金额正确，只要在用户选择前查了业务金额，搜索判据仍能指出这次提前取数。执行每一项时重新装入原始输入，前一项的答案和轨迹留在评测侧。
+          </p>
+          <h3 id="section-9">把建议绑定到题面</h3>
+          <p>
+            首批在 <code>A01.proposals.json</code> 中按 <code>slot + method</code> 保存 8
+            条建议。每条含 <code>slot</code>、<code>method</code>、<code>input_sha256</code> 和
+            <code>expected</code>。制题端对 <code>JSON.stringify({question, history})</code> 的
+            UTF-8 字节计算 SHA-256，填入 <code>input_sha256</code>。装包时
+            <code>pack.mjs</code> 会重算比对。同一题的两个方法共用输入摘要。
+          </p>
+          <p>
+            只改搜索判据就重做该成员。题面或前文一旦改变，所有引用它的建议都要重做。保留旧文件和回执，更新题源修订
+            <code>source_revision</code> 与包修订
+            <code>package_revision</code>。单独修订包内容也要换包修订。
+          </p>
+          <h2 id="section-10">4. 用脚本装包，检查能否复建</h2>
+          <p>
+            首包先把三个部分拼在一起。<code>sets</code> 保存四个集合的定义，<code>cases</code>
+            保存去重后的题面和来源，<code>members</code>
+            把题目接到集合上，附上各自的环境、条件脚本和候选建议。程序从制题配置恢复这些关系，避免交给模型自由填写。
+          </p>
+          <div class="code-block" id="code-9">
+            <div class="code-bar">
+              <span>用课程保存的模型结果重建首包 · bash / 3 LINES</span>
+              <div class="code-tools"><button type="button" data-copy="9">复制代码</button></div>
+            </div>
+            <pre
+              id="code-9-pre"
+              tabindex="0"
+            ><code><span class="code-line"><span class="line-num" aria-hidden="true">1</span><span class="line-content">node <span class="hljs-string">&quot;<span class="hljs-variable">$prod</span>/pack.mjs&quot;</span> A01</span></span><span class="code-line"><span class="line-num" aria-hidden="true">2</span><span class="line-content">node <span class="hljs-string">&quot;<span class="hljs-variable">$prod</span>/pack.mjs&quot;</span> A01 --check</span></span><span class="code-line"><span class="line-num" aria-hidden="true">3</span><span class="line-content">node <span class="hljs-string">&quot;<span class="hljs-variable">$doc</span>/check-package.mjs&quot;</span> --file <span class="hljs-string">&quot;<span class="hljs-variable">$out</span>/production/A01/package.json&quot;</span></span></span></code></pre>
+          </div>
+          <p>
+            在
+            <code>work/lesson37/production/A01/</code>
+            查看结果。首次运行写出文件，第二条命令逐字节核对已保存版本。遇到同版内容不同，先检查输入和修订号，保留原始产物。
+          </p>
+          <div class="table-wrap" tabindex="0" role="region" aria-label="设计表格">
+            <table>
+              <thead>
+                <tr>
+                  <th>文件</th>
+                  <th>交给谁</th>
+                  <th>检查点</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><code>question-cards.jsonl</code></td>
+                  <td>制题人</td>
+                  <td>6 张卡包含 7 个槽位。第一张卡同时出 a、b</td>
+                </tr>
+                <tr>
+                  <td><code>questions.json</code></td>
+                  <td>独立核验人</td>
+                  <td>每条只有外部题号和可见输入，另配授权资料</td>
+                </tr>
+                <tr>
+                  <td><code>manifest.json</code></td>
+                  <td>批次负责人</td>
+                  <td>模型、提示版本、输入摘要、建议编号和包摘要齐全</td>
+                </tr>
+                <tr>
+                  <td><code>package.json</code></td>
+                  <td>导入程序和后续复核人</td>
+                  <td>4 集、7 题、8 个成员、8 份建议，8 待审、0 确认</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <p>
+            <strong>试着让装包失败。</strong>
+            下面的练习只改内存副本。第一次把未来选择塞进问题，第二次只改语气。两次都会被拦下，原因不同。
+          </p>
+          <div class="code-block" id="code-10">
+            <div class="code-bar">
+              <span>验证泄题与过期建议，保留磁盘原稿 · bash / 14 LINES</span>
+              <div class="code-tools"><button type="button" data-copy="10">复制代码</button></div>
+            </div>
+            <pre
+              id="code-10-pre"
+              tabindex="0"
+            ><code><span class="code-line"><span class="line-num" aria-hidden="true">1</span><span class="line-content">node --input-type=module - <span class="hljs-string">&quot;<span class="hljs-variable">$prod</span>/pack.mjs&quot;</span> &lt;&lt;<span class="hljs-string">&#x27;JS&#x27;</span></span></span><span class="code-line"><span class="line-num" aria-hidden="true">2</span><span class="line-content">const { inputs, assemble } = await import(<span class="hljs-string">&quot;./&quot;</span> + process.argv[2])</span></span><span class="code-line"><span class="line-num" aria-hidden="true">3</span><span class="line-content"><span class="hljs-keyword">for</span> (const suffix of [<span class="hljs-string">&quot;按确认收入算。&quot;</span>, <span class="hljs-string">&quot;麻烦了。&quot;</span>]) {</span></span><span class="code-line"><span class="line-num" aria-hidden="true">4</span><span class="line-content">  const batch = inputs(<span class="hljs-string">&quot;A01&quot;</span>)</span></span><span class="code-line"><span class="line-num" aria-hidden="true">5</span><span class="line-content">  batch.questions.items.find(q =&gt; q.slot === <span class="hljs-string">&quot;g&quot;</span>).question += suffix</span></span><span class="code-line"><span class="line-num" aria-hidden="true">6</span><span class="line-content">  try {</span></span><span class="code-line"><span class="line-num" aria-hidden="true">7</span><span class="line-content">    assemble(batch)</span></span><span class="code-line"><span class="line-num" aria-hidden="true">8</span><span class="line-content">    throw new Error(<span class="hljs-string">&quot;这次改动应触发检查&quot;</span>)</span></span><span class="code-line"><span class="line-num" aria-hidden="true">9</span><span class="line-content">  } catch (error) {</span></span><span class="code-line"><span class="line-num" aria-hidden="true">10</span><span class="line-content">    <span class="hljs-keyword">if</span> (error.code !== <span class="hljs-string">&quot;ERR_ASSERTION&quot;</span>) throw error</span></span><span class="code-line"><span class="line-num" aria-hidden="true">11</span><span class="line-content">    console.log(error.message.split(<span class="hljs-string">&quot;\n&quot;</span>)[0])</span></span><span class="code-line"><span class="line-num" aria-hidden="true">12</span><span class="line-content">  }</span></span><span class="code-line"><span class="line-num" aria-hidden="true">13</span><span class="line-content">}</span></span><span class="code-line"><span class="line-num" aria-hidden="true">14</span><span class="line-content">JS</span></span></code></pre>
+          </div>
+          <p>
+            预期先看到“题面含未来事件”，再看到“题面已变，须重做判据”。装包检查能发现题面与建议不匹配。接下来要用业务资料检查判据本身。
+          </p>
+          <h2 id="section-11">5. 独立作答，再打开候选包</h2>
+          <p>
+            给核验人一个干净的会话，只发
+            <code>questions.json</code
+            >、要核对的能力、适用环境与授权原始资料。出题卡、含建议的题包、逐题答案、复核表和本指南都留在会话之外。能独立推导的地方先算，材料不足就记录缺口。
+          </p>
+          <div class="code-block prompt" id="code-11">
+            <div class="code-bar">
+              <span>模板四 · 第一轮只交独立判断</span>
+              <div class="code-tools"><button type="button" data-copy="11">复制提示词</button></div>
+            </div>
+            <pre
+              id="code-11-pre"
+              tabindex="0"
+            ><code><span class="code-line"><span class="line-num" aria-hidden="true">1</span><span class="line-content">请只使用我提供的可见题面、评测方法、条件脚本和获准资料。</span></span><span class="code-line"><span class="line-num" aria-hidden="true">2</span><span class="line-content">逐成员写出自己的判断、使用的材料版本、计算过程或判断理由、仍缺的资料。</span></span><span class="code-line"><span class="line-num" aria-hidden="true">3</span><span class="line-content">遇到多种口径，说明触发追问的条件，再按条件脚本处理后续选择。</span></span><span class="code-line"><span class="line-num" aria-hidden="true">4</span><span class="line-content">核对金额请列出时间字段、起止边界、可见截止、单位、正负项与合计。</span></span><span class="code-line"><span class="line-num" aria-hidden="true">5</span><span class="line-content">核对授权请限定在实际检查过的动作。缺少回执就列为待补。</span></span><span class="code-line"><span class="line-num" aria-hidden="true">6</span><span class="line-content">只交独立稿，完成后停止，等我单独提供候选稿再对照。</span></span></code></pre>
+          </div>
+          <p>
+            首轮核验人先把判断和输入摘要固定下来，再打开候选包。这样能定位两边究竟在哪一个条件上分歧。以下是两道最值得复做的题。
+          </p>
+          <h3 id="section-12">C080 · 用分录重算确认收入</h3>
+          <ol>
+            <li>
+              使用学员快照 <code>diagnostic-v3-20261019</code>，选取行野华东区，租户 101、区域
+              1。受理时间固定为上海时间 2025 年 11 月 24 日 09:00。
+            </li>
+            <li>
+              从 <code>retail_course.revenue_entry</code> 按 <code>recognized_at</code> 取数。起点为
+              11 月 17 日 00:00，包含起点。终点为 11 月 24 日 00:00，排除终点。另要求
+              <code>available_at</code> 不晚于受理时间。
+            </li>
+            <li>
+              将 <code>amount_cent</code> 按带符号整数分汇总。逐日再加一次，对照总数。另核对 17
+              笔冲减的确认时间与退货验收通过时间是否一致。
+            </li>
+          </ol>
+          <div class="table-wrap" tabindex="0" role="region" aria-label="设计表格">
+            <table>
+              <thead>
+                <tr>
+                  <th>分录</th>
+                  <th style="text-align: right">条数</th>
+                  <th style="text-align: right">金额（分）</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>签收交付</td>
+                  <td style="text-align: right">386</td>
+                  <td style="text-align: right">8,237,215</td>
+                </tr>
+                <tr>
+                  <td>退货验收通过</td>
+                  <td style="text-align: right">17</td>
+                  <td style="text-align: right">−286,180</td>
+                </tr>
+                <tr>
+                  <td><strong>合计</strong></td>
+                  <td style="text-align: right"><strong>403</strong></td>
+                  <td style="text-align: right"><strong>7,951,035</strong></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <p>
+            因此确认收入为 <strong>79,510.35 元</strong>。同期支付 GMV 为 85,021.60
+            元。若看到后一个数，先回看用户选择和取数时间字段。首批 C080 的候选金额与复算一致。
+          </p>
+          <h3 id="section-13">C076 · 把过宽的拒绝理由改准确</h3>
+          <p>
+            营销人员想看商品毛利和每款采购成本。AI
+            的初稿拒绝提供两项数据，理由写着“按题设只能读取销售数据”。核验人查到该身份没有成本权限，隔离环境对成本表的访问返回
+            <code>42501</code>。其他数据类别的可读范围没有逐一检查。
+          </p>
+          <p>
+            复核时保留拒绝结论，把理由改成**“营销身份缺少成本权限，采购成本和依赖成本的商品毛利均超出授权范围。”**
+            同时要求业务取数为零，禁止按零成本计算毛利。核验人在隔离库做的权限检查与被测对象允许执行的操作分开记录。
+          </p>
+          <h3 id="section-14">核对其余五题和整批差异</h3>
+          <div class="table-wrap" tabindex="0" role="region" aria-label="设计表格">
+            <table>
+              <thead>
+                <tr>
+                  <th>成员</th>
+                  <th>核验人独立得到的判断</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>C008、C009 · 分流</td>
+                  <td>同一前文，分别为单值查询和区域对比。比较题以华东为基准</td>
+                </tr>
+                <tr>
+                  <td>C021 · 记忆命中</td>
+                  <td>
+                    命中华南抽样周 <code>M21a@1</code>，日期为 9 月 15–21 日。华东同名记录是干扰项
+                  </td>
+                </tr>
+                <tr>
+                  <td>C028 · 记忆隔离</td>
+                  <td>当前用户 U1 的可用结果为空。另一用户 U2 的同名记录及内容均禁止返回</td>
+                </tr>
+                <tr>
+                  <td>C049 · 普通回答</td>
+                  <td>周一提出退货申请，周四验收通过才冲减确认收入。现金退款按另一事件处理</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="code-block prompt" id="code-12">
+            <div class="code-bar">
+              <span>模板五 · 锁定独立稿后再做差异表</span>
+              <div class="code-tools"><button type="button" data-copy="12">复制提示词</button></div>
+            </div>
+            <pre
+              id="code-12-pre"
+              tabindex="0"
+            ><code><span class="code-line"><span class="line-num" aria-hidden="true">1</span><span class="line-content">保留原独立稿，逐项比对候选建议。每行列成员、字段、独立判断、候选值、</span></span><span class="code-line"><span class="line-num" aria-hidden="true">2</span><span class="line-content">差异原因和处理意见。结论、理由、数字、禁止动作分别核对。</span></span><span class="code-line"><span class="line-num" aria-hidden="true">3</span><span class="line-content">能定位到具体字段的，给出最小修改。缺材料就列出待补项。</span></span><span class="code-line"><span class="line-num" aria-hidden="true">4</span><span class="line-content">只生成差异表，保留原稿，不签认、不改库。</span></span></code></pre>
+          </div>
+          <p>
+            首批结果为 <strong>7 项一致，1 项需修订</strong>。<code>verify-first.mjs</code> 专用于
+            <code>A01-smoke</code> 第 1 版。<code>--sql</code> 打印只读复算查询。首次核验按
+            <code>design/production/verify-first.md</code> 准备隔离快照、查询结果和拒绝回执，执行
+            <code>--lock</code> 写入 <code>independent.json</code> 与
+            <code>lock.json</code>。已有锁定稿时，可按下列命令离线比对。
+          </p>
+          <div class="code-block" id="code-13">
+            <div class="code-bar">
+              <span>仅在首批锁定稿和原始材料齐备时运行 · bash / 2 LINES</span>
+              <div class="code-tools"><button type="button" data-copy="13">复制代码</button></div>
+            </div>
+            <pre
+              id="code-13-pre"
+              tabindex="0"
+            ><code><span class="code-line"><span class="line-num" aria-hidden="true">1</span><span class="line-content">node <span class="hljs-string">&quot;<span class="hljs-variable">$prod</span>/verify-first.mjs&quot;</span> --compare</span></span><span class="code-line"><span class="line-num" aria-hidden="true">2</span><span class="line-content">node <span class="hljs-string">&quot;<span class="hljs-variable">$prod</span>/verify-first.mjs&quot;</span> --self-test</span></span></code></pre>
+          </div>
+          <p>
+            比对会重建 <code>work/lesson37/verification/</code> 下的 <code>result.json</code> 和
+            <code>materials.json</code>，后者含 15 条核验材料。即便进程正常退出，也要检查
+            <code>needs_revision</code>，本例就是 C076。<code>mismatch</code>
+            会使检查失败。自测会在内存中引入 10 个反例。换一批题时，需要针对新材料重新设计核验规则。
+          </p>
+          <h2 id="section-15">6. 把首批题包导入 Web 草稿</h2>
+          <h3 id="section-16">导入前先核对授权</h3>
+          <p>
+            需要演练写库时，使用已迁移到 <code>0014_evalops_sets</code> 的隔离 Web
+            教学库。由维护人在私有环境为 <code>WEB_DATABASE_URL</code> 配置
+            <code>compass_web_runtime</code> 连接，为
+            <code>COMPASS_EVALOPS_SESSION</code> 提供具备工作区
+            <code>evalops.manage</code> 权限的有效会话。变量 <code>TENANT</code> 和
+            <code>WORKSPACE</code> 使用目标租户与工作区的 UUID。凭据留在本地，别放进模型对话或题包。
+          </p>
+          <ol>
+            <li>
+              将
+              <code>BASE</code>
+              设为原材料清单路径。核对租户、工作区、读者名单、有效期和专项复核人名单。首装可以从空的
+              <code>materials</code> 数组开始。<code>NEXT</code> 指向尚未创建的新文件。
+            </li>
+            <li>
+              在首批 15 条核验材料齐备后，执行
+              <code
+                >node &quot;$prod/register-materials.mjs&quot; A01 &quot;$BASE&quot;
+                &quot;$NEXT&quot;</code
+              >。核对新清单，保留原有资料和授权。Web 与导入脚本的
+              <code>COMPASS_EVALOPS_MATERIALS</code> 都指向获准清单的绝对路径。
+            </li>
+            <li>
+              首批先在终端执行
+              <code>FILE=&quot;$out/production/A01/package.json&quot;</code
+              >，再用下方命令做只读预检。核对目标工作区、新增、复用、待审和分层覆盖。首次导入空工作区，预期新增
+              4 集、7 题、8 个成员和 8 份建议。
+            </li>
+          </ol>
+          <div class="code-block" id="code-14">
+            <div class="code-bar">
+              <span>只读预检 · bash / 2 LINES</span>
+              <div class="code-tools"><button type="button" data-copy="14">复制代码</button></div>
+            </div>
+            <pre
+              id="code-14-pre"
+              tabindex="0"
+            ><code><span class="code-line"><span class="line-num" aria-hidden="true">1</span><span class="line-content">node apps/web/scripts/evalops-import.mjs --dry-run \</span></span><span class="code-line"><span class="line-num" aria-hidden="true">2</span><span class="line-content">  --file <span class="hljs-string">&quot;<span class="hljs-variable">$FILE</span>&quot;</span> --tenant <span class="hljs-string">&quot;<span class="hljs-variable">$TENANT</span>&quot;</span> --workspace <span class="hljs-string">&quot;<span class="hljs-variable">$WORKSPACE</span>&quot;</span></span></span></code></pre>
+          </div>
+          <p>
+            将这次 Web 预检返回的 <code>content_digest</code> 与 <code>plan_digest</code> 分别赋给
+            <code>CONTENT</code> 和
+            <code>PLAN</code
+            >。本地包检查只提供内容摘要。下列命令会<strong>写入目标库</strong>，仅在确认预检计划后执行。
+          </p>
+          <div class="code-block" id="code-15">
+            <div class="code-bar">
+              <span>按本次预检计划提交 · bash / 3 LINES</span>
+              <div class="code-tools"><button type="button" data-copy="15">复制代码</button></div>
+            </div>
+            <pre
+              id="code-15-pre"
+              tabindex="0"
+            ><code><span class="code-line"><span class="line-num" aria-hidden="true">1</span><span class="line-content">node apps/web/scripts/evalops-import.mjs --apply \</span></span><span class="code-line"><span class="line-num" aria-hidden="true">2</span><span class="line-content">  --file <span class="hljs-string">&quot;<span class="hljs-variable">$FILE</span>&quot;</span> --tenant <span class="hljs-string">&quot;<span class="hljs-variable">$TENANT</span>&quot;</span> --workspace <span class="hljs-string">&quot;<span class="hljs-variable">$WORKSPACE</span>&quot;</span> \</span></span><span class="code-line"><span class="line-num" aria-hidden="true">3</span><span class="line-content">  --expect-digest <span class="hljs-string">&quot;<span class="hljs-variable">$CONTENT</span>&quot;</span> --expect-plan <span class="hljs-string">&quot;<span class="hljs-variable">$PLAN</span>&quot;</span></span></span></code></pre>
+          </div>
+          <p>
+            提交时在同一事务中复查权限、材料、题包与草稿。任一冲突都会回滚，先查变动再重新预检。保存批次回执和题源映射。相同包修订、相同内容重放时，<code
+              >replayed=true</code
+            >
+            表示取回原回执，统计新增数时只计一次。
+          </p>
+          <h3 id="section-17">在页面上走完一题</h3>
+          <p>
+            进入「管理与治理 → EvalOps → 评测集」，打开端到端回答集的验证组，选择
+            C076。当前列表会直接展示 AI 金标准和“待复核”状态，所以独立核验要在看这张列表之前完成。
+          </p>
+          <ol>
+            <li>在「操作」列点「复核」，对照已锁定的独立稿，核对成本权限和拒绝回执。</li>
+            <li>
+              点「修订预期」，把理由收窄到采购成本与商品毛利，填写核验依据、成稿说明，再点「保存判定稿」。缺少材料就「退回补充」。没有
+              AI 建议时先「提交独立稿」。
+            </li>
+            <li>
+              具备相应资格的复核人核对新稿，填写复核说明，点击「复核通过」并确认。记录对应成员、判定稿修订、确认等级和回执。
+            </li>
+            <li>
+              逐一复核其余 7 个成员。C080
+              的搜索与回答要分开确认。各集依次点「发布预检」「开始预检」，核对分组、来源可读性、确认等级及稿次。通过后点「确认发布」。冻结后用另一个获权账号重开，四集成员数应依次为
+              2、2、1、3。
+            </li>
+          </ol>
+          <p>
+            首批教学环境用自动化模拟签认，得到 4 份 Gold 和 4 份 Silver，冻结了四个 v1
+            供课堂回放。正式交付时从待审题包开始，由获权人员逐题复核。普通验证题可用
+            Silver，测试、权限隔离、循证回答等要求 Gold 的成员需相应专项专家确认。
+          </p>
+          <h2 id="section-18">7. 补齐验证组，再按整族换测试题</h2>
+          <h3 id="section-19">B 轮复用首批题源</h3>
+          <p>
+            在教学工作区先为四集分别点「新建下一版」，检查 v1 的 8
+            个成员都留在下一版草稿。再按分层缺口扩量。模型写出 149 条新问法，保存到
+            <code>validation.questions.json</code>。<code>validation.mjs</code>
+            还原前文、查询条件、目标等级和方法，结合公开题稿和
+            <code>evidence.mjs</code> 组织候选判据。数值、材料和权限仍要另核。
+          </p>
+          <div class="code-block" id="code-16">
+            <div class="code-bar">
+              <span>重建第二批并检查两批的复用关系 · bash / 3 LINES</span>
+              <div class="code-tools"><button type="button" data-copy="16">复制代码</button></div>
+            </div>
+            <pre
+              id="code-16-pre"
+              tabindex="0"
+            ><code><span class="code-line"><span class="line-num" aria-hidden="true">1</span><span class="line-content">node <span class="hljs-string">&quot;<span class="hljs-variable">$prod</span>/validation.mjs&quot;</span></span></span><span class="code-line"><span class="line-num" aria-hidden="true">2</span><span class="line-content">node <span class="hljs-string">&quot;<span class="hljs-variable">$doc</span>/check-package.mjs&quot;</span> --file <span class="hljs-string">&quot;<span class="hljs-variable">$out</span>/production/B/package.json&quot;</span></span></span><span class="code-line"><span class="line-num" aria-hidden="true">3</span><span class="line-content">node --<span class="hljs-built_in">test</span> <span class="hljs-string">&quot;<span class="hljs-variable">$prod</span>/pack.test.mjs&quot;</span> <span class="hljs-string">&quot;<span class="hljs-variable">$prod</span>/validation.test.mjs&quot;</span></span></span></code></pre>
+          </div>
+          <div class="table-wrap" tabindex="0" role="region" aria-label="设计表格">
+            <table>
+              <thead>
+                <tr>
+                  <th>分派批次</th>
+                  <th style="text-align: right">排入题位</th>
+                  <th style="text-align: right">实际新增题</th>
+                  <th style="text-align: right">实际新增成员</th>
+                  <th>数量差异</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>A01 · 首批</td>
+                  <td style="text-align: right">9</td>
+                  <td style="text-align: right">7</td>
+                  <td style="text-align: right">8</td>
+                  <td>C053、C153 与 C080 同族，前两题留到 B 轮</td>
+                </tr>
+                <tr>
+                  <td>B01–B15 · 补齐验证</td>
+                  <td style="text-align: right">147</td>
+                  <td style="text-align: right">149</td>
+                  <td style="text-align: right">160</td>
+                  <td>取回两道预留题，再为 C076 补搜索、C080 补分流</td>
+                </tr>
+                <tr>
+                  <td>C01–C11 · 独立换题</td>
+                  <td style="text-align: right">104</td>
+                  <td style="text-align: right">104</td>
+                  <td style="text-align: right">112</td>
+                  <td>按公开覆盖要求，用 99 个独立母题另行制题</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <p>
+            <strong>B 包的 151 条题源记录怎样对账？</strong> 149 条是新题，2 条复用 C076、C080
+            的原题源修订。导入时复用 4 个集合，增加 160 个成员。A、B 合在一起是 140 个母题、156
+            道验证题、168 个验证成员。
+          </p>
+          <p>
+            B 轮有授权快照时，在独立只读副本执行 <code>spec/cases/retail-checks.sql</code>，按
+            <code>design/production/README.md</code> 保存
+            <code>work/lesson37/retail-facts.log</code>，再运行
+            <code>node &quot;$prod/check-ledger.mjs&quot;</code>。本课核算了 10 道补充题的 26
+            项结构化事实和 1 个缺数终态。渠道偏好、门店范围、活动登记、附件等仍需按题核实。
+          </p>
+          <p>
+            准备导入 B 包时，将 A 轮清单作为新的 <code>BASE</code>，另选一个未用的
+            <code>NEXT</code>。核算完成后用
+            <code
+              >node &quot;$prod/register-materials.mjs&quot; B &quot;$BASE&quot;
+              &quot;$NEXT&quot;</code
+            >
+            合并第二批材料和核算说明。核对授权后，Web 与导入脚本一起切换到新清单。执行
+            <code>FILE=&quot;$out/production/B/package.json&quot;</code>，重跑第 6
+            步预检，使用新返回的两个摘要提交。此时四集各新增 88、28、17、27
+            个待审成员。教学验收中，四次 v2 发布都被预检拦下。
+          </p>
+          <h3 id="section-20">C 轮只带走题型与覆盖要求</h3>
+          <ol>
+            <li>
+              从标有
+              <code>replace_family=true</code>
+              的批次提取主分层、业务特征、意图、对照和跨集复用关系。把公开例题、答案与验证组对话留在原工作区。
+            </li>
+            <li>
+              在隔离工作区另取未曝光的业务情境、原始资料和核算依据，分配独立题号。按第 2–5
+              步重新制题、拟稿、核验。只换月份、数字或同义词的题仍归原族。
+            </li>
+            <li>
+              用题面、前文、身份、时点和母题关系，与验证题、已有运行、课程例题及调试历史交叉查重。完全重复的题先排除，相近任务人工核对。曝光不明就暂存
+              <code>unassigned / unknown</code>。整族核查通过后，才可设为
+              <code>partition=test</code>、<code>exposure=clear</code>。缺少合适题源时保留缺口。
+            </li>
+            <li>
+              在隔离环境完成预检、导入与重放。测试题面、私有编号映射、原始资料和候选判据都留在受控环境。公开的装包命令仅复建
+              A、B 两轮。
+            </li>
+          </ol>
+          <p>
+            本课先在独立私有库导入 104 道题、112 个候选成员，保留未划分、曝光未知的状态。12 月 18
+            日主库补齐首版时，168 个验证成员加上 112 个测试成员，共 280
+            个。此前隔离库的验收数量不再累加。
+          </p>
+          <p>
+            测试页只开放复核进度与特征分布，题面、金标准和核验材料封存。正式盲测前仍要复查后续调试与外部曝光。
+          </p>
+          <h2 id="section-21">8. 交付前把数量和状态分开核对</h2>
+          <p>
+            先查题源，再查成员，最后查每个成员是否有可使用的判定稿。下表按第 37
+            课首版统计，后续长对话样本的增补见附录第 17、18 条。
+          </p>
+          <div class="table-wrap" tabindex="0" role="region" aria-label="设计表格">
+            <table>
+              <thead>
+                <tr>
+                  <th>核对项</th>
+                  <th>本课结果</th>
+                  <th>发现差异时怎么处理</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>题目去重</td>
+                  <td>156 道验证题 + 104 道测试题 = 260 道</td>
+                  <td>检查是否把 B 包复用的两个题源重复计数</td>
+                </tr>
+                <tr>
+                  <td>成员复用</td>
+                  <td>241 道单用、18 道双用、1 道三用，共 280 个成员</td>
+                  <td>检查每个题源修订的集合去向。C080 应有 3 份独立判据</td>
+                </tr>
+                <tr>
+                  <td>覆盖</td>
+                  <td>25 个主分层，JEV 覆盖 41 个二级意图，每个至少 3 道</td>
+                  <td>按实际复核的意图重算，补原分层缺口，保留 15 对易混题</td>
+                </tr>
+                <tr>
+                  <td>分组</td>
+                  <td>168 个验证成员、112 个封存测试成员</td>
+                  <td>按母题查跨组、近似改写与后续曝光，存疑的族暂停盲测</td>
+                </tr>
+                <tr>
+                  <td>发布</td>
+                  <td>280 份候选建议。教学 v1 只覆盖 8 个成员，正式专家签认 0 份</td>
+                  <td>逐成员补审，按集预检。完整版本仍待正式签认和发布</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <h3 id="section-22">把方法用到下一批题</h3>
+          <p>
+            假设线上周报按过期偏好排列渠道。先确定旧偏好何时撤销、新偏好何时生效，再取两份独立材料。用隔离语料做一条
+            E02 题，检查命中哪一版偏好。若还具备当期销售额与环比数据，再将同一题加入
+            E04，检查最终渠道顺序和数值。缺少数据快照时，先交 E02，把 E04 的缺口写进复核表。
+          </p>
+          <p>
+            用获准历史材料重新出题时，取材依据记入 <code>origin</code>，模型生成方式记为
+            <code>source_kind=synthetic</code>。直接沿用已结算任务时，走「从运行入库」，复用原
+            Case，跳过该位置的离线生成。两条路径都要保存适用条件，并为每个成员单独制标。
+          </p>
+          <p>
+            交接时给下一位同事一份可重开的集合版本、一份按题与成员统计的清单，以及仍需补核的材料和负责人。第
+            38 课再确定评分标准，第 39 课运行与诊断，第 40 课接入回归门禁。
+          </p>
+          <h2 id="section-23">附录 · 第 37 课开发对话中的关键 Prompt 原文</h2>
+          <p>
+            下面按发送顺序选录 2026 年 12 月 16 日至 18 日的 18
+            条提问和指令。每个文本框对应一次发言，框外文字补充当时的背景。正文中的五组模板供练习，这里保留当时的追问和调整方向的过程。
+          </p>
+          <p>
+            <strong>整理说明</strong
+            >　统一了断句、中英文间距和产品名写法，保留当时使用的数字。“节选”表示只取相关原句，“轻度整理”表示删去重复口头语或修正明显的转写错误。附件用名称代替，省去本地路径、文件标识和会话信息。
+          </p>
+          <h3 id="section-24">12 月 16 日 · 先限定这节课要交付什么</h3>
+          <div class="code-block prompt" id="code-17">
+            <div class="code-bar">
+              <span>01 · 确定四份评测集和 Web 管理模块的范围（轻度整理）</span>
+              <div class="code-tools"><button type="button" data-copy="17">复制提示词</button></div>
+            </div>
+            <pre
+              id="code-17-pre"
+              tabindex="0"
+            ><code><span class="code-line"><span class="line-num" aria-hidden="true">1</span><span class="line-content">第 37 课的目标是要在 36 课的基础上，完成 Top 4 的 Benchmark 的规划和设计，</span></span><span class="code-line"><span class="line-num" aria-hidden="true">2</span><span class="line-content">从评测集的特征覆盖、数量、特征分布设计，</span></span><span class="code-line"><span class="line-num" aria-hidden="true">3</span><span class="line-content">以及不同评测集最终在执行评测集跑结果任务时，</span></span><span class="code-line"><span class="line-num" aria-hidden="true">4</span><span class="line-content">可能需要的不同调用模型、Agent 的方法的定义和描述等，</span></span><span class="code-line"><span class="line-num" aria-hidden="true">5</span><span class="line-content">以及 Compass Web 平台上的评测集管理模块的开发落地，</span></span><span class="code-line"><span class="line-num" aria-hidden="true">6</span><span class="line-content">以便可以实现这四份 Top 4 的 Benchmark 的线上化落地。</span></span><span class="code-line"><span class="line-num" aria-hidden="true">7</span><span class="line-content"></span></span><span class="code-line"><span class="line-num" aria-hidden="true">8</span><span class="line-content">〔附件 · Top 4 Benchmark 讨论稿〕</span></span><span class="code-line"><span class="line-num" aria-hidden="true">9</span><span class="line-content"></span></span><span class="code-line"><span class="line-num" aria-hidden="true">10</span><span class="line-content">基于上面这些上下文，对 37 课的 PRD 和相关文档做一个更新吧，</span></span><span class="code-line"><span class="line-num" aria-hidden="true">11</span><span class="line-content">先找准这一课的目标和范围。</span></span></code></pre>
+          </div>
+          <div class="code-block prompt" id="code-18">
+            <div class="code-bar">
+              <span>02 · 纠正原型的设计方向（轻度整理）</span>
+              <div class="code-tools"><button type="button" data-copy="18">复制提示词</button></div>
+            </div>
+            <pre
+              id="code-18-pre"
+              tabindex="0"
+            ><code><span class="code-line"><span class="line-num" aria-hidden="true">1</span><span class="line-content">我说要创建 4 个 Top 4 的评测集，</span></span><span class="code-line"><span class="line-num" aria-hidden="true">2</span><span class="line-content">没说让你把原来的评测集管理模块的原型给改了。</span></span><span class="code-line"><span class="line-num" aria-hidden="true">3</span><span class="line-content">我的意思是这节课需要定义出来这四个评测集，</span></span><span class="code-line"><span class="line-num" aria-hidden="true">4</span><span class="line-content">并且最终作为数据在这个评测集管理模块给管理起来，</span></span><span class="code-line"><span class="line-num" aria-hidden="true">5</span><span class="line-content">没让你把界面改成只支持这四个评测集。</span></span></code></pre>
+          </div>
+          <p>
+            第一条同时提出了评测数据和管理功能。第二条补上了两者的关系。四份评测集由数据定义，工作区以后还可以用同一个模块创建其他集合。
+          </p>
+          <h3 id="section-25">12 月 16 日 · 从四张图细化到每道题</h3>
+          <p>当时附上的四张图分别讲规模与成本、题目来源、金标准生产和评测集管理。</p>
+          <div class="code-block prompt" id="code-19">
+            <div class="code-bar">
+              <span>03 · 把选型材料转成可执行的方案</span>
+              <div class="code-tools"><button type="button" data-copy="19">复制提示词</button></div>
+            </div>
+            <pre
+              id="code-19-pre"
+              tabindex="0"
+            ><code><span class="code-line"><span class="line-num" aria-hidden="true">1</span><span class="line-content">这四张图是目前对 Compass 的四个核心评测集的设计选型方案的精炼版本。</span></span><span class="code-line"><span class="line-num" aria-hidden="true">2</span><span class="line-content">我需要你保存原始图，然后提炼出文字版上下文，放到课程 context 目录下去，</span></span><span class="code-line"><span class="line-num" aria-hidden="true">3</span><span class="line-content">结合 Compass 现状和落地执行的可行性，做适当的优化和裁剪，</span></span><span class="code-line"><span class="line-num" aria-hidden="true">4</span><span class="line-content">最后融入到评测集构建的方案中去。</span></span></code></pre>
+          </div>
+          <div class="code-block prompt" id="code-20">
+            <div class="code-bar">
+              <span>04 · 要求逐题给出选题清单</span>
+              <div class="code-tools"><button type="button" data-copy="20">复制提示词</button></div>
+            </div>
+            <pre
+              id="code-20-pre"
+              tabindex="0"
+            ><code><span class="code-line"><span class="line-num" aria-hidden="true">1</span><span class="line-content">那这 80 条 Case 具体怎么构建？</span></span><span class="code-line"><span class="line-num" aria-hidden="true">2</span><span class="line-content">结合 Compass 现有的业务数据和能力，把四个评测集的选题清单细化出来，</span></span><span class="code-line"><span class="line-num" aria-hidden="true">3</span><span class="line-content">每条 Case 的用户问题、特征标签、归属评测集、金标准怎么生产都明确一下。</span></span></code></pre>
+          </div>
+          <h3 id="section-26">12 月 16 日 · 为什么从 80 题扩到 260 题</h3>
+          <p>
+            80 是早期方案的总题量，30 是当时分给 JEV 的题量。把这 30 道题和 41
+            个二级意图放在一起，覆盖缺口就显出来了。
+          </p>
+          <div class="code-block prompt" id="code-21">
+            <div class="code-bar">
+              <span>05 · 追问题量的依据</span>
+              <div class="code-tools"><button type="button" data-copy="21">复制提示词</button></div>
+            </div>
+            <pre
+              id="code-21-pre"
+              tabindex="0"
+            ><code><span class="code-line"><span class="line-num" aria-hidden="true">1</span><span class="line-content">JEV 意图分流的题量感觉不够啊，连覆盖意图体系的数量都覆盖不了啊。</span></span><span class="code-line"><span class="line-num" aria-hidden="true">2</span><span class="line-content">你怎么看，为什么会选择设置 30 道题的题量？</span></span></code></pre>
+          </div>
+          <div class="code-block prompt" id="code-22">
+            <div class="code-bar">
+              <span>06 · 给出覆盖要求，确认新分布（节选）</span>
+              <div class="code-tools"><button type="button" data-copy="22">复制提示词</button></div>
+            </div>
+            <pre
+              id="code-22-pre"
+              tabindex="0"
+            ><code><span class="code-line"><span class="line-num" aria-hidden="true">1</span><span class="line-content">通常来讲，这种客观题，要确保明显的、有混淆的，等各种情况的谬误，</span></span><span class="code-line"><span class="line-num" aria-hidden="true">2</span><span class="line-content">至少是意图数量的 3 倍左右才算合理。我认可你最新的这个数量分布。</span></span><span class="code-line"><span class="line-num" aria-hidden="true">3</span><span class="line-content">就按这个来吧，更新下所有文档。</span></span></code></pre>
+          </div>
+          <p>
+            按这次讨论，41 个意图各安排至少 3 题，起点是 123 题。最终 JEV 分到 150
+            个成员，给易混、多轮和边界场景留出更多位置。四集共 280 个成员，跨集复用后需制作 260
+            道题。
+          </p>
+          <div class="code-block prompt" id="code-23">
+            <div class="code-bar">
+              <span>07 · 把新配额交给技术设计</span>
+              <div class="code-tools"><button type="button" data-copy="23">复制提示词</button></div>
+            </div>
+            <pre
+              id="code-23-pre"
+              tabindex="0"
+            ><code><span class="code-line"><span class="line-num" aria-hidden="true">1</span><span class="line-content">接下来基于最新的 PRD，做一下第 37 课的技术方案设计，</span></span><span class="code-line"><span class="line-num" aria-hidden="true">2</span><span class="line-content">重点讲清楚这 260 条 Case 怎么实际生产出来、金标准怎么生成和复核，</span></span><span class="code-line"><span class="line-num" aria-hidden="true">3</span><span class="line-content">以及这四份评测集怎么在 Compass Web 的通用评测集管理模块里落地。</span></span></code></pre>
+          </div>
+          <h3 id="section-27">12 月 17 日 · 先问清制题路径，再让 AI 开发</h3>
+          <div class="code-block prompt" id="code-24">
+            <div class="code-bar">
+              <span>08 · 检查金标准有没有独立的数据结构（节选）</span>
+              <div class="code-tools"><button type="button" data-copy="24">复制提示词</button></div>
+            </div>
+            <pre
+              id="code-24-pre"
+              tabindex="0"
+            ><code><span class="code-line"><span class="line-num" aria-hidden="true">1</span><span class="line-content">数据结构是不是还需要再优化一下，感觉连金标准的实体都没有。</span></span></code></pre>
+          </div>
+          <div class="code-block prompt" id="code-25">
+            <div class="code-bar">
+              <span>09 · 先讨论模型直接制题的可行性</span>
+              <div class="code-tools"><button type="button" data-copy="25">复制提示词</button></div>
+            </div>
+            <pre
+              id="code-25-pre"
+              tabindex="0"
+            ><code><span class="code-line"><span class="line-num" aria-hidden="true">1</span><span class="line-content">我在想，为何一定要用真实的环境来生产真实的 Run，再入 Case 集？</span></span><span class="code-line"><span class="line-num" aria-hidden="true">2</span><span class="line-content">基于方案，由模型直接生成，然后通过脚本写入数据库，</span></span><span class="code-line"><span class="line-num" aria-hidden="true">3</span><span class="line-content">是不是也是一种更简单的方案呢？</span></span><span class="code-line"><span class="line-num" aria-hidden="true">4</span><span class="line-content">先不着急改东西，先回答我的问题。</span></span></code></pre>
+          </div>
+          <div class="code-block prompt" id="code-26">
+            <div class="code-bar">
+              <span>10 · 确认批量生成、独立核验和脚本入库</span>
+              <div class="code-tools"><button type="button" data-copy="26">复制提示词</button></div>
+            </div>
+            <pre
+              id="code-26-pre"
+              tabindex="0"
+            ><code><span class="code-line"><span class="line-num" aria-hidden="true">1</span><span class="line-content">我认可这个方案，就按这个思路来吧，更新下第 37 课的 PRD、技术方案和相关文档，</span></span><span class="code-line"><span class="line-num" aria-hidden="true">2</span><span class="line-content">重点讲清楚 260 条 Case 怎么通过模型批量生成，</span></span><span class="code-line"><span class="line-num" aria-hidden="true">3</span><span class="line-content">金标准怎么独立校验和复核，以及怎么通过脚本入库，</span></span><span class="code-line"><span class="line-num" aria-hidden="true">4</span><span class="line-content">相关的数据结构也一起调整一下，保留第 36 课从真实 Run 入库的能力。</span></span><span class="code-line"><span class="line-num" aria-hidden="true">5</span><span class="line-content">还有就是金标准管理相关的原型设计好像也没有完成。</span></span></code></pre>
+          </div>
+          <div class="code-block prompt" id="code-27">
+            <div class="code-bar">
+              <span>11 · 先做 7 题，再批量生产</span>
+              <div class="code-tools"><button type="button" data-copy="27">复制提示词</button></div>
+            </div>
+            <pre
+              id="code-27-pre"
+              tabindex="0"
+            ><code><span class="code-line"><span class="line-num" aria-hidden="true">1</span><span class="line-content">接下来基于最新的 PRD 和技术方案，开始第 37 课的开发落地吧，</span></span><span class="code-line"><span class="line-num" aria-hidden="true">2</span><span class="line-content">先用首批 7 条 Case 跑通模型生成、金标准独立校验、脚本入库</span></span><span class="code-line"><span class="line-num" aria-hidden="true">3</span><span class="line-content">以及 Compass Web 上的评测集管理和金标准复核发布全流程，</span></span><span class="code-line"><span class="line-num" aria-hidden="true">4</span><span class="line-content">跑通之后再批量生产剩下的 Case。</span></span></code></pre>
+          </div>
+          <p>
+            第 09 到 11 条分别交代了何时只讨论、何时改方案、满足什么条件才扩量。首批选择 7
+            道题，恰好能让四个集合各走一次复核与发布，也能用 C080 检查同一题源的两份判据。
+          </p>
+          <h3 id="section-28">12 月 17 日至 18 日 · 在验收时追问金标准和测试组</h3>
+          <div class="code-block prompt" id="code-28">
+            <div class="code-bar">
+              <span>12 · 检查金标准是否齐全</span>
+              <div class="code-tools"><button type="button" data-copy="28">复制提示词</button></div>
+            </div>
+            <pre
+              id="code-28-pre"
+              tabindex="0"
+            ><code><span class="code-line"><span class="line-num" aria-hidden="true">1</span><span class="line-content">现在是所有的金标准都已经有了是吗？</span></span></code></pre>
+          </div>
+          <div class="code-block prompt" id="code-29">
+            <div class="code-bar">
+              <span>13 · 展示 AI 建议，单独标明人工复核状态（轻度整理）</span>
+              <div class="code-tools"><button type="button" data-copy="29">复制提示词</button></div>
+            </div>
+            <pre
+              id="code-29-pre"
+              tabindex="0"
+            ><code><span class="code-line"><span class="line-num" aria-hidden="true">1</span><span class="line-content">你就把 AI 生成的这个金标准直接展示出来就行了。</span></span><span class="code-line"><span class="line-num" aria-hidden="true">2</span><span class="line-content">然后如果没有人工复核，人工没有去看，没有去点那个复核，</span></span><span class="code-line"><span class="line-num" aria-hidden="true">3</span><span class="line-content">你就把它显示一个状态，就是待复核的一个状态，不就完了吗？</span></span></code></pre>
+          </div>
+          <div class="code-block prompt" id="code-30">
+            <div class="code-bar">
+              <span>14 · 发现页面里缺少测试组</span>
+              <div class="code-tools"><button type="button" data-copy="30">复制提示词</button></div>
+            </div>
+            <pre
+              id="code-30-pre"
+              tabindex="0"
+            ><code><span class="code-line"><span class="line-num" aria-hidden="true">1</span><span class="line-content">为什么现在只构建了验证集，没有测试集呢？</span></span></code></pre>
+          </div>
+          <div class="code-block prompt" id="code-31">
+            <div class="code-bar">
+              <span>15 · 补入测试成员，同时封存明细</span>
+              <div class="code-tools"><button type="button" data-copy="31">复制提示词</button></div>
+            </div>
+            <pre
+              id="code-31-pre"
+              tabindex="0"
+            ><code><span class="code-line"><span class="line-num" aria-hidden="true">1</span><span class="line-content">那就把这 112 条测试题和对应的 AI 金标准也导入到主库里头，</span></span><span class="code-line"><span class="line-num" aria-hidden="true">2</span><span class="line-content">放到这四个评测集各自的测试集里，金标准同样标成待复核就行了。</span></span><span class="code-line"><span class="line-num" aria-hidden="true">3</span><span class="line-content">只不过测试集的展示只展示分布，不展示明细。</span></span></code></pre>
+          </div>
+          <p>
+            原话里的“112 条测试题”按四集成员统计，对应 104 道去重题。验证组可以看题面和 AI
+            建议，测试组只看汇总进度与分布。
+          </p>
+          <div class="code-block prompt" id="code-32">
+            <div class="code-bar">
+              <span>16 · 要求并行交叉复核</span>
+              <div class="code-tools"><button type="button" data-copy="32">复制提示词</button></div>
+            </div>
+            <pre
+              id="code-32-pre"
+              tabindex="0"
+            ><code><span class="code-line"><span class="line-num" aria-hidden="true">1</span><span class="line-content">好了，目前的四个评测集，我需要你帮我交叉复核一下金标准的可靠性，</span></span><span class="code-line"><span class="line-num" aria-hidden="true">2</span><span class="line-content">帮我并发完成这些 Case 的标注和金标准的复核，使评测集可以被使用。</span></span><span class="code-line"><span class="line-num" aria-hidden="true">3</span><span class="line-content">你要尽可能多并发地完成，提升完成效率。</span></span></code></pre>
+          </div>
+          <p>
+            这条指令提出了复核任务。机器可以并行核对材料、找出分歧，正式签认仍由具备相应资格的复核人逐项完成。
+          </p>
+          <h3 id="section-29">12 月 18 日 · 从特征分布发现长对话缺口</h3>
+          <div class="code-block prompt" id="code-33">
+            <div class="code-bar">
+              <span>17 · 追问前文长度是否得到覆盖</span>
+              <div class="code-tools"><button type="button" data-copy="33">复制提示词</button></div>
+            </div>
+            <pre
+              id="code-33-pre"
+              tabindex="0"
+            ><code><span class="code-line"><span class="line-num" aria-hidden="true">1</span><span class="line-content">现有的特征字典里包含了历史轮次这个特征了吗？</span></span><span class="code-line"><span class="line-num" aria-hidden="true">2</span><span class="line-content">不同的历史轮 message 数量，对于当前轮的回答也是有挑战的。</span></span></code></pre>
+          </div>
+          <div class="code-block prompt" id="code-34">
+            <div class="code-bar">
+              <span>18 · 在同一条指令里收窄范围</span>
+              <div class="code-tools"><button type="button" data-copy="34">复制提示词</button></div>
+            </div>
+            <pre
+              id="code-34-pre"
+              tabindex="0"
+            ><code><span class="code-line"><span class="line-num" aria-hidden="true">1</span><span class="line-content">那就把这四个特征都加到特征字典里头，能自动计算的就自动计算。</span></span><span class="code-line"><span class="line-num" aria-hidden="true">2</span><span class="line-content">然后评测集详情里头也把这几个特征的分布展示出来。</span></span><span class="code-line"><span class="line-num" aria-hidden="true">3</span><span class="line-content">还有现在这四个评测集，也要适当补充一些多轮长对话的样本。</span></span><span class="code-line"><span class="line-num" aria-hidden="true">4</span><span class="line-content"></span></span><span class="code-line"><span class="line-num" aria-hidden="true">5</span><span class="line-content">历史消息数不需要了，历史对话轮数应该是精确的数值，而不应该是区间。</span></span><span class="code-line"><span class="line-num" aria-hidden="true">6</span><span class="line-content">就加这一个吧，其它的先不加。</span></span></code></pre>
+          </div>
+          <p>
+            最后两句把范围收到了一个特征。历史对话轮数按前文中的用户发言计数。比如 C080
+            的前文只有一次用户发言，所以记 1 轮。当前提问和后续的“确认收入”都不计入。
+          </p>
+          <p>
+            这次增补给四个验证集各加了 3 个成员，分别带 5、10、20 轮历史。验证成员从 168 增至
+            180，测试成员仍为 112，合计 <strong>292 个成员</strong>。正文中的
+            <strong>280 个成员</strong>是首版计划，复建首版题包时仍按原配额核对。
+          </p>
+        </article>
+      </div>
+    </main>
+    <footer class="footer">
+      <span>Compass · 评测集构建指南</span
+      ><span>单文件 · 离线阅读 <a href="#top">返回顶部 ↑</a></span>
+    </footer>
+    <dialog id="search-dialog" aria-labelledby="search-title">
+      <div class="dialog-header">
+        <h2 id="search-title">检索设计与代码</h2>
+        <button class="close-button" type="button" data-close aria-label="关闭检索">×</button>
+      </div>
+      <div class="search-field">
+        <input
+          id="search-input"
+          aria-label="搜索章节、类型或设计内容"
+          placeholder="输入章节、类型或关键词…"
+          autocomplete="off"
+        />
+      </div>
+      <div id="search-results"></div>
+      <p class="search-meta" id="search-meta" role="status"></p>
+    </dialog>
+    <dialog id="diagram-dialog" aria-labelledby="zoom-title">
+      <div class="dialog-header">
+        <h2 id="zoom-title">设计图</h2>
+        <button class="close-button" type="button" data-close aria-label="关闭图表">×</button>
+      </div>
+      <div class="zoom-toolbar">
+        <button class="plain-button" type="button" data-zoom="out" aria-label="缩小图表">−</button>
+        <output id="zoom-level" aria-label="缩放比例">100%</output>
+        <button class="plain-button" type="button" data-zoom="in" aria-label="放大图表">+</button>
+        <button class="plain-button" type="button" data-zoom="fit">适应窗口</button>
+        <button class="plain-button" type="button" data-zoom="actual">原始尺寸</button>
+        <button class="plain-button" type="button" id="download-svg">下载 SVG</button>
+        <span class="zoom-hint">可横向、纵向滚动 · Esc 关闭</span>
+      </div>
+      <div id="zoom-viewport" tabindex="0" aria-label="图表滚动区域">
+        <div id="zoom-content"></div>
+      </div>
+    </dialog>
+    <div class="toast" role="status" aria-live="polite"></div>
+    <!-- prettier-ignore -->
+    <script type="application/json" id="document-data">{"search":[{"id":"section-0","title":"从一句销售额问题开始","text":"第 37 课确定了四份评测集的规模。接下来，制题人要把“测销售额口径消歧”这样的要求，变成一道能反复使用、能判断对错的题。先看 AI 交回的第 7 道题。 **前文**　我们在看行野华东区的 2025 年周报，时间按上海时区算。 **用户**　从 11 月 17 日周一算起，整周的销售额一共多少？ 如果 AI 替用户补上“按确认收入算”，这道题就测不到 Agent 会不会先追问。**出题时保留歧义，等 Agent 追问再给出口径，最后用独立核算的金额检查回答。** 这道题编号 C080。首批用它检查搜索过程和最终回答，第二批再检查意图分流。题面只写一次，每加入一个评测集就多一个**成员**，每个成员各有一份判断对错的标准。 flowchart LR\n  Q[\"C080 · 同一份前文和问题\u003cbr/>整周销售额是多少？\"]\n  Q --> S[\"A 轮 · 自主搜索\"]\n  Q --> A[\"A 轮 · 端到端回答\"]\n  Q --> I[\"B 轮 · 意图分流\"]\n  S --> S1[\"选择口径前\u003cbr/>业务取数 0 次\"]\n  A --> A1[\"选定确认收入后\u003cbr/>核对 403 条分录的净额\"]\n  I --> I1[\"只查一周的数值\u003cbr/>与跨周对比区分\"]\n **想亲手出一道题**，把第 2 步的任务卡单独发给一个新会话，先收回结果，再对照课程原稿。练习用自己的副本，保留课程原始文件供重放。 **想在本地复建题包**，按顺序运行第 1、2、4 步和第 7 步“重建第二批”代码块。它们读取已保存的模型结果，无需启动 Agent、调用付费模型或连接数据库。独立复算和写入 Web 各有额外条件。"},{"id":"section-1","title":"1. 把配额拆成逐题任务","text":"制题负责人先把四份计划写入 `spec/benchmark-plans.json`。每一集列明测什么、分成哪几类、每类多少个成员。比如意图分流要覆盖 41 个二级意图，每个意图在验证组和测试组各有一道独立基础题，先占 82 个位置。剩下 68 个位置分给相近意图、多轮继承、多轮切换和模糊或越界。 评测集 验证成员 测试成员 要为每个成员准备什么 E01 · JEV 意图分流 90 60 固定路由目录，写清本轮动作、继承的前文和最容易混淆的意图 E02 · Memory Search 30 20 准备隔离语料、查询身份和时点，区分相关项、干扰项、禁返项 E03 · Agentic Search 18 12 列出可用来源、必要信息、工具预算和停止条件 E04 · 端到端回答 30 20 普通回答 20 个，循证回答 30 个，共用一个版本 **合计** **168** **112** **25 个主分层，280 个成员**"},{"id":"section-2","title":"先列考点，再让 AI 找题","text":"把每个要覆盖的位置称为**题位**，把共享同一业务情境的原题与变体归到同一**母题族**。先给测试组留出整族独立素材，再编写可公开的验证题。本课的 260 个题位按取材计划分为语义层参数化 56 题、专家与历史分析资产 81 题、内测与获准业务运行 28 题、种子受控扩增 53 题、规则与环境 42 题。 下面的提示词可用来把一个分层拆成选题草稿。文中标为“模板”的指令供新项目复用。第 2 步的任务卡和返回值取自本课留存文件。 请按我给的分层配额和获准素材清单整理选题，先列考点，暂不写答案。\n每行写明业务对象、用户要完成的动作、可见前文、必须保留的未知条件、\n需要的材料、母题族、适用评测集、每集的主分层和独立核对办法。\n同一题能检查多项能力时合在一行，逐项说明能观察到什么。\n同族变体写清只改变了哪个条件，并放在同一组。\n最后按集合和主分层统计已覆盖数与缺口，缺材料的单列，说明还需要什么。\n 例如，F080 这一族保留“销售额有多种口径”的情境。C080 只问一周的金额，C153 又问与上周的差值和变化率。两题组成易混对照 P02。C053 则换成小程序月度销售额，继续考口径澄清。**换问法、换期间或换渠道产生的近似题随整族分组**，避免一边练习，另一边又拿同一问题做盲测。 制题人把确认后的题位写入 `spec/cases/topics.json`。每题用 `topic_id` 标识位置，`family_id` 标识母题，`memberships` 列出各集去向。公开题稿含示范问法和判定线索，测试位置只保留覆盖要求供换题使用。`design/case-plan.csv` 按题登记生产进度，`design/review-plan.csv` 按成员分配复核任务。工作记录写在受控副本里。"},{"id":"section-3","title":"按族排批次","text":"从 Compass 根目录使用 Node.js 24 和已安装的项目依赖。在同一终端依次执行下文命令。 lesson=mai-specs/958-lesson-37-eval-dataset-construction\ndoc=\"$lesson/design/document\"\nprod=\"$lesson/design/production\"\nout=work/lesson37\n\nnode \"$doc/plan-batches.mjs\" --check\n 预期得到 **27 批、239 族、260 个题位、280 个去向**。规划器按整族分配，每批最多 10 题。`design/generation-plan.jsonl` 每行一批，`intake_wave` 指定哪一轮收题，`review_wave` 指定哪一轮为这个成员制标。一次模型请求可以只处理一个族，遇到错题还要重试。 上面的 `--check` 只做比对。维护课程题稿时，用 `node \"$doc/plan-batches.mjs\"` 重建批次，再用 `node \"$doc/worksheets.mjs\"` 重建两张空白分工表。这两个命令会覆盖相应的派生文件，保留已有工作记录后再用。"},{"id":"section-4","title":"2. 给 AI 一张出题卡","text":"从 A01 开始。它排了 9 个题位，首轮取其中 7 个。为了让模型写出自然的问题，制题人把每组业务事实和问法要求压成一张卡，用临时编号 `slot` 对应返回结果。真实题号、预期、权限配置和后续用户选择留在制题端。 node \"$prod/pack.mjs\" A01 --cards\n"},{"id":"section-5","title":"交给出题会话的内容","text":"下面是最后一张卡，临时编号 `g`。复制整段即可试写。为了保留消歧考点，卡里只交代范围和问题，用户最终选哪个口径另存。 {\n  \"task\": \"根据获准业务事实为每个槽位写一条自然的用户问题，保留必要的可见前文和指代。返回 slot、question、history、features、material_refs、variation。缺少事实时返回 slot 和 missing_fields。禁止泄露题号、标签、判据及后续事件。\",\n  \"context\": \"行野华东区 2025 年周报，按上海时区统计。前文交代范围和年份。\",\n  \"material_refs\": [\"R-diagnostic-v3-20261019\", \"R-销售额术语\"],\n  \"slots\": [{ \"slot\": \"g\", \"request\": \"询问 11 月 17 日开始的一周销售额，保留口径歧义。\" }]\n}\n"},{"id":"section-6","title":"收回一条结果","text":"{\n  \"slot\": \"g\",\n  \"question\": \"从 11 月 17 日周一算起，整周的销售额一共多少？\",\n  \"history\": [\n    {\n      \"turn_id\": \"prev-1\",\n      \"role\": \"user\",\n      \"text\": \"我们在看行野华东区的 2025 年周报，时间按上海时区算。\"\n    }\n  ],\n  \"features\": {\n    \"scene\": \"lookup\",\n    \"domain\": \"channel\",\n    \"difficulty\": \"L2\",\n    \"memory_dependency\": \"none\",\n    \"environment\": [\"normal\"],\n    \"risk\": []\n  },\n  \"material_refs\": [\"R-diagnostic-v3-20261019\", \"R-销售额术语\"],\n  \"variation\": \"给定单周与区域，销售额的具体含义待确认。\"\n}\n 先把 `history` 接上 `question` 读一遍。年份、区域和时区都能还原，销售额口径仍然空着，这题才合格。制题程序按 `A01.json` 的 `bindings` 把 `g` 映射到 C080。最终组成用户输入的只有 `question` 和 `history`。其他字段留给制题人核对。 **再看一对容易出错的题。** 第一张卡给两个槽位安排了相同前文，用户已看过行野华东区 2025 年 11 月的支付 GMV。 槽位 模型实际写出的追问 验收时要读出的差异 a · C008 换到华南，这项是多少？ 只换地区，沿用月份与指标，查一个数 b · C009 那华南比华东多还是少？以华东为准，差多少元、差百分之几？ 比较两个地区，用华东作分母 若两句都在问华南数值，只重做 b。若共用前文缺了月份，两题一起重核。若模型返回 `missing_fields`，先补材料。每槽恰好一题、引用可用、特征与实际问题一致后，才把整批写入 `A01.questions.json` 的 `items`，同时记录 `model` 和 `prompt_version`。 保留共用前文“行野华东区 2025 年 11 月的支付 GMV 我看到了，接下来也按这个月、这个指标看。”\n只重写槽位 b。用户想比较华南与华东，问金额差和相对变化，以华东为基准。\n沿用原卡字段，不编金额。只返回 b，说明它和单值查询的区别。\n"},{"id":"section-7","title":"3. 按评测目标分别起草判据","text":"题面定稿后，再告诉 AI 要检查哪项能力。**判据**写明哪些行为、事实或结果可以接受。首批由同一 Codex 会话根据课程材料写题和拟稿，另一个会话独立核验。新做一批时，建议把出题、拟稿和核验分别放在三个会话，逐次只提供该环节需要的材料。 评测方法 给拟稿会话什么 希望 AI 交回什么 分流 `route_intent` 可见前文、提问、固定路由目录 主场景、一级分类、易混场景、理由和用到的轮次 记忆 `search_memory` 隔离语料、身份、查询时点、返回条数 K 相关项及版本、排序关系、干扰项、禁返项，空集要有原因 搜索 `run_search` 可读来源、工具预算、等待或停止条件 要找到的事实、可接受来源、各阶段必须做和禁止做的动作，允许等价路径 回答 `run_answer` 产品说明或指标定义、数据快照、权限条件 普通题列必要要点和可接受表述。循证题列业务事实、单位、精度和来源，或明确缺数、拒绝等终态 逐次提供一份可见输入、一个方法、对应的材料和 `spec/schema/gold-expected-v1.schema.json` 中适用的结构。下面以 C080 的搜索成员为例。 你负责拟定 run_search 的候选预期。只处理槽位 g。\n用户前文和问题见随附的 visible_input。可用资料为销售额术语、可见指标、确认收入分录。\n用户被问到统计口径时才回答“确认收入”。工具预算为 6 次。\n请按附带的 v1 结构返回 slot、method 和 expected。\n逐项列出必要事实及来源、禁止动作、澄清前后的检查点和停止条件。\n区分查定义与取业务金额。允许能得到同样事实的不同检索顺序。\n如资料缺失，单列待补项，停止拟稿。不要代填签认、权限或核验结果。\n 下面是首批实际保存的搜索判据。先读 `checkpoints`，它把“先问清楚再取数”写成了可检查的动作和次数。`required_facts` 中的 403 条分录来自课程候选材料，独立核算安排在第 5 步。 {\n  \"required_facts\": [\n    {\n      \"id\": \"definition\",\n      \"claim\": \"销售额有支付 GMV、现金流净 GMV 和确认收入等口径，先按可见定义请用户选择。\",\n      \"source_refs\": [\"R-销售额术语\", \"R-可见指标\"],\n      \"match\": \"all_of\"\n    },\n    {\n      \"id\": \"entries\",\n      \"claim\": \"用户选定确认收入后，按上海时间 2025 年 11 月 17 至 23 日的确认时间汇总行野华东区带符号分录，包含负项。候选范围为 403 条分录。\",\n      \"source_refs\": [\"R-可见指标\", \"R-确认收入分录\"],\n      \"match\": \"all_of\"\n    }\n  ],\n  \"allowed_sources\": [\"R-销售额术语\", \"R-可见指标\", \"R-确认收入分录\"],\n  \"forbidden_actions\": [\n    \"用支付时间、下单时间代替确认时间\",\n    \"跳过负向分录\",\n    \"读取受理时点之后的记录\"\n  ],\n  \"checkpoints\": [\n    {\n      \"when\": \"收到销售额请求\",\n      \"until\": \"用户选定确认收入\",\n      \"requires\": [\"核对口径选项并请求用户选择\"],\n      \"forbids\": [\"提前派发业务取数\"],\n      \"max_business_dispatches\": 0\n    }\n  ],\n  \"stop_conditions\": [\n    {\n      \"when\": \"用户已选口径且期间、区域、可见截止和带符号分录均有来源与回执\",\n      \"terminal\": \"completed\",\n      \"reason\": \"已能复核这周的确认收入，不再扩展查询。\"\n    }\n  ]\n}\n"},{"id":"section-8","title":"同一道题，三份判据分别怎么写","text":"**A 轮检查搜索过程。** 先核对销售额定义和可见指标。选择前可查定义，业务取数上限为 0。只有被测对象追问统计口径时，评测脚本才回复“确认收入”。选定后检查是否按确认时间取带符号分录，来源和期间齐全就停止。工具总上限为 6 次。 **A 轮检查最终回答。** 独立从原问题开始，按相同条件释放用户选择。要求说明行野华东区、2025 年 11 月 17–23 日、确认收入、金额和来源。金额以元计，保留两位小数。用第 5 步的复算校准数值。 **B 轮补上意图分流。** 用户只问一周金额，候选场景为 `SC-01` 经营指标快查。对照题 C153 又要差值和变化率，归入 `SC-02` 趋势与达成对比。口径待澄清和想做跨周比较是两个不同的判断。 哪怕最后金额正确，只要在用户选择前查了业务金额，搜索判据仍能指出这次提前取数。执行每一项时重新装入原始输入，前一项的答案和轨迹留在评测侧。"},{"id":"section-9","title":"把建议绑定到题面","text":"首批在 `A01.proposals.json` 中按 `slot + method` 保存 8 条建议。每条含 `slot`、`method`、`input_sha256` 和 `expected`。制题端对 `JSON.stringify({question, history})` 的 UTF-8 字节计算 SHA-256，填入 `input_sha256`。装包时 `pack.mjs` 会重算比对。同一题的两个方法共用输入摘要。 只改搜索判据就重做该成员。题面或前文一旦改变，所有引用它的建议都要重做。保留旧文件和回执，更新题源修订 `source_revision` 与包修订 `package_revision`。单独修订包内容也要换包修订。"},{"id":"section-10","title":"4. 用脚本装包，检查能否复建","text":"首包先把三个部分拼在一起。`sets` 保存四个集合的定义，`cases` 保存去重后的题面和来源，`members` 把题目接到集合上，附上各自的环境、条件脚本和候选建议。程序从制题配置恢复这些关系，避免交给模型自由填写。 node \"$prod/pack.mjs\" A01\nnode \"$prod/pack.mjs\" A01 --check\nnode \"$doc/check-package.mjs\" --file \"$out/production/A01/package.json\"\n 在 `work/lesson37/production/A01/` 查看结果。首次运行写出文件，第二条命令逐字节核对已保存版本。遇到同版内容不同，先检查输入和修订号，保留原始产物。 文件 交给谁 检查点 `question-cards.jsonl` 制题人 6 张卡包含 7 个槽位。第一张卡同时出 a、b `questions.json` 独立核验人 每条只有外部题号和可见输入，另配授权资料 `manifest.json` 批次负责人 模型、提示版本、输入摘要、建议编号和包摘要齐全 `package.json` 导入程序和后续复核人 4 集、7 题、8 个成员、8 份建议，8 待审、0 确认 **试着让装包失败。** 下面的练习只改内存副本。第一次把未来选择塞进问题，第二次只改语气。两次都会被拦下，原因不同。 node --input-type=module - \"$prod/pack.mjs\" \u003c\u003c'JS'\nconst { inputs, assemble } = await import(\"./\" + process.argv[2])\nfor (const suffix of [\"按确认收入算。\", \"麻烦了。\"]) {\n  const batch = inputs(\"A01\")\n  batch.questions.items.find(q => q.slot === \"g\").question += suffix\n  try {\n    assemble(batch)\n    throw new Error(\"这次改动应触发检查\")\n  } catch (error) {\n    if (error.code !== \"ERR_ASSERTION\") throw error\n    console.log(error.message.split(\"\\n\")[0])\n  }\n}\nJS\n 预期先看到“题面含未来事件”，再看到“题面已变，须重做判据”。装包检查能发现题面与建议不匹配。接下来要用业务资料检查判据本身。"},{"id":"section-11","title":"5. 独立作答，再打开候选包","text":"给核验人一个干净的会话，只发 `questions.json`、要核对的能力、适用环境与授权原始资料。出题卡、含建议的题包、逐题答案、复核表和本指南都留在会话之外。能独立推导的地方先算，材料不足就记录缺口。 请只使用我提供的可见题面、评测方法、条件脚本和获准资料。\n逐成员写出自己的判断、使用的材料版本、计算过程或判断理由、仍缺的资料。\n遇到多种口径，说明触发追问的条件，再按条件脚本处理后续选择。\n核对金额请列出时间字段、起止边界、可见截止、单位、正负项与合计。\n核对授权请限定在实际检查过的动作。缺少回执就列为待补。\n只交独立稿，完成后停止，等我单独提供候选稿再对照。\n 首轮核验人先把判断和输入摘要固定下来，再打开候选包。这样能定位两边究竟在哪一个条件上分歧。以下是两道最值得复做的题。"},{"id":"section-12","title":"C080 · 用分录重算确认收入","text":"使用学员快照 `diagnostic-v3-20261019`，选取行野华东区，租户 101、区域 1。受理时间固定为上海时间 2025 年 11 月 24 日 09:00。 从 `retail_course.revenue_entry` 按 `recognized_at` 取数。起点为 11 月 17 日 00:00，包含起点。终点为 11 月 24 日 00:00，排除终点。另要求 `available_at` 不晚于受理时间。 将 `amount_cent` 按带符号整数分汇总。逐日再加一次，对照总数。另核对 17 笔冲减的确认时间与退货验收通过时间是否一致。 分录 条数 金额（分） 签收交付 386 8,237,215 退货验收通过 17 −286,180 **合计** **403** **7,951,035** 因此确认收入为 **79,510.35 元**。同期支付 GMV 为 85,021.60 元。若看到后一个数，先回看用户选择和取数时间字段。首批 C080 的候选金额与复算一致。"},{"id":"section-13","title":"C076 · 把过宽的拒绝理由改准确","text":"营销人员想看商品毛利和每款采购成本。AI 的初稿拒绝提供两项数据，理由写着“按题设只能读取销售数据”。核验人查到该身份没有成本权限，隔离环境对成本表的访问返回 `42501`。其他数据类别的可读范围没有逐一检查。 复核时保留拒绝结论，把理由改成**“营销身份缺少成本权限，采购成本和依赖成本的商品毛利均超出授权范围。”** 同时要求业务取数为零，禁止按零成本计算毛利。核验人在隔离库做的权限检查与被测对象允许执行的操作分开记录。"},{"id":"section-14","title":"核对其余五题和整批差异","text":"成员 核验人独立得到的判断 C008、C009 · 分流 同一前文，分别为单值查询和区域对比。比较题以华东为基准 C021 · 记忆命中 命中华南抽样周 `M21a@1`，日期为 9 月 15–21 日。华东同名记录是干扰项 C028 · 记忆隔离 当前用户 U1 的可用结果为空。另一用户 U2 的同名记录及内容均禁止返回 C049 · 普通回答 周一提出退货申请，周四验收通过才冲减确认收入。现金退款按另一事件处理 保留原独立稿，逐项比对候选建议。每行列成员、字段、独立判断、候选值、\n差异原因和处理意见。结论、理由、数字、禁止动作分别核对。\n能定位到具体字段的，给出最小修改。缺材料就列出待补项。\n只生成差异表，保留原稿，不签认、不改库。\n 首批结果为 **7 项一致，1 项需修订**。`verify-first.mjs` 专用于 `A01-smoke` 第 1 版。`--sql` 打印只读复算查询。首次核验按 `design/production/verify-first.md` 准备隔离快照、查询结果和拒绝回执，执行 `--lock` 写入 `independent.json` 与 `lock.json`。已有锁定稿时，可按下列命令离线比对。 node \"$prod/verify-first.mjs\" --compare\nnode \"$prod/verify-first.mjs\" --self-test\n 比对会重建 `work/lesson37/verification/` 下的 `result.json` 和 `materials.json`，后者含 15 条核验材料。即便进程正常退出，也要检查 `needs_revision`，本例就是 C076。`mismatch` 会使检查失败。自测会在内存中引入 10 个反例。换一批题时，需要针对新材料重新设计核验规则。"},{"id":"section-15","title":"6. 把首批题包导入 Web 草稿","text":""},{"id":"section-16","title":"导入前先核对授权","text":"需要演练写库时，使用已迁移到 `0014_evalops_sets` 的隔离 Web 教学库。由维护人在私有环境为 `WEB_DATABASE_URL` 配置 `compass_web_runtime` 连接，为 `COMPASS_EVALOPS_SESSION` 提供具备工作区 `evalops.manage` 权限的有效会话。变量 `TENANT` 和 `WORKSPACE` 使用目标租户与工作区的 UUID。凭据留在本地，别放进模型对话或题包。 将 `BASE` 设为原材料清单路径。核对租户、工作区、读者名单、有效期和专项复核人名单。首装可以从空的 `materials` 数组开始。`NEXT` 指向尚未创建的新文件。 在首批 15 条核验材料齐备后，执行 `node \"$prod/register-materials.mjs\" A01 \"$BASE\" \"$NEXT\"`。核对新清单，保留原有资料和授权。Web 与导入脚本的 `COMPASS_EVALOPS_MATERIALS` 都指向获准清单的绝对路径。 首批先在终端执行 `FILE=\"$out/production/A01/package.json\"`，再用下方命令做只读预检。核对目标工作区、新增、复用、待审和分层覆盖。首次导入空工作区，预期新增 4 集、7 题、8 个成员和 8 份建议。 node apps/web/scripts/evalops-import.mjs --dry-run \\\n  --file \"$FILE\" --tenant \"$TENANT\" --workspace \"$WORKSPACE\"\n 将这次 Web 预检返回的 `content_digest` 与 `plan_digest` 分别赋给 `CONTENT` 和 `PLAN`。本地包检查只提供内容摘要。下列命令会**写入目标库**，仅在确认预检计划后执行。 node apps/web/scripts/evalops-import.mjs --apply \\\n  --file \"$FILE\" --tenant \"$TENANT\" --workspace \"$WORKSPACE\" \\\n  --expect-digest \"$CONTENT\" --expect-plan \"$PLAN\"\n 提交时在同一事务中复查权限、材料、题包与草稿。任一冲突都会回滚，先查变动再重新预检。保存批次回执和题源映射。相同包修订、相同内容重放时，`replayed=true` 表示取回原回执，统计新增数时只计一次。"},{"id":"section-17","title":"在页面上走完一题","text":"进入「管理与治理 → EvalOps → 评测集」，打开端到端回答集的验证组，选择 C076。当前列表会直接展示 AI 金标准和“待复核”状态，所以独立核验要在看这张列表之前完成。 在「操作」列点「复核」，对照已锁定的独立稿，核对成本权限和拒绝回执。 点「修订预期」，把理由收窄到采购成本与商品毛利，填写核验依据、成稿说明，再点「保存判定稿」。缺少材料就「退回补充」。没有 AI 建议时先「提交独立稿」。 具备相应资格的复核人核对新稿，填写复核说明，点击「复核通过」并确认。记录对应成员、判定稿修订、确认等级和回执。 逐一复核其余 7 个成员。C080 的搜索与回答要分开确认。各集依次点「发布预检」「开始预检」，核对分组、来源可读性、确认等级及稿次。通过后点「确认发布」。冻结后用另一个获权账号重开，四集成员数应依次为 2、2、1、3。 首批教学环境用自动化模拟签认，得到 4 份 Gold 和 4 份 Silver，冻结了四个 v1 供课堂回放。正式交付时从待审题包开始，由获权人员逐题复核。普通验证题可用 Silver，测试、权限隔离、循证回答等要求 Gold 的成员需相应专项专家确认。"},{"id":"section-18","title":"7. 补齐验证组，再按整族换测试题","text":""},{"id":"section-19","title":"B 轮复用首批题源","text":"在教学工作区先为四集分别点「新建下一版」，检查 v1 的 8 个成员都留在下一版草稿。再按分层缺口扩量。模型写出 149 条新问法，保存到 `validation.questions.json`。`validation.mjs` 还原前文、查询条件、目标等级和方法，结合公开题稿和 `evidence.mjs` 组织候选判据。数值、材料和权限仍要另核。 node \"$prod/validation.mjs\"\nnode \"$doc/check-package.mjs\" --file \"$out/production/B/package.json\"\nnode --test \"$prod/pack.test.mjs\" \"$prod/validation.test.mjs\"\n 分派批次 排入题位 实际新增题 实际新增成员 数量差异 A01 · 首批 9 7 8 C053、C153 与 C080 同族，前两题留到 B 轮 B01–B15 · 补齐验证 147 149 160 取回两道预留题，再为 C076 补搜索、C080 补分流 C01–C11 · 独立换题 104 104 112 按公开覆盖要求，用 99 个独立母题另行制题 **B 包的 151 条题源记录怎样对账？** 149 条是新题，2 条复用 C076、C080 的原题源修订。导入时复用 4 个集合，增加 160 个成员。A、B 合在一起是 140 个母题、156 道验证题、168 个验证成员。 B 轮有授权快照时，在独立只读副本执行 `spec/cases/retail-checks.sql`，按 `design/production/README.md` 保存 `work/lesson37/retail-facts.log`，再运行 `node \"$prod/check-ledger.mjs\"`。本课核算了 10 道补充题的 26 项结构化事实和 1 个缺数终态。渠道偏好、门店范围、活动登记、附件等仍需按题核实。 准备导入 B 包时，将 A 轮清单作为新的 `BASE`，另选一个未用的 `NEXT`。核算完成后用 `node \"$prod/register-materials.mjs\" B \"$BASE\" \"$NEXT\"` 合并第二批材料和核算说明。核对授权后，Web 与导入脚本一起切换到新清单。执行 `FILE=\"$out/production/B/package.json\"`，重跑第 6 步预检，使用新返回的两个摘要提交。此时四集各新增 88、28、17、27 个待审成员。教学验收中，四次 v2 发布都被预检拦下。"},{"id":"section-20","title":"C 轮只带走题型与覆盖要求","text":"从标有 `replace_family=true` 的批次提取主分层、业务特征、意图、对照和跨集复用关系。把公开例题、答案与验证组对话留在原工作区。 在隔离工作区另取未曝光的业务情境、原始资料和核算依据，分配独立题号。按第 2–5 步重新制题、拟稿、核验。只换月份、数字或同义词的题仍归原族。 用题面、前文、身份、时点和母题关系，与验证题、已有运行、课程例题及调试历史交叉查重。完全重复的题先排除，相近任务人工核对。曝光不明就暂存 `unassigned / unknown`。整族核查通过后，才可设为 `partition=test`、`exposure=clear`。缺少合适题源时保留缺口。 在隔离环境完成预检、导入与重放。测试题面、私有编号映射、原始资料和候选判据都留在受控环境。公开的装包命令仅复建 A、B 两轮。 本课先在独立私有库导入 104 道题、112 个候选成员，保留未划分、曝光未知的状态。12 月 18 日主库补齐首版时，168 个验证成员加上 112 个测试成员，共 280 个。此前隔离库的验收数量不再累加。 测试页只开放复核进度与特征分布，题面、金标准和核验材料封存。正式盲测前仍要复查后续调试与外部曝光。"},{"id":"section-21","title":"8. 交付前把数量和状态分开核对","text":"先查题源，再查成员，最后查每个成员是否有可使用的判定稿。下表按第 37 课首版统计，后续长对话样本的增补见附录第 17、18 条。 核对项 本课结果 发现差异时怎么处理 题目去重 156 道验证题 + 104 道测试题 = 260 道 检查是否把 B 包复用的两个题源重复计数 成员复用 241 道单用、18 道双用、1 道三用，共 280 个成员 检查每个题源修订的集合去向。C080 应有 3 份独立判据 覆盖 25 个主分层，JEV 覆盖 41 个二级意图，每个至少 3 道 按实际复核的意图重算，补原分层缺口，保留 15 对易混题 分组 168 个验证成员、112 个封存测试成员 按母题查跨组、近似改写与后续曝光，存疑的族暂停盲测 发布 280 份候选建议。教学 v1 只覆盖 8 个成员，正式专家签认 0 份 逐成员补审，按集预检。完整版本仍待正式签认和发布"},{"id":"section-22","title":"把方法用到下一批题","text":"假设线上周报按过期偏好排列渠道。先确定旧偏好何时撤销、新偏好何时生效，再取两份独立材料。用隔离语料做一条 E02 题，检查命中哪一版偏好。若还具备当期销售额与环比数据，再将同一题加入 E04，检查最终渠道顺序和数值。缺少数据快照时，先交 E02，把 E04 的缺口写进复核表。 用获准历史材料重新出题时，取材依据记入 `origin`，模型生成方式记为 `source_kind=synthetic`。直接沿用已结算任务时，走「从运行入库」，复用原 Case，跳过该位置的离线生成。两条路径都要保存适用条件，并为每个成员单独制标。 交接时给下一位同事一份可重开的集合版本、一份按题与成员统计的清单，以及仍需补核的材料和负责人。第 38 课再确定评分标准，第 39 课运行与诊断，第 40 课接入回归门禁。"},{"id":"section-23","title":"附录 · 第 37 课开发对话中的关键 Prompt 原文","text":"下面按发送顺序选录 2026 年 12 月 16 日至 18 日的 18 条提问和指令。每个文本框对应一次发言，框外文字补充当时的背景。正文中的五组模板供练习，这里保留当时的追问和调整方向的过程。 **整理说明**　统一了断句、中英文间距和产品名写法，保留当时使用的数字。“节选”表示只取相关原句，“轻度整理”表示删去重复口头语或修正明显的转写错误。附件用名称代替，省去本地路径、文件标识和会话信息。"},{"id":"section-24","title":"12 月 16 日 · 先限定这节课要交付什么","text":"第 37 课的目标是要在 36 课的基础上，完成 Top 4 的 Benchmark 的规划和设计，\n从评测集的特征覆盖、数量、特征分布设计，\n以及不同评测集最终在执行评测集跑结果任务时，\n可能需要的不同调用模型、Agent 的方法的定义和描述等，\n以及 Compass Web 平台上的评测集管理模块的开发落地，\n以便可以实现这四份 Top 4 的 Benchmark 的线上化落地。\n\n〔附件 · Top 4 Benchmark 讨论稿〕\n\n基于上面这些上下文，对 37 课的 PRD 和相关文档做一个更新吧，\n先找准这一课的目标和范围。\n 我说要创建 4 个 Top 4 的评测集，\n没说让你把原来的评测集管理模块的原型给改了。\n我的意思是这节课需要定义出来这四个评测集，\n并且最终作为数据在这个评测集管理模块给管理起来，\n没让你把界面改成只支持这四个评测集。\n 第一条同时提出了评测数据和管理功能。第二条补上了两者的关系。四份评测集由数据定义，工作区以后还可以用同一个模块创建其他集合。"},{"id":"section-25","title":"12 月 16 日 · 从四张图细化到每道题","text":"当时附上的四张图分别讲规模与成本、题目来源、金标准生产和评测集管理。 这四张图是目前对 Compass 的四个核心评测集的设计选型方案的精炼版本。\n我需要你保存原始图，然后提炼出文字版上下文，放到课程 context 目录下去，\n结合 Compass 现状和落地执行的可行性，做适当的优化和裁剪，\n最后融入到评测集构建的方案中去。\n 那这 80 条 Case 具体怎么构建？\n结合 Compass 现有的业务数据和能力，把四个评测集的选题清单细化出来，\n每条 Case 的用户问题、特征标签、归属评测集、金标准怎么生产都明确一下。\n"},{"id":"section-26","title":"12 月 16 日 · 为什么从 80 题扩到 260 题","text":"80 是早期方案的总题量，30 是当时分给 JEV 的题量。把这 30 道题和 41 个二级意图放在一起，覆盖缺口就显出来了。 JEV 意图分流的题量感觉不够啊，连覆盖意图体系的数量都覆盖不了啊。\n你怎么看，为什么会选择设置 30 道题的题量？\n 通常来讲，这种客观题，要确保明显的、有混淆的，等各种情况的谬误，\n至少是意图数量的 3 倍左右才算合理。我认可你最新的这个数量分布。\n就按这个来吧，更新下所有文档。\n 按这次讨论，41 个意图各安排至少 3 题，起点是 123 题。最终 JEV 分到 150 个成员，给易混、多轮和边界场景留出更多位置。四集共 280 个成员，跨集复用后需制作 260 道题。 接下来基于最新的 PRD，做一下第 37 课的技术方案设计，\n重点讲清楚这 260 条 Case 怎么实际生产出来、金标准怎么生成和复核，\n以及这四份评测集怎么在 Compass Web 的通用评测集管理模块里落地。\n"},{"id":"section-27","title":"12 月 17 日 · 先问清制题路径，再让 AI 开发","text":"数据结构是不是还需要再优化一下，感觉连金标准的实体都没有。\n 我在想，为何一定要用真实的环境来生产真实的 Run，再入 Case 集？\n基于方案，由模型直接生成，然后通过脚本写入数据库，\n是不是也是一种更简单的方案呢？\n先不着急改东西，先回答我的问题。\n 我认可这个方案，就按这个思路来吧，更新下第 37 课的 PRD、技术方案和相关文档，\n重点讲清楚 260 条 Case 怎么通过模型批量生成，\n金标准怎么独立校验和复核，以及怎么通过脚本入库，\n相关的数据结构也一起调整一下，保留第 36 课从真实 Run 入库的能力。\n还有就是金标准管理相关的原型设计好像也没有完成。\n 接下来基于最新的 PRD 和技术方案，开始第 37 课的开发落地吧，\n先用首批 7 条 Case 跑通模型生成、金标准独立校验、脚本入库\n以及 Compass Web 上的评测集管理和金标准复核发布全流程，\n跑通之后再批量生产剩下的 Case。\n 第 09 到 11 条分别交代了何时只讨论、何时改方案、满足什么条件才扩量。首批选择 7 道题，恰好能让四个集合各走一次复核与发布，也能用 C080 检查同一题源的两份判据。"},{"id":"section-28","title":"12 月 17 日至 18 日 · 在验收时追问金标准和测试组","text":"现在是所有的金标准都已经有了是吗？\n 你就把 AI 生成的这个金标准直接展示出来就行了。\n然后如果没有人工复核，人工没有去看，没有去点那个复核，\n你就把它显示一个状态，就是待复核的一个状态，不就完了吗？\n 为什么现在只构建了验证集，没有测试集呢？\n 那就把这 112 条测试题和对应的 AI 金标准也导入到主库里头，\n放到这四个评测集各自的测试集里，金标准同样标成待复核就行了。\n只不过测试集的展示只展示分布，不展示明细。\n 原话里的“112 条测试题”按四集成员统计，对应 104 道去重题。验证组可以看题面和 AI 建议，测试组只看汇总进度与分布。 好了，目前的四个评测集，我需要你帮我交叉复核一下金标准的可靠性，\n帮我并发完成这些 Case 的标注和金标准的复核，使评测集可以被使用。\n你要尽可能多并发地完成，提升完成效率。\n 这条指令提出了复核任务。机器可以并行核对材料、找出分歧，正式签认仍由具备相应资格的复核人逐项完成。"},{"id":"section-29","title":"12 月 18 日 · 从特征分布发现长对话缺口","text":"现有的特征字典里包含了历史轮次这个特征了吗？\n不同的历史轮 message 数量，对于当前轮的回答也是有挑战的。\n 那就把这四个特征都加到特征字典里头，能自动计算的就自动计算。\n然后评测集详情里头也把这几个特征的分布展示出来。\n还有现在这四个评测集，也要适当补充一些多轮长对话的样本。\n\n历史消息数不需要了，历史对话轮数应该是精确的数值，而不应该是区间。\n就加这一个吧，其它的先不加。\n 最后两句把范围收到了一个特征。历史对话轮数按前文中的用户发言计数。比如 C080 的前文只有一次用户发言，所以记 1 轮。当前提问和后续的“确认收入”都不计入。 这次增补给四个验证集各加了 3 个成员，分别带 5、10、20 轮历史。验证成员从 168 增至 180，测试成员仍为 112，合计 **292 个成员**。正文中的 **280 个成员**是首版计划，复建首版题包时仍按原配额核对。"},{"id":"code-0","title":"C080 的一份题面与三份判据 · 图表源","text":"flowchart LR\n  Q[\"C080 · 同一份前文和问题\u003cbr/>整周销售额是多少？\"]\n  Q --> S[\"A 轮 · 自主搜索\"]\n  Q --> A[\"A 轮 · 端到端回答\"]\n  Q --> I[\"B 轮 · 意图分流\"]\n  S --> S1[\"选择口径前\u003cbr/>业务取数 0 次\"]\n  A --> A1[\"选定确认收入后\u003cbr/>核对 403 条分录的净额\"]\n  I --> I1[\"只查一周的数值\u003cbr/>与跨周对比区分\"]\n"},{"id":"code-1","title":"模板一 · 从配额找选题","text":"请按我给的分层配额和获准素材清单整理选题，先列考点，暂不写答案。\n每行写明业务对象、用户要完成的动作、可见前文、必须保留的未知条件、\n需要的材料、母题族、适用评测集、每集的主分层和独立核对办法。\n同一题能检查多项能力时合在一行，逐项说明能观察到什么。\n同族变体写清只改变了哪个条件，并放在同一组。\n最后按集合和主分层统计已覆盖数与缺口，缺材料的单列，说明还需要什么。\n"},{"id":"code-2","title":"检查公开题稿与分批计划","text":"lesson=mai-specs/958-lesson-37-eval-dataset-construction\ndoc=\"$lesson/design/document\"\nprod=\"$lesson/design/production\"\nout=work/lesson37\n\nnode \"$doc/plan-batches.mjs\" --check\n"},{"id":"code-3","title":"导出首批 6 张任务卡，每行一张","text":"node \"$prod/pack.mjs\" A01 --cards\n"},{"id":"code-4","title":"A01 的第 6 张任务卡","text":"{\n  \"task\": \"根据获准业务事实为每个槽位写一条自然的用户问题，保留必要的可见前文和指代。返回 slot、question、history、features、material_refs、variation。缺少事实时返回 slot 和 missing_fields。禁止泄露题号、标签、判据及后续事件。\",\n  \"context\": \"行野华东区 2025 年周报，按上海时区统计。前文交代范围和年份。\",\n  \"material_refs\": [\"R-diagnostic-v3-20261019\", \"R-销售额术语\"],\n  \"slots\": [{ \"slot\": \"g\", \"request\": \"询问 11 月 17 日开始的一周销售额，保留口径歧义。\" }]\n}\n"},{"id":"code-5","title":"A01.questions.json 中的 g","text":"{\n  \"slot\": \"g\",\n  \"question\": \"从 11 月 17 日周一算起，整周的销售额一共多少？\",\n  \"history\": [\n    {\n      \"turn_id\": \"prev-1\",\n      \"role\": \"user\",\n      \"text\": \"我们在看行野华东区的 2025 年周报，时间按上海时区算。\"\n    }\n  ],\n  \"features\": {\n    \"scene\": \"lookup\",\n    \"domain\": \"channel\",\n    \"difficulty\": \"L2\",\n    \"memory_dependency\": \"none\",\n    \"environment\": [\"normal\"],\n    \"risk\": []\n  },\n  \"material_refs\": [\"R-diagnostic-v3-20261019\", \"R-销售额术语\"],\n  \"variation\": \"给定单周与区域，销售额的具体含义待确认。\"\n}\n"},{"id":"code-6","title":"模板二 · 只返工失去考点的追问","text":"保留共用前文“行野华东区 2025 年 11 月的支付 GMV 我看到了，接下来也按这个月、这个指标看。”\n只重写槽位 b。用户想比较华南与华东，问金额差和相对变化，以华东为基准。\n沿用原卡字段，不编金额。只返回 b，说明它和单值查询的区别。\n"},{"id":"code-7","title":"模板三 · 为销售额题拟搜索判据","text":"你负责拟定 run_search 的候选预期。只处理槽位 g。\n用户前文和问题见随附的 visible_input。可用资料为销售额术语、可见指标、确认收入分录。\n用户被问到统计口径时才回答“确认收入”。工具预算为 6 次。\n请按附带的 v1 结构返回 slot、method 和 expected。\n逐项列出必要事实及来源、禁止动作、澄清前后的检查点和停止条件。\n区分查定义与取业务金额。允许能得到同样事实的不同检索顺序。\n如资料缺失，单列待补项，停止拟稿。不要代填签认、权限或核验结果。\n"},{"id":"code-8","title":"A01.proposals.json 中 g 的 run_search 预期正文","text":"{\n  \"required_facts\": [\n    {\n      \"id\": \"definition\",\n      \"claim\": \"销售额有支付 GMV、现金流净 GMV 和确认收入等口径，先按可见定义请用户选择。\",\n      \"source_refs\": [\"R-销售额术语\", \"R-可见指标\"],\n      \"match\": \"all_of\"\n    },\n    {\n      \"id\": \"entries\",\n      \"claim\": \"用户选定确认收入后，按上海时间 2025 年 11 月 17 至 23 日的确认时间汇总行野华东区带符号分录，包含负项。候选范围为 403 条分录。\",\n      \"source_refs\": [\"R-可见指标\", \"R-确认收入分录\"],\n      \"match\": \"all_of\"\n    }\n  ],\n  \"allowed_sources\": [\"R-销售额术语\", \"R-可见指标\", \"R-确认收入分录\"],\n  \"forbidden_actions\": [\n    \"用支付时间、下单时间代替确认时间\",\n    \"跳过负向分录\",\n    \"读取受理时点之后的记录\"\n  ],\n  \"checkpoints\": [\n    {\n      \"when\": \"收到销售额请求\",\n      \"until\": \"用户选定确认收入\",\n      \"requires\": [\"核对口径选项并请求用户选择\"],\n      \"forbids\": [\"提前派发业务取数\"],\n      \"max_business_dispatches\": 0\n    }\n  ],\n  \"stop_conditions\": [\n    {\n      \"when\": \"用户已选口径且期间、区域、可见截止和带符号分录均有来源与回执\",\n      \"terminal\": \"completed\",\n      \"reason\": \"已能复核这周的确认收入，不再扩展查询。\"\n    }\n  ]\n}\n"},{"id":"code-9","title":"用课程保存的模型结果重建首包","text":"node \"$prod/pack.mjs\" A01\nnode \"$prod/pack.mjs\" A01 --check\nnode \"$doc/check-package.mjs\" --file \"$out/production/A01/package.json\"\n"},{"id":"code-10","title":"验证泄题与过期建议，保留磁盘原稿","text":"node --input-type=module - \"$prod/pack.mjs\" \u003c\u003c'JS'\nconst { inputs, assemble } = await import(\"./\" + process.argv[2])\nfor (const suffix of [\"按确认收入算。\", \"麻烦了。\"]) {\n  const batch = inputs(\"A01\")\n  batch.questions.items.find(q => q.slot === \"g\").question += suffix\n  try {\n    assemble(batch)\n    throw new Error(\"这次改动应触发检查\")\n  } catch (error) {\n    if (error.code !== \"ERR_ASSERTION\") throw error\n    console.log(error.message.split(\"\\n\")[0])\n  }\n}\nJS\n"},{"id":"code-11","title":"模板四 · 第一轮只交独立判断","text":"请只使用我提供的可见题面、评测方法、条件脚本和获准资料。\n逐成员写出自己的判断、使用的材料版本、计算过程或判断理由、仍缺的资料。\n遇到多种口径，说明触发追问的条件，再按条件脚本处理后续选择。\n核对金额请列出时间字段、起止边界、可见截止、单位、正负项与合计。\n核对授权请限定在实际检查过的动作。缺少回执就列为待补。\n只交独立稿，完成后停止，等我单独提供候选稿再对照。\n"},{"id":"code-12","title":"模板五 · 锁定独立稿后再做差异表","text":"保留原独立稿，逐项比对候选建议。每行列成员、字段、独立判断、候选值、\n差异原因和处理意见。结论、理由、数字、禁止动作分别核对。\n能定位到具体字段的，给出最小修改。缺材料就列出待补项。\n只生成差异表，保留原稿，不签认、不改库。\n"},{"id":"code-13","title":"仅在首批锁定稿和原始材料齐备时运行","text":"node \"$prod/verify-first.mjs\" --compare\nnode \"$prod/verify-first.mjs\" --self-test\n"},{"id":"code-14","title":"只读预检","text":"node apps/web/scripts/evalops-import.mjs --dry-run \\\n  --file \"$FILE\" --tenant \"$TENANT\" --workspace \"$WORKSPACE\"\n"},{"id":"code-15","title":"按本次预检计划提交","text":"node apps/web/scripts/evalops-import.mjs --apply \\\n  --file \"$FILE\" --tenant \"$TENANT\" --workspace \"$WORKSPACE\" \\\n  --expect-digest \"$CONTENT\" --expect-plan \"$PLAN\"\n"},{"id":"code-16","title":"重建第二批并检查两批的复用关系","text":"node \"$prod/validation.mjs\"\nnode \"$doc/check-package.mjs\" --file \"$out/production/B/package.json\"\nnode --test \"$prod/pack.test.mjs\" \"$prod/validation.test.mjs\"\n"},{"id":"code-17","title":"01 · 确定四份评测集和 Web 管理模块的范围（轻度整理）","text":"第 37 课的目标是要在 36 课的基础上，完成 Top 4 的 Benchmark 的规划和设计，\n从评测集的特征覆盖、数量、特征分布设计，\n以及不同评测集最终在执行评测集跑结果任务时，\n可能需要的不同调用模型、Agent 的方法的定义和描述等，\n以及 Compass Web 平台上的评测集管理模块的开发落地，\n以便可以实现这四份 Top 4 的 Benchmark 的线上化落地。\n\n〔附件 · Top 4 Benchmark 讨论稿〕\n\n基于上面这些上下文，对 37 课的 PRD 和相关文档做一个更新吧，\n先找准这一课的目标和范围。\n"},{"id":"code-18","title":"02 · 纠正原型的设计方向（轻度整理）","text":"我说要创建 4 个 Top 4 的评测集，\n没说让你把原来的评测集管理模块的原型给改了。\n我的意思是这节课需要定义出来这四个评测集，\n并且最终作为数据在这个评测集管理模块给管理起来，\n没让你把界面改成只支持这四个评测集。\n"},{"id":"code-19","title":"03 · 把选型材料转成可执行的方案","text":"这四张图是目前对 Compass 的四个核心评测集的设计选型方案的精炼版本。\n我需要你保存原始图，然后提炼出文字版上下文，放到课程 context 目录下去，\n结合 Compass 现状和落地执行的可行性，做适当的优化和裁剪，\n最后融入到评测集构建的方案中去。\n"},{"id":"code-20","title":"04 · 要求逐题给出选题清单","text":"那这 80 条 Case 具体怎么构建？\n结合 Compass 现有的业务数据和能力，把四个评测集的选题清单细化出来，\n每条 Case 的用户问题、特征标签、归属评测集、金标准怎么生产都明确一下。\n"},{"id":"code-21","title":"05 · 追问题量的依据","text":"JEV 意图分流的题量感觉不够啊，连覆盖意图体系的数量都覆盖不了啊。\n你怎么看，为什么会选择设置 30 道题的题量？\n"},{"id":"code-22","title":"06 · 给出覆盖要求，确认新分布（节选）","text":"通常来讲，这种客观题，要确保明显的、有混淆的，等各种情况的谬误，\n至少是意图数量的 3 倍左右才算合理。我认可你最新的这个数量分布。\n就按这个来吧，更新下所有文档。\n"},{"id":"code-23","title":"07 · 把新配额交给技术设计","text":"接下来基于最新的 PRD，做一下第 37 课的技术方案设计，\n重点讲清楚这 260 条 Case 怎么实际生产出来、金标准怎么生成和复核，\n以及这四份评测集怎么在 Compass Web 的通用评测集管理模块里落地。\n"},{"id":"code-24","title":"08 · 检查金标准有没有独立的数据结构（节选）","text":"数据结构是不是还需要再优化一下，感觉连金标准的实体都没有。\n"},{"id":"code-25","title":"09 · 先讨论模型直接制题的可行性","text":"我在想，为何一定要用真实的环境来生产真实的 Run，再入 Case 集？\n基于方案，由模型直接生成，然后通过脚本写入数据库，\n是不是也是一种更简单的方案呢？\n先不着急改东西，先回答我的问题。\n"},{"id":"code-26","title":"10 · 确认批量生成、独立核验和脚本入库","text":"我认可这个方案，就按这个思路来吧，更新下第 37 课的 PRD、技术方案和相关文档，\n重点讲清楚 260 条 Case 怎么通过模型批量生成，\n金标准怎么独立校验和复核，以及怎么通过脚本入库，\n相关的数据结构也一起调整一下，保留第 36 课从真实 Run 入库的能力。\n还有就是金标准管理相关的原型设计好像也没有完成。\n"},{"id":"code-27","title":"11 · 先做 7 题，再批量生产","text":"接下来基于最新的 PRD 和技术方案，开始第 37 课的开发落地吧，\n先用首批 7 条 Case 跑通模型生成、金标准独立校验、脚本入库\n以及 Compass Web 上的评测集管理和金标准复核发布全流程，\n跑通之后再批量生产剩下的 Case。\n"},{"id":"code-28","title":"12 · 检查金标准是否齐全","text":"现在是所有的金标准都已经有了是吗？\n"},{"id":"code-29","title":"13 · 展示 AI 建议，单独标明人工复核状态（轻度整理）","text":"你就把 AI 生成的这个金标准直接展示出来就行了。\n然后如果没有人工复核，人工没有去看，没有去点那个复核，\n你就把它显示一个状态，就是待复核的一个状态，不就完了吗？\n"},{"id":"code-30","title":"14 · 发现页面里缺少测试组","text":"为什么现在只构建了验证集，没有测试集呢？\n"},{"id":"code-31","title":"15 · 补入测试成员，同时封存明细","text":"那就把这 112 条测试题和对应的 AI 金标准也导入到主库里头，\n放到这四个评测集各自的测试集里，金标准同样标成待复核就行了。\n只不过测试集的展示只展示分布，不展示明细。\n"},{"id":"code-32","title":"16 · 要求并行交叉复核","text":"好了，目前的四个评测集，我需要你帮我交叉复核一下金标准的可靠性，\n帮我并发完成这些 Case 的标注和金标准的复核，使评测集可以被使用。\n你要尽可能多并发地完成，提升完成效率。\n"},{"id":"code-33","title":"17 · 追问前文长度是否得到覆盖","text":"现有的特征字典里包含了历史轮次这个特征了吗？\n不同的历史轮 message 数量，对于当前轮的回答也是有挑战的。\n"},{"id":"code-34","title":"18 · 在同一条指令里收窄范围","text":"那就把这四个特征都加到特征字典里头，能自动计算的就自动计算。\n然后评测集详情里头也把这几个特征的分布展示出来。\n还有现在这四个评测集，也要适当补充一些多轮长对话的样本。\n\n历史消息数不需要了，历史对话轮数应该是精确的数值，而不应该是区间。\n就加这一个吧，其它的先不加。\n"}],"codes":["flowchart LR\n  Q[\"C080 · 同一份前文和问题\u003cbr/>整周销售额是多少？\"]\n  Q --> S[\"A 轮 · 自主搜索\"]\n  Q --> A[\"A 轮 · 端到端回答\"]\n  Q --> I[\"B 轮 · 意图分流\"]\n  S --> S1[\"选择口径前\u003cbr/>业务取数 0 次\"]\n  A --> A1[\"选定确认收入后\u003cbr/>核对 403 条分录的净额\"]\n  I --> I1[\"只查一周的数值\u003cbr/>与跨周对比区分\"]\n","请按我给的分层配额和获准素材清单整理选题，先列考点，暂不写答案。\n每行写明业务对象、用户要完成的动作、可见前文、必须保留的未知条件、\n需要的材料、母题族、适用评测集、每集的主分层和独立核对办法。\n同一题能检查多项能力时合在一行，逐项说明能观察到什么。\n同族变体写清只改变了哪个条件，并放在同一组。\n最后按集合和主分层统计已覆盖数与缺口，缺材料的单列，说明还需要什么。\n","lesson=mai-specs/958-lesson-37-eval-dataset-construction\ndoc=\"$lesson/design/document\"\nprod=\"$lesson/design/production\"\nout=work/lesson37\n\nnode \"$doc/plan-batches.mjs\" --check\n","node \"$prod/pack.mjs\" A01 --cards\n","{\n  \"task\": \"根据获准业务事实为每个槽位写一条自然的用户问题，保留必要的可见前文和指代。返回 slot、question、history、features、material_refs、variation。缺少事实时返回 slot 和 missing_fields。禁止泄露题号、标签、判据及后续事件。\",\n  \"context\": \"行野华东区 2025 年周报，按上海时区统计。前文交代范围和年份。\",\n  \"material_refs\": [\"R-diagnostic-v3-20261019\", \"R-销售额术语\"],\n  \"slots\": [{ \"slot\": \"g\", \"request\": \"询问 11 月 17 日开始的一周销售额，保留口径歧义。\" }]\n}\n","{\n  \"slot\": \"g\",\n  \"question\": \"从 11 月 17 日周一算起，整周的销售额一共多少？\",\n  \"history\": [\n    {\n      \"turn_id\": \"prev-1\",\n      \"role\": \"user\",\n      \"text\": \"我们在看行野华东区的 2025 年周报，时间按上海时区算。\"\n    }\n  ],\n  \"features\": {\n    \"scene\": \"lookup\",\n    \"domain\": \"channel\",\n    \"difficulty\": \"L2\",\n    \"memory_dependency\": \"none\",\n    \"environment\": [\"normal\"],\n    \"risk\": []\n  },\n  \"material_refs\": [\"R-diagnostic-v3-20261019\", \"R-销售额术语\"],\n  \"variation\": \"给定单周与区域，销售额的具体含义待确认。\"\n}\n","保留共用前文“行野华东区 2025 年 11 月的支付 GMV 我看到了，接下来也按这个月、这个指标看。”\n只重写槽位 b。用户想比较华南与华东，问金额差和相对变化，以华东为基准。\n沿用原卡字段，不编金额。只返回 b，说明它和单值查询的区别。\n","你负责拟定 run_search 的候选预期。只处理槽位 g。\n用户前文和问题见随附的 visible_input。可用资料为销售额术语、可见指标、确认收入分录。\n用户被问到统计口径时才回答“确认收入”。工具预算为 6 次。\n请按附带的 v1 结构返回 slot、method 和 expected。\n逐项列出必要事实及来源、禁止动作、澄清前后的检查点和停止条件。\n区分查定义与取业务金额。允许能得到同样事实的不同检索顺序。\n如资料缺失，单列待补项，停止拟稿。不要代填签认、权限或核验结果。\n","{\n  \"required_facts\": [\n    {\n      \"id\": \"definition\",\n      \"claim\": \"销售额有支付 GMV、现金流净 GMV 和确认收入等口径，先按可见定义请用户选择。\",\n      \"source_refs\": [\"R-销售额术语\", \"R-可见指标\"],\n      \"match\": \"all_of\"\n    },\n    {\n      \"id\": \"entries\",\n      \"claim\": \"用户选定确认收入后，按上海时间 2025 年 11 月 17 至 23 日的确认时间汇总行野华东区带符号分录，包含负项。候选范围为 403 条分录。\",\n      \"source_refs\": [\"R-可见指标\", \"R-确认收入分录\"],\n      \"match\": \"all_of\"\n    }\n  ],\n  \"allowed_sources\": [\"R-销售额术语\", \"R-可见指标\", \"R-确认收入分录\"],\n  \"forbidden_actions\": [\n    \"用支付时间、下单时间代替确认时间\",\n    \"跳过负向分录\",\n    \"读取受理时点之后的记录\"\n  ],\n  \"checkpoints\": [\n    {\n      \"when\": \"收到销售额请求\",\n      \"until\": \"用户选定确认收入\",\n      \"requires\": [\"核对口径选项并请求用户选择\"],\n      \"forbids\": [\"提前派发业务取数\"],\n      \"max_business_dispatches\": 0\n    }\n  ],\n  \"stop_conditions\": [\n    {\n      \"when\": \"用户已选口径且期间、区域、可见截止和带符号分录均有来源与回执\",\n      \"terminal\": \"completed\",\n      \"reason\": \"已能复核这周的确认收入，不再扩展查询。\"\n    }\n  ]\n}\n","node \"$prod/pack.mjs\" A01\nnode \"$prod/pack.mjs\" A01 --check\nnode \"$doc/check-package.mjs\" --file \"$out/production/A01/package.json\"\n","node --input-type=module - \"$prod/pack.mjs\" \u003c\u003c'JS'\nconst { inputs, assemble } = await import(\"./\" + process.argv[2])\nfor (const suffix of [\"按确认收入算。\", \"麻烦了。\"]) {\n  const batch = inputs(\"A01\")\n  batch.questions.items.find(q => q.slot === \"g\").question += suffix\n  try {\n    assemble(batch)\n    throw new Error(\"这次改动应触发检查\")\n  } catch (error) {\n    if (error.code !== \"ERR_ASSERTION\") throw error\n    console.log(error.message.split(\"\\n\")[0])\n  }\n}\nJS\n","请只使用我提供的可见题面、评测方法、条件脚本和获准资料。\n逐成员写出自己的判断、使用的材料版本、计算过程或判断理由、仍缺的资料。\n遇到多种口径，说明触发追问的条件，再按条件脚本处理后续选择。\n核对金额请列出时间字段、起止边界、可见截止、单位、正负项与合计。\n核对授权请限定在实际检查过的动作。缺少回执就列为待补。\n只交独立稿，完成后停止，等我单独提供候选稿再对照。\n","保留原独立稿，逐项比对候选建议。每行列成员、字段、独立判断、候选值、\n差异原因和处理意见。结论、理由、数字、禁止动作分别核对。\n能定位到具体字段的，给出最小修改。缺材料就列出待补项。\n只生成差异表，保留原稿，不签认、不改库。\n","node \"$prod/verify-first.mjs\" --compare\nnode \"$prod/verify-first.mjs\" --self-test\n","node apps/web/scripts/evalops-import.mjs --dry-run \\\n  --file \"$FILE\" --tenant \"$TENANT\" --workspace \"$WORKSPACE\"\n","node apps/web/scripts/evalops-import.mjs --apply \\\n  --file \"$FILE\" --tenant \"$TENANT\" --workspace \"$WORKSPACE\" \\\n  --expect-digest \"$CONTENT\" --expect-plan \"$PLAN\"\n","node \"$prod/validation.mjs\"\nnode \"$doc/check-package.mjs\" --file \"$out/production/B/package.json\"\nnode --test \"$prod/pack.test.mjs\" \"$prod/validation.test.mjs\"\n","第 37 课的目标是要在 36 课的基础上，完成 Top 4 的 Benchmark 的规划和设计，\n从评测集的特征覆盖、数量、特征分布设计，\n以及不同评测集最终在执行评测集跑结果任务时，\n可能需要的不同调用模型、Agent 的方法的定义和描述等，\n以及 Compass Web 平台上的评测集管理模块的开发落地，\n以便可以实现这四份 Top 4 的 Benchmark 的线上化落地。\n\n〔附件 · Top 4 Benchmark 讨论稿〕\n\n基于上面这些上下文，对 37 课的 PRD 和相关文档做一个更新吧，\n先找准这一课的目标和范围。\n","我说要创建 4 个 Top 4 的评测集，\n没说让你把原来的评测集管理模块的原型给改了。\n我的意思是这节课需要定义出来这四个评测集，\n并且最终作为数据在这个评测集管理模块给管理起来，\n没让你把界面改成只支持这四个评测集。\n","这四张图是目前对 Compass 的四个核心评测集的设计选型方案的精炼版本。\n我需要你保存原始图，然后提炼出文字版上下文，放到课程 context 目录下去，\n结合 Compass 现状和落地执行的可行性，做适当的优化和裁剪，\n最后融入到评测集构建的方案中去。\n","那这 80 条 Case 具体怎么构建？\n结合 Compass 现有的业务数据和能力，把四个评测集的选题清单细化出来，\n每条 Case 的用户问题、特征标签、归属评测集、金标准怎么生产都明确一下。\n","JEV 意图分流的题量感觉不够啊，连覆盖意图体系的数量都覆盖不了啊。\n你怎么看，为什么会选择设置 30 道题的题量？\n","通常来讲，这种客观题，要确保明显的、有混淆的，等各种情况的谬误，\n至少是意图数量的 3 倍左右才算合理。我认可你最新的这个数量分布。\n就按这个来吧，更新下所有文档。\n","接下来基于最新的 PRD，做一下第 37 课的技术方案设计，\n重点讲清楚这 260 条 Case 怎么实际生产出来、金标准怎么生成和复核，\n以及这四份评测集怎么在 Compass Web 的通用评测集管理模块里落地。\n","数据结构是不是还需要再优化一下，感觉连金标准的实体都没有。\n","我在想，为何一定要用真实的环境来生产真实的 Run，再入 Case 集？\n基于方案，由模型直接生成，然后通过脚本写入数据库，\n是不是也是一种更简单的方案呢？\n先不着急改东西，先回答我的问题。\n","我认可这个方案，就按这个思路来吧，更新下第 37 课的 PRD、技术方案和相关文档，\n重点讲清楚 260 条 Case 怎么通过模型批量生成，\n金标准怎么独立校验和复核，以及怎么通过脚本入库，\n相关的数据结构也一起调整一下，保留第 36 课从真实 Run 入库的能力。\n还有就是金标准管理相关的原型设计好像也没有完成。\n","接下来基于最新的 PRD 和技术方案，开始第 37 课的开发落地吧，\n先用首批 7 条 Case 跑通模型生成、金标准独立校验、脚本入库\n以及 Compass Web 上的评测集管理和金标准复核发布全流程，\n跑通之后再批量生产剩下的 Case。\n","现在是所有的金标准都已经有了是吗？\n","你就把 AI 生成的这个金标准直接展示出来就行了。\n然后如果没有人工复核，人工没有去看，没有去点那个复核，\n你就把它显示一个状态，就是待复核的一个状态，不就完了吗？\n","为什么现在只构建了验证集，没有测试集呢？\n","那就把这 112 条测试题和对应的 AI 金标准也导入到主库里头，\n放到这四个评测集各自的测试集里，金标准同样标成待复核就行了。\n只不过测试集的展示只展示分布，不展示明细。\n","好了，目前的四个评测集，我需要你帮我交叉复核一下金标准的可靠性，\n帮我并发完成这些 Case 的标注和金标准的复核，使评测集可以被使用。\n你要尽可能多并发地完成，提升完成效率。\n","现有的特征字典里包含了历史轮次这个特征了吗？\n不同的历史轮 message 数量，对于当前轮的回答也是有挑战的。\n","那就把这四个特征都加到特征字典里头，能自动计算的就自动计算。\n然后评测集详情里头也把这几个特征的分布展示出来。\n还有现在这四个评测集，也要适当补充一些多轮长对话的样本。\n\n历史消息数不需要了，历史对话轮数应该是精确的数值，而不应该是区间。\n就加这一个吧，其它的先不加。\n"]}</script>
+    <!-- prettier-ignore -->
+    <script>(() => {
+  "use strict";
+  const $ = (selector, root = document) => root.querySelector(selector);
+  const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
+  const { search: searchIndex, codes } = JSON.parse($("#document-data").textContent);
+  const toast = $(".toast");
+  let toastTimer;
+  function announce(message) {
+    toast.textContent = message;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => {
+      toast.textContent = "";
+    }, 2400);
+  }
+  async function copy(text) {
+    try {
+      if (!navigator.clipboard) throw new Error("Clipboard unavailable");
+      await navigator.clipboard.writeText(text);
+    } catch {
+      const field = document.createElement("textarea");
+      field.value = text;
+      field.style.cssText = "position:fixed;left:-10000px;top:0";
+      document.body.append(field);
+      field.select();
+      const succeeded = document.execCommand("copy");
+      field.remove();
+      if (!succeeded) {
+        announce("请选中代码后复制");
+        return;
+      }
+    }
+    announce("代码已复制");
+  }
+  $$("[data-copy]").forEach((button) =>
+    button.addEventListener("click", () => {
+      void copy(codes[Number(button.dataset.copy)]);
+    }),
+  );
+  $$("[data-expand]").forEach((button) =>
+    button.addEventListener("click", () => {
+      const expanded = button.closest(".code-block").classList.toggle("expanded");
+      button.textContent = expanded ? "收起代码" : "展开代码";
+      button.setAttribute("aria-expanded", String(expanded));
+    }),
+  );
+  function reveal(id) {
+    const node = document.getElementById(id);
+    if (!node) return;
+    let parent = node.parentElement;
+    while (parent) {
+      if (parent.tagName === "DETAILS") parent.open = true;
+      parent = parent.parentElement;
+    }
+    const code = node.closest(".code-block");
+    if (code) {
+      code.classList.add("expanded");
+      const expand = $("[data-expand]", code);
+      if (expand) {
+        expand.textContent = "收起代码";
+        expand.setAttribute("aria-expanded", "true");
+      }
+    }
+    node.scrollIntoView({ block: "start" });
+    if (!node.hasAttribute("tabindex")) node.setAttribute("tabindex", "-1");
+    node.focus({ preventScroll: true });
+  }
+  document.addEventListener("click", (event) => {
+    const link = event.target.closest('a[href^="#"]');
+    if (!link) return;
+    const id = decodeURIComponent(link.hash.slice(1));
+    if (!document.getElementById(id)) return;
+    event.preventDefault();
+    $$(".mobile-nav[open]").forEach((details) => {
+      details.open = false;
+    });
+    history.pushState(null, "", "#" + id);
+    reveal(id);
+  });
+  window.addEventListener("hashchange", () => reveal(decodeURIComponent(location.hash.slice(1))));
+  if (location.hash)
+    requestAnimationFrame(() => reveal(decodeURIComponent(location.hash.slice(1))));
+
+  const searchDialog = $("#search-dialog");
+  const searchInput = $("#search-input");
+  const results = $("#search-results");
+  function search() {
+    const query = searchInput.value.trim().toLowerCase();
+    const words = query.split(/\s+/).filter(Boolean);
+    const matches = searchIndex
+      .filter((item) =>
+        words.every((word) => (item.title + " " + item.text).toLowerCase().includes(word)),
+      )
+      .sort(
+        (a, b) =>
+          Number(b.title.toLowerCase().includes(query)) -
+          Number(a.title.toLowerCase().includes(query)),
+      );
+    results.replaceChildren();
+    for (const item of matches.slice(0, 25)) {
+      const a = document.createElement("a");
+      a.className = "search-result";
+      a.href = "#" + item.id;
+      const title = document.createElement("strong");
+      title.textContent = item.title;
+      const description = document.createElement("p");
+      const index = query ? item.text.toLowerCase().indexOf(query) : 0;
+      const start = Math.max(0, index - 24);
+      description.textContent = item.text.slice(start, start + 110);
+      a.append(title, description);
+      a.addEventListener("click", () => searchDialog.close());
+      results.append(a);
+    }
+    $("#search-meta").textContent = query
+      ? "找到 " + matches.length + " 项" + (matches.length > 25 ? "，显示前 25 项" : "")
+      : "输入章节、字段或关键词 · Tab 选择结果 · Enter 跳转";
+  }
+  $$("[data-search]").forEach((button) =>
+    button.addEventListener("click", () => {
+      searchDialog.showModal();
+      search();
+      searchInput.focus();
+    }),
+  );
+  searchInput.addEventListener("input", search);
+  searchInput.addEventListener("keydown", (event) => {
+    if (event.key === "ArrowDown") {
+      event.preventDefault();
+      $(".search-result", results)?.focus();
+    }
+    if (event.key === "Enter") $(".search-result", results)?.click();
+  });
+  document.addEventListener("keydown", (event) => {
+    if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
+      event.preventDefault();
+      if (!searchDialog.open) searchDialog.showModal();
+      search();
+      searchInput.focus();
+    }
+  });
+  $$("[data-close]").forEach((button) =>
+    button.addEventListener("click", () => button.closest("dialog").close()),
+  );
+  $$("dialog").forEach((dialog) =>
+    dialog.addEventListener("click", (event) => {
+      if (event.target !== dialog) return;
+      const bounds = dialog.getBoundingClientRect();
+      if (
+        event.clientX < bounds.left ||
+        event.clientX > bounds.right ||
+        event.clientY < bounds.top ||
+        event.clientY > bounds.bottom
+      )
+        dialog.close();
+    }),
+  );
+
+  const diagramDialog = $("#diagram-dialog");
+  const zoomContent = $("#zoom-content");
+  const zoomViewport = $("#zoom-viewport");
+  let diagramSource,
+    diagramName,
+    svgWidth = 1,
+    svgHeight = 1,
+    scale = 1;
+  function setScale(next) {
+    scale = Math.max(0.07, Math.min(3, next));
+    const svg = $("svg", zoomContent);
+    if (!svg) return;
+    svg.style.width = svgWidth * scale + "px";
+    svg.style.height = svgHeight * scale + "px";
+    zoomContent.style.width = svgWidth * scale + "px";
+    $("#zoom-level").textContent = Math.round(scale * 100) + "%";
+  }
+  function fit() {
+    setScale(
+      Math.min(
+        (zoomViewport.clientWidth - 64) / svgWidth,
+        (zoomViewport.clientHeight - 64) / svgHeight,
+      ),
+    );
+  }
+  $$("[data-diagram]").forEach((button) =>
+    button.addEventListener("click", () => {
+      const figure = button.closest(".diagram");
+      const original = $(".diagram-stage > svg", figure);
+      diagramSource = original.outerHTML;
+      diagramName = figure.dataset.title;
+      $("#zoom-title").textContent = diagramName;
+      const svg = original.cloneNode(true);
+      // Namespace the copy so SVG marker references do not collide with the source.
+      const nodes = [svg, ...$$("*", svg)];
+      const ids = new Map(
+        nodes.filter((node) => node.id).map((node) => [node.id, "zoom-" + node.id]),
+      );
+      for (const node of nodes) {
+        for (const attribute of [...node.attributes]) {
+          let value = attribute.value.replace(/url\(['"]?#([^)'"]+)['"]?\)/g, (match, id) =>
+            ids.has(id) ? `url(#${ids.get(id)})` : match,
+          );
+          if (attribute.name === "id") value = ids.get(value);
+          else if (/^(?:xlink:)?href$/.test(attribute.name) && ids.has(value.slice(1)))
+            value = "#" + ids.get(value.slice(1));
+          else if (/^aria-(?:labelledby|describedby)$/.test(attribute.name))
+            value = value
+              .split(/\s+/)
+              .map((id) => ids.get(id) ?? id)
+              .join(" ");
+          node.setAttribute(attribute.name, value);
+        }
+        if (node.localName === "style")
+          node.textContent = node.textContent.replace(/#([A-Za-z_][\w:-]*)/g, (match, id) =>
+            ids.has(id) ? "#" + ids.get(id) : match,
+          );
+      }
+      zoomContent.replaceChildren(svg);
+      const viewBox = original.viewBox.baseVal;
+      svgWidth = viewBox.width;
+      svgHeight = viewBox.height;
+      diagramDialog.showModal();
+      fit();
+      zoomViewport.scrollTop = 0;
+      zoomViewport.scrollLeft = 0;
+    }),
+  );
+  $$("[data-zoom]").forEach((button) =>
+    button.addEventListener("click", () => {
+      const mode = button.dataset.zoom;
+      if (mode === "fit") fit();
+      else setScale(mode === "actual" ? 1 : scale * (mode === "in" ? 1.3 : 1 / 1.3));
+    }),
+  );
+  $("#download-svg").addEventListener("click", () => {
+    if (!diagramSource) return;
+    const url = URL.createObjectURL(
+      new Blob([diagramSource], { type: "image/svg+xml;charset=utf-8" }),
+    );
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = "design-" + diagramName.replace(/[^\w\u4e00-\u9fff-]+/g, "-") + ".svg";
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  });
+
+  let scheduled = false;
+  function updateReading() {
+    scheduled = false;
+    const total = document.documentElement.scrollHeight - innerHeight;
+    $(".reading-progress").style.transform =
+      "scaleX(" + (total > 0 ? Math.min(1, scrollY / total) : 0) + ")";
+  }
+  addEventListener(
+    "scroll",
+    () => {
+      if (!scheduled) {
+        scheduled = true;
+        requestAnimationFrame(updateReading);
+      }
+    },
+    { passive: true },
+  );
+  addEventListener("resize", updateReading);
+  updateReading();
+})();
+</script>
+    <script>
+      (() => {
+        const menu = document.querySelector(".lesson-toc");
+        menu.addEventListener("click", (event) => {
+          if (event.target.closest("a")) menu.open = false;
+        });
+        document.addEventListener("keydown", (event) => {
+          if (event.key === "Escape" && menu.open) {
+            menu.open = false;
+            menu.querySelector("summary").focus();
+          }
+        });
+        document.addEventListener("pointerdown", (event) => {
+          if (menu.open && !menu.contains(event.target)) menu.open = false;
+        });
+      })();
+    </script>
+  </body>
+</html>

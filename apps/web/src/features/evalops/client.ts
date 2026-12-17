@@ -12,6 +12,13 @@ export function evalClient(session: DocumentSession, scope: Scope) {
     get<T>(path: string, signal: AbortSignal) {
       return session.request<T>(url(path), "GET", undefined, { signal, retainOnNotFound: true });
     },
+    writeSet<T>(command: Record<string, unknown>, signal: AbortSignal) {
+      return session.request<T>(url("sets"), "POST", command, {
+        signal,
+        retainOnNotFound: true,
+        retainOnForbidden: true,
+      });
+    },
     confirm(input: { run_id: string; revision: string; scenario?: string }, signal: AbortSignal) {
       return session.request<EvalDetail>(
         url("cases"),
@@ -25,7 +32,8 @@ export function evalClient(session: DocumentSession, scope: Scope) {
     },
   };
 }
-export type Client = ReturnType<typeof evalClient>;
+export type SetClient = ReturnType<typeof evalClient>;
+export type Client = Pick<SetClient, "get" | "confirm">;
 export type Address = Pick<EvalCase, "case_id" | "case_version">;
 export const address = ({ case_id, case_version }: Address) =>
   `cases/${encodeURIComponent(case_id)}/${case_version}`;

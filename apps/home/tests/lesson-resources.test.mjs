@@ -9,10 +9,10 @@ import { prepareLessonResources } from "../scripts/lesson-resources.mjs";
 const app = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const lessons = JSON.parse(await readFile(path.join(app, "src/lib/lesson-resources.json"), "utf8"));
 
-test("course resources list lessons 7–36 in order", () => {
+test("course resources list lessons 7–37 in order", () => {
   assert.deepEqual(
     lessons.map((lesson) => lesson.number),
-    Array.from({ length: 30 }, (_, index) => index + 7),
+    Array.from({ length: 31 }, (_, index) => index + 7),
   );
 });
 
@@ -98,6 +98,27 @@ test("lesson 35 opens the technical design first and includes a standalone Memor
   }
 });
 
+async function publishEvalOpsLesson(t, lesson) {
+  const root = await mkdtemp(path.join(tmpdir(), "compass-evalops-"));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const fixture = path.join(root, "apps/home");
+  await mkdir(path.join(fixture, "src/lib"), { recursive: true });
+  await writeFile(path.join(fixture, "src/lib/lesson-resources.json"), JSON.stringify([lesson]));
+  const inputs = [...lesson.artifacts, ...(lesson.assets ?? [])];
+  for (const source of inputs.flatMap((item) => [
+    item.source,
+    ...(item.markdown ? [item.markdown.source] : []),
+    ...(item.inlineAssets ?? []),
+  ])) {
+    const target = path.join(root, source);
+    await mkdir(path.dirname(target), { recursive: true });
+    await copyFile(path.resolve(app, "../..", source), target);
+  }
+  await prepareLessonResources(fixture, lesson.number);
+  const read = (item) => readFile(path.join(fixture, "public", item.href), "utf8");
+  return { root, fixture, read };
+}
+
 test("lesson 36 distributes three offline EvalOps pages and preserves the prototype script order", async (t) => {
   const lesson = lessons.find((item) => item.number === 36);
   assert.deepEqual(
@@ -105,26 +126,7 @@ test("lesson 36 distributes three offline EvalOps pages and preserves the protot
     ["technical-design", "features", "ui-prototype"],
   );
   const [design, features, prototype] = lesson.artifacts;
-  const root = await mkdtemp(path.join(tmpdir(), "compass-evalops-"));
-  t.after(() => rm(root, { recursive: true, force: true }));
-  const fixture = path.join(root, "apps/home");
-  await mkdir(path.join(fixture, "src/lib"), { recursive: true });
-  await writeFile(path.join(fixture, "src/lib/lesson-resources.json"), JSON.stringify([lesson]));
-  const inputs = [
-    design,
-    design.markdown,
-    features,
-    features.markdown,
-    prototype,
-    ...lesson.assets,
-  ];
-  for (const source of [...inputs.map((item) => item.source), ...prototype.inlineAssets]) {
-    const target = path.join(root, source);
-    await mkdir(path.dirname(target), { recursive: true });
-    await copyFile(path.resolve(app, "../..", source), target);
-  }
-  await prepareLessonResources(fixture, 36);
-  const read = (item) => readFile(path.join(fixture, "public", item.href), "utf8");
+  const { root, fixture, read } = await publishEvalOpsLesson(t, lesson);
   for (const item of lesson.artifacts) {
     const html = await read(item);
     assert.doesNotMatch(html, /<script\b[^>]*\bsrc=|<link\b[^>]*\brel="stylesheet"/i);
@@ -157,6 +159,42 @@ test("lesson 36 distributes three offline EvalOps pages and preserves the protot
   assert.match(await read(lesson.assets[0]), /<svg\b/);
   await rm(path.join(root, prototype.inlineAssets[0]));
   await assert.rejects(prepareLessonResources(fixture, 36), /Missing lesson resource/);
+});
+
+test("lesson 37 distributes the design, AI guide with prompts and offline gold review prototype", async (t) => {
+  const lesson = lessons.find((item) => item.number === 37);
+  assert.deepEqual(
+    lesson.artifacts.map((item) => item.id),
+    ["technical-design", "ai-dataset-guide", "ui-prototype"],
+  );
+  assert.equal(lesson.guide.id, "practice-guide");
+  assert.equal(lesson.guide.href, "/follow-along/library/references-eval-datasets.html");
+  const [design, guide, prototype] = lesson.artifacts;
+  const { root, read } = await publishEvalOpsLesson(t, lesson);
+  for (const item of lesson.artifacts) {
+    const html = await read(item);
+    assert.doesNotMatch(html, /<script\b[^>]*\bsrc=|<link\b[^>]*\brel="stylesheet"/i);
+    if (item !== prototype) {
+      assert.match(html, /class="lesson-controls"/);
+      assert.equal(
+        await read(item.markdown),
+        await readFile(path.join(root, item.markdown.source), "utf8"),
+      );
+    }
+  }
+  assert.match(await read(design), /从经营问题到可复用的评测集/);
+  const appendix = (await read(guide)).split("开发对话中的关键 Prompt 原文</h2>")[1];
+  assert.equal(appendix.match(/class="code-block prompt"/g)?.length, 18);
+  const demo = await read(prototype);
+  assert.match(demo, /src="data:image\/svg\+xml;base64,/);
+  assert.match(demo, /id="gold-sheet"/);
+  assert.match(demo, /drawOfflineRing/);
+  const scripts = [...demo.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((match) => match[1]);
+  const inputs = prototype.inlineAssets.filter((name) => name.endsWith(".js"));
+  assert.equal(scripts.length, inputs.length);
+  for (const [i, name] of inputs.entries()) {
+    assert.equal(scripts[i], await readFile(path.join(root, name), "utf8"));
+  }
 });
 
 for (const lesson of lessons) {

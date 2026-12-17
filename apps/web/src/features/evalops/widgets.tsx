@@ -5,11 +5,13 @@ import { UiButton } from "@/components/ui/button";
 export function SearchBox({
   ref,
   label,
+  placeholder = label,
   value,
   change,
 }: {
   ref?: Ref<HTMLInputElement>;
   label: string;
+  placeholder?: string;
   value: string;
   change: (s: string) => void;
 }) {
@@ -20,7 +22,7 @@ export function SearchBox({
         ref={ref}
         type="search"
         aria-label={label}
-        placeholder={label}
+        placeholder={placeholder}
         maxLength={256}
         value={value}
         onChange={(e) => change(e.target.value)}

@@ -917,5 +917,62 @@
         "href": "/resources/lessons/36/EVALOPS_FACTORY.svg"
       }
     ]
+  },
+  {
+    "number": 37,
+    "guide": {
+      "id": "practice-guide",
+      "title": "评测集构建与复验",
+      "source": "docs/guides/references/eval-datasets.md",
+      "href": "/follow-along/library/references-eval-datasets.html"
+    },
+    "title": "可信评测集构建——业务抽样、AI 辅助标注与可复现环境",
+    "description": "从一道经营问题出发，拆解评测目标、组织抽样和独立复核，再将题目、金标准与运行环境固定到可重载的版本。",
+    "artifacts": [
+      {
+        "id": "technical-design",
+        "title": "从经营问题到可复用的评测集 · 技术方案",
+        "source": "mai-specs/958-lesson-37-eval-dataset-construction/design/TECH_DESIGN.html",
+        "href": "/resources/lessons/37/technical-design.html",
+        "markdown": {
+          "source": "mai-specs/958-lesson-37-eval-dataset-construction/design/TECH_DESIGN.md",
+          "href": "/resources/lessons/37/technical-design.md"
+        }
+      },
+      {
+        "id": "ai-dataset-guide",
+        "title": "借助 AI 构建评测集",
+        "source": "mai-specs/958-lesson-37-eval-dataset-construction/design/AI_DATASET_GUIDE.html",
+        "href": "/resources/lessons/37/ai-dataset-guide.html",
+        "markdown": {
+          "source": "mai-specs/958-lesson-37-eval-dataset-construction/design/AI_DATASET_GUIDE.md",
+          "href": "/resources/lessons/37/ai-dataset-guide.md"
+        }
+      },
+      {
+        "id": "ui-prototype",
+        "title": "评测集与金标准 · 交互原型",
+        "source": "mai-specs/958-lesson-37-eval-dataset-construction/spec/prototype/index.html",
+        "href": "/resources/lessons/37/ui-prototype.html",
+        "inlineAssets": [
+          "mai-specs/_ui/base.css",
+          "docs/assets/readme/compass-logo.svg",
+          "mai-specs/958-lesson-37-eval-dataset-construction/spec/prototype/evalops.css",
+          "mai-specs/958-lesson-37-eval-dataset-construction/spec/prototype/distribution.css",
+          "mai-specs/958-lesson-37-eval-dataset-construction/spec/prototype/annotate.css",
+          "mai-specs/958-lesson-37-eval-dataset-construction/spec/prototype/sets.css",
+          "mai-specs/958-lesson-37-eval-dataset-construction/spec/prototype/gold.css",
+          "mai-specs/958-lesson-37-eval-dataset-construction/spec/prototype/feature-fields.js",
+          "mai-specs/958-lesson-37-eval-dataset-construction/spec/prototype/field-catalog.js",
+          "mai-specs/958-lesson-37-eval-dataset-construction/spec/prototype/profiles.js",
+          "mai-specs/958-lesson-37-eval-dataset-construction/spec/prototype/distribution.js",
+          "mai-specs/958-lesson-37-eval-dataset-construction/spec/prototype/annotate.js",
+          "mai-specs/958-lesson-37-eval-dataset-construction/spec/prototype/gold-samples.js",
+          "mai-specs/958-lesson-37-eval-dataset-construction/spec/prototype/gold.js",
+          "mai-specs/958-lesson-37-eval-dataset-construction/spec/prototype/sets.js",
+          "mai-specs/958-lesson-37-eval-dataset-construction/spec/prototype/evalops.js"
+        ]
+      }
+    ]
   }
 ]

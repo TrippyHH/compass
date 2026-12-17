@@ -7,6 +7,6 @@
 ## 开发环境与常见问题
 
 - **开发环境搭建**　[软件与开发工具](setup/software.md) · [数据库初始化](setup/database.md) · [零售教学数据准备](references/retail-data.md)
-- **开发配置**　[模型接入与成本控制](references/model-providers.md) · [多工程与数据库隔离](references/database-isolation.md) · [Git 与检查点管理](references/git-workflow.md) · [逐课联调配置](references/integration.md) · [第 36 课 EvalOps 取样与复验](references/evalops.md)
+- **开发配置**　[模型接入与成本控制](references/model-providers.md) · [多工程与数据库隔离](references/database-isolation.md) · [Git 与检查点管理](references/git-workflow.md) · [逐课联调配置](references/integration.md) · [第 36 课 EvalOps 取样与复验](references/evalops.md) · [第 37 课评测集构建与复验](references/eval-datasets.md)
 - **可选学习方式**　[纯 Prompt 跟课手册](follow-along/AI跟课手册（纯Prompt版）.md) · [从课程 PRD 到个人方案](follow-along/assets/skills/compass-prepare/references/requirements.md)
 - **常见问题与排障**　[跟课常见问题](references/troubleshooting.md)

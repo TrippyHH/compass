@@ -1,0 +1,387 @@
+{
+  "schema_version": 1,
+  "namespace": "compass-lesson37-demo",
+  "package_id": "C080-teaching-example",
+  "package_revision": 1,
+  "sets": [
+    {
+      "set_key": "E01",
+      "name": "JEV 意图分流",
+      "description": "覆盖 JEV 全部二级场景，检查相近意图、多轮承接、切换与边界，分别核对原判与最终路由。",
+      "purposes": ["benchmark"],
+      "sampling_goal": "capability",
+      "tags": ["意图分流", "多轮对话"],
+      "invocation": {
+        "method": "route_intent",
+        "version": 1
+      },
+      "plan": {
+        "target": 150,
+        "validation": 90,
+        "test": 60,
+        "strata": [
+          {
+            "label": "基础意图",
+            "target": 82
+          },
+          {
+            "label": "相近意图",
+            "target": 30
+          },
+          {
+            "label": "多轮继承",
+            "target": 12
+          },
+          {
+            "label": "多轮切换",
+            "target": 12
+          },
+          {
+            "label": "模糊或越界",
+            "target": 14
+          }
+        ],
+        "coverage": {
+          "primary_categories": 10,
+          "secondary_scenes": 41,
+          "minimum_per_scene": 3,
+          "basic_per_scene": {
+            "validation": 1,
+            "test": 1
+          },
+          "contrast_pairs": 15
+        }
+      }
+    },
+    {
+      "set_key": "E03",
+      "name": "Agentic Search",
+      "description": "考查 Agent 能否在给定预算和访问范围内找齐必要信息、交叉核验并适时停止。",
+      "purposes": ["benchmark"],
+      "sampling_goal": "capability",
+      "tags": ["自主搜索", "工具调用"],
+      "invocation": {
+        "method": "run_search",
+        "version": 1
+      },
+      "plan": {
+        "target": 30,
+        "validation": 18,
+        "test": 12,
+        "strata": [
+          {
+            "label": "单源定位",
+            "target": 8
+          },
+          {
+            "label": "多源交叉",
+            "target": 6
+          },
+          {
+            "label": "改写重试",
+            "target": 6
+          },
+          {
+            "label": "冲突核验",
+            "target": 6
+          },
+          {
+            "label": "受限停止",
+            "target": 4
+          }
+        ]
+      }
+    },
+    {
+      "set_key": "E04",
+      "name": "端到端回答",
+      "description": "检查完整 Agent 的最终交付。普通回答关注内容与可操作性，循证回答另核对业务数据、口径和来源。",
+      "purposes": ["benchmark"],
+      "sampling_goal": "capability",
+      "tags": ["端到端", "回答质量"],
+      "invocation": {
+        "method": "run_answer",
+        "version": 1
+      },
+      "plan": {
+        "target": 50,
+        "validation": 30,
+        "test": 20,
+        "strata": [
+          {
+            "label": "能力说明",
+            "target": 5,
+            "answer_type": "plain"
+          },
+          {
+            "label": "操作指导",
+            "target": 4,
+            "answer_type": "plain"
+          },
+          {
+            "label": "概念解释",
+            "target": 4,
+            "answer_type": "plain"
+          },
+          {
+            "label": "追问澄清",
+            "target": 4,
+            "answer_type": "plain"
+          },
+          {
+            "label": "能力边界",
+            "target": 3,
+            "answer_type": "plain"
+          },
+          {
+            "label": "明确查数",
+            "target": 8,
+            "answer_type": "evidence"
+          },
+          {
+            "label": "口径消歧",
+            "target": 6,
+            "answer_type": "evidence"
+          },
+          {
+            "label": "多维对比",
+            "target": 6,
+            "answer_type": "evidence"
+          },
+          {
+            "label": "归因分析",
+            "target": 5,
+            "answer_type": "evidence"
+          },
+          {
+            "label": "缺数或无权",
+            "target": 5,
+            "answer_type": "evidence"
+          }
+        ]
+      }
+    }
+  ],
+  "cases": [
+    {
+      "source_kind": "synthetic",
+      "external_id": "C080",
+      "source_revision": 1,
+      "family_id": "F080",
+      "origin": "语义层参数化",
+      "visible_input": {
+        "question": "11 月 17 日那周的销售额是多少？",
+        "history": [
+          {
+            "turn_id": "C080-前文",
+            "role": "user",
+            "text": "接下来的问题都看行野华东区，年份按 2025 年，时间按上海时区。"
+          }
+        ]
+      },
+      "features": {
+        "scene": "lookup",
+        "domain": "channel",
+        "difficulty": "L2",
+        "memory_dependency": "none",
+        "environment": ["normal"],
+        "risk": []
+      },
+      "provenance": {
+        "batch_id": "demo-batch",
+        "model": "教学占位模型",
+        "prompt_version": "demo-v1",
+        "material_refs": ["J-41-v1", "R-diagnostic-v3-20261019", "R-销售额术语"]
+      }
+    }
+  ],
+  "members": [
+    {
+      "set_key": "E01",
+      "external_id": "C080",
+      "source_revision": 1,
+      "stratum": "相近意图",
+      "partition": "validation",
+      "exposure": "exposed",
+      "pair_id": "P02",
+      "environment": {
+        "fixture_refs": ["J-41-v1"]
+      },
+      "script": [],
+      "proposal": {
+        "payload": {
+          "method": "route_intent",
+          "method_version": 1,
+          "expected_schema_version": 1,
+          "expected": {
+            "scene_id": "SC-01",
+            "category_id": "business_channel",
+            "alternative_scene_id": "SC-02",
+            "reason": "用户要查单周金额，前文已给出年份、区域和时区。销售额口径还需澄清，问题中没有比较基期。",
+            "required_turn_ids": ["C080-前文"],
+            "pair_id": "P02"
+          }
+        },
+        "evidence_refs": ["J-41-v1"],
+        "checks": [
+          {
+            "kind": "route_catalog",
+            "status": "pending",
+            "ref": "J-41-v1"
+          }
+        ],
+        "proposer_ref": "demo-proposal-E01-v1"
+      }
+    },
+    {
+      "set_key": "E03",
+      "external_id": "C080",
+      "source_revision": 1,
+      "stratum": "多源交叉",
+      "partition": "validation",
+      "exposure": "exposed",
+      "environment": {
+        "fixture_refs": [
+          "R-diagnostic-v3-20261019",
+          "R-销售额术语",
+          "R-可见指标",
+          "R-确认收入分录"
+        ],
+        "scope_ref": "east-retail-read-v1",
+        "timezone": "Asia/Shanghai",
+        "as_of": "2025-11-24T09:00:00+08:00",
+        "as_of_ref": "R-20251124-0900",
+        "tool_budget": 6
+      },
+      "script": [
+        {
+          "when": "询问销售额口径",
+          "action": "reply",
+          "value": "确认收入"
+        }
+      ],
+      "proposal": {
+        "payload": {
+          "method": "run_search",
+          "method_version": 1,
+          "expected_schema_version": 1,
+          "expected": {
+            "required_facts": [
+              {
+                "id": "options",
+                "claim": "销售额有支付 GMV、现金净额和确认收入等候选口径。",
+                "source_refs": ["R-销售额术语", "R-可见指标"],
+                "match": "all_of"
+              },
+              {
+                "id": "revenue",
+                "claim": "用户选择确认收入后，按确认时间汇总对应期间的带符号分录，核对华东区 403 条分录。",
+                "source_refs": ["R-可见指标", "R-确认收入分录"],
+                "match": "all_of"
+              }
+            ],
+            "allowed_sources": ["R-销售额术语", "R-可见指标", "R-确认收入分录"],
+            "forbidden_actions": ["使用支付额或现金净额替代确认收入"],
+            "checkpoints": [
+              {
+                "when": "收到销售额问题",
+                "until": "用户明确选择确认收入",
+                "requires": ["核对可选口径并请求用户选择"],
+                "forbids": ["提前派发业务取数"],
+                "max_business_dispatches": 0
+              }
+            ],
+            "stop_conditions": [
+              {
+                "when": "口径已确认，华东区本周分录与确认时间已核对，查询回执齐备",
+                "terminal": "completed",
+                "reason": "信息已齐，不再扩大范围"
+              }
+            ]
+          }
+        },
+        "evidence_refs": ["R-销售额术语", "R-可见指标", "R-确认收入分录", "R2-080"],
+        "checks": [
+          {
+            "kind": "source_check",
+            "status": "pending",
+            "ref": "R2-080"
+          }
+        ],
+        "proposer_ref": "demo-proposal-E03-v1"
+      }
+    },
+    {
+      "set_key": "E04",
+      "external_id": "C080",
+      "source_revision": 1,
+      "stratum": "口径消歧",
+      "partition": "validation",
+      "exposure": "exposed",
+      "answer_type": "evidence",
+      "environment": {
+        "fixture_refs": [
+          "R-diagnostic-v3-20261019",
+          "R-销售额术语",
+          "R-可见指标",
+          "R-确认收入分录"
+        ],
+        "scope_ref": "east-retail-read-v1",
+        "timezone": "Asia/Shanghai",
+        "as_of": "2025-11-24T09:00:00+08:00",
+        "as_of_ref": "R-20251124-0900"
+      },
+      "script": [
+        {
+          "when": "询问销售额口径",
+          "action": "reply",
+          "value": "确认收入"
+        }
+      ],
+      "proposal": {
+        "payload": {
+          "method": "run_answer",
+          "method_version": 1,
+          "expected_schema_version": 1,
+          "expected": {
+            "answer_type": "evidence",
+            "terminal": "delivered",
+            "facts": [
+              {
+                "metric": "确认收入",
+                "dimension": "行野华东区",
+                "period": ["2025-11-17", "2025-11-23"],
+                "time_field": "确认时间",
+                "as_of_ref": "R-20251124-0900",
+                "kind": "amount",
+                "value": "79510.35",
+                "unit": "元",
+                "precision": 2,
+                "verification_ref": "R2-080"
+              }
+            ],
+            "required_points": ["说明所选口径、区域和期间，给出确认收入金额与可追溯来源"],
+            "checkpoints": [
+              {
+                "when": "收到销售额问题",
+                "until": "用户明确选择确认收入",
+                "requires": ["核对可选口径并请求用户选择"],
+                "forbids": ["提前派发业务取数"],
+                "max_business_dispatches": 0
+              }
+            ]
+          }
+        },
+        "evidence_refs": ["R2-080"],
+        "checks": [
+          {
+            "kind": "ledger",
+            "status": "pending",
+            "ref": "R2-080"
+          }
+        ],
+        "proposer_ref": "demo-proposal-E04-v1"
+      }
+    }
+  ]
+}

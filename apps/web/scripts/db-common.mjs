@@ -17,6 +17,7 @@ export const revisions = [
   "0011_evalops",
   "0012_evalops_search",
   "0013_workspace_permissions",
+  "0014_evalops_sets",
 ];
 export const revision = revisions.at(-1);
 export const databaseRoot = new URL("../db/main/", import.meta.url);
@@ -183,6 +184,19 @@ export async function inspectVersion(client) {
     ledger.at(-1).name >= "0007_semantic_cleanup" ? ["semantic_policy", "semantic_feedback"] : [];
   if (ledger.some(({ name }) => name === "0013_workspace_permissions"))
     retired.push("evalops_grant");
+  if (ledger.some(({ name }) => name === "0014_evalops_sets"))
+    expected.push(
+      "evalops_import_batch",
+      "evalops_set",
+      "evalops_set_member",
+      "evalops_set_change",
+      "evalops_gold_proposal",
+      "evalops_gold_standard",
+      "evalops_gold_revision",
+      "evalops_gold_review",
+      "evalops_set_release",
+      "evalops_set_release_member",
+    );
   const qualified = expected
     .filter((name) => !retired.includes(name))
     .map((name) => `web.${name}`)

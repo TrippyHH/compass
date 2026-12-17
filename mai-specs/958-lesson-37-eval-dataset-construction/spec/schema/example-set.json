@@ -1,0 +1,39 @@
+{
+  "schema_version": 1,
+  "tenant_id": "demo",
+  "workspace_id": "east",
+  "set_id": "metrics",
+  "version": 1,
+  "revision": 3,
+  "status": "draft",
+  "name": "销售额与口径消歧",
+  "description": "检查同名指标的消歧和冲突处理",
+  "purposes": ["regression", "challenge"],
+  "sampling_goal": "risk",
+  "tags": ["指标快查", "口径歧义"],
+  "created_by": "product-demo",
+  "created_at": "2026-12-15T17:25:00+08:00",
+  "members": [
+    {
+      "case_id": "C-0368",
+      "case_version": 1,
+      "partition": "validation",
+      "added_by": "product-demo",
+      "added_at": "2026-12-15T17:25:00+08:00"
+    },
+    {
+      "case_id": "C-0367",
+      "case_version": 1,
+      "partition": "validation",
+      "added_by": "product-demo",
+      "added_at": "2026-12-15T17:25:00+08:00"
+    },
+    {
+      "case_id": "C-0354",
+      "case_version": 1,
+      "partition": "test",
+      "added_by": "product-demo",
+      "added_at": "2026-12-15T17:25:00+08:00"
+    }
+  ]
+}

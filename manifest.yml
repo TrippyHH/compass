@@ -2,9 +2,9 @@ id: compass
 title: Compass 电商经营分析 Agent
 status: active
 version: 0.0.1
-updated: 2026-12-17
+updated: 2026-12-18
 scope: cross-course-learner-project
-implementation_stage: lesson-36-agent-eval-design
+implementation_stage: lesson-37-eval-dataset-construction
 repository_url: https://github.com/shanggqm/compass
 scaffold_release: v0.0.1
 course_submodule_path: learner-kit/code/compass
@@ -23,6 +23,10 @@ canonical:
   database_migrations: docs/database-migrations.md
   evalops_guide: docs/guides/lessons/lesson-36.md
   evalops_integration: docs/guides/references/evalops.md
+  evalops_sets_guide: docs/guides/lessons/lesson-37.md
+  evalops_sets_integration: docs/guides/references/eval-datasets.md
+  evalops_sets_acceptance: mai-specs/958-lesson-37-eval-dataset-construction/test/ACCEPTANCE.md
+  ai_dataset_guide: mai-specs/958-lesson-37-eval-dataset-construction/design/AI_DATASET_GUIDE.md
   memory_ops_guide: docs/guides/lessons/lesson-35.md
   memory_ops_materials: mai-specs/961-lesson-35-memoryops-self-evolution/learning-materials/README.md
   memory_ops: mai-specs/961-lesson-35-memoryops-self-evolution/BRIEF.md
@@ -48,6 +52,7 @@ canonical:
   context_runtime: mai-specs/975-lesson-21-context-runtime-promptops/design/TECH_DESIGN.md
   promptops: mai-specs/975-lesson-21-context-runtime-promptops/design/PROMPTOPS_TECH_DESIGN.md
   evalops: mai-specs/959-lesson-36-agent-eval-design/BRIEF.md
+  evalops_sets: mai-specs/958-lesson-37-eval-dataset-construction/design/TECH_DESIGN.md
   context_ops: mai-specs/971-lesson-26-context-ops/BRIEF.md
   lesson_resources: apps/home/src/lib/lesson-resources.json
   learner_data: data/retail/README.md

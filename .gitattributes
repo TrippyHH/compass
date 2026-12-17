@@ -5,3 +5,6 @@
 
 # Lesson 14 source slide captures are distributed through Git LFS.
 /mai-specs/990-lesson-14-model-observability/context/codex-clipboard-*.png filter=lfs diff=lfs merge=lfs -text
+
+# Original lesson 37 course diagrams over 5 MB.
+/mai-specs/958-lesson-37-eval-dataset-construction/context/images/0[1-4]-*.png filter=lfs diff=lfs merge=lfs -text

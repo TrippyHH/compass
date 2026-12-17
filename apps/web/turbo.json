@@ -7,6 +7,7 @@
         "$TURBO_EXTENDS$",
         "MEMORY_API_URL",
         "COMPASS_MEMORY_INTERNAL_TOKEN",
+        "COMPASS_EVALOPS_MATERIALS",
         "COMPASS_DOCUMENTS_ROOT",
         "COMPASS_DOCUMENTS_PIN_DIR"
       ]
@@ -14,7 +15,11 @@
     "test:e2e": {
       "passThroughEnv": [
         "$TURBO_EXTENDS$",
+        "COMPASS_EVALOPS_MATERIALS",
+        "WEB_TEST_EVALOPS_USER",
+        "WEB_TEST_EVALOPS_PATH",
         "WEB_TEST_EVALOPS_RUN_ID",
+        "WEB_TEST_SETS37_FIXTURE",
         "WEB_TEST_WORKFLOW",
         "WEB_TEST_TOOL_RUNTIME",
         "COMPASS_MEMORY_LIVE_E2E",

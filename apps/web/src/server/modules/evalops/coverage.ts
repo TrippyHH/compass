@@ -55,6 +55,9 @@ function expression({ key, level }: Feature): string {
   if (!/^[a-z_]+$/.test(key)) throw Error("Invalid coverage field");
   if (level === "P3") return String(rank("not_collected"));
   switch (key) {
+    case "history_turns":
+      // 候选库只统计运行快照，v2 未保留题面前文。
+      return String(rank("not_collected"));
     case "scenarios":
     case "scenario_source":
       return `CASE WHEN product THEN ${rank("manual")} ELSE ${one("features/" + key)} END`;

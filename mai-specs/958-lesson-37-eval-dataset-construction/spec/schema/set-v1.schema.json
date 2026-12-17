@@ -1,0 +1,149 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "EvalOps 评测集与成员清单 v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "tenant_id",
+    "workspace_id",
+    "set_id",
+    "version",
+    "revision",
+    "status",
+    "name",
+    "description",
+    "purposes",
+    "sampling_goal",
+    "tags",
+    "created_by",
+    "created_at",
+    "members"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": 1
+    },
+    "tenant_id": {
+      "type": "string",
+      "pattern": "\\S"
+    },
+    "workspace_id": {
+      "type": "string",
+      "pattern": "\\S"
+    },
+    "set_id": {
+      "type": "string",
+      "pattern": "\\S"
+    },
+    "version": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "revision": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "status": {
+      "enum": ["draft", "frozen"]
+    },
+    "name": {
+      "type": "string",
+      "pattern": "\\S",
+      "maxLength": 48
+    },
+    "description": {
+      "type": "string",
+      "pattern": "\\S",
+      "maxLength": 120
+    },
+    "purposes": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {
+        "enum": [
+          "smoke",
+          "regression",
+          "benchmark",
+          "specialized",
+          "comparison",
+          "challenge",
+          "safety",
+          "online"
+        ]
+      }
+    },
+    "sampling_goal": {
+      "enum": ["business", "capability", "risk"]
+    },
+    "tags": {
+      "type": "array",
+      "maxItems": 3,
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "pattern": "\\S"
+      }
+    },
+    "created_by": {
+      "type": "string",
+      "pattern": "\\S"
+    },
+    "created_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "members": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["case_id", "case_version", "partition", "added_by", "added_at"],
+        "properties": {
+          "case_id": {
+            "type": "string",
+            "pattern": "\\S"
+          },
+          "case_version": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "partition": {
+            "enum": ["validation", "test", "unassigned"]
+          },
+          "added_by": {
+            "type": "string",
+            "pattern": "\\S"
+          },
+          "added_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      }
+    }
+  },
+  "if": {
+    "properties": {
+      "status": {
+        "const": "frozen"
+      }
+    }
+  },
+  "then": {
+    "properties": {
+      "members": {
+        "items": {
+          "properties": {
+            "partition": {
+              "enum": ["validation", "test"]
+            }
+          }
+        }
+      }
+    }
+  }
+}

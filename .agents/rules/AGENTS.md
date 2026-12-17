@@ -72,7 +72,7 @@ Compass 的开发源码维护在 `https://github.com/shanggqm/compass`。课程�
 - 演示接口只返回固定合成数据，需显式设置 `COMPASS_DEMO_ENABLED=true`；关闭时返回 404，不接收租户、SQL 或自由代码输入。
 - `db:seed` 必须保持幂等；空数据、数据库不可用或缺少迁移时不得报告查询成功。`/healthz` 只检查进程，Agent `/readyz` 检查数据库与初始表。
 - BFF 对上游数据做 JSON Schema 运行时校验；成功和失败响应均 `no-store`，上游失败或契约不兼容统一返回 503，隐藏内部错误详情。
-- 本地登录、数据库会话、租户与个人权限、设置、Web 通知/审计、模型 Provider 管理、能力测试和 LiteLLM 生成调用已接入；生成模型的接入与 Chat 按 SDK 协议能力、平台配置和权限开放；持久 Session / Run / SSE、恢复与人工确认、统一工具调度、个人 MCP 和 OpenSandbox + NFS 本地环境已接入；第 36 课已交付 EvalOps 运行取样、候选样本库和特征字典，OIDC 与云端隔离部署尚未交付；Memory 就绪探针校验独立数据库、pgvector 和迁移版本；Agent 多副本消费持久队列并支持跨实例接管，同镜像 Scheduler 负责定时交付。消费验收检查实际领取与推进。
+- 本地登录、数据库会话、租户与个人权限、设置、Web 通知/审计、模型 Provider 管理、能力测试和 LiteLLM 生成调用已接入；生成模型的接入与 Chat 按 SDK 协议能力、平台配置和权限开放；持久 Session / Run / SSE、恢复与人工确认、统一工具调度、个人 MCP 和 OpenSandbox + NFS 本地环境已接入；EvalOps 已交付运行取样、候选样本库、特征字典、离线题包导入、评测集管理、金标准复核与版本冻结，OIDC 与云端隔离部署尚未交付；Memory 就绪探针校验独立数据库、pgvector 和迁移版本；Agent 多副本消费持久队列并支持跨实例接管，同镜像 Scheduler 负责定时交付。消费验收检查实际领取与推进。
 - 涉及零售数据时遵守 [数据操作说明](../../docs/data-seeding.md)：保持可复现摘要与私有运行记录分离，保留旧库和旧活动清单；合成结果不用于宣称真实市场因果关系。
 
 ### 架构边界

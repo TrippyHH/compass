@@ -212,7 +212,7 @@ it("isolates the grants from tenant administration, general quality and other wo
   await read(api(tenant, "cases?kind=run"));
   const empty: EvalCoverage = await read(api(tenant, "coverage?kind=run"));
   expect(empty.total).toBe(0);
-  expect(Object.keys(empty.fields)).toHaveLength(87);
+  expect(Object.keys(empty.fields)).toHaveLength(88);
   expect(empty.fields.input_mode.known).toBe(0);
   await read(
     api(tenant, "coverage?kind=run", "GET", undefined, scope.replace(workspaceId, otherId)),
@@ -693,6 +693,7 @@ it("counts each applicable case once, keeping false, manual, missing parents and
     notApplicable: 1,
     reasons: { not_collected: 1 },
   });
+  expect(fields.history_turns).toMatchObject({ known: 0, reasons: { not_collected: 5 } });
   expect(fields.departments.known).toBe(5);
   expect(fields.scenarios).toMatchObject({ known: 1, manual: 1, reasons: { unknown: 4 } });
   expect(fields.scenario_source).toEqual(fields.scenarios);

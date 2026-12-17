@@ -1,3 +1,4 @@
+import { OfflinePool } from "./set-config";
 import { useEffect, useState, useRef } from "react";
 import { Columns2, Database, Plus, SlidersHorizontal, X } from "lucide-react";
 import { UiButton } from "@/components/ui/button";
@@ -86,12 +87,14 @@ function Candidate({
         <span className="eval-clip">{department || "无"}</span>
       </td>
       <td>
-        {scene}
-        {f.scenarios && f.scenarios.length > 1 ? " +" + (f.scenarios.length - 1) : ""}
+        <span className="eval-tag" data-tone={scene === "未知" ? undefined : "scene"}>
+          {scene}
+          {f.scenarios && f.scenarios.length > 1 ? " +" + (f.scenarios.length - 1) : ""}
+        </span>
         <small>{f.requested_outputs?.map((k) => labels.outputs[k]).join("、") ?? "未知"}</small>
       </td>
       <td>
-        {label(labels.mode, f.input_mode)}
+        <span className="eval-tag">{label(labels.mode, f.input_mode)}</span>
         <small>{label(labels.selection, f.skill_selection)}</small>
       </td>
       <td>
@@ -224,6 +227,7 @@ export function Pool({
               ? `${value.total} 条`
               : `命中 ${value.total} / ${value.available} 条`)}
         </span>
+        <OfflinePool client={client} />
         {checked.length > 0 && (
           <UiButton variant="quiet" onClick={() => check([])}>
             取消选择
@@ -243,11 +247,18 @@ export function Pool({
           从运行入库
         </UiButton>
       </UiPageHeading>
-      <div className="eval-line eval-searches" role="search" aria-label="筛选样本">
-        <SearchBox label="搜索问题或样本编号" value={query} change={(query) => adjust({ query })} />
+      <div
+        className="eval-line eval-searches eval-pool-filters"
+        role="search"
+        aria-label="筛选样本"
+      >
+        <SearchBox
+          label="搜索问题或样本编号"
+          placeholder="搜索问题或编号"
+          value={query}
+          change={(query) => adjust({ query })}
+        />
         {filterGroups[0].map((f) => control(f))}
-      </div>
-      <div className="eval-line">
         <UiButton
           variant="secondary"
           aria-expanded={advanced}

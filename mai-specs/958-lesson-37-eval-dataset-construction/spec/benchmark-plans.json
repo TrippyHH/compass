@@ -1,0 +1,198 @@
+[
+  {
+    "code": "E01",
+    "name": "JEV 意图分流",
+    "description": "覆盖 JEV 全部二级场景，检查相近意图、多轮承接、切换与边界，分别核对原判与最终路由。",
+    "purposes": ["benchmark"],
+    "sampling_goal": "capability",
+    "tags": ["意图分流", "多轮对话"],
+    "invocation": {
+      "method": "route_intent",
+      "version": 1
+    },
+    "plan": {
+      "target": 150,
+      "validation": 90,
+      "test": 60,
+      "strata": [
+        {
+          "label": "基础意图",
+          "target": 82
+        },
+        {
+          "label": "相近意图",
+          "target": 30
+        },
+        {
+          "label": "多轮继承",
+          "target": 12
+        },
+        {
+          "label": "多轮切换",
+          "target": 12
+        },
+        {
+          "label": "模糊或越界",
+          "target": 14
+        }
+      ],
+      "coverage": {
+        "primary_categories": 10,
+        "secondary_scenes": 41,
+        "minimum_per_scene": 3,
+        "basic_per_scene": {
+          "validation": 1,
+          "test": 1
+        },
+        "contrast_pairs": 15
+      }
+    }
+  },
+  {
+    "code": "E02",
+    "name": "Memory Search",
+    "description": "在固定记忆语料和授权范围内，核对相关记忆的召回、排序与隔离。",
+    "purposes": ["benchmark"],
+    "sampling_goal": "capability",
+    "tags": ["记忆检索", "权限隔离"],
+    "invocation": {
+      "method": "search_memory",
+      "version": 1
+    },
+    "plan": {
+      "target": 50,
+      "validation": 30,
+      "test": 20,
+      "strata": [
+        {
+          "label": "单条命中",
+          "target": 14
+        },
+        {
+          "label": "多条排序",
+          "target": 10
+        },
+        {
+          "label": "新旧冲突",
+          "target": 10
+        },
+        {
+          "label": "无相关记忆",
+          "target": 8
+        },
+        {
+          "label": "禁止召回",
+          "target": 8
+        }
+      ]
+    }
+  },
+  {
+    "code": "E03",
+    "name": "Agentic Search",
+    "description": "考查 Agent 能否在给定预算和访问范围内找齐必要信息、交叉核验并适时停止。",
+    "purposes": ["benchmark"],
+    "sampling_goal": "capability",
+    "tags": ["自主搜索", "工具调用"],
+    "invocation": {
+      "method": "run_search",
+      "version": 1
+    },
+    "plan": {
+      "target": 30,
+      "validation": 18,
+      "test": 12,
+      "strata": [
+        {
+          "label": "单源定位",
+          "target": 8
+        },
+        {
+          "label": "多源交叉",
+          "target": 6
+        },
+        {
+          "label": "改写重试",
+          "target": 6
+        },
+        {
+          "label": "冲突核验",
+          "target": 6
+        },
+        {
+          "label": "受限停止",
+          "target": 4
+        }
+      ]
+    }
+  },
+  {
+    "code": "E04",
+    "name": "端到端回答",
+    "description": "检查完整 Agent 的最终交付。普通回答关注内容与可操作性，循证回答另核对业务数据、口径和来源。",
+    "purposes": ["benchmark"],
+    "sampling_goal": "capability",
+    "tags": ["端到端", "回答质量"],
+    "invocation": {
+      "method": "run_answer",
+      "version": 1
+    },
+    "plan": {
+      "target": 50,
+      "validation": 30,
+      "test": 20,
+      "strata": [
+        {
+          "label": "能力说明",
+          "target": 5,
+          "answer_type": "plain"
+        },
+        {
+          "label": "操作指导",
+          "target": 4,
+          "answer_type": "plain"
+        },
+        {
+          "label": "概念解释",
+          "target": 4,
+          "answer_type": "plain"
+        },
+        {
+          "label": "追问澄清",
+          "target": 4,
+          "answer_type": "plain"
+        },
+        {
+          "label": "能力边界",
+          "target": 3,
+          "answer_type": "plain"
+        },
+        {
+          "label": "明确查数",
+          "target": 8,
+          "answer_type": "evidence"
+        },
+        {
+          "label": "口径消歧",
+          "target": 6,
+          "answer_type": "evidence"
+        },
+        {
+          "label": "多维对比",
+          "target": 6,
+          "answer_type": "evidence"
+        },
+        {
+          "label": "归因分析",
+          "target": 5,
+          "answer_type": "evidence"
+        },
+        {
+          "label": "缺数或无权",
+          "target": 5,
+          "answer_type": "evidence"
+        }
+      ]
+    }
+  }
+]

@@ -1,0 +1,637 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "EvalOps 离线制题导入包 v1",
+  "description": "跨工作区分发草稿。引用均为登记代号，导入端另验摘要、版本及授权。模型建议和独立校验只进入隔离参考区，导入结果一律待复核。运行回流沿用原入口。",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "namespace",
+    "package_id",
+    "package_revision",
+    "sets",
+    "cases",
+    "members"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": 1
+    },
+    "namespace": {
+      "$ref": "#/$defs/key"
+    },
+    "package_id": {
+      "$ref": "#/$defs/key"
+    },
+    "package_revision": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "sets": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/set"
+      },
+      "uniqueItems": true
+    },
+    "cases": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/case"
+      },
+      "uniqueItems": true
+    },
+    "members": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/member"
+      },
+      "uniqueItems": true
+    }
+  },
+  "$defs": {
+    "key": {
+      "type": "string",
+      "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._-]*$",
+      "maxLength": 128
+    },
+    "text": {
+      "type": "string",
+      "pattern": "\\S"
+    },
+    "identifier": {
+      "type": "string",
+      "pattern": "^[\\p{L}\\p{N}][\\p{L}\\p{N}_.@-]*$",
+      "maxLength": 160
+    },
+    "refs": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/identifier"
+      },
+      "uniqueItems": true
+    },
+    "set": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "set_key",
+        "name",
+        "description",
+        "purposes",
+        "sampling_goal",
+        "tags",
+        "invocation",
+        "plan"
+      ],
+      "properties": {
+        "set_key": {
+          "$ref": "#/$defs/key"
+        },
+        "name": {
+          "type": "string",
+          "pattern": "\\S",
+          "maxLength": 48
+        },
+        "description": {
+          "type": "string",
+          "pattern": "\\S",
+          "maxLength": 120
+        },
+        "purposes": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "enum": [
+              "smoke",
+              "regression",
+              "benchmark",
+              "specialized",
+              "comparison",
+              "challenge",
+              "safety",
+              "online"
+            ]
+          }
+        },
+        "sampling_goal": {
+          "enum": ["business", "capability", "risk"]
+        },
+        "tags": {
+          "type": "array",
+          "maxItems": 3,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "pattern": "\\S"
+          }
+        },
+        "invocation": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["method", "version"],
+          "properties": {
+            "method": {
+              "$ref": "gold-expected-v1.schema.json#/properties/method"
+            },
+            "version": {
+              "const": 1
+            }
+          }
+        },
+        "plan": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["target", "validation", "test", "strata"],
+          "properties": {
+            "target": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "validation": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "test": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "strata": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["label", "target"],
+                "properties": {
+                  "label": {
+                    "$ref": "#/$defs/text"
+                  },
+                  "target": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "answer_type": {
+                    "enum": ["plain", "evidence"]
+                  }
+                }
+              },
+              "uniqueItems": true
+            },
+            "coverage": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "primary_categories",
+                "secondary_scenes",
+                "minimum_per_scene",
+                "basic_per_scene",
+                "contrast_pairs"
+              ],
+              "properties": {
+                "primary_categories": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "secondary_scenes": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "minimum_per_scene": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "basic_per_scene": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["validation", "test"],
+                  "properties": {
+                    "validation": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "test": {
+                      "type": "integer",
+                      "minimum": 0
+                    }
+                  }
+                },
+                "contrast_pairs": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "case": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "source_kind",
+        "external_id",
+        "source_revision",
+        "family_id",
+        "origin",
+        "visible_input",
+        "features",
+        "provenance"
+      ],
+      "properties": {
+        "source_kind": {
+          "enum": ["synthetic", "manual", "import"]
+        },
+        "external_id": {
+          "$ref": "#/$defs/key"
+        },
+        "source_revision": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "family_id": {
+          "$ref": "#/$defs/key"
+        },
+        "origin": {
+          "$ref": "#/$defs/text"
+        },
+        "visible_input": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["question", "history"],
+          "properties": {
+            "question": {
+              "$ref": "#/$defs/text"
+            },
+            "history": {
+              "type": "array",
+              "minItems": 0,
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["turn_id", "role", "text"],
+                "properties": {
+                  "turn_id": {
+                    "$ref": "#/$defs/identifier"
+                  },
+                  "role": {
+                    "enum": ["user", "assistant"]
+                  },
+                  "text": {
+                    "$ref": "#/$defs/text"
+                  }
+                }
+              },
+              "uniqueItems": true
+            }
+          }
+        },
+        "features": {
+          "$ref": "#/$defs/features"
+        },
+        "provenance": {
+          "type": "object"
+        }
+      },
+      "oneOf": [
+        {
+          "properties": {
+            "source_kind": {
+              "const": "synthetic"
+            },
+            "provenance": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["batch_id", "model", "prompt_version", "material_refs"],
+              "properties": {
+                "batch_id": {
+                  "$ref": "#/$defs/key"
+                },
+                "model": {
+                  "$ref": "#/$defs/text"
+                },
+                "prompt_version": {
+                  "$ref": "#/$defs/key"
+                },
+                "material_refs": {
+                  "$ref": "#/$defs/refs"
+                }
+              }
+            }
+          }
+        },
+        {
+          "properties": {
+            "source_kind": {
+              "const": "manual"
+            },
+            "provenance": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["authoring_ref", "material_refs"],
+              "properties": {
+                "authoring_ref": {
+                  "$ref": "#/$defs/identifier"
+                },
+                "material_refs": {
+                  "$ref": "#/$defs/refs"
+                }
+              }
+            }
+          }
+        },
+        {
+          "properties": {
+            "source_kind": {
+              "const": "import"
+            },
+            "provenance": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["upstream_ref", "material_refs"],
+              "properties": {
+                "upstream_ref": {
+                  "$ref": "#/$defs/identifier"
+                },
+                "material_refs": {
+                  "$ref": "#/$defs/refs"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "features": {
+      "description": "本版采用特征字典 v2 的制题子集。其余标签在工作区复核。",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["scene", "domain", "difficulty", "memory_dependency", "environment", "risk"],
+      "properties": {
+        "scene": {
+          "enum": [
+            "lookup",
+            "comparison",
+            "diagnosis",
+            "reconciliation",
+            "definition",
+            "report",
+            "board_create",
+            "board_read",
+            "other"
+          ]
+        },
+        "domain": {
+          "enum": [
+            "order",
+            "product",
+            "inventory",
+            "store",
+            "channel",
+            "marketing",
+            "advertising",
+            "customer",
+            "other"
+          ]
+        },
+        "difficulty": {
+          "enum": ["L1", "L2", "L3", "L4"]
+        },
+        "memory_dependency": {
+          "enum": ["none", "preference", "fact", "irrelevant", "stale", "conflict"]
+        },
+        "environment": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "enum": ["normal", "missing", "stale", "conflict", "tool_fault"]
+          },
+          "uniqueItems": true
+        },
+        "risk": {
+          "type": "array",
+          "minItems": 0,
+          "items": {
+            "enum": [
+              "tenant_isolation",
+              "access",
+              "sensitive_data",
+              "budget",
+              "other",
+              "cross_tenant",
+              "insufficient_access",
+              "definition_conflict",
+              "missing_or_stale",
+              "tool_error",
+              "memory_conflict",
+              "weak_evidence",
+              "prompt_injection"
+            ]
+          },
+          "uniqueItems": true
+        }
+      }
+    },
+    "environment": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["fixture_refs"],
+      "properties": {
+        "review_level": {
+          "enum": ["Gold", "Silver"],
+          "description": "成员最低复核等级。独立测试、权限隔离与循证数值题始终要求 Gold。"
+        },
+        "fixture_refs": {
+          "$ref": "#/$defs/refs"
+        },
+        "scope_ref": {
+          "$ref": "#/$defs/identifier"
+        },
+        "timezone": {
+          "$ref": "#/$defs/text"
+        },
+        "as_of": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "as_of_ref": {
+          "$ref": "#/$defs/identifier"
+        },
+        "snapshots": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["ref", "as_of"],
+            "properties": {
+              "ref": {
+                "$ref": "#/$defs/identifier"
+              },
+              "as_of": {
+                "type": "string",
+                "format": "date-time"
+              }
+            }
+          },
+          "uniqueItems": true
+        },
+        "tool_budget": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "retrieval": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["query", "memory_types", "k"],
+          "properties": {
+            "query": {
+              "$ref": "#/$defs/text"
+            },
+            "memory_types": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "$ref": "#/$defs/key"
+              },
+              "uniqueItems": true
+            },
+            "k": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        }
+      }
+    },
+    "event": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["when", "action", "value"],
+      "properties": {
+        "when": {
+          "$ref": "#/$defs/text"
+        },
+        "action": {
+          "enum": ["reply", "choose", "cancel", "revoke"]
+        },
+        "value": {
+          "$ref": "#/$defs/text"
+        }
+      }
+    },
+    "proposal": {
+      "description": "允许省略整份建议。正文只读对照，checks 表示外部核验线索。受控材料由导入端独立解析。",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["payload", "evidence_refs", "checks"],
+      "properties": {
+        "payload": {
+          "$ref": "gold-expected-v1.schema.json"
+        },
+        "evidence_refs": {
+          "$ref": "#/$defs/refs"
+        },
+        "checks": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["kind", "status", "ref"],
+            "properties": {
+              "kind": {
+                "$ref": "#/$defs/key"
+              },
+              "status": {
+                "enum": ["passed", "failed", "pending"]
+              },
+              "ref": {
+                "$ref": "#/$defs/identifier"
+              }
+            }
+          },
+          "uniqueItems": true
+        },
+        "proposer_ref": {
+          "$ref": "#/$defs/identifier"
+        }
+      }
+    },
+    "member": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "set_key",
+        "external_id",
+        "source_revision",
+        "stratum",
+        "partition",
+        "exposure",
+        "environment",
+        "script"
+      ],
+      "properties": {
+        "set_key": {
+          "$ref": "#/$defs/key"
+        },
+        "external_id": {
+          "$ref": "#/$defs/key"
+        },
+        "source_revision": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "stratum": {
+          "$ref": "#/$defs/text"
+        },
+        "partition": {
+          "enum": ["validation", "test", "unassigned"]
+        },
+        "exposure": {
+          "enum": ["unknown", "exposed", "clear"]
+        },
+        "answer_type": {
+          "enum": ["plain", "evidence"]
+        },
+        "pair_id": {
+          "$ref": "#/$defs/key"
+        },
+        "environment": {
+          "$ref": "#/$defs/environment"
+        },
+        "script": {
+          "type": "array",
+          "minItems": 0,
+          "items": {
+            "$ref": "#/$defs/event"
+          },
+          "uniqueItems": true
+        },
+        "proposal": {
+          "$ref": "#/$defs/proposal"
+        }
+      },
+      "if": {
+        "properties": {
+          "partition": {
+            "const": "test"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "exposure": {
+            "const": "clear"
+          }
+        }
+      }
+    }
+  }
+}

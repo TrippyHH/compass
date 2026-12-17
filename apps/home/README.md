@@ -45,7 +45,7 @@ Docker 入口先从规范源准备 public 素材，再在镜像内以 `HOME_STAN
 
 [HTML 总入口](public/follow-along/index.html)连接逐课目录 `/practice?page=lessons/index.html` 和开发环境与常见问题 `/practice?page=library/index.html`。每课对应 `/practice?page=lessons/lesson-24.html` 这样的独立页面，可下载 Markdown。起点和目标维护在[课程登记](../../docs/guides/lessons/lessons.json)，共用正文维护在 [Markdown 模板](scripts/lesson-guide.md.tpl)，页面使用 [阅读模板](scripts/lesson-reader.html)。改动后执行 `node apps/home/scripts/follow-along.mjs --sync`，同步逐课 Markdown、总索引及纯 Prompt 手册，检查生成差异。新课缺少上一课标签时将 baseTag 设为 null。完成标签只用于对照，课程规格固定 main 提交。
 
-[开发环境与常见问题](scripts/guide-library.mjs)按四组展示十篇公共资料，纯 Prompt 手册从工具包目录和各编号文件生成。第 14、35、36 课的专项说明在 [课程资料清单](src/lib/lesson-resources.json) 的 `guide` 字段登记，与公共资料一起由 `follow-along.mjs` 生成。旧版参考页链接保留跳转。
+[开发环境与常见问题](scripts/guide-library.mjs)按四组展示十篇公共资料，纯 Prompt 手册从工具包目录和各编号文件生成。第 14、35、36、37 课的专项说明在 [课程资料清单](src/lib/lesson-resources.json) 的 `guide` 字段登记，与公共资料一起由 `follow-along.mjs` 生成。旧版参考页链接保留跳转。
 
 逐课手册顶部使用高度为 100 px 的通栏 SVG 横幅，按课号生成不同的渐变、曲线和粒子，宽度随窗口变化。生成器按课号匹配[课程资料清单](src/lib/lesson-resources.json)中 ID 以 `-prototype` 结尾的原型，在「本课目标概述」下嵌入可全屏操作的预览。多份原型共用一个选择框，未登记原型的课次省略预览。
 
@@ -129,7 +129,7 @@ Agent 决策权标签页使用 `public/resources/agent-authority-architecture.pn
 
 ## 课程资料维护
 
-“课程资料”栏目位于 `/resources`，左侧按课号（第 2 课、直播第 2 课及第 07–36 课）呈现可折叠的课程树，点击子项后右侧 iframe 加载对应 HTML。阅读地址使用课号和文档 ID，例如 `/resources?lesson=15&doc=technical-design`，支持直接打开、刷新和浏览器前进后退。无课号时默认打开首个已登记课次，已知课号下省略或填错文档 ID 时打开该课首份文档。常规阅读资料的索引真源为 [lesson-resources.json](src/lib/lesson-resources.json)，每课的 `artifacts` 数组可登记多个 HTML 产物；每项记录稳定 ID、展示标题、Compass 根目录下的源路径和访问地址，需要附带静态图片等依赖时可通过 `assets` 数组同步分发。
+“课程资料”栏目位于 `/resources`，左侧按课号（第 2 课、直播第 2 课及第 07–37 课）呈现可折叠的课程树，点击子项后右侧 iframe 加载对应 HTML。阅读地址使用课号和文档 ID，例如 `/resources?lesson=15&doc=technical-design`，支持直接打开、刷新和浏览器前进后退。无课号时默认打开首个已登记课次，已知课号下省略或填错文档 ID 时打开该课首份文档。常规阅读资料的索引真源为 [lesson-resources.json](src/lib/lesson-resources.json)，每课的 `artifacts` 数组可登记多个 HTML 产物；每项记录稳定 ID、展示标题、Compass 根目录下的源路径和访问地址，需要附带静态图片等依赖时可通过 `assets` 数组同步分发。
 
 交互资料在 [interactive-resources.ts](src/lib/interactive-resources.ts) 登记，由 [分发脚本](scripts/interactive-resources.mjs) 构建。第 2 课 [架构选型工具与 Skill](../../docs/assets/lesson-02/agent-architecture-composer/README.md) 由 Home 使用 Node.js 打包。直播第 2 课 [Jev 与决策 AI](../../docs/assets/live-02/jev-playground/README.md) 使用独立的 npm 锁文件，首次构建或依赖变化时自动安装。Home 提供站点、原理实验、代码附件和浏览器直连模式，本地代理运行方式见 [Playground 说明](../../docs/assets/live-02/jev-playground/playground/README.md)。两个入口分别为 `/resources?lesson=2&doc=composer` 和 `/resources?lesson=live-2&doc=overview`。
 
@@ -180,3 +180,7 @@ node apps/home/scripts/lesson-resources.mjs --lesson 33
 第 36 课「Agent 评测体系设计——从行业基准到全应用评测选点」默认打开 [EvalOps 评测工厂技术方案](/resources?lesson=36&doc=technical-design)，另有[评测特征分层与选型](/resources?lesson=36&doc=features)和[候选样本库与特征字典交互原型](/resources?lesson=36&doc=ui-prototype)。[EvalOps 取样与复验](/resources?lesson=36&doc=practice-guide)串联运行入库、特征筛选与撤权检查。三份 HTML 均可单独下载离线使用，前两份附 Markdown，另提供[工厂架构矢量图](/resources/lessons/36/EVALOPS_FACTORY.svg)。
 
 从 Compass 根目录运行 `node apps/home/scripts/lesson-resources.mjs --lesson 36` 刷新技术方案、特征说明和原型。联调手册由 `node apps/home/scripts/follow-along.mjs` 生成。分发器按 `inlineAssets` 清单将两份样式、Logo 和四个脚本嵌入原型，脚本顺序沿用原型页面。隔离发布副本使用已内嵌依赖的 `ui-prototype.html`。编辑源和阅读版生成入口见[第 36 课技术方案](../../mai-specs/959-lesson-36-agent-eval-design/design/reading/README.md)与[特征设计](../../mai-specs/959-lesson-36-agent-eval-design/spec/document/README.md)。
+
+第 37 课从[评测集技术方案](/resources?lesson=37&doc=technical-design)开始。[借助 AI 构建评测集](/resources?lesson=37&doc=ai-dataset-guide)以首批 7 道题为例，附开发时使用的 18 条关键 Prompt。两份资料都提供离线 HTML 和 Markdown 下载。打开[评测集与金标准原型](/resources?lesson=37&doc=ui-prototype)可用模拟题目练习独立作答和复核，实际导入、签认与版本重载见[评测集构建与复验](/resources?lesson=37&doc=practice-guide)。
+
+原型的样式、标志、字典和脚本按页面引用顺序内嵌，离线图表使用原型自带的 SVG。运行 `node apps/home/scripts/lesson-resources.mjs --lesson 37` 刷新课程资料。修改联调手册或跟课登记后，用 `node apps/home/scripts/follow-along.mjs --sync` 同步跟课页与工具包。

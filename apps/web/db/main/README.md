@@ -13,7 +13,7 @@ pnpm db:provision -F web
 pnpm db:migrate -F web
 pnpm db:sql -F web
 pnpm db:sql:check -F web
-pnpm db:apply-sql -F web -- --from empty --to 0013_workspace_permissions
+pnpm db:apply-sql -F web -- --from empty --to 0014_evalops_sets
 ```
 
 供应仅操作明确登记的本地目标，拒绝未知既有库/角色；不会操作 Agent 或零售库。迁移对目标持有独占 advisory lock，检查数据库标记、角色、源摘要与实际版本。已经达到目标且校验一致时返回 already_applied；拒绝未知起点和对象。应用启动不会迁移。
@@ -57,3 +57,30 @@ pnpm db:apply-sql -F web -- --from empty --to 0013_workspace_permissions
 2. 执行 `pnpm db:migrate -F web`。已在 0012 的环境也可使用 `pnpm db:apply-sql -F web -- --from 0012_evalops_search --to 0013_workspace_permissions`。迁移失败会回滚该事务，检查版本账本和锁占用，解除阻塞后重试。
 3. 逐项核对授权、角色、样本及生成列，验证运行账号权限，再上线新版 Web。升级保留旧写入方式，无需重写业务快照或升级 Agent 运行库。
 4. 旧 Web 依赖已删除的授权表。回退时，暂停写入并保存升级后的增量数据，按本文恢复流程在新库核对授权、会话、样本和版本，确认后与旧 Web 一起切回。独立 PostgreSQL 验收覆盖两条迁移路径、锁超时与重试、数据保留、权限及备份恢复。
+
+## 第 37 课 评测集与金标准
+
+[0014_evalops_sets](migrations/0014_evalops_sets.sql) 扩展 `web.evalops_case`。保留第 36 课 Run v2 载荷、任务唯一键和 15 个生成列。离线题使用 v3 载荷，按租户、工作区、命名空间、外部题号和题源修订去重。两种来源独立校验，共用特征字典 v2。新表归 `web/main` 所有。
+
+| 运行账号权限     | 表                                                                                                                                                                         |
+| ---------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 查询、新增、修改 | `evalops_set`、`evalops_set_member`、`evalops_gold_standard`                                                                                                               |
+| 查询、新增       | `evalops_import_batch`、`evalops_gold_proposal`、`evalops_gold_revision`、`evalops_gold_review`、`evalops_set_change`、`evalops_set_release`、`evalops_set_release_member` |
+
+1. 升级前备份，记录已有候选数和载荷摘要。安排维护窗口，暂停导入与评测集写入。迁移需锁住候选表、重验已有行并构建索引。锁等待上限两秒。
+2. 选择原生迁移 `pnpm db:migrate -F web`，或使用[固定增量](sql/upgrades/0013_workspace_permissions__0014_evalops_sets.sql) 执行 `pnpm db:apply-sql -F web -- --from 0013_workspace_permissions --to 0014_evalops_sets`。空库使用[完整脚本](sql/bootstrap.sql)。[交付清单](sql/manifest.json) 固定版本和摘要。
+3. 用 `pnpm db:sql:check -F web` 核对派生文件，验证旧运行回查、写入去重、离线题预检和运行角色权限，再启动新 Web。迁移事务失败时先排查锁和起始版本，按原入口重试。回退需暂停写入，保留新增题源、签认、冻结资料及独立材料注册表，按本文流程恢复旧库并核对后切回。
+4. 使用独立的 `WEB_TEST_DATABASE_URL`、`WEB_TEST_MIGRATION_DATABASE_URL` 和 `WEB_TEST_ADMIN_URL` 运行 `node apps/web/scripts/test-setup.mjs` 与 `pnpm --dir apps/web test:integration`。集成验收会在专用测试库清理数据，并在临时数据库演练两种升级方式和备份恢复。
+
+### 导入草稿
+
+使用 Node.js 24 和 Web 运行账号。先在当前终端的私有环境中提供 `WEB_DATABASE_URL`、获准用户的有效会话令牌 `COMPASS_EVALOPS_SESSION` 和核验材料注册表绝对路径 `COMPASS_EVALOPS_MATERIALS`。会话须有目标工作区的 `evalops.manage` 权限。注册表的 `tenantId`、`workspaceId` 与目标一致，`readers` 包含当前用户 UUID，`expiresAt` 仍有效，`materials` 提供获准的 `ref` 和 `text`。包文件遵循[离线导入包 v1](../../src/server/modules/evalops/sets/offline-package-v1.schema.json)，建议正文另按[金标准 v1](../../src/server/modules/evalops/sets/gold-expected-v1.schema.json)校验。
+
+从 Compass 根目录执行。先将 `FILE`、`TENANT`、`WORKSPACE` 设为包路径和两个目标 UUID。核对新增和复用数后，用预检输出的 `content_digest`、`plan_digest` 分别设置 `CONTENT`、`PLAN`。
+
+```bash
+node apps/web/scripts/evalops-import.mjs --dry-run --file "$FILE" --tenant "$TENANT" --workspace "$WORKSPACE"
+node apps/web/scripts/evalops-import.mjs --apply --file "$FILE" --tenant "$TENANT" --workspace "$WORKSPACE" --expect-digest "$CONTENT" --expect-plan "$PLAN"
+```
+
+预检只返回写入计划。提交在同一事务写入题源、草稿、成员、建议、变更、批次回执和审计。首次写入的建议留待人工复核。相同包修订和内容重试时，`replayed=true` 表示沿用首次回执，新增数以首次提交为准，本次未重复写入。修改题面要新增题源修订。资料或草稿在预检后发生变化时先重新预检。
