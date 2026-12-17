@@ -156,5 +156,14 @@ SELECT
     session_user,
     current_user,
     current_setting('transaction_read_only'),
-    row_security_active('core.channel_product_daily'::regclass)
+    (
+        SELECT bool_and(
+            row_security_active(relation::regclass)
+            AND NOT has_table_privilege(relation, 'INSERT, UPDATE, DELETE, TRUNCATE')
+            AND NOT has_any_column_privilege(relation, 'INSERT, UPDATE')
+        )
+        FROM (VALUES ('core.channel_product_daily'), ('core.channel'), ('core.sku'), ('core.spu'))
+             AS required(relation)
+    ),
+    EXISTS (SELECT FROM core.channel WHERE tenant_id = %(tenant)s)
 """

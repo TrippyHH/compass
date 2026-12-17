@@ -4,11 +4,14 @@ import asyncio
 import json
 import os
 from dataclasses import dataclass, field
+from typing import Any, cast
 from uuid import UUID
 
 import psycopg
 import pytest
 from compass_agent.runtime.control import OwnerKey, RunControl, RunRegistry, StopRequested
+from compass_agent.runtime.database_query import DatabaseResult, query_database
+from compass_agent.runtime.executor import AgentExecutor
 from compass_agent.runtime.retail import (
     PreparedRetailCall,
     RetailBinding,
@@ -26,6 +29,17 @@ from compass_agent.schemas import (
 from psycopg.conninfo import conninfo_to_dict
 from pydantic import SecretStr
 
+from .test_agent_run import CHAT, FakeRouting, run_command, selected_route
+from .test_run_autonomy import (
+    ScriptedModels,
+    channel,
+    complete,
+    definition,
+    output,
+    select,
+    tool,
+)
+
 RELEASE = "retail-dev-20261022b"
 CONTENT_HASH = "86fd2d541b88d304755bf134156be1bf8ad17b98dd6c378826bda0955d8bc18f"
 TENANT_ID = UUID("10000000-0000-0000-0000-000000000001")
@@ -34,6 +48,16 @@ ACTOR_ID = UUID("30000000-0000-0000-0000-000000000003")
 OWNER = OwnerKey(actor_user_id=ACTOR_ID, tenant_id=TENANT_ID, workspace_id=WORKSPACE_ID)
 PERIOD = {"start": "2025-11-17", "end": "2025-11-24"}
 COMPARE_TO = {"start": "2025-11-24", "end": "2025-12-01"}
+
+AD_HOC_SQL = """
+    WITH products AS (
+        SELECT tenant_id, spu_id, spu_code, spu_name
+        FROM core.spu WHERE spu_code IN ('101-P037', '101-P062')
+    )
+    SELECT p.spu_name AS product, count(k.sku_id) AS variants
+    FROM products p JOIN core.sku k USING (tenant_id, spu_id)
+    GROUP BY p.spu_code, p.spu_name ORDER BY p.spu_code DESC LIMIT 1
+"""
 
 
 @dataclass(frozen=True, slots=True)
@@ -88,11 +112,8 @@ def _required_target() -> RetailTarget:
         binding=RetailBinding(
             tenant_id=TENANT_ID,
             workspace_id=WORKSPACE_ID,
-            release=RELEASE,
-            content_hash=CONTENT_HASH,
             role=role,
             retail_tenant_id=101,
-            schema_name="core",
             dsn=SecretStr(readonly_url),
         ),
         admin_dsn=SecretStr(admin_url),
@@ -194,6 +215,7 @@ def test_published_retail_channel_then_product_path(retail_target: RetailTarget)
 
         channels = await _perform(control, retail_target, _channel_call("call_channels"))
         assert channels.status == "ok"
+        assert channels.base_covered and channels.comparison_covered
         assert channels.rows[0].code == "JD"
         assert (
             channels.rows[0].paid_cent,
@@ -208,6 +230,7 @@ def test_published_retail_channel_then_product_path(retail_target: RetailTarget)
             _product_call("call_products", selected_channel),
         )
         assert products.status == "ok"
+        assert products.base_covered and products.comparison_covered
         assert [(row.code, row.delta_cent) for row in products.rows] == [
             ("101-P062", 153_375),
             ("101-P063", 34_200),
@@ -275,12 +298,11 @@ def test_blocked_retail_query_stops_cleans_up_and_allows_next_query(
         task: asyncio.Task[RetailQueryResult] | None = None
         try:
             await blocker.execute("SET LOCAL lock_timeout = '2s'")
-            # The identity query only references channel_product_daily. Locking the joined
-            # channel table therefore proves the fixed business query itself is in flight.
-            await blocker.execute("LOCK TABLE core.channel IN ACCESS EXCLUSIVE MODE")
+            # Lock a product join after the shared identity check has passed.
+            await blocker.execute("LOCK TABLE core.sku IN ACCESS EXCLUSIVE MODE")
 
             task = asyncio.create_task(
-                _perform(control, retail_target, _channel_call("call_blocked"))
+                _perform(control, retail_target, _product_call("call_blocked", "JD"))
             )
             application_name = f"compass-run-{control.id}"
             pid = await _wait_for_blocked_backend(observer, application_name)
@@ -323,5 +345,178 @@ def test_blocked_retail_query_stops_cleans_up_and_allows_next_query(
         assert result.status == "ok" and result.rows[0].code == "JD"
         assert result.rows[0].delta_cent == 224_415
         _complete(next_control)
+
+    asyncio.run(scenario())
+
+
+def test_controlled_plan_uses_published_retail_and_verified_csv(
+    retail_target: RetailTarget,
+) -> None:
+    def observation(input_, call_id):
+        return next(
+            json.loads(message.content)
+            for message in input_.messages
+            if message.role == "tool" and message.tool_call_id == call_id
+        )
+
+    def next_step(input_):
+        first = observation(input_, "c")
+        return output(
+            complete("t1", first["queryId"]),
+            select("t2"),
+            _product_call("p", first["rows"][0]["code"]),
+        )
+
+    def submit_step(input_):
+        first = observation(input_, "c")
+        second = observation(input_, "p")
+
+        def fact(row):
+            return {key: row[key] for key in ("code", "paidCent", "comparePaidCent", "deltaCent")}
+
+        return output(
+            complete("t2", second["queryId"]),
+            tool(
+                "submit_analysis",
+                "submit",
+                kind="product_contribution",
+                channelQueryId=first["queryId"],
+                productQueryId=second["queryId"],
+                channel=fact(first["rows"][0]),
+                products=[fact(row) for row in second["rows"][:3]],
+            ),
+        )
+
+    async def scenario():
+        await _assert_published_sample(retail_target)
+        models = ScriptedModels(
+            [output(definition(), select("t1"), channel()), next_step, submit_step]
+        )
+        agent = AgentExecutor(
+            cast(Any, models),
+            cast(Any, FakeRouting(selected_route())),
+            lambda _: retail_target.binding,
+            autonomy_profiles=(),
+        )
+        control = RunRegistry().register(OWNER)
+        events = []
+        command = run_command().model_copy(update={"question": "请先列计划：比较渠道并查商品"})
+        result = await agent.run(command, CHAT, control, events.append)
+        assert result.status == "completed"
+        assert "JD" in result.final_answer
+        assert "山野·牧野家庭客厅帐篷**（101-P062）" in result.final_answer
+        assert "山野·轻眠信封式睡袋**（101-P063）" in result.final_answer
+        assert "逐风·晨跑 R100 缓震跑鞋**（101-P037）" in result.final_answer
+        assert result.file.status == "ready" and result.file.row_count == 7
+        kinds = [event.type for event in events]
+        assert kinds.index("stream.extension") < kinds.index("tool.started")
+        assert kinds.count("tool.started") == 2
+
+    asyncio.run(scenario())
+
+
+def test_ad_hoc_sql_discovers_tables_and_publishes_a_real_join(retail_target: RetailTarget):
+    def submit_step(input_):
+        result = json.loads(input_.messages[-1].content)
+        assert result["columns"] == ["product", "variants"]
+        assert result["rows"][0][0] == "山野·牧野家庭客厅帐篷"
+        assert len(result["rows"]) == 1 and result["rows"][0][1] > 0
+        return output(tool("submit_database_result", "publish", resultId=result["resultId"]))
+
+    async def scenario():
+        await _assert_published_sample(retail_target)
+        models = ScriptedModels(
+            [
+                output(tool("database_query", "list", op="list_tables")),
+                output(
+                    tool(
+                        "database_query",
+                        "describe",
+                        op="describe_table",
+                        schema="core",
+                        table="spu",
+                    )
+                ),
+                output(tool("database_query", "query", op="query", sql=AD_HOC_SQL)),
+                submit_step,
+            ]
+        )
+        agent = AgentExecutor(
+            cast(Any, models),
+            cast(Any, FakeRouting(selected_route())),
+            lambda _: retail_target.binding,
+            autonomy_profiles=(),
+        )
+        control = RunRegistry().register(OWNER)
+        events = []
+        command = run_command().model_copy(update={"question": "列出数据表，再执行这条 SQL"})
+        result = await agent.run(command, CHAT, control, events.append)
+        assert result.status == "completed", result
+        assert "山野·牧野家庭客厅帐篷" in result.final_answer
+        starts = [event for event in events if event.type == "tool.started"]
+        assert [event.payload.tool_kind for event in starts] == ["database_query"] * 3
+        assert json.loads(starts[-1].payload.input_preview or "{}") == {
+            "op": "query",
+            "sql": AD_HOC_SQL,
+        }
+        finishes = [event for event in events if event.type == "tool.finished"]
+        assert [event.payload.status for event in finishes] == ["ok"] * 3
+        preview = json.loads(finishes[-1].payload.result_preview or "{}")
+        assert preview["rows"][0][0] == "山野·牧野家庭客厅帐篷" and "resultId" not in preview
+
+    asyncio.run(scenario())
+
+
+def test_ad_hoc_sql_keeps_retail_scope_and_caps_the_preview(retail_target: RetailTarget):
+    async def scenario():
+        control = RunRegistry().register(OWNER)
+
+        async def run(sql: str):
+            return await control.perform(
+                lambda: query_database(
+                    tool("database_query", "probe", op="query", sql=sql),
+                    retail_target.binding,
+                    control,
+                )
+            )
+
+        for unsafe in (
+            "SELECT 1; SELECT 2",
+            "SELECT * INTO temp_test FROM core.spu",
+            "WITH changed AS (DELETE FROM core.spu RETURNING *) SELECT * FROM changed",
+            "SELECT pg_catalog.set_config('role', 'postgres', false)",
+            "SELECT rolname FROM pg_catalog.pg_roles",
+            "SELECT rolname FROM pg_roles",
+            "WITH pg_roles AS (SELECT 1 FROM pg_roles) SELECT * FROM pg_roles",
+            "SELECT spu_code FROM core.spu FOR UPDATE",
+        ):
+            assert await run(unsafe) == "invalid_parameters", unsafe
+        scope = await run("SELECT DISTINCT tenant_id FROM spu ORDER BY tenant_id")
+        assert isinstance(scope, DatabaseResult) and scope.rows == ((101,),)
+
+        async def tables(offset: int):
+            return await control.perform(
+                lambda: query_database(
+                    tool("database_query", "tables", op="list_tables", offset=offset),
+                    retail_target.binding,
+                    control,
+                )
+            )
+
+        first_page = await tables(0)
+        assert isinstance(first_page, DatabaseResult) and first_page.next_offset == 50
+        second_page = await tables(first_page.next_offset)
+        assert isinstance(second_page, DatabaseResult) and second_page.rows
+        assert set(first_page.rows).isdisjoint(second_page.rows)
+        rows = await run("SELECT sku_id FROM core.sku ORDER BY sku_id")
+        assert isinstance(rows, DatabaseResult) and len(rows.rows) == 50 and rows.truncated
+        assert rows.rows == tuple(sorted(rows.rows))
+        aliases = await run("SELECT 1 AS code, 2 AS code")
+        assert isinstance(aliases, DatabaseResult)
+        assert aliases.columns == ("code", "code") and aliases.rows == ((1, 2),)
+        wide = await run("SELECT lpad('汉', 1800, '汉') AS value")
+        assert isinstance(wide, DatabaseResult) and wide.truncated and not wide.rows
+        assert len(wide.observation().encode()) <= 4096
+        _complete(control)
 
     asyncio.run(scenario())

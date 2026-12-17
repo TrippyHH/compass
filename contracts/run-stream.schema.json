@@ -55,6 +55,7 @@
         "terminalStatus": {
           "enum": [
             "completed",
+            "waiting",
             "failed",
             "canceled",
             "cleanup_unconfirmed"
@@ -171,6 +172,69 @@
       "title": "AnalysisFileUnavailable",
       "type": "object"
     },
+    "BudgetProposal": {
+      "additionalProperties": false,
+      "properties": {
+        "campaignKey": {
+          "const": "classroom-retail",
+          "title": "Campaignkey",
+          "type": "string"
+        },
+        "deltaCent": {
+          "pattern": "^(?:0|-?[1-9][0-9]{0,19})$",
+          "title": "Deltacent",
+          "type": "string"
+        },
+        "evidenceRefs": {
+          "items": {
+            "pattern": "^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$",
+            "type": "string"
+          },
+          "maxItems": 2,
+          "minItems": 1,
+          "title": "Evidencerefs",
+          "type": "array"
+        },
+        "proposalId": {
+          "pattern": "^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$",
+          "title": "Proposalid",
+          "type": "string"
+        },
+        "revision": {
+          "const": 1,
+          "default": 1,
+          "title": "Revision",
+          "type": "integer"
+        },
+        "summary": {
+          "maxLength": 2000,
+          "minLength": 1,
+          "title": "Summary",
+          "type": "string"
+        },
+        "tenantId": {
+          "pattern": "^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$",
+          "title": "Tenantid",
+          "type": "string"
+        },
+        "workspaceId": {
+          "pattern": "^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$",
+          "title": "Workspaceid",
+          "type": "string"
+        }
+      },
+      "required": [
+        "proposalId",
+        "campaignKey",
+        "tenantId",
+        "workspaceId",
+        "deltaCent",
+        "summary",
+        "evidenceRefs"
+      ],
+      "title": "BudgetProposal",
+      "type": "object"
+    },
     "ChannelRunParams": {
       "additionalProperties": false,
       "properties": {
@@ -199,6 +263,268 @@
         "compareTo"
       ],
       "title": "ChannelRunParams",
+      "type": "object"
+    },
+    "ExecutionDisplay": {
+      "additionalProperties": false,
+      "properties": {
+        "inputPreview": {
+          "anyOf": [
+            {
+              "maxLength": 1024,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Inputpreview"
+        },
+        "language": {
+          "enum": [
+            "text",
+            "json",
+            "sql",
+            "javascript",
+            "python"
+          ],
+          "title": "Language",
+          "type": "string"
+        },
+        "outputPreview": {
+          "anyOf": [
+            {
+              "maxLength": 1024,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Outputpreview"
+        },
+        "policy": {
+          "enum": [
+            "summary",
+            "preview"
+          ],
+          "title": "Policy",
+          "type": "string"
+        }
+      },
+      "title": "ExecutionDisplay",
+      "type": "object"
+    },
+    "ExecutionEnvironment": {
+      "additionalProperties": false,
+      "properties": {
+        "environmentId": {
+          "anyOf": [
+            {
+              "maxLength": 120,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Environmentid"
+        },
+        "kind": {
+          "enum": [
+            "service",
+            "quickjs",
+            "sandbox"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "runtime": {
+          "anyOf": [
+            {
+              "maxLength": 80,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Runtime"
+        }
+      },
+      "required": [
+        "kind"
+      ],
+      "title": "ExecutionEnvironment",
+      "type": "object"
+    },
+    "ExecutionOrigin": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "enum": [
+            "builtin",
+            "mcp"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "serverId": {
+          "anyOf": [
+            {
+              "maxLength": 120,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Serverid"
+        },
+        "serverName": {
+          "anyOf": [
+            {
+              "maxLength": 120,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Servername"
+        },
+        "toolName": {
+          "anyOf": [
+            {
+              "maxLength": 200,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Toolname"
+        }
+      },
+      "required": [
+        "kind"
+      ],
+      "title": "ExecutionOrigin",
+      "type": "object"
+    },
+    "ExecutionSkill": {
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "maxLength": 120,
+          "minLength": 1,
+          "title": "Name",
+          "type": "string"
+        },
+        "stage": {
+          "enum": [
+            "load",
+            "script"
+          ],
+          "title": "Stage",
+          "type": "string"
+        },
+        "version": {
+          "maxLength": 40,
+          "minLength": 1,
+          "title": "Version",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "version",
+        "stage"
+      ],
+      "title": "ExecutionSkill",
+      "type": "object"
+    },
+    "ExecutionSubAgent": {
+      "additionalProperties": false,
+      "properties": {
+        "childRunId": {
+          "anyOf": [
+            {
+              "pattern": "^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Childrunid"
+        },
+        "name": {
+          "maxLength": 120,
+          "minLength": 1,
+          "title": "Name",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name"
+      ],
+      "title": "ExecutionSubAgent",
+      "type": "object"
+    },
+    "ExecutionWorkflow": {
+      "additionalProperties": false,
+      "properties": {
+        "assetId": {
+          "anyOf": [
+            {
+              "pattern": "^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Assetid"
+        },
+        "mode": {
+          "enum": [
+            "generated",
+            "reused",
+            "fixed"
+          ],
+          "title": "Mode",
+          "type": "string"
+        },
+        "name": {
+          "anyOf": [
+            {
+              "maxLength": 80,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Name"
+        },
+        "version": {
+          "anyOf": [
+            {
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Version"
+        }
+      },
+      "required": [
+        "mode"
+      ],
+      "title": "ExecutionWorkflow",
       "type": "object"
     },
     "JsonValue": {},
@@ -415,6 +741,7 @@
         "outcome": {
           "enum": [
             "completed",
+            "waiting",
             "failed",
             "budget_exhausted",
             "human_required",
@@ -606,6 +933,221 @@
       "title": "RunEmpty",
       "type": "object"
     },
+    "RunExecutionNode": {
+      "additionalProperties": false,
+      "description": "Public execution snapshot. Raw prompts, credentials and model reasoning stay private.",
+      "properties": {
+        "dependsOn": {
+          "items": {
+            "pattern": "^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$",
+            "type": "string"
+          },
+          "maxItems": 16,
+          "title": "Dependson",
+          "type": "array"
+        },
+        "display": {
+          "$ref": "#/$defs/ExecutionDisplay"
+        },
+        "endedAtMs": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Endedatms"
+        },
+        "executor": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ExecutionEnvironment"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "id": {
+          "pattern": "^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$",
+          "title": "Id",
+          "type": "string"
+        },
+        "kind": {
+          "enum": [
+            "model",
+            "narration",
+            "tool",
+            "workflow",
+            "skill",
+            "subagent",
+            "group"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "modelCallId": {
+          "anyOf": [
+            {
+              "pattern": "^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Modelcallid"
+        },
+        "origin": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ExecutionOrigin"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "parentId": {
+          "anyOf": [
+            {
+              "pattern": "^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Parentid"
+        },
+        "revision": {
+          "maximum": 1024,
+          "minimum": 1,
+          "title": "Revision",
+          "type": "integer"
+        },
+        "scheduling": {
+          "anyOf": [
+            {
+              "enum": [
+                "sequential",
+                "parallel"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Scheduling"
+        },
+        "skill": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ExecutionSkill"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "startedAtMs": {
+          "minimum": 0,
+          "title": "Startedatms",
+          "type": "integer"
+        },
+        "status": {
+          "enum": [
+            "preparing",
+            "running",
+            "completed",
+            "empty",
+            "failed",
+            "canceled",
+            "waiting",
+            "incomplete"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "stepId": {
+          "anyOf": [
+            {
+              "pattern": "^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Stepid"
+        },
+        "subagent": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ExecutionSubAgent"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "summary": {
+          "anyOf": [
+            {
+              "maxLength": 512,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Summary"
+        },
+        "title": {
+          "maxLength": 160,
+          "minLength": 1,
+          "title": "Title",
+          "type": "string"
+        },
+        "toolCallId": {
+          "anyOf": [
+            {
+              "maxLength": 200,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Toolcallid"
+        },
+        "workflow": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ExecutionWorkflow"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "revision",
+        "kind",
+        "status",
+        "title",
+        "startedAtMs"
+      ],
+      "title": "RunExecutionNode",
+      "type": "object"
+    },
     "RunExtensionPayload": {
       "additionalProperties": false,
       "properties": {
@@ -652,6 +1194,8 @@
             "model_unavailable",
             "run_timeout",
             "context_limit",
+            "workflow_unavailable",
+            "workflow_failed",
             "step_limit",
             "internal_error"
           ],
@@ -692,13 +1236,17 @@
               "canceled": "#/$defs/RunCanceled",
               "cleanup_unconfirmed": "#/$defs/RunCleanupUnconfirmed",
               "completed": "#/$defs/RunCompleted",
-              "failed": "#/$defs/RunFailed"
+              "failed": "#/$defs/RunFailed",
+              "waiting": "#/$defs/RunWaiting"
             },
             "propertyName": "status"
           },
           "oneOf": [
             {
               "$ref": "#/$defs/RunCompleted"
+            },
+            {
+              "$ref": "#/$defs/RunWaiting"
             },
             {
               "$ref": "#/$defs/RunFailed"
@@ -790,7 +1338,7 @@
           "type": "string"
         },
         "seq": {
-          "maximum": 320,
+          "maximum": 1024,
           "minimum": 1,
           "title": "Seq",
           "type": "integer"
@@ -991,6 +1539,37 @@
       "title": "RunTodoItem",
       "type": "object"
     },
+    "RunToolPreparation": {
+      "additionalProperties": false,
+      "properties": {
+        "status": {
+          "enum": [
+            "preparing",
+            "prepared"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "stepId": {
+          "pattern": "^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$",
+          "title": "Stepid",
+          "type": "string"
+        },
+        "toolIndex": {
+          "maximum": 4,
+          "minimum": 1,
+          "title": "Toolindex",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "stepId",
+        "toolIndex",
+        "status"
+      ],
+      "title": "RunToolPreparation",
+      "type": "object"
+    },
     "RunVerifiedSummary": {
       "additionalProperties": false,
       "properties": {
@@ -1080,6 +1659,138 @@
         "comparePaidCent"
       ],
       "title": "RunVerifiedSummary",
+      "type": "object"
+    },
+    "RunWaiting": {
+      "additionalProperties": false,
+      "properties": {
+        "continuation": {
+          "const": "apply_budget",
+          "default": "apply_budget",
+          "title": "Continuation",
+          "type": "string"
+        },
+        "nodeKey": {
+          "const": "budget_decision",
+          "default": "budget_decision",
+          "title": "Nodekey",
+          "type": "string"
+        },
+        "proposal": {
+          "$ref": "#/$defs/BudgetProposal"
+        },
+        "runId": {
+          "pattern": "^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$",
+          "title": "Runid",
+          "type": "string"
+        },
+        "status": {
+          "const": "waiting",
+          "title": "Status",
+          "type": "string"
+        },
+        "waitId": {
+          "pattern": "^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$",
+          "title": "Waitid",
+          "type": "string"
+        }
+      },
+      "required": [
+        "status",
+        "runId",
+        "waitId",
+        "proposal"
+      ],
+      "title": "RunWaiting",
+      "type": "object"
+    },
+    "RunWorkflowAsset": {
+      "additionalProperties": false,
+      "properties": {
+        "assetId": {
+          "pattern": "^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$",
+          "title": "Assetid",
+          "type": "string"
+        },
+        "definitionVersion": {
+          "const": 1,
+          "title": "Definitionversion",
+          "type": "integer"
+        },
+        "name": {
+          "maxLength": 80,
+          "minLength": 1,
+          "title": "Name",
+          "type": "string"
+        }
+      },
+      "required": [
+        "assetId",
+        "name",
+        "definitionVersion"
+      ],
+      "title": "RunWorkflowAsset",
+      "type": "object"
+    },
+    "RunWorkflowProgress": {
+      "additionalProperties": false,
+      "properties": {
+        "asset": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RunWorkflowAsset"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "detail": {
+          "anyOf": [
+            {
+              "pattern": "^[a-z0-9_-]{1,80}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Detail"
+        },
+        "key": {
+          "pattern": "^[a-z0-9_:@-]{1,72}$",
+          "title": "Key",
+          "type": "string"
+        },
+        "source": {
+          "enum": [
+            "dynamic",
+            "fixed",
+            "skill"
+          ],
+          "title": "Source",
+          "type": "string"
+        },
+        "status": {
+          "enum": [
+            "running",
+            "completed",
+            "failed",
+            "canceled",
+            "waiting"
+          ],
+          "title": "Status",
+          "type": "string"
+        }
+      },
+      "required": [
+        "source",
+        "key",
+        "status"
+      ],
+      "title": "RunWorkflowProgress",
       "type": "object"
     },
     "StepFinished": {

@@ -8,6 +8,7 @@ import {
   analysisErrorTraceHeaders,
   cancelAnalysisRunAgent,
   startAnalysisRunAgent,
+  workflowAssetAgent,
   type AnalysisRunAgentInput,
 } from "../analysis-agent-client";
 import { errorResponse, readJson } from "./responses";
@@ -21,6 +22,26 @@ const selection = z.discriminatedUnion("mode", [
   z.strictObject({ mode: z.literal("fixed"), provider_id: uuid }),
   z.strictObject({ mode: z.literal("auto"), provider_id: z.null().optional() }),
 ]);
+const period = z.strictObject({
+  start: z.iso.date(),
+  end: z.iso.date(),
+});
+const assetRef = z.strictObject({
+  assetId: uuid,
+  definitionVersion: z.literal(1),
+  baseline: period,
+  current: period,
+});
+const patchInput = z.strictObject({
+  name: z.string().trim().min(1).max(80),
+  status: z.enum(["active", "disabled"]),
+  metadataRevision: z.number().int().positive().lt(2147483647),
+});
+const assetQuery = z.strictObject({
+  tenantId: uuid,
+  workspaceId: uuid,
+  cursor: z.string().max(100).optional(),
+});
 const startInput = z
   .strictObject({
     tenantId: uuid,
@@ -29,6 +50,8 @@ const startInput = z
     question: z.string().trim().min(1).max(8_000),
     history: z.array(historyEntry).max(12),
     selection,
+    showcase: z.enum(["dynamic_workflow", "budget_proposal", "weekly_review"]).optional(),
+    workflowAssetRef: assetRef.optional(),
     constraints: z
       .strictObject({
         plan: z.enum(["auto", "required"]).optional(),
@@ -38,6 +61,8 @@ const startInput = z
       .optional(),
   })
   .superRefine((value, ctx) => {
+    if (value.showcase && value.workflowAssetRef)
+      ctx.addIssue({ code: "custom", message: "只能选择一个工作流入口。" });
     const visible = [
       value.question,
       ...value.history.flatMap((item) => [item.question, item.answer]),
@@ -48,7 +73,7 @@ const startInput = z
 const cancelInput = z.strictObject({ tenantId: uuid, workspaceId: uuid });
 
 export function isAnalysisRunRoute(route: string) {
-  return route === "analysis/runs" || route.startsWith("analysis/runs/");
+  return /^analysis\/(?:runs|workflows)(?:\/|$)/.test(route);
 }
 
 function requireNoQuery(url: URL) {
@@ -68,6 +93,48 @@ export async function handleAnalysisRunRequest(request: Request, token: string):
     const url = new URL(request.url);
     const route = url.pathname.slice("/api/web/v1/".length);
     const segments = route.split("/");
+    const assetRequest = segments[1] === "workflows";
+    if (assetRequest) {
+      const draft = segments[2] === "drafts";
+      const confirmRequest = draft && segments.length === 5 && segments[4] === "confirm";
+      const draftRead = draft && segments.length === 4 && request.method === "GET";
+      const assetRequest =
+        !draft && segments.length <= 3 && ["GET", "PATCH"].includes(request.method);
+      if (!draftRead && !assetRequest && !(confirmRequest && request.method === "POST"))
+        reject("not_found");
+      const draftId = draft ? uuid.parse(segments[3]) : undefined;
+      const assetId = !draft && segments.length === 3 ? uuid.parse(segments[2]) : undefined;
+      if (request.method === "PATCH" && !assetId) reject("not_found");
+      if (request.method !== "GET") {
+        requireSameOrigin(request);
+        requireCsrf(request, token);
+      }
+      const { cursor, ...scope } = assetQuery.parse(Object.fromEntries(url.searchParams));
+      if ((assetId || draftId) && cursor) reject("validation_failed");
+      const confirm = confirmRequest
+        ? z.strictObject({ name: z.string().trim().min(1).max(80) }).parse(await readJson(request))
+        : undefined;
+      const patch =
+        request.method === "PATCH" ? patchInput.parse(await readJson(request)) : undefined;
+      const authorized = await execute(token, "query", ({ models }) =>
+        models.authorize(token, { kind: "tenant", purpose: "chat", ...scope }),
+      ).catch((error: unknown) => {
+        authorizationFailed = true;
+        throw error;
+      });
+      context = authorized.value;
+      revision = authorized.viewRevision;
+      return await workflowAssetAgent({
+        context,
+        revision,
+        signal: request.signal,
+        assetId,
+        draftId,
+        cursor,
+        patch,
+        confirm,
+      });
+    }
     if (request.method !== "POST") reject("not_found");
     requireSameOrigin(request);
     requireCsrf(request, token);
@@ -84,6 +151,8 @@ export async function handleAnalysisRunRequest(request: Request, token: string):
         requestId: value.requestId,
         question: value.question,
         history: value.history,
+        ...(value.showcase && { showcase: value.showcase }),
+        ...(value.workflowAssetRef && { workflowAssetRef: value.workflowAssetRef }),
         ...(value.constraints && {
           constraints: {
             plan: value.constraints.plan ?? "auto",

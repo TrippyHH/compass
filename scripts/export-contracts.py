@@ -12,7 +12,10 @@ from compass_agent.schemas import (
     DemoOverview,
     RunAutonomyAction,
     RunAutonomyResult,
+    RunExecutionNode,
     RunPacket,
+    RunToolPreparation,
+    RunWorkflowProgress,
 )
 from pydantic import BaseModel
 from pydantic.json_schema import models_json_schema
@@ -42,6 +45,9 @@ _, run_contracts = models_json_schema(
         (AnalysisCancelAck, "validation"),
         (RunAutonomyAction, "validation"),
         (RunAutonomyResult, "validation"),
+        (RunToolPreparation, "validation"),
+        (RunWorkflowProgress, "validation"),
+        (RunExecutionNode, "validation"),
     ],
     by_alias=True,
 )

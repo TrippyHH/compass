@@ -3,12 +3,20 @@ from typing import Literal
 from urllib.parse import urlsplit
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field, SecretStr, ValidationError, model_validator
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    SecretStr,
+    ValidationError,
+    field_validator,
+    model_validator,
+)
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 class RetailRunScopeConfig(BaseModel):
-    """One deployment-owned Web scope mapped to the Lesson 15 read-only source."""
+    """Legacy deployment input accepted by the one-time seed importer."""
 
     model_config = ConfigDict(extra="forbid", strict=True, populate_by_name=True, frozen=True)
 
@@ -24,7 +32,7 @@ class RetailRunScopeConfig(BaseModel):
         max_length=63,
         pattern=r"^[a-z_][a-z0-9_]{0,55}_a_east$",
     )
-    retail_tenant_id: Literal[101] = Field(alias="retailTenantId")
+    retail_tenant_id: int = Field(alias="retailTenantId", ge=1, le=9007199254740991)
     schema_name: Literal["core"] = Field(alias="schema")
 
 
@@ -48,6 +56,9 @@ class Settings(BaseSettings):
     compass_routing_flash_provider_id: UUID | None = None
     compass_routing_pro_provider_id: UUID | None = None
     compass_routing_mode: str = "jev_with_flash"
+    compass_hybrid_workflow_enabled: bool = False
+    compass_workflow_budget_tenant_id: UUID | None = None
+    compass_workflow_budget_workspace_id: UUID | None = None
     compass_controlled_autonomy_enabled: bool = False
     compass_autonomy_model_profiles: list[AutonomyModelProfile] = Field(
         default_factory=list, max_length=32
@@ -73,13 +84,17 @@ class Settings(BaseSettings):
     compass_agent_service_token: str = ""
     compass_model_encryption_key: str = ""
     compass_model_allowed_origins: str = "https://api.deepseek.com"
+    compass_retail_allowed_endpoints: str = "127.0.0.1:55432,localhost:55432,postgres:5432"
+    compass_data_allowed_endpoints: str = (
+        "127.0.0.1:5432,localhost:5432,127.0.0.1:3306,localhost:3306,mysql:3306"
+    )
     compass_retail_run_scope: str = ""
     compass_retail_run_readonly_dsn: SecretStr = SecretStr("")
 
     def retail_run_configuration(
         self,
     ) -> tuple[RetailRunScopeConfig | None, SecretStr | None, str | None]:
-        """Parse the optional pair without making an unrelated Agent startup fail closed."""
+        """Parse the optional default connection used during seed."""
 
         raw_scope = self.compass_retail_run_scope.strip()
         raw_dsn = self.compass_retail_run_readonly_dsn.get_secret_value().strip()
@@ -92,6 +107,13 @@ class Settings(BaseSettings):
         except ValidationError:
             return None, None, "invalid_scope"
         return scope, SecretStr(raw_dsn), None
+
+    @field_validator(
+        "compass_workflow_budget_tenant_id", "compass_workflow_budget_workspace_id", mode="before"
+    )
+    @classmethod
+    def optional_budget_scope(cls, value):
+        return None if value == "" else value
 
     @property
     def capture_observability_content(self) -> bool:

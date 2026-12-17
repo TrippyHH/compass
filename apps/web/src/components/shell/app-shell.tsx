@@ -528,7 +528,9 @@ export function AppShell({
               <p className="muted">
                 {isAdmin
                   ? "管理当前访问范围内的工作空间、配置与协作。"
-                  : "从经营数据出发，看清每一步。"}
+                  : page.id === "plugins-workflows"
+                    ? "查看和管理从分析对话保存的工作流。"
+                    : "从经营数据出发，看清每一步。"}
               </p>
             </div>
             {session.workspace?.status === "archived" && (

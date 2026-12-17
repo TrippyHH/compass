@@ -7,6 +7,9 @@
     },
     "typecheck": {
       "dependsOn": ["^typecheck", "//#contracts"]
+    },
+    "test:e2e": {
+      "passThroughEnv": ["$TURBO_EXTENDS$", "WEB_TEST_WORKFLOW", "COMPASS_AGENT_SERVICE_TOKEN"]
     }
   }
 }

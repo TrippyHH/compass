@@ -118,6 +118,7 @@ class ControlledRun:
             else None
         )
         self.missing_data = False
+        self.empty_queries: set = set()
 
     @staticmethod
     def parse(call: ToolCall) -> ParsedAction:
@@ -227,6 +228,8 @@ class ControlledRun:
                 self.plan.active = None
             if error.code in {"empty", "missing_period_data"}:
                 self.missing_data = True
+                if prepared.params is not None:
+                    self.empty_queries.add(query_key(prepared.params))
             return ActionOutcome("retail", error.code, failure=error, todo_id=todo_id)
         completion = (
             {

@@ -10,7 +10,7 @@
     "node": ">=24 <25"
   },
   "scripts": {
-    "setup": "uv sync --locked --all-packages && pnpm contracts",
+    "setup": "uv sync --locked --all-packages && npm ci --prefix apps/agent/workflow-runner --ignore-scripts && pnpm contracts",
     "dev": "node scripts/tasks.mjs dev",
     "build": "node scripts/tasks.mjs build",
     "deploy": "node scripts/deploy.mjs up",

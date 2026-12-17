@@ -24,6 +24,7 @@ jobs:
           version: 0.13.0
       - run: pnpm install --frozen-lockfile
       - run: uv sync --locked --all-packages
+      - run: npm ci --prefix apps/agent/workflow-runner --ignore-scripts
       - name: Verify learner data from Git LFS
         run: |
           git lfs install --local

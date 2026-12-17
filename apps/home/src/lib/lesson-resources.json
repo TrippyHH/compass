@@ -86,5 +86,18 @@
         }
       }
     ]
+  },
+  {
+    "number": 17,
+    "title": "Agent 主导的混合 Workflow",
+    "description": "模型生成工作流，调度独立 SubAgent，并将确认保存的资产复用为工具。",
+    "artifacts": [
+      {
+        "id": "technical-design",
+        "title": "技术方案 · 学员阅读版",
+        "source": "mai-specs/987-lesson-17-hybrid-workflow/design/TECH_DESIGN.html",
+        "href": "/resources/lessons/17/technical-design.html"
+      }
+    ]
   }
 ]

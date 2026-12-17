@@ -3,21 +3,31 @@ import {
   autonomyAction,
   autonomyExtensions,
   autonomyResult,
+  executionNode,
   parseAnalysisCancelAck,
   ProtocolError,
   readRun,
+  toolPreparation,
+  workflowProgress,
   type AnalysisCancelAck,
   type RunAutonomyAction,
   type RunAutonomyResult,
   type RunEvent,
   type RunFinished,
+  type RunWorkflowProgress,
 } from "../contracts/analysis-run";
 import { traceInfo, type TraceInfo } from "../contracts/trace-context";
 import { ApiError, type StreamRequestOptions } from "./request-scope";
+import type { ExecutionNode } from "../contracts/execution-node";
 
 type MainModelSelection = components["schemas"]["MainModelSelection"];
 type ToolStarted = Extract<RunEvent, { type: "tool.started" }>;
 type ToolFinished = Extract<RunEvent, { type: "tool.finished" }>;
+export type WorkflowAssetRef = components["schemas"]["WorkflowAssetRef"];
+export type AnalysisRunEntry = {
+  showcase?: "dynamic_workflow" | "budget_proposal" | "weekly_review";
+  workflowAssetRef?: WorkflowAssetRef;
+};
 type RawTerminal = RunFinished["payload"];
 type AcknowledgedTerminalStatus = Extract<
   AnalysisCancelAck,
@@ -48,6 +58,7 @@ export type AnalysisStepView = {
   modelCallId: string;
   status: "running" | "completed" | "failed" | "canceled" | "incomplete";
   tools: AnalysisToolView[];
+  preparingTools?: number[];
 };
 
 export type AnalysisFileView =
@@ -66,7 +77,7 @@ export type AnalysisFileView =
 
 export type AnalysisTurnTerminal =
   | { status: "completed"; finalAnswer: string; file: AnalysisFileView }
-  | Extract<RawTerminal, { status: "failed" | "canceled" | "cleanup_unconfirmed" }>;
+  | Extract<RawTerminal, { status: "waiting" | "failed" | "canceled" | "cleanup_unconfirmed" }>;
 
 export type AnalysisStopState =
   "idle" | "waiting_for_run" | "requesting" | "accepted" | "already_terminal" | "unconfirmed";
@@ -87,6 +98,8 @@ export type AnalysisTurnView = TraceInfo & {
   terminal?: AnalysisTurnTerminal;
   errorMessage?: string;
   plan?: RunAutonomyAction;
+  workflow?: RunWorkflowProgress[];
+  execution?: ExecutionNode[];
   autonomy?: RunAutonomyResult;
   startedAtMs?: number;
   durationMs?: number;
@@ -118,6 +131,7 @@ type AnalysisRunClientOptions = {
   history: AnalysisHistoryItem[];
   selection: MainModelSelection;
   constraints?: AnalysisRunConstraints;
+  entry?: AnalysisRunEntry;
   modelLabel: string;
   onChange: (turn: AnalysisTurnView) => void;
   onSettled?: (client: AnalysisRunClient) => void;
@@ -314,6 +328,43 @@ export function applyAnalysisRunEvent(
       return { ...turn, runId, steps };
     }
     case "stream.extension": {
+      const node = executionNode(event);
+      if (node) {
+        const nodes = turn.execution ?? [];
+        const exists = nodes.some((item) => item.id === node.id);
+        return {
+          ...turn,
+          runId,
+          execution: exists
+            ? nodes.map((item) => (item.id === node.id ? node : item))
+            : [...nodes, node],
+        };
+      }
+      const preparation = toolPreparation(event);
+      if (preparation) {
+        const stepIndex = findStep(turn, preparation.stepId);
+        const steps = [...turn.steps];
+        const step = steps[stepIndex];
+        const indices = new Set(step.preparingTools);
+        if (preparation.status === "preparing") indices.add(preparation.toolIndex);
+        else indices.delete(preparation.toolIndex);
+        steps[stepIndex] = { ...step, preparingTools: [...indices] };
+        return { ...turn, runId, steps };
+      }
+      const progress = workflowProgress(event);
+      if (progress) {
+        const nodes = turn.workflow ?? [];
+        const index = nodes.findIndex(
+          (node) => node.source === progress.source && node.key === progress.key,
+        );
+        return {
+          ...turn,
+          workflow:
+            index < 0
+              ? [...nodes, progress]
+              : nodes.map((node, position) => (position === index ? progress : node)),
+        };
+      }
       const plan = autonomyAction(event);
       if (plan) return { ...turn, plan };
       const autonomy = autonomyResult(event);
@@ -339,6 +390,7 @@ export function applyAnalysisRunEvent(
 
 const terminalStatusLabels: Record<AcknowledgedTerminalStatus, string> = {
   completed: "完成",
+  waiting: "等待人工决策",
   failed: "失败",
   canceled: "终止",
   cleanup_unconfirmed: "清理待确认",
@@ -357,6 +409,7 @@ export class AnalysisRunClient {
   private readonly scope: AnalysisRunScope;
   private readonly history: AnalysisHistoryItem[];
   private readonly selection: MainModelSelection;
+  private readonly entry?: AnalysisRunEntry;
   private readonly constraints?: AnalysisRunConstraints;
   private readonly onChange: (turn: AnalysisTurnView) => void;
   private readonly onSettled?: (client: AnalysisRunClient) => void;
@@ -374,6 +427,7 @@ export class AnalysisRunClient {
     this.scope = options.scope;
     this.history = selectAnalysisHistory(options.history, options.question);
     this.selection = options.selection;
+    this.entry = options.entry;
     this.constraints = options.constraints;
     this.onChange = options.onChange;
     this.onSettled = options.onSettled;
@@ -406,6 +460,7 @@ export class AnalysisRunClient {
           question: this.turn.question,
           history: this.history,
           selection: this.selection,
+          ...this.entry,
           ...(this.constraints && { constraints: this.constraints }),
         },
         {
@@ -426,7 +481,7 @@ export class AnalysisRunClient {
               if (
                 event.type === "run.finished" &&
                 this.turn.stopState === "accepted" &&
-                event.payload.status === "completed"
+                ["completed", "waiting"].includes(event.payload.status)
               )
                 throw new ProtocolError("cancel_accepted_completed");
               if (

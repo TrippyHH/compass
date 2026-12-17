@@ -4,11 +4,9 @@ from __future__ import annotations
 
 import asyncio
 import json
-import logging
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
 from datetime import date
-from functools import lru_cache
 from typing import Any, Literal
 from uuid import UUID
 
@@ -37,11 +35,7 @@ from compass_agent.schemas import (
     ToolCall,
     ToolDefinition,
     ToolFunction,
-    TrustedContext,
 )
-from compass_agent.settings import Settings
-
-logger = logging.getLogger(__name__)
 
 RETAIL_TOOL_NAME = "retail_sales"
 MIN_DAY = date(2023, 1, 1)
@@ -53,11 +47,8 @@ PARAMS = TypeAdapter(RetailRunParams)
 class RetailBinding:
     tenant_id: UUID
     workspace_id: UUID
-    release: str
-    content_hash: str
     role: str
     retail_tenant_id: int
-    schema_name: str
     dsn: SecretStr = field(repr=False)
 
 
@@ -158,41 +149,6 @@ def supports_bounded_cancel() -> bool:
         return pq.version() >= 170000
     except Exception:
         return False
-
-
-@lru_cache(maxsize=8)
-def _log_configuration_error(code: str) -> None:
-    # Code-only and once-per-process: never attach the scope JSON, DSN or driver error.
-    logger.error("Retail Run binding unavailable; configuration_code=%s", code)
-
-
-def binding_for(settings: Settings, context: TrustedContext) -> RetailBinding | None:
-    scope, dsn, error = settings.retail_run_configuration()
-    if error:
-        _log_configuration_error(error)
-        return None
-    if scope is None or dsn is None:
-        return None
-    if not supports_bounded_cancel():
-        _log_configuration_error("libpq_cancel_unavailable")
-        return None
-    if (
-        context.purpose != "chat"
-        or context.scope.kind != "tenant"
-        or context.scope.tenant_id != scope.tenant_id
-        or context.scope.workspace_id != scope.workspace_id
-    ):
-        return None
-    return RetailBinding(
-        tenant_id=scope.tenant_id,
-        workspace_id=scope.workspace_id,
-        release=scope.release,
-        content_hash=scope.content_hash,
-        role=scope.role,
-        retail_tenant_id=scope.retail_tenant_id,
-        schema_name=scope.schema_name,
-        dsn=dsn,
-    )
 
 
 def _strict_object(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
@@ -316,6 +272,12 @@ async def _fetch(cursor, statement, values=None):
     return await cursor.fetchall()
 
 
+async def check_retail_identity(cursor, binding: RetailBinding) -> None:
+    rows = await _fetch(cursor, RETAIL_IDENTITY_SQL, {"tenant": binding.retail_tenant_id})
+    if rows != [(binding.role, binding.role, "on", True, True)]:
+        raise RetailIdentityMismatch("Retail scope or read-only identity mismatch")
+
+
 def _consume(task: asyncio.Future) -> None:
     if not task.cancelled():
         task.exception()
@@ -395,13 +357,13 @@ async def _settle_retail(
     return confirmed
 
 
-async def read_retail[T](
+async def read_retail[ReadResult](
     binding: RetailBinding,
     control: RunControl,
-    read: Callable[[Any], Awaitable[T]],
+    read: Callable[[Any], Awaitable[ReadResult]],
     *,
     connect: Callable[[RetailBinding, UUID], Awaitable[Any]] = open_retail_connection,
-) -> T:
+) -> ReadResult:
     connection = cursor = None
     command: asyncio.Task | None = None
     connecting = asyncio.ensure_future(connect(binding, control.id))
@@ -413,18 +375,8 @@ async def read_retail[T](
         command = asyncio.create_task(_execute(cursor, "BEGIN READ ONLY"))
         await asyncio.shield(command)
         control.require_running()
-        command = asyncio.create_task(_fetch(cursor, RETAIL_IDENTITY_SQL))
-        identity_rows = await asyncio.shield(command)
-        if len(identity_rows) != 1:
-            raise RetailIdentityMismatch("identity row missing")
-        session_user, current_user, read_only, rls_active = identity_rows[0]
-        if (
-            session_user != binding.role
-            or current_user != binding.role
-            or read_only != "on"
-            or rls_active is not True
-        ):
-            raise RetailIdentityMismatch("read-only identity mismatch")
+        command = asyncio.create_task(check_retail_identity(cursor, binding))
+        await asyncio.shield(command)
         control.require_running()
         if (
             control.phase_deadline is not None
@@ -500,14 +452,7 @@ async def query_retail(
             params=prepared.params,
             error_code="retail_unavailable",
         )
-    except psycopg.errors.QueryCanceled:
-        outcome = RetailQueryResult(
-            status="error",
-            dimension=prepared.params.dimension,
-            params=prepared.params,
-            error_code="retail_query_timeout",
-        )
-    except TimeoutError:
+    except (psycopg.errors.QueryCanceled, TimeoutError):
         outcome = RetailQueryResult(
             status="error",
             dimension=prepared.params.dimension,

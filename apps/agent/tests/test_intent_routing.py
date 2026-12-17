@@ -10,6 +10,7 @@ from compass_agent.models.errors import ModelError
 from compass_agent.routing.dictionary import catalog, features_for, validate_intent
 from compass_agent.routing.prompts import OFF_TOPIC_PROMPT
 from compass_agent.routing.service import RoutingService
+from compass_agent.runtime.controlled_run import RETAIL_PLAN_PRESET
 from compass_agent.schemas import ChatCallInput, Intent, MainModelSelection
 from compass_agent.settings import Settings
 from pydantic import ValidationError
@@ -92,6 +93,20 @@ def test_fixed_main_model_and_off_topic_override(system):
     casual = asyncio.run(routing.run(request("你好呀，讲个笑话", pro), CHAT))
     assert casual.routing.provider_id == flash
     assert casual.routing.reason == "off_topic_flash"
+
+
+def test_retail_plan_preset_routes_to_the_configured_main_model_without_classification(system):
+    _, upstream, routing, pro, flash, _ = configured(system)
+    automatic = asyncio.run(
+        routing.select_route(request(RETAIL_PLAN_PRESET), CHAT, retail_plan_preset=True)
+    )
+    fixed = asyncio.run(
+        routing.select_route(request(RETAIL_PLAN_PRESET, flash), CHAT, retail_plan_preset=True)
+    )
+    assert automatic.intent.scene_id == "SC-40"
+    assert automatic.routing.provider_id == pro and automatic.routing.reason == "retail_plan_preset"
+    assert fixed.routing.provider_id == flash
+    assert not upstream.requests
 
 
 def test_flash_baseline_and_duplicate_call_do_not_repeat_inference(system):

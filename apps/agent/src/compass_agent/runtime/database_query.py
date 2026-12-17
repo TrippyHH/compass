@@ -42,8 +42,9 @@ _FUNCTIONS = frozenset(
     abs avg array_agg array_length array_to_string btrim ceil ceiling char_length concat
     concat_ws corr count cume_dist date_part date_trunc dense_rank extract first_value floor
     greatest json_agg json_build_object jsonb_agg jsonb_build_object lag last_value lead least
-    length lower lpad ltrim max min mod now nth_value ntile nullif percentile_cont percentile_disc
-    position rank replace round row_number rpad rtrim split_part stddev stddev_pop stddev_samp
+    left length lower lpad ltrim max min mod now nth_value ntile nullif percentile_cont
+    percentile_disc
+    position rank replace right round row_number rpad rtrim split_part stddev stddev_pop stddev_samp
     string_agg strpos substr substring sum to_char trim trunc upper variance var_pop var_samp
 """.split()
 )
@@ -77,7 +78,7 @@ _ALLOWED_RELATIONS = (
         CASE WHEN n.nspname = 'core' AND NOT EXISTS (
             SELECT FROM pg_catalog.pg_class system_table
             JOIN pg_catalog.pg_namespace system_schema
-                ON system_schema.oid = system_table.relnamespace
+              ON system_schema.oid = system_table.relnamespace
             WHERE system_schema.nspname = 'pg_catalog' AND system_table.relname = c.relname
         ) THEN pg_catalog.quote_ident(c.relname) END
 """
@@ -289,7 +290,11 @@ def _bounded_result(raw_rows: list[tuple[str]], offset: int | None) -> DatabaseR
 
 def database_request(question: str) -> bool:
     return bool(
-        re.search(r"\b(?:SQL|SELECT)\b|数据表|表结构|哪些表|列出.{0,6}表|表的字段", question, re.I)
+        re.search(
+            r"(?<![A-Za-z0-9_])(?:SQL|SELECT)(?![A-Za-z0-9_])|数据表|表结构|哪些表|列出.{0,6}表|表的字段",
+            question,
+            re.I,
+        )
     )
 
 
@@ -325,9 +330,9 @@ async def query_database(
                 and asyncio.get_running_loop().time() >= control.phase_deadline
             ):
                 raise TimeoutError
-            # Bound serialized rows before transporting the preview.
+            # Project bounded text on the server before transporting the preview.
             await cursor.execute(
-                f"SELECT pg_catalog.left(pg_catalog.row_to_json(result)::text, "
+                "SELECT pg_catalog.left(pg_catalog.row_to_json(result)::text, "
                 f"{MAX_RESULT_BYTES + 1}) "
                 f"FROM ({query}) AS result LIMIT {MAX_ROWS + 1}",
                 values,

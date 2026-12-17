@@ -1,5 +1,6 @@
 """Request-owned execution limits for the existing ReAct loop."""
 
+from contextlib import contextmanager
 from dataclasses import dataclass
 from uuid import UUID
 
@@ -57,6 +58,7 @@ class AutonomyBudget:
         self.counted_generation: UUID | None = None
         self.reason: str | None = None
         self.closed = False
+        self.children: set[AutonomyBudget] = set()
 
     def require_continue(self) -> None:
         if self.reason is not None:
@@ -149,6 +151,58 @@ class AutonomyBudget:
             or measured_output > reserved.output_limit
         ):
             self.reason = "usage_bound_violation"
+
+    @contextmanager
+    def child_budget(self):
+        self.require_continue()
+        available = AutonomyLimits(
+            steps=max(
+                1, self.limits.steps - self.steps - sum(c.limits.steps for c in self.children)
+            ),
+            tools=max(
+                0, self.limits.tools - self.tools - sum(c.limits.tools for c in self.children)
+            ),
+            tokens=max(
+                0, self.limits.tokens - self.tokens - sum(c.limits.tokens for c in self.children)
+            ),
+            cost_microusd=max(
+                0,
+                self.limits.cost_microusd
+                - self.cost_microusd
+                - sum(c.limits.cost_microusd for c in self.children),
+            ),
+        )
+        if (
+            available.steps < 3
+            or available.tools < 3
+            or available.tokens < 1
+            or len(self.children) >= 2
+        ):
+            raise AutonomyStopped("max_steps" if available.steps < 3 else "max_tool_calls")
+        lanes = 3 - len(self.children)
+        child = AutonomyBudget(
+            self.profiles,
+            AutonomyLimits(
+                steps=min(3, available.steps - 1),
+                tools=min(4, available.tools - 1),
+                tokens=available.tokens // lanes,
+                cost_microusd=available.cost_microusd // lanes,
+            ),
+        )
+        self.children.add(child)
+        try:
+            yield child
+        finally:
+            child.snapshot()
+            self.children.remove(child)
+            self.steps += child.steps
+            self.tools += child.tools
+            self.tokens += child.tokens
+            self.cost_microusd += child.cost_microusd
+            self.attempts += child.attempts
+            self.unknown_attempts += child.unknown_attempts
+            if child.reason == "usage_bound_violation":
+                self.reason = child.reason
 
     def snapshot(self) -> RunAutonomyBudget:
         self.closed = True

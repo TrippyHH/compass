@@ -9,26 +9,23 @@ from typing import Any, cast
 import pytest
 from compass_agent.llm.errors import RuntimeFailure
 from compass_agent.llm.policy import LogicalPolicy
+from compass_agent.models.errors import ModelError
+from compass_agent.routing.dictionary import catalog, features_for
 from compass_agent.routing.prompts import BUSINESS_PROMPT, MODE_PROMPTS, OFF_TOPIC_PROMPT
 from compass_agent.runtime.autonomy import AutonomyBudget, AutonomyLimits
-from compass_agent.runtime.control import OwnerKey, RunRegistry
+from compass_agent.runtime.control import OwnerKey, PhaseCanceled, RunRegistry, StopRequested
+from compass_agent.runtime.controlled_run import RETAIL_PLAN_PRESET
 from compass_agent.runtime.executor import AgentExecutor
 from compass_agent.runtime.retail import RetailQueryResult, RetailRow
-from compass_agent.schemas import (
-    ModelUsage,
-    RunConstraints,
-    StreamExtension,
-    ToolCall,
-    ToolCallFunction,
-)
-from compass_agent.settings import AutonomyModelProfile, Settings
+from compass_agent.schemas import Intent, ModelUsage, StreamExtension, ToolCall, ToolCallFunction
+from compass_agent.settings import AutonomyModelProfile
 
 from .test_agent_run import (
     CHAT,
     FakeModels,
     FakeRouting,
+    binding,
     model_result,
-    retail_settings,
     run_command,
     selected_route,
 )
@@ -108,7 +105,7 @@ def select(todo, version=1):
     return tool("todo_write", f"pick-{todo}", op="select", baseVersion=version, todoId=todo)
 
 
-def complete(todo, source, version=1, *, select_todo=None):
+def complete(todo, source, version=1):
     return tool(
         "todo_write",
         f"finish-{todo}",
@@ -116,7 +113,6 @@ def complete(todo, source, version=1, *, select_todo=None):
         baseVersion=version,
         todoId=todo,
         queryId=source,
-        selectTodoId=select_todo,
     )
 
 
@@ -174,7 +170,7 @@ async def execute(
     route=None,
     autonomy=True,
     retail_bound=True,
-    constraints: RunConstraints | None = None,
+    question=None,
 ):
     models = ScriptedModels(actions)
     events = []
@@ -206,21 +202,21 @@ async def execute(
     runner = AgentExecutor(
         cast(Any, models),
         cast(Any, FakeRouting(route or selected_route())),
-        retail_settings() if retail_bound else Settings(),
+        lambda _: binding() if retail_bound else None,
         retail_query=query,
         autonomy_profiles=() if autonomy else None,
         autonomy_limits=limits,
     )
     command = run_command()
-    if constraints is not None:
-        command = command.model_copy(update={"constraints": constraints})
-    if planned:
-        command = command.model_copy(update={"question": "请先列计划：比较渠道并查商品"})
+    if question is not None or planned:
+        command = command.model_copy(
+            update={"question": question or "请先列计划：比较渠道并查商品"}
+        )
     result = await runner.run(command, CHAT, control, events.append)
     extensions = [
         cast(dict[str, Any], event.payload.data)
         for event in events
-        if isinstance(event, StreamExtension)
+        if isinstance(event, StreamExtension) and event.payload.name.startswith("compass.autonomy.")
     ]
     return result, queried, extensions
 
@@ -230,6 +226,8 @@ def test_run_reuses_same_entry_and_publishes_verified_answer(planned):
     def start(input_):
         system = input_.messages[0].content
         assert system and BUSINESS_PROMPT not in system
+        if planned:
+            assert '"end": "2025-12-01"' in system
         expected_tools = {
             "retail_sales",
             "todo_write",
@@ -241,7 +239,14 @@ def test_run_reuses_same_entry_and_publishes_verified_answer(planned):
         return output(definition(select_todo="t1")) if planned else output(channel())
 
     def next_planned(input_):
-        return output(complete("t1", source(input_, "c"), select_todo="t2"))
+        receipt = json.loads(input_.messages[-1].content)
+        assert receipt["completeTodo"] == {
+            "op": "complete",
+            "baseVersion": 1,
+            "todoId": "t1",
+            "queryId": source(input_, "c"),
+        }
+        return output(tool("todo_write", "finish-t1", **receipt["completeTodo"], selectTodoId="t2"))
 
     if planned:
         actions = [
@@ -265,7 +270,11 @@ def test_run_reuses_same_entry_and_publishes_verified_answer(planned):
         if planned
         else replace(route, prompt=BUSINESS_PROMPT)
     )
-    result, queried, events = asyncio.run(execute(actions, planned=planned, route=route))
+    result, queried, events = asyncio.run(
+        execute(
+            actions, route=route, question=f"请先列计划：{RETAIL_PLAN_PRESET}" if planned else None
+        )
+    )
     assert result.status == "completed"
     assert "POS" in result.final_answer and "**户外露营**（SPU-1）" in result.final_answer
     assert result.file.status == "ready" and result.file.tool_call_id == "p"
@@ -334,17 +343,6 @@ def test_default_controlled_run_can_submit_on_round_twenty():
     assert events[-1]["budget"]["steps"] == {"limit": 20, "used": 20, "remaining": 0}
 
 
-def test_request_step_limit_stops_dispatch_after_first_round():
-    result, queried, events = asyncio.run(
-        execute(
-            [output(channel()), output(product())],
-            constraints=RunConstraints(maxSteps=2),
-        )
-    )
-    assert result.status == "failed" and queried == ["channel"]
-    assert events[-1]["reason"] == "max_steps"
-
-
 def test_plan_required_and_blocked_same_batch_before_sql():
     def correct(input_):
         previous = [json.loads(msg.content) for msg in input_.messages if msg.role == "tool"]
@@ -360,6 +358,23 @@ def test_plan_required_and_blocked_same_batch_before_sql():
     assert result.status == "failed" and queried == ["channel"]
     assert events[-1]["reason"] == "unverified_answer"
     assert len(events[-1]["partial"]) == 1
+
+
+def test_preset_rejects_mismatched_dates_before_opening_the_retail_tool():
+    items = json.loads(definition().function.arguments)["items"]
+    items[0]["period"]["end"] = "2025-11-23"
+    wrong = tool("todo_write", "wrong", op="replace", baseVersion=0, items=items)
+    result, queried, events = asyncio.run(
+        execute(
+            [output(wrong, channel()), model_result(text="NEED_PERIOD")],
+            question=f"请先列计划：{RETAIL_PLAN_PRESET}",
+        )
+    )
+    assert result.status == "failed" and not queried
+    assert [event["code"] for event in events[:-1]] == [
+        "todo_preset_period_mismatch",
+        "blocked_by_prior_action",
+    ]
 
 
 def test_mid_run_plan_preserves_evidence_and_rejects_invalid_changes():
@@ -408,11 +423,41 @@ def test_mid_run_plan_preserves_evidence_and_rejects_invalid_changes():
     assert events[-2]["items"][2]["reason"] == "out_of_scope"
 
 
-def test_controlled_off_topic_route_requests_only_the_safe_reply_marker():
+@pytest.mark.parametrize("scene_id", ["SC-02", "SC-33", "SC-36", "SC-37", "SC-39", "SC-40"])
+def test_retail_is_available_across_scene_modes(scene_id):
+    def start(input_):
+        assert "retail_sales" in {item.function.name for item in input_.tools}
+        return output(channel())
+
+    intent = Intent(category_id=catalog()[1][scene_id]["category_id"], scene_id=scene_id)
+    features = features_for(intent)
+    route = replace(
+        selected_route(),
+        intent=intent,
+        features=features,
+        prompt=MODE_PROMPTS[features.response_mode],
+        off_topic=scene_id == "SC-39",
+    )
+    result, queried, _events = asyncio.run(execute([start, output(product()), submit], route=route))
+    assert result.status == "completed" and queried == ["channel", "product"]
+
+
+@pytest.mark.parametrize("code", ["intent_invalid", "intent_unavailable"])
+def test_routing_failure_keeps_its_stage_reason(monkeypatch, code):
+    async def unavailable(*_args, **_kwargs):
+        raise ModelError(code, 503)
+
+    monkeypatch.setattr(FakeRouting, "select_route", unavailable)
+    result, queried, events = asyncio.run(execute([]))
+    assert result.status == "failed" and result.error_code == "model_failed"
+    assert events[-1]["reason"] == code and not queried
+
+
+def test_controlled_off_topic_chat_answers_without_querying_retail():
     def reply(input_):
         system = input_.messages[0].content
         assert system and "只输出 OUT_OF_SCOPE" in system and OFF_TOPIC_PROMPT not in system
-        assert not input_.tools
+        assert "retail_sales" in {item.function.name for item in input_.tools}
         return model_result(text="OUT_OF_SCOPE")
 
     route = selected_route()
@@ -422,7 +467,7 @@ def test_controlled_off_topic_route_requests_only_the_safe_reply_marker():
         prompt=OFF_TOPIC_PROMPT,
         off_topic=True,
     )
-    result, queried, _events = asyncio.run(execute([reply], route=route))
+    result, queried, _events = asyncio.run(execute([reply], route=route, question="你好，讲个笑话"))
     assert result.status == "completed" and "零售经营数据" in result.final_answer
     assert not queried
 
@@ -479,7 +524,12 @@ def test_tool_budget_keeps_only_verified_partial_result():
         ([output(channel())] * 3, None, "repeated_query", ["channel", "channel"]),
         ([output(tool("unsupported", "unknown"))] * 3, None, "consecutive_failures", []),
         (
-            [output(definition(), select("t1"), select("t1"), select("t1")), output(select("t1"))],
+            [
+                output(definition(), select("t1")),
+                output(select("t1")),
+                output(select("t1")),
+                output(select("t1")),
+            ],
             None,
             "no_progress",
             [],
@@ -532,5 +582,29 @@ def test_reliable_executor_rechecks_budget_after_unknown_usage(limits, reason):
         assert summary.steps.used == 1 and summary.attempts == 1
         assert summary.tokens.used == 110 and summary.unknown_attempts == 1
         assert result.execution and len(result.execution.attempts) == 1
+
+    asyncio.run(scenario())
+
+
+def test_user_stop_during_short_phase_cleanup_preserves_receipt():
+    async def scenario():
+        control = RunRegistry().register(OwnerKey.from_context(CHAT))
+        cleaning, release = asyncio.Event(), asyncio.Event()
+
+        async def phase():
+            try:
+                await asyncio.Event().wait()
+            except asyncio.CancelledError:
+                cleaning.set()
+                await release.wait()
+                raise PhaseCanceled(cleanup_confirmed=True) from None
+
+        task = asyncio.create_task(control.perform(phase, timeout_s=0.03))
+        await asyncio.wait_for(cleaning.wait(), timeout=2)
+        assert control.request_stop("user").status == "accepted"
+        release.set()
+        with pytest.raises(StopRequested):
+            await task
+        assert control.cleanup_confirmed and control.stop_reason == "user"
 
     asyncio.run(scenario())

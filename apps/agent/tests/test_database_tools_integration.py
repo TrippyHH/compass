@@ -1,6 +1,7 @@
 """PostgreSQL acceptance: native/SQL, 0001 upgrade, roles, drift and restore."""
 
 import importlib.util
+import json
 import os
 import subprocess
 from datetime import UTC, datetime
@@ -15,9 +16,15 @@ from alembic.autogenerate import compare_metadata
 from alembic.migration import MigrationContext
 from compass_agent.database import Base
 from compass_agent.models.entities import Provider
+from compass_agent.models.errors import ModelError
 from compass_agent.models.secrets import SecretStore
+from compass_agent.retail_connections import RetailConnections
+from compass_agent.schemas import DataConnectionSave, RetailConnectionSave, TenantScope
+from compass_agent.settings import Settings
 from cryptography.fernet import Fernet
 from psycopg import sql
+from psycopg.conninfo import conninfo_to_dict
+from pydantic import SecretStr
 from sqlalchemy import create_engine, text
 from sqlalchemy.orm import Session
 
@@ -256,14 +263,164 @@ def pg_tool(tool, url, data=None):
     return result.stdout
 
 
+@pytest.mark.parametrize("mode", ["native", "sql"])
+def test_0004_retail_upgrade_and_idempotent_default(targets, mode):
+    runtime, _ = targets("retail_" + mode)
+    assert db.migrate(target="0004") == "applied"
+    with psycopg.connect(db.dsn(runtime)) as connection:
+        connection.execute("INSERT INTO demo_daily_sales VALUES ('2026-10-01',12345,7)")
+    assert db.migrate(mode=mode, start="0004") == "applied"
+    scope = TenantScope(kind="tenant", tenant_id=uuid4(), workspace_id=uuid4())
+    key = Fernet.generate_key().decode()
+    settings = Settings(
+        compass_model_encryption_key=key,
+        compass_retail_run_scope=json.dumps(
+            {
+                "tenantId": str(scope.tenant_id),
+                "workspaceId": str(scope.workspace_id),
+                "release": "compatible-retail-release",
+                "contentHash": "a" * 64,
+                "role": "fixture_a_east",
+                "retailTenantId": 987,
+                "schema": "core",
+            }
+        ),
+        compass_retail_run_readonly_dsn=SecretStr(
+            "postgresql://fixture_a_east:dummy@127.0.0.1:55432/retail"
+        ),
+    )
+    engine = create_engine(runtime)
+    try:
+        service = RetailConnections(engine, settings)
+        assert service.status(scope).connection is None
+        assert service.seed_default(settings)
+        initial = service.status(scope).connection
+        assert initial is not None and initial.revision == 1 and initial.retail_tenant_id == 987
+        assert "dummy" not in initial.model_dump_json()
+        edited = RetailConnectionSave.model_validate(
+            {**initial.model_dump(exclude={"password_configured"}), "retail_tenant_id": 654}
+        )
+        assert service.save(scope, edited).revision == 2
+        with pytest.raises(ModelError, match="version_conflict"):
+            service.save(scope, edited)
+        with pytest.raises(ModelError, match="validation_failed"):
+            service.save(scope, edited.model_copy(update={"revision": 2, "database_name": "other"}))
+        assert not service.seed_default(settings)
+        saved = service.status(scope).connection
+        assert saved is not None and saved.retail_tenant_id == 654
+        assert service.status(scope.model_copy(update={"tenant_id": uuid4()})).connection is None
+        assert service.status(scope.model_copy(update={"workspace_id": uuid4()})).connection is None
+        with psycopg.connect(db.dsn(runtime)) as connection:
+            assert connection.execute("SELECT revenue_minor FROM demo_daily_sales").fetchone() == (
+                12345,
+            )
+            secret = connection.execute(
+                "SELECT password_ciphertext FROM data_connection"
+            ).fetchone()
+            assert secret is not None and secret[0] != "dummy"
+            with pytest.raises(psycopg.errors.InsufficientPrivilege):
+                connection.execute("DELETE FROM data_connection")
+    finally:
+        engine.dispose()
+
+
+@pytest.mark.parametrize("mode", ["native", "sql"])
+def test_0005_default_migrates_and_coexists_with_other_engines(targets, mode):
+    runtime, _ = targets("data_connections_" + mode)
+    assert db.migrate(target="0005") == "applied"
+    scope = TenantScope(kind="tenant", tenant_id=uuid4(), workspace_id=uuid4())
+    key = Fernet.generate_key().decode()
+    cipher = SecretStore(key).seal(
+        f"retail_connection:{scope.tenant_id}:{scope.workspace_id}", {"password": "retail-fixture"}
+    )
+    with psycopg.connect(db.dsn(runtime)) as connection:
+        connection.execute(
+            """
+            INSERT INTO retail_connection (
+                workspace_id, tenant_id, host, port, database_name, role, sslmode,
+                retail_tenant_id, password_ciphertext, revision
+            ) VALUES (%s, %s, '127.0.0.1', 55432, 'retail', 'fixture_a_east', 'prefer',
+                      101, %s, 7)
+            """,
+            (scope.workspace_id, scope.tenant_id, cipher),
+        )
+    assert db.migrate(mode=mode, start="0005") == "applied"
+    engine = create_engine(runtime)
+    try:
+        service = RetailConnections(engine, Settings(compass_model_encryption_key=key))
+        listing = service.list(scope)
+        assert len(listing.items) == 1 and listing.items[0].revision == 7
+        assert listing.items[0].id == scope.workspace_id
+        binding = service.binding_for_run(scope)
+        assert binding and conninfo_to_dict(binding.dsn.get_secret_value())["password"] == (
+            "retail-fixture"
+        )
+        values = {
+            "name": "Business MySQL",
+            "engine": "mysql",
+            "host": "127.0.0.1",
+            "port": 3306,
+            "database_name": "business",
+            "role": "reader",
+            "sslmode": "disable",
+            "revision": 0,
+            "password": "mysql-fixture",
+        }
+        command = DataConnectionSave.model_validate(values)
+        mysql = service.save_connection(scope, command, None)
+        pg = service.save_connection(
+            scope,
+            DataConnectionSave.model_validate(
+                {**values, "name": "Warehouse", "engine": "postgresql", "port": 5432}
+            ),
+            None,
+        )
+        assert {item.id for item in service.list(scope).items} == {
+            scope.workspace_id,
+            mysql.id,
+            pg.id,
+        }
+        assert "mysql-fixture" not in service.list(scope).model_dump_json()
+        change = command.model_copy(update={"name": "Updated", "revision": 1, "password": None})
+        assert service.save_connection(scope, change, mysql.id).revision == 2
+        with pytest.raises(ModelError, match="version_conflict"):
+            service.save_connection(scope, change, mysql.id)
+        other = scope.model_copy(update={"workspace_id": uuid4()})
+        with pytest.raises(ModelError, match="not_found"):
+            service.test_connection_target(other, mysql.id)
+        assert service.list(other).items == []
+        assert service.test_connection_target(scope, pg.id)[0].revision == 1
+        assert service.test_connection_target(scope, scope.workspace_id)[0].revision == 7
+    finally:
+        engine.dispose()
+
+
 def test_restores_data_and_encrypted_values_into_new_owned_database(targets):
     runtime, source = targets("backup")
     db.migrate()
     provider_id = uuid4()
-    secrets = SecretStore(Fernet.generate_key().decode())
+    key = Fernet.generate_key().decode()
+    secrets = SecretStore(key)
+    retail_settings = Settings(compass_model_encryption_key=key)
+    retail_scope = TenantScope(kind="tenant", tenant_id=uuid4(), workspace_id=uuid4())
     now = datetime.now(UTC)
     engine = create_engine(db.dsn(runtime).replace("postgresql://", "postgresql+psycopg://", 1))
     try:
+        RetailConnections(engine, retail_settings).save(
+            retail_scope,
+            RetailConnectionSave.model_validate(
+                {
+                    "host": "127.0.0.1",
+                    "port": 55432,
+                    "database_name": "retail",
+                    "role": "fixture_a_east",
+                    "sslmode": "prefer",
+                    "retail_tenant_id": 101,
+                    "revision": 0,
+                    "password": "fixture-retail-password",
+                }
+            ),
+        )
         with Session(engine) as session:
             session.add(
                 Provider(
@@ -294,10 +451,21 @@ def test_restores_data_and_encrypted_values_into_new_owned_database(targets):
         connection.execute("INSERT INTO demo_daily_sales VALUES ('2026-10-01',9999,9)")
     backup = pg_tool("pg_dump", source)
     assert len(backup) > 1000
-    _, destination = targets("restore")
+    restored_runtime, destination = targets("restore")
     pg_tool("pg_restore", destination, backup)
     assert schema(source, restored=True) == schema(destination, restored=True)
     assert db.migrate() == "already_applied"
+    restored_engine = create_engine(restored_runtime)
+    try:
+        revision, binding = RetailConnections(restored_engine, retail_settings).test_target(
+            retail_scope
+        )
+        assert revision == 1 and binding is not None
+        assert conninfo_to_dict(binding.dsn.get_secret_value())["password"] == (
+            "fixture-retail-password"
+        )
+    finally:
+        restored_engine.dispose()
     with psycopg.connect(db.dsn(destination)) as connection:
         assert connection.execute("SELECT revenue_minor FROM demo_daily_sales").fetchone() == (
             9999,
@@ -430,3 +598,25 @@ def test_0003_upgrade_preserves_call_history_and_adds_nullable_execution(targets
             ).fetchone() == ("1",)
     finally:
         engine.dispose()
+
+
+@pytest.mark.parametrize("mode", ["native", "sql"])
+def test_0006_upgrade_adds_workflow_assets_without_broadening_runtime_grants(targets, mode):
+    runtime, _ = targets("workflow_" + mode)
+    assert db.migrate(target="0006") == "applied"
+    with psycopg.connect(db.dsn(runtime)) as connection:
+        connection.execute("INSERT INTO demo_daily_sales VALUES ('2026-11-11',12345,7)")
+    assert db.migrate(mode=mode, start="0006") == "applied"
+    assert db.migrate(mode=mode) == "already_applied"
+    with psycopg.connect(db.dsn(runtime)) as connection:
+        assert connection.execute("SELECT version_num FROM alembic_version").fetchone() == ("0007",)
+        assert connection.execute("SELECT revenue_minor FROM demo_daily_sales").fetchone() == (
+            12345,
+        )
+        assert connection.execute(
+            """
+            SELECT has_table_privilege('workflow_asset','INSERT'),
+                   has_column_privilege('workflow_asset','name','UPDATE'),
+                   has_column_privilege('workflow_asset','script_source','UPDATE')
+            """
+        ).fetchone() == (True, True, False)

@@ -240,12 +240,13 @@ class Verifier:
         return [item.summary() for item in newest.values()]
 
 
-def render_answer(channel: VerifiedQuery, product: VerifiedQuery | None) -> str:
-    def money(amount: int) -> str:
-        sign = "-" if amount < 0 else ""
-        yuan, fen = divmod(abs(amount), 100)
-        return f"{sign}{yuan:,}.{fen:02d} 元"
+def format_retail_money(amount: int) -> str:
+    sign = "-" if amount < 0 else ""
+    yuan, fen = divmod(abs(amount), 100)
+    return f"{sign}{yuan:,}.{fen:02d} 元"
 
+
+def render_answer(channel: VerifiedQuery, product: VerifiedQuery | None) -> str:
     params = channel.result.params
     compare = params.compare_to
     assert compare is not None
@@ -255,8 +256,9 @@ def render_answer(channel: VerifiedQuery, product: VerifiedQuery | None) -> str:
         f"基准期 [{params.period.start}, {params.period.end})，"
         f"比较期 [{compare.start}, {compare.end})。\n\n"
         f"按变化绝对值排序，**{leading.code}** 渠道的实付金额变化最大，"
-        f"从 {money(leading.paid_cent)} 到 {money(leading.compare_paid_cent)}，"
-        f"变化 {money(leading.delta_cent)}。"
+        f"从 {format_retail_money(leading.paid_cent)} "
+        f"到 {format_retail_money(leading.compare_paid_cent)}，"
+        f"变化 {format_retail_money(leading.delta_cent)}。"
     )
     if product is not None:
         lines = []
@@ -269,6 +271,6 @@ def render_answer(channel: VerifiedQuery, product: VerifiedQuery | None) -> str:
                     name = f"{name[:159]}…"
                 escaped_name = re.sub(r"([\\`*_\[\]<>&~])", r"\\\1", name)
                 label = f"**{escaped_name}**（{row.code}）"
-            lines.append(f"- {label}，变化 {money(row.delta_cent)}")
+            lines.append(f"- {label}，变化 {format_retail_money(row.delta_cent)}")
         answer += "\n\n商品贡献按变化绝对值排序\n\n" + "\n".join(lines)
     return answer

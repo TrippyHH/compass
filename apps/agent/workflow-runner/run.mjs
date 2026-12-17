@@ -1,0 +1,177 @@
+import { createInterface } from "node:readline";
+import { getQuickJS } from "quickjs-emscripten";
+
+const maxFrame = 64 * 1024;
+const input = createInterface({ input: process.stdin, crlfDelay: Infinity });
+const pending = new Map();
+let runtime;
+let context;
+let root;
+let started = false;
+let finished = false;
+let nextId = 0;
+let deadline;
+
+function send(message) {
+  const line = JSON.stringify(message);
+  if (Buffer.byteLength(line) >= maxFrame) throw new Error("frame_limit");
+  process.stdout.write(line + "\n");
+}
+
+function finish(message) {
+  if (finished) return;
+  send(message);
+  finished = true;
+  setImmediate(() => {
+    input.close();
+    process.stdin.pause();
+  });
+}
+
+function fail() {
+  finish({ type: "error", code: "script_failed" });
+}
+
+function pump() {
+  if (finished) return;
+  try {
+    const jobs = runtime.executePendingJobs(32);
+    if (jobs.error) {
+      jobs.error.dispose();
+      fail();
+      return;
+    }
+    const state = context.getPromiseState(root);
+    if (state.type === "rejected") {
+      state.error.dispose();
+      fail();
+    } else if (state.type === "fulfilled") {
+      try {
+        if (context.typeof(state.value) !== "string") throw new Error("invalid_result");
+        const result = context.getString(state.value);
+        if (Buffer.byteLength(result) >= maxFrame) throw new Error("frame_limit");
+        if (pending.size) throw new Error("pending_child");
+        finish({ type: "done", result: JSON.parse(result) });
+      } finally {
+        state.value.dispose();
+      }
+    } else if (runtime.hasPendingJob()) {
+      setImmediate(pump);
+    } else if (!pending.size) {
+      fail();
+    }
+  } catch {
+    fail();
+  }
+}
+
+async function start(frame) {
+  started = true;
+  if (typeof frame.source !== "string" || Buffer.byteLength(frame.source) > 16384) {
+    throw new Error("invalid_source");
+  }
+  deadline = performance.now() + Math.min(frame.timeoutMs, 180000);
+  const quickJS = await getQuickJS();
+  runtime = quickJS.newRuntime();
+  runtime.setMemoryLimit(8 * 1024 * 1024);
+  runtime.setMaxStackSize(256 * 1024);
+  runtime.setInterruptHandler(() => performance.now() >= deadline);
+  context = runtime.newContext();
+  const bridge = context.newFunction("dispatch", (value) => {
+    if (context.typeof(value) !== "string") throw new Error("invalid_request");
+    const payload = context.getString(value);
+    const message = JSON.parse(payload);
+    if (message.type === "group") {
+      send(message);
+      return context.undefined;
+    }
+    if (Buffer.byteLength(payload) > 4096 || nextId >= 3) throw new Error("child_limit");
+    const { profile, input: childInput, groupId } = message;
+    const requestId = ++nextId;
+    const promise = context.newPromise();
+    pending.set(requestId, promise);
+    send({ type: "agent", requestId, profile, input: childInput, groupId });
+    return promise.handle;
+  });
+  const entry = context.evalCode(`
+    (dispatch, input, source) => {
+      "use strict";
+      const parse = JSON.parse;
+      const stringify = JSON.stringify;
+      const all = Promise.all.bind(Promise);
+      const args = parse(input);
+      let nextGroup = 0;
+      let activeGroup = null;
+      const agent = async (profile, data) => parse(await dispatch(stringify({ profile, input: data, groupId: activeGroup })));
+      const parallel = async (tasks) => {
+        if (!Array.isArray(tasks) || tasks.length > 2) throw Error("invalid_parallel");
+        const groupId = ++nextGroup;
+        dispatch(stringify({ type: "group", groupId, status: "running" }));
+        try {
+          const values = tasks.map((task) => {
+            const parent = activeGroup;
+            activeGroup = groupId;
+            try { return typeof task === "function" ? task() : task; }
+            finally { activeGroup = parent; }
+          });
+          const results = await all(values);
+          dispatch(stringify({ type: "group", groupId, status: "completed" }));
+          return results;
+        } catch (error) {
+          dispatch(stringify({ type: "group", groupId, status: "failed" }));
+          throw error;
+        }
+      };
+      const AsyncFunction = (async () => {}).constructor;
+      const run = new AsyncFunction("args", "agent", "parallel", source);
+      return (async () => stringify(await run(args, agent, parallel)))();
+    }
+  `);
+  if (entry.error) {
+    entry.error.dispose();
+    bridge.dispose();
+    throw new Error("invalid_source");
+  }
+  const args = context.newString(JSON.stringify(frame.args));
+  const source = context.newString(frame.source);
+  const result = context.callFunction(entry.value, context.undefined, bridge, args, source);
+  source.dispose();
+  args.dispose();
+  bridge.dispose();
+  entry.value.dispose();
+  if (result.error) {
+    result.error.dispose();
+    throw new Error("invalid_source");
+  }
+  root = result.value;
+  pump();
+}
+
+input.on("line", (line) => {
+  if (finished) return;
+  try {
+    const frame = JSON.parse(line);
+    if (!started && frame.type === "start") {
+      void start(frame).catch(fail);
+    } else if (frame.type === "result" && context) {
+      const promise = pending.get(frame.requestId);
+      if (!promise) throw new Error("unexpected_response");
+      pending.delete(frame.requestId);
+      const value = context.newString(JSON.stringify(frame.value));
+      promise.resolve(value);
+      value.dispose();
+      promise.dispose();
+      pump();
+    } else throw new Error("unexpected_frame");
+  } catch {
+    fail();
+  }
+});
+
+input.on("close", () => {
+  for (const promise of pending.values()) promise.dispose();
+  pending.clear();
+  root?.dispose();
+  context?.dispose();
+  runtime?.dispose();
+});

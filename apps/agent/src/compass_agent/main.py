@@ -16,10 +16,15 @@ from compass_agent.models.entities import ModelCall, ModelChange, Provider
 from compass_agent.models.errors import ModelError
 from compass_agent.models.lifecycle import ExecutionTasks
 from compass_agent.observability.observer import Observer
+from compass_agent.retail_connection_api import router as retail_connection_router
+from compass_agent.retail_connection_entity import DataConnection
 from compass_agent.run_api import router as run_router
 from compass_agent.runtime.control import RunRegistry
 from compass_agent.schemas import DemoOverview, Health
 from compass_agent.settings import get_settings
+from compass_agent.workflow_asset_api import router as workflow_asset_router
+from compass_agent.workflow_assets import WorkflowAsset
+from compass_agent.workflow_drafts import WorkflowDrafts
 
 
 @asynccontextmanager
@@ -30,6 +35,7 @@ async def lifespan(app):
     )
     app.state.model_tasks = ExecutionTasks()
     app.state.run_registry = RunRegistry()
+    app.state.workflow_drafts = WorkflowDrafts()
     app.state.observation = Observer(settings)
     app.state.showcase_running = False
     try:
@@ -58,10 +64,17 @@ def readiness() -> Health:
     try:
         with get_engine().connect() as connection:
             revisions = connection.scalars(text("SELECT version_num FROM alembic_version")).all()
-            if revisions != ["0004"]:
+            if revisions != ["0007"]:
                 raise HTTPException(status_code=503, detail="Database or migration unavailable")
             # Resolve required columns without fetching configuration, credentials or call data.
-            for model in (DemoSale, Provider, ModelChange, ModelCall):
+            for model in (
+                DemoSale,
+                Provider,
+                ModelChange,
+                ModelCall,
+                DataConnection,
+                WorkflowAsset,
+            ):
                 connection.execute(select(model).limit(0))
     except SQLAlchemyError as exc:
         raise HTTPException(status_code=503, detail="Database or migration unavailable") from exc
@@ -101,6 +114,7 @@ def demo_overview(
 app.add_middleware(ModelBoundaryMiddleware)
 app.include_router(model_router)
 app.include_router(run_router)
+app.include_router(retail_connection_router)
 
 
 @app.exception_handler(ModelError)
@@ -110,8 +124,11 @@ async def model_error_handler(request, error):
 
 @app.exception_handler(RequestValidationError)
 async def request_validation_handler(request, error):
-    if request.url.path.startswith(("/v1/models", "/v1/analysis")):
+    if request.url.path.startswith(("/v1/models", "/v1/analysis", "/v1/data/")):
         return error_response(ModelError("validation_failed"))
     from fastapi.exception_handlers import request_validation_exception_handler
 
     return await request_validation_exception_handler(request, error)
+
+
+app.include_router(workflow_asset_router)

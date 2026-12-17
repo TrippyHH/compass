@@ -1,3 +1,4 @@
+import { ExecutionSequence, type ExecutionNode } from "./execution-node";
 import Ajv2020, { type ValidateFunction } from "ajv/dist/2020.js";
 import addFormats from "ajv-formats";
 import type { components } from "../generated/api";
@@ -23,9 +24,11 @@ export type ExtensionSchemas = ReadonlyMap<string, (data: ExtensionData) => bool
 export type ParseRunPacket = (value: unknown) => RunPacket;
 export type RunAutonomyAction = Schemas["RunAutonomyAction"];
 export type RunAutonomyResult = Schemas["RunAutonomyResult"];
+export type RunWorkflowProgress = Schemas["RunWorkflowProgress"];
 
 const autonomyActionName = "compass.autonomy.action";
 const autonomyResultName = "compass.autonomy.result";
+const workflowProgressName = "compass.workflow.node";
 
 const ajv = new Ajv2020({ allErrors: false, strict: false });
 addFormats(ajv);
@@ -42,12 +45,39 @@ const autonomyActionValidator = validator<RunAutonomyAction>(
 const autonomyResultValidator = validator<RunAutonomyResult>(
   `${runStreamSchema.$id}#/$defs/RunAutonomyResult`,
 );
+const workflowProgressValidator = validator<RunWorkflowProgress>(
+  `${runStreamSchema.$id}#/$defs/RunWorkflowProgress`,
+);
+type ToolPreparation = Schemas["RunToolPreparation"];
+const nodeValidator = validator<ExecutionNode>(`${runStreamSchema.$id}#/$defs/RunExecutionNode`);
+const preparationValidator = validator<ToolPreparation>(
+  `${runStreamSchema.$id}#/$defs/RunToolPreparation`,
+);
+export function executionNode(event: StreamExtension): ExecutionNode | undefined {
+  if (
+    event.payload.name === "compass.execution.node" &&
+    event.payload.version === 1 &&
+    nodeValidator(event.payload.data)
+  )
+    return event.payload.data;
+}
+export function toolPreparation(event: StreamExtension): ToolPreparation | undefined {
+  if (
+    event.payload.name === "compass.tool.preparation" &&
+    event.payload.version === 1 &&
+    preparationValidator(event.payload.data)
+  )
+    return event.payload.data;
+}
 export const autonomyExtensions: ExtensionSchemas = new Map<
   string,
   (data: ExtensionData) => boolean
 >([
   [`${autonomyActionName}@1`, autonomyActionValidator],
   [`${autonomyResultName}@1`, autonomyResultValidator],
+  [`${workflowProgressName}@1`, workflowProgressValidator],
+  ["compass.execution.node@1", nodeValidator],
+  ["compass.tool.preparation@1", preparationValidator],
 ]);
 
 export function autonomyAction(event: StreamExtension): RunAutonomyAction | undefined {
@@ -68,8 +98,23 @@ export function autonomyResult(event: StreamExtension): RunAutonomyResult | unde
     return event.payload.data;
 }
 
+export function workflowProgress(event: StreamExtension): RunWorkflowProgress | undefined {
+  if (
+    event.payload.name === workflowProgressName &&
+    event.payload.version === 1 &&
+    workflowProgressValidator(event.payload.data)
+  )
+    return event.payload.data;
+}
+
 export function projectAutonomyExtension(event: StreamExtension): StreamExtension | undefined {
-  return autonomyAction(event) || autonomyResult(event) ? event : undefined;
+  return autonomyAction(event) ||
+    autonomyResult(event) ||
+    workflowProgress(event) ||
+    executionNode(event) ||
+    toolPreparation(event)
+    ? event
+    : undefined;
 }
 
 const encoder = new TextEncoder();
@@ -207,6 +252,7 @@ function checkFile(
 /** Ordered state validation shared by the BFF and the browser. */
 export class RunSequence {
   runId: string | undefined;
+  private readonly execution = new ExecutionSequence();
   private seq = 0;
   private eventCount = 0;
   private routed = false;
@@ -328,6 +374,14 @@ export class RunSequence {
           if (!validator) continue;
           check(validator(info.data), "extension_shape");
           this.acceptAutonomy(item);
+          const node = executionNode(item);
+          if (node) {
+            try {
+              this.execution.accept(node, RUN_STREAM_LIMITS);
+            } catch {
+              throw new ProtocolError("execution_node_order_or_shape");
+            }
+          }
           break;
         }
         case "run.finished":
@@ -419,6 +473,10 @@ export class RunSequence {
           (outcome === "budget_exhausted" || outcome === "human_required" ? "failed" : outcome),
         "autonomy_terminal_mismatch",
       );
+    }
+    if (payload.status === "waiting") {
+      check(payload.runId === runId, "waiting_run_mismatch");
+      return;
     }
     if (payload.status !== "completed") return;
     check(this.lastStepStatus === "completed", "success_without_completed_step");

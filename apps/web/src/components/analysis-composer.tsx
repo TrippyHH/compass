@@ -13,11 +13,13 @@ import {
   AnalysisRunClient,
   completedAnalysisHistory,
   type AnalysisRunConstraints,
+  type AnalysisRunEntry,
   type AnalysisTurnView,
 } from "@/client/analysis-run";
 import type { PagePayload } from "@/contracts/page";
 import type { AvailableModels } from "@/features/models/types";
 import { AnalysisAttachments, type ComposerAttachment } from "./analysis-attachments";
+import { AnalysisWorkflows } from "./analysis-workflows";
 import { AnalysisRunTurn } from "./analysis-run-turn";
 import { AnalysisTodoPanel, planResolved } from "./analysis-todo-panel";
 import { useDocumentSession } from "./shell/session-boundary";
@@ -33,6 +35,22 @@ const suggestions = [
   "最多两轮 · 渠道与商品诊断",
   "5 秒超时 · 渠道与商品诊断",
 ];
+
+const workflowSuggestions = [
+  {
+    label: "渠道异动诊断",
+    question:
+      "每周找出实付额变化最大的渠道，拆解前三项商品贡献并独立复核口径。先用 2025-11-17 至 2025-11-23 与 2025-11-24 至 2025-11-30 两周试一次。",
+    fixed: false,
+  },
+  { label: "广告预算提案", question: "为课堂演示活动生成广告预算调整提案", fixed: true },
+  {
+    label: "每周经营复盘",
+    question:
+      "请用每周经营复盘 Skill，对比 2025-11-17 至 2025-11-23 与 2025-11-24 至 2025-11-30 并生成例会周报。",
+    fixed: false,
+  },
+] as const;
 
 export function AnalysisComposer({ payload }: { payload: PagePayload }) {
   const api = useDocumentSession();
@@ -50,6 +68,9 @@ export function AnalysisComposer({ payload }: { payload: PagePayload }) {
   const [attachments, setAttachments] = useState<ComposerAttachment[]>([]);
   const [attachmentError, setAttachmentError] = useState("");
   const [question, setQuestion] = useState("");
+  const [entry, setEntry] = useState<AnalysisRunEntry>({});
+  const [workflowsAvailable, setWorkflowsAvailable] = useState(false);
+  const [savedWorkflow, setSavedWorkflow] = useState<string>();
   const [constraints, setConstraints] = useState<AnalysisRunConstraints>();
   const [models, setModels] = useState<AvailableModels | null>(null);
   const [providerId, setProviderId] = useState("");
@@ -59,6 +80,10 @@ export function AnalysisComposer({ payload }: { payload: PagePayload }) {
   const [loadError, setLoadError] = useState("");
   const [retry, setRetry] = useState(0);
   const [formError, setFormError] = useState("");
+  const { tenantId, workspaceId } = payload.session.scope;
+  const workflowHref = payload.session.navigation.find(
+    (item) => item.id === "plugins-workflows",
+  )?.href;
   const allowed = payload.session.capabilities.includes("models.invoke");
   const automatic = providerId === "auto";
   const selected = models?.items.find((model) => model.id === providerId);
@@ -104,7 +129,9 @@ export function AnalysisComposer({ payload }: { payload: PagePayload }) {
       active.current?.dispose();
       active.current = null;
       setQuestion("");
+      setEntry({});
       setConstraints(undefined);
+      setEntry({});
       setModels(null);
       setProviderId("");
       setTurns([]);
@@ -165,6 +192,7 @@ export function AnalysisComposer({ payload }: { payload: PagePayload }) {
         scope: { tenantId, workspaceId },
         question: text,
         constraints,
+        entry,
         history: completedAnalysisHistory(turns.slice(historyStart)),
         selection: automatic
           ? { mode: "auto", provider_id: null }
@@ -189,9 +217,11 @@ export function AnalysisComposer({ payload }: { payload: PagePayload }) {
       return;
     }
     active.current = client;
+    setEntry({});
     setBusy(true);
     setQuestion("");
     setConstraints(undefined);
+    setEntry({});
     setFormError("");
     followOutput.current = true;
     api.setDirty(true);
@@ -297,6 +327,9 @@ export function AnalysisComposer({ payload }: { payload: PagePayload }) {
               <AnalysisRunTurn
                 key={turn.id}
                 turn={turn}
+                scope={tenantId && workspaceId ? { tenantId, workspaceId } : undefined}
+                pluginHref={workflowHref}
+                onSaved={setSavedWorkflow}
                 onDownload={(file) => api.download(file.blob, file.filename)}
               />
             ))}
@@ -480,6 +513,51 @@ export function AnalysisComposer({ payload }: { payload: PagePayload }) {
         ) : models && models.items.length === 0 ? (
           <p className="model-notice">暂无可用主模型，请联系平台管理员开放模型。</p>
         ) : null}
+        <AnalysisWorkflows
+          scope={
+            payload.session.scope.tenantId && payload.session.scope.workspaceId
+              ? {
+                  tenantId: payload.session.scope.tenantId,
+                  workspaceId: payload.session.scope.workspaceId,
+                }
+              : undefined
+          }
+          allowed={allowed}
+          busy={busy}
+          refreshKey={savedWorkflow}
+          onAvailable={setWorkflowsAvailable}
+          onUse={(name, workflowAssetRef) => {
+            setEntry({ workflowAssetRef });
+            setQuestion(`使用已保存的工作流「${name}」分析所选时段。`);
+            api.setDirty(true);
+            input.current?.focus();
+          }}
+        />
+        {(entry.showcase || entry.workflowAssetRef) && (
+          <button type="button" className="secondary compact" onClick={() => setEntry({})}>
+            {entry.showcase ? "广告预算提案" : "已选工作流"} · 清除选择
+          </button>
+        )}
+        {workflowsAvailable && !started && (
+          <div className="analysis-suggestions">
+            {workflowSuggestions.map(({ label, question, fixed }) => (
+              <button
+                type="button"
+                className="secondary"
+                key={label}
+                disabled={busy}
+                onClick={() => {
+                  setQuestion(question);
+                  setEntry(fixed ? { showcase: "budget_proposal" } : {});
+                  api.setDirty(true);
+                  input.current?.focus();
+                }}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        )}
         {!started && (
           <div className="analysis-suggestions">
             {suggestions.map((suggestion) => (

@@ -1,9 +1,9 @@
 {
   "owner": "agent",
   "databaseKey": "main",
-  "feature": "991",
+  "feature": "987",
   "from": "empty",
-  "to": "0004",
+  "to": "0007",
   "engine": "PostgreSQL 17",
   "tool": "Alembic 1.20.0",
   "sourceRevision": "working-tree; fixed by source SHA-256",
@@ -23,21 +23,48 @@
     {
       "source": "../../migrations/versions/0004_reliable_execution.py",
       "sha256": "0de305dc970161bc065373d077f441277e2d2094e21e819e3f76692a74e646cb"
+    },
+    {
+      "source": "../../migrations/versions/0005_retail_connection.py",
+      "sha256": "468a7d8025c6f10ba13c8000ced21061df5c7801f42a1d56a839471efb335f1b"
+    },
+    {
+      "source": "../../migrations/versions/0006_data_connections.py",
+      "sha256": "766151447cb24d33194e792156d8844eb6a20916201547089fe19c6f14f10fad"
+    },
+    {
+      "source": "../../migrations/versions/0007_workflow_assets.py",
+      "sha256": "630ab76dbf04b8b55d21b35c7befea8d4a5b7b1d191aaa721851804d356364cd"
     }
   ],
   "files": {
-    "bootstrap.sql": "eba8c4f22a8d802c5b25e90e976fec4a78e5788762c122512f136c063c05aa4d",
+    "bootstrap.sql": "f4803d455ea904d6ef1d5a11368612c44fa146852f92c2ca4f9e29552f21dc54",
     "upgrades/0001__0002.sql": "471825e3af6e2d456e1973e62bd3545a5fc47fa4a84a6e599df86173753772ea",
     "upgrades/0001__0003.sql": "80d749841c34b3567a5d085892068d7de4e273c92c2248ebb7f99e173ae77565",
     "upgrades/0002__0003.sql": "fbc8e5d4c434c7d06c4326a697b62789ea959ee8d1df59bb26cbd2b1daaf96e1",
     "upgrades/0001__0004.sql": "ba362ad778a52d84df41f5fb0ca8090026dc6f71d156095746bc38be4b964e8c",
     "upgrades/0002__0004.sql": "cd0690f7f69828132c9f6dd15a57f397cd6adedfd987397a4263b397c4512623",
-    "upgrades/0003__0004.sql": "b39ec36208a1be36e46875ebe520b8db612c40ce5d1ffc8b3b734612bdb96c31"
+    "upgrades/0003__0004.sql": "b39ec36208a1be36e46875ebe520b8db612c40ce5d1ffc8b3b734612bdb96c31",
+    "upgrades/0001__0005.sql": "e3f7c1575341e99fad777f62b8b1f91d9bc70a8f72ed3dfb6eef2296a3584bc1",
+    "upgrades/0002__0005.sql": "434f792f6ee27d255c6e2609d32a26db2ddf73008265e04b3138fb1fd168c71a",
+    "upgrades/0003__0005.sql": "66d9d5761ae8fdceb5297d2da2b87303adfea616aec1c4bf6b6a433865f8cbe2",
+    "upgrades/0004__0005.sql": "d74cda7c1f4e2f3bed0253f0877972481793e1814280771507f384374de65e84",
+    "upgrades/0001__0006.sql": "7a9737774f47874940c3b752c887d19446e20f6446208d11c28437afa74229d0",
+    "upgrades/0002__0006.sql": "acf69d14aa68dc1cf16a698530192886975c4f088dc479c477bcb9b33c5c1867",
+    "upgrades/0003__0006.sql": "62184a2efe42edb6755b8fd2c2ef3260da1ea0e8f7aa4abd8c50af8cd96e35d2",
+    "upgrades/0004__0006.sql": "c7f56b1d9f567a5dfcf7cb15f3510a169ccb6b93b6c3d4aaa075547f649c59d6",
+    "upgrades/0005__0006.sql": "83c5f38a036cbbe126084289a48e02ef3e90627b8e9535471de7a281e05a3101",
+    "upgrades/0001__0007.sql": "47b46a2eeee164253f328af526962ddc988b3ccc4eac29884fb0a91b8ed539a2",
+    "upgrades/0002__0007.sql": "78d637db1af3538959fa267bac0cf29b5d16603aebc2614af57da7a8bf7f96d2",
+    "upgrades/0003__0007.sql": "1a289207f96127489edcf00ecc4bc120788a3de96a7b5b622abdc43499b10fa6",
+    "upgrades/0004__0007.sql": "fa51974ad98a9628611d7478572a041b0bce7f8a52ed9763f7d190eaa60f41a8",
+    "upgrades/0005__0007.sql": "91873232f07f5a80e6d54fe8da953f90f76838010f6db94340e84eb2280c4a7a",
+    "upgrades/0006__0007.sql": "d30398730f7004427ba87f28495cd76520c612e1d3cb74f48a48f75ac1e4d81c"
   },
   "generate": "pnpm db:sql -F agent",
-  "apply": "pnpm db:apply-sql -F agent -- --from empty --to 0004",
+  "apply": "pnpm db:apply-sql -F agent -- --from empty --to 0007",
   "transaction": "single transaction with advisory lock",
   "prerequisites": "Provisioned Agent-owned database; expected start and source checksums",
-  "dataImpact": "Adds model configuration and metadata; renames decision adapter; adds nullable execution summary; preserves keys and rows",
+  "dataImpact": "Adds model configuration and metadata; renames decision adapter; adds execution summaries and multi-engine workspace connections; preserves existing Retail configuration, credentials and revisions",
   "recovery": "Restore verified backup to new owned database with original encryption key"
 }

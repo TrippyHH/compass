@@ -1,0 +1,214 @@
+"use client";
+
+import { CheckCircle2, CircleAlert, Workflow } from "lucide-react";
+import { useId, useRef, useState } from "react";
+import { UiButton } from "./button";
+import { UiCodeBlock } from "./code-block";
+import { UiDisclosure } from "./disclosure";
+import { UiExecutionExample } from "./execution-example";
+
+const colors = [
+  ["页面", "--canvas"],
+  ["卡片", "--surface"],
+  ["正文", "--ink"],
+  ["辅助文字", "--muted"],
+  ["主要操作", "--primary"],
+  ["成功背景", "--primary-soft"],
+  ["边界", "--border"],
+  ["代码背景", "--code-surface"],
+] as const;
+
+const script = `const lead = await agent("channel_compare", args);
+const scope = { ...args, channelCode: lead.channelCode, leadEvidenceRef: lead.evidenceRef };
+
+const [products, review] = await parallel([
+  () => agent("product_breakdown", scope),
+  () => agent("scope_review", scope),
+]);
+
+return { status: "ok", evidenceRefs: [lead.evidenceRef, products.evidenceRef, review.evidenceRef] };`;
+
+export function UiGuide() {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const id = useId();
+  const [name, setName] = useState("");
+  const [attempted, setAttempted] = useState(false);
+  const [savedName, setSavedName] = useState("");
+  const invalid = attempted && !name.trim();
+
+  return (
+    <div className="ui-guide">
+      <header className="ui-guide-header">
+        <h2>Compass UI 规范</h2>
+        <p>查看组件、操作状态与代码展示。示例与产品页面共用样式和组件。</p>
+        <nav aria-label="规范章节">
+          <a href="#ui-foundations">基础规范</a>
+          <a href="#ui-components">组件演示</a>
+          <a href="#ui-code">代码展示</a>
+          <a href="#ui-interaction">交互演示</a>
+          <a href="#ui-execution">执行过程</a>
+        </nav>
+      </header>
+
+      <section
+        className="ui-guide-section"
+        id="ui-foundations"
+        aria-labelledby="ui-foundations-title"
+      >
+        <h3 id="ui-foundations-title">基础规范</h3>
+        <dl className="ui-guide-colors">
+          {colors.map(([label, token]) => (
+            <div key={token}>
+              <span
+                className="ui-guide-swatch"
+                style={{ background: `var(${token})` }}
+                aria-hidden="true"
+              />
+              <dt>{label}</dt>
+              <dd>
+                <code>{token}</code>
+              </dd>
+            </div>
+          ))}
+        </dl>
+        <div className="ui-guide-grid">
+          <section className="ui-panel">
+            <h4>文字层次</h4>
+            <p className="ui-guide-type-body">正文用来解释指标、结果和下一步。</p>
+            <p className="ui-panel-description">控件与表单使用 14 px。标题使用 18 px。</p>
+            <small className="ui-field-hint">辅助说明使用 12 px。</small>
+          </section>
+          <section className="ui-panel">
+            <h4>间距与边界</h4>
+            <p className="ui-panel-description">
+              以 4 px 为间距基准。卡片内边距 20 px，圆角 14 px，控件圆角 8 px。
+            </p>
+            <p className="ui-panel-description">操作区可以换行。触屏控件至少高 44 px。</p>
+          </section>
+        </div>
+      </section>
+
+      <section
+        className="ui-guide-section"
+        id="ui-components"
+        aria-labelledby="ui-components-title"
+      >
+        <h3 id="ui-components-title">组件演示</h3>
+        <div className="ui-guide-grid">
+          <section className="ui-panel ui-guide-example">
+            <h4>按钮</h4>
+            <div className="ui-actions">
+              <UiButton onClick={() => dialog.current?.showModal()}>打开确认</UiButton>
+              <UiButton
+                variant="secondary"
+                onClick={() => {
+                  setName("");
+                  setAttempted(false);
+                  setSavedName("");
+                }}
+              >
+                重置示例
+              </UiButton>
+              <UiButton busy>保存中</UiButton>
+            </div>
+          </section>
+          <section className="ui-panel ui-guide-example">
+            <h4>状态反馈</h4>
+            <p className="ui-notice" data-tone="success">
+              <CheckCircle2 size={17} aria-hidden="true" /> 工作流已保存
+            </p>
+            <p className="ui-notice" data-tone="error">
+              <CircleAlert size={17} aria-hidden="true" /> 保存失败，请重试
+            </p>
+          </section>
+        </div>
+      </section>
+
+      <section className="ui-guide-section" id="ui-execution" aria-labelledby="ui-execution-title">
+        <h2 id="ui-execution-title">执行过程</h2>
+        <UiExecutionExample />
+      </section>
+
+      <section className="ui-guide-section" id="ui-code" aria-labelledby="ui-code-title">
+        <h3 id="ui-code-title">代码展示</h3>
+        <UiCodeBlock title="渠道分析编排" language="JavaScript" code={script} />
+        <UiDisclosure label="查看组件用法">
+          <UiCodeBlock
+            title="组件示例"
+            language="TSX"
+            code={
+              'import { UiCodeBlock } from "@/components/ui/code-block";\n\n<UiCodeBlock title="编排脚本" language="JavaScript" code={scriptSource} />'
+            }
+          />
+        </UiDisclosure>
+      </section>
+
+      <section
+        className="ui-guide-section"
+        id="ui-interaction"
+        aria-labelledby="ui-interaction-title"
+      >
+        <h3 id="ui-interaction-title">交互演示</h3>
+        <div className="ui-panel ui-guide-example">
+          <h4>填写名称并确认保存</h4>
+          <form
+            className="ui-guide-example"
+            noValidate
+            onSubmit={(event) => {
+              event.preventDefault();
+              setAttempted(true);
+              if (name.trim()) dialog.current?.showModal();
+            }}
+          >
+            <div className="ui-field">
+              <label htmlFor={`${id}-name`}>工作流名称</label>
+              <input
+                className="ui-input"
+                id={`${id}-name`}
+                value={name}
+                maxLength={80}
+                required
+                placeholder="例如：渠道异动归因"
+                aria-invalid={invalid || undefined}
+                aria-describedby={invalid ? `${id}-error` : undefined}
+                onChange={(event) => setName(event.target.value)}
+              />
+              {invalid && (
+                <p id={`${id}-error`} className="ui-notice" data-tone="error" role="alert">
+                  请输入工作流名称。
+                </p>
+              )}
+            </div>
+            <div className="ui-actions">
+              <UiButton type="submit">
+                <Workflow size={16} aria-hidden="true" /> 保存工作流
+              </UiButton>
+            </div>
+          </form>
+          <div role="status" className="ui-guide-feedback">
+            {savedName && (
+              <p className="ui-notice" data-tone="success">
+                <CheckCircle2 size={17} aria-hidden="true" /> 已确认保存「{savedName}」
+              </p>
+            )}
+          </div>
+        </div>
+      </section>
+
+      <dialog ref={dialog} className="ui-panel ui-dialog" aria-labelledby={`${id}-dialog-title`}>
+        <h3 id={`${id}-dialog-title`}>保存工作流</h3>
+        <p className="ui-panel-description">
+          将「{name.trim() || "渠道异动归因"}」保存为可复用的工作流。
+        </p>
+        <form method="dialog" className="ui-actions">
+          <UiButton type="submit" variant="secondary">
+            暂不保存
+          </UiButton>
+          <UiButton type="submit" onClick={() => setSavedName(name.trim() || "渠道异动归因")}>
+            确认保存
+          </UiButton>
+        </form>
+      </dialog>
+    </div>
+  );
+}

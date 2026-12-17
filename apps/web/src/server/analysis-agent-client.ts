@@ -18,7 +18,10 @@ const JSON_LIMIT = 64 * 1024;
 const START_TIMEOUT_MS = 195_000;
 const CANCEL_TIMEOUT_MS = 5_000;
 
-export type AnalysisRunAgentInput = components["schemas"]["AnalysisRunInput"];
+type AnalysisRunContract = components["schemas"]["AnalysisRunInput"];
+type WorkflowEntry = "showcase" | "workflowAssetRef";
+export type AnalysisRunAgentInput = Omit<AnalysisRunContract, WorkflowEntry> &
+  Partial<Pick<AnalysisRunContract, WorkflowEntry>>;
 
 type CommonOptions = {
   context: TrustedModelContext;
@@ -286,5 +289,58 @@ export async function cancelAnalysisRunAgent(options: CancelOptions): Promise<Re
           : unavailable();
     errorTraces.set(failure, correlation);
     throw failure;
+  }
+}
+
+export async function workflowAssetAgent(
+  options: CommonOptions & {
+    assetId?: string;
+    draftId?: string;
+    cursor?: string;
+    patch?: components["schemas"]["WorkflowAssetPatch"];
+    confirm?: components["schemas"]["WorkflowDraftConfirm"];
+  },
+): Promise<Response> {
+  const serviceToken = process.env.COMPASS_AGENT_SERVICE_TOKEN;
+  if (!serviceToken) throw unavailable();
+  const active = lifetime(options.signal, CANCEL_TIMEOUT_MS);
+  try {
+    const suffix = options.draftId
+      ? `/drafts/${encodeURIComponent(options.draftId)}${options.confirm ? "/confirm" : ""}`
+      : options.assetId
+        ? "/" + encodeURIComponent(options.assetId)
+        : "";
+    const url = new URL(
+      "/v1/analysis/workflows" + suffix,
+      process.env.AGENT_API_URL ?? "http://127.0.0.1:8102",
+    );
+    if (options.cursor) url.searchParams.set("cursor", options.cursor);
+    const upstream = await fetch(url, {
+      method: options.patch ? "PATCH" : options.confirm ? "POST" : "GET",
+      headers: agentHeaders(options.context, serviceToken, "application/json"),
+      body:
+        options.patch || options.confirm
+          ? JSON.stringify(options.patch ?? options.confirm)
+          : undefined,
+      signal: active.controller.signal,
+      redirect: "error",
+      cache: "no-store",
+    });
+    const value = await boundedJson(upstream);
+    if (!upstream.ok) throw domainError(value, upstream.status);
+    const schema =
+      options.draftId && !options.confirm
+        ? "WorkflowDraftView"
+        : options.assetId || options.confirm
+          ? "WorkflowAssetView"
+          : "WorkflowAssetList";
+    if (!isModelContract(schema, value)) throw protocolError();
+    return Response.json(value, {
+      headers: { ...privateHeaders, "X-Compass-View-Revision": options.revision },
+    });
+  } catch (error) {
+    throw error instanceof ApplicationError ? error : unavailable();
+  } finally {
+    active.dispose();
   }
 }

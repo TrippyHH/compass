@@ -16,6 +16,8 @@ from alembic.autogenerate import compare_metadata
 from alembic.config import Config
 from alembic.migration import MigrationContext
 from compass_agent.models import entities
+from compass_agent.retail_connection_entity import DataConnection, RetailConnection
+from compass_agent.workflow_assets import WorkflowAsset
 from psycopg import sql
 from sqlalchemy import CheckConstraint, MetaData, create_engine, inspect, text
 
@@ -26,8 +28,11 @@ REVISIONS = {
     "0002": "0002_llm_runtime.py",
     "0003": "0003_systemone_decision.py",
     "0004": "0004_reliable_execution.py",
+    "0005": "0005_retail_connection.py",
+    "0006": "0006_data_connections.py",
+    "0007": "0007_workflow_assets.py",
 }
-TARGET = "0004"
+TARGET = "0007"
 MARKER = "compass:agent/main"
 OWNER = "compass_agent_owner"
 MIGRATOR = "compass_agent_migrator"
@@ -109,8 +114,14 @@ def inspect_version(connection, *, legacy: bool = False) -> str:
         raise DatabaseError("Unknown Agent revision")
     revision = revisions[0]
     expected = {"alembic_version", "demo_daily_sales"}
-    if revision in {"0002", "0003", "0004"}:
+    if revision >= "0002":
         expected |= {"model_provider", "model_change", "model_call"}
+    if revision == "0005":
+        expected.add(RetailConnection.__tablename__)
+    if revision >= "0006":
+        expected.add(DataConnection.__tablename__)
+    if revision >= "0007":
+        expected.add("workflow_asset")
     if tables != expected:
         raise DatabaseError("Unknown database tables; refusing migration")
     actual = connection.execute(
@@ -145,16 +156,22 @@ def inspect_version(connection, *, legacy: bool = False) -> str:
             ("demo_daily_sales_pkey", "PRIMARY KEY (day)"),
         ]:
             raise DatabaseError("Legacy Agent constraints do not match revision 0001")
-    elif revision in {"0002", "0003", "0004"}:
+    elif revision >= "0002":
         # 0002 and 0003 share columns, indexes and keys. Their adapter CHECK differs;
         # verify its version-specific definition separately below.
         metadata = entities.Base.metadata
-        if revision in {"0002", "0003"}:
+        if revision < "0007":
             metadata = MetaData()
             for table in entities.Base.metadata.sorted_tables:
+                if table.name == WorkflowAsset.__tablename__ or (
+                    revision < "0006" and table.name == DataConnection.__tablename__
+                ):
+                    continue
                 copied = table.to_metadata(metadata)
-                if table.name == "model_call":
+                if table.name == "model_call" and revision < "0004":
                     copied._columns.remove(copied.c.execution)
+            if revision == "0005":
+                RetailConnection.__table__.to_metadata(metadata)
         context = MigrationContext.configure(
             connection, opts={"compare_type": True, "compare_server_default": True}
         )
@@ -196,12 +213,22 @@ def inspect_version(connection, *, legacy: bool = False) -> str:
     return revision
 
 
-def role_grants() -> str:
-    return f"""REVOKE ALL ON ALL TABLES IN SCHEMA public FROM PUBLIC;
+def role_grants(target: str) -> str:
+    grants = f"""REVOKE ALL ON ALL TABLES IN SCHEMA public FROM PUBLIC;
 GRANT SELECT, INSERT, UPDATE ON demo_daily_sales TO {RUNTIME};
 GRANT SELECT ON alembic_version TO {RUNTIME};
 GRANT SELECT, INSERT, UPDATE ON model_provider, model_call TO {RUNTIME};
 GRANT SELECT, INSERT ON model_change TO {RUNTIME};"""
+    if target >= "0005":
+        table = "data_connection" if target >= "0006" else "retail_connection"
+        grants += f"\nGRANT SELECT, INSERT, UPDATE ON {table} TO {RUNTIME};"
+    if target >= "0007":
+        grants += (
+            f"\nGRANT SELECT, INSERT ON workflow_asset TO {RUNTIME};"
+            "\nGRANT UPDATE (name, status, metadata_revision, updated_at) "
+            f"ON workflow_asset TO {RUNTIME};"
+        )
+    return grants
 
 
 def sql_delivery(start: str, target: str = TARGET) -> str:
@@ -214,13 +241,22 @@ def sql_delivery(start: str, target: str = TARGET) -> str:
         # Normalize new deliveries while preserving immutable historical SQL bytes.
         generated = "\n".join(line.rstrip() for line in generated.splitlines())
     comment = ledger_comment(target).replace("'", "''")
+    feature = {
+        "0002": "993",
+        "0003": "993",
+        "0004": "991",
+        "0005": "982",
+        "0006": "982",
+        "0007": "987",
+    }[target]
+    change = "transactional Retail copy" if target == "0006" else "additive schema"
     return (
         f"-- Generated from Agent Alembic migrations; do not edit.\n"
-        f"-- owner=agent/main; feature={'991' if target >= '0004' else '993'}; "
+        f"-- owner=agent/main; feature={feature}; "
         f"PostgreSQL 17; from={start}; to={target}\n"
         "-- Apply through db:apply-sql after provision and ownership/version/checksum checks.\n"
-        "-- Single transaction; additive schema; restore verified backup to a new owned database.\n"
-        "BEGIN;\n" + generated + "\n" + role_grants() + "\n"
+        f"-- Single transaction; {change}; restore verified backup to a new owned database.\n"
+        "BEGIN;\n" + generated + "\n" + role_grants(target) + "\n"
         f"COMMENT ON TABLE alembic_version IS '{comment}';\nCOMMIT;\n"
     )
 
@@ -231,14 +267,20 @@ def write_sql(*, check: bool = False) -> None:
         "upgrades/0001__0002.sql": sql_delivery("0001", "0002"),
         "upgrades/0001__0003.sql": sql_delivery("0001", "0003"),
         "upgrades/0002__0003.sql": sql_delivery("0002", "0003"),
-        "upgrades/0001__0004.sql": sql_delivery("0001"),
-        "upgrades/0002__0004.sql": sql_delivery("0002"),
-        "upgrades/0003__0004.sql": sql_delivery("0003"),
+        "upgrades/0001__0004.sql": sql_delivery("0001", "0004"),
+        "upgrades/0002__0004.sql": sql_delivery("0002", "0004"),
+        "upgrades/0003__0004.sql": sql_delivery("0003", "0004"),
     }
+    for start in ("0001", "0002", "0003", "0004"):
+        files[f"upgrades/{start}__0005.sql"] = sql_delivery(start, "0005")
+    for start in ("0001", "0002", "0003", "0004", "0005"):
+        files[f"upgrades/{start}__0006.sql"] = sql_delivery(start, "0006")
+    for start in ("0001", "0002", "0003", "0004", "0005", "0006"):
+        files[f"upgrades/{start}__{TARGET}.sql"] = sql_delivery(start)
     manifest = {
         "owner": "agent",
         "databaseKey": "main",
-        "feature": "991",
+        "feature": "987",
         "from": "empty",
         "to": TARGET,
         "engine": "PostgreSQL 17",
@@ -255,7 +297,8 @@ def write_sql(*, check: bool = False) -> None:
         "prerequisites": "Provisioned Agent-owned database; expected start and source checksums",
         "dataImpact": (
             "Adds model configuration and metadata; renames decision adapter; "
-            "adds nullable execution summary; preserves keys and rows"
+            "adds execution summaries and multi-engine workspace connections; "
+            "preserves existing Retail configuration, credentials and revisions"
         ),
         "recovery": "Restore verified backup to new owned database with original encryption key",
     }
@@ -313,8 +356,8 @@ def migrate(*, mode: str = "native", start: str | None = None, target: str = TAR
             else:
                 command.upgrade(config(connection), target)
                 grants = (
-                    role_grants()
-                    if target in {"0002", "0003", "0004"}
+                    role_grants(target)
+                    if target >= "0002"
                     else (
                         f"GRANT SELECT, INSERT, UPDATE ON demo_daily_sales TO {RUNTIME};"
                         f"GRANT SELECT ON alembic_version TO {RUNTIME};"

@@ -4,6 +4,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import { ChevronDown, Database, Download, FileSpreadsheet, Sparkles } from "lucide-react";
 import type {
   AnalysisFileView,
+  AnalysisRunScope,
   AnalysisStepView,
   AnalysisToolParams,
   AnalysisToolView,
@@ -13,9 +14,14 @@ import Markdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { CallTrace } from "@/features/models/call-trace";
 
+import { UiExecutionTree } from "./ui/execution-tree";
+import { WorkflowSaveCard } from "./workflow-save-card";
+
 type ReadyFile = Extract<AnalysisFileView, { status: "ready" }>;
 
 const runErrors: Record<string, string> = {
+  workflow_unavailable: "当前工作区或模型无法启动工作流。",
+  workflow_failed: "工作流未通过校验或缺少所需的数据。",
   model_failed: "模型调用失败，本轮分析未完成。",
   model_incomplete: "模型返回结果不完整，本轮分析未完成。",
   model_unavailable: "所选模型当前不可用，请重新选择后再试。",
@@ -37,6 +43,8 @@ const toolErrors: Record<string, string> = {
 
 function runState(turn: AnalysisTurnView) {
   if (turn.terminal?.status === "completed") return { label: "已完成", tone: "success" as const };
+  if (turn.terminal?.status === "waiting")
+    return { label: "等待人工决策", tone: "waiting" as const };
   if (turn.terminal?.status === "failed") return { label: "执行失败", tone: "error" as const };
   if (turn.terminal?.status === "canceled") return { label: "已终止", tone: "neutral" as const };
   if (turn.terminal?.status === "cleanup_unconfirmed")
@@ -244,9 +252,15 @@ function AnalysisFileCard({ file, onDownload }: { file: ReadyFile; onDownload: (
 export function AnalysisRunTurn({
   turn,
   onDownload,
+  scope,
+  pluginHref,
+  onSaved,
 }: {
   turn: AnalysisTurnView;
   onDownload: (file: ReadyFile) => void;
+  scope?: AnalysisRunScope;
+  pluginHref?: string;
+  onSaved: (assetId: string) => void;
 }) {
   const processId = useId();
   const toggle = useRef<HTMLButtonElement>(null);
@@ -255,7 +269,8 @@ export function AnalysisRunTurn({
   const [expanded, setExpanded] = useState(true);
   const processSteps = turn.steps.filter((step) => step.tools.length > 0);
   const modelOnlySteps = turn.steps.filter((step) => step.tools.length === 0);
-  const hasProcess = processSteps.length > 0;
+  const hasProcess = processSteps.length > 0 || Boolean(turn.execution?.length);
+  const saveDraft = turn.workflow?.find((item) => item.key === "save_offer")?.detail;
   const state = runState(turn);
 
   useEffect(() => {
@@ -305,6 +320,18 @@ export function AnalysisRunTurn({
               <small>{processSteps.length} 轮工具调用</small>
             </button>
             <div ref={process} id={processId} className="analysis-process-body" hidden={!expanded}>
+              {turn.execution?.length ? (
+                <>
+                  {turn.workflow
+                    ?.filter((item) => item.key === "reused" && item.asset)
+                    .map((item) => (
+                      <p key={item.key}>
+                        已复用「{item.asset?.name}」· v{item.asset?.definitionVersion}
+                      </p>
+                    ))}
+                  <UiExecutionTree nodes={turn.execution} active={turn.phase === "running"} />
+                </>
+              ) : null}
               {processSteps.map((step) => (
                 <section className="analysis-step" key={step.stepId}>
                   <header>
@@ -344,6 +371,23 @@ export function AnalysisRunTurn({
           </section>
         )}
 
+        {turn.terminal?.status === "waiting" && (
+          <section className="analysis-final-answer" aria-label="等待人工决策">
+            <h3>等待人工决策</h3>
+            <p>广告预算调整提案 · {displayCent(turn.terminal.proposal.deltaCent)}</p>
+            <p>提案编号 {turn.terminal.proposal.proposalId}</p>
+            <p>{turn.terminal.proposal.summary}</p>
+          </section>
+        )}
+        {completed && saveDraft && scope && (
+          <WorkflowSaveCard
+            key={saveDraft}
+            draftId={saveDraft}
+            scope={scope}
+            pluginHref={pluginHref}
+            onSaved={onSaved}
+          />
+        )}
         {modelOnlySteps.length > 0 && (
           <section className="analysis-model-steps" aria-label="模型调用信息">
             {modelOnlySteps.map((step) => (

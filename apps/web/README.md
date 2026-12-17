@@ -38,6 +38,10 @@ pnpm dev -F web
 
 样式扫描限定在 `src/`，避免开发日志、测试产物与缓存变化触发热更新。
 
+## UI 规范与组件演示
+
+[Compass UI 样式规范](../../docs/ui-style-guide.md)统一基础样式、组件状态、代码展示和交互。启动 Web 并登录后，在「体验指南」（`/guide`）查看和操作实际组件。
+
 ## 验证
 
 ```bash
@@ -96,3 +100,7 @@ Chat 与 Provider 诊断均在唯一 final 及干净 EOF 后提交成功结果�
 ## 分析计划面板
 
 分析 Chat 将当前 Run 的 Todo 显示在输入框上方。用「先列计划 · 渠道与商品诊断」填入预置问题。Agent 启用与课堂配置见 [第 16 课运行说明](../../docs/lesson-16-controlled-autonomy.md)。
+
+## 统一执行过程
+
+分析 Chat 将 `compass.execution.node@1` 投影到 `AnalysisTurnView.execution`，由 `UiExecutionTree` 按节点类型渲染图标、父子展开和并行分组。MCP 来源与 QuickJS / Sandbox 环境使用独立标签。`/guide#ui-execution` 共用组件演示状态、嵌套、并行、输入输出预览及窄屏体验；MCP 与通用 Sandbox 明确标记为协议示例，完整工具执行在第 18 课接入。交互与样式遵循[全局 UI 规范](../../docs/ui-style-guide.md)。

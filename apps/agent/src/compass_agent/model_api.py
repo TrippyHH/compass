@@ -418,7 +418,7 @@ class ModelBoundaryMiddleware:
         self.app = app
 
     async def __call__(self, scope, receive, send):
-        private = scope.get("path", "").startswith(("/v1/models", "/v1/analysis"))
+        private = scope.get("path", "").startswith(("/v1/models", "/v1/analysis", "/v1/data/"))
         if scope["type"] != "http" or not private:
             return await self.app(scope, receive, send)
         limit = (

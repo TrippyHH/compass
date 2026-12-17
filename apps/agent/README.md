@@ -5,7 +5,7 @@
 从工程根运行 `pnpm dev -F agent`，统一加载根 `.env`。本目录 `turbo.json` 为构建和静态检查声明 Python 工具链缓存指纹；开发、迁移及 seed 不缓存。
 
 - `/healthz`：进程存活，无数据库依赖。
-- `/readyz`：数据库连接、演示表与模型配置表可用性，未迁移至 0004 时返回 503。
+- `/readyz`：数据库连接、演示、模型、数据连接和工作流资产表可用性，未迁移至 0007 时返回 503。
 - `/v1/demo/overview`：固定合成数据聚合；默认关闭，启用后仍只读。空数据或数据库故障返回 503。
 
 Feature 993 增加进程内 LLM Runtime、平台模型 Provider 配置、能力测试和 Chat 调用。`models/` 拥有配置与元记录，`llm/` 统一参数、适配器、结果和错误；`model_api.py` 提供内部 HTTP 入口。账户、租户与权限由 Web / BFF 拥有，每次调用先完成短事务鉴权，再携服务令牌及可信上下文调用 Agent。Agent 校验上下文与 Provider 状态，不访问 Web 业务表。Feature 989 在此基础上增加进程内 Run / Step、顺序 ReAct、固定 Retail 查询、SSE 进度、CSV 与在途终止；计划预算、并行工具、Sandbox 和持久恢复仍属于后续课程。
@@ -38,9 +38,9 @@ V2 按 [Runtime 目录说明](src/compass_agent/llm/README.md)和[模型应用�
 
 ## 第 15 课 Agent Run
 
-`POST /v1/analysis/runs` 返回 `compass.run` v1 SSE，首包在任何外部派发前提供 Run ID；`POST /v1/analysis/runs/{run_id}/cancel` 受理同一所有者的停止请求。执行内核位于 `src/compass_agent/runtime/`，最多 6 个模型 Step、每步 4 条顺序工具调用，Run 总期限 180 秒。原模型管理、诊断和单次 Chat API 保持原契约。
+`POST /v1/analysis/runs` 返回 `compass.run` v1 SSE，首包在任何外部派发前提供 Run ID；`POST /v1/analysis/runs/{run_id}/cancel` 受理同一所有者的停止请求。执行内核位于 `src/compass_agent/runtime/`，最多 20 个模型 Step、每步 4 条顺序工具调用，Run 总期限 180 秒。原模型管理、诊断和单次 Chat API 保持原契约。
 
-固定 `retail_sales` 工具只接受日期、`channel | product` 维度及商品维度的渠道编码，不接受 SQL 或连接信息。启用工具时成对配置 `COMPASS_RETAIL_RUN_SCOPE` 与 `COMPASS_RETAIL_RUN_READONLY_DSN`；前者绑定唯一 Web tenant/workspace、发布版本、摘要、角色和 Retail tenant，后者只使用发布工具生成的受限只读账号。全空时正常保留零工具 Chat，部分配置或 libpq 取消能力不满足时禁用 Retail。
+固定 `retail_sales` 工具只接受日期、`channel | product` 维度及商品维度的渠道编码，不接受 SQL 或连接信息。Agent 根据已授权的工作区从应用库读取默认 Retail 连接配置，使用发布侧受限只读账号。平台管理员在 Web 的「数据连接」页创建和测试多条 PostgreSQL / MySQL 连接。普通连接通过 `COMPASS_DATA_ALLOWED_ENDPOINTS` 放行额外端点，默认 Retail 继续使用 `COMPASS_RETAIL_ALLOWED_ENDPOINTS`。本地默认连接通过 `pnpm db:seed -F agent` 导入 `COMPASS_RETAIL_RUN_SCOPE` 和 `COMPASS_RETAIL_RUN_READONLY_DSN`，重复导入保留已有记录。无连接或 libpq 取消能力不满足时保留零工具 Chat。
 
 开发配置、课堂问题、对照数字、终止与真实 PostgreSQL 验收见 [课堂复现](../../docs/lesson-15-agent-run.md)。执行内核选择与后续边界见 [ADR 0002](../../docs/adr/0002-agent-execution-kernel.md)。
 
@@ -54,15 +54,17 @@ Base URL 可留空使用 SDK 默认端点；自定义端点须在 `COMPASS_MODEL
 
 ## 两级意图与模型路由
 
-`POST /v1/models/calls` 统一执行两级分类、字典特征提取、选模与单次推理，返回 `RoutedCallResponse`。兼容顶层 `provider_id` 的静态主模型输入；自动模式使用 `main_model={mode:"auto"}`。两种输入互斥，分类始终在服务端完成。Provider 诊断继续使用原单次协议。
+`POST /v1/analysis/runs` 是业务推理入口，根据场景与任务特征选模，再通过 Agent Runtime 推进模型和工具。请求通过 `selection` 选择固定 Provider 或自动路由，服务端通过 `run.routed` 返回实际模型、场景和工具可用状态。旧 `POST /v1/models/calls` 已下线，Provider 诊断和 `GET /v1/models/calls/{call_id}` 继续可用。
 
-[路由模块说明](src/compass_agent/routing/README.md) 登记角色配置、字典派生和次数/时限；闲聊 `SC-39` 固定用 Flash 的独立 prompt 婉拒并引导业务数据任务。本期无新数据库迁移、Harness或Runtime可靠性执行器。
+所有意图场景均可使用 Retail 工具。Agent 在执行时检查当前工作区是否有可用的 Retail 只读连接，以及实际选中的模型是否支持工具调用。连接在 Web 的「数据连接」管理，模型工具能力在「平台模型管理」查看。纯闲聊仍引导回经营分析，明确的经营问题可执行已授权查询。
+
+[路由模块说明](src/compass_agent/routing/README.md) 登记角色配置、字典派生和次数/时限。`SC-39` 仍使用 Flash。路由模块沿用既有模型与调用表。
 
 ## 第 13 课可靠执行
 
 主生成最多两次尝试，分类/诊断/决策各一次；整轮 Chat 共用 180 秒父期限。进程默认 K=8、N=32。已输出片段的中断不自动重试，失败片段不进入后续上下文；取槽后到期正常形成超时摘要，关闭未确认时隔离执行槽。
 
-平台管理员的 `/v1/models/reliability/scenarios` 和 `/v1/models/reliability/runs` 提供固定模拟演示，运行真实 SDK/Runtime/执行器，无真实供应商出站或业务表写入。入口由 BFF 平台权限及可信上下文保护；运行每进程最多一个、最多 20 条调用/20 秒。详见 [演示模块](src/compass_agent/reliability/README.md)。数据库当前 0004，升级和恢复见 [agent/main](db/main/README.md)。
+平台管理员的 `/v1/models/reliability/scenarios` 和 `/v1/models/reliability/runs` 提供固定模拟演示，运行真实 SDK/Runtime/执行器，无真实供应商出站或业务表写入。入口由 BFF 平台权限及可信上下文保护；运行每进程最多一个、最多 20 条调用/20 秒。详见 [演示模块](src/compass_agent/reliability/README.md)。可靠性摘要由 0004 引入，当前数据库版本为 0007，升级和恢复见 [agent/main](db/main/README.md)。
 
 ## 第 14 课调用观测
 
@@ -73,3 +75,17 @@ Agent 使用 OTel 1.45.2 显式关联请求、分类、路由、逻辑调用、�
 ## 第 16 课受控分析
 
 分析 Run 可启用进程内 Todo、独立结果核验、逐次模型预算及确定性停止。启用与课堂演示步骤见 [第 16 课运行说明](../../docs/lesson-16-controlled-autonomy.md)。
+
+## 第 17 课混合工作流
+
+从仓库根运行 `pnpm setup` 安装锁定的 Node runner 依赖，执行 `pnpm db:migrate -F agent` 升级到 0007。开启 `COMPASS_CONTROLLED_AUTONOMY_ENABLED` 和 `COMPASS_HYBRID_WORKFLOW_ENABLED`，并按第 16 课配置模型预算档案与当前工作区的 Retail 连接。用 `COMPASS_WORKFLOW_BUDGET_TENANT_ID`、`COMPASS_WORKFLOW_BUDGET_WORKSPACE_ID` 将合成预算提案限定在课堂工作区。
+
+- 渠道异动诊断通过独立 QuickJS runner 调度只读 SubAgent。保存后按当前用户与工作区注册为模型可调用的具名工具，后续新对话只描述业务问题即可由模型选择复用。既有资产自动纳入，插件页提供查看、改名和启停。「我的工作流」保留手动调试入口。
+- 广告预算调整提案支持直接意图和 Agent 工具两个入口，返回同一 `budget_decision` 待审合同。
+- 每周经营复盘从内置 `SKILL.md` 加载约束，运行受信的 Python 脚本汇总当前 Run 证据。
+
+[Feature 987 技术方案](../../mai-specs/987-lesson-17-hybrid-workflow/design/TECH_DESIGN.md) · [Agent 主库迁移](db/main/README.md)
+
+## 执行过程公开投影
+
+`runtime/execution_trace.py` 持有本次 Run 的统一执行节点，将主循环、现有工具、Workflow、Skill 和临时 SubAgent 的安全状态发布为 `compass.execution.node@1`。来源、环境和并行关系有独立字段，完整参数、私有推理与工具观察仍留在执行侧。QuickJS 任务函数的派发可携并行 groupId；完整工具执行及异步调度上下文在第 18 课完善。当前节点无需新增迁移，持久化事件由第 19 课承接。

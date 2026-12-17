@@ -193,7 +193,7 @@ class RunControl:
         if self.stop_reason is None:
             self._mark_deadline()
             self.stop_reason = self.stop_reason or reason
-            if self.phase is not None and not self.phase.done():
+            if self.phase is not None and not self.phase.done() and not self.phase.cancelling():
                 self.phase.cancel()
         return AnalysisCancelAccepted(runId=str(self.id), status="accepted")
 
@@ -248,7 +248,8 @@ class RunControl:
     async def _cancel_phase(self, phase: asyncio.Task, *, phase_started: bool) -> None:
         """Cancel and settle a phase without losing its explicit cleanup receipt."""
 
-        phase.cancel()
+        if not phase.done() and not phase.cancelling():
+            phase.cancel()
         try:
             await phase
         except PhaseCanceled as error:

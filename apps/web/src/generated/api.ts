@@ -72,6 +72,162 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/analysis/workflows": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Assets */
+        get: operations["list_assets_v1_analysis_workflows_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/analysis/workflows/drafts/{draft_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Draft */
+        get: operations["get_draft_v1_analysis_workflows_drafts__draft_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/analysis/workflows/drafts/{draft_id}/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Confirm Draft */
+        post: operations["confirm_draft_v1_analysis_workflows_drafts__draft_id__confirm_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/analysis/workflows/{asset_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Asset */
+        get: operations["get_asset_v1_analysis_workflows__asset_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Patch Asset */
+        patch: operations["patch_asset_v1_analysis_workflows__asset_id__patch"];
+        trace?: never;
+    };
+    "/v1/data/connections": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Data Connections */
+        get: operations["list_data_connections_v1_data_connections_get"];
+        put?: never;
+        /** Create Data Connection */
+        post: operations["create_data_connection_v1_data_connections_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/data/connections/{connection_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Update Data Connection */
+        patch: operations["update_data_connection_v1_data_connections__connection_id__patch"];
+        trace?: never;
+    };
+    "/v1/data/connections/{connection_id}/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Test Data Connection */
+        post: operations["test_data_connection_v1_data_connections__connection_id__test_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/data/retail-connection": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Retail Connection Status */
+        get: operations["retail_connection_status_v1_data_retail_connection_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Save Retail Connection */
+        patch: operations["save_retail_connection_v1_data_retail_connection_patch"];
+        trace?: never;
+    };
+    "/v1/data/retail-connection/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Test Retail Connection */
+        post: operations["test_retail_connection_v1_data_retail_connection_test_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/demo/overview": {
         parameters: {
             query?: never;
@@ -341,7 +497,7 @@ export interface components {
              * Terminalstatus
              * @enum {string}
              */
-            terminalStatus: "completed" | "failed" | "canceled" | "cleanup_unconfirmed";
+            terminalStatus: "completed" | "waiting" | "failed" | "canceled" | "cleanup_unconfirmed";
         };
         /** AnalysisFileNone */
         AnalysisFileNone: {
@@ -409,6 +565,13 @@ export interface components {
              */
             requestId: string;
             selection: components["schemas"]["MainModelSelection"];
+            /**
+             * Showcase
+             * @default null
+             */
+            showcase: ("dynamic_workflow" | "budget_proposal" | "weekly_review") | null;
+            /** @default null */
+            workflowAssetRef: components["schemas"]["WorkflowAssetRef"] | null;
         };
         /** AttemptSummary */
         AttemptSummary: {
@@ -489,6 +652,32 @@ export interface components {
         AvailableModels: {
             /** Items */
             items: components["schemas"]["AvailableModel"][];
+        };
+        /** BudgetProposal */
+        BudgetProposal: {
+            /**
+             * Campaignkey
+             * @constant
+             */
+            campaignKey: "classroom-retail";
+            /** Deltacent */
+            deltaCent: string;
+            /** Evidencerefs */
+            evidenceRefs: string[];
+            /** Proposalid */
+            proposalId: string;
+            /**
+             * Revision
+             * @default 1
+             * @constant
+             */
+            revision: 1;
+            /** Summary */
+            summary: string;
+            /** Tenantid */
+            tenantId: string;
+            /** Workspaceid */
+            workspaceId: string;
         };
         /** CallOutcome */
         CallOutcome: {
@@ -797,6 +986,115 @@ export interface components {
              */
             type: "classification_status";
         };
+        /** DataConnectionFields */
+        DataConnectionFields: {
+            /** Database Name */
+            database_name: string;
+            /**
+             * Engine
+             * @enum {string}
+             */
+            engine: "postgresql" | "mysql";
+            /** Host */
+            host: string;
+            /** Name */
+            name: string;
+            /** Port */
+            port: number;
+            /**
+             * Retail Tenant Id
+             * @default null
+             */
+            retail_tenant_id: number | null;
+            /** Role */
+            role: string;
+            /**
+             * Sslmode
+             * @enum {string}
+             */
+            sslmode: "disable" | "prefer" | "require" | "verify-full";
+        };
+        /** DataConnectionList */
+        DataConnectionList: {
+            /** Items */
+            items: components["schemas"]["DataConnectionView"][];
+        };
+        /** DataConnectionSave */
+        DataConnectionSave: {
+            /** Database Name */
+            database_name: string;
+            /**
+             * Engine
+             * @enum {string}
+             */
+            engine: "postgresql" | "mysql";
+            /** Host */
+            host: string;
+            /** Name */
+            name: string;
+            /**
+             * Password
+             * @default null
+             */
+            password: string | null;
+            /** Port */
+            port: number;
+            /**
+             * Retail Tenant Id
+             * @default null
+             */
+            retail_tenant_id: number | null;
+            /** Revision */
+            revision: number;
+            /** Role */
+            role: string;
+            /**
+             * Sslmode
+             * @enum {string}
+             */
+            sslmode: "disable" | "prefer" | "require" | "verify-full";
+        };
+        /** DataConnectionView */
+        DataConnectionView: {
+            /** Database Name */
+            database_name: string;
+            /**
+             * Engine
+             * @enum {string}
+             */
+            engine: "postgresql" | "mysql";
+            /** Host */
+            host: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            /**
+             * Password Configured
+             * @default true
+             * @constant
+             */
+            password_configured: true;
+            /** Port */
+            port: number;
+            /**
+             * Retail Tenant Id
+             * @default null
+             */
+            retail_tenant_id: number | null;
+            /** Revision */
+            revision: number;
+            /** Role */
+            role: string;
+            /**
+             * Sslmode
+             * @enum {string}
+             */
+            sslmode: "disable" | "prefer" | "require" | "verify-full";
+        };
         /** DecisionAnswer */
         DecisionAnswer: {
             /**
@@ -926,6 +1224,68 @@ export interface components {
              */
             start_date: string;
         };
+        /** ExecutionDisplay */
+        ExecutionDisplay: {
+            /** Inputpreview */
+            inputPreview?: string | null;
+            /**
+             * Language
+             * @enum {string}
+             */
+            language?: "text" | "json" | "sql" | "javascript" | "python";
+            /** Outputpreview */
+            outputPreview?: string | null;
+            /**
+             * Policy
+             * @enum {string}
+             */
+            policy?: "summary" | "preview";
+        };
+        /** ExecutionEnvironment */
+        ExecutionEnvironment: {
+            /** Environmentid */
+            environmentId?: string | null;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "service" | "quickjs" | "sandbox";
+            /** Runtime */
+            runtime?: string | null;
+        };
+        /** ExecutionOrigin */
+        ExecutionOrigin: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "builtin" | "mcp";
+            /** Serverid */
+            serverId?: string | null;
+            /** Servername */
+            serverName?: string | null;
+            /** Toolname */
+            toolName?: string | null;
+        };
+        /** ExecutionSkill */
+        ExecutionSkill: {
+            /** Name */
+            name: string;
+            /**
+             * Stage
+             * @enum {string}
+             */
+            stage: "load" | "script";
+            /** Version */
+            version: string;
+        };
+        /** ExecutionSubAgent */
+        ExecutionSubAgent: {
+            /** Childrunid */
+            childRunId?: string | null;
+            /** Name */
+            name: string;
+        };
         /** ExecutionSummary */
         ExecutionSummary: {
             /** Attempts */
@@ -948,6 +1308,20 @@ export interface components {
              * @constant
              */
             version: 1;
+        };
+        /** ExecutionWorkflow */
+        ExecutionWorkflow: {
+            /** Assetid */
+            assetId?: string | null;
+            /**
+             * Mode
+             * @enum {string}
+             */
+            mode: "generated" | "reused" | "fixed";
+            /** Name */
+            name?: string | null;
+            /** Version */
+            version?: number | null;
         };
         /** FinalEvent */
         FinalEvent: {
@@ -1080,6 +1454,11 @@ export interface components {
             thinking: boolean;
             /** Tools */
             tools?: components["schemas"]["ToolDefinition"][];
+        };
+        /** HTTPValidationError */
+        HTTPValidationError: {
+            /** Detail */
+            detail?: components["schemas"]["ValidationError"][];
         };
         /** Health */
         Health: {
@@ -1575,6 +1954,89 @@ export interface components {
         };
         /** @enum {string} */
         ReliabilityScenario: "success" | "rate_limit" | "unavailable" | "exhausted" | "authentication" | "timeout" | "interrupted" | "schema_invalid" | "cancel" | "concurrency" | "cleanup_failed";
+        /** RetailConnectionFields */
+        RetailConnectionFields: {
+            /** Database Name */
+            database_name: string;
+            /** Host */
+            host: string;
+            /** Port */
+            port: number;
+            /** Retail Tenant Id */
+            retail_tenant_id: number;
+            /** Role */
+            role: string;
+            /**
+             * Sslmode
+             * @enum {string}
+             */
+            sslmode: "disable" | "prefer" | "require" | "verify-full";
+        };
+        /** RetailConnectionSave */
+        RetailConnectionSave: {
+            /** Database Name */
+            database_name: string;
+            /** Host */
+            host: string;
+            /**
+             * Password
+             * @default null
+             */
+            password: string | null;
+            /** Port */
+            port: number;
+            /** Retail Tenant Id */
+            retail_tenant_id: number;
+            /** Revision */
+            revision: number;
+            /** Role */
+            role: string;
+            /**
+             * Sslmode
+             * @enum {string}
+             */
+            sslmode: "disable" | "prefer" | "require" | "verify-full";
+        };
+        /** RetailConnectionStatus */
+        RetailConnectionStatus: {
+            connection: components["schemas"]["RetailConnectionView"] | null;
+        };
+        /** RetailConnectionTest */
+        RetailConnectionTest: {
+            /** Revision */
+            revision: number;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "ok" | "connection_failed" | "identity_mismatch" | "unavailable";
+        };
+        /** RetailConnectionView */
+        RetailConnectionView: {
+            /** Database Name */
+            database_name: string;
+            /** Host */
+            host: string;
+            /**
+             * Password Configured
+             * @default true
+             * @constant
+             */
+            password_configured: true;
+            /** Port */
+            port: number;
+            /** Retail Tenant Id */
+            retail_tenant_id: number;
+            /** Revision */
+            revision: number;
+            /** Role */
+            role: string;
+            /**
+             * Sslmode
+             * @enum {string}
+             */
+            sslmode: "disable" | "prefer" | "require" | "verify-full";
+        };
         /** RouteSelectedEvent */
         RouteSelectedEvent: {
             /**
@@ -1716,7 +2178,7 @@ export interface components {
              * Outcome
              * @enum {string}
              */
-            outcome: "completed" | "failed" | "budget_exhausted" | "human_required" | "canceled" | "cleanup_unconfirmed";
+            outcome: "completed" | "waiting" | "failed" | "budget_exhausted" | "human_required" | "canceled" | "cleanup_unconfirmed";
             /** Partial */
             partial: components["schemas"]["RunVerifiedSummary"][];
             /** Planversion */
@@ -1801,6 +2263,52 @@ export interface components {
         RunContractModel: Record<string, never>;
         /** RunEmpty */
         RunEmpty: Record<string, never>;
+        /**
+         * RunExecutionNode
+         * @description Public execution snapshot. Raw prompts, credentials and model reasoning stay private.
+         */
+        RunExecutionNode: {
+            /** Dependson */
+            dependsOn?: string[];
+            display?: components["schemas"]["ExecutionDisplay"];
+            /** Endedatms */
+            endedAtMs?: number | null;
+            executor?: components["schemas"]["ExecutionEnvironment"] | null;
+            /** Id */
+            id: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "model" | "narration" | "tool" | "workflow" | "skill" | "subagent" | "group";
+            /** Modelcallid */
+            modelCallId?: string | null;
+            origin?: components["schemas"]["ExecutionOrigin"] | null;
+            /** Parentid */
+            parentId?: string | null;
+            /** Revision */
+            revision: number;
+            /** Scheduling */
+            scheduling?: ("sequential" | "parallel") | null;
+            skill?: components["schemas"]["ExecutionSkill"] | null;
+            /** Startedatms */
+            startedAtMs: number;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "preparing" | "running" | "completed" | "empty" | "failed" | "canceled" | "waiting" | "incomplete";
+            /** Stepid */
+            stepId?: string | null;
+            subagent?: components["schemas"]["ExecutionSubAgent"] | null;
+            /** Summary */
+            summary?: string | null;
+            /** Title */
+            title: string;
+            /** Toolcallid */
+            toolCallId?: string | null;
+            workflow?: components["schemas"]["ExecutionWorkflow"] | null;
+        };
         /** RunExtensionPayload */
         RunExtensionPayload: {
             /** Data */
@@ -1820,7 +2328,7 @@ export interface components {
              * Errorcode
              * @enum {string}
              */
-            errorCode: "model_failed" | "model_incomplete" | "model_unavailable" | "run_timeout" | "context_limit" | "step_limit" | "internal_error";
+            errorCode: "model_failed" | "model_incomplete" | "model_unavailable" | "run_timeout" | "context_limit" | "workflow_unavailable" | "workflow_failed" | "step_limit" | "internal_error";
             /**
              * @description discriminator enum property added by openapi-typescript
              * @enum {string}
@@ -1832,7 +2340,7 @@ export interface components {
             /** Durationms */
             durationMs?: number | null;
             /** Payload */
-            payload: components["schemas"]["RunCompleted"] | components["schemas"]["RunFailed"] | components["schemas"]["RunCanceled"] | components["schemas"]["RunCleanupUnconfirmed"];
+            payload: components["schemas"]["RunCompleted"] | components["schemas"]["RunWaiting"] | components["schemas"]["RunFailed"] | components["schemas"]["RunCanceled"] | components["schemas"]["RunCleanupUnconfirmed"];
             /**
              * @description discriminator enum property added by openapi-typescript
              * @enum {string}
@@ -1927,6 +2435,18 @@ export interface components {
              */
             status: "pending" | "failed" | "verified" | "skipped";
         };
+        /** RunToolPreparation */
+        RunToolPreparation: {
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "preparing" | "prepared";
+            /** Stepid */
+            stepId: string;
+            /** Toolindex */
+            toolIndex: number;
+        };
         /** RunVerifiedSummary */
         RunVerifiedSummary: {
             /** Channelcode */
@@ -1950,6 +2470,65 @@ export interface components {
             stepId: string;
             /** Toolcallid */
             toolCallId: string;
+        };
+        /** RunWaiting */
+        RunWaiting: {
+            /**
+             * Continuation
+             * @default apply_budget
+             * @constant
+             */
+            continuation: "apply_budget";
+            /**
+             * Nodekey
+             * @default budget_decision
+             * @constant
+             */
+            nodeKey: "budget_decision";
+            proposal: components["schemas"]["BudgetProposal"];
+            /** Runid */
+            runId: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            status: "waiting";
+            /** Waitid */
+            waitId: string;
+        };
+        /** RunWorkflowAsset */
+        RunWorkflowAsset: {
+            /** Assetid */
+            assetId: string;
+            /**
+             * Definitionversion
+             * @constant
+             */
+            definitionVersion: 1;
+            /** Name */
+            name: string;
+        };
+        /** RunWorkflowProgress */
+        RunWorkflowProgress: {
+            /** @default null */
+            asset: components["schemas"]["RunWorkflowAsset"] | null;
+            /**
+             * Detail
+             * @default null
+             */
+            detail: string | null;
+            /** Key */
+            key: string;
+            /**
+             * Source
+             * @enum {string}
+             */
+            source: "dynamic" | "fixed" | "skill";
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "running" | "completed" | "failed" | "canceled" | "waiting";
         };
         /** SavedProvider */
         SavedProvider: {
@@ -2430,9 +3009,116 @@ export interface components {
              * Purpose
              * @enum {string}
              */
-            purpose: "manage" | "test" | "chat" | "module_read";
+            purpose: "manage" | "test" | "chat" | "module_read" | "data_manage";
             /** Scope */
             scope: components["schemas"]["PlatformScope"] | components["schemas"]["TenantScope"];
+        };
+        /** ValidationError */
+        ValidationError: {
+            /** Context */
+            ctx?: Record<string, never>;
+            /** Input */
+            input?: unknown;
+            /** Location */
+            loc: (string | number)[];
+            /** Message */
+            msg: string;
+            /** Error Type */
+            type: string;
+        };
+        /** WorkflowAssetList */
+        WorkflowAssetList: {
+            /** Items */
+            items: components["schemas"]["WorkflowAssetView"][];
+            /**
+             * Nextcursor
+             * @default null
+             */
+            nextCursor: string | null;
+        };
+        /** WorkflowAssetPatch */
+        WorkflowAssetPatch: {
+            /** Metadatarevision */
+            metadataRevision: number;
+            /** Name */
+            name: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "active" | "disabled";
+        };
+        /** WorkflowAssetRef */
+        WorkflowAssetRef: {
+            /**
+             * Assetid
+             * Format: uuid
+             */
+            assetId: string;
+            baseline: components["schemas"]["RunPeriod"];
+            current: components["schemas"]["RunPeriod"];
+            /**
+             * Definitionversion
+             * @constant
+             */
+            definitionVersion: 1;
+        };
+        /** WorkflowAssetView */
+        WorkflowAssetView: {
+            /**
+             * Assetid
+             * Format: uuid
+             */
+            assetId: string;
+            /**
+             * Definitionversion
+             * @constant
+             */
+            definitionVersion: 1;
+            /**
+             * Entrycontract
+             * @enum {string}
+             */
+            entryContract: "channel_attribution@1" | "channel_overview@1";
+            /** Metadatarevision */
+            metadataRevision: number;
+            /** Name */
+            name: string;
+            /**
+             * Scriptsource
+             * @default null
+             */
+            scriptSource: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "active" | "disabled";
+        };
+        /** WorkflowDraftConfirm */
+        WorkflowDraftConfirm: {
+            /** Name */
+            name: string;
+        };
+        /** WorkflowDraftView */
+        WorkflowDraftView: {
+            args: components["schemas"]["WorkflowPeriods"];
+            /**
+             * Entrycontract
+             * @enum {string}
+             */
+            entryContract: "channel_attribution@1" | "channel_overview@1";
+            /** Name */
+            name: string;
+            /** Scriptsource */
+            scriptSource: string;
+            /** Summary */
+            summary: string;
+        };
+        /** WorkflowPeriods */
+        WorkflowPeriods: {
+            baseline: components["schemas"]["RunPeriod"];
+            current: components["schemas"]["RunPeriod"];
         };
     };
     responses: never;
@@ -2630,6 +3316,739 @@ export interface operations {
             };
             /** @description Too Many Requests */
             429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelErrorResponse"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelErrorResponse"];
+                };
+            };
+        };
+    };
+    list_assets_v1_analysis_workflows_get: {
+        parameters: {
+            query?: {
+                cursor?: string | null;
+            };
+            header?: {
+                authorization?: string | null;
+                "x-compass-context"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkflowAssetList"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_draft_v1_analysis_workflows_drafts__draft_id__get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-compass-context"?: string | null;
+            };
+            path: {
+                draft_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkflowDraftView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    confirm_draft_v1_analysis_workflows_drafts__draft_id__confirm_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-compass-context"?: string | null;
+            };
+            path: {
+                draft_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkflowDraftConfirm"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkflowAssetView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_asset_v1_analysis_workflows__asset_id__get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-compass-context"?: string | null;
+            };
+            path: {
+                asset_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkflowAssetView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    patch_asset_v1_analysis_workflows__asset_id__patch: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-compass-context"?: string | null;
+            };
+            path: {
+                asset_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkflowAssetPatch"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkflowAssetView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_data_connections_v1_data_connections_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-compass-context"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DataConnectionList"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelErrorResponse"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelErrorResponse"];
+                };
+            };
+        };
+    };
+    create_data_connection_v1_data_connections_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-compass-context"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DataConnectionSave"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DataConnectionView"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelErrorResponse"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelErrorResponse"];
+                };
+            };
+        };
+    };
+    update_data_connection_v1_data_connections__connection_id__patch: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-compass-context"?: string | null;
+            };
+            path: {
+                connection_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DataConnectionSave"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DataConnectionView"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelErrorResponse"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelErrorResponse"];
+                };
+            };
+        };
+    };
+    test_data_connection_v1_data_connections__connection_id__test_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-compass-context"?: string | null;
+            };
+            path: {
+                connection_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RetailConnectionTest"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelErrorResponse"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelErrorResponse"];
+                };
+            };
+        };
+    };
+    retail_connection_status_v1_data_retail_connection_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-compass-context"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RetailConnectionStatus"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelErrorResponse"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelErrorResponse"];
+                };
+            };
+        };
+    };
+    save_retail_connection_v1_data_retail_connection_patch: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-compass-context"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RetailConnectionSave"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RetailConnectionView"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelErrorResponse"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelErrorResponse"];
+                };
+            };
+        };
+    };
+    test_retail_connection_v1_data_retail_connection_test_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-compass-context"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RetailConnectionTest"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
                 headers: {
                     [name: string]: unknown;
                 };

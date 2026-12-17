@@ -37,6 +37,9 @@ async function enter(page: Page, context: BrowserContext) {
   const requests: AnalysisRequest[] = [];
   let release: (() => void) | undefined;
   let hold = false;
+  await page.route("**/api/web/v1/analysis/workflows?**", (route) =>
+    route.fulfill({ status: 404, json: { error: { code: "not_found", message: "未启用" } } }),
+  );
   await page.route("**/api/web/v1/models/available?**", async (route) => {
     await route.fulfill({
       headers: { "X-Compass-View-Revision": revision, "Cache-Control": "no-store" },

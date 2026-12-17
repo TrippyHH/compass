@@ -37,6 +37,7 @@ group("plugins", "插件", "workspace", "module.plugins", [
   ["plugins-skills", "Skill", "plugins/skills"],
   ["plugins-prompts", "Prompt", "plugins/prompts"],
   ["plugins-agents", "Agent", "plugins/agents"],
+  ["plugins-workflows", "Workflow", "plugins/workflows", "implemented"],
   ["plugins-templates", "报告模板", "plugins/report-templates"],
   ["plugins-datasets", "数据集", "plugins/datasets"],
 ]);

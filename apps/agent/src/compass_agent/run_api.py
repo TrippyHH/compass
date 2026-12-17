@@ -12,9 +12,11 @@ from fastapi import APIRouter, Depends, Request, Response
 from fastapi.responses import StreamingResponse
 from starlette.requests import ClientDisconnect
 
+from compass_agent.database import get_engine
 from compass_agent.model_api import get_model_service, require, trusted_context
 from compass_agent.models.errors import ModelError
 from compass_agent.models.service import ModelService
+from compass_agent.retail_connections import RetailConnections
 from compass_agent.routing.service import RoutingService
 from compass_agent.runtime.autonomy import AutonomyLimits
 from compass_agent.runtime.control import (
@@ -41,6 +43,7 @@ from compass_agent.schemas import (
     TrustedContext,
 )
 from compass_agent.settings import get_settings
+from compass_agent.workflow_assets import WorkflowAssets
 
 logger = logging.getLogger(__name__)
 
@@ -189,14 +192,24 @@ RunContext = Annotated[TrustedContext, Depends(require_run_context)]
 
 
 def get_agent_executor(
+    request: Request,
     _context: RunContext,
     service: Annotated[ModelService, Depends(get_model_service)],
 ) -> AgentExecutor:
     settings = get_settings()
+    connections = RetailConnections(get_engine(), settings)
     return AgentExecutor(
         service,
         RoutingService(service),
-        settings,
+        connections.binding_for_run,
+        budget_campaign_scope=(
+            settings.compass_workflow_budget_tenant_id,
+            settings.compass_workflow_budget_workspace_id,
+        ),
+        workflow_assets=WorkflowAssets(get_engine())
+        if settings.compass_hybrid_workflow_enabled and settings.compass_controlled_autonomy_enabled
+        else None,
+        workflow_drafts=request.app.state.workflow_drafts,
         autonomy_profiles=tuple(settings.compass_autonomy_model_profiles)
         if settings.compass_controlled_autonomy_enabled
         else None,

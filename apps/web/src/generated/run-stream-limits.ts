@@ -3,7 +3,7 @@ export const RUN_STREAM_VERSION = 1 as const;
 export const RUN_STREAM_LIMITS = {
   frameBytes: 262144,
   streamBytes: 4194304,
-  events: 320,
+  events: 1024,
   batchItems: 16,
   batchBytes: 32768,
   batchWaitMs: 24,
@@ -17,4 +17,6 @@ export const RUN_STREAM_LIMITS = {
   fileRows: 200,
   steps: 20,
   toolsPerStep: 4,
+  executionNodes: 256,
+  executionDepth: 12,
 } as const;
