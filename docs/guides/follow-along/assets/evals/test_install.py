@@ -45,9 +45,7 @@ class PortableInstall(unittest.TestCase):
             for ref in re.findall(r"\]\(([^)]+)\)", doc.read_text(encoding="utf-8")):
                 if "://" not in ref and not ref.startswith("#"):
                     target = (doc.parent / ref.split("#")[0]).resolve()
-                    self.assertTrue(
-                        target.is_relative_to(config) and target.exists(), ref
-                    )
+                    self.assertTrue(target.is_relative_to(config) and target.exists(), ref)
         tool = config / "skills/compass-prepare/scripts/lesson.py"
         result = subprocess.check_output(
             [sys.executable, "-B", tool, "inspect", "--root", moved, "--lesson", "11"],

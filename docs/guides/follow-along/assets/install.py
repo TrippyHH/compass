@@ -28,7 +28,9 @@ def install(destination, dry_run=False):
             raise ValueError(f"请核对目标位置 {target}")
         for item in sorted(folder.rglob("*")):
             relative = item.relative_to(folder)
-            if "evals" in relative.parts or any(part.startswith(".") or part == "__pycache__" for part in relative.parts):
+            if "evals" in relative.parts or any(
+                part.startswith(".") or part == "__pycache__" for part in relative.parts
+            ):
                 continue
             if item.is_symlink() or item.suffix == ".pyc":
                 continue

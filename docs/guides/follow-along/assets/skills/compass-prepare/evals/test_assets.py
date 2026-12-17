@@ -205,9 +205,7 @@ class AssetTests(unittest.TestCase):
         )
         sha = self.snapshot()
         self.assertEqual(set(collect(self.repo, sha, 24, "design")[1]), expected)
-        self.assertEqual(
-            set(collect(self.repo, sha, 24, "spec")[1]), {"spec/PRD.md", "BRIEF.md"}
-        )
+        self.assertEqual(set(collect(self.repo, sha, 24, "spec")[1]), {"spec/PRD.md", "BRIEF.md"})
         for content in ("", "version https://git-lfs.github.com/spec/v1"):
             (folder / "design/TECH_DESIGN.md").write_text(content)
             with self.assertRaises(MissingDesign):
@@ -217,7 +215,9 @@ class AssetTests(unittest.TestCase):
         folder = self.feature("900-lesson-14-abc", "spec/PRD.md", "context/demo.png")
         payload = b"lesson material"
         oid = hashlib.sha256(payload).hexdigest()
-        pointer = f"version https://git-lfs.github.com/spec/v1\noid sha256:{oid}\nsize {len(payload)}\n"
+        pointer = (
+            f"version https://git-lfs.github.com/spec/v1\noid sha256:{oid}\nsize {len(payload)}\n"
+        )
         (folder / "context/demo.png").write_text(pointer)
         sha = self.snapshot()
         cache = self.repo / ".git/lfs/objects" / oid[:2] / oid[2:4] / oid
@@ -241,9 +241,7 @@ class AssetTests(unittest.TestCase):
             collect(self.repo, sha, 14, "spec", fetch=fill)[1]["context/demo.png"],
             payload,
         )
-        self.assertEqual(
-            collect(self.repo, sha, 14, "spec")[1]["context/demo.png"], payload
-        )
+        self.assertEqual(collect(self.repo, sha, 14, "spec")[1]["context/demo.png"], payload)
 
     def test_lfs_fetch_only_from_course_origin_at_selected_revision(self):
         scope = "mai-specs/900-lesson-14-abc/context/**"

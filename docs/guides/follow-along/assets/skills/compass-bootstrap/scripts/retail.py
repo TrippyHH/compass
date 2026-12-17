@@ -94,11 +94,7 @@ def local_service(project_name, port, confirmed_id):
     if not re.fullmatch(r"unix:///[^\r\n]+|npipe:////\./pipe/[\w.-]+", host):
         raise Blocked("只允许本机 Docker socket 或本机命名管道")
     docker = ["docker", "--host", host]
-    env = {
-        k: v
-        for k, v in os.environ.items()
-        if k not in ("DOCKER_CONTEXT", "DOCKER_HOST")
-    }
+    env = {k: v for k, v in os.environ.items() if k not in ("DOCKER_CONTEXT", "DOCKER_HOST")}
     cid = command(
         [
             *docker,

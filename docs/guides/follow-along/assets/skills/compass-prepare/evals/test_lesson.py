@@ -166,8 +166,10 @@ esac
         self.cli("prepare", 24)
         record = self.context(24) / "preparation.json"
         record.unlink()
-        note = put(self.context(24) / "准备记录.md",
-                   f"main: {self.source}\nbranch: practice/l24\nstart: {self.previous}\n")
+        note = put(
+            self.context(24) / "准备记录.md",
+            f"main: {self.source}\nbranch: practice/l24\nstart: {self.previous}\n",
+        )
         put(self.ref / "note.txt", "new main")
         self.commit(self.ref, "later")
         self.assertEqual(self.cli("prepare", 24)["source"], self.source)

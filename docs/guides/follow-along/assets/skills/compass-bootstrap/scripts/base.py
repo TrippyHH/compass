@@ -106,15 +106,11 @@ def stage(base, source, offline):
         return "reused"
     if source is None and offline:
         raise ValueError("离线初始化请用 --source 指定含 v0.0.1 的本地 Compass 仓库")
-    with tempfile.TemporaryDirectory(
-        dir=base.parent, prefix=".compass-bootstrap-"
-    ) as folder:
+    with tempfile.TemporaryDirectory(dir=base.parent, prefix=".compass-bootstrap-") as folder:
         work = Path(folder)
         repo = source or checkout(work, lfs=False)
         if (
-            git(repo, "rev-parse", "--verify", f"refs/tags/{TAG}^{{commit}}")
-            .decode()
-            .strip()
+            git(repo, "rev-parse", "--verify", f"refs/tags/{TAG}^{{commit}}").decode().strip()
             != COMMIT
         ):
             raise ValueError("请核对 v0.0.1 的脚手架提交")
@@ -141,9 +137,7 @@ def data(base, source, bundle, offline):
         if digest(target) != ARCHIVE_SHA:
             raise ValueError("已有零售压缩包摘要不符，原文件已保留")
         return "reused"
-    with tempfile.TemporaryDirectory(
-        dir=base.parent, prefix=".compass-bootstrap-"
-    ) as folder:
+    with tempfile.TemporaryDirectory(dir=base.parent, prefix=".compass-bootstrap-") as folder:
         work = Path(folder)
         candidate = bundle or (source / RETAIL if source else None)
         if bundle is None and (
@@ -176,8 +170,7 @@ def main():
             not root.is_dir()
             or root.name == ".compass-base"
             or any(
-                (p / "mai-specs").is_dir() and (p / "apps").is_dir()
-                for p in (root, *root.parents)
+                (p / "mai-specs").is_dir() and (p / "apps").is_dir() for p in (root, *root.parents)
             )
         ):
             raise ValueError("请选择练习父目录，避免嵌套到已有工程")

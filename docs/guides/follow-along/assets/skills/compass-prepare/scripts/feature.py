@@ -24,9 +24,7 @@ def layout(specs, route):
             matches = [item["path"] for item in items if item["id"] == key]
             if (
                 len(matches) != 1
-                or not re.fullmatch(
-                    r"(?:[a-zA-Z0-9_-]+/)+[a-zA-Z0-9_.-]+\.md", matches[0]
-                )
+                or not re.fullmatch(r"(?:[a-zA-Z0-9_-]+/)+[a-zA-Z0-9_.-]+\.md", matches[0])
                 or matches[0].split("/")[0].lower() == "context"
             ):
                 raise ValueError(f"请核对个人 Feature 的 {key} 路径契约")
@@ -63,10 +61,7 @@ def materials(project, state, paths):
                 "context/tech_design.md",
                 "context/tech_design.v2.md",
             }:
-                if any(
-                    src.read_bytes() == lesson.local(snapshot, p).read_bytes()
-                    for p in entries
-                ):
+                if any(src.read_bytes() == lesson.local(snapshot, p).read_bytes() for p in entries):
                     continue
                 raise ValueError(f"课程上下文含同名主文档，请核对 {name}")
             dest = name
@@ -92,9 +87,7 @@ def materials(project, state, paths):
 def invoke(project, skill, params):
     script = skill / "scripts/init-feature.mjs"
     if not script.is_file():
-        raise ValueError(
-            "缺少 my-create-feature，请核对项目级 My AI Infra 装配或指定 --skill-dir"
-        )
+        raise ValueError("缺少 my-create-feature，请核对项目级 My AI Infra 装配或指定 --skill-dir")
     for check in (True, False):
         result = subprocess.run(
             [
@@ -111,9 +104,7 @@ def invoke(project, skill, params):
             errors="replace",
         )
         if result.returncode:
-            raise ValueError(
-                f"my-create-feature 未完成，保留现有工程。{result.stderr.strip()}"
-            )
+            raise ValueError(f"my-create-feature 未完成，保留现有工程。{result.stderr.strip()}")
         info = json.loads(result.stdout)
         if check and (not info.get("ready") or info.get("created")):
             raise ValueError("my-create-feature 预检未通过")
@@ -228,13 +219,10 @@ def migrate_duplicates(folder, state, paths, copies, index, bound):
         matches = [
             line
             for line in lines
-            if line.rstrip("\r\n") in (link, pending)
-            or original.fullmatch(line.rstrip("\r\n"))
+            if line.rstrip("\r\n") in (link, pending) or original.fullmatch(line.rstrip("\r\n"))
         ]
         if not bound or len(matches) != 1:
-            raise ValueError(
-                f"已有同名素材缺少唯一、未修改的建档记录，保留并核对 {old}"
-            )
+            raise ValueError(f"已有同名素材缺少唯一、未修改的建档记录，保留并核对 {old}")
         retire[old] = (src, pending)
         index = index.replace(matches[0], pending + "\n", 1)
     return retire, index
@@ -251,8 +239,7 @@ def reference_text(state, name, src, paths):
     if src:
         text += "以下为课程原文。历史授权、状态和操作说明仅供参考。\n\n"
         text += "".join(
-            "> " + line + "\n"
-            for line in src.read_text(encoding="utf-8-sig").splitlines()
+            "> " + line + "\n" for line in src.read_text(encoding="utf-8-sig").splitlines()
         )
     return text
 
@@ -262,11 +249,7 @@ def replace_header(dest, before, text):
         tmp.write(text.encode())
     temp = Path(tmp.name)
     try:
-        if (
-            dest.is_symlink()
-            or dest.stat().st_nlink != 1
-            or dest.read_bytes() != before
-        ):
+        if dest.is_symlink() or dest.stat().st_nlink != 1 or dest.read_bytes() != before:
             raise ValueError(f"个人资料已变化，保留并核对 {dest}")
         temp.chmod(dest.stat().st_mode & 0o777)
         temp.replace(dest)
@@ -288,9 +271,7 @@ def copy_missing(folder, state, paths, copies, bound):
             if any(p.exists() and not p.is_dir() for p in dest.parents):
                 raise ValueError(f"工作副本父目录冲突 {dest}")
             planned[dest] = src
-    marker = (
-        f"<!-- compass-source L{state['lesson']} {state['source']} {state['route']} -->"
-    )
+    marker = f"<!-- compass-source L{state['lesson']} {state['source']} {state['route']} -->"
     snapshot = lesson.local(Path(state["directory"]), state["context"])
     for name in ("BRIEF.md", "context/_INDEX.md"):
         dest = lesson.local(folder, name)
@@ -355,35 +336,27 @@ def start(args):
             )
         args.project = ready[0]
     state = lesson.run(
-        argparse.Namespace(
-            action="status", mode=None, base_tag=None, ref_tag=None, **vars(args)
-        )
+        argparse.Namespace(action="status", mode=None, base_tag=None, ref_tag=None, **vars(args))
     )
     if state["needs_verify"]:
         raise ValueError("请先在同一工程复跑起点验证")
     project = Path(state["directory"])
     specs = lesson.local(project, "mai-specs")
     paths = layout(specs, args.route)
-    binding = lesson.local(
-        project, f"course-context/L{args.lesson}/feature-{args.route}.json"
-    )
+    binding = lesson.local(project, f"course-context/L{args.lesson}/feature-{args.route}.json")
     slug = f"practice-l{args.lesson}-{args.route}"
     folder = resolve_feature(specs, state, binding, slug, args.feature, paths)
     copies = materials(project, state, paths)
     created = folder is None
     if created:
         skill = args.skill_dir or project / ".agents/skills/my-create-feature"
-        folder = create(
-            project, state, copies[paths["prd"]], slug, paths, skill.resolve()
-        )
+        folder = create(project, state, copies[paths["prd"]], slug, paths, skill.resolve())
     changes = copy_missing(folder, state, paths, copies, binding.is_file())
     record = {k: state[k] for k in ("lesson", "source", "route", "project")}
     record["name"] = folder.name
     record["paths"] = paths
     if not binding.exists():
-        lesson.add_file(
-            binding, (json.dumps(record, ensure_ascii=False, indent=2) + "\n").encode()
-        )
+        lesson.add_file(binding, (json.dumps(record, ensure_ascii=False, indent=2) + "\n").encode())
     return {
         **record,
         "feature": str(folder),

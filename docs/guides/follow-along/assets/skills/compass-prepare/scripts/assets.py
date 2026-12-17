@@ -49,9 +49,7 @@ def lfs_content(repo, name, pointer):
     if not oid or not size:
         raise ValueError(f"{name} 的 LFS 指针不完整")
     digest = oid[1].decode()
-    storage = (
-        repo / _git(repo, "rev-parse", "--git-path", "lfs/objects").decode().strip()
-    )
+    storage = repo / _git(repo, "rev-parse", "--git-path", "lfs/objects").decode().strip()
     for candidate in (storage / digest[:2] / digest[2:4] / digest, repo / name):
         if (
             candidate.is_symlink()
@@ -62,9 +60,7 @@ def lfs_content(repo, name, pointer):
         data = candidate.read_bytes()
         if hashlib.sha256(data).hexdigest() == digest:
             return data
-    raise MissingObject(
-        f"{name} 只有 LFS 指针或校验未通过，请补齐固定提交的 LFS 对象后重试"
-    )
+    raise MissingObject(f"{name} 只有 LFS 指针或校验未通过，请补齐固定提交的 LFS 对象后重试")
 
 
 def _lesson13(document: bytes) -> bytes:
@@ -77,9 +73,7 @@ def _lesson13(document: bytes) -> bytes:
     for item in re.finditer(r"(?m)^(AC-991-1[89])[：:].+$", text):
         if item[1] not in result:
             result += "\n\n" + item[0]
-    missing = {f"AC-991-{n:02}" for n in range(1, 20)} - set(
-        re.findall(r"AC-991-\d+", result)
-    )
+    missing = {f"AC-991-{n:02}" for n in range(1, 20)} - set(re.findall(r"AC-991-\d+", result))
     if missing:
         raise ValueError("第 13 课验收条目缺失 " + ", ".join(sorted(missing)))
     return (result + "\n").encode()
@@ -98,24 +92,16 @@ def collect(
     if not revision or repo.is_symlink():
         raise ValueError("请提供实际参考仓库路径和固定提交")
     revision = (
-        _git(
-            repo, "rev-parse", "--verify", "--end-of-options", f"{revision}^{{commit}}"
-        )
+        _git(repo, "rev-parse", "--verify", "--end-of-options", f"{revision}^{{commit}}")
         .decode()
         .strip()
     )
     names = (
-        _git(repo, "ls-tree", "-dz", "--name-only", f"{revision}:mai-specs")
-        .decode()
-        .split("\0")
+        _git(repo, "ls-tree", "-dz", "--name-only", f"{revision}:mai-specs").decode().split("\0")
     )
-    features = [
-        n for n in names if re.fullmatch(rf"\d{{3}}-lesson-{lesson}-[\w -]+", n)
-    ]
+    features = [n for n in names if re.fullmatch(rf"\d{{3}}-lesson-{lesson}-[\w -]+", n)]
     if len(features) != 1:
-        raise ValueError(
-            f"第 {lesson} 课匹配到 {len(features)} 个规格目录，请核对参考提交"
-        )
+        raise ValueError(f"第 {lesson} 课匹配到 {len(features)} 个规格目录，请核对参考提交")
     feature = f"mai-specs/{features[0]}"
     entries = _git(repo, "ls-tree", "-rz", f"{revision}:{feature}")
     blobs = {}

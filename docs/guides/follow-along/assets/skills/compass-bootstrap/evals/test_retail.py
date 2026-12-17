@@ -20,9 +20,7 @@ class RetailTests(unittest.TestCase):
     def setUp(self):
         resources = ExitStack()
         self.addCleanup(resources.close)
-        self.base = (
-            Path(resources.enter_context(tempfile.TemporaryDirectory())) / ".compass-base"
-        )
+        self.base = Path(resources.enter_context(tempfile.TemporaryDirectory())) / ".compass-base"
         self.file = self.base / "data/retail/compass-retail.sql"
         self.file.parent.mkdir(parents=True)
         self.file.write_bytes(b"fixture SQL")
@@ -55,9 +53,7 @@ class RetailTests(unittest.TestCase):
     def fake(self, args, **options):
         def response(value="", code=0):
             text = value if isinstance(value, str) else json.dumps(value)
-            return subprocess.CompletedProcess(
-                args, code, stdout=text.encode(), stderr=b"secret"
-            )
+            return subprocess.CompletedProcess(args, code, stdout=text.encode(), stderr=b"secret")
 
         if args[:3] == ["docker", "context", "inspect"]:
             return response(self.endpoint)
@@ -88,9 +84,7 @@ class RetailTests(unittest.TestCase):
         ):
             self.assertEqual(db, "compass")
             self.writes.append(sql.split()[0])
-            self.server["target"] = (
-                "existing" if sql.startswith("CREATE") else "managed"
-            )
+            self.server["target"] = "existing" if sql.startswith("CREATE") else "managed"
             return response()
         self.assertIn("PGOPTIONS=-c default_transaction_read_only=on", args)
         self.assertEqual(db, "compass" if sql == retail.SERVER else "compass_retail")

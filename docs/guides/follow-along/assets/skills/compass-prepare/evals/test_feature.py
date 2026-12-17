@@ -96,9 +96,7 @@ class FeatureTests(unittest.TestCase):
         self.cli("prepare", 24)
         self.assertIn("验证", self.open_feature(24, "prd", ok=False)["error"])
         self.cli("verify", 24)
-        self.assertIn(
-            "my-create-feature", self.open_feature(24, "prd", ok=False)["error"]
-        )
+        self.assertIn("my-create-feature", self.open_feature(24, "prd", ok=False)["error"])
         folder = self.single / "mai-specs/502-manual"
         fixture.put(folder / "BRIEF.md", "personal")
         fixture.put(folder / "context/_INDEX.md", "index")
@@ -108,16 +106,12 @@ class FeatureTests(unittest.TestCase):
         self.assertFalse((folder / "context/PRD.md").exists())
         self.assertFalse((self.single / "mai-specs/ROADMAP.md").exists())
 
-    @unittest.skipUnless(
-        INFRA, "set COMPASS_TEST_CREATE_FEATURE to a my-create-feature Skill"
-    )
+    @unittest.skipUnless(INFRA, "set COMPASS_TEST_CREATE_FEATURE to a my-create-feature Skill")
     def test_two_modes_both_routes_and_reruns_with_real_initializer(self):
         for n, project in [(11, self.mine), (24, self.single)]:
             state = self.cli("prepare", n)
             shutil.copytree(Path(INFRA), project / ".agents/skills/my-create-feature")
-            inherited = fixture.put(
-                project / state["feature"] / "spec/PRD.md", "inherited"
-            )
+            inherited = fixture.put(project / state["feature"] / "spec/PRD.md", "inherited")
             code = fixture.put(project / "apps/local.py", "keep me")
             self.cli("verify", n)
             folders = set()
@@ -146,12 +140,8 @@ class FeatureTests(unittest.TestCase):
                         validation.returncode, 0, validation.stdout or validation.stderr
                     )
                     self.assertTrue(json.loads(validation.stdout)["valid"])
-                    self.assertEqual(
-                        (folder / "spec/PRD.md").read_text(), f"requirements {n}"
-                    )
-                    self.assertEqual(
-                        list(folder.rglob("PRD.md")), [folder / "spec/PRD.md"]
-                    )
+                    self.assertEqual((folder / "spec/PRD.md").read_text(), f"requirements {n}")
+                    self.assertEqual(list(folder.rglob("PRD.md")), [folder / "spec/PRD.md"])
                     self.assertFalse(list((folder / "context").glob("TECH_DESIGN*.md")))
                     self.assertIn("> brief", (folder / "BRIEF.md").read_text())
                     self.assertIn(
@@ -206,15 +196,11 @@ class FeatureTests(unittest.TestCase):
                         else ["spec/PRD.md"]
                     ):
                         self.assertEqual((folder / relative).read_text(), "edited")
-                    self.assertEqual(
-                        self.git(project, "rev-parse", "HEAD"), state["start"]
-                    )
+                    self.assertEqual(self.git(project, "rev-parse", "HEAD"), state["start"])
                     self.assertEqual(inherited.read_text(), "inherited")
                     self.assertEqual(code.read_text(), "keep me")
                     self.assertEqual(
-                        (project / "mai-specs/ROADMAP.md")
-                        .read_text()
-                        .count(folder.name),
+                        (project / "mai-specs/ROADMAP.md").read_text().count(folder.name),
                         1,
                     )
             self.assertEqual(len(folders), 2)
@@ -252,9 +238,7 @@ class FeatureTests(unittest.TestCase):
         for path in absent:
             self.assertEqual((folder / path).read_text(), path)
         self.assertTrue((folder / "BRIEF.md").read_text().startswith("# 502 personal"))
-        self.assertTrue(
-            (folder / "context/_INDEX.md").read_text().startswith("input notes")
-        )
+        self.assertTrue((folder / "context/_INDEX.md").read_text().startswith("input notes"))
         self.assertFalse(self.open_feature(24, "design")["added"])
 
     def test_old_bound_duplicate_migrated_only_when_unchanged_and_untracked(self):
@@ -263,9 +247,7 @@ class FeatureTests(unittest.TestCase):
         folder = self.manual_feature("design")
         binding = {k: state[k] for k in ("source", "project", "lesson")}
         binding.update(name=folder.name, route="design")
-        fixture.put(
-            self.single / "course-context/L24/feature-design.json", json.dumps(binding)
-        )
+        fixture.put(self.single / "course-context/L24/feature-design.json", json.dumps(binding))
         old = fixture.put(folder / "context/PRD.md", "requirements 24")
         old_design = fixture.put(folder / "context/TECH_DESIGN.md", "changed")
         personal = fixture.put(folder / "spec/PRD.md", "my changes")
@@ -292,9 +274,7 @@ class FeatureTests(unittest.TestCase):
         self.assertTrue(old.exists())
         self.git(self.single, "restore", "--staged", str(old))
         result = self.open_feature(24, "design")
-        self.assertEqual(
-            set(result["deduplicated"]), {"context/PRD.md", "context/TECH_DESIGN.md"}
-        )
+        self.assertEqual(set(result["deduplicated"]), {"context/PRD.md", "context/TECH_DESIGN.md"})
         self.assertFalse(old.exists())
         self.assertFalse(old_design.exists())
         self.assertIn("personal notes", index.read_text())
@@ -311,9 +291,7 @@ class FeatureTests(unittest.TestCase):
                 for doc in ("PRD.md", "TECH_DESIGN.md")
             )
         )
-        self.assertEqual(
-            self.open_feature(24, "design")["deduplicated"], ["context/PRD.md"]
-        )
+        self.assertEqual(self.open_feature(24, "design")["deduplicated"], ["context/PRD.md"])
         self.assertEqual(index.read_text(), cleaned)
         self.assertEqual(personal.read_text(), "my changes")
 
@@ -325,9 +303,7 @@ class FeatureTests(unittest.TestCase):
         fixture.put(folder / "context/_INDEX.md", "index")
         fixture.put(
             self.single / "course-context/L23/feature-prd.json",
-            json.dumps(
-                dict(lesson=23, name=folder.name, route="prd", source=state["source"])
-            ),
+            json.dumps(dict(lesson=23, name=folder.name, route="prd", source=state["source"])),
         )
         result = self.open_feature(24, "prd", "--feature", folder.name, ok=False)
         self.assertIn("L23", result["error"])
@@ -358,7 +334,7 @@ class FeatureTests(unittest.TestCase):
             for route in ("prd", "design"):
                 folder = (
                     self.mine
-                    / f"mai-specs/{500 + 2*n + int(route=='prd')}-practice-l{n}-{route}"
+                    / f"mai-specs/{500 + 2 * n + int(route == 'prd')}-practice-l{n}-{route}"
                 )
                 fixture.put(folder / "BRIEF.md", "personal")
                 fixture.put(folder / "context/_INDEX.md", "index")
@@ -403,14 +379,10 @@ class FeatureTests(unittest.TestCase):
         configure("product/requirements.md")
         self.open_feature(24, "design")
         self.assertEqual((folder / "plan/main.md").read_text(), "design 24")
-        self.assertEqual(
-            (folder / "product/requirements.md").read_text(), "requirements 24"
-        )
+        self.assertEqual((folder / "product/requirements.md").read_text(), "requirements 24")
         self.assertTrue((folder / "product/prototype/ui/data.json").is_file())
         self.assertTrue((folder / "plan/document/tools/render.mjs").is_file())
-        self.assertIn(
-            "../product/requirements.md", (folder / "context/_INDEX.md").read_text()
-        )
+        self.assertIn("../product/requirements.md", (folder / "context/_INDEX.md").read_text())
         configure("other/PRD.md")
         self.assertIn("契约", self.open_feature(24, "design", ok=False)["error"])
         self.assertFalse((folder / "other").exists())
@@ -420,9 +392,7 @@ class FeatureTests(unittest.TestCase):
         self.commit(self.ref, "without-v2")
         self.cli("prepare", 11)
         self.cli("verify", 11)
-        self.assertIn(
-            "TECH_DESIGN.v2.md", self.open_feature(11, "design", ok=False)["error"]
-        )
+        self.assertIn("TECH_DESIGN.v2.md", self.open_feature(11, "design", ok=False)["error"])
         self.assertFalse((self.mine / "mai-specs/ROADMAP.md").exists())
         folder = self.manual_feature("prd", 11)
         self.open_feature(11, "prd")

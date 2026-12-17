@@ -40,9 +40,7 @@ class SnapshotTests(unittest.TestCase):
         for name in (*base.KEYS, base.RETAIL):
             path = self.repo / name
             path.parent.mkdir(parents=True, exist_ok=True)
-            path.write_bytes(
-                base.POINTER + b"\n" if name == base.RETAIL else b"fixture"
-            )
+            path.write_bytes(base.POINTER + b"\n" if name == base.RETAIL else b"fixture")
         base.git(self.repo, "add", "--all")
         base.git(
             self.repo,
@@ -94,9 +92,7 @@ class SnapshotTests(unittest.TestCase):
             base.data(self.dest, None, bundle, True)
         self.assertTrue(path.read_bytes().startswith(base.POINTER))
         bundle.write_bytes(b"valid content")
-        with patch.object(
-            base, "ARCHIVE_SHA", hashlib.sha256(bundle.read_bytes()).hexdigest()
-        ):
+        with patch.object(base, "ARCHIVE_SHA", hashlib.sha256(bundle.read_bytes()).hexdigest()):
             self.assertEqual(base.data(self.dest, None, bundle, True), "copied")
             self.assertEqual(base.data(self.dest, None, None, True), "reused")
         with self.assertRaises(ValueError):
@@ -182,9 +178,7 @@ class EnvironmentTests(unittest.TestCase):
             self.assertEqual(self.env.read_text(), invalid)
 
     def test_external_database_and_terminal_override(self):
-        self.cli(
-            "configure", False, DATABASE_URL="postgresql://private-secret@other/db"
-        )
+        self.cli("configure", False, DATABASE_URL="postgresql://private-secret@other/db")
         self.assertFalse(self.env.exists())
         existing = "DATABASE_URL=postgresql://private-secret@other/db\n"
         self.env.write_text(existing)
