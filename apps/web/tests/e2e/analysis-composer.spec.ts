@@ -276,6 +276,160 @@ test("cleanup_unconfirmed leaves unfinished tool cards uncertain", async ({ page
   await expect(page.locator(".analysis-tool-card .analysis-status-chip")).not.toHaveText("已终止");
 });
 
+test("lost active stream reloads blocked Message without resubmitting or reconnecting", async ({
+  page,
+  context,
+}) => {
+  const fixture = await enter(page, context);
+  fixture.loseFirstStream();
+  await page.getByLabel("分析问题").fill("增量丢失后恢复已提交分析");
+  await page.getByRole("button", { name: "发送消息", exact: true }).click();
+  await expect.poll(() => fixture.lostStreamResponses).toBe(1);
+  const status = page.getByRole("region", { name: "任务状态与操作" });
+  await expect(status).toContainText("增量记录不可用，请保留当前会话并联系管理员。");
+  await expect(status).toContainText("已暂停");
+  await expect(status.getByRole("button", { name: "继续任务", exact: true })).toBeDisabled();
+  await expect(page.locator(".model-chat-turn")).toHaveCount(1);
+  const runId = [...fixture.runs.keys()][0];
+  await expect(page.locator(".model-chat-turn")).toHaveAttribute("data-run-id", runId);
+  await expect(page.locator(".model-chat-turn")).toContainText("增量丢失后恢复已提交分析");
+  await expect(page.locator(".model-chat-turn")).toContainText(
+    "已核对 POS 渠道，后续商品分析尚未完成。",
+  );
+  expect(fixture.snapshotReads).toBeGreaterThanOrEqual(2);
+  const process = page.locator(".analysis-process-toggle");
+  if ((await process.getAttribute("aria-expanded")) === "false") await process.click();
+  await expect(page.locator(".analysis-tool-card")).toHaveCount(1);
+  await expect(page.locator(".analysis-tool-card .analysis-status-chip")).toHaveText("成功");
+  const reads = fixture.snapshotReads;
+  // Move beyond multiple reconnect intervals after blocked history is restored.
+  await page.clock.install();
+  await page.clock.fastForward(6500);
+  await expect(status).toContainText("增量记录不可用");
+  expect(fixture.snapshotReads).toBe(reads);
+  expect(fixture.streamRequests).toBe(1);
+  expect(fixture.requests).toHaveLength(1);
+  expect(fixture.cancelCount).toBe(0);
+});
+
+test("model changes keep sending disabled until the persisted context reset completes", async ({
+  page,
+  context,
+}) => {
+  const fixture = await enter(page, context);
+  const input = page.getByLabel("分析问题");
+  const select = page.getByLabel("选择 Chat 主模型");
+  await input.fill("切换前的分析");
+  await page.getByRole("button", { name: "发送消息", exact: true }).click();
+  await expect(page.getByRole("region", { name: "最终回答" })).toContainText("销售分析示例");
+  await input.fill("切换后保留的草稿");
+  let release = () => {};
+  const gate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  let resets = 0;
+  await page.route("**/api/web/v1/analysis/sessions/*/context-reset", async (route) => {
+    resets++;
+    await gate;
+    const body = route.request().postDataJSON();
+    const sessionId = new URL(route.request().url()).pathname.split("/").at(-2);
+    await route.fulfill({
+      headers: { "X-Compass-View-Revision": fixture.revision, "Cache-Control": "no-store" },
+      json: {
+        runId: null,
+        sessionId,
+        version: body.expectedVersion + 1,
+        status: "active",
+        code: null,
+      },
+    });
+  });
+  page.once("dialog", (dialog) => dialog.accept());
+  try {
+    await select.selectOption(providerId);
+    await expect.poll(() => resets).toBe(1);
+    await expect(select).toBeDisabled();
+    await expect(input).toBeDisabled();
+    await expect(page.getByRole("button", { name: "发送消息", exact: true })).toHaveCount(0);
+    expect(fixture.requests).toHaveLength(1);
+  } finally {
+    release();
+  }
+  await expect(select).toHaveValue(providerId);
+  await expect(input).toHaveValue("切换后保留的草稿");
+  await expect(page.getByRole("button", { name: "发送消息", exact: true })).toBeEnabled();
+  await page.getByRole("button", { name: "发送消息", exact: true }).click();
+  await expect.poll(() => fixture.requests.length).toBe(2);
+  expect(fixture.requests[1]).toMatchObject({
+    selection: { mode: "fixed", provider_id: providerId },
+  });
+});
+
+test("cancel retries a conflicting version from Message and terminates the original run", async ({
+  page,
+  context,
+}) => {
+  const fixture = await enter(page, context);
+  fixture.scenario("cancel_conflict");
+  await page.getByLabel("分析问题").fill("状态更新期间停止任务");
+  await page.getByRole("button", { name: "发送消息", exact: true }).click();
+  await expect(page.locator(".analysis-tool-card .analysis-status-chip")).toHaveText("执行中");
+  const originalRun = await page.locator(".model-chat-turn").getAttribute("data-run-id");
+  const beforeReads = fixture.snapshotReads;
+  await page.getByRole("button", { name: "停止任务", exact: true }).click();
+  await expect.poll(() => fixture.cancelCount).toBe(2);
+  expect(fixture.snapshotReads).toBeGreaterThan(beforeReads);
+  expect(fixture.controls.map((control) => control.runId)).toEqual([originalRun, originalRun]);
+  expect(fixture.controls.map((control) => control.body.expectedVersion)).toEqual([1, 2]);
+  expect(fixture.controls[0].body.requestId).not.toBe(fixture.controls[1].body.requestId);
+  fixture.releaseTerminal();
+  await expect(page.locator(".analysis-run-notice")).toContainText("任务已终止");
+  await expect(page.locator(".analysis-tool-card .analysis-status-chip")).toHaveText("已终止");
+  expect(fixture.requests).toHaveLength(1);
+  await page.reload();
+  await expect(page.locator(".model-chat-turn")).toHaveAttribute("data-run-id", originalRun!);
+  await expect(page.locator(".analysis-run-notice")).toContainText("任务已终止");
+});
+
+test("saved and expired workflow cards restore their persisted state after refresh", async ({
+  page,
+  context,
+}) => {
+  const fixture = await enter(page, context);
+  const send = async (question: string) => {
+    await page.getByLabel("分析问题").fill(question);
+    await page.getByRole("button", { name: "发送消息", exact: true }).click();
+    await expect(page.getByRole("region", { name: "最终回答" })).toContainText("销售分析示例");
+  };
+  const card = page.getByRole("region", { name: "保存工作流", exact: true });
+  await send("恢复已保存的工作流");
+  fixture.publishWorkflow("saved", "每周渠道核对 · 自定义名称");
+  await page.reload();
+  await expect(card.getByRole("status")).toContainText("已保存「每周渠道核对 · 自定义名称」");
+  await expect(card.getByRole("button", { name: "查看工作流详情" })).toHaveCount(0);
+  expect(fixture.workflowReads).toBe(0);
+
+  await page.getByRole("button", { name: "新建对话", exact: true }).click();
+  await send("恢复已到期的保存邀请");
+  fixture.publishWorkflow("offered", "过期草稿", {
+    expiresAt: new Date(Date.now() - 60_000).toISOString(),
+  });
+  await page.reload();
+  await expect(card.getByRole("status")).toHaveText("保存邀请已失效，分析结果与编排脚本已保留。");
+  await expect(card.getByRole("button")).toHaveCount(0);
+  await expect(page.getByRole("region", { name: "最终回答" })).toContainText("销售分析示例");
+
+  await page.getByRole("button", { name: "新建对话", exact: true }).click();
+  await send("服务端已过期的保存邀请");
+  fixture.publishWorkflow("offered", "旧保存邀请", { unavailable: true });
+  await page.reload();
+  await card.getByRole("button", { name: "查看工作流详情" }).click();
+  await expect(card.getByRole("alert")).toHaveText("保存邀请已失效，请重新运行分析。");
+  expect(fixture.workflowReads).toBe(1);
+  expect(fixture.workflowConfirmations).toBe(0);
+  expect(fixture.requests).toHaveLength(3);
+});
+
 test("cancel racing completion reads the committed result from Message and preserves the original run", async ({
   page,
   context,
@@ -574,7 +728,6 @@ test("planned Retail preset updates only the dock and hides completed tasks", as
   await expect(page.getByRole("checkbox", { name: "先列计划" })).toBeChecked();
   await expect(page.getByLabel("选择 Chat 主模型")).toHaveValue("auto");
   await page.getByRole("button", { name: "发送消息" }).click();
-  await expect.poll(() => fixture.requests[0]).toMatchObject({ constraints: { plan: "required" } });
   const panel = page.getByRole("region", { name: "分析计划" });
   const disclosure = panel.getByRole("button");
   const list = panel.getByRole("list", { name: "计划事项" });

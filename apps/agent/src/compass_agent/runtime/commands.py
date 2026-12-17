@@ -17,7 +17,7 @@ from compass_agent.runtime.store import TERMINAL, message_snapshot, now, owner_f
 
 def control(store, run_id, kind, command, context):
     payload = {"kind": kind, "runId": str(run_id), **command.model_dump(mode="json", by_alias=True)}
-    with store.transaction() as tx:
+    with store.transaction(admission=kind == "resume") as tx:
         old = store.command(tx, context, command.request_id, payload)
         session, run = store.lock(tx, run_id, context)
         if old:
@@ -34,8 +34,13 @@ def control(store, run_id, kind, command, context):
         elif kind == "resume":
             if run.status == "waiting":
                 raise ModelError("decision_required", 409)
+            legacy_created = (
+                store.scheduler is not None
+                and run.status == "created"
+                and store.scheduler.job(tx, run_id) is None
+            )
             if (
-                run.status != "paused"
+                (run.status != "paused" and not legacy_created)
                 or run.recovery_status == "blocked"
                 or run.cleanup_status == "unconfirmed"
             ):
@@ -43,6 +48,8 @@ def control(store, run_id, kind, command, context):
             if not store.ready:
                 raise ModelError("runtime_unavailable", 503)
             run.control_intent, run.reason_code = None, None
+            if store.scheduler:
+                events.append(store.scheduler.enqueue(tx, session, run))
         elif kind == "cancel":
             run.status, run.control_intent = "cancelling", None
             unknown = tx.scalar(
@@ -85,6 +92,11 @@ def control(store, run_id, kind, command, context):
                 events.append({"type": "message.upsert", "payload": value})
         else:
             raise ModelError("validation_failed", 422)
+        if store.scheduler and kind == "cancel":
+            job = store.scheduler.job(tx, run.id)
+            if job and job.status in {"leased", "reclaiming"}:
+                job.status, run.execution_epoch = "reclaiming", None
+                store.scheduler.acknowledge(tx, run, "interrupted", "user_canceled")
         store.outbox(tx, session, run, events)
         result = {
             "sessionId": str(session.id),

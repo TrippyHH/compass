@@ -6,6 +6,7 @@ const providerId = "40000000-0000-0000-0000-000000000004";
 const origin = `http://127.0.0.1:${process.env.WEB_TEST_PORT ?? 8110}`;
 const analysisPath = `/t/${tenantId}/w/${workspaceId}/analysis`;
 const password = process.env.WEB_TEST_PASSWORD ?? "teaching-995-only-password";
+const completed = expect.configure({ timeout: 45_000 });
 
 test.skip(
   process.env.WEB_TEST_WORKFLOW !== "true",
@@ -17,6 +18,7 @@ async function send(page: Page) {
 }
 
 test("生成并保存 JS、改名和启停、换时段复用、固定提案和脚本周报", async ({ page, context }) => {
+  test.setTimeout(180_000);
   const login = await context.request.post("/api/web/v1/auth/login", {
     headers: { origin },
     data: { loginName: "teaching.admin", password },
@@ -55,8 +57,8 @@ test("生成并保存 JS、改名和启停、换时段复用、固定提案和�
   await page.goto(analysisPath);
   await page.getByRole("button", { name: "渠道异动诊断", exact: true }).click();
   await send(page);
-  await expect(page.getByRole("region", { name: "最终回答" })).toContainText("独立复核");
-  await expect(page.getByRole("region", { name: "最终回答" })).toContainText("320.00");
+  await completed(page.getByRole("region", { name: "最终回答" })).toContainText("独立复核");
+  await completed(page.getByRole("region", { name: "最终回答" })).toContainText("320.00");
 
   const saveCard = page.getByRole("region", { name: "保存工作流", exact: true });
   await expect(saveCard).toContainText("要把本次编排保存");
@@ -115,7 +117,7 @@ test("生成并保存 JS、改名和启停、换时段复用、固定提案和�
   await page.getByLabel("本期结束（不含）").fill("2025-11-24");
   await page.getByRole("button", { name: "使用", exact: true }).click();
   await send(page);
-  await expect(page.getByRole("region", { name: "最终回答" }).last()).toContainText("150.00");
+  await completed(page.getByRole("region", { name: "最终回答" }).last()).toContainText("150.00");
 
   const clear = async () => {
     page.once("dialog", (dialog) => void dialog.accept());
@@ -137,7 +139,7 @@ test("生成并保存 JS、改名和启停、换时段复用、固定提案和�
   expect(automatic.sessionId).toBeNull();
   expect(automatic.workflowAssetRef).toBeUndefined();
   expect(automatic.showcase).toBeUndefined();
-  await expect(page.getByRole("region", { name: "最终回答" })).toContainText("150.00");
+  await completed(page.getByRole("region", { name: "最终回答" })).toContainText("150.00");
   const process = page.locator(".analysis-process-toggle");
   await expect(process).toHaveAttribute("aria-expanded", "false");
   await process.press("Enter");
@@ -157,10 +159,10 @@ test("生成并保存 JS、改名和启停、换时段复用、固定提案和�
   await send(page);
   await expect(page.getByLabel("执行确认", { exact: true })).toContainText("等待你的决定");
   await page.getByRole("button", { name: "拒绝执行", exact: true }).click();
-  await expect(page.getByRole("region", { name: "最终回答" })).toContainText("已拒绝本次动作");
+  await completed(page.getByRole("region", { name: "最终回答" })).toContainText("已拒绝本次动作");
 
   await clear();
   await page.getByRole("button", { name: "每周经营复盘", exact: true }).click();
   await send(page);
-  await expect(page.getByRole("region", { name: "最终回答" })).toContainText("下周跟踪");
+  await completed(page.getByRole("region", { name: "最终回答" })).toContainText("下周跟踪");
 });

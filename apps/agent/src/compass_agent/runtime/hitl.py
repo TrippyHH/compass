@@ -198,7 +198,7 @@ class HumanDecisions:
             "runId": str(run_id),
             **command.model_dump(mode="json", by_alias=True),
         }
-        with self.store.transaction() as tx:
+        with self.store.transaction(admission=True) as tx:
             old = self.store.command(tx, context, command.request_id, payload)
             session, run = self.store.lock(tx, run_id, None if may_approve else context)
             if context.scope.kind != "tenant" or (session.tenant_id, session.workspace_id) != (
@@ -270,7 +270,10 @@ class HumanDecisions:
                 run.status, run.execution_epoch, run.recovery_status = "running", uuid4(), "ready"
                 run.owner_boot_id = boot_id or run.owner_boot_id
                 run.reason_code = "approval_accepted"
-                self.store.outbox(tx, session, run, [approval_event(wait)])
+                events = [approval_event(wait)]
+                if self.store.scheduler:
+                    events.append(self.store.scheduler.enqueue(tx, session, run))
+                self.store.outbox(tx, session, run, events)
             receipt = {
                 "runId": str(run.id),
                 "sessionId": str(session.id),
@@ -524,7 +527,7 @@ class HumanDecisions:
             "runId": str(run_id),
             **event.model_dump(mode="json", by_alias=True),
         }
-        with self.store.transaction() as tx:
+        with self.store.transaction(admission=True) as tx:
             session, run = self.store.lock(tx, run_id)
             context = TrustedContext.model_validate(run.config_snapshot["context"])
             previous = self.store.command(tx, context, event.event_id, payload)
@@ -548,7 +551,10 @@ class HumanDecisions:
             wait.private_proposal = self.store.private.seal(run_id, "proposal", {"event": payload})
             run.status, run.execution_epoch, run.owner_boot_id = "running", uuid4(), boot_id
             run.reason_code, run.recovery_status = "external_event_accepted", "ready"
-            self.store.outbox(tx, session, run, [approval_event(wait)])
+            events = [approval_event(wait)]
+            if self.store.scheduler:
+                events.append(self.store.scheduler.enqueue(tx, session, run))
+            self.store.outbox(tx, session, run, events)
             result = {
                 "runId": str(run_id),
                 "sessionId": str(session.id),
@@ -583,7 +589,7 @@ class HumanDecisions:
             "runId": str(run_id),
             **command.model_dump(mode="json", by_alias=True),
         }
-        with self.store.transaction() as tx:
+        with self.store.transaction(admission=True) as tx:
             previous = self.store.command(tx, context, command.request_id, payload)
             session, run = self.store.lock(tx, run_id, context)
             if previous:
@@ -624,7 +630,10 @@ class HumanDecisions:
                 code = "effect_confirmed"
                 if wait.kind == "reconciliation" and wait.status == "pending":
                     wait.status, wait.decided_at = "canceled", now()
-            self.store.outbox(tx, session, run, [])
+            events = []
+            if self.store.scheduler and code == "effect_confirmed" and run.status != "cancelling":
+                events.append(self.store.scheduler.enqueue(tx, session, run))
+            self.store.outbox(tx, session, run, events)
             result = {
                 "runId": str(run.id),
                 "sessionId": str(session.id),

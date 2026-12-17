@@ -4,7 +4,8 @@ import json
 import os
 from contextlib import asynccontextmanager
 
-from compass_agent.runtime.durable_service import CurrentAccess
+import compass_agent.main as agent_main
+from compass_agent.runtime.durable_service import CurrentAccess, DurableRuntime
 
 if os.environ.get("COMPASS_TEST_REAL_MODEL"):
     from .e2e_app import app
@@ -12,6 +13,18 @@ else:
     from .workflow_e2e_app import app
 
 original_lifespan = app.router.lifespan_context
+
+# Keep the M5 fault suite on its original single-owner execution path. M6 has a
+# separate fixture with two real HTTP Workers and explicit lease fault barriers.
+
+
+class LegacyFixtureRuntime(DurableRuntime):
+    def __init__(self, *args, **kwargs):
+        kwargs["schedule_jobs"] = False
+        super().__init__(*args, **kwargs)
+
+
+agent_main.DurableRuntime = LegacyFixtureRuntime
 
 
 def audit(kind, **fields):
@@ -65,7 +78,12 @@ async def allowed(self, context, **kwargs):
     return None
 
 
+async def visibility(self, context):
+    return {"details": True, "revision": "durable-test-fixture"}
+
+
 CurrentAccess.check = allowed
+CurrentAccess.visibility = visibility
 
 
 @asynccontextmanager

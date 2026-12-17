@@ -18,11 +18,13 @@ type Asset = components["schemas"]["WorkflowAssetView"];
 
 export function WorkflowSaveCard({
   draftId,
+  persisted,
   scope,
   pluginHref,
   onSaved,
 }: {
   draftId: string;
+  persisted?: components["schemas"]["PublicWorkflow"];
   scope: AnalysisRunScope;
   pluginHref?: string;
   onSaved: (assetId: string) => void;
@@ -34,6 +36,13 @@ export function WorkflowSaveCard({
   const [busy, setBusy] = useState(false);
   const [dismissed, setDismissed] = useState(false);
   const [error, setError] = useState("");
+  const [clock, setClock] = useState(0);
+  useEffect(() => {
+    const tick = () => setClock(Date.now());
+    tick();
+    const timer = setInterval(tick, 1000);
+    return () => clearInterval(timer);
+  }, []);
   const nameId = useId();
   const nameInput = useRef<HTMLInputElement>(null);
   const query = new URLSearchParams(scope);
@@ -53,7 +62,7 @@ export function WorkflowSaveCard({
       setName(detail.name);
     } catch (failure) {
       setError(
-        failure instanceof ApiError && failure.status === 404
+        failure instanceof ApiError && [404, 410].includes(failure.status)
           ? "保存邀请已失效，请重新运行分析。"
           : "暂时无法打开工作流详情，请重试。",
       );
@@ -77,7 +86,7 @@ export function WorkflowSaveCard({
       onSaved(saved.assetId);
     } catch (failure) {
       setError(
-        failure instanceof ApiError && failure.status === 404
+        failure instanceof ApiError && [404, 410].includes(failure.status)
           ? "保存邀请已失效，请重新运行分析。"
           : "工作流保存失败，请重试。",
       );
@@ -87,13 +96,18 @@ export function WorkflowSaveCard({
   }
 
   if (dismissed) return null;
+  const savedName = asset?.name ?? (persisted?.status === "saved" ? persisted.draft.name : null);
+  const expired =
+    !savedName &&
+    persisted &&
+    (persisted.status === "expired" || Date.parse(persisted.expiresAt) <= clock);
   return (
     <section className="ui-panel workflow-save-card" aria-label="保存工作流">
-      {asset ? (
+      {savedName ? (
         <div className="workflow-save-success">
           <p className="ui-notice" data-tone="success" role="status">
             <CheckCircle2 size={17} aria-hidden="true" />
-            <span>已保存「{asset.name}」，后续分析会按任务需要自动调用。</span>
+            <span>已保存「{savedName}」，后续分析会按任务需要自动调用。</span>
           </p>
           {pluginHref && (
             <AppLink
@@ -107,6 +121,10 @@ export function WorkflowSaveCard({
             </AppLink>
           )}
         </div>
+      ) : expired ? (
+        <p className="ui-notice" role="status">
+          保存邀请已失效，分析结果与编排脚本已保留。
+        </p>
       ) : (
         <>
           <header className="workflow-save-header">

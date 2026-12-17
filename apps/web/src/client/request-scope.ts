@@ -5,10 +5,13 @@ import { readModelEvents } from "./model-stream";
 export class ApiError extends Error {
   status: number;
   code?: string;
-  constructor(status: number, message: string, code?: string) {
+  currentVersion?: number;
+  constructor(status: number, message: string, code?: string, currentVersion?: number) {
     super(message);
     this.status = status;
     this.code = code;
+    if (Number.isSafeInteger(currentVersion) && currentVersion! > 0)
+      this.currentVersion = currentVersion;
   }
 }
 export type DocumentPhase = "boot" | "active" | "retired";
@@ -351,6 +354,7 @@ export class DocumentSession {
           response.status,
           error.error?.message ?? "操作失败，请重试。",
           error.error?.code,
+          error.error?.currentVersion,
         );
       }
       if (response.headers.get("X-Compass-View-Revision") !== this.payload.session.viewRevision) {

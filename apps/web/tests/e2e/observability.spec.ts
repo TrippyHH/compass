@@ -1,5 +1,6 @@
 import { test, expect, type BrowserContext, type Page, type Response } from "@playwright/test";
-import type { RunPacket } from "../../src/contracts/analysis-run";
+import type { RunEvent } from "../../src/contracts/analysis-run";
+import { agentResponse } from "../../src/contracts/agent-response";
 
 const origin = `http://127.0.0.1:${process.env.WEB_TEST_PORT ?? 8110}`;
 const tenantId = "99500000-0000-4000-8000-000000000010";
@@ -14,21 +15,34 @@ async function login(context: BrowserContext, name: string) {
 
 function waitForRun(page: Page) {
   return page.waitForResponse(
-    (r) => r.url().endsWith("/analysis/runs") && r.request().method() === "POST",
+    (r) => r.url().endsWith("/analysis/sessions/submit") && r.request().method() === "POST",
   );
 }
 
-async function modelCallId(response: Response) {
-  const step = (await response.text())
-    .split(/\r?\n/)
-    .filter((line) => line.startsWith("data: "))
-    .flatMap((line) => {
-      const { event } = JSON.parse(line.slice(6)) as RunPacket;
-      return event.type === "stream.batch" ? event.payload : [event];
+async function modelCallId(context: BrowserContext, response: Response) {
+  expect(response.status(), await response.text()).toBe(202);
+  const accepted = (await response.json()) as { sessionId: string; runId: string };
+  let identifier: string | undefined;
+  await expect
+    .poll(async () => {
+      const messages = await context.request.get(
+        `/api/web/v1/analysis/sessions/${accepted.sessionId}/messages`,
+        { params: { tenantId, workspaceId } },
+      );
+      expect(messages.status(), await messages.text()).toBe(200);
+      const snapshot = agentResponse(await messages.json());
+      const events = snapshot.packets.flatMap<RunEvent>((packet) =>
+        packet.runId === accepted.runId &&
+        packet.event.type === "view.upsert" &&
+        packet.event.payload.kind === "timeline"
+          ? [packet.event.payload.value.event as RunEvent]
+          : [],
+      );
+      identifier = events.find((event) => event.type === "step.started")?.payload.modelCallId;
+      return identifier;
     })
-    .find((event) => event.type === "step.started");
-  expect(step).toBeDefined();
-  return step!.payload.modelCallId;
+    .toMatch(/^[a-f0-9-]{36}$/);
+  return identifier!;
 }
 
 async function callRecord(context: BrowserContext, callId: string) {
@@ -86,7 +100,7 @@ test("completed and canceled runs retain trace and model-call correlation", asyn
   expect(headers["x-compass-trace-sampled"]).toBe("1");
   const turn = page.locator(".model-chat-turn").last();
   await expect(turn.getByRole("region", { name: "最终回答" })).toBeVisible();
-  const completedCallId = await modelCallId(completedRun);
+  const completedCallId = await modelCallId(context, completedRun);
   expect(await callRecord(context, completedCallId)).toMatchObject({
     call_id: completedCallId,
     status: "completed",
@@ -98,12 +112,20 @@ test("completed and canceled runs retain trace and model-call correlation", asyn
   const slowTrace = canceledRun.headers()["x-compass-trace-id"];
   expect(slowTrace).toMatch(/^[0-9a-f]{32}$/);
   expect(slowTrace).not.toBe(trace);
+  const canceledCallId = await modelCallId(context, canceledRun);
+  await expect
+    .poll(async () => {
+      const record = await context.request.get(`/api/web/v1/models/calls/${canceledCallId}`, {
+        params: { tenantId, workspaceId },
+      });
+      return record.status() === 200 ? (await record.json()).status : null;
+    })
+    .toBe("running");
   await expect(turn.locator(".analysis-run-header").getByRole("status")).toHaveText(
-    "正在分析问题…",
+    /正在理解问题|正在分析问题|执行中|正在输出回答/,
   );
   await page.getByRole("button", { name: "停止任务", exact: true }).click();
   await expect(turn.getByText("任务已终止", { exact: true })).toBeVisible();
-  const canceledCallId = await modelCallId(canceledRun);
   await expect(turn).not.toContainText(/调用编号|观测编号|调用信息/);
   expect(await callRecord(context, canceledCallId)).toMatchObject({
     call_id: canceledCallId,

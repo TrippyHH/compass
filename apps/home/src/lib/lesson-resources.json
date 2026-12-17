@@ -131,5 +131,18 @@
         "href": "/resources/lessons/19/hitl-design.html"
       }
     ]
+  },
+  {
+    "number": 20,
+    "title": "异步 Run 与 Worker 接管",
+    "description": "异步调度、Worker 接管、运行治理与过程展示。",
+    "artifacts": [
+      {
+        "id": "technical-design",
+        "title": "技术方案 · 学员阅读版",
+        "source": "mai-specs/984-lesson-20-production-agent-runtime/design/TECH_DESIGN.html",
+        "href": "/resources/lessons/20/technical-design.html"
+      }
+    ]
   }
 ]

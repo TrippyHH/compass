@@ -5,6 +5,7 @@ import os
 from typing import Any, cast
 
 from compass_agent.api.runs import RunContext, get_agent_executor
+from compass_agent.api.worker_runs import WorkerContext, get_worker_executor
 from compass_agent.main import app
 from compass_agent.runtime.service import RunService
 from compass_agent.schemas import TenantScope, ToolCall, ToolCallFunction
@@ -114,3 +115,10 @@ async def executor(context: RunContext, request: Request):
 
 
 app.dependency_overrides[get_agent_executor] = executor
+
+
+async def worker_executor(request: Request, context: WorkerContext):
+    return await executor(context, request)
+
+
+app.dependency_overrides[get_worker_executor] = worker_executor

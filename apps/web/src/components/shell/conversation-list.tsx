@@ -18,9 +18,10 @@ export function ConversationList({
   const [list, setList] = useState<components["schemas"]["SessionList"] | null>(null),
     [error, setError] = useState("");
   const scope = new URLSearchParams(payload.session.scope).toString();
+  const allowed = payload.session.capabilities.includes("models.invoke");
   const target = payload.session.navigation.find((entry) => entry.id === "analysis-new")?.href;
   useEffect(() => {
-    if (!target) return;
+    if (!target || !allowed) return;
     const controller = new AbortController();
     async function load() {
       try {
@@ -55,8 +56,14 @@ export function ConversationList({
       clearInterval(timer);
       window.removeEventListener("compass-sessions-changed", load);
     };
-  }, [api, scope, target]);
+  }, [api, scope, target, allowed]);
   if (!target) return null;
+  if (!allowed)
+    return (
+      <div className="conversation-list" data-group-by={order}>
+        <p className="conversation-empty">获得模型调用权限后可查看分析会话。</p>
+      </div>
+    );
   const selected = new URL(payload.viewKey, "https://compass.local").searchParams.get("session");
   const items = [...(list?.items ?? [])];
   if (order === "topic") items.sort((a, b) => a.sessionType.localeCompare(b.sessionType));

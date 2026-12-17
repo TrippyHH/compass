@@ -3,12 +3,16 @@ import Image from "next/image";
 import { useEffect, useRef, useState } from "react";
 import { ApiError } from "@/client/request-scope";
 import type { RunView } from "@/contracts/agent-response";
-import { runStatus, terminalRun } from "@/client/durable-analysis";
+import { requestDurableControl, runStatus, terminalRun } from "@/client/durable-analysis";
 import { useDocumentSession } from "./shell/session-boundary";
 import { parseModelContract } from "@/contracts/model-contract";
 import type { components } from "@/generated/api";
 
 const reasons: Record<string, string> = {
+  queued: "任务已接收，等待可用的执行资源。",
+  lease_expired: "执行连接中断，正在检查恢复位置。",
+  agent_restarted: "服务已恢复，正在检查执行记录。",
+  worker_released: "正在释放执行资源，随后继续任务。",
   process_interrupted: "执行进程已重启，可从已保存的位置继续。",
   user_paused: "任务已暂停，可继续或终止。",
   stream_data_lost: "增量记录不可用，请保留当前会话并联系管理员。",
@@ -19,10 +23,12 @@ const reasons: Record<string, string> = {
 };
 export function DurableRunActions({
   run,
+  sessionId,
   scope,
   reload,
 }: {
   run: RunView;
+  sessionId: string;
   scope: { tenantId: string; workspaceId: string };
   reload: () => void;
 }) {
@@ -83,10 +89,7 @@ export function DurableRunActions({
     setBusy(true);
     setError("");
     try {
-      await api.request(`analysis/runs/${run.runId}/${kind}`, "POST", pending.current.body, {
-        durable: true,
-        retainOnNotFound: true,
-      });
+      await requestDurableControl(api, sessionId, run.runId, kind, pending.current.body);
       pending.current = null;
       reload();
     } catch (failure) {
@@ -102,7 +105,7 @@ export function DurableRunActions({
   return (
     <section className="durable-run-status" aria-label="任务状态与操作">
       <div className="durable-run-status-heading">
-        <strong>{runStatus[value.status]}</strong>
+        <strong>{value.reasonCode === "queued" ? "等待执行" : runStatus[value.status]}</strong>
         {busy && <span role="status">正在提交…</span>}
       </div>
       {value.reasonCode && (
@@ -187,7 +190,7 @@ export function DurableRunActions({
               暂停任务
             </button>
           )}
-          {value.status === "paused" && (
+          {value.status === "paused" && value.reasonCode !== "queued" && (
             <button
               disabled={
                 busy || value.recoveryStatus === "blocked" || value.cleanupStatus === "unconfirmed"

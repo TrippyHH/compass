@@ -30,6 +30,56 @@ ACTIVE_RUN = "status IN ('created','running','waiting','paused','cancelling')"
 TERMINAL_RUN = "status IN ('completed','failed','canceled')"
 
 
+class AgentTenantSchedule(Base):
+    __tablename__ = "agent_tenant_schedule"
+    tenant_id: Mapped[UUID] = mapped_column(Uuid, primary_key=True)
+    last_claimed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class AgentRunJob(Base):
+    __tablename__ = "agent_run_job"
+    __table_args__ = (
+        CheckConstraint(
+            "status IN ('ready','leased','reclaiming','parked','done')", name="ck_agent_job_status"
+        ),
+        CheckConstraint("claim_count >= 0", name="ck_agent_job_claim_count"),
+        CheckConstraint("status != 'ready' OR ready_at IS NOT NULL", name="ck_agent_job_ready"),
+        CheckConstraint(
+            "(status IN ('leased','reclaiming') AND worker_id IS NOT NULL "
+            "AND worker_boot_id IS NOT NULL AND lease_expires_at IS NOT NULL) OR "
+            "(status NOT IN ('leased','reclaiming') AND worker_id IS NULL "
+            "AND worker_boot_id IS NULL AND lease_expires_at IS NULL)",
+            name="ck_agent_job_lease",
+        ),
+        Index(
+            "ix_agent_job_ready",
+            "tenant_id",
+            "ready_at",
+            "run_id",
+            postgresql_where=text("status = 'ready'"),
+        ),
+        Index(
+            "ix_agent_job_expiry", "lease_expires_at", postgresql_where=text("status = 'leased'")
+        ),
+        Index(
+            "uq_agent_job_worker",
+            "worker_id",
+            unique=True,
+            postgresql_where=text("status::text = ANY (ARRAY['leased','reclaiming']::text[])"),
+            sqlite_where=text("status IN ('leased','reclaiming')"),
+        ),
+    )
+    run_id: Mapped[UUID] = mapped_column(ForeignKey("agent_run.id"), primary_key=True)
+    tenant_id: Mapped[UUID] = mapped_column(ForeignKey("agent_tenant_schedule.tenant_id"))
+    status: Mapped[str] = mapped_column(String(16), default="ready")
+    ready_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    first_claimed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    worker_id: Mapped[str | None] = mapped_column(String(64))
+    worker_boot_id: Mapped[UUID | None] = mapped_column(Uuid)
+    lease_expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    claim_count: Mapped[int] = mapped_column(Integer, default=0)
+
+
 class AgentSession(Base):
     __tablename__ = "agent_session"
     __table_args__ = (
@@ -590,10 +640,13 @@ class ModelAttempt(Base):
     duration_ms: Mapped[int | None] = mapped_column(BigInteger)
 
 
+SCHEDULER_TABLES = frozenset({"agent_run_job", "agent_tenant_schedule"})
+
 RUNTIME_TABLES = frozenset(
     table.name
     for table in Base.metadata.tables.values()
-    if table.name.startswith("agent_") or table.name == "model_attempt"
+    if (table.name.startswith("agent_") or table.name == "model_attempt")
+    and table.name not in SCHEDULER_TABLES
 )
 
 from compass_agent.workflows.assets import WorkflowAsset  # noqa: E402,F401

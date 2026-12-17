@@ -53,7 +53,16 @@ class TenantScope(StrictModel):
 class TrustedContext(StrictModel):
     actor_user_id: UUID
     scope: Annotated[PlatformScope | TenantScope, Field(discriminator="kind")]
-    purpose: Literal["manage", "test", "chat", "module_read", "data_manage", "mcp_manage"]
+    purpose: Literal[
+        "manage",
+        "test",
+        "chat",
+        "module_read",
+        "data_manage",
+        "mcp_manage",
+        "runtime_diagnostics",
+        "runtime_usage",
+    ]
 
 
 class RetailConnectionFields(StrictModel):
@@ -1757,3 +1766,73 @@ class SessionListItem(RunContractModel):
 class SessionList(RunContractModel):
     items: list[SessionListItem] = Field(max_length=50)
     next_cursor: str | None = Field(alias="nextCursor")
+
+
+class WorkerBoot(RunContractModel):
+    boot_id: Annotated[UUID, Field(strict=False)] = Field(alias="bootId")
+
+
+class ExecutionGrant(RunContractModel):
+    run_id: Annotated[UUID, Field(strict=False)] = Field(alias="runId")
+    worker_id: str = Field(alias="workerId", min_length=1, max_length=64)
+    boot_id: Annotated[UUID, Field(strict=False)] = Field(alias="bootId")
+    epoch: Annotated[UUID, Field(strict=False)]
+    expires_at: Annotated[datetime, Field(strict=False)] = Field(alias="expiresAt")
+    checkpoint_no: int = Field(alias="checkpointNo", ge=0)
+
+
+class WorkerLeaseCommand(RunContractModel):
+    grant: ExecutionGrant
+
+
+class WorkerAdvanceCommand(WorkerLeaseCommand):
+    expected_checkpoint: int = Field(alias="expectedCheckpoint", ge=0)
+
+
+class WorkerAdvanceAck(RunContractModel):
+    command_id: Annotated[UUID, Field(strict=False)] = Field(alias="commandId")
+    status: Literal["running", "continue", "parked", "done", "interrupted"]
+    checkpoint_no: int = Field(alias="checkpointNo", ge=0)
+    reason_code: str | None = Field(alias="reasonCode", max_length=80)
+
+
+class SchedulingPublic(RunContractModel):
+    phase: Literal["scheduling"] = "scheduling"
+    status: Literal["ready", "leased", "reclaiming", "parked", "done"]
+    reason_code: str = Field(alias="reasonCode", max_length=80)
+    claim_count: int = Field(alias="claimCount", ge=0)
+    occurred_at: Annotated[datetime, Field(strict=False)] = Field(alias="occurredAt")
+    summary: str = Field(max_length=200)
+
+
+class RuntimeUsage(RunContractModel):
+    tenant_id: Annotated[UUID, Field(strict=False)] = Field(alias="tenantId")
+    limits: dict[str, int]
+    jobs: dict[str, int]
+    backlog: int = Field(ge=0)
+    occupied: int = Field(ge=0)
+    settled_tokens: int = Field(alias="settledTokens", ge=0)
+    settled_cost_microusd: int | None = Field(alias="settledCostMicrousd", ge=0)
+    unknown_attempts: int = Field(alias="unknownAttempts", ge=0)
+    reserved_tokens: int = Field(alias="reservedTokens", ge=0)
+    reserved_cost_microusd: int = Field(alias="reservedCostMicrousd", ge=0)
+
+
+class RuntimeTimelineEntry(RunContractModel):
+    id: str = Field(max_length=200)
+    kind: Literal["scheduling", "step", "attempt", "model", "command"]
+    status: str = Field(max_length=80)
+    occurred_at: Annotated[datetime, Field(strict=False)] = Field(alias="occurredAt")
+    reason_code: str | None = Field(alias="reasonCode", default=None, max_length=80)
+    step_id: Annotated[UUID, Field(strict=False)] | None = Field(alias="stepId", default=None)
+    attempt_id: Annotated[UUID, Field(strict=False)] | None = Field(alias="attemptId", default=None)
+    model_call_id: Annotated[UUID, Field(strict=False)] | None = Field(
+        alias="modelCallId", default=None
+    )
+    worker_id: str | None = Field(alias="workerId", default=None, max_length=64)
+    epoch: Annotated[UUID, Field(strict=False)] | None = None
+
+
+class RuntimeTimeline(RunContractModel):
+    run_id: Annotated[UUID, Field(strict=False)] = Field(alias="runId")
+    entries: list[RuntimeTimelineEntry] = Field(max_length=4096)

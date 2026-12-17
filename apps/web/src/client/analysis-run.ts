@@ -104,6 +104,7 @@ export type AnalysisTurnView = TraceInfo & {
   errorMessage?: string;
   plan?: RunAutonomyAction;
   workflow?: RunWorkflowProgress[];
+  workflowDraft?: components["schemas"]["PublicWorkflow"];
   execution?: ExecutionNode[];
   autonomy?: RunAutonomyResult;
   startedAtMs?: number;

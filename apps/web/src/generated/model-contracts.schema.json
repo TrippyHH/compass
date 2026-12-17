@@ -2235,6 +2235,52 @@
       "title": "ExecutionEnvironment",
       "type": "object"
     },
+    "ExecutionGrant": {
+      "additionalProperties": false,
+      "properties": {
+        "bootId": {
+          "format": "uuid",
+          "title": "Bootid",
+          "type": "string"
+        },
+        "checkpointNo": {
+          "minimum": 0,
+          "title": "Checkpointno",
+          "type": "integer"
+        },
+        "epoch": {
+          "format": "uuid",
+          "title": "Epoch",
+          "type": "string"
+        },
+        "expiresAt": {
+          "format": "date-time",
+          "title": "Expiresat",
+          "type": "string"
+        },
+        "runId": {
+          "format": "uuid",
+          "title": "Runid",
+          "type": "string"
+        },
+        "workerId": {
+          "maxLength": 64,
+          "minLength": 1,
+          "title": "Workerid",
+          "type": "string"
+        }
+      },
+      "required": [
+        "runId",
+        "workerId",
+        "bootId",
+        "epoch",
+        "expiresAt",
+        "checkpointNo"
+      ],
+      "title": "ExecutionGrant",
+      "type": "object"
+    },
     "ExecutionOrigin": {
       "additionalProperties": false,
       "properties": {
@@ -6650,6 +6696,227 @@
       "title": "RunWorkflowProgress",
       "type": "object"
     },
+    "RuntimeTimeline": {
+      "additionalProperties": false,
+      "properties": {
+        "entries": {
+          "items": {
+            "$ref": "#/$defs/RuntimeTimelineEntry"
+          },
+          "maxItems": 4096,
+          "title": "Entries",
+          "type": "array"
+        },
+        "runId": {
+          "format": "uuid",
+          "title": "Runid",
+          "type": "string"
+        }
+      },
+      "required": [
+        "runId",
+        "entries"
+      ],
+      "title": "RuntimeTimeline",
+      "type": "object"
+    },
+    "RuntimeTimelineEntry": {
+      "additionalProperties": false,
+      "properties": {
+        "attemptId": {
+          "anyOf": [
+            {
+              "format": "uuid",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Attemptid"
+        },
+        "epoch": {
+          "anyOf": [
+            {
+              "format": "uuid",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Epoch"
+        },
+        "id": {
+          "maxLength": 200,
+          "title": "Id",
+          "type": "string"
+        },
+        "kind": {
+          "enum": [
+            "scheduling",
+            "step",
+            "attempt",
+            "model",
+            "command"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "modelCallId": {
+          "anyOf": [
+            {
+              "format": "uuid",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Modelcallid"
+        },
+        "occurredAt": {
+          "format": "date-time",
+          "title": "Occurredat",
+          "type": "string"
+        },
+        "reasonCode": {
+          "anyOf": [
+            {
+              "maxLength": 80,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Reasoncode"
+        },
+        "status": {
+          "maxLength": 80,
+          "title": "Status",
+          "type": "string"
+        },
+        "stepId": {
+          "anyOf": [
+            {
+              "format": "uuid",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Stepid"
+        },
+        "workerId": {
+          "anyOf": [
+            {
+              "maxLength": 64,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Workerid"
+        }
+      },
+      "required": [
+        "id",
+        "kind",
+        "status",
+        "occurredAt"
+      ],
+      "title": "RuntimeTimelineEntry",
+      "type": "object"
+    },
+    "RuntimeUsage": {
+      "additionalProperties": false,
+      "properties": {
+        "backlog": {
+          "minimum": 0,
+          "title": "Backlog",
+          "type": "integer"
+        },
+        "jobs": {
+          "additionalProperties": {
+            "type": "integer"
+          },
+          "title": "Jobs",
+          "type": "object"
+        },
+        "limits": {
+          "additionalProperties": {
+            "type": "integer"
+          },
+          "title": "Limits",
+          "type": "object"
+        },
+        "occupied": {
+          "minimum": 0,
+          "title": "Occupied",
+          "type": "integer"
+        },
+        "reservedCostMicrousd": {
+          "minimum": 0,
+          "title": "Reservedcostmicrousd",
+          "type": "integer"
+        },
+        "reservedTokens": {
+          "minimum": 0,
+          "title": "Reservedtokens",
+          "type": "integer"
+        },
+        "settledCostMicrousd": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Settledcostmicrousd"
+        },
+        "settledTokens": {
+          "minimum": 0,
+          "title": "Settledtokens",
+          "type": "integer"
+        },
+        "tenantId": {
+          "format": "uuid",
+          "title": "Tenantid",
+          "type": "string"
+        },
+        "unknownAttempts": {
+          "minimum": 0,
+          "title": "Unknownattempts",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "tenantId",
+        "limits",
+        "jobs",
+        "backlog",
+        "occupied",
+        "settledTokens",
+        "settledCostMicrousd",
+        "unknownAttempts",
+        "reservedTokens",
+        "reservedCostMicrousd"
+      ],
+      "title": "RuntimeUsage",
+      "type": "object"
+    },
     "SandboxInspection": {
       "additionalProperties": false,
       "properties": {
@@ -6744,6 +7011,57 @@
         "operation_id"
       ],
       "title": "SavedProvider",
+      "type": "object"
+    },
+    "SchedulingPublic": {
+      "additionalProperties": false,
+      "properties": {
+        "claimCount": {
+          "minimum": 0,
+          "title": "Claimcount",
+          "type": "integer"
+        },
+        "occurredAt": {
+          "format": "date-time",
+          "title": "Occurredat",
+          "type": "string"
+        },
+        "phase": {
+          "const": "scheduling",
+          "default": "scheduling",
+          "title": "Phase",
+          "type": "string"
+        },
+        "reasonCode": {
+          "maxLength": 80,
+          "title": "Reasoncode",
+          "type": "string"
+        },
+        "status": {
+          "enum": [
+            "ready",
+            "leased",
+            "reclaiming",
+            "parked",
+            "done"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "summary": {
+          "maxLength": 200,
+          "title": "Summary",
+          "type": "string"
+        }
+      },
+      "required": [
+        "status",
+        "reasonCode",
+        "claimCount",
+        "occurredAt",
+        "summary"
+      ],
+      "title": "SchedulingPublic",
       "type": "object"
     },
     "SessionAccepted": {
@@ -8272,7 +8590,9 @@
             "chat",
             "module_read",
             "data_manage",
-            "mcp_manage"
+            "mcp_manage",
+            "runtime_diagnostics",
+            "runtime_usage"
           ],
           "title": "Purpose",
           "type": "string"
@@ -8502,6 +8822,99 @@
         "allowedActions"
       ],
       "title": "WaitView",
+      "type": "object"
+    },
+    "WorkerAdvanceAck": {
+      "additionalProperties": false,
+      "properties": {
+        "checkpointNo": {
+          "minimum": 0,
+          "title": "Checkpointno",
+          "type": "integer"
+        },
+        "commandId": {
+          "format": "uuid",
+          "title": "Commandid",
+          "type": "string"
+        },
+        "reasonCode": {
+          "anyOf": [
+            {
+              "maxLength": 80,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Reasoncode"
+        },
+        "status": {
+          "enum": [
+            "running",
+            "continue",
+            "parked",
+            "done",
+            "interrupted"
+          ],
+          "title": "Status",
+          "type": "string"
+        }
+      },
+      "required": [
+        "commandId",
+        "status",
+        "checkpointNo",
+        "reasonCode"
+      ],
+      "title": "WorkerAdvanceAck",
+      "type": "object"
+    },
+    "WorkerAdvanceCommand": {
+      "additionalProperties": false,
+      "properties": {
+        "expectedCheckpoint": {
+          "minimum": 0,
+          "title": "Expectedcheckpoint",
+          "type": "integer"
+        },
+        "grant": {
+          "$ref": "#/$defs/ExecutionGrant"
+        }
+      },
+      "required": [
+        "grant",
+        "expectedCheckpoint"
+      ],
+      "title": "WorkerAdvanceCommand",
+      "type": "object"
+    },
+    "WorkerBoot": {
+      "additionalProperties": false,
+      "properties": {
+        "bootId": {
+          "format": "uuid",
+          "title": "Bootid",
+          "type": "string"
+        }
+      },
+      "required": [
+        "bootId"
+      ],
+      "title": "WorkerBoot",
+      "type": "object"
+    },
+    "WorkerLeaseCommand": {
+      "additionalProperties": false,
+      "properties": {
+        "grant": {
+          "$ref": "#/$defs/ExecutionGrant"
+        }
+      },
+      "required": [
+        "grant"
+      ],
+      "title": "WorkerLeaseCommand",
       "type": "object"
     },
     "WorkflowAssetList": {

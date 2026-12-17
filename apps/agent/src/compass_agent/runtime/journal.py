@@ -27,6 +27,10 @@ from compass_agent.runtime.private_state import digest
 from compass_agent.runtime.store import now
 
 
+class BoundaryYield(BaseException):
+    """A root call and its worker receipt committed; return at this recovery boundary."""
+
+
 class RecoveryStop(BaseException):
     """Unwind resource-owning orchestration without converting a paused Run into failure."""
 
@@ -184,7 +188,7 @@ class ExecutionJournal:
         return RuntimeResources(self.store).offer(self, detail)
 
     async def text_delta(self, value):
-        if not value:
+        if self.store.scheduler or not value:
             return
         async with self.text_lock:
             if self.text_message is None:
@@ -498,7 +502,7 @@ class ExecutionJournal:
                     raise RecoveryStop("action_conflict")
                 action.state, action.updated_at = "unknown", now()
 
-    def accept(self, step_id, attempt_id, value, business_state=None):
+    def accept(self, step_id, attempt_id, value, business_state=None, *, boundary=False):
         self.publisher.require_owner()
         states = business_state or {}
         with self.store.transaction() as tx:
@@ -624,6 +628,9 @@ class ExecutionJournal:
             tx.add(checkpoint)
             run.checkpoint_no = number
             self.last_attempt = attempt.id
+            if boundary and self.store.scheduler:
+                return self.store.scheduler.accepted_boundary(tx, run, step)
+            return False
 
     def unknown(self, attempt_id):
         with self.store.transaction() as tx:
@@ -680,11 +687,15 @@ class ExecutionJournal:
                 "continuation": continuation,
                 "budget": {name: getattr(budget, name) - old for name, old in before.items()},
             }
-            await asyncio.to_thread(
-                self.accept, step_id, attempt_id, encoded, self.business_state()
+            yielded = await asyncio.to_thread(
+                self.accept, step_id, attempt_id, encoded, self.business_state(), boundary=True
             )
             self.last_attempt = attempt_id
             await self.publisher.flush(self.run_id)
+            if yielded:
+                if self.flush_progress:
+                    await self.flush_progress()
+                raise BoundaryYield()
             return result
         except BaseException:
             await asyncio.shield(asyncio.to_thread(self.unknown, attempt_id))

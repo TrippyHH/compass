@@ -16,7 +16,7 @@ from alembic.autogenerate import compare_metadata
 from alembic.config import Config
 from alembic.migration import MigrationContext
 from compass_agent.models import entities
-from compass_agent.runtime.entities import RUNTIME_TABLES
+from compass_agent.runtime.entities import RUNTIME_TABLES, SCHEDULER_TABLES
 from compass_agent.tools.builtin.retail.entities import DataConnection, RetailConnection
 from compass_agent.tools.mcp.entities import McpConnection
 from compass_agent.tools.sandbox.entities import SandboxAllocation
@@ -36,8 +36,9 @@ REVISIONS = {
     "0007": "0007_workflow_assets.py",
     "0008": "0008_tool_runtime.py",
     "0009": "0009_durable_runs.py",
+    "0010": "0010_run_scheduler.py",
 }
-TARGET = "0009"
+TARGET = "0010"
 MARKER = "compass:agent/main"
 OWNER = "compass_agent_owner"
 MIGRATOR = "compass_agent_migrator"
@@ -131,6 +132,8 @@ def inspect_version(connection, *, legacy: bool = False) -> str:
         expected |= {"mcp_connection", "sandbox_allocation"}
     if revision >= "0009":
         expected |= RUNTIME_TABLES
+    if revision >= "0010":
+        expected |= SCHEDULER_TABLES
     if tables != expected:
         raise DatabaseError("Unknown database tables; refusing migration")
     actual = connection.execute(
@@ -169,10 +172,12 @@ def inspect_version(connection, *, legacy: bool = False) -> str:
         # 0002 and 0003 share columns, indexes and keys. Their adapter CHECK differs;
         # verify its version-specific definition separately below.
         metadata = entities.Base.metadata
-        if revision < "0009":
+        if revision < "0010":
             metadata = MetaData()
             for table in entities.Base.metadata.sorted_tables:
-                if table.name in RUNTIME_TABLES:
+                if table.name in SCHEDULER_TABLES or (
+                    revision < "0009" and table.name in RUNTIME_TABLES
+                ):
                     continue
                 if revision < "0008" and table.name in {
                     McpConnection.__tablename__,
@@ -184,7 +189,7 @@ def inspect_version(connection, *, legacy: bool = False) -> str:
                 ):
                     continue
                 copied = table.to_metadata(metadata)
-                if table.name == "model_call":
+                if table.name == "model_call" and revision < "0009":
                     for constraint in list(copied.constraints):
                         if constraint.name in {"fk_model_call_agent_attempt", "ck_model_call_run"}:
                             copied.constraints.remove(constraint)
@@ -272,6 +277,12 @@ GRANT SELECT, INSERT ON model_change TO {RUNTIME};"""
             + ", ".join(sorted(RUNTIME_TABLES))
             + f" TO {RUNTIME};"
         )
+    if target >= "0010":
+        grants += (
+            "\nGRANT SELECT, INSERT, UPDATE ON "
+            + ", ".join(sorted(SCHEDULER_TABLES))
+            + f" TO {RUNTIME};"
+        )
     return grants
 
 
@@ -294,6 +305,7 @@ def sql_delivery(start: str, target: str = TARGET) -> str:
         "0007": "987",
         "0008": "986",
         "0009": "985",
+        "0010": "984",
     }[target]
     change = "transactional Retail copy" if target == "0006" else "additive schema"
     return (

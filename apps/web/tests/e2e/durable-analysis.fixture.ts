@@ -10,6 +10,7 @@ export type AnalysisRequest = Schema["SessionSubmit"] & { tenantId: string; work
 export type Scenario =
   | "normal"
   | "canceled_confirmed"
+  | "cancel_conflict"
   | "cleanup_unconfirmed"
   | "already_terminal_completed"
   | "already_terminal_disconnected"
@@ -161,8 +162,14 @@ export class DurableAnalysisFixture {
   snapshotReads = 0;
   artifactDownloads = 0;
   cancelCount = 0;
+  streamRequests = 0;
+  lostStreamResponses = 0;
+  workflowReads = 0;
+  workflowConfirmations = 0;
+  private expiredDrafts = new Set<string>();
   private mode: Scenario = "normal";
   private held = false;
+  private loseNextStream = false;
   private current?: Run;
   private notifications = new Set<() => void>();
 
@@ -181,6 +188,9 @@ export class DurableAnalysisFixture {
   }
   holdNext() {
     this.held = true;
+  }
+  loseFirstStream() {
+    this.loseNextStream = true;
   }
   release() {
     if (this.current) this.completeNormal(this.current);
@@ -230,6 +240,51 @@ export class DurableAnalysisFixture {
       payload: { stepId: run.stepId, status: "completed" },
     });
     this.complete(run, "已核对两周渠道变化与商品贡献。");
+  }
+  publishWorkflow(
+    status: Schema["PublicWorkflow"]["status"],
+    name: string,
+    options: { expiresAt?: string; unavailable?: boolean } = {},
+  ) {
+    const run = this.required();
+    const draftId = randomUUID();
+    const value: Schema["PublicWorkflow"] = {
+      draftId,
+      draft: {
+        name,
+        entryContract: "channel_attribution@1",
+        scriptSource: "return await agent.channel_attribution(args);",
+        args: {
+          baseline: { start: "2025-11-17", end: "2025-11-24" },
+          current: { start: "2025-11-24", end: "2025-12-01" },
+        },
+        summary: "渠道与商品分析已经完成。",
+      },
+      status,
+      assetId: status === "saved" ? randomUUID() : null,
+      expiresAt: options.expiresAt ?? new Date(Date.now() + 60_000).toISOString(),
+    };
+    this.progress(run, {
+      type: "stream.extension",
+      payload: {
+        name: "compass.workflow.node",
+        version: 1,
+        required: false,
+        data: {
+          source: "dynamic",
+          key: "save_offer",
+          status: "completed",
+          detail: draftId,
+          asset: null,
+        },
+      },
+    });
+    this.emit(run, {
+      type: "view.upsert",
+      payload: { objectId: draftId, revision: 1, kind: "workflow", value },
+    });
+    if (options.unavailable) this.expiredDrafts.add(draftId);
+    return value;
   }
 
   private required() {
@@ -532,7 +587,20 @@ export class DurableAnalysisFixture {
       "Cache-Control": "private, no-store",
     };
     const json = (body: unknown, status = 200) => route.fulfill({ status, headers, json: body });
-    if (parts[0] === "workflows") return json({ items: [] });
+    if (parts[0] === "workflows") {
+      if (parts[1] === "drafts") {
+        if (request.method() === "POST") this.workflowConfirmations++;
+        else this.workflowReads++;
+        if (this.expiredDrafts.has(parts[2]))
+          return json({ error: { code: "draft_expired", message: "保存邀请已失效。" } }, 410);
+        const draft = [...this.runs.values()]
+          .flatMap((run) => Object.values(run.objects))
+          .find((object) => object.kind === "workflow" && object.value.draftId === parts[2]);
+        if (draft?.kind === "workflow") return json(draft.value.draft);
+        return json({ error: { code: "not_found", message: "保存邀请不存在。" } }, 404);
+      }
+      return json({ items: [] });
+    }
     if (parts.join("/") === "sessions/submit") {
       const body = request.postDataJSON() as AnalysisRequest;
       this.requests.push(body);
@@ -578,6 +646,17 @@ export class DurableAnalysisFixture {
     if (parts[2] === "cancel") {
       this.cancelCount++;
       this.controls.push({ runId: run.id, body: request.postDataJSON() });
+      if (run.scenario === "cancel_conflict" && this.cancelCount === 1) {
+        this.status(run, "running");
+        return json(
+          { error: { code: "version_conflict", message: "任务状态已更新，请重新加载后操作。" } },
+          409,
+        );
+      }
+      if (run.scenario === "cancel_conflict") {
+        if (request.postDataJSON().expectedVersion !== run.public.version)
+          throw new Error("Control retry did not use the current Message version");
+      }
       if (run.scenario.startsWith("already_terminal")) {
         this.progress(run, {
           type: "tool.finished",
@@ -626,6 +705,29 @@ export class DurableAnalysisFixture {
       });
     }
     if (parts[2] === "events") {
+      this.streamRequests++;
+      if (this.loseNextStream) {
+        this.loseNextStream = false;
+        for (const event of normalResult().events.slice(0, 5))
+          this.progress(run, event as Progress);
+        const assistant = run.messages.find((message) => message.role === "assistant")!;
+        this.emit(run, {
+          type: "message.upsert",
+          payload: {
+            ...assistant,
+            revision: assistant.revision + 1,
+            content: { text: "已核对 POS 渠道，后续商品分析尚未完成。", artifactIds: [] },
+          },
+        });
+        this.status(run, "paused", "stream_data_lost", "none", "blocked");
+        this.lostStreamResponses++;
+        return json(
+          {
+            error: { code: "stream_data_lost", message: "增量记录不可用，请重新加载会话。" },
+          },
+          410,
+        );
+      }
       if (run.scenario === "normal" && !run.held) this.completeNormal(run);
       if (run.failedRead) return route.abort("failed");
       const after = Number((url.searchParams.get("after") ?? "0-0").split("-")[0]);

@@ -21,6 +21,74 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/internal/runtime/jobs/advance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Advance */
+        post: operations["advance_internal_runtime_jobs_advance_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/internal/runtime/jobs/claim": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Claim */
+        post: operations["claim_internal_runtime_jobs_claim_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/internal/runtime/jobs/heartbeat": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Heartbeat */
+        post: operations["heartbeat_internal_runtime_jobs_heartbeat_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/internal/runtime/jobs/release": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Release */
+        post: operations["release_internal_runtime_jobs_release_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/readyz": {
         parameters: {
             query?: never;
@@ -191,6 +259,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/analysis/runs/{run_id}/timeline": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Timeline */
+        get: operations["timeline_v1_analysis_runs__run_id__timeline_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/analysis/runs/{run_id}/waits/{wait_id}": {
         parameters: {
             query?: never;
@@ -200,6 +285,23 @@ export interface paths {
         };
         /** Wait */
         get: operations["wait_v1_analysis_runs__run_id__waits__wait_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/analysis/runtime/usage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Usage */
+        get: operations["usage_v1_analysis_runtime_usage_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1654,6 +1756,33 @@ export interface components {
             kind: "service" | "quickjs" | "sandbox";
             /** Runtime */
             runtime?: string | null;
+        };
+        /** ExecutionGrant */
+        ExecutionGrant: {
+            /**
+             * Bootid
+             * Format: uuid
+             */
+            bootId: string;
+            /** Checkpointno */
+            checkpointNo: number;
+            /**
+             * Epoch
+             * Format: uuid
+             */
+            epoch: string;
+            /**
+             * Expiresat
+             * Format: date-time
+             */
+            expiresAt: string;
+            /**
+             * Runid
+             * Format: uuid
+             */
+            runId: string;
+            /** Workerid */
+            workerId: string;
         };
         /** ExecutionOrigin */
         ExecutionOrigin: {
@@ -3315,6 +3444,93 @@ export interface components {
              */
             status: "running" | "completed" | "failed" | "canceled" | "waiting";
         };
+        /** RuntimeTimeline */
+        RuntimeTimeline: {
+            /** Entries */
+            entries: components["schemas"]["RuntimeTimelineEntry"][];
+            /**
+             * Runid
+             * Format: uuid
+             */
+            runId: string;
+        };
+        /** RuntimeTimelineEntry */
+        RuntimeTimelineEntry: {
+            /**
+             * Attemptid
+             * @default null
+             */
+            attemptId: string | null;
+            /**
+             * Epoch
+             * @default null
+             */
+            epoch: string | null;
+            /** Id */
+            id: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "scheduling" | "step" | "attempt" | "model" | "command";
+            /**
+             * Modelcallid
+             * @default null
+             */
+            modelCallId: string | null;
+            /**
+             * Occurredat
+             * Format: date-time
+             */
+            occurredAt: string;
+            /**
+             * Reasoncode
+             * @default null
+             */
+            reasonCode: string | null;
+            /** Status */
+            status: string;
+            /**
+             * Stepid
+             * @default null
+             */
+            stepId: string | null;
+            /**
+             * Workerid
+             * @default null
+             */
+            workerId: string | null;
+        };
+        /** RuntimeUsage */
+        RuntimeUsage: {
+            /** Backlog */
+            backlog: number;
+            /** Jobs */
+            jobs: {
+                [key: string]: number;
+            };
+            /** Limits */
+            limits: {
+                [key: string]: number;
+            };
+            /** Occupied */
+            occupied: number;
+            /** Reservedcostmicrousd */
+            reservedCostMicrousd: number;
+            /** Reservedtokens */
+            reservedTokens: number;
+            /** Settledcostmicrousd */
+            settledCostMicrousd: number | null;
+            /** Settledtokens */
+            settledTokens: number;
+            /**
+             * Tenantid
+             * Format: uuid
+             */
+            tenantId: string;
+            /** Unknownattempts */
+            unknownAttempts: number;
+        };
         /** SandboxInspection */
         SandboxInspection: {
             /** Allocationid */
@@ -3357,6 +3573,31 @@ export interface components {
             provider_id: string;
             /** Version */
             version: number;
+        };
+        /** SchedulingPublic */
+        SchedulingPublic: {
+            /** Claimcount */
+            claimCount: number;
+            /**
+             * Occurredat
+             * Format: date-time
+             */
+            occurredAt: string;
+            /**
+             * Phase
+             * @default scheduling
+             * @constant
+             */
+            phase: "scheduling";
+            /** Reasoncode */
+            reasonCode: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "ready" | "leased" | "reclaiming" | "parked" | "done";
+            /** Summary */
+            summary: string;
         };
         /** SessionAccepted */
         SessionAccepted: {
@@ -3935,7 +4176,7 @@ export interface components {
              * Purpose
              * @enum {string}
              */
-            purpose: "manage" | "test" | "chat" | "module_read" | "data_manage" | "mcp_manage";
+            purpose: "manage" | "test" | "chat" | "module_read" | "data_manage" | "mcp_manage" | "runtime_diagnostics" | "runtime_usage";
             /** Scope */
             scope: components["schemas"]["PlatformScope"] | components["schemas"]["TenantScope"];
         };
@@ -4003,6 +4244,41 @@ export interface components {
             summary: string;
             /** Waitid */
             waitId: string;
+        };
+        /** WorkerAdvanceAck */
+        WorkerAdvanceAck: {
+            /** Checkpointno */
+            checkpointNo: number;
+            /**
+             * Commandid
+             * Format: uuid
+             */
+            commandId: string;
+            /** Reasoncode */
+            reasonCode: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "running" | "continue" | "parked" | "done" | "interrupted";
+        };
+        /** WorkerAdvanceCommand */
+        WorkerAdvanceCommand: {
+            /** Expectedcheckpoint */
+            expectedCheckpoint: number;
+            grant: components["schemas"]["ExecutionGrant"];
+        };
+        /** WorkerBoot */
+        WorkerBoot: {
+            /**
+             * Bootid
+             * Format: uuid
+             */
+            bootId: string;
+        };
+        /** WorkerLeaseCommand */
+        WorkerLeaseCommand: {
+            grant: components["schemas"]["ExecutionGrant"];
         };
         /** WorkflowAssetList */
         WorkflowAssetList: {
@@ -4136,6 +4412,143 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Health"];
+                };
+            };
+        };
+    };
+    advance_internal_runtime_jobs_advance_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkerAdvanceCommand"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkerAdvanceAck"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    claim_internal_runtime_jobs_claim_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkerBoot"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExecutionGrant"];
+                };
+            };
+            /** @description No available job */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    heartbeat_internal_runtime_jobs_heartbeat_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkerLeaseCommand"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExecutionGrant"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    release_internal_runtime_jobs_release_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkerLeaseCommand"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
@@ -4671,6 +5084,40 @@ export interface operations {
             };
         };
     };
+    timeline_v1_analysis_runs__run_id__timeline_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-compass-context"?: string | null;
+            };
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RuntimeTimeline"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     wait_v1_analysis_runs__run_id__waits__wait_id__get: {
         parameters: {
             query?: never;
@@ -4693,6 +5140,38 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["WaitView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    usage_v1_analysis_runtime_usage_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-compass-context"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RuntimeUsage"];
                 };
             };
             /** @description Validation Error */

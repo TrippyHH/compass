@@ -443,15 +443,16 @@ export const AnalysisRunTurn = memo(function AnalysisRunTurn({
   const toggle = useRef<HTMLButtonElement>(null);
   const process = useRef<HTMLDivElement>(null);
   const collapsedRun = useRef<string | undefined>(undefined);
+  const userProcessPreference = useRef<boolean | undefined>(undefined);
   const [expanded, setExpanded] = useState(true);
   const [revealedAnswer, setRevealedAnswer] = useState<string>();
   const tools = turn.steps.flatMap((step) => step.tools);
   const activeStep = turn.phase === "running" ? turn.steps.at(-1) : undefined;
   const preparing = activeStep?.status === "running" ? activeStep.preparingTools : undefined;
   const workflowSteps = turn.workflow?.filter((node) => node.key !== "save_offer");
-  const draftId = turn.workflow?.find(
-    (node) => node.source === "dynamic" && node.key === "save_offer",
-  )?.detail;
+  const draftId =
+    turn.workflowDraft?.draftId ??
+    turn.workflow?.find((node) => node.source === "dynamic" && node.key === "save_offer")?.detail;
   const hasProcess =
     tools.length > 0 ||
     Boolean(turn.execution?.length || workflowSteps?.length || preparing?.length);
@@ -473,6 +474,7 @@ export const AnalysisRunTurn = memo(function AnalysisRunTurn({
     )
       return;
     collapsedRun.current = runId;
+    if (userProcessPreference.current !== undefined) return;
     if (process.current?.contains(document.activeElement)) toggle.current?.focus();
     setExpanded(false);
   }, [hasProcess, turn.runId, turn.terminal?.status]);
@@ -501,7 +503,10 @@ export const AnalysisRunTurn = memo(function AnalysisRunTurn({
               className="analysis-process-toggle"
               aria-expanded={expanded}
               aria-controls={processId}
-              onClick={() => setExpanded((value) => !value)}
+              onClick={() => {
+                userProcessPreference.current = !expanded;
+                setExpanded(!expanded);
+              }}
             >
               <ChevronDown className="analysis-process-chevron" size={17} aria-hidden="true" />
               {outputPending && (
@@ -613,6 +618,7 @@ export const AnalysisRunTurn = memo(function AnalysisRunTurn({
               <WorkflowSaveCard
                 key={draftId}
                 draftId={draftId}
+                persisted={turn.workflowDraft}
                 scope={scope}
                 pluginHref={pluginHref}
                 onSaved={onWorkflowSaved}

@@ -3,10 +3,10 @@ import { requirePermission, type AccessStore } from "../../access/public";
 import { reject } from "../../../platform/errors";
 
 export type ModelScope =
-  | { kind: "platform"; purpose: "manage" | "test" }
+  | { kind: "platform"; purpose: "manage" | "test" | "runtime_diagnostics" }
   | {
       kind: "tenant";
-      purpose: "chat" | "module_read" | "data_manage" | "mcp_manage";
+      purpose: "chat" | "module_read" | "data_manage" | "mcp_manage" | "runtime_usage";
       tenantId: string;
       workspaceId: string;
     };
@@ -33,7 +33,9 @@ export function createModelAuthorizer(ctx: ModelAccessContext) {
     if (workspace.tenantId !== request.tenantId || workspace.status !== "active")
       reject("forbidden");
     const scope = { tenantId: request.tenantId, workspaceId: request.workspaceId };
-    if (request.purpose === "chat") {
+    if (request.purpose === "runtime_usage") {
+      if (access.role !== "admin" || !access.memberId) reject("forbidden");
+    } else if (request.purpose === "chat") {
       requirePermission(access, "module.analysis", scope);
       requirePermission(access, "models.invoke", scope);
     } else if (request.purpose === "mcp_manage") {

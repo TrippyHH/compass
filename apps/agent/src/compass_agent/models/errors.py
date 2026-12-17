@@ -1,6 +1,8 @@
 """Stable public failures. Upstream bodies and exceptions never become messages."""
 
 MESSAGES = {
+    "runtime_backpressure": "当前任务已满，请稍后重试。",
+    "lease_lost": "本次执行权已失效。",
     "runtime_overloaded": "当前模型调用较多，请稍后重试。",
     "resource_cleanup_failed": "本次模型连接未能正常结束，请稍后重试。",
     "intent_invalid": "意图分类结果不符合场景字典。",

@@ -14,7 +14,7 @@ import {
   type AnalysisRunEntry,
   type AnalysisRunConstraints,
 } from "@/client/analysis-run";
-import { useDurableConversation } from "@/client/durable-analysis";
+import { requestDurableControl, useDurableConversation } from "@/client/durable-analysis";
 import { DurableRunActions } from "./durable-run-actions";
 import type { components } from "@/generated/api";
 import type { PagePayload } from "@/contracts/page";
@@ -157,6 +157,7 @@ export function AnalysisComposer({ payload }: { payload: PagePayload }) {
   const followOutput = useRef(true);
   const pendingSubmit = useRef<Record<string, unknown> | null>(null);
   const [accepting, setAccepting] = useState(false);
+  const [stopping, setStopping] = useState(false);
   const [navigating, setNavigating] = useState(false);
   const [attachments, setAttachments] = useState<ComposerAttachment[]>([]);
   const [attachmentError, setAttachmentError] = useState("");
@@ -251,6 +252,7 @@ export function AnalysisComposer({ payload }: { payload: PagePayload }) {
     if (busy) return;
     if (sessionId && turns.length) {
       if (!window.confirm("切换模型将开启新的对话上下文，已有内容保留在会话中。继续？")) return;
+      setAccepting(true);
       try {
         let cursor: string | null = null;
         let found: components["schemas"]["SessionListItem"] | undefined;
@@ -275,6 +277,8 @@ export function AnalysisComposer({ payload }: { payload: PagePayload }) {
       } catch (error) {
         setFormError(error instanceof Error ? error.message : "上下文重置失败。");
         return;
+      } finally {
+        setAccepting(false);
       }
     }
     setProviderId(value);
@@ -306,6 +310,17 @@ export function AnalysisComposer({ payload }: { payload: PagePayload }) {
     setAccepting(true);
     setFormError("");
     try {
+      if (!automatic) {
+        const current = await api.request<AvailableModels>(
+          `models/available?${new URLSearchParams({ ...payload.session.scope, view: "chat" })}`,
+        );
+        setModels(current);
+        if (!current.items.some((model) => model.id === providerId)) {
+          setProviderId("auto");
+          setFormError("所选模型已不可用，请重新选择后发送。");
+          return;
+        }
+      }
       const result = await api.request<components["schemas"]["SessionAccepted"]>(
         "analysis/sessions/submit",
         "POST",
@@ -368,6 +383,8 @@ export function AnalysisComposer({ payload }: { payload: PagePayload }) {
 
   const stopWaiting =
     accepting ||
+    stopping ||
+    conversation.active?.run?.status === "cancelling" ||
     conversation.loading ||
     (activeTurn &&
       ["waiting_for_run", "requesting", "accepted", "already_terminal"].includes(
@@ -437,6 +454,7 @@ export function AnalysisComposer({ payload }: { payload: PagePayload }) {
                 />
                 {workflowScope && (
                   <DurableRunActions
+                    sessionId={sessionId!}
                     run={conversation.runs.find((run) => run.runId === turn.id)!}
                     scope={workflowScope}
                     reload={conversation.reload}
@@ -591,20 +609,19 @@ export function AnalysisComposer({ payload }: { payload: PagePayload }) {
                   onClick={async () => {
                     const run = conversation.active;
                     if (!run?.run) return;
+                    setStopping(true);
+                    setFormError("");
                     try {
-                      await api.request(
-                        `analysis/runs/${run.runId}/cancel`,
-                        "POST",
-                        {
-                          ...workflowScope,
-                          requestId: crypto.randomUUID(),
-                          expectedVersion: run.run.version,
-                        },
-                        { durable: true },
-                      );
+                      await requestDurableControl(api, sessionId!, run.runId, "cancel", {
+                        ...workflowScope,
+                        requestId: crypto.randomUUID(),
+                        expectedVersion: run.run.version,
+                      });
                       conversation.reload();
                     } catch (error) {
                       setFormError(error instanceof Error ? error.message : "终止未确认。");
+                    } finally {
+                      setStopping(false);
                     }
                   }}
                 >

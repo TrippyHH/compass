@@ -35,6 +35,24 @@ def owner():
     return uuid4(), uuid4(), uuid4()
 
 
+def real_allocations(engine):
+    return Allocations(
+        engine,
+        os.environ.get("COMPASS_SANDBOX_TEST_HOST", "lesson18-local"),
+        slots=int(os.environ.get("COMPASS_SANDBOX_TEST_SLOTS", "16")),
+    )
+
+
+def real_backend(engine, store=None):
+    return SandboxBackend(
+        store if store is not None else real_allocations(engine),
+        domain=os.environ.get("COMPASS_SANDBOX_TEST_DOMAIN", "127.0.0.1:8112"),
+        api_key=os.environ["COMPASS_SANDBOX_API_KEY"],
+        image="compass-sandbox-python:lesson18",
+        volume_prefix=os.environ.get("COMPASS_SANDBOX_TEST_VOLUME_PREFIX", "compass-sandbox-slot"),
+    )
+
+
 def real_execution(engine):
     ctx = context(
         "python_analysis",
@@ -48,12 +66,7 @@ def real_execution(engine):
     ctx = replace(
         ctx, call_id="fault-test", sources={"input": AuthorizedInput(ctx.run_id, ctx.owner, {})}
     )
-    backend = SandboxBackend(
-        Allocations(engine, "lesson18-local"),
-        domain="127.0.0.1:8112",
-        api_key=os.environ["COMPASS_SANDBOX_API_KEY"],
-        image="compass-sandbox-python:lesson18",
-    )
+    backend = real_backend(engine)
     return ctx, backend
 
 
@@ -230,9 +243,16 @@ def test_real_control_restart_and_nas_disconnect_preserve_owner_and_files(engine
         from sqlalchemy import update
         from sqlalchemy.orm import Session
 
-        name = f"compass-sandbox-{service}-1"
+        dedicated_nas = os.environ.get("COMPASS_SANDBOX_TEST_NAS_CONTAINER")
+        name = (
+            dedicated_nas if service == "nas" and dedicated_nas else f"compass-sandbox-{service}-1"
+        )
         info = json.loads(subprocess.check_output(["docker", "inspect", name]))[0]
-        assert info["Config"]["Labels"]["com.docker.compose.project"] == "compass-sandbox"
+        labels = info["Config"]["Labels"]
+        if service == "nas" and dedicated_nas:
+            assert labels.get("compass.acceptance.owner") == os.environ["COMPASS_SANDBOX_TEST_HOST"]
+        else:
+            assert labels.get("com.docker.compose.project") == "compass-sandbox"
         ctx, backend = real_execution(engine)
         receipt = await backend.execute(
             SandboxBinding(), {"source_query_id": "input", "code": "result = {'retained': 17}"}, ctx
@@ -419,13 +439,8 @@ def test_real_compute_destroy_collect_png_and_readonly_nas_remount(engine):
         source_id = str(uuid4())
         source = AuthorizedInput(ctx.run_id, ctx.owner, {"values": [2, 3, 5]})
         ctx = replace(ctx, call_id="real-python", sources={source_id: source})
-        store = Allocations(engine, "lesson18-local")
-        backend = SandboxBackend(
-            store,
-            domain="127.0.0.1:8112",
-            api_key=os.environ["COMPASS_SANDBOX_API_KEY"],
-            image="compass-sandbox-python:lesson18",
-        )
+        store = real_allocations(engine)
+        backend = real_backend(engine, store)
         args = {
             "source_query_id": source_id,
             "code": """
@@ -454,6 +469,7 @@ plt.savefig('/workspace/chart.png')
         assert inspected.file == receipt.file
         with pytest.raises(ToolRejected):
             await backend.inspect(allocation.id, (ctx.owner[0], ctx.owner[1], uuid4()))
+        await release_test_volume(engine, backend, receipt.execution_id, ctx.owner)
 
     asyncio.run(exercise())
 
@@ -478,12 +494,7 @@ def test_real_nas_quota_is_enforced_by_filesystem(engine):
             call_id="quota-python",
             sources={source_id: AuthorizedInput(ctx.run_id, ctx.owner, {})},
         )
-        backend = SandboxBackend(
-            Allocations(engine, "lesson18-local"),
-            domain="127.0.0.1:8112",
-            api_key=os.environ["COMPASS_SANDBOX_API_KEY"],
-            image="compass-sandbox-python:lesson18",
-        )
+        backend = real_backend(engine)
         args = {
             "source_query_id": source_id,
             "code": """
@@ -508,6 +519,7 @@ result = {'errno': failure, 'written': written}
         assert receipt.status == "ok" and isinstance(receipt.payload, dict), receipt
         assert receipt.payload["errno"] == 28
         assert 32 * 1024 * 1024 < receipt.payload["written"] < 64 * 1024 * 1024
+        await release_test_volume(engine, backend, receipt.execution_id, ctx.owner)
 
     asyncio.run(exercise())
 
@@ -539,13 +551,8 @@ def test_lost_create_response_stays_quarantined_until_metadata_reconciliation(en
             call_id="lost-create",
             sources={source_id: AuthorizedInput(ctx.run_id, ctx.owner, {})},
         )
-        store = Allocations(engine, "lesson18-local")
-        backend = SandboxBackend(
-            store,
-            domain="127.0.0.1:8112",
-            api_key=os.environ["COMPASS_SANDBOX_API_KEY"],
-            image="compass-sandbox-python:lesson18",
-        )
+        store = real_allocations(engine)
+        backend = real_backend(engine, store)
         create = Sandbox.create
 
         async def lose_response(*args, **kwargs):
@@ -580,6 +587,7 @@ def test_lost_create_response_stays_quarantined_until_metadata_reconciliation(en
             )
         assert str(identifier) in await backend.reconcile()
         assert store.get(identifier, ctx.owner).state == "retained"
+        await release_test_volume(engine, backend, receipt.execution_id, ctx.owner)
 
     asyncio.run(exercise())
 
@@ -597,13 +605,8 @@ def test_real_two_tenants_retention_cleanup_reuse_and_artifact_independence(engi
         from sqlalchemy import update
         from sqlalchemy.orm import Session
 
-        store = Allocations(engine, "lesson18-local")
-        backend = SandboxBackend(
-            store,
-            domain="127.0.0.1:8112",
-            api_key=os.environ["COMPASS_SANDBOX_API_KEY"],
-            image="compass-sandbox-python:lesson18",
-        )
+        store = real_allocations(engine)
+        backend = real_backend(engine, store)
         contexts = []
         for index in range(2):
             ctx = context(
@@ -688,6 +691,7 @@ plt.plot([data['owner'], 2]); plt.savefig('/workspace/chart.png')
         assert store.get(UUID(result.execution_id), fresh.owner).slot in {
             a.slot for a in allocations
         }
+        await release_test_volume(engine, backend, result.execution_id, fresh.owner)
 
     asyncio.run(exercise())
 
@@ -730,13 +734,8 @@ def test_real_python_faults_and_unsafe_files_never_become_artifacts(engine, code
         ctx = replace(
             ctx, call_id="fault", sources={"input": AuthorizedInput(ctx.run_id, ctx.owner, {})}
         )
-        store = Allocations(engine, "lesson18-local")
-        backend = SandboxBackend(
-            store,
-            domain="127.0.0.1:8112",
-            api_key=os.environ["COMPASS_SANDBOX_API_KEY"],
-            image="compass-sandbox-python:lesson18",
-        )
+        store = real_allocations(engine)
+        backend = real_backend(engine, store)
         receipt = await backend.execute(
             SandboxBinding(), {"source_query_id": "input", "code": code}, ctx
         )
@@ -755,7 +754,7 @@ def test_real_python_faults_and_unsafe_files_never_become_artifacts(engine, code
         cleaned = await backend._collect(
             store.phase(store.get(identifier, ctx.owner), "clean"), 30, clean=True
         )
-        assert cleaned.status == "ok"
+        assert cleaned.status == "ok" and cleaned.cleanup == "confirmed"
 
     asyncio.run(exercise())
 

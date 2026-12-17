@@ -6,7 +6,7 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..")
 const config: NextConfig = {
   // Keep browser acceptance runs separate from the developer's active server.
   ...(process.env.WEB_TEST_ISOLATED_BUILD === "true"
-    ? { distDir: ".next-e2e", devIndicators: false }
+    ? { distDir: `.next-e2e-${process.env.WEB_TEST_PORT ?? "8110"}`, devIndicators: false }
     : {}),
   output: "standalone",
   outputFileTracingRoot: root,

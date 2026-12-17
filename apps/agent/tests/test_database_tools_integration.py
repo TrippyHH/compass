@@ -609,7 +609,7 @@ def test_0006_upgrade_adds_workflow_assets_without_broadening_runtime_grants(tar
     assert db.migrate(mode=mode, start="0006") == "applied"
     assert db.migrate(mode=mode) == "already_applied"
     with psycopg.connect(db.dsn(runtime)) as connection:
-        assert connection.execute("SELECT version_num FROM alembic_version").fetchone() == ("0009",)
+        assert connection.execute("SELECT version_num FROM alembic_version").fetchone() == ("0010",)
         assert connection.execute("SELECT revenue_minor FROM demo_daily_sales").fetchone() == (
             12345,
         )

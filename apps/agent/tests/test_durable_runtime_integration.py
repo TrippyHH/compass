@@ -539,16 +539,24 @@ def test_outbox_lost_ack_partial_batch_projection_and_stream_loss(targets):
             assert await runtime.streams.reader.ttl(runtime.streams.key(identifier)) == -1
             journal = ExecutionJournal(runtime.store, runtime.publisher, identifier, epoch)
             await journal.text_delta("已接收的增量")
-            await asyncio.sleep(0.6)
-            with Session(engine) as tx:
-                message = tx.scalars(
-                    select(AgentMessage).where(
-                        AgentMessage.run_id == identifier,
-                        AgentMessage.role == "assistant",
-                        AgentMessage.channel == "conversation",
-                    )
-                ).one()
-                assert message.public_content and message.public_content["text"] == "已接收的增量"
+            # Observe the asynchronous publisher rather than assuming one timer tick
+            # finishes all database work within 100 ms under the full acceptance load.
+            async with asyncio.timeout(5):
+                while True:
+                    with Session(engine) as tx:
+                        message = tx.scalars(
+                            select(AgentMessage).where(
+                                AgentMessage.run_id == identifier,
+                                AgentMessage.role == "assistant",
+                                AgentMessage.channel == "conversation",
+                            )
+                        ).one()
+                        if (
+                            message.public_content
+                            and message.public_content["text"] == "已接收的增量"
+                        ):
+                            break
+                    await asyncio.sleep(0.05)
             await runtime.streams.writer.delete(runtime.streams.key(identifier))
             with pytest.raises(ModelError, match="stream_data_lost"):
                 await runtime.streams.validate(runtime.store.read_run(identifier))
@@ -862,6 +870,42 @@ def test_legacy_http_uses_durable_storage_and_cancel_after_restart(targets, monk
                 return executor(app.state.durable_runtime)[0]
 
             app.dependency_overrides[get_agent_executor] = http_executor
+
+            # The production app now accepts into the M6 queue. Drive its real
+            # scheduler while TestClient consumes the finite legacy response.
+            async def consume_queued_run():
+                from compass_agent.runtime.run_scheduler import WorkerIdentity
+                from compass_agent.schemas import WorkerAdvanceCommand
+
+                queue = runtime.store.scheduler
+                assert queue is not None
+                identity = WorkerIdentity("legacy-http-test", uuid4())
+                async with asyncio.timeout(40):
+                    while True:
+                        grant = await asyncio.to_thread(queue.claim, identity)
+                        if grant is not None:
+                            break
+                        await asyncio.sleep(0.05)
+                    runner = await http_executor()
+                    checkpoint = grant.checkpoint_no
+                    while True:
+                        grant = await asyncio.to_thread(queue.heartbeat, identity, grant)
+                        request = WorkerAdvanceCommand(grant=grant, expectedCheckpoint=checkpoint)
+                        _, start = await asyncio.to_thread(queue.prepare_advance, identity, request)
+                        assert start
+                        runtime.start_boundary(grant.run_id, runner, CHAT, grant.epoch)
+                        await runtime.tasks[grant.run_id]
+                        ack, start = await asyncio.to_thread(
+                            queue.prepare_advance, identity, request
+                        )
+                        assert not start
+                        if ack.status in {"parked", "done"}:
+                            return
+                        assert ack.status == "continue"
+                        checkpoint = ack.checkpoint_no
+
+            assert client.portal is not None
+            consumer = client.portal.start_task_soon(consume_queued_run)
             response = client.post(
                 "/v1/analysis/runs",
                 headers=auth_headers(CHAT),
@@ -869,6 +913,7 @@ def test_legacy_http_uses_durable_storage_and_cancel_after_restart(targets, monk
                 .model_copy(update={"question": QUESTION, "showcase": "budget_proposal"})
                 .model_dump(mode="json", by_alias=True),
             )
+            consumer.result(timeout=45)
             assert response.status_code == 200, response.text
             import json
 

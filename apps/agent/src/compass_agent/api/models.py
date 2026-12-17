@@ -407,7 +407,10 @@ def error_response(error):
                 currentVersion=error.current_version,
             )
         ).model_dump(exclude_none=True),
-        headers={"Cache-Control": "private, no-store"},
+        headers={
+            "Cache-Control": "private, no-store",
+            **({"Retry-After": "1"} if error.status == 429 else {}),
+        },
     )
 
 
@@ -419,7 +422,14 @@ class ModelBoundaryMiddleware:
 
     async def __call__(self, scope, receive, send):
         private = scope.get("path", "").startswith(
-            ("/v1/models", "/v1/analysis", "/v1/internal/analysis", "/v1/data/", "/v1/mcp/")
+            (
+                "/v1/models",
+                "/v1/analysis",
+                "/v1/internal/analysis",
+                "/v1/data/",
+                "/v1/mcp/",
+                "/internal/runtime/",
+            )
         )
         if scope["type"] != "http" or not private:
             return await self.app(scope, receive, send)

@@ -13,6 +13,7 @@ from compass_agent.runtime.commands import context_reset, control
 from compass_agent.runtime.durable_service import DurableRuntime
 from compass_agent.runtime.journal import ExecutionJournal
 from compass_agent.runtime.public_projection import stream_position
+from compass_agent.runtime.public_visibility import visible_response
 from compass_agent.runtime.store import TERMINAL
 from compass_agent.schemas import (
     AgentResponse,
@@ -90,14 +91,16 @@ async def messages(
 ):
     await service.access.check(context)
     response.headers["Cache-Control"] = "no-store"
-    return await asyncio.to_thread(
+    visibility = await service.access.visibility(context)
+    result = await asyncio.to_thread(
         service.reader.messages, session_id, context, cursor=cursor, run_id=runId
     )
+    return visible_response(result, details=visibility["details"])
 
 
 @router.get("/runs/{run_id}/events", response_class=StreamingResponse)
 async def events(run_id: UUID, context: RunContext, service: Runtime, after: str = "0-0"):
-    await service.access.check(context)
+    visibility = await service.access.visibility(context)
     run = await asyncio.to_thread(service.store.read_run, run_id, context)
     try:
         await service.streams.validate(run, after)
@@ -111,7 +114,12 @@ async def events(run_id: UUID, context: RunContext, service: Runtime, after: str
         while asyncio.get_running_loop().time() - started < 60 and sent < 4 * 1024 * 1024:
             clock = asyncio.get_running_loop().time()
             if clock - checked >= 5:
-                await service.access.check(context)
+                try:
+                    current = await service.access.visibility(context)
+                except ModelError:
+                    return
+                if current != visibility:
+                    return
                 checked = clock
             run = await asyncio.to_thread(service.store.read_run, run_id, context)
             await service.streams.validate(run, cursor)
@@ -139,6 +147,7 @@ async def events(run_id: UUID, context: RunContext, service: Runtime, after: str
                         "page": None,
                     }
                 )
+                response = visible_response(response, details=visibility["details"])
                 body = response.model_dump_json(by_alias=True)
                 while len(body.encode()) > 256 * 1024 and len(visible) > 1:
                     visible.pop()

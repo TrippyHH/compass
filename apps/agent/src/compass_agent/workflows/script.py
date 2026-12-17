@@ -157,14 +157,19 @@ async def execute_script(
                 with execution_scope(
                     f"host:{workflow['key'] if workflow else 'volatile'}:{request_id}"
                 ):
-                    value = await (
-                        grouped_dispatch(profile, frame["input"], group_id)
-                        if grouped_dispatch
-                        else dispatch(profile, frame["input"])
-                    )
-                    if journal:
-                        await journal.host_result(prepared, value)
-                    return value
+                    parent = journal.parent.set(prepared[0]) if journal and prepared else None
+                    try:
+                        value = await (
+                            grouped_dispatch(profile, frame["input"], group_id)
+                            if grouped_dispatch
+                            else dispatch(profile, frame["input"])
+                        )
+                        if journal:
+                            await journal.host_result(prepared, value)
+                        return value
+                    finally:
+                        if journal and parent is not None:
+                            journal.parent.reset(parent)
 
             invocation = invoke()
             pending[asyncio.create_task(invocation)] = request_id

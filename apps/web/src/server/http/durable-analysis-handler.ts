@@ -1,6 +1,7 @@
 import "server-only";
 import { z } from "zod";
 import { uuid } from "../../contracts/web";
+import { traceHeaders } from "../../contracts/trace-context";
 import { agentResponse, readAgentResponses } from "../../contracts/agent-response";
 import { isModelContract } from "../../contracts/model-contract";
 import { execute } from "../composition";
@@ -10,8 +11,11 @@ import { requireCsrf, requireSameOrigin } from "./security";
 
 export function isDurableAnalysisRoute(route: string, request: Request) {
   return (
+    route === "analysis/runtime/usage" ||
     /^analysis\/sessions(?:\/|$)/.test(route) ||
-    /^analysis\/runs\/[^/]+\/(events|pause|resume|decisions|reconcile|waits)(?:\/|$)/.test(route) ||
+    /^analysis\/runs\/[^/]+\/(events|pause|resume|decisions|reconcile|waits|timeline)(?:\/|$)/.test(
+      route,
+    ) ||
     (/^analysis\/runs\/[^/]+\/cancel$/.test(route) &&
       request.headers.get("x-compass-run-version") === "2")
   );
@@ -24,7 +28,8 @@ export async function handleDurableAnalysis(request: Request, token: string) {
     let contract = "",
       result = "",
       streaming = false;
-    if (route === "analysis/sessions" && request.method === "GET") result = "SessionList";
+    if (route === "analysis/runtime/usage" && request.method === "GET") result = "RuntimeUsage";
+    else if (route === "analysis/sessions" && request.method === "GET") result = "SessionList";
     else if (route === "analysis/sessions/submit" && request.method === "POST") {
       contract = "SessionSubmit";
       result = "SessionAccepted";
@@ -37,7 +42,9 @@ export async function handleDurableAnalysis(request: Request, token: string) {
       }
     } else if (parts[1] === "runs") {
       uuid.parse(parts[2]);
-      if (parts.length === 4 && parts[3] === "events" && request.method === "GET") {
+      if (parts.length === 4 && parts[3] === "timeline" && request.method === "GET")
+        result = "RuntimeTimeline";
+      else if (parts.length === 4 && parts[3] === "events" && request.method === "GET") {
         result = "AgentResponse";
         streaming = true;
       } else if (
@@ -89,7 +96,16 @@ export async function handleDurableAnalysis(request: Request, token: string) {
         reject("validation_failed");
     }
     const { value: context, viewRevision } = await execute(token, "query", ({ models }) =>
-      models.authorize(token, { kind: "tenant", purpose: "chat", ...scope }),
+      models.authorize(
+        token,
+        result === "RuntimeTimeline"
+          ? { kind: "platform", purpose: "runtime_diagnostics" }
+          : {
+              kind: "tenant",
+              purpose: result === "RuntimeUsage" ? "runtime_usage" : "chat",
+              ...scope,
+            },
+      ),
     );
     const serviceToken = process.env.COMPASS_AGENT_SERVICE_TOKEN;
     if (!serviceToken) reject("unavailable");
@@ -108,7 +124,11 @@ export async function handleDurableAnalysis(request: Request, token: string) {
       },
       ...(contract ? { body: JSON.stringify(command) } : {}),
     });
-    const headers = { ...privateHeaders, "X-Compass-View-Revision": viewRevision };
+    const headers = {
+      ...privateHeaders,
+      ...traceHeaders(upstream.headers),
+      "X-Compass-View-Revision": viewRevision,
+    };
     if (!upstream.ok) {
       const body = await upstream.json().catch(() => null);
       if (
@@ -126,15 +146,21 @@ export async function handleDurableAnalysis(request: Request, token: string) {
           {
             error: {
               code: body.error.code,
+              currentVersion: body.error.currentVersion,
               message:
                 upstream.status === 403
                   ? "当前权限不足。"
-                  : upstream.status === 404
-                    ? "未找到会话或任务。"
-                    : "任务状态已更新，请重新加载后操作。",
+                  : upstream.status === 429
+                    ? "当前任务已满，请稍后重试。你的问题已保留。"
+                    : upstream.status === 404
+                      ? "未找到会话或任务。"
+                      : "任务状态已更新，请重新加载后操作。",
             },
           },
-          { status: upstream.status, headers },
+          {
+            status: upstream.status,
+            headers: { ...headers, ...(upstream.status === 429 ? { "Retry-After": "1" } : {}) },
+          },
         );
       reject("unavailable");
     }

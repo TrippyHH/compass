@@ -90,6 +90,13 @@ services:
       COMPASS_REDIS_PASSWORD: ${COMPASS_REDIS_PASSWORD:-compass_redis_local_only}
       COMPASS_RUNTIME_STATE_KEY: ${COMPASS_RUNTIME_STATE_KEY:-}
       COMPASS_RUNTIME_EVENT_TOKEN: ${COMPASS_RUNTIME_EVENT_TOKEN:-}
+      COMPASS_WORKER_CREDENTIALS: '{"worker-1":"${COMPASS_WORKER_1_TOKEN:-compass_worker_one_local_only}","worker-2":"${COMPASS_WORKER_2_TOKEN:-compass_worker_two_local_only}"}'
+      COMPASS_RUNTIME_MAX_ACTIVE: ${COMPASS_RUNTIME_MAX_ACTIVE:-2}
+      COMPASS_RUNTIME_MAX_BACKLOG: ${COMPASS_RUNTIME_MAX_BACKLOG:-12}
+      COMPASS_RUNTIME_TENANT_ACTIVE: ${COMPASS_RUNTIME_TENANT_ACTIVE:-1}
+      COMPASS_RUNTIME_TENANT_BACKLOG: ${COMPASS_RUNTIME_TENANT_BACKLOG:-4}
+      COMPASS_RUNTIME_TENANT_OVERRIDES: ${COMPASS_RUNTIME_TENANT_OVERRIDES:-{}}
+      COMPASS_RUNTIME_LEASE_SECONDS: ${COMPASS_RUNTIME_LEASE_SECONDS:-15}
       COMPASS_WEB_AUTHZ_URL: http://web:8100/api/internal/analysis/authorize
       DATABASE_URL: ${COMPASS_AGENT_RUNTIME_URL:-postgresql+psycopg://compass_agent_runtime:compass_agent_runtime_local_only@postgres:5432/compass_agent}
       COMPASS_DEMO_ENABLED: "true"
@@ -206,13 +213,25 @@ services:
       interval: 5s
       timeout: 5s
       retries: 20
-  worker:
+  worker: &worker
     profiles: [worker]
     build:
       context: ../..
       dockerfile: deploy/containers/worker.Dockerfile
     init: true
-    stop_grace_period: 10s
+    stop_grace_period: 12s
+    environment:
+      AGENT_API_URL: http://agent:8102
+      COMPASS_WORKER_ID: worker-1
+      COMPASS_WORKER_TOKEN: ${COMPASS_WORKER_1_TOKEN:-compass_worker_one_local_only}
+      COMPASS_RUNTIME_LEASE_SECONDS: ${COMPASS_RUNTIME_LEASE_SECONDS:-15}
+  worker-2:
+    <<: *worker
+    environment:
+      AGENT_API_URL: http://agent:8102
+      COMPASS_WORKER_ID: worker-2
+      COMPASS_WORKER_TOKEN: ${COMPASS_WORKER_2_TOKEN:-compass_worker_two_local_only}
+      COMPASS_RUNTIME_LEASE_SECONDS: ${COMPASS_RUNTIME_LEASE_SECONDS:-15}
 volumes:
   redis-data:
   postgres-data:

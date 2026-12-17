@@ -13,8 +13,10 @@ from compass_agent.api.models import ModelBoundaryMiddleware, error_response
 from compass_agent.api.models import router as model_router
 from compass_agent.api.retail import router as retail_connection_router
 from compass_agent.api.runs import router as run_router
+from compass_agent.api.runtime_diagnostics import router as runtime_diagnostics_router
 from compass_agent.api.sessions import internal_router
 from compass_agent.api.sessions import router as session_router
+from compass_agent.api.worker_runs import router as worker_runtime_router
 from compass_agent.api.workflows import router as workflow_asset_router
 from compass_agent.database import Base, DemoSale, get_engine, get_session
 from compass_agent.llm.admission import ExecutionGate
@@ -50,7 +52,9 @@ async def lifespan(app):
     app.state.workflow_drafts = WorkflowDrafts()
     app.state.durable_runtime = None
     try:
-        app.state.durable_runtime = DurableRuntime(get_engine(), settings, app.state.run_registry)
+        app.state.durable_runtime = DurableRuntime(
+            get_engine(), settings, app.state.run_registry, schedule_jobs=True
+        )
         await app.state.durable_runtime.start()
         from compass_agent.runtime.resources import RuntimeResources
 
@@ -137,7 +141,7 @@ def readiness(request: Request) -> Health:
     try:
         with get_engine().connect() as connection:
             revisions = connection.scalars(text("SELECT version_num FROM alembic_version")).all()
-            if revisions != ["0009"]:
+            if revisions != ["0010"]:
                 raise HTTPException(status_code=503, detail="Database or migration unavailable")
             # Resolve required columns without fetching configuration, credentials or call data.
             for model in (
@@ -199,6 +203,8 @@ app.include_router(run_router)
 app.include_router(session_router)
 
 app.include_router(internal_router)
+app.include_router(worker_runtime_router)
+app.include_router(runtime_diagnostics_router)
 app.include_router(retail_connection_router)
 
 
@@ -210,7 +216,14 @@ async def model_error_handler(request, error):
 @app.exception_handler(RequestValidationError)
 async def request_validation_handler(request, error):
     if request.url.path.startswith(
-        ("/v1/models", "/v1/analysis", "/v1/data/", "/v1/mcp/", "/v1/internal/analysis/")
+        (
+            "/v1/models",
+            "/v1/analysis",
+            "/v1/data/",
+            "/v1/mcp/",
+            "/v1/internal/analysis/",
+            "/internal/runtime/",
+        )
     ):
         return error_response(ModelError("validation_failed"))
     from fastapi.exception_handlers import request_validation_exception_handler

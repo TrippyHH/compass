@@ -83,7 +83,7 @@ def readiness_engine():
     Base.metadata.create_all(engine)
     with engine.begin() as connection:
         connection.execute(text("CREATE TABLE alembic_version (version_num VARCHAR(32))"))
-        connection.execute(text("INSERT INTO alembic_version VALUES ('0009')"))
+        connection.execute(text("INSERT INTO alembic_version VALUES ('0010')"))
     yield engine
     engine.dispose()
 
@@ -123,3 +123,10 @@ def test_readiness_rejects_old_revision_or_missing_required_columns(readiness_en
         response = client.get("/readyz")
         assert response.status_code == 503
         assert response.json() == {"detail": "Database or migration unavailable"}
+
+
+def test_production_runtime_read_routes_are_registered():
+    paths = app.openapi()["paths"]
+    assert "get" in paths["/v1/analysis/runtime/usage"]
+    assert "get" in paths["/v1/analysis/runs/{run_id}/timeline"]
+    assert "post" in paths["/internal/runtime/jobs/advance"]

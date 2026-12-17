@@ -32,6 +32,9 @@ class AttemptRecorder:
         current_request = canonical(raw)
         baseline = self.base_requests.setdefault(call_id, current_request)
         with Session(self.repository.engine) as tx, tx.begin():
+            if self.journal:
+                _, run = self.journal.store.lock(tx, self.journal.run_id)
+                self.journal.store.require_epoch(run, self.journal.epoch)
             call = tx.get(ModelCall, call_id)
             if call is None:
                 raise RuntimeError("model call missing")
@@ -93,6 +96,9 @@ class AttemptRecorder:
     async def dispatched(self, identifier):
         def write():
             with Session(self.repository.engine) as tx, tx.begin():
+                if self.journal:
+                    _, run = self.journal.store.lock(tx, self.journal.run_id)
+                    self.journal.store.require_epoch(run, self.journal.epoch)
                 attempt = tx.get(ModelAttempt, identifier)
                 if attempt is None:
                     raise RuntimeError("model attempt missing")

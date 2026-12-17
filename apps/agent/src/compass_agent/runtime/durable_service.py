@@ -16,7 +16,7 @@ from compass_agent.observability.observer import Observation, Observer
 from compass_agent.runtime.control import OwnerKey, RunRegistry
 from compass_agent.runtime.entities import AgentRun
 from compass_agent.runtime.hitl import HumanDecisions
-from compass_agent.runtime.journal import ExecutionJournal, RecoveryStop
+from compass_agent.runtime.journal import BoundaryYield, ExecutionJournal, RecoveryStop
 from compass_agent.runtime.message_reader import MessageReader
 from compass_agent.runtime.observation import _log_progress, _log_terminal, _run_log
 from compass_agent.runtime.private_state import digest
@@ -30,17 +30,38 @@ class CurrentAccess:
         self.url, self.token = settings.compass_web_authz_url, settings.compass_agent_service_token
 
     async def check(self, context, *, approval=False):
+        await self.authorize(context, approval=approval)
+
+    async def visibility(self, context):
+        value = await self.authorize(context, visibility=True)
+        assert value is not None
+        return value
+
+    async def authorize(self, context, *, approval=False, visibility=False):
         try:
             async with httpx.AsyncClient(timeout=3, trust_env=False) as client:
                 response = await client.post(
                     self.url,
                     headers={"Authorization": "Bearer " + self.token},
-                    json={"context": context.model_dump(mode="json"), "approval": approval},
+                    json={
+                        "context": context.model_dump(mode="json"),
+                        "approval": approval,
+                        **({"visibility": True} if visibility else {}),
+                    },
                 )
                 if response.status_code in {403, 404}:
                     raise ModelError("forbidden", 403)
-                if response.status_code != 200 or response.json() != {"allowed": True}:
+                if response.status_code != 200 or response.json().get("allowed") is not True:
                     raise ModelError("authorization_unavailable", 503)
+                if visibility:
+                    value = response.json().get("visibility")
+                    if (
+                        not isinstance(value, dict)
+                        or type(value.get("details")) is not bool
+                        or not isinstance(value.get("revision"), str)
+                    ):
+                        raise ModelError("authorization_unavailable", 503)
+                    return value
         except (httpx.HTTPError, ValueError):
             raise ModelError("authorization_unavailable", 503) from None
 
@@ -119,7 +140,7 @@ class ProgressSink:
 
 
 class DurableRuntime:
-    def __init__(self, engine, settings, registry: RunRegistry):
+    def __init__(self, engine, settings, registry: RunRegistry, *, schedule_jobs=False):
         self.settings, self.registry = settings, registry
         self.store = RuntimeStore(engine, settings.compass_runtime_state_key.get_secret_value())
         self.streams = RedisStream(
@@ -130,6 +151,11 @@ class DurableRuntime:
         self.reader, self.hitl = MessageReader(self.store), HumanDecisions(self.store)
         self.access = CurrentAccess(settings)
         self.boot_id = uuid4()
+        if schedule_jobs:
+            from compass_agent.runtime.run_scheduler import RunScheduler
+
+            self.store.scheduler = RunScheduler(self.store, settings)
+            self.store.scheduler.owner_boot_id = self.boot_id
         self.owner = None
         self.tasks: dict[UUID, asyncio.Task] = {}
         self.pending_starts = {}
@@ -197,6 +223,10 @@ class DurableRuntime:
                     await asyncio.to_thread(self.store.blocked, run.id, error.code)
                     continue
                 raise
+        if self.store.scheduler:
+            await self.recover_scheduled(boot=True)
+            self.recovered = True
+            return
         await asyncio.to_thread(self.store.recover_boot, self.boot_id)
         # A committed classroom effect is final. Reconcile its receipt without dispatching
         # work or requiring a permission that may have been revoked after the commit.
@@ -246,6 +276,8 @@ class DurableRuntime:
                 await self.streams.ready()
                 if not self.recovered:
                     await self.recover()
+                if self.store.scheduler:
+                    await self.recover_scheduled()
                 for sink in tuple(self.sinks.values()):
                     await sink.flush()
                 await asyncio.to_thread(self.hitl.expire)
@@ -260,27 +292,91 @@ class DurableRuntime:
                         control.request_stop("shutdown")
             await asyncio.sleep(0.5)
 
+    async def recover_scheduled(self, *, boot=False):
+        scheduler = self.store.scheduler
+        assert scheduler is not None
+        candidates = await asyncio.to_thread(scheduler.reclaim_candidates, boot=boot)
+        # Pause is fulfilled at a confirmed boundary, without interrupting an in-flight call.
+        from compass_agent.runtime.entities import AgentRunJob
+
+        with Session(self.store.engine) as tx:
+            pauses = tx.scalars(
+                select(AgentRun.id)
+                .join(AgentRunJob, AgentRunJob.run_id == AgentRun.id)
+                .where(
+                    AgentRunJob.status == "leased",
+                    AgentRun.control_intent == "pause",
+                )
+            ).all()
+        candidates.extend(
+            rid
+            for rid in pauses
+            if rid not in candidates and (rid not in self.tasks or self.tasks[rid].done())
+        )
+        for run_id in candidates:
+            previous = await asyncio.to_thread(self.store.read_run, run_id)
+            reason = (
+                "agent_restarted"
+                if boot
+                else "user_paused"
+                if previous.control_intent == "pause"
+                else "lease_expired"
+            )
+            await asyncio.to_thread(
+                scheduler.revoke, run_id, reason, force=boot or run_id in pauses
+            )
+            task = self.tasks.get(run_id)
+            if task and not task.done():
+                control = self.controls.get(run_id)
+                if control:
+                    control.request_stop("shutdown")
+                task.cancel()
+                # Drain old callbacks before admitting a new execution epoch.
+                done, _ = await asyncio.wait((task,), timeout=0.1)
+                if not done:
+                    continue
+            run = await asyncio.to_thread(self.store.read_run, run_id)
+            error = None
+            effect = await asyncio.to_thread(self.hitl.lookup_demo, run_id)
+            if run.status != "cancelling" and not effect:
+                try:
+                    await self.access.check(
+                        TrustedContext.model_validate(run.config_snapshot["context"])
+                    )
+                    journal = ExecutionJournal(self.store, self.publisher, run_id, None)
+                    await asyncio.to_thread(journal.validate_checkpoint)
+                except (ModelError, RecoveryStop) as failure:
+                    error = failure.code if isinstance(failure, ModelError) else failure.reason
+            await asyncio.to_thread(scheduler.settle_reclaimed, run_id, recovery_error=error)
+
     def schedule(self, run_id, executor, context):
+        if self.store.scheduler:
+            return
+        self.start_boundary(run_id, executor, context)
+
+    def start_boundary(self, run_id, executor, context, epoch=None):
+        if self.store.scheduler and epoch is None:
+            epoch = self.store.read_run(run_id).execution_epoch
         previous = self.tasks.get(run_id)
         if previous and not previous.done():
-            self.pending_starts[run_id] = (executor, context)
+            self.pending_starts[run_id] = (executor, context, epoch)
             return
         for identifier, task in tuple(self.tasks.items()):
             if len(self.tasks) < 128:
                 break
             if task.done():
                 self.tasks.pop(identifier, None)
-        task = asyncio.create_task(self.execute(run_id, executor, context))
+        task = asyncio.create_task(self.execute(run_id, executor, context, expected_epoch=epoch))
         self.tasks[run_id] = task
 
         def settled(_):
             pending = self.pending_starts.pop(run_id, None)
             if pending and not self.closing:
-                self.schedule(run_id, *pending)
+                self.start_boundary(run_id, *pending)
 
         task.add_done_callback(settled)
 
-    async def execute(self, run_id, executor, context):
+    async def execute(self, run_id, executor, context, *, expected_epoch=None):
         epoch = None
         run = None
         control = None
@@ -288,6 +384,10 @@ class DurableRuntime:
         active_base = 0
         try:
             run = await asyncio.to_thread(self.store.read_run, run_id)
+            if self.store.scheduler and (
+                expected_epoch is None or run.execution_epoch != expected_epoch
+            ):
+                return
             active_base = run.active_ms
             context = TrustedContext.model_validate(run.config_snapshot["context"])
             existing_effect = await asyncio.to_thread(self.hitl.lookup_demo, run_id)
@@ -307,6 +407,8 @@ class DurableRuntime:
             ):
                 epoch = run.execution_epoch
             else:
+                if self.store.scheduler:
+                    raise ModelError("lease_lost", 409)
                 epoch = await asyncio.to_thread(self.store.claim, run_id, self.boot_id)
             await self.publisher.flush(run_id)
             if run.status == "cancelling":
@@ -422,6 +524,8 @@ class DurableRuntime:
                         drafts=journal.pending_drafts,
                     )
             await self.publisher.flush(run_id)
+        except BoundaryYield:
+            pass
         except RecoveryStop as stop:
             if epoch:
                 await self.pause_interrupted(run_id, epoch, stop.reason)
@@ -487,6 +591,11 @@ class DurableRuntime:
                     return
                 if run.status != "cancelling":
                     run.status = "paused"
+                if self.store.scheduler:
+                    job = self.store.scheduler.job(tx, run_id)
+                    if job and job.status == "leased":
+                        job.status = "reclaiming"
+                        self.store.scheduler.acknowledge(tx, run, "interrupted", reason)
                 run.execution_epoch = None
                 run.recovery_status = "required"
                 run.reason_code = reason

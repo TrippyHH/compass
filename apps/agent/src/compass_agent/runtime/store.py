@@ -3,10 +3,11 @@
 from contextlib import contextmanager
 from copy import deepcopy
 from datetime import UTC, datetime
+from typing import TYPE_CHECKING
 from uuid import UUID, uuid4, uuid5
 
 from sqlalchemy import select, text
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, object_session
 
 from compass_agent.models.errors import ModelError
 from compass_agent.runtime.entities import (
@@ -28,6 +29,9 @@ from compass_agent.schemas import (
     SessionSubmit,
     TrustedContext,
 )
+
+if TYPE_CHECKING:
+    from compass_agent.runtime.run_scheduler import RunScheduler
 
 TERMINAL = {"completed", "failed", "canceled"}
 
@@ -95,10 +99,13 @@ class RuntimeStore:
         self.engine = engine
         self.private = PrivateState(key)
         self.ready = False
+        self.scheduler: RunScheduler | None = None
 
     @contextmanager
-    def transaction(self):
+    def transaction(self, *, admission=False):
         with Session(self.engine, expire_on_commit=False) as tx, tx.begin():
+            if admission and self.scheduler:
+                self.scheduler.admission(tx)
             yield tx
 
     def lock(self, tx, run_id: UUID, context: TrustedContext | None = None):
@@ -166,6 +173,11 @@ class RuntimeStore:
         )
 
     def outbox(self, tx, session, run, events, *, operation_id=None):
+        from compass_agent.runtime.public_visibility import public_event
+
+        events = [public_event(event) for event in events]
+        if self.scheduler:
+            events = self.scheduler.synchronize(tx, session, run, events)
         run.version += 1
         session.version += 1
         session.updated_at = now()
@@ -205,12 +217,14 @@ class RuntimeStore:
         payload = command.model_dump(mode="json", by_alias=True)
         if command.constraints == RunConstraints():
             payload.pop("constraints")
-        with self.transaction() as tx:
+        with self.transaction(admission=True) as tx:
             old = self.command(tx, context, command.request_id, payload)
             if old:
                 return old.response
             if not self.ready:
                 raise ModelError("runtime_unavailable", 503)
+            if self.scheduler:
+                self.scheduler.require_capacity(tx, context.scope.tenant_id)
             session = None
             if command.session_id:
                 session = tx.scalar(
@@ -296,6 +310,8 @@ class RuntimeStore:
                 )
                 tx.add(message)
                 messages.append({"type": "message.upsert", "payload": message_snapshot(message)})
+            if self.scheduler:
+                messages.append(self.scheduler.enqueue(tx, session, run, initial=True))
             self.outbox(tx, session, run, messages, operation_id=command.request_id)
             response = {
                 "sessionId": str(session.id),
@@ -380,12 +396,25 @@ class RuntimeStore:
             self.require_epoch(run, epoch)
             return self.outbox(tx, session, run, events).id
 
-    @staticmethod
-    def require_epoch(run, epoch):
-        if run.execution_epoch != epoch or run.status not in {"running", "cancelling"}:
+    def require_epoch(self, run, epoch):
+        if (
+            epoch is None
+            or run.execution_epoch != epoch
+            or run.status not in {"running", "cancelling"}
+        ):
             raise ModelError("execution_fenced", 409)
+        if self.scheduler:
+            tx = object_session(run)
+            if tx is None:
+                with self.transaction() as tx:
+                    _, current = self.lock(tx, run.id)
+                    self.scheduler.require_execution(tx, current, epoch)
+            else:
+                self.scheduler.require_execution(tx, run, epoch)
 
     def claim(self, run_id, boot_id):
+        if self.scheduler:
+            raise ModelError("worker_required", 409)
         with self.transaction() as tx:
             session, run = self.lock(tx, run_id)
             if run.status not in {"created", "paused"} or run.recovery_status == "blocked":

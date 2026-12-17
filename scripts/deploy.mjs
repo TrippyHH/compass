@@ -53,7 +53,7 @@ export function deploymentPlan(selected) {
   ];
   return {
     migrations,
-    services: [...selected, ...migrations],
+    services: [...selected, ...(selected.includes("worker") ? ["worker-2"] : []), ...migrations],
     database: migrations.length > 0,
     infrastructure: [
       ...(migrations.length ? ["postgres"] : []),
@@ -181,6 +181,10 @@ export async function deploy(
       throw new Error(
         "Existing PostgreSQL container is unhealthy. Inspect Docker/storage health before retrying; existing data is preserved.",
       );
+    if (selected.includes("agent") && !env.COMPASS_RUNTIME_STATE_KEY)
+      throw new Error(
+        "Agent deployment requires COMPASS_RUNTIME_STATE_KEY; preserve it with backups.",
+      );
     for (const service of [...selected, ...plan.infrastructure]) {
       if (!config.services[service]) throw new Error(`Missing Compose service: ${service}`);
       for (const port of config.services[service].ports ?? []) {
@@ -205,7 +209,8 @@ export async function deploy(
     compose(["build", ...plan.services]);
     if (plan.infrastructure.length)
       compose(["up", "--detach", "--wait", "--wait-timeout", "120", ...plan.infrastructure]);
-    compose(["stop", "--timeout", "15", ...selected]);
+    const runningServices = [...selected, ...(selected.includes("worker") ? ["worker-2"] : [])];
+    compose(["stop", "--timeout", "15", ...runningServices]);
     for (const migration of plan.migrations) compose(["run", "--rm", "--no-deps", "-T", migration]);
     compose([
       "up",
@@ -216,15 +221,15 @@ export async function deploy(
       "--wait",
       "--wait-timeout",
       "120",
-      ...selected,
+      ...runningServices,
     ]);
     run(process.execPath, ["scripts/smoke.mjs", "--local", "--apps", selected.join(",")], { env });
     if (selected.includes("worker")) {
       const workers = parseContainers(
-        compose(["ps", "--all", "--format", "json", "worker"], capture),
+        compose(["ps", "--all", "--format", "json", "worker", "worker-2"], capture),
       );
-      if (workers.length !== 1 || workers[0].State !== "running")
-        throw new Error("Worker scaffold is not running.");
+      if (workers.length !== 2 || workers.some((worker) => worker.State !== "running"))
+        throw new Error("Both Worker consumers must be running.");
     }
     console.log(`Local deployment passed: ${selected.join(", ")}.`);
   } finally {
