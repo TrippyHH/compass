@@ -205,6 +205,22 @@ export function ModelOutputPanel({
                   <dd>{value}</dd>
                 </div>
               ))}
+              {result.execution && (
+                <div className="model-execution-summary">
+                  <dt>执行摘要</dt>
+                  <dd>
+                    {result.execution.attempts?.length ?? 0} 次尝试 · 排队{" "}
+                    {result.execution.queue_wait_ms} ms · {result.execution.stop_reason}
+                  </dd>
+                  {result.execution.attempts?.map((attempt) => (
+                    <dd key={attempt.attempt_id}>
+                      Attempt {attempt.number}：{modelStatus[attempt.status]} ·{" "}
+                      {attempt.duration_ms} ms · {attempt.error_code ?? "无错误"} ·{" "}
+                      {attempt.cleanup_confirmed ? "清理完成" : "关闭未确认"}
+                    </dd>
+                  ))}
+                </div>
+              )}
               {result.upstream_outcome_unknown && <p>上游执行结果暂未确认，可能已经产生用量。</p>}
             </dl>
           ) : (

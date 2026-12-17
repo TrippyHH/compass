@@ -203,3 +203,30 @@ def test_flash_classifier_transient_failure_is_single_attempt(system):
     assert result.status == "failed" and result.result is None
     assert len(calls) == 1
     assert len(result.metrics.classification_calls) == 1
+    execution = result.metrics.classification_calls[0].execution
+    assert execution is not None and execution.max_attempts == 1
+
+
+def test_main_generation_recovers_without_repeating_classification(system):
+    import httpx
+
+    _, upstream, routing, pro, _, _ = configured(system)
+    original = upstream.handle
+    main_requests = []
+
+    async def transient(request):
+        body = json.loads(request.content)
+        if body.get("model") == "deepseek-v4-pro":
+            main_requests.append(body)
+            if len(main_requests) == 1:
+                upstream.requests.append(request)
+                return httpx.Response(429, json={"error": {"message": "controlled transient"}})
+        return await original(request)
+
+    upstream.handle = transient
+    result = asyncio.run(routing.run(request(provider=pro), CHAT))
+    assert result.status == "completed" and result.result.execution is not None
+    assert len(result.metrics.classification_calls) == 1
+    assert len(result.result.execution.attempts) == 2
+    assert len(upstream.requests) == 3
+    assert main_requests[0]["messages"] == main_requests[1]["messages"]

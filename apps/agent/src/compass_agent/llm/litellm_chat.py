@@ -4,6 +4,7 @@ import asyncio
 import hashlib
 import json
 from copy import deepcopy
+from itertools import islice
 from typing import Any
 
 import httpx
@@ -16,7 +17,7 @@ from compass_agent.llm.contracts import (
     ExecutionRequest,
     ModelOutput,
 )
-from compass_agent.llm.errors import RuntimeFailure, error_code
+from compass_agent.llm.errors import RuntimeFailure, error_code, recovery_for
 from compass_agent.llm.sdk import sdk
 from compass_agent.llm.transport import SingleAttemptTransport
 from compass_agent.schemas import (
@@ -82,7 +83,9 @@ def complete_output(request, result, normal_eof):
         except ValueError as exc:
             raise RuntimeFailure("invalid_json") from exc
         if request.output_schema is not None:
-            errors = list(Draft202012Validator(request.output_schema).iter_errors(parsed))
+            errors = list(
+                islice(Draft202012Validator(request.output_schema).iter_errors(parsed), 20)
+            )
             if errors:
                 result.validation.paths = [
                     "/" + "/".join(str(part) for part in e.absolute_path) for e in errors[:20]
@@ -101,7 +104,12 @@ class LiteLLMChatAdapter:
         try:
             return await self._invoke(request, session)
         except Exception as exc:
-            raise RuntimeFailure(error_code(exc)) from None
+            raise RuntimeFailure(
+                error_code(exc),
+                recovery=recovery_for(
+                    exc, sent=session.resources.sent, has_partial=session.resources.has_partial
+                ),
+            ) from None
 
     async def _invoke(self, invocation: ExecutionRequest, session: CallSession) -> ModelOutput:
         access, request = invocation.access, invocation.input

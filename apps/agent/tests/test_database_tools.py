@@ -40,6 +40,7 @@ def test_sql_delivery_is_offline_deterministic_and_detects_drift(tmp_path, monke
     db.write_sql(check=True)
     bootstrap = (tmp_path / "bootstrap.sql").read_text()
     upgrade = (tmp_path / "upgrades/0001__0002.sql").read_text()
+    assert all(line == line.rstrip() for line in bootstrap.splitlines())
     assert "CREATE TABLE demo_daily_sales" in bootstrap
     assert "CREATE TABLE demo_daily_sales" not in upgrade
     assert "CREATE TABLE model_provider" in upgrade

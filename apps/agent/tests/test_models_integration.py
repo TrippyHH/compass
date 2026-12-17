@@ -8,6 +8,7 @@ from urllib.parse import urlsplit
 from uuid import uuid4
 
 import pytest
+from compass_agent.llm.admission import ExecutionGate
 from compass_agent.models.entities import ModelCall, ModelChange, Provider
 from compass_agent.models.errors import ModelError
 from compass_agent.models.repository import ModelRepository
@@ -35,7 +36,9 @@ def system():
     yield (
         repository,
         fixture,
-        ModelService(repository, create_runtime(repository.secrets, fixture.transport)),
+        ModelService(
+            repository, create_runtime(repository.secrets, fixture.transport), gate=ExecutionGate()
+        ),
     )
     engine.dispose()
 
@@ -195,3 +198,37 @@ def test_routing_uses_real_postgres_for_classification_and_main_call(system):
         assert len(calls) == 2 and all(c.status == "completed" for c in calls)
         assert all("讲个笑话" not in str(c.__dict__) for c in calls)
     assert len(upstream.requests) == 2
+
+
+def test_reliable_generation_persists_two_attempts_atomically_and_rejects_duplicate(system):
+    import httpx
+    from compass_agent.llm.policy import LogicalPolicy
+
+    repo, upstream, service = system
+    _, provider = unique_create(repo)
+    original = upstream.handle
+
+    async def transient(request):
+        if not upstream.requests:
+            upstream.requests.append(request)
+            return httpx.Response(429, json={"error": {"message": "controlled transient"}})
+        return await original(request)
+
+    upstream.handle = transient
+    call_id = uuid4()
+    value = generate("reliable PostgreSQL acceptance")
+
+    async def run():
+        prepared = await service.prepare(call_id, provider.provider_id, value, CHAT)
+        result = await service.run(prepared, value, logical_policy=LogicalPolicy(max_attempts=2))
+        assert result.status == "completed" and result.execution is not None
+        assert len(result.execution.attempts) == 2
+        record = repo.call(call_id, CHAT)
+        assert record.status == "completed" and record.execution == result.execution
+        assert record.usage.input_tokens is None
+        assert service.gate.snapshot()["available"] == service.gate.capacity
+        with pytest.raises(ModelError, match="call_already_exists"):
+            await service.prepare(call_id, provider.provider_id, value, CHAT)
+        assert len(upstream.requests) == 2
+
+    asyncio.run(run())

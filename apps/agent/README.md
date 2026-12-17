@@ -43,3 +43,15 @@ V2 按 [Runtime 目录说明](src/compass_agent/llm/README.md)和[模型应用�
 Base URL 可留空使用 SDK 默认端点；自定义端点须在 `COMPASS_MODEL_ALLOWED_ORIGINS` 中配置 HTTPS origin，路径按供应商接口填写。API Key 可留空，使用供应商原生认证或 SDK 服务端凭据。添加窗口的供应商连接参数 JSON 直接承接 SDK 连接字段，例如 `api_version`、`aws_region_name`、`aws_access_key_id`、`aws_secret_access_key`、`vertex_project`、`vertex_location`、内联 `vertex_credentials`；已声明 boto3、google-auth、azure-identity 原生认证依赖，以及 Responses 桥接所需的 mcp 2.x；其他供应商可选依赖按 SDK 文档安装。执行参数、SDK 客户端/回调、模型绑定及重试字段由应用维护。
 
 连接参数与 Key 使用已有 Fernet envelope 加密保存，旧密文兼容；接口仅返回是否配置。编辑留空保留，连接参数 `{}` 清空。SDK 自有连接池由 SDK 管理，Runtime 关闭自己持有的流。原生非流式响应由 SDK 缓冲，应用校验归一后结果和续接大小；旧 DeepSeek 分支保留锁定 SDK 版本的 HTTP 守卫，原生协议不套用 OpenAI 的流结束格式。
+
+## 两级意图与模型路由
+
+`POST /v1/models/calls` 统一执行两级分类、字典特征提取、选模与单次推理，返回 `RoutedCallResponse`。兼容顶层 `provider_id` 的静态主模型输入；自动模式使用 `main_model={mode:"auto"}`。两种输入互斥，分类始终在服务端完成。Provider 诊断继续使用原单次协议。
+
+[路由模块说明](src/compass_agent/routing/README.md) 登记角色配置、字典派生和次数/时限；闲聊 `SC-39` 固定用 Flash 的独立 prompt 婉拒并引导业务数据任务。本期无新数据库迁移、Harness或Runtime可靠性执行器。
+
+## 第 13 课可靠执行
+
+主生成最多两次尝试，分类/诊断/决策各一次；整轮 Chat 共用 180 秒父期限。进程默认 K=8、N=32。已输出片段的中断不自动重试，失败片段不进入后续上下文；取槽后到期正常形成超时摘要，关闭未确认时隔离执行槽。
+
+平台管理员的 `/v1/models/reliability/scenarios` 和 `/v1/models/reliability/runs` 提供固定模拟演示，运行真实 SDK/Runtime/执行器，无真实供应商出站或业务表写入。入口由 BFF 平台权限及可信上下文保护；运行每进程最多一个、最多 20 条调用/20 秒。详见 [演示模块](src/compass_agent/reliability/README.md)。数据库当前 0004，升级和恢复见 [agent/main](db/main/README.md)。

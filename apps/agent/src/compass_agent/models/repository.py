@@ -34,6 +34,7 @@ from compass_agent.schemas import (
     AvailableModel,
     AvailableModels,
     CallRecordView,
+    ExecutionSummary,
     GenerateInput,
     ModelChangePage,
     ModelChangeView,
@@ -487,6 +488,7 @@ class ModelRepository:
 
     def finish(self, result):
         values = dict(
+            execution=result.execution.model_dump(mode="json") if result.execution else None,
             status=result.status,
             response_model=result.response_model,
             duration_ms=result.duration_ms,
@@ -541,6 +543,9 @@ class ModelRepository:
                 raise ModelError("not_found", 404)
             status = self.effective_status(row)
             return CallRecordView(
+                execution=ExecutionSummary.model_validate(row.execution)
+                if row.execution is not None
+                else None,
                 call_id=row.call_id,
                 provider_id=row.provider_id,
                 config_version=row.config_version,

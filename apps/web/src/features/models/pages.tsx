@@ -6,6 +6,7 @@ import { useDocumentSession } from "@/components/shell/session-boundary";
 import { AppLink } from "@/components/shell/app-link";
 import { Modal } from "@/components/ui/dialog";
 import { ProviderEditor } from "./provider-editor";
+import { ReliabilityPanel } from "./reliability-panel";
 import { ModelPlayground } from "./playground";
 import type { AvailableModels, ModelChangePage, Provider, ProviderPage } from "./types";
 import { modelStatus, capabilityNames } from "./types";
@@ -187,6 +188,7 @@ function PlatformModels() {
         配置面向所有租户生效。支持 LiteLLM 的生成模型协议；平台控制分析 Chat
         的可用模型，决策模型在管理端测试。
       </div>
+      <ReliabilityPanel />
       <section className="panel model-list-panel">
         <form
           className="model-filters"

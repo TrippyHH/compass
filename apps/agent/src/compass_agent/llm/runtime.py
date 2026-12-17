@@ -51,6 +51,7 @@ class Runtime:
         failure = None
         unknown = False
         canceled = False
+        adapter_started = False
         try:
             async with asyncio.timeout_at(request.policy.deadline_monotonic):
                 if loop.time() >= request.policy.deadline_monotonic:
@@ -69,6 +70,10 @@ class Runtime:
                 adapter = self.adapters.get(spec.adapter)
                 if adapter is None:
                     raise RuntimeFailure("capability_not_supported")
+                owner = asyncio.current_task()
+                if owner is not None and owner.cancelling():
+                    raise asyncio.CancelledError()
+                adapter_started = True
                 output = await adapter.invoke(request, session)
                 if output.kind != request.input.kind:
                     raise RuntimeFailure("provider_protocol_error")
@@ -88,18 +93,28 @@ class Runtime:
                 if isinstance(exc, TimeoutError)
                 else "internal_error"
             )
-            failure = RuntimeErrorInfo(code)
+            recovery = (
+                exc.error.recovery
+                if isinstance(exc, RuntimeFailure) and not resources.has_partial
+                else "never"
+            )
+            failure = RuntimeErrorInfo(code, recovery)
             status = (
                 "incomplete"
                 if resources.has_partial or code in {"stream_interrupted", "output_truncated"}
                 else "failed"
             )
-            unknown = resources.sent and code in {
-                "model_timeout",
-                "model_unavailable_upstream",
-                "stream_interrupted",
-                "internal_error",
-            }
+            unknown = (
+                recovery == "never"
+                and resources.sent
+                and code
+                in {
+                    "model_timeout",
+                    "model_unavailable_upstream",
+                    "stream_interrupted",
+                    "internal_error",
+                }
+            )
         finally:
             cleanup = asyncio.create_task(resources.close())
             deadline = loop.time() + request.policy.cleanup_timeout_s
@@ -115,6 +130,7 @@ class Runtime:
                 except Exception:
                     break
             if not cleanup.done():
+                resources.cleanup_confirmed = False
                 cleanup.cancel()
                 cleanup.add_done_callback(self._consume_cleanup)
                 logger.warning(
@@ -141,6 +157,11 @@ class Runtime:
             error=failure,
             upstream_outcome_unknown=unknown,
             upstream_sent=resources.sent,
+            adapter_started=adapter_started,
+            cleanup_confirmed=resources.cleanup_confirmed
+            and cleanup.done()
+            and not cleanup.cancelled()
+            and cleanup.exception() is None,
         )
         if canceled:
             raise RuntimeCancelled(result)

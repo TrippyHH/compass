@@ -364,3 +364,51 @@ describe("model BFF", () => {
     }
   });
 });
+
+it("authorizes the simulation as platform manage and validates its SSE protocol", async () => {
+  mocks.fetch.mockImplementation(async (_url, init) => {
+    const context = JSON.parse(
+      Buffer.from(init.headers["X-Compass-Context"], "base64url").toString(),
+    );
+    expect(context.scope).toEqual({ kind: "platform" });
+    expect(context.purpose).toBe("manage");
+    return events([
+      { type: "start", call_id: id(1) },
+      {
+        type: "final",
+        call_id: id(1),
+        scenario: "success",
+        simulation: true,
+        passed: true,
+        duration_ms: 1,
+        calls: [],
+        capacity: {
+          capacity: 2,
+          max_inflight: 5,
+          active: 0,
+          inflight: 0,
+          quarantined: 0,
+          available: 2,
+          peak_active: 1,
+          peak_inflight: 1,
+        },
+      },
+    ]);
+  });
+  const response = await request("platform/models/reliability/runs", "POST", {
+    call_id: id(1),
+    scenario: "success",
+  });
+  expect(response.status).toBe(200);
+  expect(await response.text()).toContain('"simulation":true');
+});
+
+it("rejects arbitrary simulation destinations before proxying", async () => {
+  const response = await request("platform/models/reliability/runs", "POST", {
+    call_id: id(1),
+    scenario: "success",
+    base_url: "https://untrusted.invalid",
+  });
+  expect(response.status).toBe(422);
+  expect(mocks.fetch).not.toHaveBeenCalled();
+});

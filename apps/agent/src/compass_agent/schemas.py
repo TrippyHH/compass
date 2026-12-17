@@ -325,7 +325,41 @@ class DecisionAnswer(StrictModel):
     legend: dict[str, str | dict | list] | None = None
 
 
+class AttemptSummary(StrictModel):
+    attempt_id: UUID
+    number: int = Field(ge=1, le=2)
+    provider_id: UUID
+    config_version: int = Field(ge=1)
+    binding_version: int = Field(ge=1)
+    started_at: datetime
+    duration_ms: int = Field(ge=0)
+    status: Literal["completed", "failed", "canceled", "incomplete"]
+    error_code: str | None = Field(default=None, max_length=80)
+    upstream_request_id: str | None = Field(default=None, max_length=200)
+    upstream_outcome_unknown: bool = False
+    sent: bool = False
+    cleanup_confirmed: bool = True
+    usage: ModelUsage = Field(default_factory=ModelUsage)
+
+
+class ExecutionSummary(StrictModel):
+    version: Literal[1] = 1
+    max_attempts: Literal[1, 2]
+    queue_wait_ms: int = Field(ge=0)
+    stop_reason: Literal[
+        "completed",
+        "non_retryable",
+        "attempts_exhausted",
+        "deadline_exceeded",
+        "canceled",
+        "overloaded",
+        "cleanup_unconfirmed",
+    ]
+    attempts: list[AttemptSummary] = Field(default_factory=list, max_length=2)
+
+
 class CallOutcome(StrictModel):
+    execution: ExecutionSummary | None = None
     call_id: UUID
     provider_id: UUID
     config_version: int
@@ -351,6 +385,7 @@ class CallResponse(CallOutcome):
 
 
 class CallRecordView(StrictModel):
+    execution: ExecutionSummary | None = None
     call_id: UUID
     provider_id: UUID
     config_version: int
@@ -499,6 +534,92 @@ class RoutedModelEvent(
             | RoutingFinalEvent,
             Field(discriminator="type"),
         ]
+    ]
+):
+    pass
+
+
+type ReliabilityScenario = Literal[
+    "success",
+    "rate_limit",
+    "unavailable",
+    "exhausted",
+    "authentication",
+    "timeout",
+    "interrupted",
+    "schema_invalid",
+    "cancel",
+    "concurrency",
+    "cleanup_failed",
+]
+
+
+class ShowcaseScenario(StrictModel):
+    id: ReliabilityScenario
+    title: str
+    description: str
+    expected: str
+
+
+class ShowcaseCatalog(StrictModel):
+    items: list[ShowcaseScenario]
+
+
+class ShowcaseInput(StrictModel):
+    call_id: UUID
+    scenario: ReliabilityScenario
+
+
+class GateSnapshot(StrictModel):
+    capacity: int = Field(ge=1, le=64)
+    max_inflight: int = Field(ge=1, le=256)
+    active: int = Field(ge=0)
+    inflight: int = Field(ge=0)
+    quarantined: int = Field(ge=0)
+    available: int = Field(ge=0)
+    peak_active: int = Field(ge=0)
+    peak_inflight: int = Field(ge=0)
+
+
+class ShowcaseCall(StrictModel):
+    number: int = Field(ge=1, le=20)
+    result: CallResponse
+    preview: str = Field(max_length=8192)
+    upstream_requests: int = Field(ge=0, le=2)
+    accepted: bool
+
+
+class ShowcaseReport(StrictModel):
+    call_id: UUID
+    scenario: ReliabilityScenario
+    simulation: Literal[True] = True
+    passed: bool
+    duration_ms: int = Field(ge=0)
+    calls: list[ShowcaseCall] = Field(max_length=20)
+    capacity: GateSnapshot
+
+
+class ShowcaseStart(StrictModel):
+    type: Literal["start"] = "start"
+    call_id: UUID
+
+
+class ShowcaseProgress(StrictModel):
+    type: Literal["progress"] = "progress"
+    call_id: UUID
+    number: int = Field(ge=1, le=20)
+    message: str = Field(max_length=200)
+    text: str = Field(default="", max_length=8192)
+    capacity: GateSnapshot
+
+
+class ShowcaseFinal(ShowcaseReport):
+    type: Literal["final"] = "final"
+
+
+class ShowcaseEvent(
+    RootModel[
+        Annotated[ShowcaseStart | ShowcaseProgress | ShowcaseFinal, Field(discriminator="type")]
     ]
 ):
     pass

@@ -1,7 +1,7 @@
 import fs from "node:fs/promises";
 import path from "node:path";
 import http from "node:http";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { createRequire } from "node:module";
 import MarkdownIt from "markdown-it";
 import hljs from "highlight.js/lib/core";
@@ -16,13 +16,23 @@ const root = path.resolve(here, "../../../..");
 const require = createRequire(path.join(root, "apps/web/package.json"));
 const { chromium } = require("@playwright/test");
 const prettier = require("prettier");
-const learner = process.argv.includes("--v3");
-if (process.argv.slice(2).some((arg) => arg !== "--v3"))
-  throw new Error("Usage: node render.mjs [--v3]");
-const sourceFile = path.join(design, "TECH_DESIGN.v2.md");
-const output = path.join(design, learner ? "TECH_DESIGN.v3.html" : "TECH_DESIGN.v2.html");
+const args = process.argv.slice(2);
+const edition =
+  args[0] === "--edition" && args.length === 2
+    ? (await import(pathToFileURL(path.resolve(args[1])).href)).default
+    : null;
+const learner = !!edition || args.includes("--v3");
+if (!edition && args.some((arg) => arg !== "--v3"))
+  throw new Error("Usage: node render.mjs [--v3 | --edition <module>]");
+const sourceFile = edition?.sourceFile ?? path.join(design, "TECH_DESIGN.v2.md");
+const output =
+  edition?.output ?? path.join(design, learner ? "TECH_DESIGN.v3.html" : "TECH_DESIGN.v2.html");
 const original = await fs.readFile(sourceFile, "utf8");
-const source = learner ? await createLearnerDocument(original) : original;
+const source = edition
+  ? await edition.createDocument(original)
+  : learner
+    ? await createLearnerDocument(original)
+    : original;
 const implementationFile = path.resolve(design, "../IMPLEMENTATION.md");
 const implementation = learner ? "" : await fs.readFile(implementationFile, "utf8");
 const current = implementation.split("## 2026-11-04 V2 实施与验收\n")[1]?.split("\n## 后续事项")[0];
@@ -57,7 +67,7 @@ const icons = {
 };
 const icon = (name) =>
   '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true">' + icons[name] + "</svg>";
-const graphTitles = [
+const graphTitles = edition?.graphTitles ?? [
   learner ? "LLM Runtime 内部协作与依赖" : "整体架构与依赖方向",
   "数据库 ER · Agent / main",
   "UML · 组件与责任边界",
@@ -65,7 +75,7 @@ const graphTitles = [
   "执行状态与交付阶段",
   "完整推理请求时序",
 ];
-const graphCaptions = [
+const graphCaptions = edition?.graphCaptions ?? [
   "管理与执行路径分离；模型调用统一进入 Runtime。",
   learner
     ? "字段附中文说明；可在图内滚动或放大阅读。三张表由 Agent 管理，身份标识使用逻辑引用。"
@@ -76,10 +86,10 @@ const graphCaptions = [
   "从身份校验开始，经过快照、出站、流式输出、记录与取消收尾。",
 ];
 const diagramCodes = [...source.matchAll(/^```mermaid\n([\s\S]*?)^```/gm)].map((match) => match[1]);
-if (diagramCodes.length !== 6) throw new Error("Expected six design diagrams");
-const layeredSvg = learner
-  ? await fs.readFile(path.join(here, "layered-architecture.svg"), "utf8")
-  : "";
+if (diagramCodes.length !== graphTitles.length || graphCaptions.length !== graphTitles.length)
+  throw new Error("Diagram count does not match edition metadata");
+const layeredSvg =
+  learner && !edition ? await fs.readFile(path.join(here, "layered-architecture.svg"), "utf8") : "";
 
 const server = http.createServer(async (req, res) => {
   const name = decodeURIComponent(new URL(req.url, "http://127.0.0.1").pathname);
@@ -148,13 +158,47 @@ try {
   });
   for (let index = 0; index < diagramCodes.length; index++) {
     const svg = await page.evaluate(
-      async ({ code, index, title, learner }) => {
+      async ({ code, index, title, learner, namespaceIds }) => {
         const { svg } = await window.mermaid.render("compass-diagram-" + index, code);
         document.body.innerHTML = svg;
         const node = document.querySelector("svg");
         node.setAttribute("role", "img");
         node.setAttribute("aria-label", title);
         node.setAttribute("xmlns", "http://www.w3.org/2000/svg");
+        if (namespaceIds) {
+          const elements = [node, ...node.querySelectorAll("*")];
+          const ids = new Map(
+            elements
+              .filter((element) => element.id)
+              .map((element) => [element.id, `figure-${index}-${element.id}`]),
+          );
+          for (const element of elements) {
+            for (const attribute of [...element.attributes]) {
+              let value = attribute.value.replace(/url\(#([^)]+)\)/g, (match, id) =>
+                ids.has(id) ? `url(#${ids.get(id)})` : match,
+              );
+              if (attribute.name === "id") value = ids.get(value);
+              else if (attribute.name === "href" || attribute.name === "xlink:href") {
+                if (value.startsWith("#") && ids.has(value.slice(1)))
+                  value = "#" + ids.get(value.slice(1));
+              } else if (
+                attribute.name === "aria-labelledby" ||
+                attribute.name === "aria-describedby"
+              ) {
+                value = value
+                  .split(/\s+/)
+                  .map((id) => ids.get(id) ?? id)
+                  .join(" ");
+              }
+              element.setAttribute(attribute.name, value);
+            }
+            if (element.tagName.toLowerCase() === "style")
+              element.textContent = element.textContent.replace(
+                /#([A-Za-z_][\w:-]*)/g,
+                (match, id) => (ids.has(id) ? "#" + ids.get(id) : match),
+              );
+          }
+        }
         if (learner && code.startsWith("erDiagram")) {
           for (const background of node.querySelectorAll(".edgeLabel .label rect.background"))
             background.style.fill = "#f7f8ee";
@@ -171,7 +215,13 @@ try {
         }
         return node.outerHTML;
       },
-      { code: diagramCodes[index], index, title: graphTitles[index], learner },
+      {
+        code: diagramCodes[index],
+        index,
+        title: graphTitles[index],
+        learner,
+        namespaceIds: !!edition,
+      },
     );
     diagrams.push(svg);
   }
@@ -303,13 +353,13 @@ md.renderer.rules.fence = (tokens, index) => {
     const graph = graphCount++;
     return (
       '<figure class="diagram' +
-      (learner && graph === 1 ? " diagram--er" : "") +
+      (learner && !edition && graph === 1 ? " diagram--er" : "") +
       '" id="figure-' +
       graph +
       '" data-title="' +
       escape(graphTitles[graph]) +
       '"><div class="figure-bar"><span class="figure-label"><small>FIG. 0' +
-      (graph + (learner ? 2 : 1)) +
+      (graph + (learner && !edition ? 2 : 1)) +
       "</small>" +
       escape(graphTitles[graph]) +
       '</span><button class="plain-button" type="button" data-diagram aria-label="放大' +
@@ -421,14 +471,15 @@ const values = {
   uml: destination("2.1.2"),
   sequence: destination("2.1.3"),
   types: destination("2.4.1"),
-  directory: destination("2.3.7"),
-  requirements: learner ? destination("需求简述") : "#document",
+  directory: destination(edition?.directoryHeading ?? "2.3.7"),
+  requirements: learner ? destination(edition?.overviewHeading ?? "需求简述") : "#document",
   searchIndex: JSON.stringify(searchIndex).replaceAll("<", "\\u003c"),
   mermaidVersion: "11.12.0",
   highlightVersion: "11.11.1",
 };
 let template = await fs.readFile(path.join(here, "page.html"), "utf8");
 if (learner) template = createLearnerTemplate(template);
+if (edition) template = edition.createTemplate(template);
 template = template.replace(/\{\{([\w-]+)\}\}/g, (_, key) => {
   if (key.startsWith("icon-")) return icon(key.slice(5));
   if (!(key in values)) throw new Error("Unknown placeholder: " + key);
@@ -443,7 +494,7 @@ await fs.writeFile(output, template);
 console.log(
   JSON.stringify({
     output: path.relative(root, output),
-    diagrams: graphCount + (learner ? 1 : 0),
+    diagrams: graphCount + (learner && !edition ? 1 : 0),
     mermaidDiagrams: graphCount,
     codeBlocks: codeCount,
     headings: headings.length,

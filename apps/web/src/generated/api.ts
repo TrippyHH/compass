@@ -210,6 +210,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/models/reliability/runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Reliability Run */
+        post: operations["reliability_run_v1_models_reliability_runs_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/models/reliability/scenarios": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Reliability Scenarios */
+        get: operations["reliability_scenarios_v1_models_reliability_scenarios_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/models/test-calls/{call_id}": {
         parameters: {
             query?: never;
@@ -231,6 +265,63 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** AttemptSummary */
+        AttemptSummary: {
+            /**
+             * Attempt Id
+             * Format: uuid
+             */
+            attempt_id: string;
+            /** Binding Version */
+            binding_version: number;
+            /**
+             * Cleanup Confirmed
+             * @default true
+             */
+            cleanup_confirmed: boolean;
+            /** Config Version */
+            config_version: number;
+            /** Duration Ms */
+            duration_ms: number;
+            /**
+             * Error Code
+             * @default null
+             */
+            error_code: string | null;
+            /** Number */
+            number: number;
+            /**
+             * Provider Id
+             * Format: uuid
+             */
+            provider_id: string;
+            /**
+             * Sent
+             * @default false
+             */
+            sent: boolean;
+            /**
+             * Started At
+             * Format: date-time
+             */
+            started_at: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "completed" | "failed" | "canceled" | "incomplete";
+            /**
+             * Upstream Outcome Unknown
+             * @default false
+             */
+            upstream_outcome_unknown: boolean;
+            /**
+             * Upstream Request Id
+             * @default null
+             */
+            upstream_request_id: string | null;
+            usage?: components["schemas"]["ModelUsage"];
+        };
         /** AvailableModel */
         AvailableModel: {
             /** Alias */
@@ -270,6 +361,8 @@ export interface components {
              * @default null
              */
             error_code: string | null;
+            /** @default null */
+            execution: components["schemas"]["ExecutionSummary"] | null;
             /**
              * Finish Reason
              * @default null
@@ -320,6 +413,8 @@ export interface components {
             duration_ms: number | null;
             /** Error Code */
             error_code: string | null;
+            /** @default null */
+            execution: components["schemas"]["ExecutionSummary"] | null;
             /** Finished At */
             finished_at: string | null;
             /**
@@ -378,6 +473,8 @@ export interface components {
              * @default null
              */
             error_code: string | null;
+            /** @default null */
+            execution: components["schemas"]["ExecutionSummary"] | null;
             /**
              * Finish Reason
              * @default null
@@ -673,6 +770,29 @@ export interface components {
              */
             start_date: string;
         };
+        /** ExecutionSummary */
+        ExecutionSummary: {
+            /** Attempts */
+            attempts?: components["schemas"]["AttemptSummary"][];
+            /**
+             * Max Attempts
+             * @enum {integer}
+             */
+            max_attempts: 1 | 2;
+            /** Queue Wait Ms */
+            queue_wait_ms: number;
+            /**
+             * Stop Reason
+             * @enum {string}
+             */
+            stop_reason: "completed" | "non_retryable" | "attempts_exhausted" | "deadline_exceeded" | "canceled" | "overloaded" | "cleanup_unconfirmed";
+            /**
+             * Version
+             * @default 1
+             * @constant
+             */
+            version: 1;
+        };
         /** FinalEvent */
         FinalEvent: {
             /**
@@ -694,6 +814,8 @@ export interface components {
              * @default null
              */
             error_code: string | null;
+            /** @default null */
+            execution: components["schemas"]["ExecutionSummary"] | null;
             /**
              * Finish Reason
              * @default null
@@ -733,6 +855,25 @@ export interface components {
             upstream_request_id: string | null;
             usage?: components["schemas"]["ModelUsage"];
             validation?: components["schemas"]["OutputValidation"];
+        };
+        /** GateSnapshot */
+        GateSnapshot: {
+            /** Active */
+            active: number;
+            /** Available */
+            available: number;
+            /** Capacity */
+            capacity: number;
+            /** Inflight */
+            inflight: number;
+            /** Max Inflight */
+            max_inflight: number;
+            /** Peak Active */
+            peak_active: number;
+            /** Peak Inflight */
+            peak_inflight: number;
+            /** Quarantined */
+            quarantined: number;
         };
         /** GenerateInput */
         GenerateInput: {
@@ -1131,6 +1272,8 @@ export interface components {
              */
             type: "reasoning_meta";
         };
+        /** @enum {string} */
+        ReliabilityScenario: "success" | "rate_limit" | "unavailable" | "exhausted" | "authentication" | "timeout" | "interrupted" | "schema_invalid" | "cancel" | "concurrency" | "cleanup_failed";
         /** RouteSelectedEvent */
         RouteSelectedEvent: {
             /**
@@ -1277,6 +1420,129 @@ export interface components {
             provider_id: string;
             /** Version */
             version: number;
+        };
+        /** ShowcaseCall */
+        ShowcaseCall: {
+            /** Accepted */
+            accepted: boolean;
+            /** Number */
+            number: number;
+            /** Preview */
+            preview: string;
+            result: components["schemas"]["CallResponse"];
+            /** Upstream Requests */
+            upstream_requests: number;
+        };
+        /** ShowcaseCatalog */
+        ShowcaseCatalog: {
+            /** Items */
+            items: components["schemas"]["ShowcaseScenario"][];
+        };
+        /** ShowcaseEvent */
+        ShowcaseEvent: components["schemas"]["ShowcaseStart"] | components["schemas"]["ShowcaseProgress"] | components["schemas"]["ShowcaseFinal"];
+        /** ShowcaseFinal */
+        ShowcaseFinal: {
+            /**
+             * Call Id
+             * Format: uuid
+             */
+            call_id: string;
+            /** Calls */
+            calls: components["schemas"]["ShowcaseCall"][];
+            capacity: components["schemas"]["GateSnapshot"];
+            /** Duration Ms */
+            duration_ms: number;
+            /** Passed */
+            passed: boolean;
+            scenario: components["schemas"]["ReliabilityScenario"];
+            /**
+             * Simulation
+             * @default true
+             * @constant
+             */
+            simulation: true;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "final";
+        };
+        /** ShowcaseInput */
+        ShowcaseInput: {
+            /**
+             * Call Id
+             * Format: uuid
+             */
+            call_id: string;
+            scenario: components["schemas"]["ReliabilityScenario"];
+        };
+        /** ShowcaseProgress */
+        ShowcaseProgress: {
+            /**
+             * Call Id
+             * Format: uuid
+             */
+            call_id: string;
+            capacity: components["schemas"]["GateSnapshot"];
+            /** Message */
+            message: string;
+            /** Number */
+            number: number;
+            /**
+             * Text
+             * @default
+             */
+            text: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "progress";
+        };
+        /** ShowcaseReport */
+        ShowcaseReport: {
+            /**
+             * Call Id
+             * Format: uuid
+             */
+            call_id: string;
+            /** Calls */
+            calls: components["schemas"]["ShowcaseCall"][];
+            capacity: components["schemas"]["GateSnapshot"];
+            /** Duration Ms */
+            duration_ms: number;
+            /** Passed */
+            passed: boolean;
+            scenario: components["schemas"]["ReliabilityScenario"];
+            /**
+             * Simulation
+             * @default true
+             * @constant
+             */
+            simulation: true;
+        };
+        /** ShowcaseScenario */
+        ShowcaseScenario: {
+            /** Description */
+            description: string;
+            /** Expected */
+            expected: string;
+            id: components["schemas"]["ReliabilityScenario"];
+            /** Title */
+            title: string;
+        };
+        /** ShowcaseStart */
+        ShowcaseStart: {
+            /**
+             * Call Id
+             * Format: uuid
+             */
+            call_id: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "start";
         };
         /** StartEvent */
         StartEvent: {
@@ -2353,6 +2619,164 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["CallResponse"];
                     "text/event-stream": string;
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelErrorResponse"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelErrorResponse"];
+                };
+            };
+        };
+    };
+    reliability_run_v1_models_reliability_runs_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-compass-context"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ShowcaseInput"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShowcaseReport"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelErrorResponse"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelErrorResponse"];
+                };
+            };
+        };
+    };
+    reliability_scenarios_v1_models_reliability_scenarios_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-compass-context"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShowcaseCatalog"];
                 };
             };
             /** @description Unauthorized */

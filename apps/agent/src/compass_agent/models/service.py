@@ -7,14 +7,16 @@ from datetime import UTC, datetime
 from pydantic import SecretStr
 from starlette.concurrency import run_in_threadpool
 
+from compass_agent.llm.admission import ExecutionGate
 from compass_agent.llm.contracts import (
     ExecutionRequest,
     GenerationOutput,
     ProviderAccess,
     RuntimeCancelled,
 )
+from compass_agent.llm.executor import ReliableExecutor
 from compass_agent.llm.litellm_chat import LiteLLMChatAdapter
-from compass_agent.llm.policy import CallPolicy
+from compass_agent.llm.policy import CallPolicy, LogicalPolicy
 from compass_agent.llm.runtime import Runtime
 from compass_agent.llm.systemone_decision import SystemOneDecisionAdapter
 from compass_agent.models.errors import ModelError
@@ -35,6 +37,7 @@ def create_runtime(secrets, transport_factory=None):
 
 def to_response(result):
     response = CallResponse(
+        execution=result.execution,
         call_id=result.call_id,
         provider_id=result.provider_id,
         config_version=result.config_version,
@@ -87,9 +90,10 @@ def consume(task):
 
 
 class ModelService:
-    def __init__(self, repository, runtime=None):
+    def __init__(self, repository, runtime=None, *, gate: ExecutionGate):
         self.repository = repository
         self.runtime = runtime or create_runtime(repository.secrets)
+        self.gate = gate
 
     async def prepare(self, call_id, provider_id, request, context, *, deadline=None, grant=None):
         started = asyncio.get_running_loop().time()
@@ -143,7 +147,15 @@ class ModelService:
             kind=request.kind,
         )
 
-    async def run(self, prepared, request, emit=None, disconnect=None):
+    async def run(
+        self,
+        prepared,
+        request,
+        emit=None,
+        disconnect=None,
+        *,
+        logical_policy: LogicalPolicy | None = None,
+    ):
         result = self._initial(prepared, request)
         task = watcher = None
         canceled = False
@@ -158,7 +170,11 @@ class ModelService:
                 request.model_copy(deep=True),
                 prepared.policy,
             )
-            task = asyncio.create_task(self.runtime.invoke(invocation, emit))
+            task = asyncio.create_task(
+                ReliableExecutor(self.runtime, self.gate).execute(
+                    invocation, logical_policy or LogicalPolicy(), emit
+                )
+            )
             if disconnect:
 
                 async def watch():
@@ -227,6 +243,8 @@ class ModelService:
                         * 1000
                     ),
                 )
+            if result.status != "completed":
+                result.continuation_token = None
             canceled = await self._finish(result, sent) or canceled
         if canceled:
             raise asyncio.CancelledError()
@@ -254,4 +272,6 @@ class ModelService:
                 result.call_id,
                 failure_type,
             )
+        if result.status != "completed":
+            result.continuation_token = None
         return canceled

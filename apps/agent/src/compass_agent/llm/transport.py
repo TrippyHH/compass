@@ -15,6 +15,7 @@ logger = logging.getLogger(__name__)
 @dataclass
 class CallResources:
     sent: bool = False
+    http_status: int | None = None
     has_partial: bool = False
     saw_done: bool = False
     clients: list = field(default_factory=list)
@@ -25,12 +26,17 @@ class CallResources:
     wire_response_model: str | None = None
     wire_request_id: str | None = None
 
+    cleanup_confirmed: bool = True
+
     async def close(self):
         for client in reversed(self.clients):
             try:
                 async with asyncio.timeout(1):
                     await client.aclose()
-            except Exception as exc:
+            except BaseException as exc:
+                self.cleanup_confirmed = False
+                if isinstance(exc, asyncio.CancelledError):
+                    raise
                 logger.warning("Model resource close failed; failure_type=%s", type(exc).__name__)
 
 
@@ -167,7 +173,14 @@ class SingleAttemptTransport(httpx.AsyncBaseTransport):
             raise RuntimeFailure("provider_protocol_error")
         self.used = True
         self.resources.sent = True
-        response = await self.inner.handle_async_request(request)
+        try:
+            response = await self.inner.handle_async_request(request)
+        except (httpx.ConnectError, httpx.ConnectTimeout) as exc:
+            self.resources.sent = False
+            raise RuntimeFailure(
+                "model_unavailable_upstream", recovery="not_sent_transient"
+            ) from exc
+        self.resources.http_status = response.status_code
         self.resources.clients.append(response)
         if not 200 <= response.status_code < 300:
             self.resources.error_code = (
@@ -180,7 +193,12 @@ class SingleAttemptTransport(httpx.AsyncBaseTransport):
                 else "provider_protocol_error"
             )
             await response.aclose()
-            raise RuntimeFailure(self.resources.error_code)
+            raise RuntimeFailure(
+                self.resources.error_code,
+                recovery="rejected_transient"
+                if response.status_code == 429 or 500 <= response.status_code < 600
+                else "never",
+            )
         headers = response.headers.copy()
         # The forwarded stream is decoded and SSE frames may be normalized below.
         headers.pop("content-encoding", None)

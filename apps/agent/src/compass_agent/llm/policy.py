@@ -49,3 +49,17 @@ class CallPolicy:
             raise ValueError("current runtime accepts one attempt without fallback")
         if not 0 < self.deadline_monotonic - self.started_monotonic <= 180:
             raise ValueError("call duration must be within 180 seconds")
+
+
+@dataclass(frozen=True, slots=True)
+class LogicalPolicy:
+    max_attempts: Literal[1, 2] = 1
+    attempt_timeout_s: float = 180.0
+
+    def __post_init__(self):
+        if (
+            self.max_attempts not in {1, 2}
+            or not math.isfinite(self.attempt_timeout_s)
+            or not 0 < self.attempt_timeout_s <= 180
+        ):
+            raise ValueError("invalid logical policy")

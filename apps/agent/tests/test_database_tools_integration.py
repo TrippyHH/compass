@@ -121,7 +121,7 @@ def test_native_and_sql_upgrade_preserve_rows_and_runtime_permissions(targets, m
     with pytest.raises(db.DatabaseError, match="starting"):
         db.migrate(start="0001")
     with pytest.raises(db.DatabaseError, match="range"):
-        db.migrate(target="0004")
+        db.migrate(target="9999")
     db.migrate()
     engine = create_engine(db.dsn(migration).replace("postgresql://", "postgresql+psycopg://", 1))
     try:
@@ -322,12 +322,13 @@ def test_restores_data_and_encrypted_values_into_new_owned_database(targets):
 def test_upgrades_0002_decision_preserving_provider_secrets_and_history(targets, mode):
     import asyncio
 
+    from compass_agent.llm.admission import ExecutionGate
     from compass_agent.models.repository import ModelRepository
     from compass_agent.models.service import ModelService, create_runtime
     from compass_agent.schemas import DecisionInput, DecisionQuestion
 
     from .provider_fixture import ProviderFixture
-    from .test_models import ORIGINS, TEST, create, generate, invoke
+    from .test_models import ORIGINS, TEST, create, invoke
 
     runtime, migration = targets("legacydecision")
     assert db.migrate(target="0002") == "applied"
@@ -335,11 +336,20 @@ def test_upgrades_0002_decision_preserving_provider_secrets_and_history(targets,
     secrets = SecretStore(Fernet.generate_key().decode())
     repo = ModelRepository(engine, secrets, ORIGINS)
     upstream = ProviderFixture()
-    service = ModelService(repo, create_runtime(secrets, upstream.transport))
+    service = ModelService(repo, create_runtime(secrets, upstream.transport), gate=ExecutionGate())
     try:
         body, saved = create(repo)
-        call = asyncio.run(invoke(service, saved.provider_id, generate(), TEST))
-        assert call.status == "completed"
+        # Seed the historical layout with its own column list before upgrading.
+        legacy_call_id = uuid4()
+        with psycopg.connect(db.dsn(migration)) as connection:
+            connection.execute("SET ROLE compass_agent_owner")
+            connection.execute(
+                "INSERT INTO model_call (call_id,provider_id,config_version,binding_version,"
+                "requested_model,purpose,actor_user_id,capability_summary,status,started_at,"
+                "deadline_at,upstream_outcome_unknown) VALUES (%s,%s,1,1,%s,'test',%s,'[]',"
+                "'completed',now(),now()+interval '180 seconds',false)",
+                (legacy_call_id, saved.provider_id, body.api_model, TEST.actor_user_id),
+            )
         with psycopg.connect(db.dsn(migration)) as connection:
             connection.execute("SET ROLE compass_agent_owner")
             connection.execute(
@@ -368,7 +378,7 @@ def test_upgrades_0002_decision_preserving_provider_secrets_and_history(targets,
             after
         )
         assert repo.operation(body.operation_id).provider_id == saved.provider_id
-        assert repo.call(call.call_id, TEST).status == "completed"
+        assert repo.call(legacy_call_id, TEST).status == "completed"
         result = asyncio.run(
             invoke(
                 service,
@@ -380,5 +390,43 @@ def test_upgrades_0002_decision_preserving_provider_secrets_and_history(targets,
             )
         )
         assert result.status == "completed" and result.answers["ok"].noul == 0.8
+    finally:
+        engine.dispose()
+
+
+@pytest.mark.parametrize("mode", ["native", "sql"])
+def test_0003_upgrade_preserves_call_history_and_adds_nullable_execution(targets, mode):
+    from compass_agent.models.repository import ModelRepository
+
+    from .test_models import ORIGINS, TEST, create
+
+    runtime, migration = targets("execution")
+    assert db.migrate(target="0003") == "applied"
+    engine = create_engine(db.dsn(runtime).replace("postgresql://", "postgresql+psycopg://", 1))
+    try:
+        secrets = SecretStore(Fernet.generate_key().decode())
+        repo = ModelRepository(engine, secrets, ORIGINS)
+        body, saved = create(repo)
+        call_id = uuid4()
+        with psycopg.connect(db.dsn(migration)) as connection:
+            connection.execute("SET ROLE compass_agent_owner")
+            connection.execute(
+                "INSERT INTO model_call (call_id,provider_id,config_version,binding_version,"
+                "requested_model,purpose,actor_user_id,capability_summary,status,started_at,"
+                "deadline_at,upstream_outcome_unknown) VALUES (%s,%s,1,1,%s,'test',%s,'[]',"
+                "'completed',now(),now()+interval '180 seconds',false)",
+                (call_id, saved.provider_id, body.api_model, TEST.actor_user_id),
+            )
+        assert db.migrate(mode=mode, start="0003") == "applied"
+        assert repo.call(call_id, TEST).execution is None
+        assert repo.call(call_id, TEST).status == "completed"
+        assert repo.operation(body.operation_id).provider_id == saved.provider_id
+        with psycopg.connect(db.dsn(runtime)) as connection:
+            connection.execute(
+                "UPDATE model_call SET execution=%s WHERE call_id=%s", ('{"version": 1}', call_id)
+            )
+            assert connection.execute(
+                "SELECT execution->>'version' FROM model_call WHERE call_id=%s", (call_id,)
+            ).fetchone() == ("1",)
     finally:
         engine.dispose()

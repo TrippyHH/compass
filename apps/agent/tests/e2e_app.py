@@ -11,6 +11,7 @@ from compass_agent.models.repository import ModelRepository
 from compass_agent.models.secrets import SecretStore
 from compass_agent.models.service import ModelService, create_runtime
 from compass_agent.settings import get_settings
+from fastapi import Request
 from provider_fixture import ProviderFixture
 
 fixture = ProviderFixture()
@@ -20,5 +21,14 @@ repository = ModelRepository(
     SecretStore(settings.compass_model_encryption_key),
     settings.compass_model_allowed_origins,
 )
-service = ModelService(repository, create_runtime(repository.secrets, fixture.transport))
-app.dependency_overrides[get_model_service] = lambda: service
+
+
+def controlled_service(request: Request):
+    return ModelService(
+        repository,
+        create_runtime(repository.secrets, fixture.transport),
+        gate=request.app.state.execution_gate,
+    )
+
+
+app.dependency_overrides[get_model_service] = controlled_service

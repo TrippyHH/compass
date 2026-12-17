@@ -1,6 +1,113 @@
 {
   "components": {
     "schemas": {
+      "AttemptSummary": {
+        "additionalProperties": false,
+        "properties": {
+          "attempt_id": {
+            "format": "uuid",
+            "title": "Attempt Id",
+            "type": "string"
+          },
+          "binding_version": {
+            "minimum": 1,
+            "title": "Binding Version",
+            "type": "integer"
+          },
+          "cleanup_confirmed": {
+            "default": true,
+            "title": "Cleanup Confirmed",
+            "type": "boolean"
+          },
+          "config_version": {
+            "minimum": 1,
+            "title": "Config Version",
+            "type": "integer"
+          },
+          "duration_ms": {
+            "minimum": 0,
+            "title": "Duration Ms",
+            "type": "integer"
+          },
+          "error_code": {
+            "anyOf": [
+              {
+                "maxLength": 80,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Error Code"
+          },
+          "number": {
+            "maximum": 2,
+            "minimum": 1,
+            "title": "Number",
+            "type": "integer"
+          },
+          "provider_id": {
+            "format": "uuid",
+            "title": "Provider Id",
+            "type": "string"
+          },
+          "sent": {
+            "default": false,
+            "title": "Sent",
+            "type": "boolean"
+          },
+          "started_at": {
+            "format": "date-time",
+            "title": "Started At",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "completed",
+              "failed",
+              "canceled",
+              "incomplete"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "upstream_outcome_unknown": {
+            "default": false,
+            "title": "Upstream Outcome Unknown",
+            "type": "boolean"
+          },
+          "upstream_request_id": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Upstream Request Id"
+          },
+          "usage": {
+            "$ref": "#/components/schemas/ModelUsage"
+          }
+        },
+        "required": [
+          "attempt_id",
+          "number",
+          "provider_id",
+          "config_version",
+          "binding_version",
+          "started_at",
+          "duration_ms",
+          "status"
+        ],
+        "title": "AttemptSummary",
+        "type": "object"
+      },
       "AvailableModel": {
         "additionalProperties": false,
         "properties": {
@@ -80,6 +187,17 @@
             ],
             "default": null,
             "title": "Error Code"
+          },
+          "execution": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ExecutionSummary"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
           },
           "finish_reason": {
             "anyOf": [
@@ -196,6 +314,17 @@
               }
             ],
             "title": "Error Code"
+          },
+          "execution": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ExecutionSummary"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
           },
           "finished_at": {
             "anyOf": [
@@ -334,6 +463,17 @@
             ],
             "default": null,
             "title": "Error Code"
+          },
+          "execution": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ExecutionSummary"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
           },
           "finish_reason": {
             "anyOf": [
@@ -1012,6 +1152,58 @@
         "title": "DemoOverview",
         "type": "object"
       },
+      "ExecutionSummary": {
+        "additionalProperties": false,
+        "properties": {
+          "attempts": {
+            "items": {
+              "$ref": "#/components/schemas/AttemptSummary"
+            },
+            "maxItems": 2,
+            "title": "Attempts",
+            "type": "array"
+          },
+          "max_attempts": {
+            "enum": [
+              1,
+              2
+            ],
+            "title": "Max Attempts",
+            "type": "integer"
+          },
+          "queue_wait_ms": {
+            "minimum": 0,
+            "title": "Queue Wait Ms",
+            "type": "integer"
+          },
+          "stop_reason": {
+            "enum": [
+              "completed",
+              "non_retryable",
+              "attempts_exhausted",
+              "deadline_exceeded",
+              "canceled",
+              "overloaded",
+              "cleanup_unconfirmed"
+            ],
+            "title": "Stop Reason",
+            "type": "string"
+          },
+          "version": {
+            "const": 1,
+            "default": 1,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "max_attempts",
+          "queue_wait_ms",
+          "stop_reason"
+        ],
+        "title": "ExecutionSummary",
+        "type": "object"
+      },
       "FinalEvent": {
         "additionalProperties": false,
         "properties": {
@@ -1051,6 +1243,17 @@
             ],
             "default": null,
             "title": "Error Code"
+          },
+          "execution": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ExecutionSummary"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
           },
           "finish_reason": {
             "anyOf": [
@@ -1134,6 +1337,65 @@
           "requested_model"
         ],
         "title": "FinalEvent",
+        "type": "object"
+      },
+      "GateSnapshot": {
+        "additionalProperties": false,
+        "properties": {
+          "active": {
+            "minimum": 0,
+            "title": "Active",
+            "type": "integer"
+          },
+          "available": {
+            "minimum": 0,
+            "title": "Available",
+            "type": "integer"
+          },
+          "capacity": {
+            "maximum": 64,
+            "minimum": 1,
+            "title": "Capacity",
+            "type": "integer"
+          },
+          "inflight": {
+            "minimum": 0,
+            "title": "Inflight",
+            "type": "integer"
+          },
+          "max_inflight": {
+            "maximum": 256,
+            "minimum": 1,
+            "title": "Max Inflight",
+            "type": "integer"
+          },
+          "peak_active": {
+            "minimum": 0,
+            "title": "Peak Active",
+            "type": "integer"
+          },
+          "peak_inflight": {
+            "minimum": 0,
+            "title": "Peak Inflight",
+            "type": "integer"
+          },
+          "quarantined": {
+            "minimum": 0,
+            "title": "Quarantined",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "capacity",
+          "max_inflight",
+          "active",
+          "inflight",
+          "quarantined",
+          "available",
+          "peak_active",
+          "peak_inflight"
+        ],
+        "title": "GateSnapshot",
         "type": "object"
       },
       "GenerateInput": {
@@ -2040,6 +2302,22 @@
         "title": "ReasoningMetaEvent",
         "type": "object"
       },
+      "ReliabilityScenario": {
+        "enum": [
+          "success",
+          "rate_limit",
+          "unavailable",
+          "exhausted",
+          "authentication",
+          "timeout",
+          "interrupted",
+          "schema_invalid",
+          "cancel",
+          "concurrency",
+          "cleanup_failed"
+        ],
+        "type": "string"
+      },
       "RouteSelectedEvent": {
         "additionalProperties": false,
         "properties": {
@@ -2428,6 +2706,299 @@
           "operation_id"
         ],
         "title": "SavedProvider",
+        "type": "object"
+      },
+      "ShowcaseCall": {
+        "additionalProperties": false,
+        "properties": {
+          "accepted": {
+            "title": "Accepted",
+            "type": "boolean"
+          },
+          "number": {
+            "maximum": 20,
+            "minimum": 1,
+            "title": "Number",
+            "type": "integer"
+          },
+          "preview": {
+            "maxLength": 8192,
+            "title": "Preview",
+            "type": "string"
+          },
+          "result": {
+            "$ref": "#/components/schemas/CallResponse"
+          },
+          "upstream_requests": {
+            "maximum": 2,
+            "minimum": 0,
+            "title": "Upstream Requests",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "number",
+          "result",
+          "preview",
+          "upstream_requests",
+          "accepted"
+        ],
+        "title": "ShowcaseCall",
+        "type": "object"
+      },
+      "ShowcaseCatalog": {
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ShowcaseScenario"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "ShowcaseCatalog",
+        "type": "object"
+      },
+      "ShowcaseEvent": {
+        "discriminator": {
+          "mapping": {
+            "final": "#/components/schemas/ShowcaseFinal",
+            "progress": "#/components/schemas/ShowcaseProgress",
+            "start": "#/components/schemas/ShowcaseStart"
+          },
+          "propertyName": "type"
+        },
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/ShowcaseStart"
+          },
+          {
+            "$ref": "#/components/schemas/ShowcaseProgress"
+          },
+          {
+            "$ref": "#/components/schemas/ShowcaseFinal"
+          }
+        ],
+        "title": "ShowcaseEvent"
+      },
+      "ShowcaseFinal": {
+        "additionalProperties": false,
+        "properties": {
+          "call_id": {
+            "format": "uuid",
+            "title": "Call Id",
+            "type": "string"
+          },
+          "calls": {
+            "items": {
+              "$ref": "#/components/schemas/ShowcaseCall"
+            },
+            "maxItems": 20,
+            "title": "Calls",
+            "type": "array"
+          },
+          "capacity": {
+            "$ref": "#/components/schemas/GateSnapshot"
+          },
+          "duration_ms": {
+            "minimum": 0,
+            "title": "Duration Ms",
+            "type": "integer"
+          },
+          "passed": {
+            "title": "Passed",
+            "type": "boolean"
+          },
+          "scenario": {
+            "$ref": "#/components/schemas/ReliabilityScenario"
+          },
+          "simulation": {
+            "const": true,
+            "default": true,
+            "title": "Simulation",
+            "type": "boolean"
+          },
+          "type": {
+            "const": "final",
+            "default": "final",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "call_id",
+          "scenario",
+          "passed",
+          "duration_ms",
+          "calls",
+          "capacity"
+        ],
+        "title": "ShowcaseFinal",
+        "type": "object"
+      },
+      "ShowcaseInput": {
+        "additionalProperties": false,
+        "properties": {
+          "call_id": {
+            "format": "uuid",
+            "title": "Call Id",
+            "type": "string"
+          },
+          "scenario": {
+            "$ref": "#/components/schemas/ReliabilityScenario"
+          }
+        },
+        "required": [
+          "call_id",
+          "scenario"
+        ],
+        "title": "ShowcaseInput",
+        "type": "object"
+      },
+      "ShowcaseProgress": {
+        "additionalProperties": false,
+        "properties": {
+          "call_id": {
+            "format": "uuid",
+            "title": "Call Id",
+            "type": "string"
+          },
+          "capacity": {
+            "$ref": "#/components/schemas/GateSnapshot"
+          },
+          "message": {
+            "maxLength": 200,
+            "title": "Message",
+            "type": "string"
+          },
+          "number": {
+            "maximum": 20,
+            "minimum": 1,
+            "title": "Number",
+            "type": "integer"
+          },
+          "text": {
+            "default": "",
+            "maxLength": 8192,
+            "title": "Text",
+            "type": "string"
+          },
+          "type": {
+            "const": "progress",
+            "default": "progress",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "call_id",
+          "number",
+          "message",
+          "capacity"
+        ],
+        "title": "ShowcaseProgress",
+        "type": "object"
+      },
+      "ShowcaseReport": {
+        "additionalProperties": false,
+        "properties": {
+          "call_id": {
+            "format": "uuid",
+            "title": "Call Id",
+            "type": "string"
+          },
+          "calls": {
+            "items": {
+              "$ref": "#/components/schemas/ShowcaseCall"
+            },
+            "maxItems": 20,
+            "title": "Calls",
+            "type": "array"
+          },
+          "capacity": {
+            "$ref": "#/components/schemas/GateSnapshot"
+          },
+          "duration_ms": {
+            "minimum": 0,
+            "title": "Duration Ms",
+            "type": "integer"
+          },
+          "passed": {
+            "title": "Passed",
+            "type": "boolean"
+          },
+          "scenario": {
+            "$ref": "#/components/schemas/ReliabilityScenario"
+          },
+          "simulation": {
+            "const": true,
+            "default": true,
+            "title": "Simulation",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "call_id",
+          "scenario",
+          "passed",
+          "duration_ms",
+          "calls",
+          "capacity"
+        ],
+        "title": "ShowcaseReport",
+        "type": "object"
+      },
+      "ShowcaseScenario": {
+        "additionalProperties": false,
+        "properties": {
+          "description": {
+            "title": "Description",
+            "type": "string"
+          },
+          "expected": {
+            "title": "Expected",
+            "type": "string"
+          },
+          "id": {
+            "$ref": "#/components/schemas/ReliabilityScenario"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "description",
+          "expected"
+        ],
+        "title": "ShowcaseScenario",
+        "type": "object"
+      },
+      "ShowcaseStart": {
+        "additionalProperties": false,
+        "properties": {
+          "call_id": {
+            "format": "uuid",
+            "title": "Call Id",
+            "type": "string"
+          },
+          "type": {
+            "const": "start",
+            "default": "start",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "call_id"
+        ],
+        "title": "ShowcaseStart",
         "type": "object"
       },
       "StartEvent": {
@@ -4350,6 +4921,246 @@
           }
         },
         "summary": "Test Model",
+        "tags": [
+          "models"
+        ]
+      }
+    },
+    "/v1/models/reliability/runs": {
+      "post": {
+        "operationId": "reliability_run_v1_models_reliability_runs_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-compass-context",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Compass-Context"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ShowcaseInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShowcaseReport"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ModelErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ModelErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ModelErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ModelErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ModelErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ModelErrorResponse"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Reliability Run",
+        "tags": [
+          "models"
+        ]
+      }
+    },
+    "/v1/models/reliability/scenarios": {
+      "get": {
+        "operationId": "reliability_scenarios_v1_models_reliability_scenarios_get",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-compass-context",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Compass-Context"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShowcaseCatalog"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ModelErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ModelErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ModelErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ModelErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ModelErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ModelErrorResponse"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Reliability Scenarios",
         "tags": [
           "models"
         ]

@@ -17,7 +17,7 @@ from alembic.config import Config
 from alembic.migration import MigrationContext
 from compass_agent.models import entities
 from psycopg import sql
-from sqlalchemy import CheckConstraint, create_engine, inspect, text
+from sqlalchemy import CheckConstraint, MetaData, create_engine, inspect, text
 
 APP = Path(__file__).resolve().parents[1]
 SQL_ROOT = APP / "db/main/sql"
@@ -25,8 +25,9 @@ REVISIONS = {
     "0001": "0001_demo_fixture.py",
     "0002": "0002_llm_runtime.py",
     "0003": "0003_systemone_decision.py",
+    "0004": "0004_reliable_execution.py",
 }
-TARGET = "0003"
+TARGET = "0004"
 MARKER = "compass:agent/main"
 OWNER = "compass_agent_owner"
 MIGRATOR = "compass_agent_migrator"
@@ -108,7 +109,7 @@ def inspect_version(connection, *, legacy: bool = False) -> str:
         raise DatabaseError("Unknown Agent revision")
     revision = revisions[0]
     expected = {"alembic_version", "demo_daily_sales"}
-    if revision in {"0002", "0003"}:
+    if revision in {"0002", "0003", "0004"}:
         expected |= {"model_provider", "model_change", "model_call"}
     if tables != expected:
         raise DatabaseError("Unknown database tables; refusing migration")
@@ -144,10 +145,16 @@ def inspect_version(connection, *, legacy: bool = False) -> str:
             ("demo_daily_sales_pkey", "PRIMARY KEY (day)"),
         ]:
             raise DatabaseError("Legacy Agent constraints do not match revision 0001")
-    elif revision in {"0002", "0003"}:
+    elif revision in {"0002", "0003", "0004"}:
         # 0002 and 0003 share columns, indexes and keys. Their adapter CHECK differs;
         # verify its version-specific definition separately below.
         metadata = entities.Base.metadata
+        if revision in {"0002", "0003"}:
+            metadata = MetaData()
+            for table in entities.Base.metadata.sorted_tables:
+                copied = table.to_metadata(metadata)
+                if table.name == "model_call":
+                    copied._columns.remove(copied.c.execution)
         context = MigrationContext.configure(
             connection, opts={"compare_type": True, "compare_server_default": True}
         )
@@ -203,10 +210,14 @@ def sql_delivery(start: str, target: str = TARGET) -> str:
     cfg.output_buffer = buffer
     command.upgrade(cfg, f"{'base' if start == 'empty' else start}:{target}", sql=True)
     generated = buffer.getvalue().replace("BEGIN;\n", "").replace("COMMIT;\n", "").strip()
+    if target >= "0004":
+        # Normalize new deliveries while preserving immutable historical SQL bytes.
+        generated = "\n".join(line.rstrip() for line in generated.splitlines())
     comment = ledger_comment(target).replace("'", "''")
     return (
         f"-- Generated from Agent Alembic migrations; do not edit.\n"
-        f"-- owner=agent/main; feature=993; PostgreSQL 17; from={start}; to={target}\n"
+        f"-- owner=agent/main; feature={'991' if target >= '0004' else '993'}; "
+        f"PostgreSQL 17; from={start}; to={target}\n"
         "-- Apply through db:apply-sql after provision and ownership/version/checksum checks.\n"
         "-- Single transaction; additive schema; restore verified backup to a new owned database.\n"
         "BEGIN;\n" + generated + "\n" + role_grants() + "\n"
@@ -218,13 +229,16 @@ def write_sql(*, check: bool = False) -> None:
     files = {
         "bootstrap.sql": sql_delivery("empty"),
         "upgrades/0001__0002.sql": sql_delivery("0001", "0002"),
-        "upgrades/0001__0003.sql": sql_delivery("0001"),
-        "upgrades/0002__0003.sql": sql_delivery("0002"),
+        "upgrades/0001__0003.sql": sql_delivery("0001", "0003"),
+        "upgrades/0002__0003.sql": sql_delivery("0002", "0003"),
+        "upgrades/0001__0004.sql": sql_delivery("0001"),
+        "upgrades/0002__0004.sql": sql_delivery("0002"),
+        "upgrades/0003__0004.sql": sql_delivery("0003"),
     }
     manifest = {
         "owner": "agent",
         "databaseKey": "main",
-        "feature": "993",
+        "feature": "991",
         "from": "empty",
         "to": TARGET,
         "engine": "PostgreSQL 17",
@@ -241,7 +255,7 @@ def write_sql(*, check: bool = False) -> None:
         "prerequisites": "Provisioned Agent-owned database; expected start and source checksums",
         "dataImpact": (
             "Adds model configuration and metadata; renames decision adapter; "
-            "preserves keys and rows"
+            "adds nullable execution summary; preserves keys and rows"
         ),
         "recovery": "Restore verified backup to new owned database with original encryption key",
     }
@@ -300,7 +314,7 @@ def migrate(*, mode: str = "native", start: str | None = None, target: str = TAR
                 command.upgrade(config(connection), target)
                 grants = (
                     role_grants()
-                    if target in {"0002", "0003"}
+                    if target in {"0002", "0003", "0004"}
                     else (
                         f"GRANT SELECT, INSERT, UPDATE ON demo_daily_sales TO {RUNTIME};"
                         f"GRANT SELECT ON alembic_version TO {RUNTIME};"

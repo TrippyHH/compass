@@ -70,3 +70,15 @@ pnpm test:e2e -F web
 ## 切换应用与页面状态
 
 切换 App 或标签页时界面、滚动位置、草稿、附件、聊天与在途生成保持原样。离开和返回不触发遮蔽、禁用、刷新或恢复复验；定时会话检查静默执行，临时失败不影响当前界面。登录失效、权限变更、离线及文档离开仍清理旧内容；页面内存不跨整页刷新持久保存。
+
+## 意图分流与响应
+
+分析输入框可选择静态主模型或“系统优化”，每轮仍只向 `models/calls` 发起一次请求。Agent 返回两级 `intent`、字典 `features`、契约 `routing`、Runtime `result` 与 `metrics`；回答下方“意图分类与响应结构”可展开查看。闲聊命中 `SC-39` 后使用独立 prompt 调用 Flash 婉拒，并询问业务数据任务。
+
+BFF 与页面分别校验 `RoutedModelEvent` / `RoutedCallResponse`，实际 Provider 在 `route_selected` 后绑定；Provider 诊断继续沿用 `ModelEvent` / `CallResponse`。生成期间可停止，失败和不完整回答不进入成功上下文；分类详情仅保留在本页。浏览器验收位于 `tests/e2e/intent-routing.spec.ts`，使用独立Web/Agent PostgreSQL库及受控上游宿主。
+
+## 可靠性模拟测试
+
+平台管理员进入 `/platform/models`（Agent 与模型）即可运行 11 个固定场景：正常、429/503 恢复、次数耗尽、认证失败、超时、半途断流、Schema 拦截、取消、并发过载及关闭失败隔离。页面展示真实事件、预览、尝试摘要、未知用量、容量及可提交结果；无需模型密钥。普通租户用户不能访问模拟接口。
+
+Chat 与 Provider 诊断均在唯一 final 及干净 EOF 后提交成功结果；失败时清除嵌套终态与续接 token。普通调用详情展示 execution 摘要，旧记录没有明细时保持原显示。浏览器验收位于 `tests/e2e/reliability.spec.ts`，使用独立 PostgreSQL 测试库及 Agent。

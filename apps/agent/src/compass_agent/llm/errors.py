@@ -25,17 +25,25 @@ type RuntimeErrorCode = Literal[
     "continuation_too_large",
     "response_too_large",
     "internal_error",
+    "runtime_overloaded",
+    "resource_cleanup_failed",
 ]
 
 
 @dataclass(frozen=True, slots=True)
 class RuntimeErrorInfo:
     code: RuntimeErrorCode
+    recovery: Literal["not_sent_transient", "rejected_transient", "never"] = "never"
 
 
 class RuntimeFailure(Exception):
-    def __init__(self, code: RuntimeErrorCode):
-        self.error = RuntimeErrorInfo(code)
+    def __init__(
+        self,
+        code: RuntimeErrorCode,
+        *,
+        recovery: Literal["not_sent_transient", "rejected_transient", "never"] = "never",
+    ):
+        self.error = RuntimeErrorInfo(code, recovery)
         super().__init__(code)
 
 
@@ -59,3 +67,18 @@ def error_code(error: Exception) -> RuntimeErrorCode:
     if isinstance(error, httpx.HTTPError) or status is not None:
         return "model_unavailable_upstream"
     return "internal_error"
+
+
+def recovery_for(error, *, sent, has_partial, http_status=None):
+    if has_partial or http_status is not None and 200 <= http_status < 300:
+        return "never"
+    if isinstance(error, RuntimeFailure):
+        return error.error.recovery
+    code = error_code(error)
+    status = getattr(error, "status_code", None)
+    if code in {"model_rate_limited", "model_unavailable_upstream"}:
+        if status == 429 or isinstance(status, int) and 500 <= status < 600:
+            return "rejected_transient"
+        if not sent and isinstance(error, (httpx.ConnectError, httpx.ConnectTimeout)):
+            return "not_sent_transient"
+    return "never"

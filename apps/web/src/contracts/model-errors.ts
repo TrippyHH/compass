@@ -1,4 +1,6 @@
 export const MODEL_ERRORS = {
+  runtime_overloaded: { message: "当前模型调用较多，请稍后重试。", status: 503 },
+  resource_cleanup_failed: { message: "本次模型连接未能正常结束，请稍后重试。", status: 503 },
   version_conflict: { message: "配置已变化，请重新加载。", status: 409 },
   operation_conflict: { message: "操作标识已被其他请求使用。", status: 409 },
   alias_conflict: { message: "模型别称已存在。", status: 409 },

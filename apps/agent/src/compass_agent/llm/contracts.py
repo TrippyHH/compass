@@ -16,6 +16,7 @@ from compass_agent.llm.transport import CallResources
 from compass_agent.schemas import (
     DecisionAnswer,
     DecisionInput,
+    ExecutionSummary,
     GenerateInput,
     ModelUsage,
     OutputValidation,
@@ -195,6 +196,9 @@ class RuntimeResult:
     error: RuntimeErrorInfo | None = None
     upstream_outcome_unknown: bool = False
     upstream_sent: bool = False
+    adapter_started: bool = False
+    cleanup_confirmed: bool = True
+    execution: ExecutionSummary | None = None
 
 
 class RuntimeCancelled(asyncio.CancelledError):

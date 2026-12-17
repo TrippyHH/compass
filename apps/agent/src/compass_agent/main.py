@@ -1,3 +1,4 @@
+from contextlib import asynccontextmanager
 from typing import Annotated
 
 from fastapi import Depends, FastAPI, HTTPException, Response
@@ -7,14 +8,36 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from compass_agent.database import DemoSale, get_engine, get_session
+from compass_agent.llm.admission import ExecutionGate
 from compass_agent.model_api import ModelBoundaryMiddleware, error_response
 from compass_agent.model_api import router as model_router
 from compass_agent.models.entities import ModelCall, ModelChange, Provider
 from compass_agent.models.errors import ModelError
+from compass_agent.models.lifecycle import ExecutionTasks
 from compass_agent.schemas import DemoOverview, Health
 from compass_agent.settings import get_settings
 
-app = FastAPI(title="Compass Agent", version="0.1.0", description="Commerce analysis scaffold")
+
+@asynccontextmanager
+async def lifespan(app):
+    settings = get_settings()
+    app.state.execution_gate = ExecutionGate(
+        settings.compass_model_max_concurrency, settings.compass_model_max_inflight
+    )
+    app.state.model_tasks = ExecutionTasks()
+    app.state.showcase_running = False
+    try:
+        yield
+    finally:
+        await app.state.model_tasks.close()
+
+
+app = FastAPI(
+    lifespan=lifespan,
+    title="Compass Agent",
+    version="0.1.0",
+    description="Commerce analysis scaffold",
+)
 
 
 @app.get("/healthz", response_model=Health, operation_id="health")
@@ -27,7 +50,7 @@ def readiness() -> Health:
     try:
         with get_engine().connect() as connection:
             revisions = connection.scalars(text("SELECT version_num FROM alembic_version")).all()
-            if revisions != ["0003"]:
+            if revisions != ["0004"]:
                 raise HTTPException(status_code=503, detail="Database or migration unavailable")
             # Resolve required columns without fetching configuration, credentials or call data.
             for model in (DemoSale, Provider, ModelChange, ModelCall):

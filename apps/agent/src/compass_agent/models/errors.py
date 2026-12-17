@@ -1,6 +1,8 @@
 """Stable public failures. Upstream bodies and exceptions never become messages."""
 
 MESSAGES = {
+    "runtime_overloaded": "当前模型调用较多，请稍后重试。",
+    "resource_cleanup_failed": "本次模型连接未能正常结束，请稍后重试。",
     "intent_invalid": "意图分类结果不符合场景字典。",
     "intent_unavailable": "暂时无法识别任务，请稍后重新提问。",
     "route_binding_missing": "意图路由模型尚未配置，请联系平台管理员。",

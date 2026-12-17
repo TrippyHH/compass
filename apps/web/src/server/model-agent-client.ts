@@ -8,7 +8,10 @@ import { privateHeaders } from "./http/responses";
 const LIMIT = 2 * 1024 * 1024;
 const unavailable = () => new ApplicationError("unavailable", "模型服务暂时不可用。");
 const protocolError = () => new ApplicationError("provider_protocol_error", "模型响应格式异常。");
-type ModelEvent = components["schemas"]["ModelEvent"] | components["schemas"]["RoutedModelEvent"];
+type ModelEvent =
+  | components["schemas"]["ModelEvent"]
+  | components["schemas"]["RoutedModelEvent"]
+  | components["schemas"]["ShowcaseEvent"];
 type Options = {
   path: string;
   method?: "GET" | "POST" | "PATCH";
@@ -168,7 +171,11 @@ function validatedStream(
         const event: unknown = JSON.parse(data);
         if (
           !isModelContract(
-            options.schema === "RoutedCallResponse" ? "RoutedModelEvent" : "ModelEvent",
+            options.schema === "ShowcaseReport"
+              ? "ShowcaseEvent"
+              : options.schema === "RoutedCallResponse"
+                ? "RoutedModelEvent"
+                : "ModelEvent",
             event,
           )
         )
@@ -195,7 +202,9 @@ function validatedStream(
         )
           throw protocolError();
         if (typed.type === "final") {
-          if (options.schema === "RoutedCallResponse") {
+          if (options.schema === "ShowcaseReport") {
+            if (!("simulation" in typed) || typed.simulation !== true) throw protocolError();
+          } else if (options.schema === "RoutedCallResponse") {
             if (!("result" in typed)) throw protocolError();
             if (
               typed.result &&

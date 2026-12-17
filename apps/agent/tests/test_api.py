@@ -83,7 +83,7 @@ def readiness_engine():
     Base.metadata.create_all(engine)
     with engine.begin() as connection:
         connection.execute(text("CREATE TABLE alembic_version (version_num VARCHAR(32))"))
-        connection.execute(text("INSERT INTO alembic_version VALUES ('0003')"))
+        connection.execute(text("INSERT INTO alembic_version VALUES ('0004')"))
     yield engine
     engine.dispose()
 

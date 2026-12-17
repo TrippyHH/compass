@@ -4,6 +4,8 @@
 
 [V3 学员阅读版](../TECH_DESIGN.v3.html)独立组织产品需求、技术目标和完整设计，可作为单个 HTML 文件离线分发。它包含分层架构 SVG、字段附中文说明的完整 ER、UML、时序与类型，正文保留到 §2.4 完整类型与核心代码设计；需求依据、评审索引、风险评估、兼容性与部署、实施拆分与验证方法、历史迁移版本号及仓库文档链接均不进入 V3。V2 Markdown 与 HTML 保留。
 
+[精简版技术方案](../TECH_DESIGN.compact.html)使用项目 `my-design-to-html` Skill 独立生成，保留目标量化表、核心图表、短代码与变更文件树。阅读编辑源及重建命令见 [review 说明](review/README.md)；V2、V3 及原有生成入口保留。
+
 ## 文件职责
 
 | 文件                                      | 用途                                                                                   |
@@ -34,6 +36,10 @@ node mai-specs/993-lesson-11-llm-runtime/design/document/render.mjs
 ```bash
 node mai-specs/993-lesson-11-llm-runtime/design/document/render.mjs --v3
 ```
+
+其他课次可通过 `--edition <module>` 复用本目录的渲染器、页面外壳、样式与交互。edition 模块声明设计源、输出路径、学员内容与模板适配函数、图表标题与说明；图表数量按声明校验。第 12 课入口见 [Feature 992 构建说明](../../../992-lesson-12-multi-model-routing/design/document/README.md)。原 V2 / V3 命令保持原行为，edition 只写其声明的输出文件。
+
+edition 可选 `overviewHeading` 指定首页概览跳转的标题前缀，默认 `需求简述`；纯设计阅读版可指定已有设计章节，如第 13 课的 `1.1`。`directoryHeading` 指定变更文件导航的标题前缀，默认 `2.3.7`；第 13 课使用 `2.3.4`。
 
 V3 的 UML、时序、类型和模块设计由 V2 Markdown 派生；分层 SVG 与中文 ER 的维护入口见上表，学员版新增叙述维护在 `learner-*.md`，其余适配集中在 `learner.mjs`，不另存完整设计源副本。`spec/visuals/implemented-model-*.png` 为实际页面截图，构建时转为内嵌图片。最终 HTML 不需要这些源文件或任何服务。
 

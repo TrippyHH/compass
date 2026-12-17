@@ -9,6 +9,7 @@ from uuid import uuid4
 
 import pytest
 from compass_agent.database import Base
+from compass_agent.llm.admission import ExecutionGate
 from compass_agent.llm.capabilities import validate_schema
 from compass_agent.llm.continuation import restore
 from compass_agent.llm.errors import RuntimeFailure
@@ -68,7 +69,9 @@ def system():
     Base.metadata.create_all(engine)
     repo = ModelRepository(engine, SecretStore(Fernet.generate_key().decode()), ORIGINS)
     fixture = ProviderFixture()
-    service = ModelService(repo, create_runtime(repo.secrets, fixture.transport))
+    service = ModelService(
+        repo, create_runtime(repo.secrets, fixture.transport), gate=ExecutionGate()
+    )
     yield repo, fixture, service
     engine.dispose()
 

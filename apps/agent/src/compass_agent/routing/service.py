@@ -5,6 +5,7 @@ from uuid import uuid5
 
 from starlette.concurrency import run_in_threadpool
 
+from compass_agent.llm.policy import LogicalPolicy
 from compass_agent.models import RoutingGrant
 from compass_agent.models.errors import ModelError
 from compass_agent.routing.config import POLICY
@@ -59,6 +60,9 @@ class RoutingService:
                 prepared,
                 value,
                 emit=emit if role == "inference" else None,
+                logical_policy=LogicalPolicy(
+                    max_attempts=2 if role == "inference" and value.kind == "generate" else 1
+                ),
             )
             if kind == "classifier":
                 metrics.classification_calls.append(

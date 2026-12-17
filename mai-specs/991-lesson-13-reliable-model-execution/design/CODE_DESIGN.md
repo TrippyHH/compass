@@ -40,9 +40,9 @@ class ExecutionGate:
             self.quarantined += 1
 ```
 
-获取执行槽的等待必须在逻辑 Deadline 中；仅在 acquire 成功后进入对应 try/finally。`asyncio.Semaphore.acquire` 的取消行为负责还原尚未取得的许可，调用者不得额外 release。获得槽后的 Deadline 检查和取消检查仍由单次 Runtime 执行。
+获取执行槽的等待必须在逻辑 Deadline 中；仅在 acquire 成功后进入对应 try/finally。`asyncio.Semaphore.acquire` 的取消行为负责还原尚未取得的许可，调用者不得额外 release。获得槽后先用捕获的 attempt_started 检查期限，再构造 CallPolicy；Runtime 继续检查实际出站前的期限及取消。
 
-在 `main.py` lifespan 创建 Gate 和应用任务集合，正常退出时按既有期限取消/等待所有登记的执行任务，再结束生命周期。HTTP 创建的 service.run 任务需加入集合，完成回调删除；关闭期间禁止新任务进入。`get_model_service(request)` 将 `request.app.state.execution_gate` 传入 Service，生产构造函数不提供隐式“新建一个 Gate”的兜底。测试覆盖不同 Service 共享实例，以及不同测试事件循环彼此独立。
+在 `main.py` lifespan 创建 Gate 和应用任务集合，正常退出时按既有期限取消/等待所有登记的执行任务，再结束生命周期。HTTP 根任务中，Chat 流式/非流式登记 RoutingService.run，诊断流式/非流式登记 ModelService.run；当前直接 await 的非流式诊断改由同一登记入口创建 runner。完成回调删除根任务，关闭期间禁止新任务进入，子执行由已有取消所有权链收束。`get_model_service(request)` 将 `request.app.state.execution_gate` 传入 Service，生产构造函数不提供隐式“新建一个 Gate”的兜底。测试覆盖不同 Service 共享实例，以及不同测试事件循环彼此独立。
 
 Review：N 只覆盖执行器，准备事务和终态数据库连接继续按原机制控制；隔离槽在该进程生命周期内不恢复。不能将容量计数解释为供应商远程计算已经停止。
 
@@ -50,11 +50,11 @@ Review：N 只覆盖执行器，准备事务和终态数据库连接继续按原
 
 拟新增 `llm/executor.py`。`LogicalRun` 是每次调用私有的累积对象，含原始请求深拷贝、UTC 开始时间、单调时钟、已有摘要和最后一次结果。它的方法契约如下：
 
-| 方法 | 明确行为 |
-| --- | --- |
-| `observe(attempt_id, result, started_at)` | 向最多两项列表追加安全快照；不保存输出正文或凭据 |
-| `finish(reason, error=None)` | 计算类别独立的总用量和总耗时，保留最后结果；零 Attempt 时创建空输出、failed 结果；指定错误覆盖公开错误；失败统一清空续接 token |
-| `cancelled()` | 形成 canceled 安全结果、已有摘要与未知发送状态，作为 RuntimeCancelled.result 交给应用收尾；无再次出站 |
+| 方法                                      | 明确行为                                                                                                                                                                                                                   |
+| ----------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `observe(attempt_id, result, started_at)` | 向最多两项列表追加安全快照；不保存输出正文或凭据                                                                                                                                                                           |
+| `finish(reason, error=None)`              | 计算类别独立的总用量和总耗时，保留最后输出及安全摘要；零 Attempt 时创建空输出、failed、已知零用量且未发送的结果；显式错误覆盖错误码并将逻辑状态置为 failed，已展示片段时为 incomplete；所有非 completed 结果清空续接 token |
+| `cancelled()`                             | 形成 canceled 安全结果、已有摘要与未知发送状态，作为 RuntimeCancelled.result 交给应用收尾；无再次出站                                                                                                                      |
 
 下列为协调逻辑伪代码，`finish` 返回现有 RuntimeResult 的逻辑级扩展（追加 execution）；外层 `ModelService.to_response` 统一映射。辅助值构造按上述契约实现，不能在序列化层重新判断恢复资格。
 
@@ -78,7 +78,7 @@ def can_retry(result, content_exposed: bool) -> bool:
 
 
 async def execute(self, request, logical_policy, emit):
-    # logical_policy.max_attempts: Chat=2；诊断和决策=1。
+    # logical_policy 由服务端阶段显式传入：主生成=2；分类/诊断/决策=1。
     # CallPolicy 始终表示一次 Attempt，其 max_attempts 保持 1。
     run = LogicalRun(deepcopy(request), logical_policy)
     deadline = request.policy.deadline_monotonic
@@ -110,6 +110,8 @@ async def execute(self, request, logical_policy, emit):
             cleanup_confirmed = True  # 尚未分派，下面无 await 的构造失败可释放。
             try:
                 attempt_started = loop.time()
+                if attempt_started >= deadline:
+                    return run.finish("deadline_exceeded", error="model_timeout")
                 policy = replace(
                     request.policy,
                     started_monotonic=attempt_started,
@@ -205,10 +207,11 @@ def aggregate_usage(attempts, field):
 
 ModelService 成功路径先组装带摘要的响应并检查 2 MiB 上限，再 `_finish`。准备取消、执行取消和终态写入失败继续使用既有有界短事务；所有非 completed 对外结果清除 continuation_token。数据库失败返回 record_write_failed，保留原 call_id 查状态，不调用 execute 第二次。
 
-Web `use-model-call.ts` 的处理调整为以下 TypeScript 设计逻辑；已有 delta 累积、调用 ID 校验和大小限制保持。片段中的 `applyFinal` 表示把现有 final 映射与 publish 代码移至整体读取返回后，内容只维护一次。
+Web `use-model-call.ts` 同时处理 Chat 路由及 Provider 诊断。以下 TypeScript 片段分别对应 onEvent 的 final 分支及既有 modelRequest await 之后；start、classification_status、route_selected、delta 累积、调用 ID 校验和大小限制保持原分支。final 映射只在整体读取成功后执行一次。
 
 ```typescript
-let pendingFinal: FinalEvent | undefined;
+type TerminalEvent = Extract<ModelEvent | RoutedModelEvent, { type: "final" }>;
+let pendingFinal: TerminalEvent | undefined;
 
 // onEvent：start 与 delta 沿用当前分支；final 不在此处标成功。
 if (event.type === "final") {
@@ -218,12 +221,82 @@ if (event.type === "final") {
 
 // await api.modelRequest(...) 成功返回后：流的完整性检查已通过。
 if (pendingFinal) {
-  const result = applyFinal(pendingFinal, view.text, view.tools);
-  publish(result);
+  if ("result" in pendingFinal) {
+    const { type: _type, ...routed } = pendingFinal;
+    void _type;
+    const result = routed.result ?? undefined;
+    if (
+      (routed.status === "completed" && result?.status !== "completed") ||
+      (routed.status !== "completed" && result?.status === "completed")
+    )
+      throw new Error("路由结果与模型终态不一致。");
+    view = { ...view, status: routed.status, result, routed };
+    publish();
+    // 分类失败可以没有主生成结果，保持失败展示，不更新 Chat 历史。
+    return result ? { ...result, routed } : undefined;
+  }
+  const { type: _type, ...outcome } = pendingFinal;
+  void _type;
+  const result: CallResponse = {
+    ...outcome,
+    kind: "generate",
+    text: view.text,
+    tool_calls: view.tools,
+    answers: null,
+    raw_response: null,
+  };
+  view = { ...view, status: result.status, result };
+  publish();
   return result;
 }
 ```
 
-非流式分支保持实际 JSON 返回路径。异常分支把预览标为 failed/incomplete，清除旧 `view.result`，不保留任何可续接 token。`analysis-composer.tsx` 仍仅在 run 正常返回 completed 且无工具建议时写下一轮历史；工具建议保持待外部处理，禁止从预览触发执行。页面切换、失权和退出遵守已有 DocumentSession 生命周期。
+非流式分支分别保持 RoutedCallResponse/CallResponse JSON 返回路径，路由 envelope 同样检查内外成功一致性。异常分支将 pendingFinal 清空，把预览标为 failed/incomplete，并清除旧 `view.result`、`view.routed`，不保留嵌套续接 token。`analysis-composer.tsx` 仍仅在 run 正常返回 completed 且无工具建议时写下一轮历史；工具建议保持待外部处理，禁止从预览触发执行。页面切换、失权和退出遵守已有 DocumentSession 生命周期。
+
+厂商连接在正文/工具片段已转发后断开，执行器依据 content_exposed 结束调用；Hook 继续保留片段并标记未完成。用户手动重新提交原问题会分配新 call_id，使用原成功历史与问题重新生成；失败 assistant 片段不进入 messages，也不拼入新答案。现有 continuation_token 仅服务于完整成功工具建议后的上下文绑定，本期不承载流位置恢复。
 
 Review：浏览器返回 final 仅表示协议完整，随后仍须检查 completed；写记录失败或输出校验失败要能保留预览并阻止历史更新。设计片段不实现持久化输出，也不建立跨服务提交事务。
+
+## 5. 现有路由阶段的显式策略
+
+拟调整 `routing/service.py:RoutingService.run` 内的 stage 函数。下面 run_stage 片段复用既有外层的 self、command、context、deadline、metrics 和 emit；其余分类结果校验、查字典及选模逻辑保持。ModelService.run 的 logical_policy 由生产入口显式传入，既有内部调用省略时保持一次，Provider 诊断入口显式传 `LogicalPolicy(max_attempts=1)`；默认策略对象采用一次，不以 GenerateInput 推断恢复权限。RuntimeResult 内部增加 adapter_started，观察摘要时只计入实际 Adapter 入口；在其之前结束的结果保留零 Attempt。
+
+```python
+async def run_stage(role, provider_id, value, stage_deadline):
+    if role not in {"intent_jev", "intent_flash", "inference"}:
+        raise ValueError("unknown model stage")
+    classifier = role in {"intent_jev", "intent_flash"}
+    physical_id = uuid5(command.call_id, role) if classifier else command.call_id
+    grant = (
+        RoutingGrant(context.actor_user_id, context.scope, physical_id, provider_id, value.kind)
+        if classifier
+        else None
+    )
+    logical_policy = LogicalPolicy(
+        max_attempts=2 if role == "inference" and value.kind == "generate" else 1,
+        attempt_timeout_s=180,
+    )
+    prepared = await self.models.prepare(
+        physical_id,
+        provider_id,
+        value,
+        context,
+        deadline=min(deadline, stage_deadline),
+        grant=grant,
+    )
+    result = await self.models.run(
+        prepared,
+        value,
+        logical_policy=logical_policy,
+        emit=emit if role == "inference" else None,
+    )
+    if classifier:
+        metrics.classification_calls.append(
+            CallOutcome.model_validate(result.model_dump(include=set(CallOutcome.model_fields)))
+        )
+    if result.error_code == "record_write_failed":
+        raise ModelError("record_write_failed", 503)
+    return result
+```
+
+路由父期限仍在 RoutingService.run 开始时创建，分类阶段沿用较短期限；上面只传递已有 deadline，不重新开始 180 秒。主生成内所有 Attempt 共享准备时的配置与输入；分类元记录和主生成 execution 分开保留，最坏一轮模型推理总数为四次。

@@ -59,7 +59,18 @@ export async function handleModelRequest(request: Request, token: string): Promi
       input: unknown,
       callId: string | undefined,
       stream = false;
-    if (route === "platform/models/catalog" && method === "GET") {
+    if (route === "platform/models/reliability/scenarios" && method === "GET") {
+      empty.parse(query);
+      path = "/reliability/scenarios";
+      schema = "ShowcaseCatalog";
+    } else if (route === "platform/models/reliability/runs" && method === "POST") {
+      empty.parse(query);
+      input = business("ShowcaseInput", await readJson(request));
+      callId = (input as { call_id: string }).call_id;
+      path = "/reliability/runs";
+      schema = "ShowcaseReport";
+      stream = true;
+    } else if (route === "platform/models/catalog" && method === "GET") {
       const value = page
         .extend({ q: z.string().max(120).default(""), vendor: z.string().max(80).optional() })
         .parse(query);

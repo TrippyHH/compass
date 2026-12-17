@@ -110,7 +110,7 @@ pnpm deploy:down       # 停止整个 Compose 项目，保留数据卷与镜像
 - 示例接口显式启用 `COMPASS_DEMO_ENABLED=true` 后才开放，数据全部为固定合成数据。接口不接受租户、SQL 或自由代码输入；尚未接入真实经营数据。
 - 本地登录、数据库会话、租户与成员、个人权限、CSRF、设置、通知和审计已接入；企业 OIDC、运行编排、Sandbox、EvalOps 留待后续 Feature。模型 Runtime 的管理、测试和 Chat 调用见 [993](mai-specs/993-lesson-11-llm-runtime/BRIEF.md)。共享部署需配置 HTTPS、私有凭据及备份策略。
 - Python 应用已创建：`agent`（原 agent-api）、`memory`、`worker`。memory 当前仅有服务健康检查，worker 仅有进程生命周期；普通分析 Runner、记忆业务、Temporal / Outbox 与共享执行包仍按 [实施任务](mai-specs/999-compass-product-course-landing-app/design/scaffold-design.md#8-部署收敛实施任务)推进。
-- 当前 Web 已搭齐原型框架；分析 Chat 已接入本页对话与平台开放的 LiteLLM 生成模型选择，模型路由提供平台管理与租户只读摘要；数据查询、文件上传、报告、看板及其余 Agent/Memory 业务继续保持待接入状态。实现及验收见 [995](mai-specs/995-web-management-foundation/README.md)。
+- 当前 Web 已搭齐原型框架；分析 Chat 已接入本页对话、两级意图分类、字典特征和静态/自动选模；闲聊通过专用 Flash prompt 引导回业务数据任务，响应结构可在回答下方展开，模型接入提供平台管理与租户只读摘要；数据查询、文件上传、报告、看板及其余 Agent/Memory 业务继续保持待接入状态。实现及验收见 [995](mai-specs/995-web-management-foundation/README.md)。
 - 本工程没有授予开源许可证；依赖许可证由各上游项目提供。
 
 ## 独立产品官网
@@ -131,3 +131,7 @@ pnpm data:prepare
 `pnpm data:seed` 调用 [tools/data-seed](tools/data-seed/README.md) 的独立 Python 工具，提供 Feature 998 的业务包生成、校验、候选库装载和发布入口。支持边界小样、1 万单 dev、10 万单工程 demo 和固定机会量的 diagnostic；提供学员单文件 SQL 导出、固定业务历史、十二类场景输入和源侧只读权限。使用专用零售库配置，原 `pnpm db:seed` 保留。
 
 命令、交付目录、参考时钟和失败回切见 [业务数据操作说明](docs/data-seeding.md)；实际验证记录见 [998 实施记录](mai-specs/998-business-data-seeding-tool/IMPLEMENTATION.md)。
+
+## 可靠模型执行与课堂演示
+
+Feature 991 为主生成增加有界恢复、共享并发容量和安全尝试摘要。平台管理员可在“Agent 与模型”页的“可靠性模拟测试”运行固定故障场景，无需厂商密钥。数据库升级至 Agent 0004；[Feature 991 技术方案](mai-specs/991-lesson-13-reliable-model-execution/design/TECH_DESIGN.md)登记行为和验收范围。

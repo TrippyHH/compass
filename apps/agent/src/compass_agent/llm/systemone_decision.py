@@ -7,7 +7,7 @@ import math
 import httpx
 
 from compass_agent.llm.contracts import CallSession, DecisionOutput, ExecutionRequest, ModelOutput
-from compass_agent.llm.errors import RuntimeFailure, error_code
+from compass_agent.llm.errors import RuntimeFailure, error_code, recovery_for
 from compass_agent.llm.transport import SingleAttemptTransport
 from compass_agent.schemas import DecisionAnswer, DecisionInput, ModelUsage, OutputValidation
 
@@ -74,7 +74,12 @@ class SystemOneDecisionAdapter:
         try:
             return await self._invoke(request, session)
         except Exception as exc:
-            raise RuntimeFailure(error_code(exc)) from None
+            raise RuntimeFailure(
+                error_code(exc),
+                recovery=recovery_for(
+                    exc, sent=session.resources.sent, has_partial=session.resources.has_partial
+                ),
+            ) from None
 
     async def _invoke(self, invocation: ExecutionRequest, session: CallSession) -> ModelOutput:
         access, request = invocation.access, invocation.input
