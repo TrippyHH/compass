@@ -17,7 +17,15 @@ from .test_agent_run import run_command
 ROOT = Path(__file__).parents[1] / "src/compass_agent"
 
 
-BUSINESS_TOOLS: set[str] = set()
+BUSINESS_TOOLS = {
+    "search_semantics",
+    "get_metric_definition",
+    "resolve_semantics",
+    "query_metric",
+    "discover_semantic_candidates",
+    "review_semantic_change",
+    "submit_semantic_change",
+}
 
 
 def test_production_registry_contains_only_shipped_tools():

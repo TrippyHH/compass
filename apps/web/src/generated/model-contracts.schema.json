@@ -2093,6 +2093,33 @@
     "DecisionCommand": {
       "additionalProperties": false,
       "properties": {
+        "choiceId": {
+          "anyOf": [
+            {
+              "format": "uuid",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Choiceid"
+        },
+        "customDefinition": {
+          "anyOf": [
+            {
+              "maxLength": 1600,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Customdefinition"
+        },
         "decision": {
           "enum": [
             "approve",
@@ -2105,6 +2132,22 @@
           "format": "uuid",
           "title": "Decisionid",
           "type": "string"
+        },
+        "draftEdits": {
+          "anyOf": [
+            {
+              "additionalProperties": {
+                "type": "string"
+              },
+              "maxProperties": 16,
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Draftedits"
         },
         "expectedVersion": {
           "minimum": 1,
@@ -9465,6 +9508,221 @@
       "title": "SchedulingPublic",
       "type": "object"
     },
+    "SemanticFieldChange": {
+      "additionalProperties": false,
+      "properties": {
+        "after": {
+          "title": "After",
+          "type": "string"
+        },
+        "before": {
+          "title": "Before",
+          "type": "string"
+        },
+        "field": {
+          "title": "Field",
+          "type": "string"
+        }
+      },
+      "required": [
+        "field",
+        "before",
+        "after"
+      ],
+      "title": "SemanticFieldChange",
+      "type": "object"
+    },
+    "SemanticOpenResult": {
+      "additionalProperties": false,
+      "properties": {
+        "columns": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Columns",
+          "type": "array"
+        },
+        "created_at": {
+          "format": "date-time",
+          "title": "Created At",
+          "type": "string"
+        },
+        "draft_id": {
+          "anyOf": [
+            {
+              "format": "uuid",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Draft Id"
+        },
+        "proposal": {
+          "additionalProperties": {
+            "$ref": "#/$defs/JsonValue"
+          },
+          "title": "Proposal",
+          "type": "object"
+        },
+        "result_ref": {
+          "format": "uuid",
+          "title": "Result Ref",
+          "type": "string"
+        },
+        "reusable": {
+          "title": "Reusable",
+          "type": "boolean"
+        },
+        "status": {
+          "enum": [
+            "active",
+            "confirmed",
+            "dismissed",
+            "saved"
+          ],
+          "title": "Status",
+          "type": "string"
+        }
+      },
+      "required": [
+        "result_ref",
+        "created_at",
+        "columns",
+        "status",
+        "reusable"
+      ],
+      "title": "SemanticOpenResult",
+      "type": "object"
+    },
+    "SemanticOption": {
+      "additionalProperties": false,
+      "properties": {
+        "description": {
+          "title": "Description",
+          "type": "string"
+        },
+        "id": {
+          "pattern": "^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$",
+          "title": "Id",
+          "type": "string"
+        },
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "unit": {
+          "title": "Unit",
+          "type": "string"
+        },
+        "version": {
+          "title": "Version",
+          "type": "integer"
+        },
+        "versionId": {
+          "pattern": "^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$",
+          "title": "Versionid",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "versionId",
+        "name",
+        "description",
+        "unit",
+        "version"
+      ],
+      "title": "SemanticOption",
+      "type": "object"
+    },
+    "SemanticResultDecision": {
+      "additionalProperties": false,
+      "properties": {
+        "action": {
+          "enum": [
+            "confirm",
+            "dismiss",
+            "save"
+          ],
+          "title": "Action",
+          "type": "string"
+        },
+        "fields": {
+          "anyOf": [
+            {
+              "additionalProperties": {
+                "$ref": "#/$defs/JsonValue"
+              },
+              "maxProperties": 32,
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Fields"
+        },
+        "result_ref": {
+          "format": "uuid",
+          "title": "Result Ref",
+          "type": "string"
+        }
+      },
+      "required": [
+        "result_ref",
+        "action"
+      ],
+      "title": "SemanticResultDecision",
+      "type": "object"
+    },
+    "SemanticResults": {
+      "additionalProperties": false,
+      "properties": {
+        "items": {
+          "items": {
+            "$ref": "#/$defs/SemanticOpenResult"
+          },
+          "title": "Items",
+          "type": "array"
+        }
+      },
+      "required": [
+        "items"
+      ],
+      "title": "SemanticResults",
+      "type": "object"
+    },
+    "SemanticRevisionPreview": {
+      "additionalProperties": false,
+      "properties": {
+        "changes": {
+          "items": {
+            "$ref": "#/$defs/SemanticFieldChange"
+          },
+          "title": "Changes",
+          "type": "array"
+        },
+        "code": {
+          "title": "Code",
+          "type": "string"
+        },
+        "name": {
+          "title": "Name",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "code",
+        "changes"
+      ],
+      "title": "SemanticRevisionPreview",
+      "type": "object"
+    },
     "SessionAccepted": {
       "additionalProperties": false,
       "properties": {
@@ -11612,6 +11870,21 @@
           ],
           "title": "Expiresat"
         },
+        "fields": {
+          "anyOf": [
+            {
+              "additionalProperties": {
+                "$ref": "#/$defs/JsonValue"
+              },
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Fields"
+        },
         "kind": {
           "enum": [
             "approval",
@@ -11620,6 +11893,21 @@
           ],
           "title": "Kind",
           "type": "string"
+        },
+        "options": {
+          "anyOf": [
+            {
+              "items": {
+                "$ref": "#/$defs/SemanticOption"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Options"
         },
         "proposalDigest": {
           "pattern": "^[a-f0-9]{64}$",
@@ -11648,10 +11936,58 @@
           ],
           "title": "Reasoncode"
         },
+        "revisionPreview": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SemanticRevisionPreview"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
         "runVersion": {
           "minimum": 1,
           "title": "Runversion",
           "type": "integer"
+        },
+        "scopes": {
+          "anyOf": [
+            {
+              "items": {
+                "additionalProperties": {
+                  "$ref": "#/$defs/JsonValue"
+                },
+                "type": "object"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Scopes"
+        },
+        "semanticKind": {
+          "anyOf": [
+            {
+              "enum": [
+                "choice",
+                "result",
+                "draft",
+                "submit",
+                "revision"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Semantickind"
         },
         "status": {
           "enum": [

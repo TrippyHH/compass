@@ -1613,6 +1613,22 @@ class DecisionCommand(ControlCommand):
     proposal_digest: str = Field(alias="proposalDigest", pattern=r"^[a-f0-9]{64}$")
     decision_id: UUID = Field(alias="decisionId", strict=False)
     decision: Literal["approve", "reject"]
+    choice_id: UUID | None = Field(default=None, alias="choiceId", strict=False)
+    custom_definition: str | None = Field(
+        default=None, alias="customDefinition", min_length=1, max_length=1600
+    )
+    draft_edits: dict[str, str] | None = Field(default=None, alias="draftEdits", max_length=16)
+
+    @model_validator(mode="after")
+    def validate_custom_definition(self):
+        if self.custom_definition is not None and (
+            self.decision != "approve"
+            or self.choice_id
+            or self.draft_edits
+            or not self.custom_definition.strip()
+        ):
+            raise ValueError("submit one clarification for the selected metric")
+        return self
 
 
 class ReconcileCommand(ControlCommand):
@@ -1724,9 +1740,57 @@ class PublicArtifact(RunContractModel):
     tool_call_id: str = Field(alias="toolCallId", max_length=200)
 
 
+class SemanticOption(RunContractModel):
+    id: RunUUID
+    version_id: RunUUID = Field(alias="versionId")
+    name: str
+    description: str
+    unit: str
+    version: int
+
+
+class SemanticFieldChange(RunContractModel):
+    field: str
+    before: str
+    after: str
+
+
+class SemanticRevisionPreview(RunContractModel):
+    name: str
+    code: str
+    changes: list[SemanticFieldChange]
+
+
 class WaitView(PublicApproval):
+    revision_preview: SemanticRevisionPreview | None = Field(default=None, alias="revisionPreview")
+    semantic_kind: Literal["choice", "result", "draft", "submit", "revision"] | None = Field(
+        default=None, alias="semanticKind"
+    )
+    options: list[SemanticOption] | None = None
+    fields: dict[str, JsonValue] | None = None
+    scopes: list[dict[str, JsonValue]] | None = None
     run_version: int = Field(alias="runVersion", ge=1)
     allowed_actions: list[Literal["approve", "reject", "reconcile"]] = Field(alias="allowedActions")
+
+
+class SemanticOpenResult(RunContractModel):
+    proposal: dict[str, JsonValue] = Field(default_factory=dict)
+    result_ref: UUID
+    created_at: datetime
+    columns: list[str]
+    status: Literal["active", "confirmed", "dismissed", "saved"]
+    reusable: bool
+    draft_id: UUID | None = None
+
+
+class SemanticResults(RunContractModel):
+    items: list[SemanticOpenResult]
+
+
+class SemanticResultDecision(RunContractModel):
+    result_ref: UUID = Field(strict=False)
+    action: Literal["confirm", "dismiss", "save"]
+    fields: dict[str, JsonValue] | None = Field(default=None, max_length=32)
 
 
 class PublicWorkflow(RunContractModel):

@@ -12,6 +12,7 @@ from compass_agent.tools.registry import bounded_payload, parse_arguments
 
 if TYPE_CHECKING:
     from compass_agent.scheduler.service import ScheduleService
+    from compass_agent.semantic.service import RegistryTools
 
 
 @dataclass(frozen=True)
@@ -22,6 +23,7 @@ class CatalogContext:
     workflow: bool = False
     schedules: ScheduleService | None = None
     schedule_effect: Callable | None = None
+    semantics: RegistryTools | None = None
 
 
 @dataclass(frozen=True)

@@ -19,6 +19,7 @@ from compass_agent.api.runs import router as run_router
 from compass_agent.api.runtime_diagnostics import router as runtime_diagnostics_router
 from compass_agent.api.scheduler_triggers import router as scheduler_triggers_router
 from compass_agent.api.schedules import router as schedules_router
+from compass_agent.api.semantic import router as semantic_router
 from compass_agent.api.sessions import internal_router
 from compass_agent.api.sessions import router as session_router
 from compass_agent.api.workflows import router as workflow_asset_router
@@ -237,6 +238,7 @@ app.include_router(run_router)
 app.include_router(session_router)
 
 app.include_router(internal_router)
+app.include_router(semantic_router)
 app.include_router(schedules_router)
 app.include_router(scheduler_triggers_router)
 app.include_router(runtime_diagnostics_router)

@@ -123,6 +123,7 @@ pnpm deploy:down       # 停止整个 Compose 项目，保留数据卷与镜像
 - 本地登录、数据库会话、租户与成员、个人权限、CSRF、设置、通知和审计已接入；第 15～18 课已接入进程内运行编排、Workflow、统一工具、MCP 和本地 Sandbox/NFS；第 19 课接入持久会话、恢复与人工确认；企业 OIDC、云端部署验收与 EvalOps 留待后续 Feature。模型 Runtime 的管理、测试和 Chat 调用见 [993](mai-specs/993-lesson-11-llm-runtime/BRIEF.md)。第 18 课启动及验收见 [工具执行指南](docs/lesson-18-tool-runtime.md)。第 19 课配置、恢复及审批见 [持久运行指南](docs/lesson-19-durable-runtime.md)。共享部署需配置 HTTPS、私有凭据及备份策略。
 - Agent 副本共用队列、租约和 Checkpoint。定时任务可以从 Web 或 Chat 管理，由同一镜像的 Scheduler 角色交付。Memory 提供健康检查。部署、容量、恢复及定时规则见 [第 20 课运行说明](docs/lesson-20-production-runtime.md)。
 - 分析 Chat 支持经营问答、数据分析、看板和经营报告。Context Runtime 按任务与租户工作区选择提示词、可用工具和 Skill，使用已发布清单组装模型上下文。平台管理员在 Web 的 PromptOps 管理随包文件、在线草稿、单文件版本和整体快照。模型接入保留平台管理与租户只读摘要。[第 21 课说明](mai-specs/975-lesson-21-context-runtime-promptops/BRIEF.md)
+- 第 22 课提供工作区指标口径管理、双人审批和版本发布。Chat 可在原会话澄清同名指标，按当前授权查询已发布口径，也可把确认过的开放分析结果保存为私有草稿。[实施与验收](mai-specs/974-lesson-22-enterprise-semantic-governance/IMPLEMENTATION.md)
 - 第 15 课已将分析 Chat 接入进程内 Agent Run：一次发送可顺序完成多轮固定 Retail 只读查询、展示工具过程、提交最终回答与有界 CSV，并能按 Run ID 终止在途模型或数据库查询。当前采用单 Agent owner，运行状态及产物已由第 19 课持久化；课堂配置及复现见 [Agent Run 说明](docs/lesson-15-agent-run.md)。
 - 本工程没有授予开源许可证；依赖许可证由各上游项目提供。
 

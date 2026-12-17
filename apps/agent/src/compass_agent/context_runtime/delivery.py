@@ -17,6 +17,7 @@ from compass_agent.execution_context import execution_path
 from compass_agent.models.errors import ModelError
 from compass_agent.runtime.entities import AgentArtifact, AgentStep
 from compass_agent.schemas import (
+    RUN_STREAM_LIMITS,
     AnalysisFileNone,
     DashboardDocumentV1,
     DashboardWidget,
@@ -338,13 +339,34 @@ def verified_report(observations, requested):
     )
 
 
-def complete_delivery(task, text, state, step, journal):
+def complete_delivery(task, text, state, step, journal, *, allow_verified_report=False):
+    from compass_agent.semantic.receipts import with_scope
 
     observations = query_observations(state)
-    draft = DeliveryDraft.model_validate_json(text)
-    widgets = _widgets(draft.views, state)
-    _check_measurements(draft, widgets, observations)
-    summary = draft.summary
+    initial = getattr(journal, "registry_initial_context", None) or {}
+    requested = initial.get("requested_metrics", [])
+    may_recover = allow_verified_report and task in {"business_report", "data_analysis"}
+    draft = None
+    widgets = []
+    if text is not None:
+        try:
+            candidate = DeliveryDraft.model_validate_json(text)
+            widgets = _widgets(candidate.views, state)
+            _check_measurements(candidate, widgets, observations)
+            draft = candidate
+        except (UnverifiedMeasurement, ValidationError):
+            if not may_recover:
+                raise
+    if draft is None:
+        if not may_recover:
+            raise ValueError("delivery requires valid model output")
+        selected = (initial.get("resolution") or {}).get("metric")
+        targets = requested or ([selected] if selected else [])
+        recovered = verified_report(observations, targets)
+        if recovered is None:
+            raise ValueError("report requires formal results for every requested metric")
+        draft, widgets = recovered, _widgets(recovered.views, state)
+    summary = with_scope(draft.summary, observations, RUN_STREAM_LIMITS["answerBytes"])
     receipt = RunCompleted(
         status="completed", finalAnswer=summary, file=AnalysisFileNone(status="none")
     )
@@ -370,6 +392,14 @@ def complete_delivery(task, text, state, step, journal):
         if not draft.body.strip():
             raise ValueError("report body is required")
         body = f"# {draft.title}\n\n{draft.summary}\n\n{draft.body}\n"
+        for widget in widgets:
+            if not observations.get(widget.fact_ref, {}).get("metric"):
+                continue
+
+            body += "\n### " + _markdown_cell(widget.title) + "\n\n"
+            for row in [widget.columns, ["---"] * len(widget.columns), *widget.rows]:
+                body += "| " + " | ".join(map(_markdown_cell, row)) + " |\n"
+        body = with_scope(body, observations, 2 * 1024 * 1024)
         file = Delivery(node_key, "report", "report.md", "text/markdown", body.encode())
     elif task == "data_analysis" and widgets:
         stream = io.StringIO(newline="")

@@ -9,7 +9,14 @@
     "finance": {
       "audience": "财务负责人",
       "toolCeiling": {
-        "base": ["todo_write", "database_query"]
+        "base": ["todo_write", "database_query"],
+        "registryCapabilities": [
+          "semantic_read",
+          "semantic_query",
+          "semantic_draft",
+          "semantic_govern"
+        ],
+        "registryPluginPrefixes": ["mcp_", "workflow_"]
       }
     }
   },

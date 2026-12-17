@@ -8,7 +8,7 @@ from compass_agent.models.errors import ModelError
 from compass_agent.runtime.private_state import digest
 from compass_agent.scheduler.entities import RuntimeControl
 
-REVISION = "0016"
+REVISION = "0018"
 MODE_LOCK = 985002
 LEGACY_OWNER_LOCK = 985001
 
@@ -60,6 +60,11 @@ def policy_fingerprint(settings, overrides, metric_catalog=None):
                 ),
                 "activeMetricDictionary": catalog.active,
                 "supportedMetricDictionaries": sorted(catalog.by_digest),
+                **(
+                    {"semanticWorkspaces": settings.compass_semantic_workspaces.split(",")}
+                    if settings.compass_semantic_workspaces
+                    else {}
+                ),
             },
             "capacity": [
                 settings.compass_runtime_max_active,

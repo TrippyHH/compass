@@ -440,6 +440,12 @@ class RuntimeStore:
             from compass_agent.context_runtime.pipeline import pin
 
             config["contextRuntime"] = pin(tx, context, self)
+            from compass_agent.semantic.client import enabled, pin_manifest
+
+            if enabled(self.source_settings, session.workspace_id):
+                config["contextRuntime"].update(
+                    pin_manifest(self.source_settings, context, run_id, "registry")
+                )
         run = AgentRun(
             id=run_id,
             session_id=session.id,

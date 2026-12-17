@@ -76,6 +76,19 @@ class RuntimeTurn(AgentExecutor):
         question = next(
             (m.content or "" for m in reversed(original_messages) if m.role == "user"), ""
         )
+        if (
+            getattr(journal, "context_binding", None)
+            and journal.context_binding.get("registry")
+            and "/subagent:" not in execution_path.get()
+        ):
+            from compass_agent.semantic.clarification import continue_selected_result
+            from compass_agent.semantic.service import RegistryTools
+
+            registry_tools = RegistryTools(journal, context)
+            if journal.approved_proposals and (
+                continuation := await continue_selected_result(registry_tools)
+            ):
+                return continuation
 
         def begin_phase(phase, correction=None, analysis=None):
             nonlocal next_phase
@@ -135,15 +148,23 @@ class RuntimeTurn(AgentExecutor):
             return request, None
 
         async def finish_delivery(step, text):
-            from compass_agent.context_runtime.delivery import complete_delivery
+            from compass_agent.context_runtime.delivery import complete_delivery, query_observations
 
+            registry = journal.context_binding.get("registry")
             completed = complete_delivery(
                 route.deliverable,
                 text,
                 state,
                 step,
                 journal,
+                allow_verified_report=repaired and bool(registry),
             )
+            if registry:
+                from compass_agent.semantic.service import RegistryTools
+
+                await RegistryTools(journal, context).report_references(
+                    query_observations(state).values()
+                )
             return completed
 
         async def handle(step, result, prepared):
@@ -159,7 +180,8 @@ class RuntimeTurn(AgentExecutor):
                 if managed and route.deliverable != "business_qa":
                     if journal.context_phase != "generate":
                         observed = any(
-                            call.function.name in {"database_query"} and observation.status == "ok"
+                            call.function.name in {"database_query", "query_metric"}
+                            and observation.status == "ok"
                             for prior in state.steps
                             for call, observation in zip(
                                 prior.tool_calls, prior.tool_results, strict=False
@@ -180,7 +202,8 @@ class RuntimeTurn(AgentExecutor):
                             )
                         return RepeatStep()
                     if route.deliverable == "dashboard" and not any(
-                        call.function.name in {"database_query"} and observation.status == "ok"
+                        call.function.name in {"database_query", "query_metric"}
+                        and observation.status == "ok"
                         for prior in state.steps
                         for call, observation in zip(
                             prior.tool_calls, prior.tool_results, strict=False
@@ -209,6 +232,15 @@ class RuntimeTurn(AgentExecutor):
                         )
                         return RepeatStep()
                 answer = self._final_answer(result.text)
+                if managed and journal.context_binding.get("registry"):
+                    from compass_agent.context_runtime.delivery import query_observations
+                    from compass_agent.semantic.receipts import with_scope
+
+                    answer = with_scope(
+                        answer,
+                        query_observations(state),
+                        RUN_STREAM_LIMITS["answerBytes"],
+                    )
                 candidate = RunCompleted(
                     status="completed",
                     finalAnswer=answer,
@@ -225,6 +257,17 @@ class RuntimeTurn(AgentExecutor):
             if state.tools is None:
                 raise RunFailure("internal_error")
             waiting = await state.tools.dispatch(step, request.tools)
+            # The provider's native continuation accepts tool observations only. Start a
+            # fresh frame when the owner has spoken, so their answer has the user role.
+            if (
+                managed
+                and not waiting
+                and any(
+                    choice.get("kind") == "semantic_choice" and choice.get("stepId") == str(step.id)
+                    for choice in journal.approved_proposals
+                )
+            ):
+                begin_phase("query")
             return waiting
 
         async def handle_incomplete(step, result):
@@ -239,6 +282,14 @@ class RuntimeTurn(AgentExecutor):
             ):
                 return None
             if repaired:
+                if route.deliverable in {
+                    "business_report",
+                    "data_analysis",
+                } and journal.context_binding.get("registry"):
+                    try:
+                        return await finish_delivery(step, None)
+                    except ValueError:
+                        return None
                 return None
             from compass_agent.prompt_assets import prompt_text
 

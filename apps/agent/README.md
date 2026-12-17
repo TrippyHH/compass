@@ -5,7 +5,7 @@
 从工程根运行 `pnpm dev -F agent`，统一加载根 `.env`。本目录 `turbo.json` 为构建和静态检查声明 Python 工具链缓存指纹；开发、迁移及 seed 不缓存。
 
 - `/healthz`：进程存活，无数据库依赖。
-- `/readyz` 检查数据库版本 0016、运行表、模型与数据连接、工作流资产和提示词表。迁移、Runtime 密钥、Redis、运行协议或共享策略检查失败时返回 503。
+- `/readyz` 检查数据库版本 0018、运行表、模型与数据连接、工作流资产和提示词表。迁移、Runtime 密钥、Redis、运行协议或共享策略检查失败时返回 503。
 - `/v1/demo/overview`：固定合成数据聚合；默认关闭，启用后仍只读。空数据或数据库故障返回 503。
 
 Feature 993 增加进程内 LLM Runtime、平台模型 Provider 配置、能力测试和 Chat 调用。`models/` 拥有配置与元记录，`llm/` 统一参数、适配器、结果和错误；`api/models.py` 提供内部 HTTP 入口。账户、租户与权限由 Web / BFF 拥有，每次调用先完成短事务鉴权，再携服务令牌及可信上下文调用 Agent。Agent 校验上下文与 Provider 状态，不访问 Web 业务表。Feature 989 在此基础上增加进程内 Run / Step、顺序 ReAct、固定 Retail 查询、SSE 进度、CSV 与在途终止；第 16～18 课补充计划预算、Workflow、统一工具调度、MCP 与独立 Sandbox；第 19 课接入持久 Session/Run、Redis 投影与人工确认，见 [运行说明](../../docs/lesson-19-durable-runtime.md)。
@@ -114,3 +114,7 @@ Agent 使用 OTel 1.45.2 显式关联请求、分类、路由、逻辑调用、�
 模型指令、场景 SOP 和工具描述遵循 [Prompt 资产格式规范](../../docs/prompt-format.md)，按 LangGPT 结构组织并注明模板变量；格式修订保持原有约束、输出协议与工具 Schema。
 
 平台管理员可在 Web 的 Prompts 导入随包 Markdown 与 JSON 资产并整体发布首个版本。场景说明集中为一份 JSON，工具显示完整声明，参数 Schema 以代码为权威来源，在线可编辑描述、参数说明和调用示例。阶段、公共规则与前端示例按职责归组。每次发布生成完整生效清单，受管 Context Runtime 在新 Run 受理时固定该清单。[资产结构与显式数据升级](../../mai-specs/975-lesson-21-context-runtime-promptops/design/ASSET_MODEL_UPDATE.md)说明了历史保留、草稿迁移和旧格式快照恢复；表结构说明见 [Agent 数据库 0016](db/main/README.md#0016-提示词发布与运行上下文)。
+
+## 第 22 课语义查询
+
+Agent 在受理时固定工作区的发布清单。正式查询通过 Registry 解析指标版本、允许的维度和执行绑定，再使用当前主体的受限连接取数。模型根据工具回执继续查询、澄清或交付已有结果。缺少可执行绑定时，可按用户指定的定义从获准明细试算，并说明计算方式。报告和回看会核对实际权限。开放分析结果可经本人确认转为私有指标草稿。七个工具、启用条件和部署顺序见[工具目录](src/compass_agent/tools/README.md)和[第 22 课发布说明](../../deploy/README.md#工作区经营语义-registry)。

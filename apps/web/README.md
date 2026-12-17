@@ -20,6 +20,8 @@ pnpm dev -F web
 
 本地演示可显式设置 `WEB_FIXTURE_PASSWORD` 后执行 `pnpm db:seed -F web -- --fixture teaching`，初始化 `teaching.platform/admin/analyst/viewer/auditor/outsider` 六个合成账号及两租户三空间。演示首选 `teaching.platform`，同时拥有平台管理员角色和两个教学租户的管理员成员身份；`teaching.admin` 管理远山零售。已有环境重复执行同一命令即可补齐缺失的演示管理员成员身份，无需重新设置密码。已有角色或停用状态会保留。默认 seed 不写演示数据。禁止在共享环境使用此 fixture。
 
+教学身份就绪后，可用 `pnpm db:seed -F web -- --fixture retail-semantics` 安装两家零售租户的语义资产。来源、指标口径、独立 SQL 与重复执行说明见 [Web 主库](db/main/README.md#零售语义教学包)。
+
 `WEB_DATABASE_URL` 仅供服务端运行；`WEB_MIGRATION_DATABASE_URL` 供迁移和受管账号工具；`WEB_PROVISION_DATABASE_URL` 仅供本地数据库供应。迁移与完整 SQL、权限、恢复见 [web/main](db/main/README.md)。`WEB_PUBLIC_ORIGIN` 必须与浏览器来源完全一致；正式环境使用 HTTPS，本地 HTTP 必须显式设置 `WEB_AUTH_ALLOW_LOCAL_HTTP=true` 并使用 loopback。会话固定有效期默认 12 小时，上限 12 小时。
 
 受管工具另支持 `reset-password --login-name ...`、`set-status --login-name ... --status disabled|active`、`set-platform-admin --login-name ... --platform-admin true|false`，安全变更撤销该用户全部会话并保护最后有效管理员。`cleanup-sessions` 清理过期或撤销超过 30 天的会话。审计不自动清理；部署方须安排受控备份、容量监测和保留策略，普通运行角色不能修改或删除历史。
@@ -109,7 +111,7 @@ Chat Run 与流式 Provider 诊断均在唯一终态及干净 EOF 后提交成�
 
 课程案例按钮只填普通问题和通用约束。默认工具为 Todo、数据库查询与可用时的 Python，另按用户配置加载 MCP。Workflow 页面保留历史资产查看、改名、启停和脚本导出，旧执行契约已停止。临时课程能力按 [Showcase 规范](../../examples/showcases/README.md) 独立管理。
 
-第 21 课在新建分析输入框下提供两个案例，可在独立教学工作区对照获准的本地指标词典与查询结果，再由讲师单独发布一份经营问答提示词，比较同一周会填报请求的两版回复。[第 21 课课堂演示](../../docs/lesson-21-context-runtime.md)
+第 21 课在新建分析输入框下提供两个案例，可用相同题面对照销售部与财务部的默认指标和实际取数，再由讲师单独发布一份经营问答提示词，比较同一周会填报请求的两版回复。[第 21 课课堂演示](../../docs/lesson-21-context-runtime.md)
 
 ## 平台提示词管理
 
@@ -122,3 +124,19 @@ PromptOps 使用左右布局，目录铺满可用高度并独立滚动，默认�
 Web 通过 Agent HTTP 契约访问提示词库。分析页只读取当前租户和工作区有权使用的预填，模型测试页按平台测试权限读取预设。预填服务暂不可用时，仍可在原页面手工输入问题。
 
 隔离的 PostgreSQL 测试库完成迁移后，使用 `COMPASS_PROMPTOPS_E2E=true` 运行 `tests/e2e/promptops.spec.ts`。该用例会在 Agent 测试库发布并恢复快照。四类交付的浏览器用例位于 `tests/e2e/context-delivery.spec.ts`，用 `COMPASS_CONTEXT_E2E=true` 启用。它使用已发布提示词、保留型 Redis、已授权零售测试连接与运行中的 Agent 消费者。测试模型宿主 `apps/agent/tests/context_e2e_app.py` 将模型请求转送至 `COMPASS_E2E_MODEL_PORT` 指定的本地端口，`apps/agent/tests/context_runtime_provider.py` 在该端口提供受控响应。两个套件共用上述 Web 登录夹具与 `WEB_TEST_EXTERNAL_SERVER=true` 配置。两个验收开关同时开启时，还会在意图识别进行中发布一份系统提示词，实测新 Run 生效用时、在途 Run 的旧版本以及历史会话和恢复后的回答。
+
+## 第 22 课指标口径
+
+在「新建资产」右侧点击「资产授权」。租户管理员可在左栏多选部门或成员，在右栏搜索并勾选多个已发布指标和实体，一次授予或撤销使用权。全选作用于当前搜索结果。成员可同时从本人和所在部门获得授权，撤销其中一项后仍可使用其他有效授权。
+
+工作区的数据分析默认带入已发布共享术语的名称、别名与释义。新建的个人维护术语默认发布到当前工作区，历史个人私有术语仍按原范围读取。实体和指标按问题从当前可用资产中选取，查询数据时另行校验执行绑定与连接权限。
+
+一次查询可产生多份来源回执。仅当模型提炼出值得复用且目录尚未覆盖的指标时，回答下方才展示保存建议，每轮最多三项。勾选指标后可统一保存到个人草稿，口径说明、计算公式和复用场景在勾选前可见。
+
+「新建分析」的第 22 课分组提供四道题，分别用支付失败明细和部门销售额做混合分析、把一次临时查询保存为个人指标、在对话中预览并修订同一指标，以及在部门口径冲突时等待本人选择。[课堂步骤与同题对照](../../examples/showcases/lesson-22-semantic-governance/README.md)
+
+进入工作区的「数据与语义 → 指标口径」按类型、业务域、维护归属和状态查找实体、术语或指标。点击任一行从右侧抽屉预览定义。术语指向和实体关系在同一抽屉内打开，可返回上一项。维护者切换到编辑视图修改定义、字段及关系，保存后按使用范围立即生效。删除后从目录和查询中移除，历史版本保留。执行绑定独立核验。Agent 沿用提问人指定的指标或算法。多种口径会改变结果时，提问人可以选择候选，或选择“都不合适”填写算法，在原轮次继续分析。无发布绑定的指标仍可解释定义，并按明确的算法查询获准明细。管理页分别显示计算公式、术语指向、实体字段和连接键。
+
+安装原版教学包后，运行 `pnpm db:seed -F web -- --fixture retail-semantics-v2` 发布第 2 版语义定义。升级保留原版本和组织权限，遇到人工修订或正在灰度的目标会中止事务。接着运行 `pnpm db:seed -F web -- --fixture retail-semantics-v3`，修订两家教学租户的销售额释义。两次发布均可幂等重跑，保留旧版本。正式取数仍需当前工作区的有效绑定和授权连接。
+
+管理页面和 Chat 浏览器用例分别位于 [治理验收](tests/e2e/semantics-governance.spec.ts) 和 [对话验收](tests/e2e/semantics-chat.spec.ts)。环境变量和可复跑的账号、数据准备步骤见[第 22 课测试计划](../../mai-specs/974-lesson-22-enterprise-semantic-governance/test/TEST_PLAN.md)。

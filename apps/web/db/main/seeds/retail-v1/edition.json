@@ -1,0 +1,27 @@
+{
+  "locator": "compass-retail/semantic-content",
+  "version": "1",
+  "release": "diagnostic-v3-20261019",
+  "tenants": [
+    {
+      "key": "101",
+      "tenant": "99500000-0000-4000-8000-000000000010",
+      "workspace": "99500000-0000-4000-8000-000000000020",
+      "source": "retail:101",
+      "departments": ["sales", "finance", "marketing"]
+    },
+    {
+      "key": "102",
+      "tenant": "99500000-0000-4000-8000-000000000011",
+      "workspace": "99500000-0000-4000-8000-000000000022",
+      "source": "retail:102",
+      "departments": ["sales", "finance", "marketing"]
+    }
+  ],
+  "editor": "99500000-0000-4000-8000-000000000001",
+  "personal": {
+    "scope": "101.personal",
+    "tenant": "101",
+    "user": "99500000-0000-4000-8000-000000000003"
+  }
+}

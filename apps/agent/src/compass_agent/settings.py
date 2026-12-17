@@ -98,6 +98,7 @@ class Settings(BaseSettings):
     compass_runtime_tenant_backlog: int = Field(default=20, ge=1, le=20)
     compass_runtime_tenant_overrides: str = "{}"
     compass_runtime_lease_seconds: int = Field(default=15, ge=3, le=300)
+    compass_semantic_workspaces: str = ""
     compass_web_authz_url: str = "http://127.0.0.1:8100/api/internal/analysis/authorize"
     compass_demo_enabled: bool = False
     compass_agent_service_token: str = ""
@@ -151,6 +152,13 @@ class Settings(BaseSettings):
         if len({(r.tenant_id, r.workspace_id) for r in rules}) != len(rules):
             raise ValueError("duplicate context scope rule")
         return rules
+
+    @field_validator("compass_semantic_workspaces")
+    @classmethod
+    def semantic_workspace_ids(cls, value: str) -> str:
+        return ",".join(
+            sorted({str(UUID(item.strip())) for item in value.split(",") if item.strip()})
+        )
 
     @model_validator(mode="after")
     def execution_limits(self):

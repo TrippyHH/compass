@@ -19,6 +19,7 @@ Compass 的模型指令按 [LangGPT 结构化提示词规范](https://github.com
 | -------------------------------------------------------------------------------- | -------------------------------------------------------- | -------------------------------------------------------------- |
 | `shared/fragments/base.md`                                                       | `harness/context.py`、受管 Runtime 的公共根              | 完整根结构；业务请求拼接后只保留这一处 Role。                  |
 | `support/session/title.md`                                                       | 会话标题独立调用的 system 消息                           | 完整根结构。                                                   |
+| `shared/policies.json` → `semantic-governance`                                   | 指标维护接口独立调用的 system 消息                       | 完整根结构。                                                   |
 | `support/routing/instructions.json` → `classify-flash`、`classify-flash-managed` | Flash 分类请求的主指令，周围可附阶段、交付形式和目录数据 | 完整根结构；辅助内容采用片段格式。                             |
 | `tasks/*/system.md`、场景模板、场景 SOP                                          | 接在公共根后，按任务、阶段和使用范围选取                 | 加粗标题与列表。                                               |
 | 公共规则、技能、阶段、工具说明、交付修正、SDK 决策 instructions                  | 由调用方组合或嵌入已有请求                               | 加粗标题与列表。                                               |

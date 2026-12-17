@@ -51,10 +51,14 @@ def pin(tx, context, store):
 
     generation = PromptReader.pin_current(tx)
     info = PromptReader.describe(tx, generation)
+    from compass_agent.semantic.client import enabled
 
     if not compatible_policy(
         info.policy_version,
         info.policy_digest,
+        registry=enabled(store.source_settings, context.scope.workspace_id)
+        if hasattr(store, "source_settings")
+        else False,
     ):
         raise ModelError("context_policy_unavailable", 503)
     return {
@@ -236,6 +240,7 @@ def prepare_input(
     output_schema=None,
     support_paths=(),
     question=None,
+    registry_context=None,
     run_facts=None,
 ):
     from compass_agent.promptops.template import render
@@ -311,7 +316,47 @@ def prepare_input(
             ChatMessage(role="system", content=prompt),
             *(m for m in draft.messages if m.role != "system"),
         ]
-        dictionary = catalog.resolve(binding.get("dictionaryDigest"))
+        dictionary = (
+            None
+            if binding.get("registry") or binding.get("registryIssue")
+            else catalog.resolve(binding.get("dictionaryDigest"))
+        )
+        if registry_context and ctx.phase != "identify":
+            semantic = {
+                "status": (registry_context.get("resolution") or {}).get("status", "no_match"),
+                "candidates": [],
+                "excluded": [],
+            }
+            content = {
+                "source": "publishedSemanticRegistry",
+                "items": registry_context["items"],
+                "previous_results": registry_context.get("results", []),
+                "authorized_resolution": registry_context.get("resolution"),
+                "requested_metrics": registry_context.get("requested_metrics", []),
+            }
+            messages.insert(1, ChatMessage(role="user", content=canonical(content).decode()))
+            required_positions = (1,)
+            if decisions := registry_context.get("owner_clarifications"):
+                owner_turn = max(i for i, message in enumerate(messages) if message.role == "user")
+                names = {
+                    item.get("asset_id"): item.get("name") for item in registry_context["items"]
+                }
+                confirmations = []
+                for choice in decisions:
+                    selected = (
+                        choice.get("definition")
+                        or names.get(choice.get("metric_id"))
+                        or choice["metric_id"]
+                    )
+                    confirmations.append(f"「{choice['mention']}」使用：{selected}")
+                latest = messages[owner_turn]
+                messages[owner_turn] = latest.model_copy(
+                    update={
+                        "content": (latest.content or "")
+                        + "\n\n我刚在本轮选择卡确认了以下口径，请按此完成原问题：\n"
+                        + "\n".join(confirmations)
+                    }
+                )
         if dictionary and messages:
             question = question or next(
                 (m.content or "" for m in reversed(messages) if m.role == "user"), ""

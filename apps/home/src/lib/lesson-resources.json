@@ -163,5 +163,32 @@
         "href": "/resources/lessons/21/promptops-design.html"
       }
     ]
+  },
+  {
+    "number": 22,
+    "title": "企业经营语义层",
+    "description": "指标口径治理与零售语义资产设计。",
+    "artifacts": [
+      {
+        "id": "technical-design",
+        "title": "企业经营语义层 · 技术方案",
+        "source": "mai-specs/974-lesson-22-enterprise-semantic-governance/design/TECH_DESIGN.html",
+        "href": "/resources/lessons/22/technical-design.html",
+        "markdown": {
+          "source": "mai-specs/974-lesson-22-enterprise-semantic-governance/design/TECH_DESIGN.md",
+          "href": "/resources/lessons/22/technical-design.md"
+        }
+      },
+      {
+        "id": "retail-semantic-assets",
+        "title": "零售语义资产 · 设计详解",
+        "source": "mai-specs/974-lesson-22-enterprise-semantic-governance/design/RETAIL_SEMANTIC_ASSETS.html",
+        "href": "/resources/lessons/22/retail-semantic-assets.html",
+        "markdown": {
+          "source": "mai-specs/974-lesson-22-enterprise-semantic-governance/design/RETAIL_SEMANTIC_ASSETS.md",
+          "href": "/resources/lessons/22/retail-semantic-assets.md"
+        }
+      }
+    ]
   }
 ]

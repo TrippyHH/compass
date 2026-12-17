@@ -16,6 +16,14 @@
       "path": "shared/policies.json",
       "keys": ["rules", "retail"]
     },
+    "shared/fragments/semantic-governance.md": {
+      "path": "shared/policies.json",
+      "keys": ["rules", "semantic-governance"]
+    },
+    "shared/fragments/semantics.md": {
+      "path": "shared/policies.json",
+      "keys": ["rules", "semantics"]
+    },
     "shared/fragments/tool-limit.md": {
       "path": "shared/policies.json",
       "keys": ["rules", "tool-limit"]
@@ -72,8 +80,28 @@
       "path": "tools/database_query.json",
       "keys": ["function", "description"]
     },
+    "shared/tools/definitions/discover_semantic_candidates.md": {
+      "path": "tools/discover_semantic_candidates.json",
+      "keys": ["function", "description"]
+    },
+    "shared/tools/definitions/get_metric_definition.md": {
+      "path": "tools/get_metric_definition.json",
+      "keys": ["function", "description"]
+    },
     "shared/tools/definitions/python_analysis.md": {
       "path": "tools/python_analysis.json",
+      "keys": ["function", "description"]
+    },
+    "shared/tools/definitions/query_metric.md": {
+      "path": "tools/query_metric.json",
+      "keys": ["function", "description"]
+    },
+    "shared/tools/definitions/resolve_semantics.md": {
+      "path": "tools/resolve_semantics.json",
+      "keys": ["function", "description"]
+    },
+    "shared/tools/definitions/review_semantic_change.md": {
+      "path": "tools/review_semantic_change.json",
       "keys": ["function", "description"]
     },
     "shared/tools/definitions/schedule_read.md": {
@@ -84,8 +112,16 @@
       "path": "tools/schedule_write.json",
       "keys": ["function", "description"]
     },
+    "shared/tools/definitions/search_semantics.md": {
+      "path": "tools/search_semantics.json",
+      "keys": ["function", "description"]
+    },
     "shared/tools/definitions/sub_agent.md": {
       "path": "tools/sub_agent.json",
+      "keys": ["function", "description"]
+    },
+    "shared/tools/definitions/submit_semantic_change.md": {
+      "path": "tools/submit_semantic_change.json",
       "keys": ["function", "description"]
     },
     "shared/tools/definitions/todo_write.md": {
@@ -327,6 +363,22 @@
     "support/starters/analysis/pos-first-report-brief.md": {
       "path": "support/starters/analysis.json",
       "keys": ["questions", "pos-first-report-brief"]
+    },
+    "support/starters/analysis/failed-payments-sales.md": {
+      "path": "support/starters/semantic-analysis.json",
+      "keys": ["questions", "failed-payments-sales"]
+    },
+    "support/starters/analysis/payment-method-count.md": {
+      "path": "support/starters/semantic-analysis.json",
+      "keys": ["questions", "payment-method-count"]
+    },
+    "support/starters/analysis/revise-payment-method.md": {
+      "path": "support/starters/semantic-analysis.json",
+      "keys": ["questions", "revise-payment-method"]
+    },
+    "support/starters/analysis/choose-sales-definition.md": {
+      "path": "support/starters/semantic-analysis.json",
+      "keys": ["questions", "choose-sales-definition"]
     },
     "support/starters/analysis/queue-daily.md": {
       "path": "support/starters/analysis.json",

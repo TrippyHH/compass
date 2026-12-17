@@ -51,6 +51,9 @@ def record_sources_locked(store, tx, run, incoming, epoch):
     store.require_epoch(run, epoch)
     message = assistant_message(tx, run.id)
     refs = list(message.source_refs or [])
+    search = run.config_snapshot.get("searchSnapshot")
+    if search and {"kind": "source_set_blocked"} in refs:
+        return
     for ref in incoming:
         if ref.get("kind") == "transient":
             if any(r.get("kind") == "transient" and r.get("epoch") == str(epoch) for r in refs):
@@ -58,10 +61,29 @@ def record_sources_locked(store, tx, run, incoming, epoch):
             ref = {**ref, "epoch": str(epoch), "capturedAt": datetime.now(UTC).isoformat()}
         if ref not in refs:
             refs.append(ref)
+        if search and not ref.get("default_term"):
+            kind = ref.get("kind")
+            source = (
+                "semantic"
+                if kind in {"semantic", "semantic_result"}
+                else "detail"
+                if kind in {"retail", "metadata", "semantic_open"}
+                else None
+            )
+            if source:
+                guard = {
+                    "kind": "search_source",
+                    "runId": str(run.id),
+                    "tenant": search["tenantId"],
+                    "workspace": search["workspaceId"],
+                    "sourceKind": source,
+                }
+                if guard not in refs:
+                    refs.append(guard)
     # Default terms are reauthorized in batches independently of the tool reference budget.
     counted = sum(not (r.get("kind") == "semantic" and r.get("default_term")) for r in refs)
-    if counted > 64:
-        refs = [{"kind": "transient"}]
+    if counted > (MAX_SEARCH_REFS if search else 64):
+        refs = [{"kind": "source_set_blocked" if search else "transient"}]
     message.source_refs = refs
 
 
@@ -95,6 +117,9 @@ def allows(store, context, refs, *, epoch=None, live_since=None, raise_unavailab
         return False
     if any(r.get("kind") == "source_set_blocked" for r in refs):
         return False
+    documents = [r for r in refs if r.get("kind") in {"document", "search_source"}]
+    if documents:
+        return False
     dictionary_refs = [r for r in refs if r.get("kind") == "metric_dictionary"]
     if dictionary_refs:
         with Session(store.engine) as tx:
@@ -114,13 +139,35 @@ def allows(store, context, refs, *, epoch=None, live_since=None, raise_unavailab
             for r in dictionary_refs
         ):
             return False
+    semantic = [r for r in refs if r.get("kind") in {"semantic", "semantic_result"}]
+    open_results = [r for r in refs if r.get("kind") == "semantic_open"]
+    if open_results:
+        import asyncio
+
+        from compass_agent.semantic.service import verify_open
+
+        if not all(
+            _verified_read(lambda r=r: asyncio.run(verify_open(store, context, r)))
+            for r in open_results
+        ):
+            return False
+    if semantic:
+        from compass_agent.semantic.service import read_sources
+
+        if not _verified_read(lambda: read_sources(store, context, semantic)):
+            return False
     persistent = [r for r in refs if r.get("kind") in {"retail", "metadata"}]
     if any(
         r.get("kind")
         not in {
+            "document",
+            "search_source",
             "retail",
             "metadata",
             "metric_dictionary",
+            "semantic",
+            "semantic_result",
+            "semantic_open",
         }
         and not (
             r.get("kind") == "transient"

@@ -61,7 +61,7 @@ SCOPED_SCENE_FILES = {
 
 def discover_plugins(scope: str, registry: bool) -> bool:
     ceiling = ASSEMBLY["scopeProfiles"][scope].get("toolCeiling")
-    return ceiling is None
+    return ceiling is None or bool(registry and ceiling.get("registryPluginPrefixes"))
 
 
 def numeric_intent(task_type: str, deliverable: str | None) -> bool:
@@ -142,6 +142,8 @@ def enumerate_usages(policy_version=POLICY_VERSION) -> tuple[PathUsage, ...]:
         raise ValueError("incompatible context policy")
     return (
         PathUsage(BASE),
+        PathUsage("shared/fragments/semantics.md"),
+        PathUsage("shared/fragments/semantic-governance.md"),
         *(PathUsage(f"tasks/{t}/system.md", t) for t in TASKS),
         *(PathUsage(f"shared/stages/{s}.md", phase=s) for s in PHASES),
         *(
@@ -175,10 +177,15 @@ def resolve_profile(
         "analyze": None,
         "generate": frozenset(),
     }[phase]
+    from compass_agent.tools.catalog import TOOLS
 
     ceiling = ASSEMBLY["scopeProfiles"][scope].get("toolCeiling")
     scope_tools = set(ceiling["base"]) if ceiling else set()
     plugin_prefixes = ()
+    if ceiling and registry:
+        scope_tools.update(t.name for t in TOOLS if t.capability in ceiling["registryCapabilities"])
+        if plugins:
+            plugin_prefixes = tuple(ceiling["registryPluginPrefixes"])
     allowed, excluded = [], []
     for name in available:
         if not enabled or (name.startswith("mcp_") and not plugins):
@@ -190,6 +197,8 @@ def resolve_profile(
         else:
             allowed.append(name)
     paths = [BASE]
+    if registry and phase != "identify":
+        paths.append("shared/fragments/semantics.md")
     if phase != "identify":
         paths.append(f"tasks/{task}/system.md")
         scene_path = SCOPED_SCENE_FILES.get((task, scene, scope), SCENE_FILES.get((task, scene)))

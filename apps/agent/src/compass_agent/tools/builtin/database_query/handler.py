@@ -163,6 +163,20 @@ def registration(
         from compass_agent.context_runtime.source_access import record_source
 
         witness = result.source_ref or {"kind": "transient"}
+        if journal and (
+            (getattr(journal, "context_binding", None) or {}).get("registry")
+            or getattr(journal, "search_snapshot", None)
+        ):
+            from compass_agent.semantic.service import remember_open
+
+            retained = await asyncio.to_thread(
+                remember_open, journal, context, args, result, binding
+            )
+            if retained:
+                ref, witness = retained
+                payload.update(
+                    {"calculation_mode": "open_sql", "resultId": ref, "semantic_result_ref": ref}
+                )
         if journal and getattr(journal, "context_binding", None):
             await asyncio.to_thread(record_source, journal, witness)
         context.sources[payload["resultId"]] = AuthorizedInput(

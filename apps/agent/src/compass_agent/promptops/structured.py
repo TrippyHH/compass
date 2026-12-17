@@ -103,6 +103,11 @@ def validate_tool(path: str, document: dict) -> None:
         candidate["function"]["parameters"] = schema_structure(candidate["function"]["parameters"])
         baseline = copy.deepcopy(expected)
         baseline["function"].pop("description", None)
+        # Pinned Runs can resume with declarations predating these optional fields.
+        if name == "discover_semantic_candidates":
+            for optional in ("revise_metric", "reuse_reason"):
+                if optional not in candidate["function"]["parameters"]["properties"]:
+                    baseline["function"]["parameters"]["properties"].pop(optional, None)
         baseline["function"]["parameters"] = schema_structure(baseline["function"]["parameters"])
         if json.dumps(candidate, sort_keys=True, allow_nan=False) != json.dumps(
             baseline, sort_keys=True, allow_nan=False

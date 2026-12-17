@@ -172,7 +172,62 @@ async def call_model(journal, executor, step, draft, route, trusted, control, bu
         if await asyncio.to_thread(journal.has_step, node_key):
             return None
         permitted = await journal.capabilities() if journal.capabilities else {}
-        return permitted
+        issue = binding.get("registryIssue") or getattr(journal, "registry_issue", None)
+        registry_context = {"items": [], "resolution": issue} if issue else None
+        if not issue and (
+            (binding.get("registry") or binding.get("glossary"))
+            and not draft.continuation_token
+            and phase != "identify"
+        ):
+            from compass_agent.routing.dictionary import semantic_context_args
+            from compass_agent.semantic.service import RegistryTools
+
+            service = RegistryTools(journal, trusted)
+            question = journal.context_questions.get(path, "")
+            initial = getattr(journal, "registry_initial_context", None) if not child else None
+            try:
+                if binding.get("glossary"):
+                    registry_context = await service.api("glossary")
+                else:
+                    registry_context = dict(
+                        initial
+                        or await service.api(
+                            "context", semantic_context_args(question, route.scene_id)
+                        )
+                    )
+            except ModelError as exc:
+                return permitted, {
+                    "items": [],
+                    "resolution": {"status": "unavailable", "code": exc.code},
+                }
+            if not child:
+                journal.registry_initial_context = registry_context
+                registry_context["owner_clarifications"] = [
+                    {
+                        "mention": choice["args"]["mention"],
+                        **(
+                            {"definition": choice["customDefinition"]}
+                            if choice.get("customDefinition")
+                            else {"metric_id": choice["choiceId"]}
+                        ),
+                    }
+                    for choice in getattr(journal, "approved_proposals", ())
+                    if choice.get("kind") == "semantic_choice"
+                    and (choice.get("choiceId") or choice.get("customDefinition"))
+                ]
+
+            from compass_agent.semantic.service import session_results
+
+            if not binding.get("search"):
+                registry_context["results"] = await asyncio.to_thread(
+                    session_results, journal, trusted
+                )
+            seen = list(registry_context["items"])
+            metric = (registry_context.get("resolution") or {}).get("metric")
+            if metric and all(item["version_id"] != metric["version_id"] for item in seen):
+                seen.append(metric)
+            await asyncio.to_thread(service.record_page, seen)
+        return permitted, registry_context
 
     inputs = await finish_context_read(read_inputs())
     previous = journal.context_receipts.get(path)
@@ -182,7 +237,7 @@ async def call_model(journal, executor, step, draft, route, trusted, control, bu
     def build(tx):
         if inputs is None:
             raise ModelError("checkpoint_corrupt", 409)
-        permitted = inputs
+        permitted, registry_context = inputs
         support = (
             ["support/subagent/analysis.md", "shared/fragments/tool-limit.md"]
             if child
@@ -205,6 +260,25 @@ async def call_model(journal, executor, step, draft, route, trusted, control, bu
             schema = output_contract(route.deliverable)
         limits = model_limits(route, budget)
         model_draft = draft
+        if (
+            (binding.get("registry"))
+            and phase in {"plan", "query", "analyze", "generate"}
+            and (route.deliverable != "business_qa")
+        ):
+            output_limit = limits.max_output_tokens or draft.max_tokens
+            profiles = (
+                [
+                    p.output_tokens
+                    for p in budget.profiles
+                    if p.provider_id == route.provider_id
+                    and p.binding_version == route.binding_version
+                ]
+                if budget
+                else []
+            )
+            model_draft = draft.model_copy(
+                update={"max_tokens": min(8192, output_limit, *profiles)}
+            )
         value = prepare_input(
             tx,
             ctx,
@@ -214,6 +288,7 @@ async def call_model(journal, executor, step, draft, route, trusted, control, bu
             trusted,
             permitted,
             journal.store.metric_catalog,
+            registry_context=registry_context,
             run_facts=getattr(journal, "prompt_facts", None),
             variables={
                 **report_variables(

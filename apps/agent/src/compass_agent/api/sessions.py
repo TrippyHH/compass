@@ -25,6 +25,9 @@ from compass_agent.schemas import (
     DecisionCommand,
     ExternalRunEvent,
     ReconcileCommand,
+    SemanticOpenResult,
+    SemanticResultDecision,
+    SemanticResults,
     SessionAccepted,
     SessionDeleted,
     SessionList,
@@ -48,6 +51,30 @@ def runtime(request: Request) -> DurableRuntime:
 
 
 Runtime = Annotated[DurableRuntime, Depends(runtime)]
+
+
+@router.get("/runs/{run_id}/semantic-results", response_model=SemanticResults)
+async def semantic_results(run_id: UUID, context: RunContext, service: Runtime, response: Response):
+    from compass_agent.semantic.results import list_results
+
+    await service.access.check(context)
+    response.headers["Cache-Control"] = "no-store"
+    return await asyncio.to_thread(list_results, service.store, context, run_id)
+
+
+@router.post("/runs/{run_id}/semantic-results", response_model=SemanticOpenResult)
+async def semantic_result_decision(
+    run_id: UUID,
+    command: SemanticResultDecision,
+    context: RunContext,
+    service: Runtime,
+    response: Response,
+):
+    from compass_agent.semantic.results import decide_result
+
+    await service.access.check(context)
+    response.headers["Cache-Control"] = "no-store"
+    return await asyncio.to_thread(decide_result, service.store, context, run_id, command)
 
 
 @router.post("/sessions/submit", status_code=202, response_model=SessionAccepted)

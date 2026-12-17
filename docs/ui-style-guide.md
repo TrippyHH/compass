@@ -70,3 +70,16 @@ Chat 和体验指南共用 `UiExecutionTimeline`。运行过程默认折叠，�
 指标口径选择使用同一组单选项呈现可见候选与“都不合适，我来补充算法”。选择自定义项后显示带标签的多行输入框，填入算法后可在原轮次继续。
 
 对话修订指标时，确认卡逐项列出字段名、当前值和可编辑的新值。字段纵向排列，窄屏也能对照。清空字段或全部改回原值时禁用保存；版本变化时可取消，再按最新定义重新预览。
+
+## 对话中的指标卡片
+
+查询口径用单选，最多列三个候选，另设「都不合适，我来补充算法」入口。保存建议用多选，最多三项。每项展示业务名称、统计口径、计算公式和复用场景。整卡共用底部操作区，用户主动勾选后可以保存到个人草稿。
+
+## 技术方案 HTML 阅读版
+
+Compass 所有新增、修订的技术方案 HTML，默认以 Home 中已发布的[第 22 课主方案](../apps/home/public/resources/lessons/22/technical-design.html)和[专题阅读版](../apps/home/public/resources/lessons/22/retail-semantic-assets.html)为视觉样板。阅读器基础样式由项目离线渲染器提供，课程页头、目录、主题与窄屏布局使用[共用阅读版式](../scripts/course-design/reader.mjs)和[样式](../scripts/course-design/reader.css)。新方案默认运行 `node scripts/course-design/reader.mjs <edition.json>`。课程方案在 edition.json 登记数值课号 `lesson`，独立 Feature 可省略课号。已有专用生成器时，在产出 HTML 时调用同模块的 `applyCourseReader`。正文可按课程设计采用表格、时序图、代码和案例。
+
+- **首屏与正文。** 约 1200 px 内容宽，桌面两侧留出 40 px，窄屏 20 px。浅色纸面 `#f9faf7`、墨绿色正文 `#172c25`、强调色 `#245847`。系统中文字体承载正文，代码用等宽字体。首屏展示课号、标题、单句说明和章节目录，有课程架构图时可展开。专题沿用相同字号层次与控件。
+- **单文件交付。** 图表在构建时渲染为内嵌 SVG，样式、搜索和代码交互随 HTML 交付。目录、键盘搜索、代码复制和表格局部滚动在断网时可用。Home 会隐藏独立阅读器顶栏，因此正文页头也要能打开目录和检索。
+- **内容与生成。** 对照当前代码核对工具签名、配置、数据库归属、失败路径和发布顺序。课堂案例分别标明普通 Chat 实跑、讲师回放、目标或待验事项。维护 Feature 中的 Markdown 和生成入口，重建主方案及相关附录。HTML 的关键数值、示例和图表与各自 Markdown 同源。
+- **检查与分发。** 先检查独立文件的桌面和 390 px 窄屏、键盘展开及返回、离线图表与代码。归属具体课次的方案确认后，在 Home 的 `src/lib/lesson-resources.json` 登记 HTML 和 Markdown，并同步 `turbo.json` 的 build/test 输入。运行 `node apps/home/scripts/lesson-resources.mjs --lesson <课号>`，在资源阅读页核对目录、搜索、跨文档链接和下载。长期编辑源留在 Feature 目录。

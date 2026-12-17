@@ -242,6 +242,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/analysis/runs/{run_id}/semantic-results": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Semantic Results */
+        get: operations["semantic_results_v1_analysis_runs__run_id__semantic_results_get"];
+        put?: never;
+        /** Semantic Result Decision */
+        post: operations["semantic_result_decision_v1_analysis_runs__run_id__semantic_results_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/analysis/runs/{run_id}/timeline": {
         parameters: {
             query?: never;
@@ -1156,6 +1174,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/semantic/suggestions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Suggestions */
+        post: operations["suggestions_v1_semantic_suggestions_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/semantic/trial": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Binding Trial */
+        post: operations["binding_trial_v1_semantic_trial_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1425,6 +1477,21 @@ export interface components {
             /** Items */
             items: components["schemas"]["AvailableModel"][];
         };
+        /** BindingTrial */
+        BindingTrial: {
+            /** Binding */
+            binding: {
+                [key: string]: unknown;
+            };
+            /** Expected */
+            expected: {
+                [key: string]: string | null;
+            }[];
+            /** Parameters */
+            parameters: {
+                [key: string]: unknown;
+            };
+        };
         /** BudgetProposal */
         BudgetProposal: {
             /**
@@ -1634,6 +1701,28 @@ export interface components {
             upstream_request_id: string | null;
             usage?: components["schemas"]["ModelUsage"];
             validation?: components["schemas"]["OutputValidation"];
+        };
+        /** Candidate */
+        Candidate: {
+            /** Confidence */
+            confidence: number;
+            /** Formula */
+            formula: string;
+            /** Missing */
+            missing: string[];
+            /** Name */
+            name: string;
+            /** Position */
+            position: string;
+            /**
+             * Source Ref
+             * Format: uuid
+             */
+            source_ref: string;
+            /** Suggestions */
+            suggestions: string[];
+            /** Summary */
+            summary: string;
         };
         /** Capability */
         Capability: {
@@ -1982,6 +2071,16 @@ export interface components {
         /** DecisionCommand */
         DecisionCommand: {
             /**
+             * Choiceid
+             * @default null
+             */
+            choiceId: string | null;
+            /**
+             * Customdefinition
+             * @default null
+             */
+            customDefinition: string | null;
+            /**
              * Decision
              * @enum {string}
              */
@@ -1991,6 +2090,13 @@ export interface components {
              * Format: uuid
              */
             decisionId: string;
+            /**
+             * Draftedits
+             * @default null
+             */
+            draftEdits: {
+                [key: string]: string;
+            } | null;
             /** Expectedversion */
             expectedVersion: number;
             /** Proposaldigest */
@@ -2471,6 +2577,20 @@ export interface components {
              * @default null
              */
             provider_id: string | null;
+        };
+        /** Material */
+        Material: {
+            /** Material */
+            material: string;
+            /** Position */
+            position: string;
+            /**
+             * Source Ref
+             * Format: uuid
+             */
+            source_ref: string;
+            /** Source Version */
+            source_version: string;
         };
         /** McpConnectionDelete */
         McpConnectionDelete: {
@@ -4717,6 +4837,116 @@ export interface components {
             /** Summary */
             summary: string;
         };
+        /** SemanticAnalysis */
+        SemanticAnalysis: {
+            /**
+             * Draft
+             * @default
+             */
+            draft: string;
+            /** Sources */
+            sources: components["schemas"]["Material"][];
+            /**
+             * Task
+             * @default discover
+             * @enum {string}
+             */
+            task: "discover" | "review";
+        };
+        /** SemanticFieldChange */
+        SemanticFieldChange: {
+            /** After */
+            after: string;
+            /** Before */
+            before: string;
+            /** Field */
+            field: string;
+        };
+        /** SemanticOpenResult */
+        SemanticOpenResult: {
+            /** Columns */
+            columns: string[];
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Draft Id
+             * @default null
+             */
+            draft_id: string | null;
+            /** Proposal */
+            proposal?: {
+                [key: string]: components["schemas"]["JsonValue"];
+            };
+            /**
+             * Result Ref
+             * Format: uuid
+             */
+            result_ref: string;
+            /** Reusable */
+            reusable: boolean;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "active" | "confirmed" | "dismissed" | "saved";
+        };
+        /** SemanticOption */
+        SemanticOption: {
+            /** Description */
+            description: string;
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+            /** Unit */
+            unit: string;
+            /** Version */
+            version: number;
+            /** Versionid */
+            versionId: string;
+        };
+        /** SemanticResultDecision */
+        SemanticResultDecision: {
+            /**
+             * Action
+             * @enum {string}
+             */
+            action: "confirm" | "dismiss" | "save";
+            /**
+             * Fields
+             * @default null
+             */
+            fields: {
+                [key: string]: components["schemas"]["JsonValue"];
+            } | null;
+            /**
+             * Result Ref
+             * Format: uuid
+             */
+            result_ref: string;
+        };
+        /** SemanticResults */
+        SemanticResults: {
+            /** Items */
+            items: components["schemas"]["SemanticOpenResult"][];
+        };
+        /** SemanticRevisionPreview */
+        SemanticRevisionPreview: {
+            /** Changes */
+            changes: components["schemas"]["SemanticFieldChange"][];
+            /** Code */
+            code: string;
+            /** Name */
+            name: string;
+        };
+        /** SemanticSuggestions */
+        SemanticSuggestions: {
+            /** Candidates */
+            candidates: components["schemas"]["Candidate"][];
+        };
         /** SessionAccepted */
         SessionAccepted: {
             /** Runid */
@@ -5360,6 +5590,15 @@ export interface components {
             /** Toolindex */
             toolIndex: number;
         };
+        /** TrialResult */
+        TrialResult: {
+            /** Matched */
+            matched: boolean;
+            /** Rows */
+            rows: number;
+            /** Target Hash */
+            target_hash: string;
+        };
         /** TriggerAdmission */
         TriggerAdmission: {
             /**
@@ -5494,10 +5733,22 @@ export interface components {
             /** Expiresat */
             expiresAt: string | null;
             /**
+             * Fields
+             * @default null
+             */
+            fields: {
+                [key: string]: components["schemas"]["JsonValue"];
+            } | null;
+            /**
              * Kind
              * @enum {string}
              */
             kind: "approval" | "external_event" | "reconciliation";
+            /**
+             * Options
+             * @default null
+             */
+            options: components["schemas"]["SemanticOption"][] | null;
             /** Proposaldigest */
             proposalDigest: string;
             /** Proposalid */
@@ -5506,8 +5757,22 @@ export interface components {
             proposalRevision: number;
             /** Reasoncode */
             reasonCode: string | null;
+            /** @default null */
+            revisionPreview: components["schemas"]["SemanticRevisionPreview"] | null;
             /** Runversion */
             runVersion: number;
+            /**
+             * Scopes
+             * @default null
+             */
+            scopes: {
+                [key: string]: components["schemas"]["JsonValue"];
+            }[] | null;
+            /**
+             * Semantickind
+             * @default null
+             */
+            semanticKind: ("choice" | "result" | "draft" | "submit" | "revision") | null;
             /**
              * Status
              * @enum {string}
@@ -6364,6 +6629,78 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ModelErrorResponse"];
+                };
+            };
+        };
+    };
+    semantic_results_v1_analysis_runs__run_id__semantic_results_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-compass-context"?: string | null;
+            };
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SemanticResults"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    semantic_result_decision_v1_analysis_runs__run_id__semantic_results_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-compass-context"?: string | null;
+            };
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SemanticResultDecision"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SemanticOpenResult"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
@@ -10580,6 +10917,132 @@ export interface operations {
             };
             /** @description Content Too Large */
             413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelErrorResponse"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelErrorResponse"];
+                };
+            };
+        };
+    };
+    suggestions_v1_semantic_suggestions_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-compass-context"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SemanticAnalysis"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SemanticSuggestions"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelErrorResponse"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelErrorResponse"];
+                };
+            };
+        };
+    };
+    binding_trial_v1_semantic_trial_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-compass-context"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BindingTrial"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrialResult"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

@@ -4,7 +4,7 @@ status: active
 version: 0.0.1
 updated: 2026-11-21
 scope: cross-course-learner-project
-implementation_stage: lesson-21-context-runtime-promptops
+implementation_stage: lesson-22-semantic-governance
 repository_url: https://github.com/shanggqm/compass
 scaffold_release: v0.0.1
 course_submodule_path: learner-kit/code/compass
@@ -28,6 +28,8 @@ canonical:
   promptops: mai-specs/975-lesson-21-context-runtime-promptops/design/PROMPTOPS_TECH_DESIGN.md
   lesson_resources: apps/home/src/lib/lesson-resources.json
   learner_data: data/retail/README.md
+  semantic_governance: mai-specs/974-lesson-22-enterprise-semantic-governance/BRIEF.md
+  retail_semantic_content: apps/web/db/main/seeds/retail-v1.sql
   business_data_tool: tools/data-seed/README.md
   business_data_operations: docs/data-seeding.md
   implementation_decision: docs/adr/0001-workspace.md
@@ -63,12 +65,12 @@ related_apps:
     status: review
   web:
     path: apps/web
-    responsibility: product-web-bff-engineering-crud
+    responsibility: product-web-bff-engineering-crud-and-semantic-governance
     port: 8100
     status: review
   agent:
     path: apps/agent
-    responsibility: context-runtime-promptops-and-durable-schedule-delivery
+    responsibility: context-runtime-promptops-semantic-execution-and-durable-schedule-delivery
     port: 8102
     status: review
   memory:

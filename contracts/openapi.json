@@ -668,6 +668,47 @@
         "title": "AvailableModels",
         "type": "object"
       },
+      "BindingTrial": {
+        "additionalProperties": false,
+        "properties": {
+          "binding": {
+            "additionalProperties": true,
+            "title": "Binding",
+            "type": "object"
+          },
+          "expected": {
+            "items": {
+              "additionalProperties": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "type": "object"
+            },
+            "maxItems": 50,
+            "minItems": 1,
+            "title": "Expected",
+            "type": "array"
+          },
+          "parameters": {
+            "additionalProperties": true,
+            "title": "Parameters",
+            "type": "object"
+          }
+        },
+        "required": [
+          "binding",
+          "parameters",
+          "expected"
+        ],
+        "title": "BindingTrial",
+        "type": "object"
+      },
       "BudgetProposal": {
         "additionalProperties": false,
         "properties": {
@@ -1156,6 +1197,70 @@
           "kind"
         ],
         "title": "CallResponse",
+        "type": "object"
+      },
+      "Candidate": {
+        "properties": {
+          "confidence": {
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Confidence",
+            "type": "number"
+          },
+          "formula": {
+            "maxLength": 1600,
+            "title": "Formula",
+            "type": "string"
+          },
+          "missing": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 16,
+            "title": "Missing",
+            "type": "array"
+          },
+          "name": {
+            "maxLength": 160,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "position": {
+            "maxLength": 400,
+            "title": "Position",
+            "type": "string"
+          },
+          "source_ref": {
+            "format": "uuid",
+            "title": "Source Ref",
+            "type": "string"
+          },
+          "suggestions": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 16,
+            "title": "Suggestions",
+            "type": "array"
+          },
+          "summary": {
+            "maxLength": 1600,
+            "title": "Summary",
+            "type": "string"
+          }
+        },
+        "required": [
+          "source_ref",
+          "position",
+          "name",
+          "summary",
+          "formula",
+          "confidence",
+          "missing",
+          "suggestions"
+        ],
+        "title": "Candidate",
         "type": "object"
       },
       "Capability": {
@@ -2094,6 +2199,33 @@
       "DecisionCommand": {
         "additionalProperties": false,
         "properties": {
+          "choiceId": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Choiceid"
+          },
+          "customDefinition": {
+            "anyOf": [
+              {
+                "maxLength": 1600,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Customdefinition"
+          },
           "decision": {
             "enum": [
               "approve",
@@ -2106,6 +2238,22 @@
             "format": "uuid",
             "title": "Decisionid",
             "type": "string"
+          },
+          "draftEdits": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "type": "string"
+                },
+                "maxProperties": 16,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Draftedits"
           },
           "expectedVersion": {
             "minimum": 1,
@@ -3327,6 +3475,41 @@
           "mode"
         ],
         "title": "MainModelSelection",
+        "type": "object"
+      },
+      "Material": {
+        "additionalProperties": false,
+        "properties": {
+          "material": {
+            "maxLength": 2400,
+            "title": "Material",
+            "type": "string"
+          },
+          "position": {
+            "maxLength": 400,
+            "minLength": 1,
+            "title": "Position",
+            "type": "string"
+          },
+          "source_ref": {
+            "format": "uuid",
+            "title": "Source Ref",
+            "type": "string"
+          },
+          "source_version": {
+            "maxLength": 160,
+            "minLength": 1,
+            "title": "Source Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "source_ref",
+          "position",
+          "material",
+          "source_version"
+        ],
+        "title": "Material",
         "type": "object"
       },
       "McpConnectionDelete": {
@@ -9479,6 +9662,271 @@
         "title": "SchedulingPublic",
         "type": "object"
       },
+      "SemanticAnalysis": {
+        "properties": {
+          "draft": {
+            "default": "",
+            "maxLength": 4000,
+            "title": "Draft",
+            "type": "string"
+          },
+          "sources": {
+            "items": {
+              "$ref": "#/components/schemas/Material"
+            },
+            "maxItems": 8,
+            "minItems": 1,
+            "title": "Sources",
+            "type": "array"
+          },
+          "task": {
+            "default": "discover",
+            "enum": [
+              "discover",
+              "review"
+            ],
+            "title": "Task",
+            "type": "string"
+          }
+        },
+        "required": [
+          "sources"
+        ],
+        "title": "SemanticAnalysis",
+        "type": "object"
+      },
+      "SemanticFieldChange": {
+        "additionalProperties": false,
+        "properties": {
+          "after": {
+            "title": "After",
+            "type": "string"
+          },
+          "before": {
+            "title": "Before",
+            "type": "string"
+          },
+          "field": {
+            "title": "Field",
+            "type": "string"
+          }
+        },
+        "required": [
+          "field",
+          "before",
+          "after"
+        ],
+        "title": "SemanticFieldChange",
+        "type": "object"
+      },
+      "SemanticOpenResult": {
+        "additionalProperties": false,
+        "properties": {
+          "columns": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Columns",
+            "type": "array"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "draft_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Draft Id"
+          },
+          "proposal": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/JsonValue"
+            },
+            "title": "Proposal",
+            "type": "object"
+          },
+          "result_ref": {
+            "format": "uuid",
+            "title": "Result Ref",
+            "type": "string"
+          },
+          "reusable": {
+            "title": "Reusable",
+            "type": "boolean"
+          },
+          "status": {
+            "enum": [
+              "active",
+              "confirmed",
+              "dismissed",
+              "saved"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "result_ref",
+          "created_at",
+          "columns",
+          "status",
+          "reusable"
+        ],
+        "title": "SemanticOpenResult",
+        "type": "object"
+      },
+      "SemanticOption": {
+        "additionalProperties": false,
+        "properties": {
+          "description": {
+            "title": "Description",
+            "type": "string"
+          },
+          "id": {
+            "pattern": "^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "unit": {
+            "title": "Unit",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          },
+          "versionId": {
+            "pattern": "^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$",
+            "title": "Versionid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "versionId",
+          "name",
+          "description",
+          "unit",
+          "version"
+        ],
+        "title": "SemanticOption",
+        "type": "object"
+      },
+      "SemanticResultDecision": {
+        "additionalProperties": false,
+        "properties": {
+          "action": {
+            "enum": [
+              "confirm",
+              "dismiss",
+              "save"
+            ],
+            "title": "Action",
+            "type": "string"
+          },
+          "fields": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "$ref": "#/components/schemas/JsonValue"
+                },
+                "maxProperties": 32,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Fields"
+          },
+          "result_ref": {
+            "format": "uuid",
+            "title": "Result Ref",
+            "type": "string"
+          }
+        },
+        "required": [
+          "result_ref",
+          "action"
+        ],
+        "title": "SemanticResultDecision",
+        "type": "object"
+      },
+      "SemanticResults": {
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/SemanticOpenResult"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "SemanticResults",
+        "type": "object"
+      },
+      "SemanticRevisionPreview": {
+        "additionalProperties": false,
+        "properties": {
+          "changes": {
+            "items": {
+              "$ref": "#/components/schemas/SemanticFieldChange"
+            },
+            "title": "Changes",
+            "type": "array"
+          },
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "code",
+          "changes"
+        ],
+        "title": "SemanticRevisionPreview",
+        "type": "object"
+      },
+      "SemanticSuggestions": {
+        "properties": {
+          "candidates": {
+            "items": {
+              "$ref": "#/components/schemas/Candidate"
+            },
+            "maxItems": 12,
+            "title": "Candidates",
+            "type": "array"
+          }
+        },
+        "required": [
+          "candidates"
+        ],
+        "title": "SemanticSuggestions",
+        "type": "object"
+      },
       "SessionAccepted": {
         "additionalProperties": false,
         "properties": {
@@ -11197,6 +11645,29 @@
         "title": "ToolSucceededPayload",
         "type": "object"
       },
+      "TrialResult": {
+        "properties": {
+          "matched": {
+            "title": "Matched",
+            "type": "boolean"
+          },
+          "rows": {
+            "title": "Rows",
+            "type": "integer"
+          },
+          "target_hash": {
+            "title": "Target Hash",
+            "type": "string"
+          }
+        },
+        "required": [
+          "matched",
+          "rows",
+          "target_hash"
+        ],
+        "title": "TrialResult",
+        "type": "object"
+      },
       "TriggerAdmission": {
         "additionalProperties": false,
         "properties": {
@@ -11666,6 +12137,21 @@
             ],
             "title": "Expiresat"
           },
+          "fields": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "$ref": "#/components/schemas/JsonValue"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Fields"
+          },
           "kind": {
             "enum": [
               "approval",
@@ -11674,6 +12160,21 @@
             ],
             "title": "Kind",
             "type": "string"
+          },
+          "options": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/SemanticOption"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Options"
           },
           "proposalDigest": {
             "pattern": "^[a-f0-9]{64}$",
@@ -11702,10 +12203,58 @@
             ],
             "title": "Reasoncode"
           },
+          "revisionPreview": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SemanticRevisionPreview"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
           "runVersion": {
             "minimum": 1,
             "title": "Runversion",
             "type": "integer"
+          },
+          "scopes": {
+            "anyOf": [
+              {
+                "items": {
+                  "additionalProperties": {
+                    "$ref": "#/components/schemas/JsonValue"
+                  },
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Scopes"
+          },
+          "semanticKind": {
+            "anyOf": [
+              {
+                "enum": [
+                  "choice",
+                  "result",
+                  "draft",
+                  "submit",
+                  "revision"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Semantickind"
           },
           "status": {
             "enum": [
@@ -13364,6 +13913,164 @@
         "summary": "Inspect Sandbox",
         "tags": [
           "analysis"
+        ]
+      }
+    },
+    "/v1/analysis/runs/{run_id}/semantic-results": {
+      "get": {
+        "operationId": "semantic_results_v1_analysis_runs__run_id__semantic_results_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Run Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-compass-context",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Compass-Context"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SemanticResults"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Semantic Results",
+        "tags": [
+          "sessions"
+        ]
+      },
+      "post": {
+        "operationId": "semantic_result_decision_v1_analysis_runs__run_id__semantic_results_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Run Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-compass-context",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Compass-Context"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SemanticResultDecision"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SemanticOpenResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Semantic Result Decision",
+        "tags": [
+          "sessions"
         ]
       }
     },
@@ -20771,6 +21478,216 @@
         "summary": "Tree",
         "tags": [
           "promptops"
+        ]
+      }
+    },
+    "/v1/semantic/suggestions": {
+      "post": {
+        "operationId": "suggestions_v1_semantic_suggestions_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-compass-context",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Compass-Context"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SemanticAnalysis"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SemanticSuggestions"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ModelErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ModelErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ModelErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ModelErrorResponse"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Suggestions",
+        "tags": [
+          "semantic"
+        ]
+      }
+    },
+    "/v1/semantic/trial": {
+      "post": {
+        "operationId": "binding_trial_v1_semantic_trial_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-compass-context",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Compass-Context"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BindingTrial"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TrialResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ModelErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ModelErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ModelErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ModelErrorResponse"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Binding Trial",
+        "tags": [
+          "semantic"
         ]
       }
     }

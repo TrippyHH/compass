@@ -8,7 +8,6 @@ from uuid import uuid4
 from compass_agent.context_runtime.contracts import ContextRequest
 from compass_agent.context_runtime.pipeline import prepare_input
 from compass_agent.context_runtime.profiles import PHASES, Task
-from compass_agent.context_runtime.semantics import MetricCatalog
 from compass_agent.harness.context import AgentDefinition, build_messages
 from compass_agent.prompt_assets import factory_text
 from compass_agent.promptops import catalog
@@ -75,6 +74,7 @@ def test_published_composition_has_one_root_and_flat_list_fragments(system, monk
                 "policyDigest": info.policy_digest,
                 "manifestDigest": info.manifest_digest,
                 "scopeProfile": scope,
+                "registry": True,
             }
             for task, scene in tasks.items():
                 for phase in PHASES:
@@ -107,7 +107,7 @@ def test_published_composition_has_one_root_and_flat_list_fragments(system, monk
                             ModelTokenLimits(max_input_tokens=98304, max_output_tokens=4096),
                             owner,
                             {"analysis": True, "model": True, "plugins": True},
-                            MetricCatalog(),
+                            None,
                             variables={
                                 "period": "本周",
                                 "unit": "元",

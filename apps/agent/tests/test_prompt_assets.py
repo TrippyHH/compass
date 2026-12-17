@@ -187,7 +187,7 @@ def test_upgrade_retains_legacy_publications_online_edits_pending_drafts_and_is_
         manifest = old_row.manifest.copy()
         result = synchronize(tx)
         assert result["assets"] == len(assets)
-        assert {"tools/database_query.json", "tools/todo_write.json"} <= assets.keys()
+        assert {"tools/query_metric.json", "tools/search_semantics.json"} <= assets.keys()
         assert result["drafts"] == ["support/starters/analysis.json"]
         preserved = tx.get(PromptGeneration, published["generation"])
         assert preserved is not None and preserved.manifest == manifest
@@ -248,3 +248,14 @@ def test_current_layout_snapshot_from_supported_previous_policy_can_restore(syst
         row = tx.get(PromptGeneration, restored["generation"])
         assert row is not None
         assert (row.policy_version, row.policy_digest) == catalog.current_policy()
+
+
+def test_tool_examples_validate_uuid_formats(system):
+    client, _ = system
+    first_release(client)
+    path = "tools/query_metric.json"
+    candidate = json.loads(catalog.bundled()[path])
+    candidate["examples"] = [
+        {"description": "查询已解析指标", "arguments": {"query_ref": "not-a-uuid"}}
+    ]
+    rejected_save(client, path, candidate)

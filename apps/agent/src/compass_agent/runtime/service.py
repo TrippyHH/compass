@@ -396,8 +396,20 @@ class RunService(RuntimeTurn):
         schedules = self.schedules if journal and journal.schedule_tools else None
         if schedules:
             capabilities |= await self.schedule_capabilities(context, journal, snapshot)
+        semantic = None
+        if journal and (getattr(journal, "context_binding", None) or {}).get("registry"):
+            from compass_agent.semantic.service import RegistryTools
+
+            semantic = RegistryTools(journal, context)
+            try:
+                grants = (await semantic.api("manifest"))["capabilities"]
+            except ModelError as exc:
+                journal.registry_issue = {"status": "unavailable", "code": exc.code}
+                grants = {}
+            capabilities = capabilities | {f"semantic_{k}" for k, v in grants.items() if v}
         catalog = CatalogContext(
             frozenset(capabilities),
+            semantics=semantic,
             sandbox=self.tool_loader.sandbox is not None,
             schedules=schedules,
             schedule_effect=execute_effect if schedules else None,

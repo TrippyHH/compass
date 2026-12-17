@@ -219,9 +219,57 @@ def test_published_assembly_matrix_and_durable_deliveries(targets):
             generation = binding["generation"]
             scope = account.scope
             assert isinstance(scope, TenantScope)
+            scene_request = ContextRequest(
+                str(uuid4()),
+                "model:scene",
+                str(scope.tenant_id),
+                str(scope.workspace_id),
+                binding["scopeProfile"],
+                "data_analysis",
+                "SC-03",
+                "query",
+                generation,
+                1,
+            )
             (scene_file,) = PromptReader.load_exact(tx, generation, ["support/routing/scenes.json"])
             scenes = json.loads(scene_file.body)["scenes"]
             assert len(scenes) == 40 and all(row["sop"] for row in scenes.values())
+            initial = {
+                "items": [
+                    {
+                        "kind": "term",
+                        "name": "返工",
+                        "summary": "复验未通过后的修复",
+                        "grain": "每件",
+                    }
+                ],
+                "owner_clarifications": [{"mention": "返工量", "definition": "按验收日期去重计件"}],
+            }
+            for search in ({},):
+                compiled = prepare_input(
+                    tx,
+                    scene_request,
+                    {**binding, **search, "registry": {"pins": []}},
+                    GenerateInput(messages=[ChatMessage(role="user", content="看看近期经营变化")]),
+                    LIMITS,
+                    account,
+                    {"analysis": True, "model": True, "plugins": False},
+                    dictionary,
+                    variables={},
+                    as_of=date(2026, 1, 1),
+                    registry_context=initial,
+                )
+                system, first, *turns = compiled.request.messages
+                assert turns[-1].role == "user"
+                assert "看看近期经营变化" in (turns[-1].content or "")
+                assert "按验收日期去重计件" in (turns[-1].content or "")
+                assert "按验收日期去重计件" not in (first.content or "")
+                assert system.role == "system" and scenes["SC-03"]["sop"] in system.content
+                assert scenes["SC-01"]["sop"] not in system.content
+                assert (
+                    first.role == "user"
+                    and json.loads(first.content or "{}")["items"] == initial["items"]
+                )
         assert samples == 80
         asyncio.run(exercise_deliveries(engine, store, key, owner))
         asyncio.run(exercise_classifiers(engine, store, owner))
@@ -526,3 +574,40 @@ async def exercise_classifiers(engine, store, owner):
     finally:
         root.end()
         metrics.shutdown()
+
+
+@pytest.mark.parametrize(("search", "key"), [(False, "registry")])
+def test_empty_registry_release_accepts_and_pins_first_run(targets, monkeypatch, search, key):
+    from compass_agent.semantic import client
+
+    url, _ = targets("empty_registry")
+    db.migrate()
+    engine = install_prompts(create_engine(url))
+    workspace = uuid4()
+    owner = CHAT.model_copy(
+        update={"scope": TenantScope(kind="tenant", tenant_id=uuid4(), workspace_id=workspace)}
+    )
+    settings = Settings(
+        compass_semantic_workspaces=str(workspace),
+        compass_context_runtime_enabled=True,
+    )
+    store = RuntimeStore(engine, Fernet.generate_key().decode(), settings=settings)
+    store.ready = True
+    command = SessionSubmit.model_validate(
+        {
+            "requestId": str(uuid4()),
+            "question": "我部门的指标如何计算？",
+            "selection": {"mode": "fixed", "provider_id": str(PROVIDER_ID)},
+        }
+    )
+    monkeypatch.setattr(client, "request", lambda *_: {"manifest_hash": "e" * 64, "releases": []})
+    try:
+        run_id = UUID(store.submit(command, owner)["runId"])
+        binding = store.read_run(run_id).config_snapshot["contextRuntime"]
+        assert ("registry" in binding) is not search
+        assert binding[key] == {
+            "pins": [],
+            "manifest": "e" * 64,
+        }
+    finally:
+        engine.dispose()
