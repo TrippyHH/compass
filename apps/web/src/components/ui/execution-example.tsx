@@ -115,7 +115,7 @@ export function UiExecutionExample() {
           </UiButton>
         ))}
       </div>
-      <UiExecutionTree defaultExpanded nodes={executionExample(status)} />
+      <UiExecutionTree nodes={executionExample(status)} defaultExpanded />
     </div>
   );
 }

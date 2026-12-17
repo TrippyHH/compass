@@ -9,10 +9,10 @@ from uuid import uuid4
 
 import httpx
 import pytest
+from compass_agent.api.models import get_model_service
 from compass_agent.llm.errors import RuntimeFailure
 from compass_agent.llm.systemone_decision import validate_answers
 from compass_agent.main import app
-from compass_agent.model_api import get_model_service
 from compass_agent.models.errors import ModelError
 from compass_agent.models.service import create_runtime
 from compass_agent.schemas import ChatMessage, DecisionQuestion, ModelEvent, ToolCall
@@ -371,7 +371,7 @@ def test_sse_public_contract_has_one_final_and_no_reasoning_text(system):
     try:
         with (
             patch(
-                "compass_agent.model_api.get_settings",
+                "compass_agent.api.models.get_settings",
                 return_value=Settings(compass_agent_service_token="unit-service-token"),
             ),
             TestClient(app) as client,

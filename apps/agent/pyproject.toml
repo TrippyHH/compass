@@ -24,6 +24,8 @@ dependencies = [
   "opentelemetry-exporter-otlp-proto-http==1.45.2",
   "pymysql[rsa]>=1.2.1,<2",
   "pglast>=7,<8",
+  "opensandbox==1.2.0",
+  "httpx2>=2,<3",
 ]
 
 [build-system]

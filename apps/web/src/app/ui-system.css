@@ -48,13 +48,14 @@
   border-radius: var(--radius-panel);
   background: var(--surface);
 }
-.ui-panel h3 {
+.ui-panel h3,
+.ui-dialog h2 {
   margin: 0;
   color: var(--ink);
   font-size: var(--text-title);
   line-height: 1.35;
 }
-.ui-panel h4 {
+.ui-guide .ui-panel h3 {
   font-size: var(--text-control);
   font-weight: 650;
 }
@@ -115,6 +116,10 @@
 }
 .ui-button:disabled {
   opacity: 0.58;
+}
+.ui-button[aria-busy="true"] {
+  opacity: 1;
+  cursor: progress;
 }
 @media (hover: hover) and (pointer: fine) {
   .ui-button[data-variant="primary"]:not(:disabled):hover {
@@ -340,7 +345,7 @@
   border-radius: var(--radius-panel);
   background: var(--surface-subtle);
 }
-.ui-guide-header h2 {
+.ui-guide-header h1 {
   color: var(--ink);
   font-size: clamp(1.5rem, 3vw, 2rem);
   font-weight: 650;
@@ -374,7 +379,7 @@
   gap: var(--space-3);
   scroll-margin-top: var(--space-5);
 }
-.ui-guide-section > h3 {
+.ui-guide-section > h2 {
   font-size: var(--text-title);
   font-weight: 650;
 }
@@ -422,7 +427,7 @@
 .ui-guide-example .ui-field {
   max-width: 24rem;
 }
-.ui-guide-feedback:not(:has(p)) {
+.ui-guide-feedback:empty {
   height: 0;
   margin-top: calc(-1 * var(--space-3));
 }
@@ -631,4 +636,25 @@
     grid-template-columns: minmax(0, 1fr);
     padding-left: 0;
   }
+}
+
+.analysis-chart {
+  margin: 1rem 0;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  overflow: hidden;
+}
+.analysis-chart img {
+  display: block;
+  width: 100%;
+  height: auto;
+  background: white;
+}
+.analysis-chart figcaption {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.75rem 1rem;
+  font-size: 0.875rem;
 }

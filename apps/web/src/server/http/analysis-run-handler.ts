@@ -6,6 +6,7 @@ import type { TrustedModelContext } from "../modules/models/public";
 import { ApplicationError, reject } from "../platform/errors";
 import {
   analysisErrorTraceHeaders,
+  analysisArtifactAgent,
   cancelAnalysisRunAgent,
   startAnalysisRunAgent,
   workflowAssetAgent,
@@ -37,6 +38,7 @@ const patchInput = z.strictObject({
   status: z.enum(["active", "disabled"]),
   metadataRevision: z.number().int().positive().lt(2147483647),
 });
+const confirmInput = patchInput.pick({ name: true });
 const assetQuery = z.strictObject({
   tenantId: uuid,
   workspaceId: uuid,
@@ -93,29 +95,58 @@ export async function handleAnalysisRunRequest(request: Request, token: string):
     const url = new URL(request.url);
     const route = url.pathname.slice("/api/web/v1/".length);
     const segments = route.split("/");
+    if (
+      segments.length === 5 &&
+      segments[1] === "runs" &&
+      segments[3] === "artifacts" &&
+      request.method === "GET"
+    ) {
+      runId = uuid.parse(segments[2]);
+      const artifactId = uuid.parse(segments[4]);
+      if (new Set(url.searchParams.keys()).size !== url.searchParams.size)
+        reject("validation_failed");
+      const scope = cancelInput.parse(Object.fromEntries(url.searchParams));
+      const authorized = await execute(token, "query", ({ models }) =>
+        models.authorize(token, { kind: "tenant", purpose: "chat", ...scope }),
+      ).catch((error: unknown) => {
+        authorizationFailed = true;
+        throw error;
+      });
+      context = authorized.value;
+      revision = authorized.viewRevision;
+      return await analysisArtifactAgent({
+        runId,
+        artifactId,
+        context,
+        revision,
+        signal: request.signal,
+      });
+    }
     const assetRequest = segments[1] === "workflows";
     if (assetRequest) {
       const draft = segments[2] === "drafts";
-      const confirmRequest = draft && segments.length === 5 && segments[4] === "confirm";
-      const draftRead = draft && segments.length === 4 && request.method === "GET";
-      const assetRequest =
-        !draft && segments.length <= 3 && ["GET", "PATCH"].includes(request.method);
-      if (!draftRead && !assetRequest && !(confirmRequest && request.method === "POST"))
+      const confirming = draft && request.method === "POST";
+      if (
+        draft
+          ? !(
+              (request.method === "GET" && segments.length === 4) ||
+              (confirming && segments.length === 5 && segments[4] === "confirm")
+            )
+          : segments.length > 3 ||
+            (request.method !== "GET" && !(request.method === "PATCH" && segments.length === 3))
+      )
         reject("not_found");
       const draftId = draft ? uuid.parse(segments[3]) : undefined;
       const assetId = !draft && segments.length === 3 ? uuid.parse(segments[2]) : undefined;
-      if (request.method === "PATCH" && !assetId) reject("not_found");
       if (request.method !== "GET") {
         requireSameOrigin(request);
         requireCsrf(request, token);
       }
       const { cursor, ...scope } = assetQuery.parse(Object.fromEntries(url.searchParams));
       if ((assetId || draftId) && cursor) reject("validation_failed");
-      const confirm = confirmRequest
-        ? z.strictObject({ name: z.string().trim().min(1).max(80) }).parse(await readJson(request))
-        : undefined;
       const patch =
         request.method === "PATCH" ? patchInput.parse(await readJson(request)) : undefined;
+      const confirm = confirming ? confirmInput.parse(await readJson(request)) : undefined;
       const authorized = await execute(token, "query", ({ models }) =>
         models.authorize(token, { kind: "tenant", purpose: "chat", ...scope }),
       ).catch((error: unknown) => {
@@ -151,8 +182,8 @@ export async function handleAnalysisRunRequest(request: Request, token: string):
         requestId: value.requestId,
         question: value.question,
         history: value.history,
-        ...(value.showcase && { showcase: value.showcase }),
-        ...(value.workflowAssetRef && { workflowAssetRef: value.workflowAssetRef }),
+        ...(value.showcase ? { showcase: value.showcase } : {}),
+        ...(value.workflowAssetRef ? { workflowAssetRef: value.workflowAssetRef } : {}),
         ...(value.constraints && {
           constraints: {
             plan: value.constraints.plan ?? "auto",

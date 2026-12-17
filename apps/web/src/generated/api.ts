@@ -55,6 +55,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/analysis/runs/{run_id}/artifacts/{artifact_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Artifact */
+        get: operations["read_artifact_v1_analysis_runs__run_id__artifacts__artifact_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/analysis/runs/{run_id}/cancel": {
         parameters: {
             query?: never;
@@ -66,6 +83,23 @@ export interface paths {
         put?: never;
         /** Cancel Run */
         post: operations["cancel_run_v1_analysis_runs__run_id__cancel_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/analysis/runs/{run_id}/sandboxes/{allocation_id}/inspect": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Inspect Sandbox */
+        post: operations["inspect_sandbox_v1_analysis_runs__run_id__sandboxes__allocation_id__inspect_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -239,6 +273,59 @@ export interface paths {
         get: operations["demo_overview"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/mcp/connections": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Connections */
+        get: operations["list_connections_v1_mcp_connections_get"];
+        put?: never;
+        /** Create Connection */
+        post: operations["create_connection_v1_mcp_connections_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/mcp/connections/{connection_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete Connection */
+        delete: operations["delete_connection_v1_mcp_connections__connection_id__delete"];
+        options?: never;
+        head?: never;
+        /** Update Connection */
+        patch: operations["update_connection_v1_mcp_connections__connection_id__patch"];
+        trace?: never;
+    };
+    "/v1/mcp/connections/{connection_id}/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Discover */
+        post: operations["discover_v1_mcp_connections__connection_id__test_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1496,6 +1583,120 @@ export interface components {
              */
             provider_id: string | null;
         };
+        /** McpConnectionDelete */
+        McpConnectionDelete: {
+            /** Revision */
+            revision: number;
+        };
+        /** McpConnectionList */
+        McpConnectionList: {
+            /** Items */
+            items: components["schemas"]["McpConnectionView"][];
+        };
+        /** McpConnectionSave */
+        McpConnectionSave: {
+            /**
+             * Enabled
+             * @default true
+             */
+            enabled: boolean;
+            /** Endpoint */
+            endpoint: string;
+            /**
+             * Max Inflight
+             * @default 1
+             */
+            max_inflight: number;
+            /** Name */
+            name: string;
+            /**
+             * Required
+             * @default false
+             */
+            required: boolean;
+            /** Revision */
+            revision: number;
+            /**
+             * Selected Tools
+             * @default all
+             */
+            selected_tools: "all" | string[];
+            /**
+             * Token
+             * @default null
+             */
+            token: string | null;
+            /** Tool Policies */
+            tool_policies?: components["schemas"]["McpToolSelection"][];
+        };
+        /** McpConnectionView */
+        McpConnectionView: {
+            /** Enabled */
+            enabled: boolean;
+            /** Endpoint */
+            endpoint: string;
+            /** Has Token */
+            has_token: boolean;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Max Inflight */
+            max_inflight: number;
+            /** Name */
+            name: string;
+            /** Required */
+            required: boolean;
+            /** Revision */
+            revision: number;
+            /** Selected Tools */
+            selected_tools: "all" | string[];
+            /** Tool Policies */
+            tool_policies: components["schemas"]["McpToolSelection"][];
+        };
+        /** McpDiscoveredTool */
+        McpDiscoveredTool: {
+            /** Description */
+            description: string;
+            /** Input Schema */
+            input_schema: {
+                [key: string]: unknown;
+            };
+            /** Name */
+            name: string;
+            /**
+             * Output Schema
+             * @default null
+             */
+            output_schema: {
+                [key: string]: unknown;
+            } | null;
+        };
+        /** McpDiscoveryResult */
+        McpDiscoveryResult: {
+            /** Revision */
+            revision: number;
+            /** Tools */
+            tools: components["schemas"]["McpDiscoveredTool"][];
+        };
+        /** McpToolSelection */
+        McpToolSelection: {
+            /**
+             * Approval
+             * @default required
+             * @enum {string}
+             */
+            approval: "none" | "required";
+            /**
+             * Effect
+             * @default unknown
+             * @enum {string}
+             */
+            effect: "read_only" | "local_artifact" | "external_write" | "unknown";
+            /** Name */
+            name: string;
+        };
         /** ModelCapabilities */
         ModelCapabilities: {
             json_output: components["schemas"]["Capability"];
@@ -2123,6 +2324,27 @@ export interface components {
              */
             usage_complete: boolean;
         };
+        /** RunArtifact */
+        RunArtifact: {
+            /** Bytesize */
+            byteSize: number;
+            /** Id */
+            id: string;
+            /**
+             * Mediatype
+             * @constant
+             */
+            mediaType: "image/png";
+            /**
+             * Name
+             * @constant
+             */
+            name: "chart.png";
+            /** Stepid */
+            stepId: string;
+            /** Toolcallid */
+            toolCallId: string;
+        };
         /** RunAutonomyAction */
         RunAutonomyAction: {
             /**
@@ -2230,6 +2452,8 @@ export interface components {
         };
         /** RunCompleted */
         RunCompleted: {
+            /** Artifacts */
+            artifacts?: components["schemas"]["RunArtifact"][];
             /** File */
             file: components["schemas"]["AnalysisFileNone"] | components["schemas"]["AnalysisFileUnavailable"] | components["schemas"]["AnalysisFileReady"];
             /** Finalanswer */
@@ -2328,7 +2552,7 @@ export interface components {
              * Errorcode
              * @enum {string}
              */
-            errorCode: "model_failed" | "model_incomplete" | "model_unavailable" | "run_timeout" | "context_limit" | "workflow_unavailable" | "workflow_failed" | "step_limit" | "internal_error";
+            errorCode: "model_failed" | "model_incomplete" | "model_unavailable" | "run_timeout" | "context_limit" | "workflow_unavailable" | "workflow_failed" | "tool_catalog_limit" | "tool_setup_failed" | "step_limit" | "internal_error";
             /**
              * @description discriminator enum property added by openapi-typescript
              * @enum {string}
@@ -2476,16 +2700,17 @@ export interface components {
             /**
              * Continuation
              * @default apply_budget
-             * @constant
+             * @enum {string}
              */
-            continuation: "apply_budget";
+            continuation: "apply_budget" | "execute_tool";
             /**
              * Nodekey
              * @default budget_decision
-             * @constant
+             * @enum {string}
              */
-            nodeKey: "budget_decision";
-            proposal: components["schemas"]["BudgetProposal"];
+            nodeKey: "budget_decision" | "tool_approval";
+            /** Proposal */
+            proposal: components["schemas"]["BudgetProposal"] | components["schemas"]["ToolApprovalProposal"];
             /** Runid */
             runId: string;
             /**
@@ -2529,6 +2754,34 @@ export interface components {
              * @enum {string}
              */
             status: "running" | "completed" | "failed" | "canceled" | "waiting";
+        };
+        /** SandboxInspection */
+        SandboxInspection: {
+            /** Allocationid */
+            allocationId: string;
+            /**
+             * Chartsha256
+             * @default null
+             */
+            chartSha256: string | null;
+            /**
+             * Cleanup
+             * @enum {string}
+             */
+            cleanup: "confirmed" | "unconfirmed";
+            /** @default null */
+            result: components["schemas"]["JsonValue"];
+            /** Runid */
+            runId: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "ok" | "error" | "unknown";
+            /** Stepid */
+            stepId: string;
+            /** Toolcallid */
+            toolCallId: string;
         };
         /** SavedProvider */
         SavedProvider: {
@@ -2808,6 +3061,34 @@ export interface components {
              */
             type: "text_delta";
         };
+        /** ToolApprovalProposal */
+        ToolApprovalProposal: {
+            /** Argumentsdigest */
+            argumentsDigest: string;
+            /**
+             * Connectionid
+             * @default null
+             */
+            connectionId: string | null;
+            /**
+             * Connectionrevision
+             * @default null
+             */
+            connectionRevision: number | null;
+            /** Proposalid */
+            proposalId: string;
+            /**
+             * Schemahash
+             * @default null
+             */
+            schemaHash: string | null;
+            /** Summary */
+            summary: string;
+            /** Toolcallid */
+            toolCallId: string;
+            /** Toolname */
+            toolName: string;
+        };
         /** ToolCall */
         ToolCall: {
             function: components["schemas"]["ToolCallFunction"];
@@ -3009,7 +3290,7 @@ export interface components {
              * Purpose
              * @enum {string}
              */
-            purpose: "manage" | "test" | "chat" | "module_read" | "data_manage";
+            purpose: "manage" | "test" | "chat" | "module_read" | "data_manage" | "mcp_manage";
             /** Scope */
             scope: components["schemas"]["PlatformScope"] | components["schemas"]["TenantScope"];
         };
@@ -3251,6 +3532,86 @@ export interface operations {
             };
         };
     };
+    read_artifact_v1_analysis_runs__run_id__artifacts__artifact_id__get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-compass-context"?: string | null;
+            };
+            path: {
+                run_id: string;
+                artifact_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/png": unknown;
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelErrorResponse"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelErrorResponse"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelErrorResponse"];
+                };
+            };
+        };
+    };
     cancel_run_v1_analysis_runs__run_id__cancel_post: {
         parameters: {
             query?: never;
@@ -3276,6 +3637,86 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AnalysisCancelAck"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelErrorResponse"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelErrorResponse"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelErrorResponse"];
+                };
+            };
+        };
+    };
+    inspect_sandbox_v1_analysis_runs__run_id__sandboxes__allocation_id__inspect_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-compass-context"?: string | null;
+            };
+            path: {
+                run_id: string;
+                allocation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SandboxInspection"];
                 };
             };
             /** @description Unauthorized */
@@ -4083,6 +4524,407 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DemoOverview"];
+                };
+            };
+        };
+    };
+    list_connections_v1_mcp_connections_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-compass-context"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["McpConnectionList"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelErrorResponse"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelErrorResponse"];
+                };
+            };
+        };
+    };
+    create_connection_v1_mcp_connections_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-compass-context"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["McpConnectionSave"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["McpConnectionView"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelErrorResponse"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelErrorResponse"];
+                };
+            };
+        };
+    };
+    delete_connection_v1_mcp_connections__connection_id__delete: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-compass-context"?: string | null;
+            };
+            path: {
+                connection_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["McpConnectionDelete"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelErrorResponse"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelErrorResponse"];
+                };
+            };
+        };
+    };
+    update_connection_v1_mcp_connections__connection_id__patch: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-compass-context"?: string | null;
+            };
+            path: {
+                connection_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["McpConnectionSave"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["McpConnectionView"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelErrorResponse"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelErrorResponse"];
+                };
+            };
+        };
+    };
+    discover_v1_mcp_connections__connection_id__test_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-compass-context"?: string | null;
+            };
+            path: {
+                connection_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["McpDiscoveryResult"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelErrorResponse"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelErrorResponse"];
                 };
             };
         };

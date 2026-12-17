@@ -5,7 +5,6 @@ from uuid import uuid4
 
 import pytest
 from compass_agent.runtime.execution_trace import ExecutionTrace, preview
-from compass_agent.runtime.workflow_runner import execute_script
 from compass_agent.schemas import (
     ExecutionDisplay,
     ExecutionEnvironment,
@@ -16,6 +15,7 @@ from compass_agent.schemas import (
     ToolCall,
     ToolCallFunction,
 )
+from compass_agent.workflows.script import execute_script
 from pydantic import ValidationError
 
 

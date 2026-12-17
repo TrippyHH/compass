@@ -24,6 +24,7 @@ from compass_agent.schemas import (
     ToolFinished,
     ToolStarted,
 )
+from compass_agent.tools.contracts import preview
 
 ACTIVE = {"preparing", "running"}
 TITLES = {
@@ -41,14 +42,6 @@ TITLES = {
     "submit_analysis": "核验并提交分析结果",
     "submit_database_result": "提交数据库查询结果",
 }
-
-
-def preview(value: str | None) -> str | None:
-    """Bound only content already approved by the tool's public projection."""
-    if value is None:
-        return None
-    raw = value.encode()
-    return value if len(raw) <= 900 else raw[:880].decode(errors="ignore") + "\n…（摘要已截断）"
 
 
 class ExecutionTrace:

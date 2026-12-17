@@ -25,7 +25,8 @@ type Options = {
   callId?: string;
   providerId?: string;
   stream?: boolean;
-  onStreamFailure: (error: unknown) => Promise<void>;
+  timeoutMs?: number;
+  onStreamFailure?: (error: unknown) => Promise<void>;
 };
 
 async function boundedJson(response: Response): Promise<unknown> {
@@ -83,7 +84,7 @@ export async function requestModelAgent(options: Options): Promise<Response> {
   const timer = setTimeout(() => {
     timedOut = true;
     abort.abort();
-  }, 190_000);
+  }, options.timeoutMs ?? 190_000);
   const cleanup = () => {
     clearTimeout(timer);
     options.signal.removeEventListener("abort", cancel);
@@ -234,7 +235,7 @@ function validatedStream(
         abort.abort();
         if (!canceled) {
           controller.error(protocolError());
-          await options.onStreamFailure(error);
+          await options.onStreamFailure?.(error);
         }
       } finally {
         await reader.cancel().catch(() => {});

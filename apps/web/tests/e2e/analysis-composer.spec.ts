@@ -85,10 +85,22 @@ async function enter(page: Page, context: BrowserContext) {
     const productModelCallId = "98900000-0000-4000-8000-000000000304";
     const answerStepId = "98900000-0000-4000-8000-000000000305";
     const answerModelCallId = "98900000-0000-4000-8000-000000000306";
-    const text = Array.from(
+    const analysisNotes = Array.from(
       { length: 55 },
       (_, index) => `${index + 1}. 销售分析示例：先比较渠道表现，再核对商品与库存变化。`,
     ).join("\n");
+    const text = [
+      "## 销售表现",
+      "POS 渠道贡献了 **120 元**，口径见[分析说明](https://example.com/analysis)。",
+      "> 按实付金额汇总。",
+      "| 渠道 | 实付金额 | 对比时段 | 商品 |" +
+        "\n| --- | ---: | --- | --- |\n| POS | 120 元 | 上周 | 示例商品 |",
+      "```sql\nSELECT " + "channel_code, ".repeat(12) + "paid_cent FROM sales;\n```",
+      "- [x] 已核对渠道\n- [ ] 待核对库存",
+      '<script id="answer-script">window.answerScriptRan = true</script>',
+      "[不安全链接](javascript:alert%281%29)",
+      analysisNotes,
+    ].join("\n\n");
     const csv = "product,amount\n示例商品,120\n";
     const events = [
       { type: "run.started", payload: {} },
@@ -112,6 +124,7 @@ async function enter(page: Page, context: BrowserContext) {
           toolCallId: "channel_query",
           toolIndex: 1,
           toolKind: "retail_sales",
+          inputPreview: '{"dimension":"channel"}',
           params: {
             dimension: "channel",
             period: { start: "2025-11-24", end: "2025-11-30" },
@@ -127,6 +140,7 @@ async function enter(page: Page, context: BrowserContext) {
           toolIndex: 1,
           status: "ok",
           rowCount: 2,
+          resultPreview: '{"rows":[{"code":"POS","paidCent":"12000"}]}',
         },
       },
       { type: "step.finished", payload: { stepId: channelStepId, status: "completed" } },
@@ -167,6 +181,7 @@ async function enter(page: Page, context: BrowserContext) {
       { type: "step.finished", payload: { stepId: answerStepId, status: "completed" } },
       {
         type: "run.finished",
+        durationMs: 72000,
         payload: {
           status: "completed",
           finalAnswer: text,
@@ -232,10 +247,14 @@ async function installInteractiveRunFixture(
       const stepId = "98900000-0000-4000-8000-000000000902";
       const modelCallId = "98900000-0000-4000-8000-000000000903";
       const toolCallId = "interactive_channel_query";
-      const stats: { cancelCount: number; releaseTerminal: () => void } = {
+      const stats: { cancelCount: number; releaseTerminal: () => void; releaseTool: () => void } = {
         cancelCount: 0,
         releaseTerminal: () => undefined,
+        releaseTool: () => undefined,
       };
+      const toolReleased = new Promise<void>((resolve) => {
+        stats.releaseTool = resolve;
+      });
       let notifyCancel!: () => void;
       const cancelSeen = new Promise<void>((resolve) => {
         notifyCancel = resolve;
@@ -321,6 +340,21 @@ async function installInteractiveRunFixture(
                 type: "step.started",
                 payload: { stepId, stepIndex: 1, modelCallId },
               });
+              if (scenario === "cleanup_unconfirmed") {
+                const prepareTool = (status: "preparing" | "prepared") =>
+                  send({
+                    type: "stream.extension",
+                    payload: {
+                      name: "compass.tool.preparation",
+                      version: 1,
+                      required: false,
+                      data: { stepId, toolIndex: 1, status },
+                    },
+                  });
+                prepareTool("preparing");
+                await toolReleased;
+                prepareTool("prepared");
+              }
               send({
                 type: "tool.started",
                 payload: {
@@ -436,7 +470,10 @@ test("composer starts centered, docks on the first send, keeps history scrolling
   expect(initial!.y + initial!.height).toBeLessThan(page.viewportSize()!.height - 80);
   await expect(page.getByRole("button", { name: "发送消息", exact: true })).toBeDisabled();
   await expect(page.getByRole("button", { name: /深度思考|智能搜索/ })).toHaveCount(0);
-  await page.getByLabel("选择 Chat 主模型").selectOption(providerId);
+  const select = page.getByLabel("选择 Chat 主模型");
+  await expect(select).toHaveValue("auto");
+  await expect(select.locator("option:checked")).toHaveText("Auto");
+  await select.selectOption(providerId);
   await input.fill("分析销售趋势");
   await input.press("Shift+Enter");
   await expect(input).toHaveValue("分析销售趋势\n");
@@ -457,6 +494,7 @@ test("composer starts centered, docks on the first send, keeps history scrolling
     });
     await expect(state).toHaveAttribute("data-chat-state", "started");
     await expect(page.getByRole("button", { name: "停止任务", exact: true })).toBeVisible();
+    await expect(page.locator(".analysis-process-summary .analysis-loading-spinner")).toBeVisible();
     const pending = await form.boundingBox();
     expect(pending!.y).toBeGreaterThan(initial!.y);
     expect(pending!.height).toBeLessThan(initial!.height);
@@ -464,19 +502,41 @@ test("composer starts centered, docks on the first send, keeps history scrolling
   } finally {
     model.release();
   }
-  await expect(page.locator(".analysis-final-answer ol li").last()).toContainText("销售分析示例");
+  const answer = page.getByRole("region", { name: "最终回答" });
+  await expect(answer.locator(".analysis-markdown")).toHaveAttribute("data-revealing", "true");
+  await expect(page.locator(".analysis-process-toggle .analysis-loading-spinner")).toBeVisible();
+  await expect(answer.getByRole("heading", { name: "销售表现", level: 2 })).toBeVisible();
+  await expect(answer.getByRole("table").getByRole("cell", { name: "120 元" })).toBeVisible();
+  await expect(answer.getByRole("link", { name: "分析说明" })).toHaveAttribute(
+    "href",
+    "https://example.com/analysis",
+  );
+  await expect(answer.getByRole("checkbox", { checked: true })).toBeDisabled();
+  await expect(answer.locator("strong").first()).toHaveText("120 元");
+  await expect(answer.locator("blockquote")).toContainText("按实付金额汇总。");
+  await expect(answer.locator("pre code")).toContainText("paid_cent FROM sales;");
+  await expect(answer.locator("ol > li")).toHaveCount(55);
+  await expect(answer.locator(".analysis-markdown")).toHaveAttribute("data-revealing", "false");
+  await expect(answer.locator("#answer-script")).toHaveCount(0);
+  await expect(answer.locator('a[href^="javascript:"]')).toHaveCount(0);
   await expect(page.getByRole("button", { name: "停止任务", exact: true })).toHaveCount(0);
-  const process = page.getByRole("button", { name: /分析过程/ });
+  const process = page.getByRole("button", { name: "用时 1 分 12 秒", exact: true });
   await expect(process).toHaveAttribute("aria-expanded", "false");
+  await expect(process.locator(".analysis-loading-spinner")).toHaveCount(0);
   await process.click();
   await expect(process).toHaveAttribute("aria-expanded", "true");
-  await expect(page.locator(".analysis-tool-card")).toHaveCount(2);
-  await expect(page.locator(".analysis-step .model-call-trace")).toHaveCount(2);
-  await expect(page.locator(".analysis-model-step .model-call-trace")).toHaveCount(1);
-  await expect(page.locator(".model-call-trace")).toHaveCount(3);
-  await page.locator(".analysis-step .model-call-trace summary").first().click();
-  await expect(page.getByRole("button", { name: "复制调用编号" }).first()).toBeVisible();
-  await expect(page.locator(".analysis-final-answer ol li").last()).toContainText("销售分析示例");
+  const toolCards = page.locator(".analysis-tool-card");
+  await expect(toolCards.locator("summary > strong")).toHaveText([
+    "比较渠道实付金额",
+    "查询 POS 渠道商品明细",
+  ]);
+  await toolCards.first().locator("summary").click();
+  await expect(toolCards.first()).toContainText("返回 2 条记录。");
+  await expect(toolCards.first()).toContainText("调用入参");
+  await expect(toolCards.first()).toContainText('"paidCent":"12000"');
+  await expect(page.locator(".model-chat-turn")).not.toContainText(
+    /模型调用|调用信息|调用编号|轮工具调用|第 \d 轮|channel_query/,
+  );
   await expect(page.locator(".analysis-file-card")).toContainText(`retail-products-`);
   const history = page.locator(".model-chat-history");
   expect(await history.evaluate((element) => element.scrollHeight > element.clientHeight)).toBe(
@@ -493,7 +553,7 @@ test("composer starts centered, docks on the first send, keeps history scrolling
   await expect(state).toHaveAttribute("data-chat-state", "empty");
   await expect(history).toHaveCount(0);
   await expect(input).toHaveValue("");
-  await expect(page.getByLabel("选择 Chat 主模型")).toHaveValue("");
+  await expect(select).toHaveValue("auto");
 });
 
 test("completed answers enter follow-up history and delivered CSV files download by server filename", async ({
@@ -551,12 +611,24 @@ test("cleanup_unconfirmed leaves unfinished tool cards uncertain", async ({ page
   await page.getByLabel("选择 Chat 主模型").selectOption(providerId);
   await page.getByLabel("分析问题").fill("触发清理待确认");
   await page.getByRole("button", { name: "发送消息", exact: true }).click();
+  const preparing = page.locator(".analysis-tool-preparation");
+  await expect(preparing).toHaveText("正在准备工具调用 1");
+  await expect(preparing.locator(".analysis-loading-spinner")).toBeVisible();
+  await expect(page.locator(".analysis-tool-card")).toHaveCount(0);
+  const progressSpinner = page.locator(".analysis-process-toggle .analysis-loading-spinner");
+  await expect(progressSpinner).toBeVisible();
+  await page.evaluate(() => Reflect.get(window, "__compassAnalysisFixtureStats").releaseTool());
+  await expect(preparing).toHaveCount(0);
   await expect(page.locator(".analysis-tool-card")).toHaveCount(1);
+  await expect(page.locator(".analysis-tool-card .analysis-loading-spinner")).toBeVisible();
+  await expect(progressSpinner).toBeVisible();
+  await expect(page.locator(".analysis-process-toggle")).toContainText("执行中");
   await page.getByRole("button", { name: "停止任务", exact: true }).click();
 
   await expect(page.locator(".analysis-tool-card .analysis-status-chip")).toHaveText("结果待确认");
   await releaseFixtureTerminal(page);
   await expect(page.locator(".analysis-run-notice")).toContainText("终止清理失败");
+  await expect(progressSpinner).toHaveCount(0);
   await expect(page.locator(".analysis-tool-card .analysis-status-chip")).toHaveText("结果待确认");
   await expect(page.locator(".analysis-tool-card .analysis-status-chip")).not.toHaveText("已终止");
 });
@@ -573,14 +645,14 @@ test("already_terminal waits for the original clean stream before committing the
   await expect(page.locator(".analysis-tool-card")).toHaveCount(1);
   await page.getByRole("button", { name: "停止任务", exact: true }).click();
 
-  await expect(page.locator(".analysis-run-header > .analysis-status-chip")).toHaveText(
+  await expect(page.locator(".analysis-run-header").getByRole("status")).toHaveText(
     "已结束，等待结果",
   );
   await expect(page.locator(".analysis-final-answer")).toHaveCount(0);
-  const processToggle = page.getByRole("button", { name: /分析过程/ });
-  await page.locator(".analysis-step .model-call-trace summary").click();
-  await page.getByRole("button", { name: "复制调用编号" }).focus();
-  await expect(page.getByRole("button", { name: "复制调用编号" })).toBeFocused();
+  const processToggle = page.locator(".analysis-process-toggle");
+  const toolSummary = page.locator(".analysis-tool-card summary");
+  await toolSummary.focus();
+  await expect(toolSummary).toBeFocused();
   await releaseFixtureTerminal(page);
   await expect(page.locator(".analysis-final-answer")).toContainText("原结果流确认后的完整回答。");
   await expect(processToggle).toHaveAttribute("aria-expanded", "false");
@@ -599,7 +671,7 @@ test("already_terminal with a broken original stream withholds results and expla
   await expect(page.locator(".analysis-tool-card")).toHaveCount(1);
   await page.getByRole("button", { name: "停止任务", exact: true }).click();
 
-  await expect(page.locator(".analysis-run-header > .analysis-status-chip")).toHaveText(
+  await expect(page.locator(".analysis-run-header").getByRole("status")).toHaveText(
     "已结束，等待结果",
   );
   await releaseFixtureTerminal(page);
@@ -721,8 +793,19 @@ for (const width of [375, 768, 1440]) {
     await select.selectOption(providerId);
     await page.getByLabel("分析问题").fill("分析本月销售趋势");
     await send.click();
-    await expect(page.locator(".analysis-final-answer ol li").last()).toContainText("销售分析示例");
+    const answer = page.getByRole("region", { name: "最终回答" });
+    await expect(answer.locator("ol > li")).toHaveCount(55);
     await expectNoOverflow(page);
+    if (width === 375) {
+      for (const content of [
+        answer.getByRole("region", { name: "数据表格" }),
+        answer.locator("pre"),
+      ]) {
+        expect(await content.evaluate((element) => element.scrollWidth > element.clientWidth)).toBe(
+          true,
+        );
+      }
+    }
     const form = await page.locator(".analysis-composer").boundingBox();
     expect(page.viewportSize()!.height - (form!.y + form!.height)).toBeLessThan(90);
     await page.screenshot({ path: `../../work/993/composer-started-${width}.png`, fullPage: true });
@@ -798,7 +881,8 @@ test("planned Retail preset updates only the dock and hides completed tasks", as
         if (url.pathname !== "/api/web/v1/analysis/runs" || init?.method !== "POST")
           return fetchOriginal(input, init);
 
-        const { requestId } = JSON.parse(String(init.body)) as { requestId: string };
+        const { requestId, constraints } = JSON.parse(String(init.body));
+        if (constraints?.plan !== "required") throw new Error("Expected required plan");
         const runId = "98800000-0000-4000-8000-000000000011";
         const stepId = "98800000-0000-4000-8000-000000000012";
         const modelCallId = "98800000-0000-4000-8000-000000000013";
@@ -827,7 +911,6 @@ test("planned Retail preset updates only the dock and hides completed tasks", as
               optional: false,
               period: { start: "2025-11-17", end: "2025-11-24" },
               compareTo: { start: "2025-11-24", end: "2025-12-01" },
-              channelCode: id === "t2" ? "POS" : null,
               reason: null,
             });
             const action = (
@@ -894,30 +977,67 @@ test("planned Retail preset updates only the dock and hides completed tasks", as
 
   const input = page.getByRole("textbox", { name: "分析问题" });
   await page.getByRole("button", { name: "先列计划 · 渠道与商品诊断" }).click();
-  await expect(input).toHaveValue(/^比较 2025/);
+  await expect(input).toHaveValue(/^比较/);
   await expect(page.getByRole("checkbox", { name: "先列计划" })).toBeChecked();
-  await page.getByLabel("选择 Chat 主模型").selectOption("auto");
+  await expect(page.getByLabel("选择 Chat 主模型")).toHaveValue("auto");
   await page.getByRole("button", { name: "发送消息" }).click();
   const panel = page.getByRole("region", { name: "分析计划" });
-  const disclosure = panel.getByRole("button", { name: "展开分析计划" });
+  const disclosure = panel.getByRole("button");
+  const list = panel.getByRole("list", { name: "计划事项" });
+  const composer = page.locator(".analysis-composer");
+  const ring = panel.locator(".analysis-todo-ring-progress");
   await expect(disclosure).toHaveAttribute("aria-expanded", "false");
-  await expect(disclosure).toContainText("比较渠道实付金额");
-  await expect(panel.getByText("分析商品贡献")).toBeHidden();
+  await expect(disclosure).toHaveText("第 1 / 2 步·比较渠道实付金额");
+  await expect(ring).toHaveAttribute("stroke-dashoffset", "1");
+  await expect(list).toBeHidden();
+  await expect(page.locator(".analysis-todo + .analysis-composer-dock")).toBeVisible();
+  const composerBox = await composer.boundingBox();
+
+  await disclosure.hover();
+  await expect(disclosure).toHaveAttribute("aria-expanded", "true");
+  await expect(list.getByRole("listitem")).toHaveCount(2);
+  await expect(list.getByText("待处理", { exact: true })).toBeVisible();
   await expect(
-    page.locator(".analysis-composer-dock > .analysis-todo + .analysis-composer"),
+    list.locator('[aria-current="step"]').getByText("进行中", { exact: true }),
   ).toBeVisible();
-  await expect(panel.locator("[data-active=true]")).toHaveCSS("animation-name", "none");
+  await expect(list.locator('[aria-current="step"]')).toHaveCSS("animation-name", "none");
+  expect((await list.boundingBox())!.y).toBeLessThan((await disclosure.boundingBox())!.y);
+  expect(await composer.boundingBox()).toEqual(composerBox);
+  await list.hover();
+  await expect(list).toBeVisible();
+  await page.getByRole("button", { name: "新建对话" }).hover();
+  await expect(disclosure).toHaveAttribute("aria-expanded", "false");
+  await expect(list).toBeHidden();
+
   await disclosure.focus();
   await page.keyboard.press("Enter");
-  await expect(panel.getByRole("listitem")).toHaveCount(2);
-  await expect(panel.getByText("进行中", { exact: true })).toBeVisible();
+  await expect(list).toBeVisible();
+  await page.keyboard.press("Tab");
+  await expect(list).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(disclosure).toBeFocused();
+  await expect(list).toBeHidden();
 
   await page.evaluate(() => Reflect.get(window, "__finishM2Plan")());
-  await expect(panel.locator('[data-status="verified"] .analysis-todo-label')).toHaveCSS(
+  await expect(disclosure).toHaveText("第 2 / 2 步·分析商品贡献");
+  await expect(ring).toHaveAttribute("stroke-dashoffset", "0.5");
+  await expect(list).toBeHidden();
+  await page.setViewportSize({ width: 390, height: 520 });
+  await disclosure.click();
+  await expect(list.getByRole("listitem")).toHaveCount(2);
+  await expect(list.locator('[data-status="verified"] .analysis-todo-label')).toHaveCSS(
     "text-decoration-line",
     "line-through",
   );
-  await expect(panel.locator('[data-status="active"]')).toContainText("分析商品贡献");
+  await expect(list.locator('[aria-current="step"]')).toContainText("分析商品贡献");
+  await expectNoOverflow(page);
+  expect((await list.boundingBox())!.y).toBeGreaterThanOrEqual(0);
+  await page.setViewportSize({ width: 667, height: 320 });
+  const shortListBox = (await list.boundingBox())!;
+  expect(shortListBox.y).toBeGreaterThan((await disclosure.boundingBox())!.y);
+  expect(shortListBox.y + shortListBox.height).toBeLessThanOrEqual(320);
+  await disclosure.click();
+  await expect(list).toBeHidden();
   await expect(page.locator(".model-chat-turn")).not.toContainText("分析商品贡献");
 
   await page.evaluate(() => Reflect.get(window, "__finishM2Run")());

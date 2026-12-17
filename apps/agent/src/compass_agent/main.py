@@ -8,23 +8,32 @@ from sqlalchemy import func, select, text
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
+from compass_agent.api.mcp import router as mcp_router
+from compass_agent.api.models import ModelBoundaryMiddleware, error_response
+from compass_agent.api.models import router as model_router
+from compass_agent.api.retail import router as retail_connection_router
+from compass_agent.api.runs import router as run_router
+from compass_agent.api.workflows import router as workflow_asset_router
 from compass_agent.database import DemoSale, get_engine, get_session
 from compass_agent.llm.admission import ExecutionGate
-from compass_agent.model_api import ModelBoundaryMiddleware, error_response
-from compass_agent.model_api import router as model_router
 from compass_agent.models.entities import ModelCall, ModelChange, Provider
 from compass_agent.models.errors import ModelError
 from compass_agent.models.lifecycle import ExecutionTasks
 from compass_agent.observability.observer import Observer
-from compass_agent.retail_connection_api import router as retail_connection_router
-from compass_agent.retail_connection_entity import DataConnection
-from compass_agent.run_api import router as run_router
 from compass_agent.runtime.control import RunRegistry
 from compass_agent.schemas import DemoOverview, Health
 from compass_agent.settings import get_settings
-from compass_agent.workflow_asset_api import router as workflow_asset_router
-from compass_agent.workflow_assets import WorkflowAsset
-from compass_agent.workflow_drafts import WorkflowDrafts
+from compass_agent.tools.builtin.retail.entities import DataConnection
+from compass_agent.tools.contracts import ToolBatchPolicy
+from compass_agent.tools.loader import ToolLoader
+from compass_agent.tools.mcp.client import EndpointPolicy
+from compass_agent.tools.mcp.entities import McpConnection
+from compass_agent.tools.mcp.repository import McpRepository
+from compass_agent.tools.sandbox.allocations import Allocations
+from compass_agent.tools.sandbox.client import SandboxBackend
+from compass_agent.tools.sandbox.entities import SandboxAllocation
+from compass_agent.workflows.assets import WorkflowAsset
+from compass_agent.workflows.drafts import WorkflowDrafts
 
 
 @asynccontextmanager
@@ -38,10 +47,58 @@ async def lifespan(app):
     app.state.workflow_drafts = WorkflowDrafts()
     app.state.observation = Observer(settings)
     app.state.showcase_running = False
+    sandbox = (
+        SandboxBackend(
+            Allocations(
+                get_engine(), settings.compass_sandbox_host_id, slots=settings.compass_sandbox_slots
+            ),
+            domain=settings.compass_sandbox_domain,
+            api_key=settings.compass_sandbox_api_key.get_secret_value(),
+            image=settings.compass_sandbox_image,
+            volume_prefix=settings.compass_sandbox_volume_prefix,
+        )
+        if settings.compass_sandbox_enabled
+        else None
+    )
+    app.state.tool_loader = ToolLoader(
+        repository=lambda: McpRepository(get_engine(), settings.compass_model_encryption_key),
+        endpoints=EndpointPolicy(
+            settings.compass_mcp_allowed_origins, settings.compass_mcp_local_fixture_origins
+        ),
+        sandbox=sandbox,
+        policy=ToolBatchPolicy(
+            mode=settings.compass_tool_batch_mode, failure_mode=settings.compass_tool_failure_mode
+        ),
+    )
+    closing = asyncio.Event()
+
+    async def reconcile_sandboxes():
+        while not closing.is_set():
+            try:
+                await app.state.tool_loader.reconcile()
+            except Exception:
+                # Durable leases remain occupied; transient service failures are retried next tick.
+                import logging
+
+                logging.getLogger(__name__).warning("sandbox.reconcile_unavailable")
+            try:
+                await asyncio.wait_for(closing.wait(), timeout=5)
+            except TimeoutError:
+                pass
+
+    reconciler = asyncio.create_task(reconcile_sandboxes()) if sandbox else None
     try:
         yield
     finally:
         await app.state.run_registry.close()
+        closing.set()
+        if reconciler:
+            try:
+                async with asyncio.timeout(10):
+                    await asyncio.shield(reconciler)
+            except TimeoutError:
+                reconciler.cancel()
+                await asyncio.gather(reconciler, return_exceptions=True)
         await app.state.model_tasks.close()
         await asyncio.to_thread(app.state.observation.shutdown)
 
@@ -64,7 +121,7 @@ def readiness() -> Health:
     try:
         with get_engine().connect() as connection:
             revisions = connection.scalars(text("SELECT version_num FROM alembic_version")).all()
-            if revisions != ["0007"]:
+            if revisions != ["0008"]:
                 raise HTTPException(status_code=503, detail="Database or migration unavailable")
             # Resolve required columns without fetching configuration, credentials or call data.
             for model in (
@@ -74,6 +131,8 @@ def readiness() -> Health:
                 ModelCall,
                 DataConnection,
                 WorkflowAsset,
+                McpConnection,
+                SandboxAllocation,
             ):
                 connection.execute(select(model).limit(0))
     except SQLAlchemyError as exc:
@@ -113,6 +172,7 @@ def demo_overview(
 
 app.add_middleware(ModelBoundaryMiddleware)
 app.include_router(model_router)
+app.include_router(mcp_router)
 app.include_router(run_router)
 app.include_router(retail_connection_router)
 
@@ -124,7 +184,7 @@ async def model_error_handler(request, error):
 
 @app.exception_handler(RequestValidationError)
 async def request_validation_handler(request, error):
-    if request.url.path.startswith(("/v1/models", "/v1/analysis", "/v1/data/")):
+    if request.url.path.startswith(("/v1/models", "/v1/analysis", "/v1/data/", "/v1/mcp/")):
         return error_response(ModelError("validation_failed"))
     from fastapi.exception_handlers import request_validation_exception_handler
 

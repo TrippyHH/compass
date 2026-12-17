@@ -19,6 +19,7 @@ from compass_agent.schemas import (
     RunTerminalStatus,
     TrustedContext,
 )
+from compass_agent.tools.contracts import PhaseCanceled, StopRequested
 
 T = TypeVar("T")
 StopReason = Literal["user", "disconnected", "shutdown", "deadline"]
@@ -29,20 +30,6 @@ class RunCapacityExceeded(Exception):
 
 
 class RunRegistryClosed(Exception):
-    pass
-
-
-class StopRequested(Exception):
-    pass
-
-
-class PhaseCanceled(asyncio.CancelledError):
-    def __init__(self, *, cleanup_confirmed: bool):
-        self.cleanup_confirmed = cleanup_confirmed
-        super().__init__("run phase canceled")
-
-
-class ResourceUnconfirmed(Exception):
     pass
 
 

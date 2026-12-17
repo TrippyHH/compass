@@ -1,6 +1,6 @@
 # Agent / main 数据库
 
-Owner 为 `agent/main`，PostgreSQL 17。迁移唯一源为 [Alembic revisions](../../migrations/versions/)，受管工具为 [database.py](../../scripts/database.py)。当前版本 `0007`：保留 `0001` 的演示数据，0002 增加 `model_provider`、`model_change`、`model_call`，0003 将已有 `aliyun_decision` 绑定迁移为通用 `systemone_decision`，保持 ID、型号、凭据、配置版本和历史记录。0004 为调用表追加可空 `execution` JSON，记录至多两次尝试的安全摘要；旧行保持 null。0005 新增每个工作区一行的 `retail_connection`，配置密码加密，更新按 revision 比较。0006 将旧 Retail 记录复制为工作区默认连接，保留密码密文和 revision，再移除原表。新 `data_connection` 同时支持普通 PostgreSQL 与 MySQL。0007 追加 `workflow_asset`，保存工作区个人的 JS 源码、摘要与运行契约。Provider 凭据以 Fernet 密文保存；调用表仅保存元信息。
+Owner 为 `agent/main`，PostgreSQL 17。迁移唯一源为 [Alembic revisions](../../migrations/versions/)，受管工具为 [database.py](../../scripts/database.py)。当前版本 `0008`：保留 `0001` 的演示数据，0002 增加 `model_provider`、`model_change`、`model_call`，0003 将已有 `aliyun_decision` 绑定迁移为通用 `systemone_decision`，保持 ID、型号、凭据、配置版本和历史记录。0004 为调用表追加可空 `execution` JSON，记录至多两次尝试的安全摘要；旧行保持 null。0005 新增每个工作区一行的 `retail_connection`，配置密码加密，更新按 revision 比较。0006 将旧 Retail 记录复制为工作区默认连接，保留密码密文和 revision，再移除原表。新 `data_connection` 同时支持普通 PostgreSQL 与 MySQL。0007 追加 `workflow_asset`，保存工作区个人的 JS 源码、摘要与运行契约。Provider 凭据以 Fernet 密文保存；调用表仅保存元信息。
 
 ## 配置与执行
 
@@ -24,14 +24,14 @@ pnpm db:sql:check -F agent
 
 ## SQL 交付
 
-[manifest.json](sql/manifest.json) 登记工具版本、源路径、SHA-256 和固定区间。清单 sources 相对本目录，files 相对 sql/。[bootstrap.sql](sql/bootstrap.sql) 从空库安装 0007，受管增量覆盖 0001～0006。已有历史增量保留原字节。使用受管入口安装：
+[manifest.json](sql/manifest.json) 登记工具版本、源路径、SHA-256 和固定区间。清单 sources 相对本目录，files 相对 sql/。[bootstrap.sql](sql/bootstrap.sql) 从空库安装 0008，受管增量覆盖 0001～0007。已有历史增量保留原字节。使用受管入口安装：
 
 ```bash
-pnpm db:apply-sql -F agent -- --from empty --to 0007
-# 旧库按当前版本使用 --from 0001 至 --from 0005；已达目标时安全返回 already_applied。
+pnpm db:apply-sql -F agent -- --from empty --to 0008
+# 旧库按当前版本使用 --from 0001 至 --from 0007；已达目标时安全返回 already_applied。
 ```
 
-先完成供应与备份，停止模型写入，迁移 Agent 到 0007。按部署需要使用运行账号执行 seed 导入默认 Retail 连接，再发布两端应用。准备服务令牌、加密密钥与端点允许列表。数据库各自独立事务；任一步失败保留实际版本并停止功能开放。
+先完成供应与备份，停止模型写入，迁移 Agent 到 0008。按部署需要使用运行账号执行 seed 导入默认 Retail 连接，再发布两端应用。准备服务令牌、加密密钥与端点允许列表。数据库各自独立事务；任一步失败保留实际版本并停止功能开放。
 
 恢复方式为：停止模型写入，使用 PostgreSQL 17 `pg_dump` 保存原库，将备份恢复到新供应的 Agent 空库（`pg_restore --no-owner --role=compass_agent_owner`），配置原加密密钥，核验版本与受保护凭据可解密，再切换运行连接。保留旧库；本期不通过 downgrade 删除模型历史。生产备份还须采用部署方的受控存储与账号策略。
 
@@ -42,3 +42,9 @@ pnpm db:apply-sql -F agent -- --from empty --to 0007
 ## 0007 发布与应用回退
 
 停止新 Run 和配置写入，等待在途请求结束，备份库及加密密钥。执行受管 0007 迁移，再发布 Agent/Web 与生成契约。`readyz` 核对 0007。运行角色可读取、插入资产，只更新名称、启停状态、元数据版本和更新时间。回退到要求 0006 的构建时，将已验证的升级前备份恢复到独立应用库，核对连接配置与密钥后切换，保留 0007 库以便恢复源码资产。
+
+## 0008 工具执行配置与租约
+
+Feature 986，owner `agent/main`，起点 0007、终点 0008。唯一迁移源是 `migrations/versions/0008_tool_runtime.py`。新增 `mcp_connection` 与 `sandbox_allocation`，个人配置按 tenant/workspace/actor 隔离，工作卷按 host/slot 建立存活唯一约束。运行角色对连接具有 CRUD，对分配记录只有 SELECT/INSERT/UPDATE，保留审计和核对记录。
+
+先停止新 Run 和 MCP 写入、等待在途计算收口，备份数据库与加密密钥，再执行迁移并发布 Agent/Web 和生成契约。`readyz` 核对 0008。应用回退保留新表；切回要求 0007 的构建时，恢复升级前备份到独立应用库后切换连接，保留 0008 库与 NAS 租约供核对。严禁把未核实的未知租约或 NAS 目录直接释放给其他用户。

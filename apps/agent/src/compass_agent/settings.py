@@ -88,6 +88,17 @@ class Settings(BaseSettings):
     compass_data_allowed_endpoints: str = (
         "127.0.0.1:5432,localhost:5432,127.0.0.1:3306,localhost:3306,mysql:3306"
     )
+    compass_sandbox_enabled: bool = False
+    compass_sandbox_domain: str = "127.0.0.1:8112"
+    compass_sandbox_api_key: SecretStr = SecretStr("")
+    compass_sandbox_image: str = "compass-sandbox-python:lesson18"
+    compass_sandbox_host_id: str = "lesson18-local"
+    compass_sandbox_volume_prefix: str = "compass-sandbox-slot"
+    compass_sandbox_slots: int = Field(default=16, ge=1, le=256)
+    compass_mcp_allowed_origins: str = ""
+    compass_mcp_local_fixture_origins: str = ""
+    compass_tool_batch_mode: Literal["serial", "parallel"] = "serial"
+    compass_tool_failure_mode: Literal["stop", "continue"] = "stop"
     compass_retail_run_scope: str = ""
     compass_retail_run_readonly_dsn: SecretStr = SecretStr("")
 

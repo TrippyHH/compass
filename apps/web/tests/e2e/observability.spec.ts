@@ -1,4 +1,5 @@
-import { test, expect, type BrowserContext, type Locator, type Page } from "@playwright/test";
+import { test, expect, type BrowserContext, type Page, type Response } from "@playwright/test";
+import type { RunPacket } from "../../src/contracts/analysis-run";
 
 const origin = `http://127.0.0.1:${process.env.WEB_TEST_PORT ?? 8110}`;
 const tenantId = "99500000-0000-4000-8000-000000000010";
@@ -17,17 +18,17 @@ function waitForRun(page: Page) {
   );
 }
 
-async function checkCallDetails(page: Page, turn: Locator, traceId: string) {
-  const detail = turn.locator(".model-call-trace");
-  await detail.locator("summary").click();
-  const callId = await detail.locator("code").first().innerText();
-  expect(callId).toMatch(/^[0-9a-f-]{36}$/);
-  await detail.getByRole("button", { name: "复制调用编号" }).click();
-  await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe(callId);
-  await expect(detail).toContainText("本轮已采样");
-  await detail.getByRole("button", { name: "复制观测编号" }).click();
-  await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe(traceId);
-  return callId;
+async function modelCallId(response: Response) {
+  const step = (await response.text())
+    .split(/\r?\n/)
+    .filter((line) => line.startsWith("data: "))
+    .flatMap((line) => {
+      const { event } = JSON.parse(line.slice(6)) as RunPacket;
+      return event.type === "stream.batch" ? event.payload : [event];
+    })
+    .find((event) => event.type === "step.started");
+  expect(step).toBeDefined();
+  return step!.payload.modelCallId;
 }
 
 async function callRecord(context: BrowserContext, callId: string) {
@@ -38,7 +39,7 @@ async function callRecord(context: BrowserContext, callId: string) {
   return response.json();
 }
 
-test("completed and canceled runs retain copyable trace and model-call IDs", async ({
+test("completed and canceled runs retain trace and model-call correlation", async ({
   page,
   context,
   browser,
@@ -78,14 +79,14 @@ test("completed and canceled runs retain copyable trace and model-call IDs", asy
   const response = waitForRun(page);
   await page.getByLabel("分析问题").fill("比较昨日销售额");
   await page.getByRole("button", { name: "发送消息", exact: true }).click();
-  const headers = (await response).headers();
+  const completedRun = await response;
+  const headers = completedRun.headers();
   const trace = headers["x-compass-trace-id"];
   expect(trace).toMatch(/^[0-9a-f]{32}$/);
   expect(headers["x-compass-trace-sampled"]).toBe("1");
   const turn = page.locator(".model-chat-turn").last();
-  await expect(turn.locator(".analysis-run-header")).toContainText("已完成");
-  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
-  const completedCallId = await checkCallDetails(page, turn, trace);
+  await expect(turn.getByRole("region", { name: "最终回答" })).toBeVisible();
+  const completedCallId = await modelCallId(completedRun);
   expect(await callRecord(context, completedCallId)).toMatchObject({
     call_id: completedCallId,
     status: "completed",
@@ -93,13 +94,17 @@ test("completed and canceled runs retain copyable trace and model-call IDs", asy
   const slowResponse = waitForRun(page);
   await page.getByLabel("分析问题").fill("比较销售额 E2E_SLOW");
   await page.getByRole("button", { name: "发送消息", exact: true }).click();
-  const slowTrace = (await slowResponse).headers()["x-compass-trace-id"];
+  const canceledRun = await slowResponse;
+  const slowTrace = canceledRun.headers()["x-compass-trace-id"];
   expect(slowTrace).toMatch(/^[0-9a-f]{32}$/);
   expect(slowTrace).not.toBe(trace);
-  await expect(turn.locator(".model-call-trace")).toBeVisible();
+  await expect(turn.locator(".analysis-run-header").getByRole("status")).toHaveText(
+    "正在分析问题…",
+  );
   await page.getByRole("button", { name: "停止任务", exact: true }).click();
-  await expect(turn.locator(".analysis-run-header")).toContainText("已终止");
-  const canceledCallId = await checkCallDetails(page, turn, slowTrace);
+  await expect(turn.getByText("任务已终止", { exact: true })).toBeVisible();
+  const canceledCallId = await modelCallId(canceledRun);
+  await expect(turn).not.toContainText(/调用编号|观测编号|调用信息/);
   expect(await callRecord(context, canceledCallId)).toMatchObject({
     call_id: canceledCallId,
     status: "canceled",

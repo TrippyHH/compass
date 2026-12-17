@@ -2,7 +2,7 @@
 
 from types import SimpleNamespace
 
-from compass_agent.model_api import get_model_service
+from compass_agent.api.models import get_model_service
 from compass_agent.schemas import AvailableModel, AvailableModels
 from fastapi import Request
 

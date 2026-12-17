@@ -5,12 +5,12 @@ import json
 from uuid import uuid4
 
 import pytest
+from compass_agent.harness.controlled_run import RETAIL_PLAN_PRESET
 from compass_agent.models import RoutingGrant
 from compass_agent.models.errors import ModelError
 from compass_agent.routing.dictionary import catalog, features_for, validate_intent
 from compass_agent.routing.prompts import OFF_TOPIC_PROMPT
 from compass_agent.routing.service import RoutingService
-from compass_agent.runtime.controlled_run import RETAIL_PLAN_PRESET
 from compass_agent.schemas import ChatCallInput, Intent, MainModelSelection
 from compass_agent.settings import Settings
 from pydantic import ValidationError

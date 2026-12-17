@@ -30,6 +30,7 @@ return { status: "ok", evidenceRefs: [lead.evidenceRef, products.evidenceRef, re
 
 export function UiGuide() {
   const dialog = useRef<HTMLDialogElement>(null);
+  const input = useRef<HTMLInputElement>(null);
   const id = useId();
   const [name, setName] = useState("");
   const [attempted, setAttempted] = useState(false);
@@ -39,7 +40,7 @@ export function UiGuide() {
   return (
     <div className="ui-guide">
       <header className="ui-guide-header">
-        <h2>Compass UI 规范</h2>
+        <h1>Compass UI 规范</h1>
         <p>查看组件、操作状态与代码展示。示例与产品页面共用样式和组件。</p>
         <nav aria-label="规范章节">
           <a href="#ui-foundations">基础规范</a>
@@ -55,7 +56,7 @@ export function UiGuide() {
         id="ui-foundations"
         aria-labelledby="ui-foundations-title"
       >
-        <h3 id="ui-foundations-title">基础规范</h3>
+        <h2 id="ui-foundations-title">基础规范</h2>
         <dl className="ui-guide-colors">
           {colors.map(([label, token]) => (
             <div key={token}>
@@ -73,13 +74,13 @@ export function UiGuide() {
         </dl>
         <div className="ui-guide-grid">
           <section className="ui-panel">
-            <h4>文字层次</h4>
+            <h3>文字层次</h3>
             <p className="ui-guide-type-body">正文用来解释指标、结果和下一步。</p>
             <p className="ui-panel-description">控件与表单使用 14 px。标题使用 18 px。</p>
             <small className="ui-field-hint">辅助说明使用 12 px。</small>
           </section>
           <section className="ui-panel">
-            <h4>间距与边界</h4>
+            <h3>间距与边界</h3>
             <p className="ui-panel-description">
               以 4 px 为间距基准。卡片内边距 20 px，圆角 14 px，控件圆角 8 px。
             </p>
@@ -93,12 +94,12 @@ export function UiGuide() {
         id="ui-components"
         aria-labelledby="ui-components-title"
       >
-        <h3 id="ui-components-title">组件演示</h3>
+        <h2 id="ui-components-title">组件演示</h2>
         <div className="ui-guide-grid">
           <section className="ui-panel ui-guide-example">
-            <h4>按钮</h4>
+            <h3>按钮</h3>
             <div className="ui-actions">
-              <UiButton onClick={() => dialog.current?.showModal()}>打开确认</UiButton>
+              <UiButton onClick={() => input.current?.focus()}>填写名称</UiButton>
               <UiButton
                 variant="secondary"
                 onClick={() => {
@@ -113,7 +114,7 @@ export function UiGuide() {
             </div>
           </section>
           <section className="ui-panel ui-guide-example">
-            <h4>状态反馈</h4>
+            <h3>状态反馈</h3>
             <p className="ui-notice" data-tone="success">
               <CheckCircle2 size={17} aria-hidden="true" /> 工作流已保存
             </p>
@@ -130,7 +131,7 @@ export function UiGuide() {
       </section>
 
       <section className="ui-guide-section" id="ui-code" aria-labelledby="ui-code-title">
-        <h3 id="ui-code-title">代码展示</h3>
+        <h2 id="ui-code-title">代码展示</h2>
         <UiCodeBlock title="渠道分析编排" language="JavaScript" code={script} />
         <UiDisclosure label="查看组件用法">
           <UiCodeBlock
@@ -148,9 +149,9 @@ export function UiGuide() {
         id="ui-interaction"
         aria-labelledby="ui-interaction-title"
       >
-        <h3 id="ui-interaction-title">交互演示</h3>
+        <h2 id="ui-interaction-title">交互演示</h2>
         <div className="ui-panel ui-guide-example">
-          <h4>填写名称并确认保存</h4>
+          <h3>填写名称并确认保存</h3>
           <form
             className="ui-guide-example"
             noValidate
@@ -158,11 +159,13 @@ export function UiGuide() {
               event.preventDefault();
               setAttempted(true);
               if (name.trim()) dialog.current?.showModal();
+              else input.current?.focus();
             }}
           >
             <div className="ui-field">
               <label htmlFor={`${id}-name`}>工作流名称</label>
               <input
+                ref={input}
                 className="ui-input"
                 id={`${id}-name`}
                 value={name}
@@ -196,15 +199,13 @@ export function UiGuide() {
       </section>
 
       <dialog ref={dialog} className="ui-panel ui-dialog" aria-labelledby={`${id}-dialog-title`}>
-        <h3 id={`${id}-dialog-title`}>保存工作流</h3>
-        <p className="ui-panel-description">
-          将「{name.trim() || "渠道异动归因"}」保存为可复用的工作流。
-        </p>
+        <h2 id={`${id}-dialog-title`}>保存工作流</h2>
+        <p className="ui-panel-description">将「{name.trim()}」保存为可复用的工作流。</p>
         <form method="dialog" className="ui-actions">
           <UiButton type="submit" variant="secondary">
             暂不保存
           </UiButton>
-          <UiButton type="submit" onClick={() => setSavedName(name.trim() || "渠道异动归因")}>
+          <UiButton type="submit" onClick={() => setSavedName(name.trim())}>
             确认保存
           </UiButton>
         </form>

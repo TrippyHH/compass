@@ -2489,6 +2489,292 @@
       "title": "MainModelSelection",
       "type": "object"
     },
+    "McpConnectionDelete": {
+      "additionalProperties": false,
+      "properties": {
+        "revision": {
+          "minimum": 1,
+          "title": "Revision",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "revision"
+      ],
+      "title": "McpConnectionDelete",
+      "type": "object"
+    },
+    "McpConnectionList": {
+      "additionalProperties": false,
+      "properties": {
+        "items": {
+          "items": {
+            "$ref": "#/$defs/McpConnectionView"
+          },
+          "title": "Items",
+          "type": "array"
+        }
+      },
+      "required": [
+        "items"
+      ],
+      "title": "McpConnectionList",
+      "type": "object"
+    },
+    "McpConnectionSave": {
+      "additionalProperties": false,
+      "properties": {
+        "enabled": {
+          "default": true,
+          "title": "Enabled",
+          "type": "boolean"
+        },
+        "endpoint": {
+          "maxLength": 2048,
+          "minLength": 1,
+          "title": "Endpoint",
+          "type": "string"
+        },
+        "max_inflight": {
+          "default": 1,
+          "maximum": 2,
+          "minimum": 1,
+          "title": "Max Inflight",
+          "type": "integer"
+        },
+        "name": {
+          "maxLength": 80,
+          "minLength": 1,
+          "title": "Name",
+          "type": "string"
+        },
+        "required": {
+          "default": false,
+          "title": "Required",
+          "type": "boolean"
+        },
+        "revision": {
+          "minimum": 0,
+          "title": "Revision",
+          "type": "integer"
+        },
+        "selected_tools": {
+          "anyOf": [
+            {
+              "const": "all",
+              "type": "string"
+            },
+            {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            }
+          ],
+          "default": "all",
+          "title": "Selected Tools"
+        },
+        "token": {
+          "anyOf": [
+            {
+              "format": "password",
+              "type": "string",
+              "writeOnly": true
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Token"
+        },
+        "tool_policies": {
+          "items": {
+            "$ref": "#/$defs/McpToolSelection"
+          },
+          "maxItems": 256,
+          "title": "Tool Policies",
+          "type": "array"
+        }
+      },
+      "required": [
+        "revision",
+        "name",
+        "endpoint"
+      ],
+      "title": "McpConnectionSave",
+      "type": "object"
+    },
+    "McpConnectionView": {
+      "additionalProperties": false,
+      "properties": {
+        "enabled": {
+          "title": "Enabled",
+          "type": "boolean"
+        },
+        "endpoint": {
+          "title": "Endpoint",
+          "type": "string"
+        },
+        "has_token": {
+          "title": "Has Token",
+          "type": "boolean"
+        },
+        "id": {
+          "format": "uuid",
+          "title": "Id",
+          "type": "string"
+        },
+        "max_inflight": {
+          "title": "Max Inflight",
+          "type": "integer"
+        },
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "required": {
+          "title": "Required",
+          "type": "boolean"
+        },
+        "revision": {
+          "title": "Revision",
+          "type": "integer"
+        },
+        "selected_tools": {
+          "anyOf": [
+            {
+              "const": "all",
+              "type": "string"
+            },
+            {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            }
+          ],
+          "title": "Selected Tools"
+        },
+        "tool_policies": {
+          "items": {
+            "$ref": "#/$defs/McpToolSelection"
+          },
+          "title": "Tool Policies",
+          "type": "array"
+        }
+      },
+      "required": [
+        "id",
+        "revision",
+        "name",
+        "endpoint",
+        "has_token",
+        "enabled",
+        "required",
+        "max_inflight",
+        "selected_tools",
+        "tool_policies"
+      ],
+      "title": "McpConnectionView",
+      "type": "object"
+    },
+    "McpDiscoveredTool": {
+      "additionalProperties": false,
+      "properties": {
+        "description": {
+          "title": "Description",
+          "type": "string"
+        },
+        "input_schema": {
+          "additionalProperties": true,
+          "title": "Input Schema",
+          "type": "object"
+        },
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "output_schema": {
+          "anyOf": [
+            {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Output Schema"
+        }
+      },
+      "required": [
+        "name",
+        "description",
+        "input_schema"
+      ],
+      "title": "McpDiscoveredTool",
+      "type": "object"
+    },
+    "McpDiscoveryResult": {
+      "additionalProperties": false,
+      "properties": {
+        "revision": {
+          "title": "Revision",
+          "type": "integer"
+        },
+        "tools": {
+          "items": {
+            "$ref": "#/$defs/McpDiscoveredTool"
+          },
+          "title": "Tools",
+          "type": "array"
+        }
+      },
+      "required": [
+        "revision",
+        "tools"
+      ],
+      "title": "McpDiscoveryResult",
+      "type": "object"
+    },
+    "McpToolSelection": {
+      "additionalProperties": false,
+      "properties": {
+        "approval": {
+          "default": "required",
+          "enum": [
+            "none",
+            "required"
+          ],
+          "title": "Approval",
+          "type": "string"
+        },
+        "effect": {
+          "default": "unknown",
+          "enum": [
+            "read_only",
+            "local_artifact",
+            "external_write",
+            "unknown"
+          ],
+          "title": "Effect",
+          "type": "string"
+        },
+        "name": {
+          "maxLength": 256,
+          "minLength": 1,
+          "title": "Name",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name"
+      ],
+      "title": "McpToolSelection",
+      "type": "object"
+    },
     "ModelCapabilities": {
       "additionalProperties": false,
       "properties": {
@@ -4039,6 +4325,53 @@
       "title": "RoutingMetrics",
       "type": "object"
     },
+    "RunArtifact": {
+      "additionalProperties": false,
+      "properties": {
+        "byteSize": {
+          "maximum": 524288,
+          "minimum": 1,
+          "title": "Bytesize",
+          "type": "integer"
+        },
+        "id": {
+          "pattern": "^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$",
+          "title": "Id",
+          "type": "string"
+        },
+        "mediaType": {
+          "const": "image/png",
+          "title": "Mediatype",
+          "type": "string"
+        },
+        "name": {
+          "const": "chart.png",
+          "title": "Name",
+          "type": "string"
+        },
+        "stepId": {
+          "pattern": "^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$",
+          "title": "Stepid",
+          "type": "string"
+        },
+        "toolCallId": {
+          "maxLength": 200,
+          "minLength": 1,
+          "title": "Toolcallid",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "mediaType",
+        "byteSize",
+        "stepId",
+        "toolCallId"
+      ],
+      "title": "RunArtifact",
+      "type": "object"
+    },
     "RunAutonomyAction": {
       "additionalProperties": false,
       "properties": {
@@ -4360,6 +4693,14 @@
     "RunCompleted": {
       "additionalProperties": false,
       "properties": {
+        "artifacts": {
+          "items": {
+            "$ref": "#/$defs/RunArtifact"
+          },
+          "maxItems": 40,
+          "title": "Artifacts",
+          "type": "array"
+        },
         "file": {
           "discriminator": {
             "mapping": {
@@ -4707,6 +5048,8 @@
             "context_limit",
             "workflow_unavailable",
             "workflow_failed",
+            "tool_catalog_limit",
+            "tool_setup_failed",
             "step_limit",
             "internal_error"
           ],
@@ -5176,19 +5519,33 @@
       "additionalProperties": false,
       "properties": {
         "continuation": {
-          "const": "apply_budget",
           "default": "apply_budget",
+          "enum": [
+            "apply_budget",
+            "execute_tool"
+          ],
           "title": "Continuation",
           "type": "string"
         },
         "nodeKey": {
-          "const": "budget_decision",
           "default": "budget_decision",
+          "enum": [
+            "budget_decision",
+            "tool_approval"
+          ],
           "title": "Nodekey",
           "type": "string"
         },
         "proposal": {
-          "$ref": "#/$defs/BudgetProposal"
+          "anyOf": [
+            {
+              "$ref": "#/$defs/BudgetProposal"
+            },
+            {
+              "$ref": "#/$defs/ToolApprovalProposal"
+            }
+          ],
+          "title": "Proposal"
         },
         "runId": {
           "pattern": "^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$",
@@ -5302,6 +5659,76 @@
         "status"
       ],
       "title": "RunWorkflowProgress",
+      "type": "object"
+    },
+    "SandboxInspection": {
+      "additionalProperties": false,
+      "properties": {
+        "allocationId": {
+          "pattern": "^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$",
+          "title": "Allocationid",
+          "type": "string"
+        },
+        "chartSha256": {
+          "anyOf": [
+            {
+              "pattern": "^[0-9a-f]{64}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Chartsha256"
+        },
+        "cleanup": {
+          "enum": [
+            "confirmed",
+            "unconfirmed"
+          ],
+          "title": "Cleanup",
+          "type": "string"
+        },
+        "result": {
+          "$ref": "#/$defs/JsonValue",
+          "default": null
+        },
+        "runId": {
+          "pattern": "^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$",
+          "title": "Runid",
+          "type": "string"
+        },
+        "status": {
+          "enum": [
+            "ok",
+            "error",
+            "unknown"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "stepId": {
+          "pattern": "^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$",
+          "title": "Stepid",
+          "type": "string"
+        },
+        "toolCallId": {
+          "maxLength": 200,
+          "minLength": 1,
+          "title": "Toolcallid",
+          "type": "string"
+        }
+      },
+      "required": [
+        "allocationId",
+        "runId",
+        "stepId",
+        "toolCallId",
+        "status",
+        "cleanup"
+      ],
+      "title": "SandboxInspection",
       "type": "object"
     },
     "SavedProvider": {
@@ -5951,6 +6378,87 @@
       "title": "TextDeltaEvent",
       "type": "object"
     },
+    "ToolApprovalProposal": {
+      "additionalProperties": false,
+      "properties": {
+        "argumentsDigest": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Argumentsdigest",
+          "type": "string"
+        },
+        "connectionId": {
+          "anyOf": [
+            {
+              "pattern": "^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Connectionid"
+        },
+        "connectionRevision": {
+          "anyOf": [
+            {
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Connectionrevision"
+        },
+        "proposalId": {
+          "pattern": "^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$",
+          "title": "Proposalid",
+          "type": "string"
+        },
+        "schemaHash": {
+          "anyOf": [
+            {
+              "pattern": "^[0-9a-f]{64}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Schemahash"
+        },
+        "summary": {
+          "maxLength": 2000,
+          "minLength": 1,
+          "title": "Summary",
+          "type": "string"
+        },
+        "toolCallId": {
+          "maxLength": 200,
+          "minLength": 1,
+          "title": "Toolcallid",
+          "type": "string"
+        },
+        "toolName": {
+          "maxLength": 128,
+          "minLength": 1,
+          "title": "Toolname",
+          "type": "string"
+        }
+      },
+      "required": [
+        "proposalId",
+        "toolName",
+        "toolCallId",
+        "argumentsDigest",
+        "summary"
+      ],
+      "title": "ToolApprovalProposal",
+      "type": "object"
+    },
     "ToolCall": {
       "additionalProperties": false,
       "properties": {
@@ -6482,7 +6990,8 @@
             "test",
             "chat",
             "module_read",
-            "data_manage"
+            "data_manage",
+            "mcp_manage"
           ],
           "title": "Purpose",
           "type": "string"

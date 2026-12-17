@@ -8,11 +8,11 @@ from urllib.parse import urlsplit, urlunsplit
 from uuid import uuid4
 
 import psycopg
-from compass_agent.runtime.executor import AgentExecutor
-from compass_agent.runtime.retail import RetailBinding
-from compass_agent.runtime.workflow_showcases import DEFAULT_PERIODS, periods_from_question
+from compass_agent.runtime.service import RunService
 from compass_agent.schemas import GenerateInput, TenantScope, ToolCall, ToolCallFunction
-from compass_agent.workflow_assets import WorkflowAssets
+from compass_agent.tools.builtin.retail.handler import RetailBinding
+from compass_agent.workflows.assets import WorkflowAssets
+from compass_agent.workflows.service import DEFAULT_PERIODS, periods_from_question
 from psycopg import sql
 from pydantic import SecretStr
 
@@ -244,7 +244,7 @@ def make_executor(
         role=urlsplit(retail_dsn).username or "compass_workflow_retail",
         dsn=SecretStr(retail_dsn),
     )
-    return AgentExecutor(
+    return RunService(
         cast(Any, models),
         cast(Any, FakeRouting(selected_route())),
         lambda requested: binding if requested == scope else None,

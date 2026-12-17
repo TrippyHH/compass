@@ -6,9 +6,9 @@ The caller must inject dedicated test database, service token and encryption set
 
 import os
 
+from compass_agent.api.models import get_model_service
 from compass_agent.database import get_engine
 from compass_agent.main import app
-from compass_agent.model_api import get_model_service
 from compass_agent.models.repository import ModelRepository
 from compass_agent.models.secrets import SecretStore
 from compass_agent.models.service import ModelService, create_runtime

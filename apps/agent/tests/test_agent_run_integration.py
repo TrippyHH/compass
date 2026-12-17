@@ -9,10 +9,16 @@ from uuid import UUID
 
 import psycopg
 import pytest
-from compass_agent.runtime.control import OwnerKey, RunControl, RunRegistry, StopRequested
-from compass_agent.runtime.database_query import DatabaseResult, query_database
-from compass_agent.runtime.executor import AgentExecutor
-from compass_agent.runtime.retail import (
+from compass_agent.runtime.control import OwnerKey, RunControl, RunRegistry
+from compass_agent.runtime.service import RunService
+from compass_agent.schemas import (
+    AnalysisFileNone,
+    RunCompleted,
+    ToolCall,
+    ToolCallFunction,
+)
+from compass_agent.tools.builtin.database import DatabaseResult, query_database
+from compass_agent.tools.builtin.retail.handler import (
     PreparedRetailCall,
     RetailBinding,
     RetailQueryResult,
@@ -20,12 +26,7 @@ from compass_agent.runtime.retail import (
     query_retail,
     supports_bounded_cancel,
 )
-from compass_agent.schemas import (
-    AnalysisFileNone,
-    RunCompleted,
-    ToolCall,
-    ToolCallFunction,
-)
+from compass_agent.tools.contracts import StopRequested
 from psycopg.conninfo import conninfo_to_dict
 from pydantic import SecretStr
 
@@ -392,7 +393,7 @@ def test_controlled_plan_uses_published_retail_and_verified_csv(
         models = ScriptedModels(
             [output(definition(), select("t1"), channel()), next_step, submit_step]
         )
-        agent = AgentExecutor(
+        agent = RunService(
             cast(Any, models),
             cast(Any, FakeRouting(selected_route())),
             lambda _: retail_target.binding,
@@ -441,7 +442,7 @@ def test_ad_hoc_sql_discovers_tables_and_publishes_a_real_join(retail_target: Re
                 submit_step,
             ]
         )
-        agent = AgentExecutor(
+        agent = RunService(
             cast(Any, models),
             cast(Any, FakeRouting(selected_route())),
             lambda _: retail_target.binding,

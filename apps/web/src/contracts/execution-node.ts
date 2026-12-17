@@ -10,10 +10,10 @@ export class ExecutionSequence {
 
   accept(node: ExecutionNode, limits: { executionNodes: number; executionDepth: number }) {
     const previous = this.nodes.get(node.id);
+    const dependencies = node.dependsOn ?? [];
     const require = (valid: unknown) => {
       if (!valid) throw new Error("execution_node_order_or_shape");
     };
-    const dependencies = node.dependsOn ?? [];
     require(node.parentId !== node.id && !dependencies.includes(node.id));
     require(new Set(dependencies).size === dependencies.length);
     require(dependencies.every((id) => this.nodes.has(id)));

@@ -1,9 +1,9 @@
 {
   "owner": "agent",
   "databaseKey": "main",
-  "feature": "987",
+  "feature": "986",
   "from": "empty",
-  "to": "0007",
+  "to": "0008",
   "engine": "PostgreSQL 17",
   "tool": "Alembic 1.20.0",
   "sourceRevision": "working-tree; fixed by source SHA-256",
@@ -35,10 +35,14 @@
     {
       "source": "../../migrations/versions/0007_workflow_assets.py",
       "sha256": "630ab76dbf04b8b55d21b35c7befea8d4a5b7b1d191aaa721851804d356364cd"
+    },
+    {
+      "source": "../../migrations/versions/0008_tool_runtime.py",
+      "sha256": "05accae62e4747b875a9ac58757c74d068b6440ec3235c0b56059bbadf8d8b9a"
     }
   ],
   "files": {
-    "bootstrap.sql": "f4803d455ea904d6ef1d5a11368612c44fa146852f92c2ca4f9e29552f21dc54",
+    "bootstrap.sql": "d307db1b8a84e19712fd2ffde46ba9e850898d7a8a1aed274d5f9a40381d48ee",
     "upgrades/0001__0002.sql": "471825e3af6e2d456e1973e62bd3545a5fc47fa4a84a6e599df86173753772ea",
     "upgrades/0001__0003.sql": "80d749841c34b3567a5d085892068d7de4e273c92c2248ebb7f99e173ae77565",
     "upgrades/0002__0003.sql": "fbc8e5d4c434c7d06c4326a697b62789ea959ee8d1df59bb26cbd2b1daaf96e1",
@@ -54,15 +58,16 @@
     "upgrades/0003__0006.sql": "62184a2efe42edb6755b8fd2c2ef3260da1ea0e8f7aa4abd8c50af8cd96e35d2",
     "upgrades/0004__0006.sql": "c7f56b1d9f567a5dfcf7cb15f3510a169ccb6b93b6c3d4aaa075547f649c59d6",
     "upgrades/0005__0006.sql": "83c5f38a036cbbe126084289a48e02ef3e90627b8e9535471de7a281e05a3101",
-    "upgrades/0001__0007.sql": "47b46a2eeee164253f328af526962ddc988b3ccc4eac29884fb0a91b8ed539a2",
-    "upgrades/0002__0007.sql": "78d637db1af3538959fa267bac0cf29b5d16603aebc2614af57da7a8bf7f96d2",
-    "upgrades/0003__0007.sql": "1a289207f96127489edcf00ecc4bc120788a3de96a7b5b622abdc43499b10fa6",
-    "upgrades/0004__0007.sql": "fa51974ad98a9628611d7478572a041b0bce7f8a52ed9763f7d190eaa60f41a8",
-    "upgrades/0005__0007.sql": "91873232f07f5a80e6d54fe8da953f90f76838010f6db94340e84eb2280c4a7a",
-    "upgrades/0006__0007.sql": "d30398730f7004427ba87f28495cd76520c612e1d3cb74f48a48f75ac1e4d81c"
+    "upgrades/0001__0008.sql": "873d8c1f741de9ce99d09ed675d956340f3f9e620dbf02aef85a3ea2fb55813d",
+    "upgrades/0002__0008.sql": "cfb5e3515e90918c516250c168dfb83ffb7a5bd3dfe7ce3cf2e839dd1c492214",
+    "upgrades/0003__0008.sql": "a92d48589563ebdb6dbfa1a5ff97b76b4b6a1acf41a9495b1ca0344025f40355",
+    "upgrades/0004__0008.sql": "096a358eabad655af9ea89e6446c65c669fe41d8b46753703547df47c5a3f2ed",
+    "upgrades/0005__0008.sql": "7a4280a2180410187f162f8404fde9febec2741cf18da6b0c381697c23c92a4e",
+    "upgrades/0006__0008.sql": "e6dc37d65d61e4d1e9698b5eee47b8e3ce6909f214df632b6a82d3369fc72ff7",
+    "upgrades/0007__0008.sql": "1a9c589c0f71823ec588f7a1eea29ea193d089f6fbdf539197d1bd5f61819411"
   },
   "generate": "pnpm db:sql -F agent",
-  "apply": "pnpm db:apply-sql -F agent -- --from empty --to 0007",
+  "apply": "pnpm db:apply-sql -F agent -- --from empty --to 0008",
   "transaction": "single transaction with advisory lock",
   "prerequisites": "Provisioned Agent-owned database; expected start and source checksums",
   "dataImpact": "Adds model configuration and metadata; renames decision adapter; adds execution summaries and multi-engine workspace connections; preserves existing Retail configuration, credentials and revisions",

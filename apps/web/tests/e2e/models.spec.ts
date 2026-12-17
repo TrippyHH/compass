@@ -248,7 +248,7 @@ test("Chat explicitly selects LLMs, preserves local history, stops output and cl
   try {
     await active(chat, `/t/${tenantId}/w/${workspaceId}/analysis`);
     const select = chat.getByLabel("选择 Chat 主模型");
-    await expect(select).toHaveValue("");
+    await expect(select).toHaveValue("auto");
     await expect(chat.getByRole("button", { name: "发送消息", exact: true })).toBeDisabled();
     await expect(select.locator("option").filter({ hasText: "Decision" })).toHaveCount(0);
     await select.selectOption({ label: `${prefix} Pro` });
@@ -287,9 +287,7 @@ test("Chat explicitly selects LLMs, preserves local history, stops output and cl
     expect(await chat.locator("body").textContent()).not.toContain("private upstream body");
     await chat.getByLabel("分析问题").fill("E2E_SLOW");
     await chat.getByRole("button", { name: "发送消息", exact: true }).click();
-    await expect(
-      chat.locator(".model-chat-turn").last().locator(".analysis-model-step"),
-    ).toBeVisible();
+    await expect(chat.locator(".model-chat-turn").last()).toContainText("正在分析数据");
     const stop = chat.getByRole("button", { name: "停止任务", exact: true });
     await expect(stop).toBeVisible();
     await stop.click();
@@ -530,12 +528,12 @@ for (const completeInBackground of [false, true]) {
     await send("E2E_SLOW 切换 App 时继续生成");
     await expect(current).toHaveAttribute("data-run-id", /^[a-f0-9-]{36}$/);
     const activeRun = await current.getAttribute("data-run-id");
-    await expect(state).toHaveText("执行中");
+    await expect(state).toHaveText("正在分析问题…");
     await expect(answer).toHaveCount(0);
     await setVisibility(page, "hidden");
     await expect(page.locator("[data-protected-root]")).toBeVisible();
     if (completeInBackground) {
-      await expect(state).toHaveText("已完成");
+      await expect(answer).toContainText("这是模型测试回复。");
       await expect(turns).toHaveCount(2);
     }
     await setVisibility(page, "visible");
@@ -546,7 +544,6 @@ for (const completeInBackground of [false, true]) {
       await setVisibility(page, "hidden");
       await setVisibility(page, "visible");
     }
-    await expect(state).toHaveText("已完成");
     await expect(answer).toContainText("这是模型测试回复。");
     await expect(stop).toHaveCount(0);
     await expect(turns).toHaveCount(2);
@@ -559,7 +556,7 @@ for (const completeInBackground of [false, true]) {
     ).toBe(true);
     await send("继续第三轮聊天");
     await expect(turns).toHaveCount(3);
-    await expect(state).toHaveText("已完成");
+    await expect(answer).toContainText("这是模型测试回复。");
     await expect(stop).toHaveCount(0);
     expect(calls).toHaveLength(3);
     expect(calls[2]).toMatchObject({

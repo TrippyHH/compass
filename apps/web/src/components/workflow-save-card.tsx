@@ -1,11 +1,17 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
+import { ArrowUpRight, CheckCircle2, CircleAlert } from "lucide-react";
+import Markdown from "react-markdown";
 import type { AnalysisRunScope } from "@/client/analysis-run";
 import { ApiError } from "@/client/request-scope";
 import type { components } from "@/generated/api";
 import { AppLink } from "./shell/app-link";
+import { NavigationIcon } from "./shell/navigation-icons";
 import { useDocumentSession } from "./shell/session-boundary";
+import { UiButton } from "./ui/button";
+import { UiCodeBlock } from "./ui/code-block";
+import { UiDisclosure } from "./ui/disclosure";
 
 type Draft = components["schemas"]["WorkflowDraftView"];
 type Asset = components["schemas"]["WorkflowAssetView"];
@@ -28,9 +34,15 @@ export function WorkflowSaveCard({
   const [busy, setBusy] = useState(false);
   const [dismissed, setDismissed] = useState(false);
   const [error, setError] = useState("");
+  const nameId = useId();
+  const nameInput = useRef<HTMLInputElement>(null);
   const query = new URLSearchParams(scope);
   const path = `analysis/workflows/drafts/${encodeURIComponent(draftId)}`;
   const options = { retainOnNotFound: true };
+
+  useEffect(() => {
+    if (draft) nameInput.current?.focus({ preventScroll: true });
+  }, [draft]);
 
   async function open() {
     setBusy(true);
@@ -76,69 +88,104 @@ export function WorkflowSaveCard({
 
   if (dismissed) return null;
   return (
-    <section className="analysis-workflow-panel" aria-label="保存工作流">
+    <section className="ui-panel workflow-save-card" aria-label="保存工作流">
       {asset ? (
-        <p role="status">
-          已保存「{asset.name}」。
+        <div className="workflow-save-success">
+          <p className="ui-notice" data-tone="success" role="status">
+            <CheckCircle2 size={17} aria-hidden="true" />
+            <span>已保存「{asset.name}」，后续分析会按任务需要自动调用。</span>
+          </p>
           {pluginHref && (
-            <AppLink href={pluginHref} target="_blank" rel="noopener noreferrer">
+            <AppLink
+              className="ui-link-button"
+              href={pluginHref}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
               在新标签页打开插件 → Workflow
+              <ArrowUpRight size={15} aria-hidden="true" />
             </AppLink>
           )}
-        </p>
+        </div>
       ) : (
         <>
-          <strong>要把本次编排保存为可复用的工作流吗？</strong>
-          <p>保存后可以选择新的日期运行同一段脚本。</p>
+          <header className="workflow-save-header">
+            <span className="workflow-save-icon">
+              <NavigationIcon name="workflow" size={20} />
+            </span>
+            <div>
+              <h3>要把本次编排保存为可复用的工作流吗？</h3>
+              <p className="ui-panel-description">保存后，Compass 会在后续相关分析中自动调用。</p>
+            </div>
+          </header>
           {draft ? (
-            <div className="analysis-workflow-detail">
-              <label>
-                工作流名称
+            <div className="workflow-save-detail">
+              <div className="ui-field workflow-save-name">
+                <label htmlFor={nameId}>工作流名称</label>
                 <input
+                  ref={nameInput}
+                  id={nameId}
+                  className="ui-input"
                   value={name}
                   maxLength={80}
                   onChange={(event) => setName(event.target.value)}
                 />
-              </label>
-              <p>入口契约 {draft.entryContract}</p>
-              <p>
-                本次查询参数（结束日不含） · 基准期 {draft.args.baseline.start} 至{" "}
-                {draft.args.baseline.end} · 本期 {draft.args.current.start} 至{" "}
-                {draft.args.current.end}
-              </p>
-              <details>
-                <summary>查看查询结论</summary>
-                <p className="analysis-workflow-summary">{draft.summary}</p>
-              </details>
-              <details open>
-                <summary>查看编排脚本</summary>
-                <pre>
-                  <code>{draft.scriptSource}</code>
-                </pre>
-              </details>
-              <button type="button" disabled={busy || !name.trim()} onClick={() => void confirm()}>
-                确认保存为工作流
-              </button>
+              </div>
+              <div className="workflow-save-scope">
+                <dl>
+                  <div>
+                    <dt>基准期</dt>
+                    <dd>
+                      <time dateTime={draft.args.baseline.start}>{draft.args.baseline.start}</time>
+                      {" 至 "}
+                      <time dateTime={draft.args.baseline.end}>{draft.args.baseline.end}</time>
+                    </dd>
+                  </div>
+                  <div>
+                    <dt>本期</dt>
+                    <dd>
+                      <time dateTime={draft.args.current.start}>{draft.args.current.start}</time>
+                      {" 至 "}
+                      <time dateTime={draft.args.current.end}>{draft.args.current.end}</time>
+                    </dd>
+                  </div>
+                </dl>
+                <p>结束日期不计入查询范围。</p>
+              </div>
+              <UiDisclosure label="查看查询结论">
+                <div className="analysis-markdown workflow-save-summary">
+                  <Markdown skipHtml>{draft.summary}</Markdown>
+                </div>
+              </UiDisclosure>
+              <UiDisclosure label="查看编排脚本" defaultOpen>
+                <UiCodeBlock
+                  title={draft.entryContract}
+                  language="JavaScript"
+                  code={draft.scriptSource}
+                />
+              </UiDisclosure>
             </div>
-          ) : (
-            <button
-              type="button"
-              className="secondary compact"
-              disabled={busy}
-              onClick={() => void open()}
-            >
-              查看工作流详情
-            </button>
-          )}{" "}
-          <button
-            type="button"
-            className="secondary compact"
-            disabled={busy}
-            onClick={() => setDismissed(true)}
-          >
-            暂不保存
-          </button>
-          {error && <p role="alert">{error}</p>}
+          ) : null}
+          {error && (
+            <p className="ui-notice" data-tone="error" role="alert">
+              <CircleAlert size={17} aria-hidden="true" />
+              <span>{error}</span>
+            </p>
+          )}
+          <footer className="ui-actions workflow-save-actions">
+            <UiButton variant="quiet" disabled={busy} onClick={() => setDismissed(true)}>
+              暂不保存
+            </UiButton>
+            {draft ? (
+              <UiButton busy={busy} disabled={!name.trim()} onClick={() => void confirm()}>
+                确认保存为工作流
+              </UiButton>
+            ) : (
+              <UiButton busy={busy} onClick={() => void open()}>
+                查看工作流详情
+              </UiButton>
+            )}
+          </footer>
         </>
       )}
     </section>

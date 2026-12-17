@@ -8,13 +8,13 @@ from unittest.mock import patch
 from uuid import uuid4
 
 import pytest
+from compass_agent.api.models import get_model_service
 from compass_agent.database import Base
 from compass_agent.llm.admission import ExecutionGate
 from compass_agent.llm.capabilities import validate_schema
 from compass_agent.llm.continuation import restore
 from compass_agent.llm.errors import RuntimeFailure
 from compass_agent.main import app
-from compass_agent.model_api import get_model_service
 from compass_agent.models.entities import ModelCall, ModelChange, Provider
 from compass_agent.models.errors import ModelError
 from compass_agent.models.repository import ModelRepository, now
@@ -174,7 +174,7 @@ def test_http_authorization_validation_and_no_store(system):
     settings = Settings(compass_agent_service_token="unit-service-token")
     try:
         with (
-            patch("compass_agent.model_api.get_settings", return_value=settings),
+            patch("compass_agent.api.models.get_settings", return_value=settings),
             TestClient(app) as client,
         ):
             assert client.get("/v1/models/providers").status_code == 401

@@ -10,10 +10,9 @@ import psycopg
 import pytest
 from compass_agent.models.errors import ModelError
 from compass_agent.runtime.control import OwnerKey, RunRegistry
-from compass_agent.runtime.workflow_catalog import RegisteredWorkflow
-from compass_agent.runtime.workflow_showcases import DEFAULT_PERIODS
 from compass_agent.schemas import (
     AnalysisRunInput,
+    BudgetProposal,
     MainModelSelection,
     RunPeriod,
     StreamExtension,
@@ -22,8 +21,10 @@ from compass_agent.schemas import (
     WorkflowAssetPatch,
     WorkflowAssetRef,
 )
-from compass_agent.workflow_assets import WorkflowAssets
-from compass_agent.workflow_drafts import WorkflowDrafts
+from compass_agent.workflows.assets import WorkflowAssets
+from compass_agent.workflows.catalog import RegisteredWorkflow
+from compass_agent.workflows.drafts import WorkflowDrafts
+from compass_agent.workflows.service import DEFAULT_PERIODS
 from psycopg import sql
 from sqlalchemy import create_engine
 
@@ -308,6 +309,8 @@ def test_fixed_entry_and_tool_share_waiting_and_skill_submits_weekly_report(stor
         assert direct.status == "waiting", direct
         assert nested.status == "waiting", nested
         assert direct.node_key == nested.node_key == "budget_decision"
+        assert isinstance(direct.proposal, BudgetProposal)
+        assert isinstance(nested.proposal, BudgetProposal)
         assert direct.proposal.delta_cent == nested.proposal.delta_cent == "-5000"
         assert first[-1]["key"] == second[-1]["key"] == "budget_decision"
         weekly, _, steps = await execute(assets, dsn, context, "请按每周经营复盘生成周报")

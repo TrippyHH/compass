@@ -519,7 +519,10 @@ export function AppShell({
           tabIndex={-1}
           aria-busy={busy}
         >
-          <div className={page.section === "analysis" ? "sr-only" : "page-heading"}>
+          <div
+            className={page.section === "analysis" ? "sr-only" : "page-heading"}
+            hidden={page.id === "guide"}
+          >
             <div>
               <p className="eyebrow">
                 {isAdmin ? "工作台管理" : (session.workspace?.name ?? "COMPASS")}

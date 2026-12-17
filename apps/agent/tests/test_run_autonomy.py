@@ -7,18 +7,19 @@ from datetime import date, timedelta
 from typing import Any, cast
 
 import pytest
+from compass_agent.harness.autonomy import AutonomyBudget, AutonomyLimits
+from compass_agent.harness.controlled_run import RETAIL_PLAN_PRESET
 from compass_agent.llm.errors import RuntimeFailure
 from compass_agent.llm.policy import LogicalPolicy
 from compass_agent.models.errors import ModelError
 from compass_agent.routing.dictionary import catalog, features_for
 from compass_agent.routing.prompts import BUSINESS_PROMPT, MODE_PROMPTS, OFF_TOPIC_PROMPT
-from compass_agent.runtime.autonomy import AutonomyBudget, AutonomyLimits
-from compass_agent.runtime.control import OwnerKey, PhaseCanceled, RunRegistry, StopRequested
-from compass_agent.runtime.controlled_run import RETAIL_PLAN_PRESET
-from compass_agent.runtime.executor import AgentExecutor
-from compass_agent.runtime.retail import RetailQueryResult, RetailRow
+from compass_agent.runtime.control import OwnerKey, RunRegistry
+from compass_agent.runtime.service import RunService
 from compass_agent.schemas import Intent, ModelUsage, StreamExtension, ToolCall, ToolCallFunction
 from compass_agent.settings import AutonomyModelProfile
+from compass_agent.tools.builtin.retail.handler import RetailQueryResult, RetailRow
+from compass_agent.tools.contracts import PhaseCanceled, StopRequested
 
 from .test_agent_run import (
     CHAT,
@@ -199,7 +200,7 @@ async def execute(
             ),
         )
 
-    runner = AgentExecutor(
+    runner = RunService(
         cast(Any, models),
         cast(Any, FakeRouting(route or selected_route())),
         lambda _: binding() if retail_bound else None,

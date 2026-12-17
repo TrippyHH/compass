@@ -1,8 +1,8 @@
 import asyncio
 
 import pytest
-from compass_agent.runtime.control import PhaseCanceled
-from compass_agent.runtime.workflow_runner import WorkflowError, execute_script
+from compass_agent.tools.contracts import PhaseCanceled
+from compass_agent.workflows.script import WorkflowError, execute_script
 
 from .workflow_fixture import PERIODS, SOURCE
 
@@ -87,7 +87,7 @@ def test_runner_cancellation_waits_for_child_cleanup():
 
 
 def test_direct_budget_intent_and_date_windows():
-    from compass_agent.runtime.workflow_showcases import direct_budget_intent, periods_from_question
+    from compass_agent.workflows.service import direct_budget_intent, periods_from_question
 
     assert direct_budget_intent("帮我为课堂活动起草一份广告预算调整提案")
     assert not direct_budget_intent("先分析渠道，如果达到条件再生成预算调整提案")

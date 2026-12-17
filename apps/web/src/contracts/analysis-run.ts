@@ -1,6 +1,6 @@
-import { ExecutionSequence, type ExecutionNode } from "./execution-node";
 import Ajv2020, { type ValidateFunction } from "ajv/dist/2020.js";
 import addFormats from "ajv-formats";
+import { ExecutionSequence, type ExecutionNode } from "./execution-node";
 import type { components } from "../generated/api";
 import runStreamSchema from "../generated/run-stream.schema.json";
 import {
@@ -25,10 +25,13 @@ export type ParseRunPacket = (value: unknown) => RunPacket;
 export type RunAutonomyAction = Schemas["RunAutonomyAction"];
 export type RunAutonomyResult = Schemas["RunAutonomyResult"];
 export type RunWorkflowProgress = Schemas["RunWorkflowProgress"];
+export type RunToolPreparation = Schemas["RunToolPreparation"];
 
 const autonomyActionName = "compass.autonomy.action";
 const autonomyResultName = "compass.autonomy.result";
 const workflowProgressName = "compass.workflow.node";
+const toolPreparationName = "compass.tool.preparation";
+const executionNodeName = "compass.execution.node";
 
 const ajv = new Ajv2020({ allErrors: false, strict: false });
 addFormats(ajv);
@@ -48,27 +51,12 @@ const autonomyResultValidator = validator<RunAutonomyResult>(
 const workflowProgressValidator = validator<RunWorkflowProgress>(
   `${runStreamSchema.$id}#/$defs/RunWorkflowProgress`,
 );
-type ToolPreparation = Schemas["RunToolPreparation"];
-const nodeValidator = validator<ExecutionNode>(`${runStreamSchema.$id}#/$defs/RunExecutionNode`);
-const preparationValidator = validator<ToolPreparation>(
+const toolPreparationValidator = validator<RunToolPreparation>(
   `${runStreamSchema.$id}#/$defs/RunToolPreparation`,
 );
-export function executionNode(event: StreamExtension): ExecutionNode | undefined {
-  if (
-    event.payload.name === "compass.execution.node" &&
-    event.payload.version === 1 &&
-    nodeValidator(event.payload.data)
-  )
-    return event.payload.data;
-}
-export function toolPreparation(event: StreamExtension): ToolPreparation | undefined {
-  if (
-    event.payload.name === "compass.tool.preparation" &&
-    event.payload.version === 1 &&
-    preparationValidator(event.payload.data)
-  )
-    return event.payload.data;
-}
+const executionNodeValidator = validator<ExecutionNode>(
+  `${runStreamSchema.$id}#/$defs/RunExecutionNode`,
+);
 export const autonomyExtensions: ExtensionSchemas = new Map<
   string,
   (data: ExtensionData) => boolean
@@ -76,9 +64,18 @@ export const autonomyExtensions: ExtensionSchemas = new Map<
   [`${autonomyActionName}@1`, autonomyActionValidator],
   [`${autonomyResultName}@1`, autonomyResultValidator],
   [`${workflowProgressName}@1`, workflowProgressValidator],
-  ["compass.execution.node@1", nodeValidator],
-  ["compass.tool.preparation@1", preparationValidator],
+  [`${toolPreparationName}@1`, toolPreparationValidator],
+  [`${executionNodeName}@1`, executionNodeValidator],
 ]);
+
+export function executionNode(event: StreamExtension): ExecutionNode | undefined {
+  if (
+    event.payload.name === executionNodeName &&
+    event.payload.version === 1 &&
+    executionNodeValidator(event.payload.data)
+  )
+    return event.payload.data;
+}
 
 export function autonomyAction(event: StreamExtension): RunAutonomyAction | undefined {
   if (
@@ -103,6 +100,15 @@ export function workflowProgress(event: StreamExtension): RunWorkflowProgress | 
     event.payload.name === workflowProgressName &&
     event.payload.version === 1 &&
     workflowProgressValidator(event.payload.data)
+  )
+    return event.payload.data;
+}
+
+export function toolPreparation(event: StreamExtension): RunToolPreparation | undefined {
+  if (
+    event.payload.name === toolPreparationName &&
+    event.payload.version === 1 &&
+    toolPreparationValidator(event.payload.data)
   )
     return event.payload.data;
 }
@@ -251,8 +257,8 @@ function checkFile(
 
 /** Ordered state validation shared by the BFF and the browser. */
 export class RunSequence {
-  runId: string | undefined;
   private readonly execution = new ExecutionSequence();
+  runId: string | undefined;
   private seq = 0;
   private eventCount = 0;
   private routed = false;
@@ -328,7 +334,7 @@ export class RunSequence {
           check(
             !step.tools.has(info.toolCallId) &&
               info.toolIndex === step.tools.size + 1 &&
-              [...step.tools.values()].every((tool) => tool.done) &&
+              [...step.tools.values()].filter((tool) => !tool.done).length < 2 &&
               (info.toolKind === "retail_sales" || info.params === null),
             "tool_start_order",
           );
@@ -373,7 +379,6 @@ export class RunSequence {
           const validator = this.extensions?.get(extensionKey(item));
           if (!validator) continue;
           check(validator(info.data), "extension_shape");
-          this.acceptAutonomy(item);
           const node = executionNode(item);
           if (node) {
             try {
@@ -382,6 +387,7 @@ export class RunSequence {
               throw new ProtocolError("execution_node_order_or_shape");
             }
           }
+          this.acceptAutonomy(item);
           break;
         }
         case "run.finished":

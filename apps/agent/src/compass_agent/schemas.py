@@ -1,5 +1,5 @@
 from datetime import date, datetime
-from typing import Annotated, Literal
+from typing import Annotated, Any, Literal
 from uuid import UUID
 
 from pydantic import (
@@ -52,7 +52,7 @@ class TenantScope(StrictModel):
 class TrustedContext(StrictModel):
     actor_user_id: UUID
     scope: Annotated[PlatformScope | TenantScope, Field(discriminator="kind")]
-    purpose: Literal["manage", "test", "chat", "module_read", "data_manage"]
+    purpose: Literal["manage", "test", "chat", "module_read", "data_manage", "mcp_manage"]
 
 
 class RetailConnectionFields(StrictModel):
@@ -398,6 +398,8 @@ RunError = Literal[
     "context_limit",
     "workflow_unavailable",
     "workflow_failed",
+    "tool_catalog_limit",
+    "tool_setup_failed",
     "step_limit",
     "internal_error",
 ]
@@ -627,6 +629,15 @@ AnalysisFile = Annotated[
 ]
 
 
+class RunArtifact(RunContractModel):
+    id: RunUUID
+    name: Literal["chart.png"]
+    media_type: Literal["image/png"] = Field(alias="mediaType")
+    byte_size: int = Field(alias="byteSize", ge=1, le=512 * 1024)
+    step_id: RunUUID = Field(alias="stepId")
+    tool_call_id: RunToolId = Field(alias="toolCallId")
+
+
 class RunCompleted(RunContractModel):
     status: Literal["completed"]
     final_answer: Annotated[
@@ -634,6 +645,7 @@ class RunCompleted(RunContractModel):
         Field(min_length=1, max_length=RUN_STREAM_LIMITS["answerBytes"]),
     ] = Field(alias="finalAnswer")
     file: AnalysisFile
+    artifacts: list[RunArtifact] = Field(default_factory=list, max_length=40)
 
 
 class BudgetProposal(RunContractModel):
@@ -647,13 +659,37 @@ class BudgetProposal(RunContractModel):
     evidence_refs: list[RunUUID] = Field(alias="evidenceRefs", min_length=1, max_length=2)
 
 
+class ToolApprovalProposal(RunContractModel):
+    proposal_id: RunUUID = Field(alias="proposalId")
+    tool_name: str = Field(alias="toolName", min_length=1, max_length=128)
+    tool_call_id: RunToolId = Field(alias="toolCallId")
+    arguments_digest: str = Field(alias="argumentsDigest", pattern=r"^[0-9a-f]{64}$")
+    summary: str = Field(min_length=1, max_length=2000)
+    connection_id: RunUUID | None = Field(default=None, alias="connectionId")
+    connection_revision: int | None = Field(default=None, alias="connectionRevision", ge=1)
+    schema_hash: str | None = Field(default=None, alias="schemaHash", pattern=r"^[0-9a-f]{64}$")
+
+
 class RunWaiting(RunContractModel):
     status: Literal["waiting"]
     run_id: RunUUID = Field(alias="runId")
     wait_id: RunUUID = Field(alias="waitId")
-    node_key: Literal["budget_decision"] = Field(default="budget_decision", alias="nodeKey")
-    continuation: Literal["apply_budget"] = "apply_budget"
-    proposal: BudgetProposal
+    node_key: Literal["budget_decision", "tool_approval"] = Field(
+        default="budget_decision", alias="nodeKey"
+    )
+    continuation: Literal["apply_budget", "execute_tool"] = "apply_budget"
+    proposal: BudgetProposal | ToolApprovalProposal
+
+    @model_validator(mode="after")
+    def proposal_matches_continuation(self):
+        expected = (
+            ("budget_decision", "apply_budget")
+            if isinstance(self.proposal, BudgetProposal)
+            else ("tool_approval", "execute_tool")
+        )
+        if (self.node_key, self.continuation) != expected:
+            raise ValueError("proposal and continuation do not match")
+        return self
 
 
 class RunFailed(RunContractModel):
@@ -1346,3 +1382,83 @@ class ModelComparison(StrictModel):
     environment: str
     sample_ratio: float
     items: list[ModelComparisonRow] = Field(max_length=2)
+
+
+class McpToolSelection(StrictModel):
+    name: str = Field(min_length=1, max_length=256)
+    effect: Literal["read_only", "local_artifact", "external_write", "unknown"] = "unknown"
+    approval: Literal["none", "required"] = "required"
+
+    @model_validator(mode="after")
+    def safe_policy(self):
+        if self.effect in {"external_write", "unknown"} and self.approval != "required":
+            raise ValueError("external and unknown effects require approval")
+        return self
+
+
+class McpConnectionSave(StrictModel):
+    revision: int = Field(ge=0)
+    name: str = Field(min_length=1, max_length=80)
+    endpoint: str = Field(min_length=1, max_length=2048)
+    token: SecretStr | None = None
+    enabled: bool = True
+    required: bool = False
+    max_inflight: int = Field(default=1, ge=1, le=2)
+    selected_tools: Literal["all"] | list[str] = "all"
+    tool_policies: list[McpToolSelection] = Field(default_factory=list, max_length=256)
+
+    @model_validator(mode="after")
+    def unique_tools(self):
+        if len({tool.name for tool in self.tool_policies}) != len(self.tool_policies):
+            raise ValueError("duplicate tool policy")
+        if isinstance(self.selected_tools, list) and (
+            len(self.selected_tools) > 16
+            or len(set(self.selected_tools)) != len(self.selected_tools)
+            or any(not name or len(name) > 256 for name in self.selected_tools)
+        ):
+            raise ValueError("invalid tool selection")
+        return self
+
+
+class McpConnectionView(StrictModel):
+    id: UUID
+    revision: int
+    name: str
+    endpoint: str
+    has_token: bool
+    enabled: bool
+    required: bool
+    max_inflight: int
+    selected_tools: Literal["all"] | list[str]
+    tool_policies: list[McpToolSelection]
+
+
+class McpConnectionList(StrictModel):
+    items: list[McpConnectionView]
+
+
+class McpConnectionDelete(StrictModel):
+    revision: int = Field(ge=1)
+
+
+class McpDiscoveredTool(StrictModel):
+    name: str
+    description: str
+    input_schema: dict[str, Any]
+    output_schema: dict[str, Any] | None = None
+
+
+class McpDiscoveryResult(StrictModel):
+    revision: int
+    tools: list[McpDiscoveredTool]
+
+
+class SandboxInspection(RunContractModel):
+    allocation_id: RunUUID = Field(alias="allocationId")
+    run_id: RunUUID = Field(alias="runId")
+    step_id: RunUUID = Field(alias="stepId")
+    tool_call_id: RunToolId = Field(alias="toolCallId")
+    status: Literal["ok", "error", "unknown"]
+    cleanup: Literal["confirmed", "unconfirmed"]
+    result: JsonValue = None
+    chart_sha256: str | None = Field(default=None, alias="chartSha256", pattern=r"^[0-9a-f]{64}$")

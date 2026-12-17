@@ -564,6 +564,53 @@
       "title": "ProductRunParams",
       "type": "object"
     },
+    "RunArtifact": {
+      "additionalProperties": false,
+      "properties": {
+        "byteSize": {
+          "maximum": 524288,
+          "minimum": 1,
+          "title": "Bytesize",
+          "type": "integer"
+        },
+        "id": {
+          "pattern": "^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$",
+          "title": "Id",
+          "type": "string"
+        },
+        "mediaType": {
+          "const": "image/png",
+          "title": "Mediatype",
+          "type": "string"
+        },
+        "name": {
+          "const": "chart.png",
+          "title": "Name",
+          "type": "string"
+        },
+        "stepId": {
+          "pattern": "^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$",
+          "title": "Stepid",
+          "type": "string"
+        },
+        "toolCallId": {
+          "maxLength": 200,
+          "minLength": 1,
+          "title": "Toolcallid",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "mediaType",
+        "byteSize",
+        "stepId",
+        "toolCallId"
+      ],
+      "title": "RunArtifact",
+      "type": "object"
+    },
     "RunAutonomyAction": {
       "additionalProperties": false,
       "properties": {
@@ -885,6 +932,14 @@
     "RunCompleted": {
       "additionalProperties": false,
       "properties": {
+        "artifacts": {
+          "items": {
+            "$ref": "#/$defs/RunArtifact"
+          },
+          "maxItems": 40,
+          "title": "Artifacts",
+          "type": "array"
+        },
         "file": {
           "discriminator": {
             "mapping": {
@@ -1196,6 +1251,8 @@
             "context_limit",
             "workflow_unavailable",
             "workflow_failed",
+            "tool_catalog_limit",
+            "tool_setup_failed",
             "step_limit",
             "internal_error"
           ],
@@ -1665,19 +1722,33 @@
       "additionalProperties": false,
       "properties": {
         "continuation": {
-          "const": "apply_budget",
           "default": "apply_budget",
+          "enum": [
+            "apply_budget",
+            "execute_tool"
+          ],
           "title": "Continuation",
           "type": "string"
         },
         "nodeKey": {
-          "const": "budget_decision",
           "default": "budget_decision",
+          "enum": [
+            "budget_decision",
+            "tool_approval"
+          ],
           "title": "Nodekey",
           "type": "string"
         },
         "proposal": {
-          "$ref": "#/$defs/BudgetProposal"
+          "anyOf": [
+            {
+              "$ref": "#/$defs/BudgetProposal"
+            },
+            {
+              "$ref": "#/$defs/ToolApprovalProposal"
+            }
+          ],
+          "title": "Proposal"
         },
         "runId": {
           "pattern": "^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$",
@@ -1956,6 +2027,87 @@
         "payload"
       ],
       "title": "StreamExtension",
+      "type": "object"
+    },
+    "ToolApprovalProposal": {
+      "additionalProperties": false,
+      "properties": {
+        "argumentsDigest": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Argumentsdigest",
+          "type": "string"
+        },
+        "connectionId": {
+          "anyOf": [
+            {
+              "pattern": "^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Connectionid"
+        },
+        "connectionRevision": {
+          "anyOf": [
+            {
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Connectionrevision"
+        },
+        "proposalId": {
+          "pattern": "^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$",
+          "title": "Proposalid",
+          "type": "string"
+        },
+        "schemaHash": {
+          "anyOf": [
+            {
+              "pattern": "^[0-9a-f]{64}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Schemahash"
+        },
+        "summary": {
+          "maxLength": 2000,
+          "minLength": 1,
+          "title": "Summary",
+          "type": "string"
+        },
+        "toolCallId": {
+          "maxLength": 200,
+          "minLength": 1,
+          "title": "Toolcallid",
+          "type": "string"
+        },
+        "toolName": {
+          "maxLength": 128,
+          "minLength": 1,
+          "title": "Toolname",
+          "type": "string"
+        }
+      },
+      "required": [
+        "proposalId",
+        "toolName",
+        "toolCallId",
+        "argumentsDigest",
+        "summary"
+      ],
+      "title": "ToolApprovalProposal",
       "type": "object"
     },
     "ToolEmptyPayload": {

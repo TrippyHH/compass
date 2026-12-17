@@ -16,8 +16,10 @@ from alembic.autogenerate import compare_metadata
 from alembic.config import Config
 from alembic.migration import MigrationContext
 from compass_agent.models import entities
-from compass_agent.retail_connection_entity import DataConnection, RetailConnection
-from compass_agent.workflow_assets import WorkflowAsset
+from compass_agent.tools.builtin.retail.entities import DataConnection, RetailConnection
+from compass_agent.tools.mcp.entities import McpConnection
+from compass_agent.tools.sandbox.entities import SandboxAllocation
+from compass_agent.workflows.assets import WorkflowAsset
 from psycopg import sql
 from sqlalchemy import CheckConstraint, MetaData, create_engine, inspect, text
 
@@ -31,8 +33,9 @@ REVISIONS = {
     "0005": "0005_retail_connection.py",
     "0006": "0006_data_connections.py",
     "0007": "0007_workflow_assets.py",
+    "0008": "0008_tool_runtime.py",
 }
-TARGET = "0007"
+TARGET = "0008"
 MARKER = "compass:agent/main"
 OWNER = "compass_agent_owner"
 MIGRATOR = "compass_agent_migrator"
@@ -122,6 +125,8 @@ def inspect_version(connection, *, legacy: bool = False) -> str:
         expected.add(DataConnection.__tablename__)
     if revision >= "0007":
         expected.add("workflow_asset")
+    if revision >= "0008":
+        expected |= {"mcp_connection", "sandbox_allocation"}
     if tables != expected:
         raise DatabaseError("Unknown database tables; refusing migration")
     actual = connection.execute(
@@ -160,10 +165,12 @@ def inspect_version(connection, *, legacy: bool = False) -> str:
         # 0002 and 0003 share columns, indexes and keys. Their adapter CHECK differs;
         # verify its version-specific definition separately below.
         metadata = entities.Base.metadata
-        if revision < "0007":
+        if revision < "0008":
             metadata = MetaData()
             for table in entities.Base.metadata.sorted_tables:
-                if table.name == WorkflowAsset.__tablename__ or (
+                if table.name in {McpConnection.__tablename__, SandboxAllocation.__tablename__}:
+                    continue
+                if (revision < "0007" and table.name == WorkflowAsset.__tablename__) or (
                     revision < "0006" and table.name == DataConnection.__tablename__
                 ):
                     continue
@@ -228,6 +235,9 @@ GRANT SELECT, INSERT ON model_change TO {RUNTIME};"""
             "\nGRANT UPDATE (name, status, metadata_revision, updated_at) "
             f"ON workflow_asset TO {RUNTIME};"
         )
+    if target >= "0008":
+        grants += f"\nGRANT SELECT, INSERT, UPDATE, DELETE ON mcp_connection TO {RUNTIME};"
+        grants += f"\nGRANT SELECT, INSERT, UPDATE ON sandbox_allocation TO {RUNTIME};"
     return grants
 
 
@@ -248,6 +258,7 @@ def sql_delivery(start: str, target: str = TARGET) -> str:
         "0005": "982",
         "0006": "982",
         "0007": "987",
+        "0008": "986",
     }[target]
     change = "transactional Retail copy" if target == "0006" else "additive schema"
     return (
@@ -275,12 +286,13 @@ def write_sql(*, check: bool = False) -> None:
         files[f"upgrades/{start}__0005.sql"] = sql_delivery(start, "0005")
     for start in ("0001", "0002", "0003", "0004", "0005"):
         files[f"upgrades/{start}__0006.sql"] = sql_delivery(start, "0006")
-    for start in ("0001", "0002", "0003", "0004", "0005", "0006"):
-        files[f"upgrades/{start}__{TARGET}.sql"] = sql_delivery(start)
+    for start in REVISIONS:
+        if start < TARGET:
+            files[f"upgrades/{start}__{TARGET}.sql"] = sql_delivery(start)
     manifest = {
         "owner": "agent",
         "databaseKey": "main",
-        "feature": "987",
+        "feature": "986",
         "from": "empty",
         "to": TARGET,
         "engine": "PostgreSQL 17",

@@ -18,9 +18,9 @@ from compass_agent.database import Base
 from compass_agent.models.entities import Provider
 from compass_agent.models.errors import ModelError
 from compass_agent.models.secrets import SecretStore
-from compass_agent.retail_connections import RetailConnections
 from compass_agent.schemas import DataConnectionSave, RetailConnectionSave, TenantScope
 from compass_agent.settings import Settings
+from compass_agent.tools.builtin.retail.connections import RetailConnections
 from cryptography.fernet import Fernet
 from psycopg import sql
 from psycopg.conninfo import conninfo_to_dict
@@ -609,7 +609,7 @@ def test_0006_upgrade_adds_workflow_assets_without_broadening_runtime_grants(tar
     assert db.migrate(mode=mode, start="0006") == "applied"
     assert db.migrate(mode=mode) == "already_applied"
     with psycopg.connect(db.dsn(runtime)) as connection:
-        assert connection.execute("SELECT version_num FROM alembic_version").fetchone() == ("0007",)
+        assert connection.execute("SELECT version_num FROM alembic_version").fetchone() == ("0008",)
         assert connection.execute("SELECT revenue_minor FROM demo_daily_sales").fetchone() == (
             12345,
         )
@@ -620,3 +620,19 @@ def test_0006_upgrade_adds_workflow_assets_without_broadening_runtime_grants(tar
                    has_column_privilege('workflow_asset','script_source','UPDATE')
             """
         ).fetchone() == (True, True, False)
+
+
+def test_0007_sql_upgrade_adds_tool_runtime_tables(targets):
+    url, _ = targets("tool_runtime")
+    assert db.migrate(target="0007") == "applied"
+    assert db.migrate(mode="sql", start="0007") == "applied"
+    assert db.migrate(mode="sql", start="0007") == "already_applied"
+
+    engine = create_engine(url)
+    try:
+        with engine.connect() as connection:
+            assert connection.scalar(text("SELECT version_num FROM alembic_version")) == "0008"
+            assert connection.scalar(text("SELECT count(*) FROM mcp_connection")) == 0
+            assert connection.scalar(text("SELECT count(*) FROM sandbox_allocation")) == 0
+    finally:
+        engine.dispose()

@@ -7,12 +7,10 @@ from unittest.mock import AsyncMock
 from uuid import uuid4
 
 import pytest
+from compass_agent.harness.autonomy import AutonomyLimits
+from compass_agent.harness.controlled_run import ControlledRun
 from compass_agent.models.errors import ModelError
-from compass_agent.runtime.autonomy import AutonomyLimits
 from compass_agent.runtime.control import OwnerKey, RunRegistry
-from compass_agent.runtime.controlled_run import ControlledRun
-from compass_agent.runtime.workflow_catalog import RegisteredWorkflow
-from compass_agent.runtime.workflow_showcases import DEFAULT_PERIODS, HybridWorkflows
 from compass_agent.schemas import (
     ChatMessage,
     GenerateInput,
@@ -23,6 +21,8 @@ from compass_agent.schemas import (
     WorkflowAssetList,
     WorkflowAssetView,
 )
+from compass_agent.workflows.catalog import RegisteredWorkflow
+from compass_agent.workflows.service import DEFAULT_PERIODS, HybridWorkflows
 from pydantic import ValidationError
 
 from .test_agent_run import CHAT

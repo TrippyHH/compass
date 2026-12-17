@@ -291,6 +291,7 @@ describe("analysis run browser client", () => {
     expect(result.terminal).toEqual({
       status: "completed",
       finalAnswer: "这是无需查询工具即可回答的问题。",
+      artifacts: [],
       file: { status: "none" },
     });
   });

@@ -25,7 +25,7 @@ type ToolStarted = Extract<RunEvent, { type: "tool.started" }>;
 type ToolFinished = Extract<RunEvent, { type: "tool.finished" }>;
 export type WorkflowAssetRef = components["schemas"]["WorkflowAssetRef"];
 export type AnalysisRunEntry = {
-  showcase?: "dynamic_workflow" | "budget_proposal" | "weekly_review";
+  showcase?: NonNullable<components["schemas"]["AnalysisRunInput"]["showcase"]>;
   workflowAssetRef?: WorkflowAssetRef;
 };
 type RawTerminal = RunFinished["payload"];
@@ -76,7 +76,12 @@ export type AnalysisFileView =
     };
 
 export type AnalysisTurnTerminal =
-  | { status: "completed"; finalAnswer: string; file: AnalysisFileView }
+  | {
+      status: "completed";
+      finalAnswer: string;
+      file: AnalysisFileView;
+      artifacts?: components["schemas"]["RunArtifact"][];
+    }
   | Extract<RawTerminal, { status: "waiting" | "failed" | "canceled" | "cleanup_unconfirmed" }>;
 
 export type AnalysisStopState =
@@ -130,8 +135,8 @@ type AnalysisRunClientOptions = {
   question: string;
   history: AnalysisHistoryItem[];
   selection: MainModelSelection;
-  constraints?: AnalysisRunConstraints;
   entry?: AnalysisRunEntry;
+  constraints?: AnalysisRunConstraints;
   modelLabel: string;
   onChange: (turn: AnalysisTurnView) => void;
   onSettled?: (client: AnalysisRunClient) => void;
@@ -210,6 +215,7 @@ function terminalView(payload: RawTerminal): AnalysisTurnTerminal {
     status: "completed",
     finalAnswer: payload.finalAnswer,
     file: decodeFile(payload.file),
+    artifacts: payload.artifacts ?? [],
   };
 }
 

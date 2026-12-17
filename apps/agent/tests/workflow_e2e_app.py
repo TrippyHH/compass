@@ -2,11 +2,11 @@
 
 import os
 
+from compass_agent.api.runs import RunContext, get_agent_executor
 from compass_agent.database import get_engine
 from compass_agent.main import app
-from compass_agent.run_api import RunContext, get_agent_executor
 from compass_agent.schemas import TenantScope
-from compass_agent.workflow_assets import WorkflowAssets
+from compass_agent.workflows.assets import WorkflowAssets
 from fastapi import Request
 
 from .workflow_fixture import make_executor, setup_retail

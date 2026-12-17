@@ -99,5 +99,18 @@
         "href": "/resources/lessons/17/technical-design.html"
       }
     ]
+  },
+  {
+    "number": 18,
+    "title": "统一工具执行与 Sandbox",
+    "description": "内置工具、MCP、Sandbox 与统一工具调度。",
+    "artifacts": [
+      {
+        "id": "technical-design",
+        "title": "技术方案 · 学员阅读版",
+        "source": "mai-specs/986-lesson-18-tool-execution-sandbox/design/TECH_DESIGN.html",
+        "href": "/resources/lessons/18/technical-design.html"
+      }
+    ]
   }
 ]

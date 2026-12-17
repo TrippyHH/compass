@@ -2,7 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 
 const tenantId = "99500000-0000-4000-8000-000000000010";
 const workspaceId = "99500000-0000-4000-8000-000000000020";
-const providerId = "40000000-0000-4000-8000-000000000004";
+const providerId = "40000000-0000-0000-0000-000000000004";
 const origin = `http://127.0.0.1:${process.env.WEB_TEST_PORT ?? 8110}`;
 const analysisPath = `/t/${tenantId}/w/${workspaceId}/analysis`;
 const password = process.env.WEB_TEST_PASSWORD ?? "teaching-995-only-password";
@@ -54,7 +54,6 @@ test("生成并保存 JS、改名和启停、换时段复用、固定提案和�
   });
   await page.goto(analysisPath);
   await page.getByRole("button", { name: "渠道异动诊断", exact: true }).click();
-  await page.getByLabel("选择 Chat 主模型").selectOption(providerId);
   await send(page);
   await expect(page.getByRole("region", { name: "最终回答" })).toContainText("独立复核");
   await expect(page.getByRole("region", { name: "最终回答" })).toContainText("320.00");
@@ -115,7 +114,6 @@ test("生成并保存 JS、改名和启停、换时段复用、固定提案和�
   await page.getByLabel("本期开始").fill("2025-11-17");
   await page.getByLabel("本期结束（不含）").fill("2025-11-24");
   await page.getByRole("button", { name: "使用", exact: true }).click();
-  await page.getByLabel("选择 Chat 主模型").selectOption(providerId);
   await send(page);
   await expect(page.getByRole("region", { name: "最终回答" }).last()).toContainText("150.00");
 
@@ -132,7 +130,6 @@ test("生成并保存 JS、改名和启停、换时段复用、固定提案和�
   const runRequest = page.waitForRequest(
     (request) => request.method() === "POST" && request.url().endsWith("/api/web/v1/analysis/runs"),
   );
-  await page.getByLabel("选择 Chat 主模型").selectOption(providerId);
   await send(page);
   const automatic = (await runRequest).postDataJSON();
   expect(automatic.history).toEqual([]);
@@ -155,13 +152,11 @@ test("生成并保存 JS、改名和启停、换时段复用、固定提案和�
 
   await clear();
   await page.getByRole("button", { name: "广告预算提案", exact: true }).click();
-  await page.getByLabel("选择 Chat 主模型").selectOption(providerId);
   await send(page);
   await expect(page.getByRole("region", { name: "等待人工决策" })).toContainText("提案编号");
 
   await clear();
   await page.getByRole("button", { name: "每周经营复盘", exact: true }).click();
-  await page.getByLabel("选择 Chat 主模型").selectOption(providerId);
   await send(page);
   await expect(page.getByRole("region", { name: "最终回答" })).toContainText("下周跟踪");
 });

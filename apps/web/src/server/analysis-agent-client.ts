@@ -19,7 +19,7 @@ const START_TIMEOUT_MS = 195_000;
 const CANCEL_TIMEOUT_MS = 5_000;
 
 type AnalysisRunContract = components["schemas"]["AnalysisRunInput"];
-type WorkflowEntry = "showcase" | "workflowAssetRef";
+type WorkflowEntry = "showcase" | "workflowAssetRef" | "constraints";
 export type AnalysisRunAgentInput = Omit<AnalysisRunContract, WorkflowEntry> &
   Partial<Pick<AnalysisRunContract, WorkflowEntry>>;
 
@@ -337,6 +337,60 @@ export async function workflowAssetAgent(
     if (!isModelContract(schema, value)) throw protocolError();
     return Response.json(value, {
       headers: { ...privateHeaders, "X-Compass-View-Revision": options.revision },
+    });
+  } catch (error) {
+    throw error instanceof ApplicationError ? error : unavailable();
+  } finally {
+    active.dispose();
+  }
+}
+
+export async function analysisArtifactAgent(
+  options: CommonOptions & { runId: string; artifactId: string },
+): Promise<Response> {
+  const serviceToken = process.env.COMPASS_AGENT_SERVICE_TOKEN;
+  if (!serviceToken) throw unavailable();
+  const active = lifetime(options.signal, CANCEL_TIMEOUT_MS);
+  try {
+    const url = new URL(
+      `/v1/analysis/runs/${encodeURIComponent(options.runId)}/artifacts/${encodeURIComponent(options.artifactId)}`,
+      process.env.AGENT_API_URL ?? "http://127.0.0.1:8102",
+    );
+    const upstream = await fetch(url, {
+      headers: agentHeaders(options.context, serviceToken, "image/png"),
+      signal: active.controller.signal,
+      redirect: "error",
+      cache: "no-store",
+    });
+    if (!upstream.ok) throw domainError(await boundedJson(upstream), upstream.status);
+    if (upstream.headers.get("content-type") !== "image/png" || !upstream.body)
+      throw protocolError();
+    const reader = upstream.body.getReader();
+    let size = 0;
+    const chunks: Uint8Array[] = [];
+    try {
+      for (;;) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        size += value.byteLength;
+        if (size > 512 * 1024) throw protocolError();
+        chunks.push(value);
+      }
+    } finally {
+      await reader.cancel().catch(() => undefined);
+      reader.releaseLock();
+    }
+    const data = Buffer.concat(chunks);
+    if (data.length < 8 || data.subarray(0, 8).toString("hex") !== "89504e470d0a1a0a")
+      throw protocolError();
+    return new Response(data, {
+      headers: {
+        ...privateHeaders,
+        "Content-Type": "image/png",
+        "X-Content-Type-Options": "nosniff",
+        "Content-Disposition": 'inline; filename="chart.png"',
+        "X-Compass-View-Revision": options.revision,
+      },
     });
   } catch (error) {
     throw error instanceof ApplicationError ? error : unavailable();

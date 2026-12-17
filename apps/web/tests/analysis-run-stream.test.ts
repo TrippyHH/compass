@@ -97,6 +97,38 @@ async function collect<T>(source: AsyncIterable<T>): Promise<T[]> {
 }
 
 describe("analysis Run stream protocol", () => {
+  it("accepts two parallel queries finishing in reverse order and rejects a third active query", async () => {
+    const second: RunEvent = {
+      ...toolStart,
+      payload: { ...toolStart.payload, toolCallId: "second", toolIndex: 2 },
+    };
+    const secondDone: RunEvent = {
+      ...toolDone,
+      payload: { ...toolDone.payload, toolCallId: "second", toolIndex: 2 },
+    };
+    const events = [start, step, toolStart, second, secondDone, toolDone, stepDone, terminal];
+    expect(await collect(readRun(body(frames(events)), options()))).toHaveLength(events.length);
+    const third: RunEvent = {
+      ...toolStart,
+      payload: { ...toolStart.payload, toolCallId: "third", toolIndex: 3 },
+    };
+    await expect(
+      collect(readRun(body(frames([start, step, toolStart, second, third])), options())),
+    ).rejects.toThrow("tool_start_order");
+  });
+
+  it("projects a database query without exposing its SQL or requiring Retail date parameters", async () => {
+    const query: RunEvent = {
+      type: "tool.started",
+      payload: { ...toolKey, toolKind: "database_query", params: null },
+    };
+    const events = [start, step, query, toolDone, stepDone, terminal];
+    const projected = await projectRunBody(body(frames(events)), { ...options(), batch: false });
+    expect((await collect(readRun(projected, options()))).map(({ event }) => event)).toEqual(
+      events,
+    );
+  });
+
   it("passes only validated autonomy actions and matches the result to the core terminal", async () => {
     const plan: StreamExtension = {
       type: "stream.extension",

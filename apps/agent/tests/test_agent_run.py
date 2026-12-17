@@ -14,35 +14,21 @@ from unittest.mock import patch
 from uuid import UUID, uuid4
 
 import pytest
-from compass_agent.llm.contracts import GenerationOutput, ProviderProgress
-from compass_agent.llm.errors import RuntimeFailure
-from compass_agent.llm.litellm_chat import complete_output
-from compass_agent.models.errors import ModelError
-from compass_agent.models.lifecycle import ExecutionTasks
-from compass_agent.retail_connections import RetailConnections
-from compass_agent.routing.service import SelectedRoute
-from compass_agent.run_api import (
+from compass_agent.api.runs import (
     RunStreamResponse,
     _log_terminal,
     cancel_run,
     get_agent_executor,
     start_run,
 )
-from compass_agent.runtime.artifact import ExportCandidate, build_analysis_file
-from compass_agent.runtime.control import (
-    OwnerKey,
-    PhaseCanceled,
-    RunRegistry,
-    StopRequested,
-)
-from compass_agent.runtime.executor import AgentExecutor
-from compass_agent.runtime.retail import (
-    RetailBinding,
-    RetailQueryResult,
-    RetailRow,
-    prepare_retail_call,
-    query_retail,
-)
+from compass_agent.llm.contracts import GenerationOutput, ProviderProgress
+from compass_agent.llm.errors import RuntimeFailure
+from compass_agent.llm.litellm_chat import complete_output
+from compass_agent.models.errors import ModelError
+from compass_agent.models.lifecycle import ExecutionTasks
+from compass_agent.routing.service import SelectedRoute
+from compass_agent.runtime.control import OwnerKey, RunRegistry
+from compass_agent.runtime.service import RunService
 from compass_agent.runtime.stream import RunWriter
 from compass_agent.schemas import (
     RUN_STREAM_LIMITS,
@@ -85,6 +71,17 @@ from compass_agent.schemas import (
     TrustedContext,
 )
 from compass_agent.settings import RetailRunScopeConfig, Settings
+from compass_agent.tools.builtin.export import ExportCandidate, build_analysis_file
+from compass_agent.tools.builtin.retail.connections import RetailConnections
+from compass_agent.tools.builtin.retail.handler import (
+    RetailBinding,
+    RetailQueryResult,
+    RetailRow,
+    prepare_retail_call,
+    query_retail,
+)
+from compass_agent.tools.contracts import PhaseCanceled, StopRequested, ToolBatchPolicy
+from compass_agent.tools.loader import ToolLoader
 from fastapi import Response
 from fastapi.testclient import TestClient
 from psycopg.pq import TransactionStatus
@@ -323,12 +320,12 @@ def test_csv_is_bom_crlf_formula_safe_and_standard_base64() -> None:
 
 def test_final_answer_budget_uses_serialized_json_bytes() -> None:
     exact = "x" * (RUN_STREAM_LIMITS["answerBytes"] - 2)
-    assert AgentExecutor._final_answer(exact) == exact
+    assert RunService._final_answer(exact) == exact
     with pytest.raises(Exception, match="model_incomplete"):
-        AgentExecutor._final_answer("x" * (RUN_STREAM_LIMITS["answerBytes"] - 1))
+        RunService._final_answer("x" * (RUN_STREAM_LIMITS["answerBytes"] - 1))
     # Each quote is one UTF-8 byte but two JSON bytes after escaping.
     with pytest.raises(Exception, match="model_incomplete"):
-        AgentExecutor._final_answer('"' * (RUN_STREAM_LIMITS["answerBytes"] // 2))
+        RunService._final_answer('"' * (RUN_STREAM_LIMITS["answerBytes"] // 2))
 
 
 class FakeModels:
@@ -424,7 +421,7 @@ def model_result(*, tool_calls=(), text="", token=None, finish="stop") -> CallRe
 def test_agent_generation_observation_stage_resets_after_routing() -> None:
     async def scenario():
         models = FakeModels([model_result(text="完成", finish="stop")])
-        executor = AgentExecutor(
+        executor = RunService(
             cast(Any, models),
             cast(Any, FakeRouting(selected_route())),
             lambda _scope: binding(),
@@ -490,11 +487,12 @@ def test_executor_runs_tools_with_original_ids_continuation_and_csv() -> None:
             queried.append((prepared.tool_call_id, prepared.params.channel_code))
             return replace(product_result(), params=prepared.params)
 
-        executor = AgentExecutor(
+        executor = RunService(
             cast(Any, models),
             cast(Any, FakeRouting(selected_route())),
             lambda _scope: binding(),
             retail_query=retail,
+            tool_loader=ToolLoader(policy=ToolBatchPolicy(failure_mode="continue")),
         )
         registry = RunRegistry()
         control = registry.register(OwnerKey.from_context(CHAT))
@@ -503,9 +501,11 @@ def test_executor_runs_tools_with_original_ids_continuation_and_csv() -> None:
         public_nodes = [
             event
             for event in events
-            if isinstance(event, StreamExtension) and event.payload.name == "compass.execution.node"
+            if isinstance(event, StreamExtension)
+            and event.payload.name
+            in {"compass.execution.node", "compass.tool.catalog", "compass.tool.execution"}
         ]
-        assert any(event.payload.data["status"] == "preparing" for event in public_nodes)
+        assert any(event.payload.data.get("status") == "preparing" for event in public_nodes)
         events = [event for event in events if event not in public_nodes]
         assert result.file.tool_call_id == "call_product_other"
         assert queried == [("call_product", "TMALL"), ("call_product_other", "POS")]
@@ -534,8 +534,6 @@ def test_executor_runs_tools_with_original_ids_continuation_and_csv() -> None:
             "tool.finished",
             "tool.started",
             "tool.finished",
-            "tool.started",
-            "tool.finished",
             "step.finished",
             "step.started",
             "step.finished",
@@ -555,8 +553,8 @@ def test_executor_runs_tools_with_original_ids_continuation_and_csv() -> None:
             "call_unknown",
         ]
         assert json.loads(second.messages[-1].content or "") == {
-            "status": "error",
-            "errorCode": "unknown_tool",
+            "status": "rejected",
+            "code": "unknown_tool",
         }
         assert models.requests[0][2]["expected_binding_version"] == 7
         assert models.requests[0][2]["deadline"] == control.deadline_at
@@ -583,7 +581,7 @@ def test_executor_and_writer_complete_twenty_analysis_rounds() -> None:
         async def retail(prepared, _control):
             return replace(product_result(), params=prepared.params)
 
-        executor = AgentExecutor(
+        executor = RunService(
             cast(Any, models),
             cast(Any, FakeRouting(selected_route())),
             lambda _scope: binding(),
@@ -725,7 +723,7 @@ def test_retail_failed_cancel_is_confirmed_when_query_then_settles() -> None:
 def test_deadline_preserves_unconfirmed_phase_cleanup_receipt() -> None:
     async def scenario():
         registry = RunRegistry()
-        control = registry.register(OwnerKey.from_context(CHAT), lifetime_s=0.01)
+        control = registry.register(OwnerKey.from_context(CHAT), lifetime_s=0.2)
 
         async def operation():
             try:
@@ -999,7 +997,7 @@ def test_analysis_http_rejects_missing_service_token_without_dispatch() -> None:
                 return_value=Settings(compass_agent_service_token=""),
             ),
             patch(
-                "compass_agent.model_api.get_settings",
+                "compass_agent.api.models.get_settings",
                 return_value=Settings(compass_agent_service_token=""),
             ),
             TestClient(app) as client,
@@ -1089,7 +1087,7 @@ def test_analysis_http_auth_owner_headers_and_body_limit(caplog) -> None:
             )
 
     executor = ImmediateExecutor()
-    caplog.set_level("INFO", logger="compass_agent.run_api")
+    caplog.set_level("INFO", logger="compass_agent.api.runs")
     sentinel = "private-question-sentinel"
     settings = Settings(compass_agent_service_token="run-service-token")
     app.dependency_overrides[get_agent_executor] = lambda: executor
@@ -1098,7 +1096,7 @@ def test_analysis_http_auth_owner_headers_and_body_limit(caplog) -> None:
     try:
         with (
             patch("compass_agent.main.get_settings", return_value=settings),
-            patch("compass_agent.model_api.get_settings", return_value=settings),
+            patch("compass_agent.api.models.get_settings", return_value=settings),
             TestClient(app) as client,
         ):
             denied = client.post(
@@ -1189,7 +1187,7 @@ def test_analysis_http_auth_owner_headers_and_body_limit(caplog) -> None:
 
 
 def test_cleanup_unconfirmed_terminal_log_is_code_and_id_only(caplog) -> None:
-    caplog.set_level("INFO", logger="compass_agent.run_api")
+    caplog.set_level("INFO", logger="compass_agent.api.runs")
 
     async def scenario():
         registry = RunRegistry()

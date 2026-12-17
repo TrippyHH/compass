@@ -77,7 +77,7 @@ test("business questions resolve the scene and model through the analysis run", 
   const providers = await configure(context);
   await login(context, "admin");
   await page.goto(analysisPath);
-  await page.getByLabel("选择 Chat 主模型").selectOption("auto");
+  await expect(page.getByLabel("选择 Chat 主模型")).toHaveValue("auto");
   const result = await send(page, "根据昨日销售100元、前日80元，比较销售额并简述。");
   await expect(page.getByRole("region", { name: "最终回答" })).toContainText("这是模型测试回复。");
   expect(result.route).toMatchObject({

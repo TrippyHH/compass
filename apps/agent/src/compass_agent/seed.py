@@ -6,8 +6,8 @@ from sqlalchemy.orm import Session
 
 from compass_agent.database import DemoSale, get_engine
 from compass_agent.models.errors import ModelError
-from compass_agent.retail_connections import RetailConnections
 from compass_agent.settings import get_settings
+from compass_agent.tools.builtin.retail.connections import RetailConnections
 
 FIXTURE = [
     (date(2026, 10, 1), 1280000, 128),
