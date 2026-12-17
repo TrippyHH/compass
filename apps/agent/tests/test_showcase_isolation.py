@@ -18,6 +18,8 @@ ROOT = Path(__file__).parents[1] / "src/compass_agent"
 
 
 BUSINESS_TOOLS = {
+    "read_document",
+    "search_documents",
     "search_semantics",
     "get_metric_definition",
     "resolve_semantics",

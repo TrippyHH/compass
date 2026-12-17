@@ -4,7 +4,7 @@ status: active
 version: 0.0.1
 updated: 2026-11-21
 scope: cross-course-learner-project
-implementation_stage: lesson-22-semantic-governance
+implementation_stage: lesson-23-agentic-search-acceptance
 repository_url: https://github.com/shanggqm/compass
 scaffold_release: v0.0.1
 course_submodule_path: learner-kit/code/compass
@@ -19,6 +19,9 @@ canonical:
   local_restart: scripts/restart.mjs
   local_deployment: deploy/README.md
   model_observability: deploy/observability/README.md
+  agentic_search: mai-specs/973-lesson-23-agentic-search/design/TECH_DESIGN.md
+  knowledge_library: mai-specs/973-lesson-23-agentic-search/design/VECTOR_SEARCH.md
+  agentic_search_classroom: examples/showcases/lesson-23-agentic-search/README.md
   tool_catalog: apps/agent/src/compass_agent/tools/README.md
   showcase_policy: examples/showcases/README.md
   tool_execution: docs/lesson-18-tool-runtime.md

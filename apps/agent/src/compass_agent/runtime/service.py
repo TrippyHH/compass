@@ -163,6 +163,9 @@ class RunService(RuntimeTurn):
         from compass_agent.execution_context import current_execution
 
         journal = current_execution.get()
+        search = (getattr(journal, "context_binding", None) or {}).get("search")
+        if search and search.get("maxToolCalls") is not None:
+            limits = replace(limits, tools=min(limits.tools, search["maxToolCalls"]))
         controlled = (
             RuntimeSession(self.autonomy_profiles, limits)
             if self.autonomy_profiles is not None
@@ -172,6 +175,8 @@ class RunService(RuntimeTurn):
         candidate: RunResult = RunFailed(status="failed", errorCode="internal_error")
         stage = "tool_setup"
         try:
+            if search and not self.autonomy_profiles:
+                raise AutonomyStopped("model_budget_unavailable")
             # Retained user assets are readable, but retired execution contracts are unavailable.
             if command.workflow_asset_ref is not None:
                 raise RunFailure("workflow_unavailable")
@@ -220,7 +225,8 @@ class RunService(RuntimeTurn):
                 limits=selected.provider.generation_profile.effective_limits
                 if getattr(selected.provider, "generation_profile", None)
                 else None,
-                requires_plan=bool(command.constraints and command.constraints.plan == "required"),
+                requires_plan=bool(command.constraints and command.constraints.plan == "required")
+                or (bool(search) and selected.features.task_type == "复合任务"),
                 vendor=selected.provider.vendor,
                 model=selected.provider.api_model,
             )
@@ -369,6 +375,12 @@ class RunService(RuntimeTurn):
         result = control.commit(candidate)
         trace.settle(result.status)
         if controlled:
+            if search and state and state.tools and state.tools.search_dispatch:
+                # A canceled physical request can outlive its logical receipt. Its
+                # durable reservation still contributes to the terminal accounting.
+                controlled.budget.tools = await asyncio.to_thread(
+                    state.tools.search_dispatch.reserved_count
+                )
             emit(controlled.result_event(result, stop_reason))
         return result
 
@@ -407,8 +419,16 @@ class RunService(RuntimeTurn):
                 journal.registry_issue = {"status": "unavailable", "code": exc.code}
                 grants = {}
             capabilities = capabilities | {f"semantic_{k}" for k, v in grants.items() if v}
+        documents = None
+        if search := getattr(journal, "search_snapshot", None):
+            if set(search["kinds"]) & {"knowledge", "history", "external"}:
+                from compass_agent.documents.service import DocumentTools
+
+                documents = DocumentTools(journal, context)
+                capabilities = capabilities | {"documents"}
         catalog = CatalogContext(
             frozenset(capabilities),
+            documents=documents,
             semantics=semantic,
             sandbox=self.tool_loader.sandbox is not None,
             schedules=schedules,
@@ -513,7 +533,7 @@ class RunService(RuntimeTurn):
 
         messages = []
         binding = getattr(current_execution.get(), "context_binding", None) or {}
-        if binding:
+        if binding and not binding.get("search"):
             for pair in command.history:
                 messages.extend(
                     (

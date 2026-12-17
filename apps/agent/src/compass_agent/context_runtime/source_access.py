@@ -119,7 +119,16 @@ def allows(store, context, refs, *, epoch=None, live_since=None, raise_unavailab
         return False
     documents = [r for r in refs if r.get("kind") in {"document", "search_source"}]
     if documents:
-        return False
+        from compass_agent.documents.service import verify_documents
+
+        try:
+            if not _verified_read(lambda: verify_documents(store, context, documents)):
+                return False
+        except ModelError:
+            if raise_unavailable:
+                raise
+            # A document owner outage also closes cached and historical projections.
+            return False
     dictionary_refs = [r for r in refs if r.get("kind") == "metric_dictionary"]
     if dictionary_refs:
         with Session(store.engine) as tx:
@@ -288,6 +297,29 @@ def require_run_sources(store, run_id, context, *, epoch=None):
         raise source_denial(refs)
 
 
+def require_search_sources(journal, context, *, refs=None, epoch=None):
+    """Authorize a private reconstruction as one operation until the first new node.
+
+    New model frames, physical calls, cached reads in new nodes and public reads
+    check the live policy independently. This grant exists only on this journal.
+    """
+    from compass_agent.runtime.private_state import digest
+
+    if refs is None:
+        with Session(journal.store.engine) as tx:
+            message = assistant_message(tx, journal.run_id)
+            refs = (message.source_refs if message else None) or []
+    rebuilding = getattr(journal, "rebuilding_search", False)
+    epoch_scope = str(epoch) if any(r.get("kind") == "transient" for r in refs) else None
+    signature = digest([context.model_dump(mode="json"), refs, epoch_scope]) if rebuilding else None
+    if rebuilding and signature == journal.rebuilt_source_digest:
+        return
+    if not allows(journal.store, context, refs, epoch=epoch, raise_unavailable=True):
+        raise source_denial(refs)
+    if rebuilding:
+        journal.rebuilt_source_digest = signature
+
+
 def save_final_text(store, tx, run, assistant, answer):
     save_private(store, tx, run, "final-answer", {"text": answer}, assistant.source_refs)
 
@@ -345,7 +377,7 @@ def project_sources(store, response, context, *, live_since=None):
     statuses = {}
     denied_status = {}
     unavailable = set()
-
+    search_runs = set()
     visible = []
     with Session(store.engine) as tx:
         for packet in value["packets"]:
@@ -355,6 +387,8 @@ def project_sources(store, response, context, *, live_since=None):
                 if not run or not run.config_snapshot.get("contextRuntime"):
                     decisions[identifier] = None
                 else:
+                    if run.config_snapshot.get("searchSnapshot"):
+                        search_runs.add(identifier)
                     statuses[identifier] = run.public_view["run"]
                     message = assistant_message(tx, identifier)
                     refs = (message.source_refs if message else None) or []
@@ -406,7 +440,10 @@ def project_sources(store, response, context, *, live_since=None):
                         )
                 elif allowed and event["type"] == "view.upsert" and payload["kind"] != "artifact":
                     hydrated = read_private(store, tx, identifier, view_key(payload)) or event
+                    if identifier in search_runs:
+                        from compass_agent.runtime.public_visibility import search_event
 
+                        hydrated = search_event(hydrated)
                     packet["event"] = hydrated
                 elif not allowed and event["type"] not in {"run.upsert", "message.upsert"}:
                     if response.mode == "snapshot":

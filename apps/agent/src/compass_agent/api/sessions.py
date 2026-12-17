@@ -20,11 +20,13 @@ from compass_agent.runtime.session_management import update_session
 from compass_agent.runtime.store import TERMINAL
 from compass_agent.schemas import (
     AgentResponse,
+    CitationDetail,
     ControlCommand,
     ControlReceipt,
     DecisionCommand,
     ExternalRunEvent,
     ReconcileCommand,
+    RunCitations,
     SemanticOpenResult,
     SemanticResultDecision,
     SemanticResults,
@@ -51,6 +53,26 @@ def runtime(request: Request) -> DurableRuntime:
 
 
 Runtime = Annotated[DurableRuntime, Depends(runtime)]
+
+
+@router.get("/runs/{run_id}/citations", response_model=RunCitations)
+async def citations(run_id: UUID, context: RunContext, service: Runtime, response: Response):
+    from compass_agent.context_runtime.search_verification import read_citations
+
+    await service.access.check(context)
+    response.headers["Cache-Control"] = "no-store"
+    return await asyncio.to_thread(read_citations, service.store, run_id, context)
+
+
+@router.get("/runs/{run_id}/citations/{citation_id}", response_model=CitationDetail)
+async def citation_detail(
+    run_id: UUID, citation_id: UUID, context: RunContext, service: Runtime, response: Response
+):
+    from compass_agent.context_runtime.search_verification import read_citations
+
+    await service.access.check(context)
+    response.headers["Cache-Control"] = "no-store"
+    return await asyncio.to_thread(read_citations, service.store, run_id, context, citation_id)
 
 
 @router.get("/runs/{run_id}/semantic-results", response_model=SemanticResults)

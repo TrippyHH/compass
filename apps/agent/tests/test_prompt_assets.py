@@ -187,7 +187,7 @@ def test_upgrade_retains_legacy_publications_online_edits_pending_drafts_and_is_
         manifest = old_row.manifest.copy()
         result = synchronize(tx)
         assert result["assets"] == len(assets)
-        assert {"tools/query_metric.json", "tools/search_semantics.json"} <= assets.keys()
+        assert {"tools/read_document.json", "tools/search_documents.json"} <= assets.keys()
         assert result["drafts"] == ["support/starters/analysis.json"]
         preserved = tx.get(PromptGeneration, published["generation"])
         assert preserved is not None and preserved.manifest == manifest

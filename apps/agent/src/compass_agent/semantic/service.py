@@ -8,6 +8,7 @@ from sqlalchemy import select
 
 from compass_agent.context_runtime.source_access import record_source, record_sources
 from compass_agent.data_connections.connections import DataConnections
+from compass_agent.models.errors import ModelError
 from compass_agent.runtime.private_state import digest
 from compass_agent.semantic import client
 from compass_agent.semantic.entities import SemanticMetricOffer
@@ -53,6 +54,17 @@ class RegistryTools:
         self.pins = (binding.get("registry") or binding.get("glossary") or {}).get("pins", [])
 
     async def api(self, op, args=None):
+        if op != "glossary" and (snapshot := getattr(self.journal, "search_snapshot", None)):
+            from compass_agent.documents.client import verify
+
+            if "semantic" not in snapshot["kinds"] or not await asyncio.to_thread(
+                verify,
+                self.store.source_settings,
+                self.trusted,
+                self.journal.run_id,
+                kinds=["semantic"],
+            ):
+                raise ModelError("source_access_denied", 403)
         return await asyncio.to_thread(
             client.request,
             self.store.source_settings,
@@ -325,9 +337,10 @@ class RegistryTools:
             DataConnections(self.store.engine, self.store.source_settings).bindings_for_run,
             self.trusted.scope,
         )
+        from compass_agent.documents.client import restrict_connections
 
         conn = choose_connection(
-            targets,
+            restrict_connections(targets, getattr(self.journal, "search_snapshot", None)),
             info["binding"],
         )
         parameters = dict(args.get("parameters") or plan["parameters"])

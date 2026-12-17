@@ -666,6 +666,26 @@ class DurableRuntime:
                 await self.pause_interrupted(run_id, epoch, "process_interrupted")
             else:
                 answer = getattr(result, "final_answer", None)
+                citations = getattr(result, "_citations", None)
+                if (
+                    result.status == "failed"
+                    and journal.context_binding
+                    and journal.context_binding.get("search")
+                ):
+                    from compass_agent.context_runtime.search_verification import partial_delivery
+
+                    if result.error_code in {
+                        "step_limit",
+                        "run_budget_exhausted",
+                        "run_timeout",
+                        "context_limit",
+                        "model_incomplete",
+                    }:
+                        try:
+                            partial = await asyncio.to_thread(partial_delivery, journal, context)
+                            answer, citations = partial.final_answer, partial._citations
+                        except (ValueError, ModelError):
+                            answer = None
                 await asyncio.to_thread(
                     self.store.finish,
                     run_id,
@@ -675,6 +695,7 @@ class DurableRuntime:
                     reason=getattr(result, "error_code", None),
                     drafts=journal.pending_drafts,
                     delivery=getattr(result, "_delivery", None),
+                    citations=citations,
                 )
             await self.publisher.flush(run_id)
         except BoundaryYield:

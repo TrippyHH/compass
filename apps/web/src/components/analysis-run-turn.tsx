@@ -12,7 +12,7 @@ import type {
   AnalysisTurnView,
 } from "@/client/analysis-run";
 import type { RunView } from "@/contracts/agent-response";
-
+import { CitedAnswer } from "./cited-answer";
 import { DurableRunActions } from "./durable-run-actions";
 import { WorkflowSaveCard } from "./workflow-save-card";
 import { withDatabaseQuerySummary } from "./ui/database-query-summary";
@@ -448,12 +448,41 @@ export const AnalysisRunTurn = memo(function AnalysisRunTurn({
         <section
           aria-label={finalMessage?.status === "incomplete" ? "已核实的部分答复" : "正在生成的回答"}
         >
-          <AnalysisMarkdown source={partialText} revealing={false} />
+          {finalMessage?.status === "incomplete" &&
+          durable &&
+          scope &&
+          /\[\d+\]/.test(partialText) ? (
+            <CitedAnswer
+              key={finalMessage.messageId + ":" + finalMessage.revision}
+              source={partialText}
+              message={finalMessage}
+              runId={durable.run.runId}
+              scope={scope}
+            >
+              <AnalysisMarkdown source={partialText} revealing={false} />
+            </CitedAnswer>
+          ) : (
+            <AnalysisMarkdown source={partialText} revealing={false} />
+          )}
         </section>
       )}
       {completed && (
         <section className="analysis-final-answer" aria-label="最终回答">
-          {finalBody}
+          {finalMessage && durable && scope && /\[\d+\]/.test(completed.finalAnswer) ? (
+            <CitedAnswer
+              key={
+                finalMessage.messageId + ":" + finalMessage.revision + ":" + completed.finalAnswer
+              }
+              message={finalMessage}
+              runId={durable.run.runId}
+              scope={scope}
+              source={completed.finalAnswer}
+            >
+              {finalBody}
+            </CitedAnswer>
+          ) : (
+            finalBody
+          )}
           {readyFile && (
             <AnalysisFileCard file={readyFile} onDownload={() => onDownload(readyFile)} />
           )}

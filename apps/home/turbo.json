@@ -27,7 +27,17 @@
         "$TURBO_ROOT$/mai-specs/974-lesson-22-enterprise-semantic-governance/design/TECH_DESIGN.html",
         "$TURBO_ROOT$/mai-specs/974-lesson-22-enterprise-semantic-governance/design/TECH_DESIGN.md",
         "$TURBO_ROOT$/mai-specs/974-lesson-22-enterprise-semantic-governance/design/RETAIL_SEMANTIC_ASSETS.html",
-        "$TURBO_ROOT$/mai-specs/974-lesson-22-enterprise-semantic-governance/design/RETAIL_SEMANTIC_ASSETS.md"
+        "$TURBO_ROOT$/mai-specs/974-lesson-22-enterprise-semantic-governance/design/RETAIL_SEMANTIC_ASSETS.md",
+        "$TURBO_ROOT$/mai-specs/973-lesson-23-agentic-search/design/TECH_DESIGN.html",
+        "$TURBO_ROOT$/mai-specs/973-lesson-23-agentic-search/design/TECH_DESIGN.md",
+        "$TURBO_ROOT$/mai-specs/973-lesson-23-agentic-search/design/VECTOR_SEARCH.html",
+        "$TURBO_ROOT$/mai-specs/973-lesson-23-agentic-search/design/VECTOR_SEARCH.md",
+        "$TURBO_ROOT$/mai-specs/973-lesson-23-agentic-search/design/CODE_DESIGN.html",
+        "$TURBO_ROOT$/mai-specs/973-lesson-23-agentic-search/design/CODE_DESIGN.md",
+        "$TURBO_ROOT$/mai-specs/973-lesson-23-agentic-search/design/EVIDENCE.html",
+        "$TURBO_ROOT$/mai-specs/973-lesson-23-agentic-search/design/EVIDENCE.md",
+        "$TURBO_ROOT$/mai-specs/973-lesson-23-agentic-search/design/RETAIL_CASE.html",
+        "$TURBO_ROOT$/mai-specs/973-lesson-23-agentic-search/design/RETAIL_CASE.md"
       ],
       "outputs": [
         ".next/**",
@@ -67,7 +77,17 @@
         "$TURBO_ROOT$/mai-specs/974-lesson-22-enterprise-semantic-governance/design/TECH_DESIGN.html",
         "$TURBO_ROOT$/mai-specs/974-lesson-22-enterprise-semantic-governance/design/TECH_DESIGN.md",
         "$TURBO_ROOT$/mai-specs/974-lesson-22-enterprise-semantic-governance/design/RETAIL_SEMANTIC_ASSETS.html",
-        "$TURBO_ROOT$/mai-specs/974-lesson-22-enterprise-semantic-governance/design/RETAIL_SEMANTIC_ASSETS.md"
+        "$TURBO_ROOT$/mai-specs/974-lesson-22-enterprise-semantic-governance/design/RETAIL_SEMANTIC_ASSETS.md",
+        "$TURBO_ROOT$/mai-specs/973-lesson-23-agentic-search/design/TECH_DESIGN.html",
+        "$TURBO_ROOT$/mai-specs/973-lesson-23-agentic-search/design/TECH_DESIGN.md",
+        "$TURBO_ROOT$/mai-specs/973-lesson-23-agentic-search/design/VECTOR_SEARCH.html",
+        "$TURBO_ROOT$/mai-specs/973-lesson-23-agentic-search/design/VECTOR_SEARCH.md",
+        "$TURBO_ROOT$/mai-specs/973-lesson-23-agentic-search/design/CODE_DESIGN.html",
+        "$TURBO_ROOT$/mai-specs/973-lesson-23-agentic-search/design/CODE_DESIGN.md",
+        "$TURBO_ROOT$/mai-specs/973-lesson-23-agentic-search/design/EVIDENCE.html",
+        "$TURBO_ROOT$/mai-specs/973-lesson-23-agentic-search/design/EVIDENCE.md",
+        "$TURBO_ROOT$/mai-specs/973-lesson-23-agentic-search/design/RETAIL_CASE.html",
+        "$TURBO_ROOT$/mai-specs/973-lesson-23-agentic-search/design/RETAIL_CASE.md"
       ],
       "outputs": []
     }

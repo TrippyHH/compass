@@ -243,7 +243,7 @@ async def call_model(journal, executor, step, draft, route, trusted, control, bu
             if child
             else ["support/routing/business.md"]
         )
-        if route.requires_plan and phase == "plan":
+        if route.requires_plan and phase == "plan" and not binding.get("search"):
             support.append("shared/fragments/plan-required.md")
         continuation = None
         if draft.continuation_token:
@@ -254,16 +254,30 @@ async def call_model(journal, executor, step, draft, route, trusted, control, bu
             )
         budget_extra = len(canonical(continuation)) if continuation else 0
         schema = None
-        if phase == "generate" and not child and route.deliverable != "business_qa":
+        if phase == "generate" and not child and binding.get("search"):
+            if binding["search"].get("reportFormat") == "comparison_brief":
+                from compass_agent.context_runtime.comparison_brief import ComparisonBrief
+
+                schema = ComparisonBrief.model_json_schema()
+            else:
+                from compass_agent.context_runtime.profiles import search_pack
+                from compass_agent.context_runtime.search_verification import search_draft_schema
+
+                progress = getattr(journal, "search_progress", None)
+                schema = search_draft_schema(
+                    getattr(progress, "previous_draft", None) is not None,
+                    pack=search_pack(binding["search"], route.scene_id),
+                )
+        elif phase == "generate" and not child and route.deliverable != "business_qa":
             from compass_agent.context_runtime.delivery import output_contract
 
             schema = output_contract(route.deliverable)
         limits = model_limits(route, budget)
         model_draft = draft
         if (
-            (binding.get("registry"))
+            (binding.get("registry") or binding.get("search"))
             and phase in {"plan", "query", "analyze", "generate"}
-            and (route.deliverable != "business_qa")
+            and (route.deliverable != "business_qa" or binding.get("search"))
         ):
             output_limit = limits.max_output_tokens or draft.max_tokens
             profiles = (
@@ -279,6 +293,17 @@ async def call_model(journal, executor, step, draft, route, trusted, control, bu
             model_draft = draft.model_copy(
                 update={"max_tokens": min(8192, output_limit, *profiles)}
             )
+        # Root search proposals are published only after verification. Request one
+        # JSON response so per-token SSE framing does not consume their wire budget.
+        # Recording this choice in the frame also preserves earlier steps on replay.
+        if path == "root" and binding.get("search"):
+            model_draft = model_draft.model_copy(update={"stream": False})
+            # Search opens a fresh phase with verified tool observations. Native
+            # reasoning can resume only with the provider's original sealed prefix.
+            if not draft.continuation_token and any(m.role == "tool" for m in draft.messages):
+                model_draft = model_draft.model_copy(
+                    update={"thinking": False, "reasoning_effort": None}
+                )
         value = prepare_input(
             tx,
             ctx,
@@ -353,13 +378,20 @@ async def call_model(journal, executor, step, draft, route, trusted, control, bu
             )
         ):
             raise ModelError("forbidden", 403)
-        await asyncio.to_thread(
-            require_run_sources,
-            journal.store,
-            journal.run_id,
-            trusted,
-            epoch=journal.epoch if fresh else None,
-        )
+        if binding.get("search"):
+            from compass_agent.context_runtime.source_access import require_search_sources
+
+            await asyncio.to_thread(
+                require_search_sources, journal, trusted, epoch=journal.epoch if fresh else None
+            )
+        else:
+            await asyncio.to_thread(
+                require_run_sources,
+                journal.store,
+                journal.run_id,
+                trusted,
+                epoch=journal.epoch if fresh else None,
+            )
 
         def recheck():
             with Session(journal.store.engine) as tx:

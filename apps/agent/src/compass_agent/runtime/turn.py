@@ -62,6 +62,13 @@ class RuntimeTurn(AgentExecutor):
             "dashboard",
             "business_report",
         )
+        if (getattr(journal, "context_binding", None) or {}).get("search") and not managed:
+            return RunCompleted(
+                status="completed",
+                finalAnswer="请补充要核对的经营问题、对象或交付目标。",
+                file=AnalysisFileNone(status="none"),
+            )
+        search = getattr(state.tools, "search", None) if managed else None
         structured_delivery = (
             managed
             and route.deliverable != "business_qa"
@@ -93,6 +100,12 @@ class RuntimeTurn(AgentExecutor):
         def begin_phase(phase, correction=None, analysis=None):
             nonlocal next_phase
             next_phase = phase
+            if search:
+                from compass_agent.context_runtime.search_control import search_messages
+
+                state.messages = search_messages(search, state, question, phase, budget, correction)
+                state.continuation_token = None
+                return
             facts = [
                 {
                     "tool": call.function.name,
@@ -119,6 +132,8 @@ class RuntimeTurn(AgentExecutor):
             state.continuation_token = None
 
         def prepare():
+            if search and next_phase is None:
+                begin_phase("plan" if route.requires_plan else "query")
             request = generate_input(
                 self.definition,
                 state.messages,
@@ -170,10 +185,147 @@ class RuntimeTurn(AgentExecutor):
         async def handle(step, result, prepared):
             nonlocal repaired
             calls = tuple(result.tool_calls)
+            if search:
+                from compass_agent.context_runtime.search_control import parse_targets
+
+                if journal.context_phase != "generate" and result.text:
+                    try:
+                        checkpoint = json.loads(result.text)
+                    except (TypeError, ValueError):
+                        checkpoint = None
+                    if isinstance(checkpoint, dict) and set(checkpoint) == {"checkpoint"}:
+                        import asyncio
+
+                        from compass_agent.context_runtime.delivery import validation_feedback
+                        from compass_agent.context_runtime.search_verification import verify_draft
+
+                        try:
+                            await asyncio.to_thread(
+                                verify_draft,
+                                journal,
+                                step,
+                                json.dumps(checkpoint["checkpoint"], ensure_ascii=False),
+                                context,
+                                route.deliverable,
+                                checkpoint=True,
+                                scene=route.scene_id,
+                            )
+                        except ValueError as error:
+                            search.claim_feedback = {"correction": validation_feedback(error)}
+                        if not calls:
+                            begin_phase("generate", "请交付全题已核结果及待补事项。")
+                            return RepeatStep()
+                targets = (
+                    parse_targets(result.text) if journal.context_phase != "generate" else None
+                )
+                if targets:
+                    previous_targets = dict(search.targets)
+                    accepted = search.plan(targets)
+                    if not calls:
+                        search.plan_only_repeats = (
+                            search.plan_only_repeats + 1
+                            if previous_targets == search.targets
+                            else 0
+                        )
+                        if search.plan_only_repeats >= 2:
+                            search.stop_reason = "no_progress"
+                            begin_phase("generate", "重复规划未取得新材料，请交付已核部分及缺口。")
+                        else:
+                            begin_phase(
+                                "query",
+                                "请执行待核事项的下一项查询。"
+                                if accepted
+                                else "请保留已登记的必需事项，按未决条件查询。",
+                            )
+                        return RepeatStep()
+                if calls:
+                    search.plan_only_repeats = 0
+                if len(calls) > RUN_STREAM_LIMITS["toolsPerStep"]:
+                    begin_phase(
+                        "query",
+                        f"每批上限为 {RUN_STREAM_LIMITS['toolsPerStep']} 个调用，请缩小本批查询。",
+                    )
+                    return RepeatStep()
             if state.trace:
                 state.trace.bind_calls(str(step.id), calls, ())
             if not calls:
                 control.require_running()
+                if search:
+                    import asyncio
+
+                    from compass_agent.context_runtime.search_verification import (
+                        partial_delivery,
+                        verify_draft,
+                    )
+
+                    comparison = search.pin.get("reportFormat") == "comparison_brief"
+                    if comparison and journal.context_phase != "generate":
+                        begin_phase("generate")
+                        return RepeatStep()
+                    try:
+                        candidate = await asyncio.to_thread(
+                            verify_draft,
+                            journal,
+                            step,
+                            result.text,
+                            context,
+                            route.deliverable,
+                            scene=route.scene_id,
+                        )
+                    except ValueError as error:
+                        from pydantic import ValidationError
+
+                        from compass_agent.context_runtime.delivery import validation_feedback
+                        from compass_agent.context_runtime.search_claims import SearchGap
+
+                        issue = (
+                            "请修正草稿字段："
+                            + json.dumps(validation_feedback(error), ensure_ascii=False)
+                            if isinstance(error, ValidationError)
+                            else str(error)[:300]
+                        )
+                        repair_query = not search.stop_reason and (
+                            isinstance(error, SearchGap) or not search.batches
+                        )
+                        marker = (issue, len(search.seen))
+                        format_issue = isinstance(error, ValidationError) or isinstance(
+                            error.__cause__, json.JSONDecodeError
+                        )
+                        if (
+                            format_issue
+                            and search.format_repaired
+                            or (
+                                journal.context_phase == "generate"
+                                and not repair_query
+                                and (
+                                    marker in search.repair_attempts
+                                    or len(search.repair_attempts) >= 4
+                                )
+                            )
+                        ):
+                            search.stop_reason = search.stop_reason or "blocked"
+                            return await asyncio.to_thread(
+                                partial_delivery, journal, context, step, route.deliverable
+                            )
+                        if repair_query:
+                            if getattr(search, "last_gap", None) == marker:
+                                search.stop_reason = "no_progress"
+                            search.last_gap = marker
+                        else:
+                            search.repair_attempts.add(marker)
+                        if format_issue:
+                            search.format_repaired = True
+                        repaired = journal.context_phase == "generate" and not repair_query
+                        begin_phase(
+                            "query" if repair_query and not search.stop_reason else "generate",
+                            issue,
+                        )
+                        return RepeatStep()
+                    if (candidate._citations or {}).get("decisionComplete"):
+                        search.stop_reason = "sufficient"
+                    else:
+                        search.stop_reason = search.stop_reason or "blocked"
+                    return candidate
                 if managed and journal.context_phase == "plan":
                     begin_phase("query")
                     return RepeatStep()
@@ -261,6 +413,7 @@ class RuntimeTurn(AgentExecutor):
             # fresh frame when the owner has spoken, so their answer has the user role.
             if (
                 managed
+                and not search
                 and not waiting
                 and any(
                     choice.get("kind") == "semantic_choice" and choice.get("stepId") == str(step.id)
@@ -268,11 +421,67 @@ class RuntimeTurn(AgentExecutor):
                 )
             ):
                 begin_phase("query")
+            if search and not waiting:
+                from compass_agent.context_runtime.search_control import delivery_reserve
+
+                async def decide():
+                    assert search is not None
+                    seconds = max(0, int(control.remaining))
+                    reason = search.stop_reason
+                    if not reason and delivery_reserve(budget, route, seconds):
+                        reason = "budget_exhausted"
+                    return {"seconds": seconds, "stopReason": reason}
+
+                decision = await journal.local_read(
+                    f"{execution_path.get()}/verify:{step.id}",
+                    {"calls": [call.id for call in step.tool_calls]},
+                    decide,
+                    kind="control",
+                    # Checkpoint every batch. Rebuild a long search from its journal
+                    # once per four batches while this worker still owns the lease.
+                    yield_boundary=step.index % 4 == 0 or bool(search.stop_reason),
+                )
+                search.stop_reason = decision["stopReason"]
+                search.feedback["remainingSeconds"] = decision["seconds"]
+                search.feedback["stopReason"] = search.stop_reason or "continue"
+                if search.stop_reason:
+                    begin_phase("generate")
+                elif len(search.targets) > 1 and any(
+                    item["kind"] in {"metric", "detail"}
+                    for item in search.feedback.get("newFacts", [])
+                ):
+                    begin_phase("analyze")
+                else:
+                    begin_phase("query")
             return waiting
 
         async def handle_incomplete(step, result):
             nonlocal repaired
             if result.error_code == "empty_output":
+                if search and search.evidence and not search.format_repaired:
+                    search.format_repaired = True
+                    begin_phase("generate", "请用本轮已打开的原文和查询结果交付分析。")
+                    return RepeatStep()
+                return None
+            if (
+                search
+                and not repaired
+                and not search.format_repaired
+                and (
+                    journal.context_phase == "generate"
+                    or result.error_code in {"response_too_large", "output_truncated"}
+                )
+            ):
+                repaired = True
+                search.format_repaired = True
+                begin_phase(
+                    "generate",
+                    "请用 comparisons 引用两期查询行，并在 notes 中提交判断及行动。"
+                    if search.pin.get("reportFormat") == "comparison_brief"
+                    else "请用 series 的 rows / columns 提交表格。已有草稿只需提交改动项。",
+                )
+                return RepeatStep()
+            if search:
                 return None
             if (
                 not structured_delivery
@@ -308,6 +517,6 @@ class RuntimeTurn(AgentExecutor):
             dispatch,
             budget=budget,
             publish_text=publish_text,
-            model_timeout=25,
+            model_timeout=None if search else 25,
             handle_incomplete=handle_incomplete,
         )

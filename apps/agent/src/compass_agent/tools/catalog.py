@@ -12,8 +12,10 @@ from compass_agent.tools.business.discover_semantic_candidates import (
 )
 from compass_agent.tools.business.get_metric_definition import SPEC as GET_METRIC_DEFINITION
 from compass_agent.tools.business.query_metric import SPEC as QUERY_METRIC
+from compass_agent.tools.business.read_document import SPEC as READ_DOCUMENT
 from compass_agent.tools.business.resolve_semantics import SPEC as RESOLVE_SEMANTICS
 from compass_agent.tools.business.review_semantic_change import SPEC as REVIEW_SEMANTIC_CHANGE
+from compass_agent.tools.business.search_documents import SPEC as SEARCH_DOCUMENTS
 from compass_agent.tools.business.search_semantics import SPEC as SEARCH_SEMANTICS
 from compass_agent.tools.business.submit_semantic_change import SPEC as SUBMIT_SEMANTIC_CHANGE
 from compass_agent.tools.catalog_contracts import CatalogContext, ToolSpec
@@ -27,6 +29,8 @@ TOOLS: tuple[ToolSpec, ...] = (
     SCHEDULE_READ,
     SCHEDULE_WRITE,
     SEARCH_SEMANTICS,
+    SEARCH_DOCUMENTS,
+    READ_DOCUMENT,
     GET_METRIC_DEFINITION,
     RESOLVE_SEMANTICS,
     QUERY_METRIC,

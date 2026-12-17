@@ -65,6 +65,17 @@ def policy_fingerprint(settings, overrides, metric_catalog=None):
                     if settings.compass_semantic_workspaces
                     else {}
                 ),
+                **(
+                    {"searchWorkspaces": sorted(search_workspaces)}
+                    if (
+                        search_workspaces := {
+                            item.strip()
+                            for item in settings.compass_search_workspaces.split(",")
+                            if item.strip()
+                        }
+                    )
+                    else {}
+                ),
             },
             "capacity": [
                 settings.compass_runtime_max_active,

@@ -82,6 +82,19 @@ class RunToolBindings:
         self.loader, self.discovered, self.supported = loader, discovered, supported
         self.runtime: RunTools | None = None
         self.budget = controlled.budget if controlled else AutonomyBudget((), AutonomyLimits())
+        from compass_agent.context_runtime.search_control import SearchDispatch, SearchProgress
+        from compass_agent.execution_context import current_execution
+
+        journal = current_execution.get()
+        pin = (getattr(journal, "context_binding", None) or {}).get("search")
+        self.search = SearchProgress(pin) if pin else None
+        self.search_dispatch = (
+            SearchDispatch(journal, pin, self.budget, self.restore_plan) if pin else None
+        )
+        if self.search and journal:
+            journal.search_progress = self.search
+            if controlled:
+                controlled.search_progress = self.search
         self.artifacts: list[RunArtifact] = []
         self.todo_plan = controlled.plan if controlled else ExecutionPlan[TodoDefinition]()
 
@@ -276,9 +289,10 @@ class RunToolBindings:
                 return
             binding = prepared.tool.binding
             fields: dict[str, object] = {}
-            fields["detail"] = trace.tool_detail(
-                identifier, input_json=json_bytes(prepared.args).decode()
-            )
+            if not self.search:
+                fields["detail"] = trace.tool_detail(
+                    identifier, input_json=json_bytes(prepared.args).decode()
+                )
             if isinstance(binding, McpBinding):
                 fields["origin"] = ExecutionOrigin(
                     kind="mcp", toolName=binding.remote_name, serverId=str(binding.connection_id)
@@ -326,7 +340,8 @@ class RunToolBindings:
                     output = json_bytes(
                         {"status": value.status, "code": value.reason_code}
                     ).decode()
-                fields["detail"] = trace.tool_detail(identifier, output_json=output)
+                if not self.search:
+                    fields["detail"] = trace.tool_detail(identifier, output_json=output)
                 status = {
                     "ok": "completed",
                     "empty": "empty",
@@ -351,6 +366,7 @@ class RunToolBindings:
             sources=runtime.sources,
             emit=event,
             on_start=started,
+            search_dispatch=self.search_dispatch.invoke if self.search_dispatch else None,
             observation=getattr(self.executor.models, "root_observation", None),
         )
         policy = runtime.policy
@@ -364,6 +380,16 @@ class RunToolBindings:
         results = await self.control.perform(
             lambda: dispatch_batch(runtime.dispatcher, step.tool_calls, context, policy)
         )
+        if self.search and all(
+            r.cleanup != "unconfirmed" and r.status not in {"waiting", "canceled", "timeout"}
+            for r in results
+        ):
+            from compass_agent.context_runtime.search_verification import verify_batch
+
+            observations = await asyncio.to_thread(
+                verify_batch, journal, step, results, self.trusted
+            )
+            self.search.record(step, results, observations, self.budget)
         waiting = None
         for result in results:
             payload = (

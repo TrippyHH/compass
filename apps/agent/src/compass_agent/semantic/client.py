@@ -1,5 +1,6 @@
 """Authenticated calls to the Web-owned Registry. No local catalog fallback."""
 
+import asyncio
 from datetime import UTC, datetime
 from email.utils import parsedate_to_datetime
 from urllib.parse import urljoin
@@ -7,6 +8,7 @@ from urllib.parse import urljoin
 import httpx
 
 from compass_agent.models.errors import ModelError
+from compass_agent.tools.contracts import PhaseCanceled
 
 
 class SourceUnavailable(ModelError):
@@ -78,5 +80,19 @@ def request(settings, trusted, run_id, op, args=None, pins=None, *, namespace="s
     try:
         with httpx.Client(timeout=4, trust_env=False, follow_redirects=False) as client:
             return _decode(client.post(endpoint, json=payload, headers=headers))
+    except (httpx.HTTPError, ValueError) as exc:
+        raise SourceUnavailable() from exc
+
+
+async def read_document_operation(settings, trusted, run_id, op, args):
+    endpoint, payload, headers = _wire(settings, trusted, run_id, op, args, None, "documents")
+    client = httpx.AsyncClient(timeout=4, trust_env=False, follow_redirects=False)
+    try:
+        async with client:
+            return _decode(await client.post(endpoint, json=payload, headers=headers))
+    except asyncio.CancelledError as exc:
+        # The document owner serves a read-only request. Its HTTP resource has
+        # exited the async client context before this cleanup receipt is issued.
+        raise PhaseCanceled(cleanup_confirmed=client.is_closed) from exc
     except (httpx.HTTPError, ValueError) as exc:
         raise SourceUnavailable() from exc

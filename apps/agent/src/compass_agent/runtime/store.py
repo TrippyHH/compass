@@ -436,15 +436,31 @@ class RuntimeStore:
             config["schedule"] = schedule
         if imported_history:
             config["importedHistory"] = imported_history
+        from compass_agent.documents import client as documents
+
+        search_enabled = documents.enabled(
+            getattr(self, "source_settings", None), session.workspace_id
+        )
+        if search_enabled and not self.context_enabled:
+            raise ModelError("context_policy_unavailable", 503)
         if self.context_enabled:
             from compass_agent.context_runtime.pipeline import pin
 
             config["contextRuntime"] = pin(tx, context, self)
             from compass_agent.semantic.client import enabled, pin_manifest
 
+            if search_enabled:
+                snapshot = documents.accept(self.source_settings, context, run_id)
+                config["searchSnapshot"] = snapshot
+                config["contextRuntime"]["search"] = snapshot
             if enabled(self.source_settings, session.workspace_id):
+                key = (
+                    "registry"
+                    if not search_enabled or "semantic" in config["searchSnapshot"]["kinds"]
+                    else "glossary"
+                )
                 config["contextRuntime"].update(
-                    pin_manifest(self.source_settings, context, run_id, "registry")
+                    pin_manifest(self.source_settings, context, run_id, key)
                 )
         run = AgentRun(
             id=run_id,
@@ -755,6 +771,7 @@ class RuntimeStore:
         cleanup="confirmed",
         drafts=(),
         delivery=None,
+        citations=None,
     ):
         with self.transaction() as tx:
             session, run = self.lock(tx, run_id)
@@ -813,6 +830,14 @@ class RuntimeStore:
                         save_final_text,
                     )
 
+                    if citations:
+                        from compass_agent.context_runtime.search_verification import (
+                            publish_citations,
+                        )
+
+                        publish_citations(
+                            self, tx, run, assistant, answer, value["revision"], citations
+                        )
                     save_final_text(self, tx, run, assistant, answer)
                     answer = REFERENCE
                 value["content"] = {**value["content"], "text": answer}

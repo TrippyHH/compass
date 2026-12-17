@@ -58,6 +58,7 @@ group("data", "数据与语义", "workspace", "module.admin.data", [
   ["data-sources", "数据连接", "admin/data/sources", "implemented"],
   ["data-catalog", "数据目录", "admin/data/catalog"],
   ["data-metrics", "指标口径", "admin/data/metrics", "implemented"],
+  ["data-documents", "知识文档", "admin/data/documents", "implemented"],
 ]);
 group("models", "模型路由", "workspace", "module.admin.capabilities", [
   ["capabilities-models", "模型路由", "admin/capabilities/models", "implemented"],

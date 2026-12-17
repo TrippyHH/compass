@@ -20,6 +20,10 @@
       "path": "shared/policies.json",
       "keys": ["rules", "semantic-governance"]
     },
+    "shared/fragments/search-protocol.md": {
+      "path": "shared/execution.json",
+      "keys": ["stages", "search-protocol"]
+    },
     "shared/fragments/semantics.md": {
       "path": "shared/policies.json",
       "keys": ["rules", "semantics"]
@@ -31,6 +35,10 @@
     "shared/fragments/workflow.md": {
       "path": "shared/policies.json",
       "keys": ["rules", "workflow"]
+    },
+    "shared/skills/agentic-search.md": {
+      "path": "shared/execution.json",
+      "keys": ["skills", "agentic-search"]
     },
     "shared/skills/metric-check.md": {
       "path": "shared/execution.json",

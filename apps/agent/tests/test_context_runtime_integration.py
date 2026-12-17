@@ -245,7 +245,7 @@ def test_published_assembly_matrix_and_durable_deliveries(targets):
                 ],
                 "owner_clarifications": [{"mention": "返工量", "definition": "按验收日期去重计件"}],
             }
-            for search in ({},):
+            for search in ({}, {"search": {"kinds": ["semantic"], "skillEnabled": True}}):
                 compiled = prepare_input(
                     tx,
                     scene_request,
@@ -576,8 +576,9 @@ async def exercise_classifiers(engine, store, owner):
         metrics.shutdown()
 
 
-@pytest.mark.parametrize(("search", "key"), [(False, "registry")])
+@pytest.mark.parametrize(("search", "key"), [(False, "registry"), (True, "glossary")])
 def test_empty_registry_release_accepts_and_pins_first_run(targets, monkeypatch, search, key):
+    from compass_agent.documents import client as documents
     from compass_agent.semantic import client
 
     url, _ = targets("empty_registry")
@@ -589,6 +590,7 @@ def test_empty_registry_release_accepts_and_pins_first_run(targets, monkeypatch,
     )
     settings = Settings(
         compass_semantic_workspaces=str(workspace),
+        compass_search_workspaces=str(workspace) if search else "",
         compass_context_runtime_enabled=True,
     )
     store = RuntimeStore(engine, Fernet.generate_key().decode(), settings=settings)
@@ -600,6 +602,7 @@ def test_empty_registry_release_accepts_and_pins_first_run(targets, monkeypatch,
             "selection": {"mode": "fixed", "provider_id": str(PROVIDER_ID)},
         }
     )
+    monkeypatch.setattr(documents, "accept", lambda *_: {"kinds": ["knowledge"]})
     monkeypatch.setattr(client, "request", lambda *_: {"manifest_hash": "e" * 64, "releases": []})
     try:
         run_id = UUID(store.submit(command, owner)["runId"])

@@ -59,6 +59,11 @@ SCOPED_SCENE_FILES = {
 }
 
 
+def search_pack(search, scene):
+    pack = ASSEMBLY["searchPacks"].get((search or {}).get("scenePack"))
+    return pack if pack and scene not in pack["excludedScenes"] else {}
+
+
 def discover_plugins(scope: str, registry: bool) -> bool:
     ceiling = ASSEMBLY["scopeProfiles"][scope].get("toolCeiling")
     return ceiling is None or bool(registry and ceiling.get("registryPluginPrefixes"))
@@ -113,6 +118,13 @@ class SkillSpec:
 
 SKILLS = (
     SkillSpec(
+        "agentic-search",
+        "shared/skills/agentic-search.md",
+        frozenset(),
+        ("plan", "query", "analyze"),
+        TASKS,
+    ),
+    SkillSpec(
         "metric-check",
         "shared/skills/metric-check.md",
         frozenset({"database_query"}),
@@ -142,6 +154,8 @@ def enumerate_usages(policy_version=POLICY_VERSION) -> tuple[PathUsage, ...]:
         raise ValueError("incompatible context policy")
     return (
         PathUsage(BASE),
+        PathUsage("shared/fragments/search-protocol.md"),
+        *(PathUsage(p["path"]) for p in ASSEMBLY["searchPacks"].values()),
         PathUsage("shared/fragments/semantics.md"),
         PathUsage("shared/fragments/semantic-governance.md"),
         *(PathUsage(f"tasks/{t}/system.md", t) for t in TASKS),
@@ -169,6 +183,7 @@ def resolve_profile(
     plugins: bool,
     enabled: bool = True,
     registry: bool = False,
+    search: dict | None = None,
 ) -> Profile:
     stage_tools = {
         "identify": frozenset(),
@@ -186,8 +201,16 @@ def resolve_profile(
         scope_tools.update(t.name for t in TOOLS if t.capability in ceiling["registryCapabilities"])
         if plugins:
             plugin_prefixes = tuple(ceiling["registryPluginPrefixes"])
+    if ceiling and search:
+        scope_tools.update(ceiling["withSearch"])
     allowed, excluded = [], []
     for name in available:
+        if search:
+            from compass_agent.context_runtime.search_control import READ_TOOLS
+
+            if name not in READ_TOOLS | {"todo_write"}:
+                excluded.append((name, "scope"))
+                continue
         if not enabled or (name.startswith("mcp_") and not plugins):
             excluded.append((name, "permission"))
         elif ceiling and name not in scope_tools and not name.startswith(plugin_prefixes):
@@ -197,6 +220,11 @@ def resolve_profile(
         else:
             allowed.append(name)
     paths = [BASE]
+    if search and phase != "identify":
+        paths.append("shared/fragments/search-protocol.md")
+        pack = search_pack(search, scene)
+        if pack:
+            paths.append(pack["path"])
     if registry and phase != "identify":
         paths.append("shared/fragments/semantics.md")
     if phase != "identify":
@@ -207,6 +235,8 @@ def resolve_profile(
     paths.append(f"shared/stages/{phase}.md")
     skills = []
     for skill in SKILLS:
+        if skill.key == "agentic-search" and not (search and search.get("skillEnabled")):
+            continue
         if phase not in skill.phases or task not in skill.tasks:
             continue
         if not plugins or not skill.tools.issubset(allowed):

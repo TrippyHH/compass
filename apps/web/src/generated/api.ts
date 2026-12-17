@@ -140,6 +140,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/analysis/runs/{run_id}/citations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Citations */
+        get: operations["citations_v1_analysis_runs__run_id__citations_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/analysis/runs/{run_id}/citations/{citation_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Citation Detail */
+        get: operations["citation_detail_v1_analysis_runs__run_id__citations__citation_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/analysis/runs/{run_id}/decisions": {
         parameters: {
             query?: never;
@@ -758,6 +792,23 @@ export interface paths {
         get: operations["catalog_v1_models_catalog_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/models/knowledge-embeddings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Knowledge Embeddings */
+        post: operations["knowledge_embeddings_v1_models_knowledge_embeddings_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1838,6 +1889,58 @@ export interface components {
              */
             tool_calls: components["schemas"]["ToolCall"][] | null;
         };
+        /** CitationAnchor */
+        CitationAnchor: {
+            /** Citationid */
+            citationId: string;
+            /** End */
+            end: number;
+            /** Ordinal */
+            ordinal: number;
+            /** Start */
+            start: number;
+        };
+        /** CitationDetail */
+        CitationDetail: {
+            /**
+             * Calculation
+             * @default null
+             */
+            calculation: string | null;
+            /** Citationid */
+            citationId: string;
+            /** Claimid */
+            claimId: string;
+            /** Revision */
+            revision: number;
+            /** Sources */
+            sources: components["schemas"]["CitationSource"][];
+            /** Statement */
+            statement: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "supported" | "refuted" | "insufficient" | "contested";
+        };
+        /** CitationSource */
+        CitationSource: {
+            /** Excerpt */
+            excerpt: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "metric" | "definition" | "detail" | "knowledge" | "history" | "external";
+            /** Locator */
+            locator: string;
+            /** Scope */
+            scope: string;
+            /** Title */
+            title: string;
+            /** Version */
+            version: string;
+        };
         /** ClassificationEvent */
         ClassificationEvent: {
             /**
@@ -2565,6 +2668,16 @@ export interface components {
             scene_id: string;
         };
         JsonValue: unknown;
+        /** KnowledgeEmbeddingBatch */
+        KnowledgeEmbeddingBatch: {
+            /** Texts */
+            texts: string[];
+        };
+        /** KnowledgeEmbeddings */
+        KnowledgeEmbeddings: {
+            /** Vectors */
+            vectors: number[][];
+        };
         /** MainModelSelection */
         MainModelSelection: {
             /**
@@ -4113,6 +4226,17 @@ export interface components {
              * @enum {string}
              */
             status: "canceled";
+        };
+        /** RunCitations */
+        RunCitations: {
+            /** Anchors */
+            anchors: components["schemas"]["CitationAnchor"][];
+            /** Messageid */
+            messageId: string;
+            /** Revision */
+            revision: number;
+            /** Textdigest */
+            textDigest: string;
         };
         /** RunCleanupUnconfirmed */
         RunCleanupUnconfirmed: {
@@ -5688,7 +5812,7 @@ export interface components {
              * Purpose
              * @enum {string}
              */
-            purpose: "manage" | "test" | "chat" | "module_read" | "data_manage" | "mcp_manage" | "runtime_diagnostics" | "runtime_usage" | "schedule_manage" | "schedule_owner" | "schedule_run" | "promptops_manage";
+            purpose: "manage" | "test" | "chat" | "module_read" | "knowledge_manage" | "data_manage" | "mcp_manage" | "runtime_diagnostics" | "runtime_usage" | "schedule_manage" | "schedule_owner" | "schedule_run" | "promptops_manage";
             /** Scope */
             scope: components["schemas"]["PlatformScope"] | components["schemas"]["TenantScope"];
         };
@@ -6363,6 +6487,75 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ModelErrorResponse"];
+                };
+            };
+        };
+    };
+    citations_v1_analysis_runs__run_id__citations_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-compass-context"?: string | null;
+            };
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunCitations"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    citation_detail_v1_analysis_runs__run_id__citations__citation_id__get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-compass-context"?: string | null;
+            };
+            path: {
+                run_id: string;
+                citation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CitationDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
@@ -8723,6 +8916,87 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CatalogPage"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelErrorResponse"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelErrorResponse"];
+                };
+            };
+        };
+    };
+    knowledge_embeddings_v1_models_knowledge_embeddings_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-compass-context"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["KnowledgeEmbeddingBatch"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KnowledgeEmbeddings"];
                 };
             };
             /** @description Unauthorized */

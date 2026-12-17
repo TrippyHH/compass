@@ -190,5 +190,62 @@
         }
       }
     ]
+  },
+  {
+    "number": 23,
+    "title": "Agentic Search",
+    "description": "面向经营分析的自主检索流程。",
+    "artifacts": [
+      {
+        "id": "technical-design",
+        "title": "Agentic Search · 技术方案",
+        "source": "mai-specs/973-lesson-23-agentic-search/design/TECH_DESIGN.html",
+        "href": "/resources/lessons/23/technical-design.html",
+        "markdown": {
+          "source": "mai-specs/973-lesson-23-agentic-search/design/TECH_DESIGN.md",
+          "href": "/resources/lessons/23/technical-design.md"
+        }
+      },
+      {
+        "id": "vector-search",
+        "title": "华东 GMV 为什么下降了 12%？ · Showcase 与向量检索方案",
+        "source": "mai-specs/973-lesson-23-agentic-search/design/VECTOR_SEARCH.html",
+        "href": "/resources/lessons/23/vector-search.html",
+        "markdown": {
+          "source": "mai-specs/973-lesson-23-agentic-search/design/VECTOR_SEARCH.md",
+          "href": "/resources/lessons/23/vector-search.md"
+        }
+      },
+      {
+        "id": "code-design",
+        "title": "检索循环与代码实现",
+        "source": "mai-specs/973-lesson-23-agentic-search/design/CODE_DESIGN.html",
+        "href": "/resources/lessons/23/code-design.html",
+        "markdown": {
+          "source": "mai-specs/973-lesson-23-agentic-search/design/CODE_DESIGN.md",
+          "href": "/resources/lessons/23/code-design.md"
+        }
+      },
+      {
+        "id": "evidence",
+        "title": "经营结论与引用校验",
+        "source": "mai-specs/973-lesson-23-agentic-search/design/EVIDENCE.html",
+        "href": "/resources/lessons/23/evidence.html",
+        "markdown": {
+          "source": "mai-specs/973-lesson-23-agentic-search/design/EVIDENCE.md",
+          "href": "/resources/lessons/23/evidence.md"
+        }
+      },
+      {
+        "id": "retail-case",
+        "title": "零售数据与课堂验收",
+        "source": "mai-specs/973-lesson-23-agentic-search/design/RETAIL_CASE.html",
+        "href": "/resources/lessons/23/retail-case.html",
+        "markdown": {
+          "source": "mai-specs/973-lesson-23-agentic-search/design/RETAIL_CASE.md",
+          "href": "/resources/lessons/23/retail-case.md"
+        }
+      }
+    ]
   }
 ]

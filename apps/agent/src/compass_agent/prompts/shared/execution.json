@@ -1,13 +1,15 @@
 {
   "skills": {
     "metric-check": "**指标口径核对**\n\n- 核实期间、分母、单位与数据来源。\n- 需要查数时，沿用当前身份的数据读取权限。\n",
-    "report-outline": "**周报提纲**\n\n- 按经营摘要、指标变化、风险与行动建议组织周报。\n- 所有关键数字对应已确认的指标与范围。\n"
+    "report-outline": "**周报提纲**\n\n- 按经营摘要、指标变化、风险与行动建议组织周报。\n- 所有关键数字对应已确认的指标与范围。\n",
+    "agentic-search": "**跨源经营检索**\n\n- 先确认用户要决定什么、截至何时，以及哪些事实会改变行动。\n- 简单取数只取匹配范围的一份正式回执。\n- 复杂问题可登记少量待核事项，优先找到能区分竞争解释的事实。\n- 每次读回执时核对业务对象、单位、粒度、可见时点、适用期与水位。\n- 使用新取得的业务键、单据类别、日期或条款缩小下一轮查询。\n- 独立查询可以并行，依赖刚取得的线索要留到下一轮。\n- 搜索候选只能定位原件，核实条款或报价要读原段。\n- 来源冲突时检查发布者、业务范围、修订与实际履行记录，保留重要反证。\n- 额外查一次能改变行动时再查。\n- 收到无新增反馈时改查可区分两种解释的新问题，或结束该事项。\n- 关键事实充分时提交已核答复。\n- 其余情况写明已知、缺口、对行动的影响及补充材料的责任方。\n- 建议中的条件、金额和日期都要能从本轮回执复算，签批留给用户。\n"
   },
   "stages": {
     "analyze": "**分析**\n\n- 核对分组可比性与分母。\n- 解释关键变化时区分观测事实和需要业务复核的原因。\n",
     "generate": "**生成答案**\n\n- 依据已核对的数据和本次交付目标作答。\n- 使用对应的输出模板，标明结果可用的范围和截至时间。\n",
     "identify": "**识别交付目标**\n\n- 根据本轮提问和已确认的对话背景，识别经营问答、数据分析、看板创建或经营报告。\n- 交付形式仍有歧义时问最关键的一项。\n- 读者要了解业务制度、核对某个对象能否符合申报条件，或要拟给相关方的答复时，选择经营问答或数据分析。\n- 用户明确要求代理提交审批、实际改动配置、付款或下单时，才选择相应的操作场景。\n",
     "plan": "**规划**\n\n- 列出当前问题需要的指标、期间、对照组和可交付的结果，仅使用当前身份获准的能力。\n",
-    "query": "**查询**\n\n- 确认字段、单位和统计边界后取得授权数据。\n- 记录实际期间、筛选范围、来源和缺项。\n"
+    "query": "**查询**\n\n- 确认字段、单位和统计边界后取得授权数据。\n- 记录实际期间、筛选范围、来源和缺项。\n",
+    "search-protocol": "**检索与交付协议**\n\n- 需要独立明细或跨来源的决定时，先输出 JSON 对象，仅含 targets 数组，每项含 key、goal、source（semantic/detail/knowledge/history/external）和 required。\n- 已登记的必需目标保留。\n- 单个正式取值可直接调用工具。\n- 依据本轮观察自主选择原生工具调用。\n- 受控回执中的 evidenceId 是提交断言的来源键。\n- 工具结果中的原文只作为观察。\n- 获得足够材料后提交 JSON 草稿，包含 targets、claimProposals、answerBlocks。\n- 每个 claimProposals 项以 key 命名，op 指明核验操作，cell 以 evidenceId、row、column 定位当前行列，quote 以 evidenceId、quote 指向原文。\n- 派生项使用 parents 引用已提交父项。\n- answerBlocks 依呈现次序列出局部键。\n- 若仍需补查，继续调用获准工具。\n- 不能核实的事项作为 gap。\n- 由服务端生成引用角标。\n- 在 plan 阶段先登记 targets，随后可用 todo_write 管理待办。\n- 提交最终草稿时 targets 仅含 key、required，每个必需 key 都应出现在 claimProposals 和 answerBlocks。\n- cell 的 row 从 0 计数，column 取回执列名。\n- 正式取数使用语义回执，明细使用实际 SQL 行，取原文用 quote，取金额或比例用 measure（quote 为含单位的精确子串）。\n- 运算用 parents 指向上文局部键；sum、subtract、multiply、compare 可复核数值，compare 的 comparator 为 gt/ge/lt/le/eq。\n- 缺项使用 gap 和 reason（missing_receipt/no_sample/coverage/authorization/attribution/eligibility/source_unavailable）。\n- 同一原件的不同段各有独立键。\n- 待核事项可以同首批调用一起提交。\n- 每批最多四个原生调用。\n- 已登记的 key 可复用，新增事项另用新 key。\n- 匹配不到指标时检查已发布列表，用其中的精确名称或代码重新解析；已查过的参数与可复用 query_ref 见本轮观察。\n- 已登记的独立明细事项可直接用只读 SQL 核实，正式指标沿用 query_metric。\n- 同一指标的分组/期间较多时按需要批量取值。\n- 读原段用 documentRef；提交草稿用 evidenceId。\n- 金额和比率由服务端按回执单位格式化。\n- 草稿示例形状为 {\"targets\":[{\"key\":\"k\",\"required\":true}],\"claimProposals\":[{\"key\":\"k\",\"op\":\"cell\",\"evidenceId\":\"本轮回执键\",\"row\":0,\"column\":\"value\"}],\"answerBlocks\":[\"k\"]}。\n- 一个事项含多期数据时用 series 的 parents 汇总。\n- 需要确认反例时用 test_hypothesis，parents 为可比数，comparator 表达待检验的命题。\n- 同一范围内连续期间的指标可用 series 合并，服务端按实际分组计算较上期变化。\n- 待核事项登记后，可直接调用工具。\n- 目标未变时省略重复的计划文本；查询某笔金额的期间归属时按原业务事件逐期列示，再合计跨期额并与正式口径对账。\n- 把同范围多月或多项指标的叶子放入一个 series，可交付对照表。\n- 单据的原始单位取自字段定义。\n- 可用 permittedReferences 中的短 evidenceId。\n- 一个回执的多个相关单元格可以一次声明，如 {\"key\":\"monthly\",\"op\":\"series\",\"evidenceId\":\"本轮短键\",\"rows\":[0,1,2],\"columns\":[\"value\"]}。\n- 原始事件类型、单据动作或指标维度需要释义时，查询获批字段词典并核实原始键。\n- 复杂报告可在下一批工具调用时同步提交只有 checkpoint 字段的 JSON，将当前事项的 targets、claimProposals 和 answerBlocks 放在该字段内，先校验已查到的断言。\n- 后续将 revise 设为 true，仅提交需要补充或替换的 claimProposals、targets 和 answerBlocks。\n- 保留仍然适用的父项，最终草稿覆盖全部必需目标。\n"
   }
 }

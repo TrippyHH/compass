@@ -60,6 +60,7 @@ class TrustedContext(StrictModel):
         "test",
         "chat",
         "module_read",
+        "knowledge_manage",
         "data_manage",
         "mcp_manage",
         "runtime_diagnostics",
@@ -746,6 +747,7 @@ class RunArtifact(RunContractModel):
 
 class RunCompleted(RunContractModel):
     _delivery: Any = PrivateAttr(default=None)
+    _citations: Any = PrivateAttr(default=None)
     status: Literal["completed"]
     final_answer: Annotated[
         str,
@@ -1783,6 +1785,39 @@ class SemanticOpenResult(RunContractModel):
     draft_id: UUID | None = None
 
 
+class CitationAnchor(RunContractModel):
+    citation_id: RunUUID = Field(alias="citationId")
+    ordinal: int = Field(ge=1)
+    start: int = Field(ge=0)
+    end: int = Field(ge=1)
+
+
+class RunCitations(RunContractModel):
+    message_id: RunUUID = Field(alias="messageId")
+    revision: int = Field(ge=1)
+    text_digest: str = Field(alias="textDigest", pattern=r"^[a-f0-9]{64}$")
+    anchors: list[CitationAnchor] = Field(max_length=96)
+
+
+class CitationSource(RunContractModel):
+    kind: Literal["metric", "definition", "detail", "knowledge", "history", "external"]
+    title: str
+    version: str
+    locator: str
+    scope: str
+    excerpt: str
+
+
+class CitationDetail(RunContractModel):
+    citation_id: RunUUID = Field(alias="citationId")
+    claim_id: RunUUID = Field(alias="claimId")
+    revision: int = Field(ge=1)
+    status: Literal["supported", "refuted", "insufficient", "contested"]
+    statement: str
+    calculation: str | None = None
+    sources: list[CitationSource] = Field(max_length=64)
+
+
 class SemanticResults(RunContractModel):
     items: list[SemanticOpenResult]
 
@@ -2361,3 +2396,13 @@ class PromptStarterCards(StarterModel):
     default_choice: str | None = None
     tool_description: str | None = None
     workflow_parts: list[str] = Field(default_factory=list)
+
+
+class KnowledgeEmbeddingBatch(StrictModel):
+    texts: list[Annotated[str, Field(min_length=1, max_length=10000)]] = Field(
+        min_length=1, max_length=32
+    )
+
+
+class KnowledgeEmbeddings(StrictModel):
+    vectors: list[list[float]]

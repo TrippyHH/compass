@@ -13,7 +13,7 @@ pnpm db:provision -F web
 pnpm db:migrate -F web
 pnpm db:sql -F web
 pnpm db:sql:check -F web
-pnpm db:apply-sql -F web -- --from empty --to 0008_semantic_asset_grants
+pnpm db:apply-sql -F web -- --from empty --to 0010_knowledge_library
 ```
 
 供应仅操作明确登记的本地目标，拒绝未知既有库/角色；不会操作 Agent 或零售库。迁移对目标持有独占 advisory lock，检查数据库标记、角色、源摘要与实际版本。已经达到目标且校验一致时返回 already_applied；拒绝未知起点和对象。应用启动不会迁移。
@@ -31,3 +31,5 @@ pnpm db:apply-sql -F web -- --from empty --to 0008_semantic_asset_grants
 第 22 课管理页使用 v2 定义及 v3 术语修订。安装 v1 后，运行 `pnpm db:seed -F web -- --fixture retail-semantics-v2`。升级在同一事务写入 121 个新版本和三个范围的稳定清单，保留原始版本、其他资产以及成员授权。重复执行同一内容返回 already_installed。实体字段和外键来自冻结零售版本 diagnostic-v3-20261019。执行绑定候选独立于定义发布。随后执行 `pnpm db:seed -F web -- --fixture retail-semantics-v3` 更新两家教学租户的「销售额」释义。已有人工修订或撤下的词条会跳过，既有灰度发布完成后再升级。
 
 ## 知识库管理
+
+当前版本 0010_knowledge_library 创建三张工作区管理表，保留原有只读发布表。生产恢复时先在新目标供应 pgvector，再使用 pg_dump 的 --schema=web 与 --schema=web_meta 备份及恢复应用表、索引及版本账本。发布和回读同时需要保留知识文档绑定与 Run 固定记录目录。参见 [0009 → 0010 增量 SQL](sql/upgrades/0009_document_vectors__0010_knowledge_library.sql)。

@@ -93,7 +93,7 @@ class ExecutionJournal:
         self.accepted_at = run.created_at
         self.user_question = run.config_snapshot.get("command", {}).get("question", "")
         self.context_binding = run.config_snapshot.get("contextRuntime")
-        self.search_snapshot = None
+        self.search_snapshot = run.config_snapshot.get("searchSnapshot")
         self.rebuilding_search = bool(self.search_snapshot and run.checkpoint_no)
         self.rebuilt_source_digest: str | None = None
         self.context_phase = "identify"
@@ -114,6 +114,15 @@ class ExecutionJournal:
                 self.search_snapshot,
             )
             self.context_date = self.prompt_facts.local_date
+        if self.search_snapshot:
+            from datetime import datetime
+            from zoneinfo import ZoneInfo
+
+            self.context_date = (
+                datetime.fromisoformat(self.search_snapshot["knownAt"])
+                .astimezone(ZoneInfo(self.search_snapshot["timezone"]))
+                .date()
+            )
         self.scheduled = bool(run.config_snapshot.get("schedule"))
         self.schedule_tools = store.distributed and "budget" in run.config_snapshot
         self.active_base = run.active_ms

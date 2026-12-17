@@ -140,3 +140,23 @@ Web 通过 Agent HTTP 契约访问提示词库。分析页只读取当前租户�
 安装原版教学包后，运行 `pnpm db:seed -F web -- --fixture retail-semantics-v2` 发布第 2 版语义定义。升级保留原版本和组织权限，遇到人工修订或正在灰度的目标会中止事务。接着运行 `pnpm db:seed -F web -- --fixture retail-semantics-v3`，修订两家教学租户的销售额释义。两次发布均可幂等重跑，保留旧版本。正式取数仍需当前工作区的有效绑定和授权连接。
 
 管理页面和 Chat 浏览器用例分别位于 [治理验收](tests/e2e/semantics-governance.spec.ts) 和 [对话验收](tests/e2e/semantics-chat.spec.ts)。环境变量和可复跑的账号、数据准备步骤见[第 22 课测试计划](../../mai-specs/974-lesson-22-enterprise-semantic-governance/test/TEST_PLAN.md)。
+
+## 第 23 课资料与回答引用
+
+华东区域工作区的「华东区 GMV 为什么下降了 12%？」使用 12 篇课堂原文和独立的只读经营账本。已发布的向量存入 Web 主库 `web.document_vectors`。查询在权限和业务日期范围内按余弦距离取前十，与词法排名融合后返回三个章节。资料导入、索引重建和首页用法见[课堂案例](../../examples/showcases/lesson-23-east-gmv-rag/README.md)。
+
+在 Agent 的 `COMPASS_SEARCH_WORKSPACES` 中显式登记启用的工作区 UUID。在 Web 服务进程设置 `COMPASS_DOCUMENTS_ROOT` 和 `COMPASS_DOCUMENTS_PIN_DIR` 的绝对路径。前者为只读发布目录，含 `collections/<sha256>.json` 原件包及 `bindings/<tenantId>/<workspaceId>.json` 当前指针与访问政策。后者为 Web 独占的持久可写目录。多 Web 实例须共享两目录并支持同目录文件硬链接。Compose 已配置只读发布目录和持久固定记录卷，宿主路径与备份方式见[部署说明](../../deploy/README.md#工作区资料检索)。
+
+启用该工作区前发布资料包并配置受众工作区。分析成员只可搜索发布时与当前政策均准许的段落。受限受众按活动工作区的显式成员关系管理，商业报价可独立撤权。切换包时保留旧摘要文件和 Run 固定记录，恢复和回看仍按当前发布政策重新验证。停用某类来源可从绑定的 `kinds` 移除，撤回单份材料可移除 `policies` 中对应文号或将其 `enabled` 改为 false。
+
+Chat 中的数字角标可用键盘或鼠标打开。详情展示结论、适用范围、来源与复算过程。回看、重连与附件下载均按当前身份复核材料权限。运行课堂用例见[跨源检索课堂入口](../../examples/showcases/lesson-23-agentic-search/README.md)。
+
+## 知识文档
+
+「检索测试」按钮打开右侧抽屉，支持预置关键词、选择知识库和自定义查询。复用 OpenAI embedding 服务，对已启用片段做 pgvector 余弦检索，展示前十个结果的文件、章节、正文、片段 ID、相关度及耗时。
+
+平台管理员打开知识文档，默认可查看所有租户与工作区的知识库，以及每个文件的原文和分段。库卡片在悬停提示中显示归属，资料修改按所属工作区权限办理。普通成员的知识库列表与分析中的检索范围均遵循当前工作区授权。
+
+在当前工作区进入「管理与治理 → 数据与语义 → 知识文档」。具备数据与语义模块权限的活跃租户成员可维护资料。支持 Markdown、TXT 和文本型 PDF，单文件最多 5 MB。点击分段查看全文，修改后保存会更新向量，开关决定该段是否进入检索。解析或向量化失败可在文件列表重试。Agent 服务提供受信的 OpenAI 向量生成接口，Web 自有数据库保存原文件、分段和 pgvector 向量。
+
+已有华东课堂资料的环境先执行 Web 迁移，然后从仓库根运行 `uv run --env-file .env python examples/showcases/lesson-23-east-gmv-rag/import_library.py`。安装顺序及检索行为见[本课方案](../../mai-specs/973-lesson-23-agentic-search/design/VECTOR_SEARCH.md)。

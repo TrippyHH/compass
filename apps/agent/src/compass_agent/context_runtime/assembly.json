@@ -10,6 +10,7 @@
       "audience": "财务负责人",
       "toolCeiling": {
         "base": ["todo_write", "database_query"],
+        "withSearch": ["search_documents", "read_document"],
         "registryCapabilities": [
           "semantic_read",
           "semantic_query",
@@ -50,6 +51,37 @@
       "variables": ["period", "unit"]
     }
   ],
+  "searchPacks": {
+    "retail": {
+      "path": "shared/fragments/retail.md",
+      "excludedScenes": ["SC-33", "SC-36", "SC-37", "SC-38", "SC-39"],
+      "verifier": "retail",
+      "proofOperations": ["event_window", "next_workday", "whole_tier"],
+      "actionOperations": ["next_workday", "whole_tier"],
+      "dimensionDisplay": {
+        "channel": {
+          "label": "渠道",
+          "entity": "dimension.channel"
+        },
+        "region": {
+          "label": "地区",
+          "entity": "dimension.region"
+        },
+        "site": {
+          "label": "销售地点",
+          "entity": "dimension.site"
+        },
+        "fulfillment_site": {
+          "label": "履约地点",
+          "entity": "dimension.site"
+        },
+        "sku": {
+          "label": "商品规格",
+          "entity": "dimension.sku"
+        }
+      }
+    }
+  },
   "numericIntents": ["查数查询", "对比拆解"],
   "definitionIntents": ["指标解释"]
 }

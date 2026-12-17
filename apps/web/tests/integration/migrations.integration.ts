@@ -189,7 +189,9 @@ it("restores representative data and permissions into a new database, then inval
     url: source,
   });
   const tenantId = randomUUID(),
-    workspaceId = randomUUID();
+    workspaceId = randomUUID(),
+    fileId = randomUUID();
+  const embedding = JSON.stringify(Array(1024).fill(0.25));
   const client = await connectManaged(source);
   try {
     await client.query(
@@ -204,6 +206,18 @@ it("restores representative data and permissions into a new database, then inval
       "INSERT INTO web.workspace(id,tenant_id,name,slug) VALUES($1,$2,'Restore space','restore-space')",
       [workspaceId, tenantId],
     );
+    const base = await client.query(
+      "INSERT INTO web.knowledge_base(tenant_id,workspace_id,name) VALUES($1,$2,'Restore library') RETURNING id",
+      [tenantId, workspaceId],
+    );
+    await client.query(
+      "INSERT INTO web.knowledge_file(id,base_id,name,format,original,status,source_id) VALUES($1,$2,'notes.txt','txt',$3,'ready','original')",
+      [fileId, base.rows[0].id, Buffer.from("initial source")],
+    );
+    await client.query(
+      "INSERT INTO web.knowledge_chunk(file_id,ordinal,section_id,heading,body,section_hash,enabled,embedding) VALUES($1,1,'s1','运输','edited text',$2,false,$3::public.vector)",
+      [fileId, "a".repeat(64), embedding],
+    );
   } finally {
     await client.end();
   }
@@ -214,6 +228,21 @@ it("restores representative data and permissions into a new database, then inval
   expect(await migrate({ url: destination })).toBe("already_applied");
   const restored = await connectManaged(destination);
   try {
+    const saved = await restored.query(
+      `SELECT convert_from(f.original,'UTF8') AS original,c.body,c.enabled,public.vector_dims(c.embedding) AS dimensions,
+      c.embedding OPERATOR(public.<->) $2::public.vector AS distance FROM web.knowledge_file f JOIN web.knowledge_chunk c ON c.file_id=f.id WHERE f.id=$1`,
+      [fileId, embedding],
+    );
+    expect(saved.rows).toEqual([
+      {
+        original: "initial source",
+        body: "edited text",
+        enabled: false,
+        dimensions: 1024,
+        distance: 0,
+      },
+    ]);
+
     expect(
       (await restored.query("SELECT display_name FROM web.app_user WHERE id=$1", [created.id]))
         .rows[0].display_name,

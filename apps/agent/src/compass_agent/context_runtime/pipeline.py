@@ -246,6 +246,13 @@ def prepare_input(
     from compass_agent.promptops.template import render
 
     current = sources(tx, trusted.scope)
+    search = binding.get("search")
+    if search:
+        current = {
+            k: v
+            for k, v in current.items()
+            if k == search.get("connectionId") and v == search.get("connectionRevision")
+        }
     available = tuple(t.function.name for t in draft.tools)
     if not current:
         available = tuple(t for t in available if t != "database_query")
@@ -261,6 +268,7 @@ def prepare_input(
         plugins=grants.get("plugins") is True,
         enabled=allow,
         registry=bool(binding.get("registry")),
+        search=search,
     )
     declared = [t for t in draft.tools if t.function.name in profile.tools]
     from compass_agent.tools.catalog import TOOLS
@@ -318,7 +326,7 @@ def prepare_input(
         ]
         dictionary = (
             None
-            if binding.get("registry") or binding.get("registryIssue")
+            if search or binding.get("registry") or binding.get("registryIssue")
             else catalog.resolve(binding.get("dictionaryDigest"))
         )
         if registry_context and ctx.phase != "identify":
@@ -334,6 +342,8 @@ def prepare_input(
                 "authorized_resolution": registry_context.get("resolution"),
                 "requested_metrics": registry_context.get("requested_metrics", []),
             }
+            if search:
+                content.pop("previous_results")
             messages.insert(1, ChatMessage(role="user", content=canonical(content).decode()))
             required_positions = (1,)
             if decisions := registry_context.get("owner_clarifications"):
@@ -460,6 +470,36 @@ def prepare_input(
             canonical(value.model_dump(mode="json", exclude={"continuation_token"}))
         ).hexdigest(),
     }
+    if search:
+        receipt["searchSnapshot"] = {
+            k: search.get(k)
+            for k in (
+                "collectionDigest",
+                "dataRelease",
+                "knownAt",
+                "timezone",
+                "skillEnabled",
+                "kinds",
+            )
+        }
+        receipt["scenePack"] = {
+            "digest": hashlib.sha256(canonical([f.receipt() for f in files])).hexdigest(),
+            "bytes": sum(len(f.body.encode()) for f in files),
+            "paths": [f.path for f in files],
+        }
+        for selection in receipt["selections"]:
+            item = selection["item"]
+            selection["layer"] = (
+                "L0-L2"
+                if selection["role"] == "system"
+                else (
+                    "L4"
+                    if selection["role"] == "tool"
+                    else "L1"
+                    if str(item) in {str(p) for p in required_positions}
+                    else "L3-L5"
+                )
+            )
     return PreparedContext(value, receipt, selections, transforms)
 
 

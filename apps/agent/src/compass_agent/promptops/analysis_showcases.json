@@ -32,5 +32,14 @@
         "path": "analysis/choose-sales-definition.md"
       }
     ]
+  },
+  {
+    "title": "第 23 课 · Agentic Search（华东区域工作区）",
+    "suggestions": [
+      {
+        "label": "华东区 GMV 为什么下降了 12%？",
+        "path": "analysis/east-gmv-diagnosis.md"
+      }
+    ]
   }
 ]

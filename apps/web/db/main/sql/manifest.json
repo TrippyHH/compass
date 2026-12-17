@@ -1,9 +1,9 @@
 {
   "owner": "web",
   "databaseKey": "main",
-  "feature": "974",
+  "feature": "973",
   "from": "empty",
-  "to": "0008_semantic_asset_grants",
+  "to": "0010_knowledge_library",
   "engine": "PostgreSQL 17",
   "tool": "node-pg-migrate 9.0.0",
   "sourceRevision": "working-tree; fixed by source SHA-256",
@@ -39,15 +39,23 @@
     {
       "source": "migrations/0008_semantic_asset_grants.sql",
       "sha256": "e6c5c724540eea430dab7d25640826e54e408c37ad836a20a66bc5fac5743de4"
+    },
+    {
+      "source": "migrations/0009_document_vectors.sql",
+      "sha256": "44a107ced8a696b3ec414c2981eff0c38e568463bbb13dbf5fb4205be007a66d"
+    },
+    {
+      "source": "migrations/0010_knowledge_library.sql",
+      "sha256": "ec2baa7541d88d0d2dfa118a79147fb4181a36fcdb50600522b80a2829bf9985"
     }
   ],
   "bootstrap": "sql/bootstrap.sql",
-  "bootstrapSha256": "d45e3ec51d9e1a6d77ccc2cb5c66e54be1b522b7c5ef8d890f30cf693132fc99",
-  "incremental": "sql/upgrades/0007_semantic_cleanup__0008_semantic_asset_grants.sql",
+  "bootstrapSha256": "0f45930d4ed9de16815c07c8b296cd469760caef8f162f4465a566b5c6dca1ab",
+  "incremental": "sql/upgrades/0009_document_vectors__0010_knowledge_library.sql",
   "generate": "pnpm db:sql -F web",
-  "apply": "pnpm db:apply-sql -F web -- --from empty --to 0008_semantic_asset_grants",
-  "prerequisites": "Provisioned owned empty web/main database, owner/migrator/runtime roles; managed target checks and lock",
+  "apply": "pnpm db:apply-sql -F web -- --from empty --to 0010_knowledge_library",
+  "prerequisites": "pgvector provisioned in public; owned empty web/main database, owner/migrator/runtime roles; managed target checks and lock",
   "transaction": "single transaction",
-  "dataImpact": "Adds scoped semantic governance, immutable reviews, release manifests and full-text indexes for versions and aliases",
+  "dataImpact": "Adds workspace knowledge libraries, original files and editable pgvector chunks; preserves existing releases",
   "recovery": "Restore verified backup into a new owned database; verify permissions/revision; revoke sessions before switching"
 }

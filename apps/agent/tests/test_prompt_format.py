@@ -143,6 +143,11 @@ def test_list_fragments_and_output_protocols_keep_their_data_contracts():
     for scene in json.loads(assets["support/routing/scenes.json"])["scenes"].values():
         assert not re.search(r"^#{1,6} ", scene["sop"], re.MULTILINE)
         assert_list_body(scene["sop"])
+    protocol = factory_text("shared/fragments/search-protocol.md")
+    examples = re.findall(r'\{"(?:targets|key)".*?\}。', protocol)
+    assert len(examples) == 2
+    for example in examples:
+        json.loads(example.removesuffix("。"))
 
 
 def test_legacy_and_classifier_composition_preserve_fragment_boundaries():
