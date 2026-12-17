@@ -69,7 +69,26 @@ async function enter(page: Page, context: BrowserContext) {
       (_, index) => `${index + 1}. 销售分析示例：先比较渠道表现，再核对商品与库存变化。`,
     ).join("\n");
     const events = [
-      { type: "start", call_id: request.call_id, provider_id: providerId, config_version: 1 },
+      { type: "start", call_id: request.call_id },
+      {
+        type: "route_selected",
+        call_id: request.call_id,
+        intent: { category_id: "business_channel", scene_id: "SC-02" },
+        features: {
+          task_type: "对比拆解",
+          difficulty: "L1",
+          response_mode: "answer",
+          required_capabilities: [],
+        },
+        routing: {
+          mode: "fixed",
+          provider_id: providerId,
+          model: "deepseek-v4-pro",
+          reason: "user_fixed_main_model",
+          dictionary_version: "test",
+          routing_version: "test",
+        },
+      },
       {
         type: "reasoning_meta",
         call_id: request.call_id,
@@ -102,7 +121,22 @@ async function enter(page: Page, context: BrowserContext) {
         "Cache-Control": "no-store",
       },
       body: events
-        .map((event) => `event: ${event.type}\ndata: ${JSON.stringify(event)}\n\n`)
+        .map((event) => {
+          const value =
+            event.type === "final"
+              ? {
+                  type: "final",
+                  call_id: request.call_id,
+                  status: "completed",
+                  intent: events[1].intent,
+                  features: events[1].features,
+                  routing: events[1].routing,
+                  metrics: {},
+                  result: { ...event, type: undefined, kind: "generate", text, tool_calls: [] },
+                }
+              : event;
+          return `event: ${event.type}\ndata: ${JSON.stringify(value)}\n\n`;
+        })
         .join(""),
     });
   });

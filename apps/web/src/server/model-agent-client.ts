@@ -8,7 +8,7 @@ import { privateHeaders } from "./http/responses";
 const LIMIT = 2 * 1024 * 1024;
 const unavailable = () => new ApplicationError("unavailable", "模型服务暂时不可用。");
 const protocolError = () => new ApplicationError("provider_protocol_error", "模型响应格式异常。");
-type ModelEvent = components["schemas"]["ModelEvent"];
+type ModelEvent = components["schemas"]["ModelEvent"] | components["schemas"]["RoutedModelEvent"];
 type Options = {
   path: string;
   method?: "GET" | "POST" | "PATCH";
@@ -152,6 +152,7 @@ function validatedStream(
     total = 0,
     start: Extract<ModelEvent, { type: "start" }> | undefined;
   let final: Extract<ModelEvent, { type: "final" }> | undefined;
+  let selectedProvider: string | undefined;
   let canceled = false;
   const output = new ReadableStream<Uint8Array>({
     async start(controller) {
@@ -165,17 +166,46 @@ function validatedStream(
           .join("\n");
         if (!data) return;
         const event: unknown = JSON.parse(data);
-        if (!isModelContract("ModelEvent", event)) throw protocolError();
+        if (
+          !isModelContract(
+            options.schema === "RoutedCallResponse" ? "RoutedModelEvent" : "ModelEvent",
+            event,
+          )
+        )
+          throw protocolError();
         const typed = event as ModelEvent;
         if (typed.call_id !== options.callId || final) throw protocolError();
         if (typed.type === "start") {
           if (start) throw protocolError();
-          if (options.providerId && typed.provider_id !== options.providerId) throw protocolError();
+          if (
+            options.providerId &&
+            (!("provider_id" in typed) || typed.provider_id !== options.providerId)
+          )
+            throw protocolError();
           start = typed;
         } else if (!start) throw protocolError();
+        if (typed.type === "route_selected") {
+          if (selectedProvider) throw protocolError();
+          selectedProvider = typed.routing.provider_id;
+        }
+        if (
+          options.schema === "RoutedCallResponse" &&
+          ["text_delta", "tool_delta", "reasoning_meta"].includes(typed.type) &&
+          !selectedProvider
+        )
+          throw protocolError();
         if (typed.type === "final") {
-          if (
-            typed.provider_id !== start?.provider_id ||
+          if (options.schema === "RoutedCallResponse") {
+            if (!("result" in typed)) throw protocolError();
+            if (
+              typed.result &&
+              (!selectedProvider || typed.result.provider_id !== selectedProvider)
+            )
+              throw protocolError();
+          } else if (
+            !("provider_id" in typed) ||
+            !(start && "provider_id" in start) ||
+            typed.provider_id !== start.provider_id ||
             typed.config_version !== start.config_version
           )
             throw protocolError();

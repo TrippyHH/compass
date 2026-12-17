@@ -589,15 +589,33 @@
           "input": {
             "$ref": "#/components/schemas/GenerateInput"
           },
+          "main_model": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MainModelSelection"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
           "provider_id": {
-            "format": "uuid",
-            "title": "Provider Id",
-            "type": "string"
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Provider Id"
           }
         },
         "required": [
           "call_id",
-          "provider_id",
           "input"
         ],
         "title": "ChatCallInput",
@@ -660,6 +678,36 @@
           "role"
         ],
         "title": "ChatMessage",
+        "type": "object"
+      },
+      "ClassificationEvent": {
+        "additionalProperties": false,
+        "properties": {
+          "call_id": {
+            "format": "uuid",
+            "title": "Call Id",
+            "type": "string"
+          },
+          "stage": {
+            "enum": [
+              "jev",
+              "flash"
+            ],
+            "title": "Stage",
+            "type": "string"
+          },
+          "type": {
+            "const": "classification_status",
+            "default": "classification_status",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "call_id",
+          "stage"
+        ],
+        "title": "ClassificationEvent",
         "type": "object"
       },
       "DecisionAnswer": {
@@ -1211,6 +1259,58 @@
         "title": "Health",
         "type": "object"
       },
+      "Intent": {
+        "additionalProperties": false,
+        "properties": {
+          "category_id": {
+            "maxLength": 80,
+            "title": "Category Id",
+            "type": "string"
+          },
+          "scene_id": {
+            "maxLength": 20,
+            "title": "Scene Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "category_id",
+          "scene_id"
+        ],
+        "title": "Intent",
+        "type": "object"
+      },
+      "MainModelSelection": {
+        "additionalProperties": false,
+        "properties": {
+          "mode": {
+            "enum": [
+              "fixed",
+              "auto"
+            ],
+            "title": "Mode",
+            "type": "string"
+          },
+          "provider_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Provider Id"
+          }
+        },
+        "required": [
+          "mode"
+        ],
+        "title": "MainModelSelection",
+        "type": "object"
+      },
       "ModelCapabilities": {
         "additionalProperties": false,
         "properties": {
@@ -1420,6 +1520,50 @@
           }
         ],
         "title": "ModelEvent"
+      },
+      "ModelRoute": {
+        "additionalProperties": false,
+        "properties": {
+          "dictionary_version": {
+            "title": "Dictionary Version",
+            "type": "string"
+          },
+          "mode": {
+            "enum": [
+              "fixed",
+              "auto"
+            ],
+            "title": "Mode",
+            "type": "string"
+          },
+          "model": {
+            "title": "Model",
+            "type": "string"
+          },
+          "provider_id": {
+            "format": "uuid",
+            "title": "Provider Id",
+            "type": "string"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          },
+          "routing_version": {
+            "title": "Routing Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "mode",
+          "provider_id",
+          "model",
+          "reason",
+          "dictionary_version",
+          "routing_version"
+        ],
+        "title": "ModelRoute",
+        "type": "object"
       },
       "ModelUsage": {
         "additionalProperties": false,
@@ -1894,6 +2038,370 @@
           "thinking"
         ],
         "title": "ReasoningMetaEvent",
+        "type": "object"
+      },
+      "RouteSelectedEvent": {
+        "additionalProperties": false,
+        "properties": {
+          "call_id": {
+            "format": "uuid",
+            "title": "Call Id",
+            "type": "string"
+          },
+          "features": {
+            "$ref": "#/components/schemas/RoutingFeatures"
+          },
+          "intent": {
+            "$ref": "#/components/schemas/Intent"
+          },
+          "routing": {
+            "$ref": "#/components/schemas/ModelRoute"
+          },
+          "type": {
+            "const": "route_selected",
+            "default": "route_selected",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "call_id",
+          "intent",
+          "features",
+          "routing"
+        ],
+        "title": "RouteSelectedEvent",
+        "type": "object"
+      },
+      "RoutedCallResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "call_id": {
+            "format": "uuid",
+            "title": "Call Id",
+            "type": "string"
+          },
+          "error_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Error Code"
+          },
+          "features": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RoutingFeatures"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "intent": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Intent"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "metrics": {
+            "$ref": "#/components/schemas/RoutingMetrics"
+          },
+          "result": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CallResponse"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "routing": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ModelRoute"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "status": {
+            "enum": [
+              "completed",
+              "failed",
+              "canceled",
+              "incomplete"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "call_id",
+          "status"
+        ],
+        "title": "RoutedCallResponse",
+        "type": "object"
+      },
+      "RoutedModelEvent": {
+        "discriminator": {
+          "mapping": {
+            "classification_status": "#/components/schemas/ClassificationEvent",
+            "final": "#/components/schemas/RoutingFinalEvent",
+            "reasoning_meta": "#/components/schemas/ReasoningMetaEvent",
+            "route_selected": "#/components/schemas/RouteSelectedEvent",
+            "start": "#/components/schemas/RoutingStartEvent",
+            "text_delta": "#/components/schemas/TextDeltaEvent",
+            "tool_delta": "#/components/schemas/ToolDeltaEvent"
+          },
+          "propertyName": "type"
+        },
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/RoutingStartEvent"
+          },
+          {
+            "$ref": "#/components/schemas/ClassificationEvent"
+          },
+          {
+            "$ref": "#/components/schemas/RouteSelectedEvent"
+          },
+          {
+            "$ref": "#/components/schemas/TextDeltaEvent"
+          },
+          {
+            "$ref": "#/components/schemas/ToolDeltaEvent"
+          },
+          {
+            "$ref": "#/components/schemas/ReasoningMetaEvent"
+          },
+          {
+            "$ref": "#/components/schemas/RoutingFinalEvent"
+          }
+        ],
+        "title": "RoutedModelEvent"
+      },
+      "RoutingFeatures": {
+        "additionalProperties": false,
+        "properties": {
+          "difficulty": {
+            "enum": [
+              "L1",
+              "L2",
+              "L3",
+              "undetermined"
+            ],
+            "title": "Difficulty",
+            "type": "string"
+          },
+          "required_capabilities": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Required Capabilities",
+            "type": "array"
+          },
+          "response_mode": {
+            "enum": [
+              "answer",
+              "clarify",
+              "refuse",
+              "handoff"
+            ],
+            "title": "Response Mode",
+            "type": "string"
+          },
+          "task_type": {
+            "title": "Task Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "task_type",
+          "difficulty",
+          "response_mode"
+        ],
+        "title": "RoutingFeatures",
+        "type": "object"
+      },
+      "RoutingFinalEvent": {
+        "additionalProperties": false,
+        "properties": {
+          "call_id": {
+            "format": "uuid",
+            "title": "Call Id",
+            "type": "string"
+          },
+          "error_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Error Code"
+          },
+          "features": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RoutingFeatures"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "intent": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Intent"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "metrics": {
+            "$ref": "#/components/schemas/RoutingMetrics"
+          },
+          "result": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CallResponse"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "routing": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ModelRoute"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "status": {
+            "enum": [
+              "completed",
+              "failed",
+              "canceled",
+              "incomplete"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "type": {
+            "const": "final",
+            "default": "final",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "call_id",
+          "status"
+        ],
+        "title": "RoutingFinalEvent",
+        "type": "object"
+      },
+      "RoutingMetrics": {
+        "additionalProperties": false,
+        "properties": {
+          "classification_calls": {
+            "items": {
+              "$ref": "#/components/schemas/CallOutcome"
+            },
+            "maxItems": 2,
+            "title": "Classification Calls",
+            "type": "array"
+          },
+          "classifier_source": {
+            "anyOf": [
+              {
+                "enum": [
+                  "jev",
+                  "flash"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Classifier Source"
+          },
+          "duration_ms": {
+            "default": 0,
+            "title": "Duration Ms",
+            "type": "integer"
+          },
+          "fallback_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Fallback Reason"
+          },
+          "usage_complete": {
+            "default": false,
+            "title": "Usage Complete",
+            "type": "boolean"
+          }
+        },
+        "title": "RoutingMetrics",
+        "type": "object"
+      },
+      "RoutingStartEvent": {
+        "additionalProperties": false,
+        "properties": {
+          "call_id": {
+            "format": "uuid",
+            "title": "Call Id",
+            "type": "string"
+          },
+          "type": {
+            "const": "start",
+            "default": "start",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "call_id"
+        ],
+        "title": "RoutingStartEvent",
         "type": "object"
       },
       "SavedProvider": {
@@ -2519,7 +3027,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/CallResponse"
+                  "$ref": "#/components/schemas/RoutedCallResponse"
                 }
               },
               "text/event-stream": {

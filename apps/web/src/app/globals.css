@@ -2601,3 +2601,33 @@ dd {
     max-width: 96px;
   }
 }
+
+.model-routing-details {
+  margin-top: 12px;
+  color: var(--muted);
+  font-size: 13px;
+}
+.model-routing-details summary {
+  cursor: pointer;
+  padding: 8px 0;
+  min-height: 36px;
+}
+.model-routing-details dl {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 6px 12px;
+  margin: 8px 0;
+}
+.model-routing-details dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.model-routing-json {
+  max-height: 320px;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}

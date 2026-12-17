@@ -23,8 +23,27 @@ const command = {
   input: { kind: "generate", messages: [{ role: "user", content: "hello" }] },
 };
 const scope = { tenantId: id(3), workspaceId: id(4) };
-const start = { type: "start", call_id: id(1), provider_id: id(2), config_version: 1 };
-const final = {
+const start = { type: "start", call_id: id(1) };
+const routeSelected = {
+  type: "route_selected",
+  call_id: id(1),
+  intent: { category_id: "business_channel", scene_id: "SC-02" },
+  features: {
+    task_type: "对比拆解",
+    difficulty: "L1",
+    response_mode: "answer",
+    required_capabilities: [],
+  },
+  routing: {
+    mode: "fixed",
+    provider_id: id(2),
+    model: "deepseek-v4-pro",
+    reason: "user_fixed_main_model",
+    dictionary_version: "test",
+    routing_version: "test",
+  },
+};
+const legacyFinal = {
   type: "final",
   call_id: id(1),
   provider_id: id(2),
@@ -33,6 +52,17 @@ const final = {
   duration_ms: 2,
   requested_model: "deepseek-v4-pro",
 };
+const final = {
+  type: "final",
+  call_id: id(1),
+  status: "completed",
+  intent: routeSelected.intent,
+  features: routeSelected.features,
+  routing: routeSelected.routing,
+  metrics: {},
+  result: { ...legacyFinal, type: undefined, kind: "generate" },
+};
+
 function request(
   path: string,
   method = "GET",
@@ -193,7 +223,7 @@ describe("model BFF", () => {
   });
   it("relays a validated stream and refuses mismatched, missing, repeated, or post-final events", async () => {
     mocks.fetch.mockResolvedValueOnce(
-      events([start, { type: "text_delta", call_id: id(1), text: "ok" }, final]),
+      events([start, routeSelected, { type: "text_delta", call_id: id(1), text: "ok" }, final]),
     );
     const valid = await request("models/calls", "POST", {
       ...scope,
@@ -204,8 +234,8 @@ describe("model BFF", () => {
     for (const items of [
       [start],
       [start, { ...final, call_id: id(9) }],
-      [start, { ...final, provider_id: id(9) }],
-      [start, { ...final, config_version: 2 }],
+      [start, routeSelected, { ...final, result: { ...final.result, provider_id: id(9) } }],
+      [start, { ...routeSelected, call_id: id(9) }, final],
       [
         { ...start, provider_id: id(9) },
         { ...final, provider_id: id(9) },
@@ -301,7 +331,7 @@ describe("model BFF", () => {
     expect(mocks.fetch).not.toHaveBeenCalled();
   });
   it("accepts the bounded continuation request size while keeping ordinary CRUD limits", async () => {
-    mocks.fetch.mockResolvedValue(Response.json({ ...final, type: undefined, kind: "generate" }));
+    mocks.fetch.mockResolvedValue(Response.json({ ...final, type: undefined }));
     const body = {
       ...scope,
       ...command,

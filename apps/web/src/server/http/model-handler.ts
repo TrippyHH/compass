@@ -91,7 +91,8 @@ export async function handleModelRequest(request: Request, token: string): Promi
           tenantId: uuid,
           workspaceId: uuid,
           call_id: uuid,
-          provider_id: uuid,
+          provider_id: uuid.optional(),
+          main_model: z.unknown().optional(),
           input: z.unknown(),
         })
         .parse(await readJson(request, 2 * 1024 * 1024));
@@ -102,7 +103,7 @@ export async function handleModelRequest(request: Request, token: string): Promi
       stream = (command.input as { stream?: boolean }).stream === true;
       access = { kind: "tenant", purpose: "chat", tenantId, workspaceId };
       path = "/calls";
-      schema = "CallResponse";
+      schema = "RoutedCallResponse";
     } else if (
       segments.length === 3 &&
       segments[0] === "models" &&
@@ -174,7 +175,7 @@ export async function handleModelRequest(request: Request, token: string): Promi
       revision,
       signal: request.signal,
       callId,
-      providerId: callId ? targetId : undefined,
+      providerId: callId && schema !== "RoutedCallResponse" ? targetId : undefined,
       stream,
       onStreamFailure: audit,
     });

@@ -25,7 +25,7 @@ from compass_agent.llm.contracts import (
 )
 from compass_agent.llm.errors import RuntimeFailure
 from compass_agent.llm.policy import CallPolicy
-from compass_agent.models import PreparedCall
+from compass_agent.models import PreparedCall, RoutingGrant
 from compass_agent.models.entities import ModelCall, ModelChange, Provider
 from compass_agent.models.errors import ModelError
 from compass_agent.models.secrets import SecretStore
@@ -331,6 +331,22 @@ class ModelRepository:
                 ]
             )
 
+    def routing_provider(self, role, configured_id=None):
+        """Resolve a code-configured role; return identity only, never credentials."""
+        models = {"flash": {"deepseek-flash", "deepseek-v4-flash"}, "pro": {"deepseek-v4-pro"}}
+        with Session(self.engine) as session:
+            query = select(Provider).where(Provider.enabled)
+            if configured_id:
+                query = query.where(Provider.id == configured_id)
+            elif role == "jev":
+                query = query.where(Provider.kind == "decision")
+            else:
+                query = query.where(Provider.api_model.in_(models[role]), Provider.kind == "llm")
+            row = session.scalar(query.order_by(Provider.updated_at.desc(), Provider.id).limit(1))
+            if row is None or (row.kind == "decision") != (role == "jev"):
+                raise ModelError("route_binding_missing", 503)
+            return row.id, row.api_model
+
     def changes(self, provider_id, page, page_size):
         with Session(self.engine) as session:
             total = (
@@ -366,7 +382,9 @@ class ModelRepository:
                 page_size=page_size,
             )
 
-    def begin(self, call_id, provider_id, request, context, policy=None, started_at=None):
+    def begin(
+        self, call_id, provider_id, request, context, policy=None, started_at=None, grant=None
+    ):
         started = started_at or now()
         mono = time.monotonic()
         policy = policy or CallPolicy(mono, mono + 180)
@@ -377,7 +395,21 @@ class ModelRepository:
                 )
                 if row is None:
                     raise ModelError("not_found", 404)
-                if context.purpose == "chat":
+                if grant is not None:
+                    if (
+                        not isinstance(grant, RoutingGrant)
+                        or grant.actor_user_id != context.actor_user_id
+                        or grant.scope != context.scope
+                        or grant.call_id != call_id
+                        or grant.provider_id != provider_id
+                        or grant.kind != request.kind
+                        or context.purpose != "chat"
+                        or not isinstance(context.scope, TenantScope)
+                        or not row.enabled
+                        or (row.kind == "decision") != (request.kind == "decision")
+                    ):
+                        raise ModelError("forbidden", 403)
+                elif context.purpose == "chat":
                     if not chat_supported(row) or not isinstance(request, GenerateInput):
                         raise ModelError("chat_model_not_supported")
                     if (

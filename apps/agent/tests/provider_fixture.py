@@ -47,6 +47,15 @@ class ProviderFixture:
         self.requests = []
         self.streams = []
 
+    @staticmethod
+    def routing_scene(text):
+        # Controlled upstream answers for protocol/E2E tests, never production classification.
+        if any(word in text for word in ["讲个笑话", "你好呀", "天气怎么样"]):
+            return "SC-39"
+        if "销售持续下降" in text:
+            return "SC-03"
+        return "SC-02"
+
     def transport(self):
         return httpx.MockTransport(self.handle)
 
@@ -55,6 +64,10 @@ class ProviderFixture:
         body = json.loads(request.content)
         if request.url.path.endswith("/systemone"):
             answers = {}
+            intent_scene = None
+            if set(body["questions"]) == {"category", "scene"}:
+                context = json.dumps(body["state"], ensure_ascii=False)
+                intent_scene = self.routing_scene(context)
             for key, question in body["questions"].items():
                 kind = question["type"]
                 criteria = question.get("criteria")
@@ -62,6 +75,11 @@ class ProviderFixture:
                     answers[key] = {"type": kind, "noul": 0.8}
                 elif kind == "choice":
                     keys = list(criteria)
+                    if intent_scene:
+                        target = "input_boundary" if intent_scene == "SC-39" else "business_channel"
+                        target = target if key == "category" else intent_scene
+                        keys.remove(target)
+                        keys.insert(0, target)
                     answers[key] = {
                         "type": kind,
                         "choice": keys[0],
@@ -118,6 +136,18 @@ class ProviderFixture:
                     schema = json.loads(content.split(marker, 1)[1])
             answer = json.dumps(
                 schema_value(schema) if schema else {"answer": "测试回复"}, ensure_ascii=False
+            )
+        if "你是Compass意图分类器" in text:
+            scene = self.routing_scene(text)
+            answer = json.dumps(
+                {
+                    "category_id": "input_boundary" if scene == "SC-39" else "business_channel",
+                    "scene_id": scene,
+                }
+            )
+        elif "用户本轮问题属于与业务数据分析无关" in text:
+            answer = (
+                "我主要帮助处理经营与业务数据分析。你有没有想分析的销售、库存或其他业务数据任务？"
             )
         finish = "tool_calls" if tools else "stop"
         message: dict[str, Any] = {"role": "assistant", "content": "" if tools else answer}

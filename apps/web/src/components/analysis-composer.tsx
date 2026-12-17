@@ -11,7 +11,7 @@ import {
 import { AnalysisAttachments, type ComposerAttachment } from "./analysis-attachments";
 import { useDocumentSession } from "./shell/session-boundary";
 import type { PagePayload } from "@/contracts/page";
-import type { AvailableModels, GenerateInput } from "@/features/models/types";
+import type { AvailableModels, GenerateInput, RoutedCallResponse } from "@/features/models/types";
 import { modelStatus } from "@/features/models/types";
 import { useModelCall } from "@/features/models/use-model-call";
 import { modelErrorMessage } from "@/contracts/model-errors";
@@ -30,6 +30,7 @@ type Turn = {
   errorCode?: string | null;
   unknownOutcome?: boolean;
   errorMessage?: string;
+  routed?: RoutedCallResponse;
 };
 export function AnalysisComposer({ payload }: { payload: PagePayload }) {
   const api = useDocumentSession();
@@ -52,6 +53,7 @@ export function AnalysisComposer({ payload }: { payload: PagePayload }) {
   const [retry, setRetry] = useState(0);
   const [formError, setFormError] = useState("");
   const allowed = payload.session.capabilities.includes("models.invoke");
+  const automatic = providerId === "auto";
   const selected = models?.items.find((model) => model.id === providerId);
   const started = turns.length > 0 || Boolean(activeQuestion);
   useLayoutEffect(() => {
@@ -108,7 +110,7 @@ export function AnalysisComposer({ payload }: { payload: PagePayload }) {
   }
   async function send(event: React.FormEvent) {
     event.preventDefault();
-    if (!allowed || !selected || !question.trim() || call.busy) return;
+    if (!allowed || (!selected && !automatic) || !question.trim() || call.busy) return;
     if (attachments.length) {
       setFormError("附件暂不支持发送给模型，请移除附件后发送文字。");
       return;
@@ -140,9 +142,9 @@ export function AnalysisComposer({ payload }: { payload: PagePayload }) {
     const generate: GenerateInput = {
       kind: "generate",
       messages: nextMessages,
-      stream: selected.capabilities.stream.state === "supported",
-      thinking: selected.capabilities.thinking.state === "supported",
-      reasoning_effort: selected.capabilities.thinking.state === "supported" ? "high" : null,
+      stream: automatic || selected?.capabilities.stream.state === "supported",
+      thinking: selected?.capabilities.thinking.state === "supported",
+      reasoning_effort: selected?.capabilities.thinking.state === "supported" ? "high" : null,
       tools: [],
       output_format: "text",
       output_schema: null,
@@ -150,7 +152,7 @@ export function AnalysisComposer({ payload }: { payload: PagePayload }) {
       continuation_token: null,
     };
     setActiveQuestion(text);
-    setActiveAlias(selected.alias);
+    setActiveAlias(selected?.alias ?? "系统优化");
     setQuestion("");
     setFormError("");
     followOutput.current = true;
@@ -158,7 +160,7 @@ export function AnalysisComposer({ payload }: { payload: PagePayload }) {
       "models/calls",
       {
         ...payload.session.scope,
-        provider_id: selected.id,
+        ...(automatic ? { main_model: { mode: "auto" } } : { provider_id: selected!.id }),
         input: generate,
       },
       {
@@ -180,7 +182,8 @@ export function AnalysisComposer({ payload }: { payload: PagePayload }) {
         {
           id: result.call_id,
           question: text,
-          alias: selected.alias,
+          alias: result.routed?.routing?.model ?? selected?.alias ?? "系统优化",
+          routed: result.routed,
           text: result.text,
           status: result.status,
           errorCode: result.error_code,
@@ -282,6 +285,7 @@ export function AnalysisComposer({ payload }: { payload: PagePayload }) {
                     {turn.alias} · {modelStatus[turn.status]}
                   </span>
                   <pre className="model-prose">{turn.text || "本次调用没有返回正文。"}</pre>
+                  {turn.routed && <RoutingDetails value={turn.routed} />}
                   {turn.errorMessage && (
                     <p className="form-error" role="alert">
                       {turn.errorMessage}
@@ -306,11 +310,17 @@ export function AnalysisComposer({ payload }: { payload: PagePayload }) {
                 <p className="model-chat-question">{activeQuestion}</p>
                 <div className="model-chat-answer">
                   <span className="model-chat-label" role="status">
-                    {activeAlias} · {call.output ? modelStatus[call.output.status] : "准备调用"}
+                    {activeAlias} ·{" "}
+                    {call.busy
+                      ? (call.output?.phase ?? "准备识别任务")
+                      : call.output
+                        ? modelStatus[call.output.status]
+                        : "准备调用"}
                   </span>
                   <pre className="model-prose">
                     {call.output?.text || (call.busy ? "正在思考…" : "本次调用未返回内容。")}
                   </pre>
+                  {call.output?.routed && <RoutingDetails value={call.output.routed} />}
                   {call.error && (
                     <p className="form-error" role="alert">
                       {call.error}
@@ -376,6 +386,7 @@ export function AnalysisComposer({ payload }: { payload: PagePayload }) {
                 onChange={(event) => changeModel(event.target.value)}
               >
                 <option value="">选择模型</option>
+                <option value="auto">系统优化</option>
                 {models?.items.map((model) => (
                   <option value={model.id} key={model.id}>
                     {model.alias}
@@ -409,7 +420,7 @@ export function AnalysisComposer({ payload }: { payload: PagePayload }) {
                 <button
                   className="composer-send"
                   type="submit"
-                  disabled={!allowed || !selected || !question.trim()}
+                  disabled={!allowed || (!selected && !automatic) || !question.trim()}
                   aria-label="发送消息"
                   title="发送消息"
                 >
@@ -466,5 +477,24 @@ export function AnalysisComposer({ payload }: { payload: PagePayload }) {
         </p>
       </div>
     </section>
+  );
+}
+
+function RoutingDetails({ value }: { value: RoutedCallResponse }) {
+  return (
+    <details className="model-routing-details">
+      <summary>意图分类与响应结构</summary>
+      <dl>
+        <dt>一级分类 / 二级场景</dt>
+        <dd>
+          {value.intent ? `${value.intent.category_id} / ${value.intent.scene_id}` : "未完成分类"}
+        </dd>
+        <dt>本次模型</dt>
+        <dd>{value.routing?.model ?? "未调用推理模型"}</dd>
+      </dl>
+      <pre className="model-routing-json" aria-label="意图分类响应结构">
+        {JSON.stringify(value, null, 2)}
+      </pre>
+    </details>
   );
 }

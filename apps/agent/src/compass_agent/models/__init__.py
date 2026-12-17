@@ -2,6 +2,8 @@
 
 from dataclasses import dataclass, field
 from datetime import datetime
+from typing import Literal
+from uuid import UUID
 
 from compass_agent.llm.contracts import InvocationContext, ModelSpec
 from compass_agent.llm.policy import CallPolicy
@@ -15,3 +17,14 @@ class PreparedCall:
     started_at: datetime
     deadline_at: datetime
     ciphertext: str = field(repr=False)
+
+
+@dataclass(frozen=True, slots=True)
+class RoutingGrant:
+    """In-process classifier permission; never accepted from HTTP input."""
+
+    actor_user_id: UUID
+    scope: object
+    call_id: UUID
+    provider_id: UUID
+    kind: Literal["generate", "decision"]

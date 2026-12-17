@@ -91,9 +91,11 @@ class ModelService:
         self.repository = repository
         self.runtime = runtime or create_runtime(repository.secrets)
 
-    async def prepare(self, call_id, provider_id, request, context):
+    async def prepare(self, call_id, provider_id, request, context, *, deadline=None, grant=None):
         started = asyncio.get_running_loop().time()
-        policy = CallPolicy(started, started + 180)
+        if deadline is not None and deadline <= started:
+            raise ModelError("model_timeout", 503)
+        policy = CallPolicy(started, min(deadline, started + 180) if deadline else started + 180)
         task = asyncio.create_task(
             run_in_threadpool(
                 self.repository.begin,
@@ -103,6 +105,7 @@ class ModelService:
                 context.model_copy(deep=True),
                 policy,
                 datetime.now(UTC),
+                *([grant] if grant is not None else []),
             )
         )
         try:

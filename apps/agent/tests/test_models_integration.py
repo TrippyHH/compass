@@ -147,3 +147,51 @@ def test_v2_terminal_update_is_idempotent_and_rejects_conflicts_in_postgres(syst
     from .test_model_lifecycle import check_finish_idempotency
 
     check_finish_idempotency(system)
+
+
+def test_routing_uses_real_postgres_for_classification_and_main_call(system):
+    from compass_agent.routing.service import RoutingService
+    from compass_agent.schemas import ChatCallInput, MainModelSelection
+    from compass_agent.settings import Settings
+
+    repo, upstream, models = system
+    pro = unique_create(repo)[1].provider_id
+    flash = unique_create(repo, api_model="deepseek-flash", catalog_id="deepseek/deepseek-flash")[
+        1
+    ].provider_id
+    jev = unique_create(
+        repo,
+        api_model="jev",
+        catalog_id="typesafe/jev",
+        chat_visible=False,
+        base_url="https://decision.example.com",
+    )[1].provider_id
+    routing = RoutingService(
+        models,
+        Settings(
+            compass_routing_jev_provider_id=jev,
+            compass_routing_flash_provider_id=flash,
+            compass_routing_pro_provider_id=pro,
+        ),
+    )
+    command = ChatCallInput(
+        call_id=uuid4(),
+        main_model=MainModelSelection(mode="fixed", provider_id=pro),
+        input=generate("你好呀，讲个笑话"),
+    )
+    result = asyncio.run(routing.run(command, CHAT))
+    assert result.status == "completed"
+    assert result.intent.scene_id == "SC-39"
+    assert result.routing.provider_id == flash and result.routing.reason == "off_topic_flash"
+    with Session(repo.engine) as session:
+        calls = session.scalars(
+            select(ModelCall).where(
+                ModelCall.actor_user_id == CHAT.actor_user_id,
+                ModelCall.call_id.in_(
+                    [result.call_id, result.metrics.classification_calls[0].call_id]
+                ),
+            )
+        ).all()
+        assert len(calls) == 2 and all(c.status == "completed" for c in calls)
+        assert all("讲个笑话" not in str(c.__dict__) for c in calls)
+    assert len(upstream.requests) == 2

@@ -495,11 +495,13 @@ export interface components {
              */
             call_id: string;
             input: components["schemas"]["GenerateInput"];
+            /** @default null */
+            main_model: components["schemas"]["MainModelSelection"] | null;
             /**
              * Provider Id
-             * Format: uuid
+             * @default null
              */
-            provider_id: string;
+            provider_id: string | null;
         };
         /** ChatMessage */
         ChatMessage: {
@@ -523,6 +525,24 @@ export interface components {
              * @default null
              */
             tool_calls: components["schemas"]["ToolCall"][] | null;
+        };
+        /** ClassificationEvent */
+        ClassificationEvent: {
+            /**
+             * Call Id
+             * Format: uuid
+             */
+            call_id: string;
+            /**
+             * Stage
+             * @enum {string}
+             */
+            stage: "jev" | "flash";
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "classification_status";
         };
         /** DecisionAnswer */
         DecisionAnswer: {
@@ -779,6 +799,26 @@ export interface components {
              */
             status: "ok";
         };
+        /** Intent */
+        Intent: {
+            /** Category Id */
+            category_id: string;
+            /** Scene Id */
+            scene_id: string;
+        };
+        /** MainModelSelection */
+        MainModelSelection: {
+            /**
+             * Mode
+             * @enum {string}
+             */
+            mode: "fixed" | "auto";
+            /**
+             * Provider Id
+             * @default null
+             */
+            provider_id: string | null;
+        };
         /** ModelCapabilities */
         ModelCapabilities: {
             json_output: components["schemas"]["Capability"];
@@ -850,6 +890,27 @@ export interface components {
         };
         /** ModelEvent */
         ModelEvent: components["schemas"]["StartEvent"] | components["schemas"]["TextDeltaEvent"] | components["schemas"]["ToolDeltaEvent"] | components["schemas"]["ReasoningMetaEvent"] | components["schemas"]["FinalEvent"];
+        /** ModelRoute */
+        ModelRoute: {
+            /** Dictionary Version */
+            dictionary_version: string;
+            /**
+             * Mode
+             * @enum {string}
+             */
+            mode: "fixed" | "auto";
+            /** Model */
+            model: string;
+            /**
+             * Provider Id
+             * Format: uuid
+             */
+            provider_id: string;
+            /** Reason */
+            reason: string;
+            /** Routing Version */
+            routing_version: string;
+        };
         /** ModelUsage */
         ModelUsage: {
             /**
@@ -1069,6 +1130,138 @@ export interface components {
              * @enum {string}
              */
             type: "reasoning_meta";
+        };
+        /** RouteSelectedEvent */
+        RouteSelectedEvent: {
+            /**
+             * Call Id
+             * Format: uuid
+             */
+            call_id: string;
+            features: components["schemas"]["RoutingFeatures"];
+            intent: components["schemas"]["Intent"];
+            routing: components["schemas"]["ModelRoute"];
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "route_selected";
+        };
+        /** RoutedCallResponse */
+        RoutedCallResponse: {
+            /**
+             * Call Id
+             * Format: uuid
+             */
+            call_id: string;
+            /**
+             * Error Code
+             * @default null
+             */
+            error_code: string | null;
+            /** @default null */
+            features: components["schemas"]["RoutingFeatures"] | null;
+            /** @default null */
+            intent: components["schemas"]["Intent"] | null;
+            metrics?: components["schemas"]["RoutingMetrics"];
+            /** @default null */
+            result: components["schemas"]["CallResponse"] | null;
+            /** @default null */
+            routing: components["schemas"]["ModelRoute"] | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "completed" | "failed" | "canceled" | "incomplete";
+        };
+        /** RoutedModelEvent */
+        RoutedModelEvent: components["schemas"]["RoutingStartEvent"] | components["schemas"]["ClassificationEvent"] | components["schemas"]["RouteSelectedEvent"] | components["schemas"]["TextDeltaEvent"] | components["schemas"]["ToolDeltaEvent"] | components["schemas"]["ReasoningMetaEvent"] | components["schemas"]["RoutingFinalEvent"];
+        /** RoutingFeatures */
+        RoutingFeatures: {
+            /**
+             * Difficulty
+             * @enum {string}
+             */
+            difficulty: "L1" | "L2" | "L3" | "undetermined";
+            /** Required Capabilities */
+            required_capabilities?: string[];
+            /**
+             * Response Mode
+             * @enum {string}
+             */
+            response_mode: "answer" | "clarify" | "refuse" | "handoff";
+            /** Task Type */
+            task_type: string;
+        };
+        /** RoutingFinalEvent */
+        RoutingFinalEvent: {
+            /**
+             * Call Id
+             * Format: uuid
+             */
+            call_id: string;
+            /**
+             * Error Code
+             * @default null
+             */
+            error_code: string | null;
+            /** @default null */
+            features: components["schemas"]["RoutingFeatures"] | null;
+            /** @default null */
+            intent: components["schemas"]["Intent"] | null;
+            metrics?: components["schemas"]["RoutingMetrics"];
+            /** @default null */
+            result: components["schemas"]["CallResponse"] | null;
+            /** @default null */
+            routing: components["schemas"]["ModelRoute"] | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "completed" | "failed" | "canceled" | "incomplete";
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "final";
+        };
+        /** RoutingMetrics */
+        RoutingMetrics: {
+            /** Classification Calls */
+            classification_calls?: components["schemas"]["CallOutcome"][];
+            /**
+             * Classifier Source
+             * @default null
+             */
+            classifier_source: ("jev" | "flash") | null;
+            /**
+             * Duration Ms
+             * @default 0
+             */
+            duration_ms: number;
+            /**
+             * Fallback Reason
+             * @default null
+             */
+            fallback_reason: string | null;
+            /**
+             * Usage Complete
+             * @default false
+             */
+            usage_complete: boolean;
+        };
+        /** RoutingStartEvent */
+        RoutingStartEvent: {
+            /**
+             * Call Id
+             * Format: uuid
+             */
+            call_id: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "start";
         };
         /** SavedProvider */
         SavedProvider: {
@@ -1427,7 +1620,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["CallResponse"];
+                    "application/json": components["schemas"]["RoutedCallResponse"];
                     "text/event-stream": string;
                 };
             };
