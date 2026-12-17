@@ -13,7 +13,7 @@ pnpm db:provision -F web
 pnpm db:migrate -F web
 pnpm db:sql -F web
 pnpm db:sql:check -F web
-pnpm db:apply-sql -F web -- --from empty --to 0010_knowledge_library
+pnpm db:apply-sql -F web -- --from empty --to 0013_workspace_permissions
 ```
 
 供应仅操作明确登记的本地目标，拒绝未知既有库/角色；不会操作 Agent 或零售库。迁移对目标持有独占 advisory lock，检查数据库标记、角色、源摘要与实际版本。已经达到目标且校验一致时返回 already_applied；拒绝未知起点和对象。应用启动不会迁移。
@@ -32,4 +32,28 @@ pnpm db:apply-sql -F web -- --from empty --to 0010_knowledge_library
 
 ## 知识库管理
 
-当前版本 0010_knowledge_library 创建三张工作区管理表，保留原有只读发布表。生产恢复时先在新目标供应 pgvector，再使用 pg_dump 的 --schema=web 与 --schema=web_meta 备份及恢复应用表、索引及版本账本。发布和回读同时需要保留知识文档绑定与 Run 固定记录目录。参见 [0009 → 0010 增量 SQL](sql/upgrades/0009_document_vectors__0010_knowledge_library.sql)。
+迁移 0010_knowledge_library 创建三张工作区管理表，保留原有只读发布表。生产恢复时先在新目标供应 pgvector，再使用 pg_dump 的 --schema=web 与 --schema=web_meta 备份及恢复应用表、索引及版本账本。发布和回读同时需要保留知识文档绑定与 Run 固定记录目录。参见 [0009 → 0010 增量 SQL](sql/upgrades/0009_document_vectors__0010_knowledge_library.sql)。
+
+## EvalOps 工作区授权与候选样本
+
+第 36 课由 `web/main` 管理授权与候选库。[0011_evalops](migrations/0011_evalops.sql) 在 `0010_knowledge_library` 上引入候选表 `web.evalops_case` 和旧版工作区授权。运行账号对候选表仅可查询和新增。工作区、来源和任务联合唯一，问题原文与结构化事实随样本修订冻结。回答全文与过程明细由 Agent 按实时权限返回。
+
+[0012_evalops_search](migrations/0012_evalops_search.sql) 在候选表增加 15 个 PostgreSQL 存储生成列。写入仍用 `payload`，历史和新样本按同一规则计算，缺失值保留为 SQL NULL。业务场景、部门、风险、期望产物和逐指标判断保留在原 JSONB 数组。
+
+| 维度          | 生成列                                                                           |
+| ------------- | -------------------------------------------------------------------------------- |
+| P0 任务与交互 | `domain`、`difficulty`、`input_mode`、`skill_selection`                          |
+| P0 指标       | `involves_metric`、`mentions_metric`、`specifies_definition`                     |
+| P0 能力       | `tool_dependency`、`context_dependency`、`memory_dependency`、`skill_dependency` |
+| 运行事实      | `scene_id`、`first_business_action`、`outcome_status`、`board_published`         |
+
+保留工作区时间排序索引。新增三个仅用于 `source_kind = 'run'` 的部分索引。两个 B-tree 分别按租户、工作区、发起模式或技能选择、入库时间倒序、样本 ID 排列，GIN 使用 `payload jsonb_path_ops` 支持 `payload @>` 包含查询。
+
+[0013_workspace_permissions](migrations/0013_workspace_permissions.sql) 将旧授权按租户、工作区和成员合并到 `web.workspace_member.permission_keys`。既有绑定保留角色及普通权限，缺少绑定时仅写 `evalops.manage`，用 `direct` 标记无角色的直接授权。该标记不授予定向文档访问权，也不覆盖分析时的默认角色。迁移更新受影响的权限版本，核对映射后删除旧表及索引。候选样本和历史审计保持原样。
+
+[完整 SQL](sql/bootstrap.sql) · [0012 → 0013](sql/upgrades/0012_evalops_search__0013_workspace_permissions.sql) · [0010 → 0011](sql/upgrades/0010_knowledge_library__0011_evalops.sql) · [0011 → 0012](sql/upgrades/0011_evalops__0012_evalops_search.sql) · [交付清单与摘要](sql/manifest.json)
+
+1. 备份并验证当前库，在维护窗口停止旧 Web 写入，记录旧授权三元组与已有角色、权限，记录样本标识、修订、时间及原始载荷摘要。新增生成列需要在排他锁内重写候选表并建立索引。0012 将事务内锁等待设为两秒，受管迁移连接的语句预算为三十秒。存量较大时先在恢复副本测量重写时间和空间。
+2. 执行 `pnpm db:migrate -F web`。已在 0012 的环境也可使用 `pnpm db:apply-sql -F web -- --from 0012_evalops_search --to 0013_workspace_permissions`。迁移失败会回滚该事务，检查版本账本和锁占用，解除阻塞后重试。
+3. 逐项核对授权、角色、样本及生成列，验证运行账号权限，再上线新版 Web。升级保留旧写入方式，无需重写业务快照或升级 Agent 运行库。
+4. 旧 Web 依赖已删除的授权表。回退时，暂停写入并保存升级后的增量数据，按本文恢复流程在新库核对授权、会话、样本和版本，确认后与旧 Web 一起切回。独立 PostgreSQL 验收覆盖两条迁移路径、锁超时与重试、数据保留、权限及备份恢复。

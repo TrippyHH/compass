@@ -840,3 +840,161 @@ def test_dynamic_workflow_confirm_and_reuse_across_sessions(targets):
             assert tool_name(enabled.asset_id) == name
 
     asyncio.run(scenario())
+
+
+def test_evalops_authorized_readonly_timeline_retry_and_goal_boundary(targets, monkeypatch):
+    """A dedicated migrated database with real durable publication and no external model."""
+    import base64
+
+    import httpx
+    from compass_agent.api import evalops, models
+    from compass_agent.evalops.capture import GOAL_PREFIX
+    from compass_agent.main import model_error_handler
+    from compass_agent.runtime.entities import AgentGoal, AgentSession
+    from compass_agent.runtime.store import now
+    from fastapi import FastAPI
+
+    engine = prepare(targets)
+    token = str(uuid4())
+    monkeypatch.setattr(models, "get_settings", lambda: Settings(compass_agent_service_token=token))
+
+    def auth(purpose="evalops", **fields):
+        value = CHAT.model_copy(update={"purpose": purpose, **fields})
+        return {
+            "Authorization": "Bearer " + token,
+            "X-Compass-Context": base64.urlsafe_b64encode(
+                value.model_dump_json().encode()
+            ).decode(),
+        }
+
+    async def scenario():
+        async with service(engine) as runtime:
+            revoked = False
+
+            async def check(context, **kwargs):
+                if revoked or context.purpose != "evalops":
+                    raise ModelError("forbidden", 403)
+
+            async def visibility(context):
+                assert context.purpose == "chat" and context.actor_user_id == CHAT.actor_user_id
+                return {"details": True, "revision": "1"}
+
+            async def finish(rid):
+                await runtime.publisher.flush(rid)
+                epoch = runtime.store.claim(rid, runtime.boot_id)
+                await runtime.publisher.flush(rid)
+                runtime.store.finish(rid, epoch, "completed", answer="原始回答\n第二段")
+                await runtime.publisher.flush(rid)
+
+            app = FastAPI()
+            app.add_exception_handler(ModelError, model_error_handler)
+            app.include_router(evalops.router)
+            app.state.durable_runtime = runtime
+            runtime.access.check = check
+            runtime.access.visibility = visibility
+            header = {
+                "input_mode": "manual_goal",
+                "goal_prefix": GOAL_PREFIX,
+                "device_type": "phone",
+                "departments": [{"id": "sales", "name": "销售部"}],
+                "entry": "new_chat",
+                "prefill_ids": [],
+                "skill_sources_known": True,
+            }
+            message = command(question=GOAL_PREFIX + "生成本周报告。")
+            first = runtime.store.submit(message, CHAT, submission=header)
+            again = runtime.store.submit(message, CHAT, submission={"device_type": "desktop"})
+            assert first == again
+            rid = UUID(first["runId"])
+            session_id = UUID(first["sessionId"])
+            root = runtime.store.read_run(rid)
+            assert root.config_snapshot["submission"] == header
+            assert "submission" not in root.config_snapshot["command"]
+            base = "/v1/evalops/runs"
+            path = f"{base}/{rid}"
+            available = "/v1/evalops/availability"
+            async with httpx.AsyncClient(
+                transport=httpx.ASGITransport(app=app), base_url="http://test"
+            ) as client:
+                assert (await client.get(path)).status_code == 401
+                assert (await client.get(path, headers=auth("chat"))).status_code == 403
+                client.headers.update(auth())
+                pending = (await client.get(path)).json()
+                assert pending["source"] is None and pending["run"]["reason"]
+                await finish(rid)
+                view = (await client.get(path)).json()
+                source = view["source"]
+                assert source["question"] == "生成本周报告。"
+                assert source["features"]["device_type"] == "phone"
+                assert source["features"]["departments"] == header["departments"]
+                assert source["source_ref"]["run_ids"] == [str(rid)]
+                assert "原始回答" not in str(source)
+                assert view["review"]["answer"] == "原始回答\n第二段"
+                assert (await client.get(path + "?review=false")).json()["review"]["answer"] is None
+                other = (await client.get(path, headers=auth(actor_user_id=uuid4()))).json()
+                assert other["source"] == source and other["review"]["answer_status"] == "forbidden"
+                outside = CHAT.scope.model_copy(update={"workspace_id": uuid4()})
+                assert (await client.get(path, headers=auth(scope=outside))).status_code == 404
+                goal_id = uuid4()
+                with runtime.store.transaction() as tx:
+                    root = tx.get(AgentRun, rid)
+                    assert root is not None
+                    root.config_snapshot = {
+                        **root.config_snapshot,
+                        "goal": {"goalId": str(goal_id), "round": None, "ledgerRevision": 0},
+                    }
+                    tx.add(
+                        AgentGoal(
+                            id=goal_id,
+                            session_id=session_id,
+                            contract={},
+                            budget={},
+                            created_at=now(),
+                            updated_at=now(),
+                            status="active",
+                        )
+                    )
+                assert (await client.get(path)).json()["source"] is None
+                with runtime.store.transaction() as tx:
+                    receipt = runtime.store.submit_in_transaction(
+                        tx, command(question="续轮", sessionId=str(session_id)), CHAT, goal_round=1
+                    )
+                child = UUID(receipt["runId"])
+                await finish(child)
+                independent = runtime.store.submit(
+                    command(question="独立问题", sessionId=str(session_id)), CHAT
+                )
+                await finish(UUID(independent["runId"]))
+                with runtime.store.transaction() as tx:
+                    tx.execute(
+                        update(AgentGoal).where(AgentGoal.id == goal_id).values(status="completed")
+                    )
+                assert (await client.get(f"{base}/{child}")).status_code == 404
+                current = (await client.get(path)).json()["source"]["source_ref"]
+                assert current["run_ids"] == [str(rid), str(child)]
+                assert current["revision"] != source["source_ref"]["revision"]
+                page = (await client.get(base, params={"limit": 1})).json()
+                assert page["items"][0]["question"] == "独立问题"
+                assert page["next_cursor"]
+                page = (await client.get(base, params={"cursor": page["next_cursor"]})).json()
+                assert [item["run_id"] for item in page["items"]] == [str(rid)]
+                found = (await client.get(base, params={"q": "报告"})).json()
+                assert len(found["items"]) == 1
+                params = {"run_ids": [str(rid), str(child)]}
+                active = (await client.post(available, json=params)).json()["items"]
+                assert len(active) == 1 and active[0]["run_ids"] == current["run_ids"]
+                with runtime.store.transaction() as tx:
+                    tx.execute(
+                        update(AgentSession)
+                        .where(AgentSession.id == session_id)
+                        .values(deleted_at=now(), title_status="manual", title_next_at=None)
+                    )
+                assert (await client.get(path)).status_code == 404
+                assert (await client.post(available, json=params)).json() == {"items": []}
+                revoked = True
+                assert (await client.get(base)).status_code == 403
+
+    try:
+        asyncio.run(scenario())
+    finally:
+        engine.dispose()

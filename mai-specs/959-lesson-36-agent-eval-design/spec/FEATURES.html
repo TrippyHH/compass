@@ -1,0 +1,2836 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="description" content="从 87 个条目中选出 20 个核心特征，按提问时的条件分组，再比较各组的交付结果。" />
+    <title>EvalOps 评测特征选型 · Compass</title>
+    <!-- prettier-ignore -->
+    <style>/* Adapted from the approved lesson 13 reading edition; no product-app dependency. */
+:root {
+  color-scheme: light;
+  --paper: #f9faf7;
+  --surface: #fff;
+  --ink: #172c25;
+  --muted: #5d6b64;
+  --green: #245847;
+  --soft: #edf2eb;
+  --line: #dce4db;
+  --lime: #d7edb4;
+  --mono: "SFMono-Regular", Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+  --sans:
+    -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+}
+* {
+  box-sizing: border-box;
+}
+html {
+  scroll-padding-top: 96px;
+}
+body {
+  margin: 0;
+  color: var(--ink);
+  background: var(--paper);
+  font: 14px/1.9 var(--sans);
+  -webkit-font-smoothing: antialiased;
+}
+button,
+input {
+  font: inherit;
+}
+button,
+summary {
+  cursor: pointer;
+}
+button {
+  touch-action: manipulation;
+}
+a {
+  color: var(--green);
+  text-underline-offset: 4px;
+}
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+summary:focus-visible,
+[tabindex]:focus-visible {
+  outline: 3px solid #598547;
+  outline-offset: 4px;
+}
+svg {
+  display: block;
+}
+.icon {
+  width: 19px;
+  height: 19px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+}
+.skip {
+  position: fixed;
+  z-index: 100;
+  top: -80px;
+  left: 20px;
+  padding: 12px 20px;
+  background: var(--green);
+  color: white;
+}
+.skip:focus {
+  top: 10px;
+}
+.topbar {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  height: 72px;
+  background: rgba(249, 250, 247, 0.97);
+  border-bottom: 1px solid var(--line);
+}
+.topbar-inner {
+  max-width: 1440px;
+  height: 100%;
+  margin: auto;
+  padding: 0 40px;
+  display: flex;
+  align-items: center;
+  gap: 24px;
+}
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  color: var(--ink);
+  font-size: 21px;
+  font-weight: 650;
+  text-decoration: none;
+}
+.brand span {
+  border-left: 1px solid var(--line);
+  padding-left: 16px;
+  color: var(--muted);
+  font: 10px/1.3 var(--mono);
+}
+.top-links {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  font-size: 13px;
+}
+.top-links a {
+  text-decoration: none;
+  color: var(--muted);
+}
+.search-trigger,
+.plain-button,
+.close-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 6px 12px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: white;
+  color: var(--ink);
+  font-size: 12px;
+}
+.close-button {
+  min-width: 44px;
+  font-size: 24px;
+}
+kbd {
+  padding: 4px;
+  border-radius: 3px;
+  background: var(--soft);
+  color: var(--muted);
+  font: 11px var(--mono);
+}
+.reading-progress {
+  position: absolute;
+  bottom: -1px;
+  height: 2px;
+  width: 100%;
+  background: var(--green);
+  transform: scaleX(0);
+  transform-origin: left;
+}
+.hero {
+  max-width: 1200px;
+  margin: auto;
+  padding: 70px 40px 0;
+}
+.eyebrow {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 30px;
+  color: var(--green);
+  font: 11px/1.5 var(--mono);
+  letter-spacing: 0.06em;
+}
+.dash {
+  width: 25px;
+  height: 2px;
+  background: var(--green);
+}
+.hero-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 52px;
+  align-items: center;
+}
+.hero-grid--solo {
+  grid-template-columns: 1fr;
+}
+h1 {
+  margin: 0 0 26px;
+  font-size: clamp(32px, 3.4vw, 50px);
+  line-height: 1.25;
+  letter-spacing: -0.04em;
+  overflow-wrap: anywhere;
+}
+h1 > span {
+  display: block;
+  margin-top: 18px;
+  font-size: clamp(22px, 2.4vw, 32px);
+  font-weight: 450;
+  line-height: 1.5;
+  letter-spacing: -0.02em;
+  color: var(--green);
+}
+h1 > span:empty {
+  display: none;
+}
+.hero-topics {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 28px;
+}
+.hero-topics:empty {
+  display: none;
+}
+.hero-topics span {
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  background: white;
+  padding: 5px 11px;
+  color: var(--green);
+  font: 12px/1.6 var(--mono);
+}
+.primary-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 24px;
+  padding: 12px 18px;
+  border-radius: 5px;
+  background: var(--green);
+  color: white;
+  text-decoration: none;
+  font-size: 13px;
+}
+.hero-note {
+  margin-top: 22px;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.status-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #67885b;
+}
+.metrics {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  margin-top: 48px;
+  padding: 28px 0;
+  border-top: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+}
+.metric {
+  padding: 0 24px;
+  border-left: 1px solid var(--line);
+}
+.metric:first-child {
+  padding-left: 0;
+  border-left: 0;
+}
+.metric strong {
+  font-size: 31px;
+  font-weight: 500;
+  letter-spacing: -0.04em;
+  margin-right: 8px;
+}
+.metric small {
+  color: var(--muted);
+  font-size: 12px;
+}
+.metric p {
+  margin: 5px 0 0;
+  color: var(--muted);
+  font-size: 12px;
+}
+.doc-layout {
+  max-width: 1200px;
+  margin: auto;
+  padding: 0 40px;
+}
+.document {
+  min-width: 0;
+  padding-top: 20px;
+}
+.document h2 {
+  margin: 64px 0 24px;
+  padding-top: 32px;
+  border-top: 1px solid var(--line);
+  font-size: 30px;
+  line-height: 1.4;
+  letter-spacing: -0.025em;
+}
+.document h3 {
+  margin: 40px 0 20px;
+  font-size: 24px;
+  font-weight: 600;
+  line-height: 1.5;
+}
+.document h4 {
+  margin: 32px 0 18px;
+  font-size: 19px;
+  font-weight: 600;
+}
+.document p {
+  margin: 16px 0;
+}
+.document strong {
+  font-weight: 650;
+}
+.document :not(pre) > code {
+  padding: 2px 5px;
+  border-radius: 4px;
+  color: var(--green);
+  background: var(--soft);
+  font: 13px/1.7 var(--mono);
+  overflow-wrap: anywhere;
+}
+.table-wrap {
+  overflow-x: auto;
+  margin: 24px 0 40px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+}
+table {
+  border-collapse: collapse;
+  width: 100%;
+  text-align: left;
+}
+th,
+td {
+  min-width: 130px;
+  padding: 14px 16px;
+  vertical-align: top;
+  border-bottom: 1px solid var(--line);
+  font-size: 14px;
+  line-height: 1.9;
+  overflow-wrap: anywhere;
+}
+th {
+  background: var(--soft);
+  color: #355442;
+  font-weight: 600;
+}
+td:first-child {
+  color: #305344;
+  font-weight: 500;
+}
+tr:last-child td {
+  border-bottom: 0;
+}
+.diagram {
+  overflow: hidden;
+  margin: 28px 0 40px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: white;
+}
+.hero .diagram {
+  margin: 0;
+}
+.figure-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--line);
+  background: #f3f6ef;
+}
+.figure-label {
+  font-size: 13px;
+  font-weight: 600;
+}
+.figure-label small {
+  margin-right: 13px;
+  color: var(--muted);
+  font: 10px var(--mono);
+}
+.figure-bar button {
+  flex: none;
+}
+.diagram-stage {
+  padding: 22px;
+  overflow: auto;
+  background-image: radial-gradient(#dce6d8 0.7px, transparent 0.7px);
+  background-size: 16px 16px;
+}
+.diagram-stage > svg {
+  display: block;
+  margin-inline: auto;
+  max-height: none;
+}
+.source-details {
+  border-top: 1px solid var(--line);
+}
+.source-details summary {
+  padding: 10px 16px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.source-details .code-block {
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+}
+.code-block {
+  overflow: hidden;
+  margin: 24px 0 36px;
+  border: 1px solid #2d493d;
+  border-radius: 9px;
+  background: #182d25;
+  color: #e1eada;
+}
+.code-bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  min-height: 49px;
+  padding: 8px 16px;
+  background: #213a2e;
+  border-bottom: 1px solid #365141;
+}
+.code-bar > span {
+  font: 11px/1.6 var(--mono);
+  color: #bad1af;
+  overflow-wrap: anywhere;
+}
+.code-tools {
+  display: flex;
+  gap: 8px;
+  flex: none;
+}
+.code-tools button {
+  min-height: 44px;
+  padding: 6px 10px;
+  border: 1px solid #54725a;
+  border-radius: 5px;
+  color: #d4e1ca;
+  background: transparent;
+  font-size: 12px;
+}
+.code-block pre {
+  overflow: auto;
+  max-height: 480px;
+  margin: 0;
+  padding: 20px 0;
+  font: 14px/1.85 var(--mono);
+  tab-size: 4;
+}
+.code-block.expanded pre {
+  max-height: none;
+}
+.code-block pre > code {
+  display: block;
+  min-width: max-content;
+}
+.code-line {
+  display: block;
+  padding-right: 24px;
+}
+.line-num {
+  display: inline-block;
+  width: 4ch;
+  margin: 0 20px 0 12px;
+  color: #819582;
+  text-align: right;
+  user-select: none;
+}
+.line-content {
+  white-space: pre;
+}
+.hljs-keyword,
+.hljs-meta {
+  color: #d8bded;
+}
+.hljs-string,
+.hljs-regexp {
+  color: #c9dfaa;
+}
+.hljs-title,
+.hljs-title.class_,
+.hljs-title.function_ {
+  color: #bce3dd;
+}
+.hljs-number,
+.hljs-literal {
+  color: #efcb91;
+}
+.hljs-comment {
+  color: #9daf9b;
+  font-style: italic;
+}
+.hljs-built_in,
+.hljs-type {
+  color: #b3d9e7;
+}
+.hljs-attr,
+.hljs-params,
+.hljs-property {
+  color: #e1eada;
+}
+.footer {
+  display: flex;
+  justify-content: space-between;
+  gap: 24px;
+  max-width: 1120px;
+  margin: 72px auto 0;
+  padding: 24px 0 36px;
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 12px;
+}
+.footer a {
+  margin-left: 18px;
+}
+dialog {
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--paper);
+  color: var(--ink);
+  box-shadow: 0 20px 80px #102c2533;
+}
+dialog::backdrop {
+  background: #12261f77;
+  backdrop-filter: blur(3px);
+}
+.dialog-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 16px 20px;
+  border-bottom: 1px solid var(--line);
+}
+.dialog-header h2 {
+  margin: 0;
+  font-size: 18px;
+}
+#search-dialog {
+  width: min(720px, calc(100vw - 32px));
+  max-height: 85dvh;
+}
+.search-field {
+  padding: 18px 20px;
+}
+.search-field input {
+  width: 100%;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 12px 14px;
+  color: var(--ink);
+  background: white;
+}
+#search-results {
+  max-height: 50dvh;
+  overflow: auto;
+  padding: 0 20px;
+}
+.search-result {
+  display: block;
+  padding: 12px;
+  margin: 0 0 8px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: white;
+  text-decoration: none;
+}
+.search-result:hover,
+.search-result:focus {
+  background: var(--soft);
+}
+.search-result strong {
+  font-size: 14px;
+}
+.search-result p {
+  margin: 6px 0 0;
+  font-size: 12px;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+.search-meta {
+  padding: 0 20px 16px;
+  font-size: 12px;
+  color: var(--muted);
+}
+#diagram-dialog {
+  width: calc(100vw - 40px);
+  height: calc(100dvh - 40px);
+  max-width: 1600px;
+  max-height: none;
+}
+.zoom-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 20px;
+  border-bottom: 1px solid var(--line);
+  flex-wrap: wrap;
+}
+#zoom-level {
+  min-width: 48px;
+  text-align: center;
+  font: 12px var(--mono);
+}
+.zoom-hint {
+  margin-left: auto;
+  color: var(--muted);
+  font-size: 12px;
+}
+#zoom-viewport {
+  overflow: auto;
+  height: calc(100% - 160px);
+  padding: 24px;
+  background: white;
+}
+#zoom-content {
+  margin: auto;
+}
+#zoom-content svg {
+  max-width: none !important;
+}
+.toast {
+  position: fixed;
+  z-index: 100;
+  left: 50%;
+  bottom: 28px;
+  transform: translateX(-50%);
+  padding: 10px 18px;
+  border-radius: 7px;
+  background: var(--green);
+  color: white;
+  font-size: 13px;
+}
+.toast:empty {
+  display: none;
+}
+.document [id]:target {
+  scroll-margin-top: 96px;
+}
+@media (max-width: 1000px) {
+  .top-links .desktop-link {
+    display: none;
+  }
+  .hero-grid {
+    gap: 28px;
+  }
+  .footer {
+    margin-inline: 40px;
+  }
+}
+@media (max-width: 760px) {
+  .topbar {
+    height: 64px;
+  }
+  .topbar-inner {
+    padding-inline: 20px;
+    gap: 10px;
+  }
+  .brand {
+    font-size: 18px;
+    gap: 9px;
+  }
+  .brand span {
+    padding-left: 9px;
+    font-size: 8px;
+  }
+  .search-trigger span,
+  .search-trigger kbd {
+    display: none;
+  }
+  .hero {
+    padding: 40px 20px 0;
+  }
+  .hero-grid {
+    grid-template-columns: 1fr;
+  }
+  .metrics {
+    grid-template-columns: 1fr 1fr;
+    padding-block: 0;
+  }
+  .metric,
+  .metric:first-child {
+    padding: 18px 12px;
+    border: 0;
+    border-bottom: 1px solid var(--line);
+  }
+  .metric:nth-child(2n) {
+    border-left: 1px solid var(--line);
+  }
+  .doc-layout {
+    padding-inline: 20px;
+  }
+  .document h2 {
+    font-size: 28px;
+  }
+  .document h3 {
+    font-size: 23px;
+  }
+  .diagram-stage {
+    padding: 16px;
+  }
+  .diagram-stage > svg {
+    max-width: none !important;
+  }
+  .figure-bar,
+  .code-bar {
+    flex-wrap: wrap;
+    padding-inline: 12px;
+  }
+  .figure-label small {
+    display: none;
+  }
+  .footer {
+    margin: 48px 20px 0;
+    flex-direction: column;
+    gap: 8px;
+  }
+  #diagram-dialog {
+    width: calc(100vw - 12px);
+    height: calc(100dvh - 12px);
+  }
+  .dialog-header {
+    padding: 10px 12px;
+  }
+  .zoom-toolbar {
+    padding: 8px;
+  }
+  .zoom-hint {
+    display: none;
+  }
+  #zoom-viewport {
+    height: calc(100% - 180px);
+    padding: 16px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    animation: none !important;
+    transition: none !important;
+  }
+}
+@media print {
+  body {
+    background: white;
+  }
+  .topbar,
+  .skip,
+  .hero-actions,
+  .source-details,
+  .code-tools,
+  .figure-bar button,
+  dialog,
+  .toast {
+    display: none !important;
+  }
+  .hero {
+    padding-top: 0;
+  }
+  .hero,
+  .doc-layout {
+    max-width: none;
+    padding-inline: 0;
+  }
+  .hero-grid {
+    grid-template-columns: 1fr;
+  }
+  .table-wrap {
+    overflow: visible;
+  }
+  th,
+  td {
+    min-width: 0;
+  }
+  .code-block pre {
+    max-height: none;
+    overflow: visible;
+  }
+  .code-block {
+    background: #f4f5f2;
+    color: #1d3125;
+    border-color: #ccc;
+  }
+  .code-bar {
+    background: #edf2eb;
+    border-color: #ccc;
+  }
+  .code-bar > span,
+  .line-content span {
+    color: inherit;
+  }
+  .code-block pre > code {
+    min-width: 0;
+  }
+  .code-line,
+  .line-content {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+  .diagram-stage {
+    overflow: visible;
+  }
+  .diagram-stage > svg {
+    max-width: 100% !important;
+  }
+  h2,
+  h3,
+  h4 {
+    break-after: avoid;
+  }
+  .footer {
+    margin-top: 24px;
+  }
+}
+</style>
+  <!-- prettier-ignore --><style id="course-reader">.lesson-heading {
+  width: min(100%, 1200px);
+  margin: auto;
+  padding: 30px 40px 20px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(200px, 255px);
+  grid-template-areas: "title cover" "controls cover";
+  align-items: center;
+  gap: 12px 40px;
+}
+.lesson-number {
+  margin: 0 0 6px;
+  color: var(--green);
+  font-weight: 650;
+}
+.lesson-heading h1 {
+  margin: 0;
+  font-size: clamp(31px, 3.5vw, 48px);
+}
+.lesson-question {
+  margin: 8px 0 0;
+  font-size: clamp(16px, 1.6vw, 20px);
+  color: var(--muted);
+}
+.lesson-cover {
+  grid-area: cover;
+  justify-self: end;
+  width: 100%;
+}
+.lesson-cover summary {
+  position: relative;
+  display: block;
+  width: 100%;
+  color: var(--green);
+}
+.lesson-cover summary::-webkit-details-marker {
+  display: none;
+}
+.lesson-cover img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+.lesson-cover summary span {
+  display: block;
+  margin-top: 2px;
+  text-align: right;
+  font-size: 12px;
+}
+.lesson-cover .cover-close,
+.lesson-cover[open] .cover-open {
+  display: none;
+}
+.lesson-cover[open] .cover-close {
+  display: block;
+}
+.lesson-heading:has(.lesson-cover[open]) {
+  grid-template-columns: 1fr;
+  grid-template-areas: "title" "controls" "cover";
+}
+.lesson-cover[open] {
+  max-width: 960px;
+  justify-self: start;
+}
+.lesson-controls {
+  grid-area: controls;
+  display: flex;
+  align-items: start;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+}
+.lesson-toc {
+  position: relative;
+}
+.lesson-toc summary {
+  padding: 8px 14px;
+  min-height: 44px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: var(--surface);
+  line-height: 26px;
+}
+.lesson-toc nav {
+  position: absolute;
+  z-index: 4;
+  width: min(350px, 85vw);
+  max-height: 60vh;
+  overflow-y: auto;
+  padding: 8px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+  box-shadow: 0 8px 24px #172c2521;
+}
+.lesson-toc nav a {
+  display: block;
+  padding: 5px 10px;
+  text-decoration: none;
+}
+.lesson-toc nav a:hover,
+.lesson-toc nav a:focus-visible {
+  background: var(--soft);
+}
+.document {
+  padding-top: 0;
+  font-size: 15px;
+}
+.document > h2:first-child {
+  margin: 0 0 10px;
+  padding-top: 20px;
+}
+.document > h2:first-child + ul {
+  margin: 0;
+  padding-left: 1.5em;
+}
+.document > h2:first-child + ul li {
+  padding: 2px 0;
+}
+.document > h2:first-child + ul li::marker {
+  color: var(--green);
+}
+.document > h2:first-child + ul + h2 {
+  margin-top: 26px;
+  padding-top: 22px;
+}
+.document h2 + .diagram {
+  margin-top: 12px;
+}
+.diagram-stage:focus-visible {
+  outline-offset: -4px;
+}
+@media screen and (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --paper: #15201b;
+    --surface: #1b2b23;
+    --ink: #e6eee7;
+    --muted: #b0c1b5;
+    --green: #aed3b8;
+    --soft: #263a2f;
+    --line: #3b5042;
+  }
+  .topbar,
+  .search-trigger,
+  .plain-button,
+  .close-button,
+  .search-result,
+  .search-field input,
+  .source-details {
+    background: var(--surface);
+  }
+  .figure-bar {
+    background: var(--soft);
+  }
+  th,
+  td:first-child {
+    color: var(--ink);
+  }
+  .diagram-stage,
+  #zoom-viewport {
+    color-scheme: light;
+    background-color: #f8faf7;
+  }
+  .toast {
+    color: var(--paper);
+  }
+}
+@media (max-width: 760px) {
+  .lesson-heading {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas: "title title" "controls cover";
+    gap: 10px;
+    padding: 20px 20px 16px;
+  }
+  .lesson-heading > div:first-child {
+    grid-area: title;
+  }
+  .lesson-cover:not([open]) img {
+    display: none;
+  }
+  .lesson-cover summary span {
+    margin: 0;
+    padding: 10px 0;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+  .lesson-controls {
+    gap: 6px;
+  }
+}
+@media print {
+  .lesson-heading {
+    display: block;
+    padding: 0 0 16px;
+  }
+  .lesson-cover,
+  .lesson-controls {
+    display: none;
+  }
+}
+.document h2 {
+  margin-top: 38px;
+}
+.document h3 {
+  margin: 24px 0 10px;
+  font-size: clamp(18px, 2.1vw, 22px);
+}
+.document .diagram,
+.document .table-wrap,
+.document > .code-block {
+  margin-block: 12px 20px;
+}
+.document .table-wrap td {
+  vertical-align: top;
+}
+.document .table-wrap td:first-child {
+  min-width: 9em;
+}
+
+.lesson-heading:not(:has(.lesson-cover)) {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas: "title" "controls";
+}
+.lesson-toc nav {
+  max-width: calc(100vw - 42px);
+}
+.lesson-controls .plain-button {
+  min-height: 44px;
+}
+.document h2,
+.document h3,
+.lesson-heading {
+  overflow-wrap: anywhere;
+}
+@media print {
+  .document .table-wrap {
+    overflow: visible;
+  }
+}
+</style><style id="feature-theme">:root {
+  --active: #245847;
+  --active-fg: #fff;
+  --mark: #d7edb4;
+  --warm: #8b5126;
+}
+.lesson-heading {
+  padding-bottom: 24px;
+}
+.lesson-controls,
+.lesson-controls button,
+.top-links {
+  font-size: 14px;
+}
+.lesson-toc nav a,
+.top-links .desktop-link {
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+}
+.lesson-heading h1 {
+  font-size: clamp(30px, 3.3vw, 44px);
+}
+.lesson-question {
+  font-size: clamp(16px, 1.35vw, 19px);
+}
+.document h2 {
+  font-size: clamp(23px, 2.1vw, 28px);
+  margin: 36px 0 16px;
+  padding-top: 24px;
+}
+.document > h2:first-child {
+  margin-bottom: 16px;
+}
+.document,
+.document p {
+  line-height: 1.8;
+}
+.document a:hover,
+.top-links a:hover {
+  color: var(--ink);
+}
+.levels,
+.examples,
+.coverage {
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface);
+}
+[role="tablist"] {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+  padding: 6px;
+  background: var(--soft);
+  border-radius: 13px 13px 0 0;
+}
+[role="tab"] {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  text-align: left;
+  padding: 14px;
+  color: var(--ink);
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  line-height: 1.55;
+  transition:
+    background 140ms,
+    color 140ms;
+}
+[role="tab"]:hover {
+  border-color: var(--green);
+}
+[role="tab"][aria-selected="true"] {
+  background: var(--active);
+  color: var(--active-fg);
+}
+[role="tab"] small,
+.hint,
+.field-group small,
+.examples dt {
+  font-size: 13px;
+  color: var(--muted);
+}
+[role="tab"] small {
+  display: block;
+}
+[role="tab"][aria-selected="true"] small {
+  color: var(--active-fg);
+}
+[role="tab"] b {
+  font-size: 17px;
+  font-weight: 620;
+}
+[role="tab"] svg {
+  color: var(--green);
+  flex-shrink: 0;
+}
+[role="tab"] .plane {
+  fill: var(--surface);
+}
+[role="tab"] .accent {
+  fill: currentColor;
+}
+[aria-selected="true"] svg {
+  color: var(--mark);
+}
+[aria-selected="true"] .plane {
+  fill: var(--active);
+}
+.quantity {
+  font-size: 26px;
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+}
+.quantity small {
+  display: inline;
+  font-size: 12px;
+}
+[role="tabpanel"] {
+  padding: 22px 26px;
+  overflow-wrap: anywhere;
+}
+.rationale strong,
+.examples [role="tabpanel"] strong {
+  font-size: 19px;
+}
+.rationale p {
+  margin: 4px 0 16px;
+  color: var(--muted);
+}
+.field-group {
+  display: grid;
+  grid-template-columns: 148px minmax(0, 1fr);
+  padding: 8px 0;
+  align-items: baseline;
+  border-top: 1px solid var(--line);
+}
+.field-group strong {
+  font-size: 14px;
+}
+.field-group small {
+  margin-left: 5px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 400;
+}
+.field-group > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.field-group button {
+  min-height: 44px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  padding: 6px 10px;
+  font-size: 14px;
+  color: var(--green);
+  background: transparent;
+  line-height: 1.5;
+}
+.field-group button::after {
+  content: "";
+  display: inline-block;
+  width: 5px;
+  height: 5px;
+  margin: 0 2px 2px 8px;
+  border-right: 1.5px solid currentColor;
+  border-top: 1.5px solid currentColor;
+  transform: rotate(45deg);
+}
+.field-group button:hover,
+.field-group button:focus-visible {
+  background: var(--soft);
+  border-color: var(--line);
+}
+.hint {
+  padding-top: 12px;
+  display: flex;
+  gap: 6px 20px;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  border-top: 1px solid var(--line);
+}
+#feature-dialog {
+  width: min(620px, calc(100vw - 32px));
+  max-height: 85dvh;
+  background: var(--surface);
+  overscroll-behavior: contain;
+  overflow-wrap: anywhere;
+}
+#feature-dialog .dialog-header {
+  position: sticky;
+  top: 0;
+  background: var(--surface);
+  padding-block: 10px;
+}
+#feature-dialog h2 {
+  font-size: 15px;
+}
+#feature-dialog section {
+  padding: 20px 24px 25px;
+  line-height: 1.7;
+}
+#feature-dialog .kicker {
+  color: var(--green);
+  font-size: 13px;
+}
+#feature-dialog h3 {
+  margin: 2px 0 8px;
+  font-size: 24px;
+}
+#feature-dialog h4 {
+  font-size: 16px;
+  margin: 20px 0 8px;
+}
+#feature-dialog .question {
+  font-size: 16px;
+  margin: 0;
+}
+#feature-dialog .rule {
+  padding: 12px 16px;
+  border-left: 3px solid var(--green);
+  background: var(--soft);
+  border-radius: 0 7px 7px 0;
+}
+#feature-dialog dl > div {
+  display: grid;
+  grid-template-columns: 100px minmax(0, 1fr);
+  padding: 7px 0;
+  border-bottom: 1px solid var(--line);
+}
+#feature-dialog dt {
+  color: var(--muted);
+}
+#feature-dialog dd,
+.examples dd {
+  margin: 0;
+}
+#feature-dialog ul {
+  padding: 0;
+  list-style: none;
+  margin: 0;
+}
+#feature-dialog li {
+  padding: 8px 0;
+}
+#feature-dialog code {
+  font: 13px/1.7 var(--mono);
+  color: var(--green);
+}
+#feature-dialog li code {
+  margin-left: 4px;
+}
+.examples [role="tab"] {
+  min-height: 44px;
+  padding: 10px 12px;
+  font-size: 14px;
+}
+.examples [role="tab"] small {
+  font: 12px var(--mono);
+}
+.examples dl {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 12px;
+  margin: 16px 0;
+  padding: 16px 0;
+  border-block: 1px solid var(--line);
+}
+.examples dd {
+  font-weight: 610;
+}
+.examples .yes {
+  color: var(--green);
+}
+.examples p {
+  margin: 0;
+}
+.document .matrix :is(th, td) {
+  min-width: 0;
+  text-align: center;
+  padding: 11px;
+}
+.matrix td:first-child,
+.matrix th:first-child {
+  text-align: left;
+}
+.matrix tbody tr:last-child {
+  font-weight: 600;
+  background: var(--soft);
+}
+.coverage {
+  padding: 20px 24px;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 16px;
+  align-items: start;
+}
+.coverage p {
+  margin: 2px 0 0;
+  font-size: 14px;
+  color: var(--muted);
+}
+.numbers {
+  display: grid;
+  grid-column: 1/-1;
+  grid-template-columns: repeat(3, 1fr) 1.25fr;
+  gap: 20px;
+  align-items: end;
+}
+.numbers label {
+  font-size: 14px;
+}
+.numbers input {
+  font: 16px/1.5 var(--sans);
+  display: block;
+  min-height: 44px;
+  width: 100%;
+  min-width: 0;
+  border: 1px solid var(--muted);
+  border-radius: 8px;
+  padding: 6px 12px;
+  color: inherit;
+  background: var(--surface);
+  margin-top: 5px;
+}
+.numbers output {
+  display: grid;
+  align-content: center;
+  min-height: 74px;
+  overflow-wrap: anywhere;
+  padding: 6px 15px;
+  border-radius: 8px;
+  background: var(--soft);
+  color: var(--green);
+  font-size: 13px;
+}
+.numbers output strong {
+  font-size: 22px;
+  line-height: 1.5;
+}
+.numbers output.invalid {
+  color: var(--warm);
+}
+@media screen and (prefers-color-scheme: dark) {
+  :root {
+    --active: #305c49;
+    --warm: #f1bf90;
+  }
+  [role="tab"] .plane {
+    fill: var(--soft);
+  }
+  [aria-selected="true"] .plane {
+    fill: var(--active);
+  }
+  .diagram {
+    background: var(--surface);
+  }
+}
+@media (max-width: 1050px) {
+  [role="tab"] {
+    padding: 12px;
+    gap: 8px;
+  }
+  [role="tab"] svg {
+    width: 34px;
+  }
+  .quantity {
+    font-size: 21px;
+  }
+  .quantity small {
+    display: none;
+  }
+  .field-group {
+    grid-template-columns: 125px minmax(0, 1fr);
+  }
+}
+@media (max-width: 920px) {
+  [role="tablist"] {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .examples dl {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .numbers {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 760px) {
+  .top-links .desktop-link {
+    display: none;
+  }
+  .lesson-heading {
+    padding-bottom: 18px;
+  }
+  .lesson-question {
+    line-height: 1.65;
+  }
+  [role="tabpanel"],
+  .coverage {
+    padding: 16px;
+  }
+  [role="tab"] {
+    padding: 9px 10px;
+    gap: 7px;
+  }
+  [role="tab"] b {
+    font-size: 15px;
+  }
+  [role="tab"] small {
+    font-size: 12px;
+  }
+  [role="tab"] svg {
+    width: 28px;
+  }
+  .quantity {
+    font-size: 19px;
+  }
+  .rationale strong,
+  .examples [role="tabpanel"] strong {
+    font-size: 17px;
+  }
+  .field-group {
+    display: block;
+    padding: 12px 0 6px;
+  }
+  .field-group > div {
+    margin-inline: -8px;
+    gap: 0;
+  }
+  .field-group button {
+    padding-inline: 7px;
+  }
+  .field-group strong {
+    display: block;
+    margin-bottom: 3px;
+  }
+  .hint span {
+    display: none;
+  }
+  .examples [role="tab"] {
+    padding: 9px;
+    gap: 6px;
+  }
+  #feature-dialog section {
+    padding: 16px;
+  }
+  #feature-dialog dl > div {
+    grid-template-columns: 86px minmax(0, 1fr);
+  }
+  .matrix table {
+    min-width: 470px;
+  }
+  .numbers {
+    gap: 12px;
+  }
+  .numbers output {
+    padding-inline: 10px;
+  }
+}
+@media (max-width: 530px) {
+  .levels [role="tab"] {
+    display: grid;
+    grid-template-columns: auto 1fr auto;
+    gap: 4px;
+    padding: 8px;
+  }
+  .levels [role="tab"] svg {
+    width: 24px;
+    height: 34px;
+  }
+  .levels [role="tab"] span small {
+    display: none;
+  }
+  .levels [role="tab"] b {
+    font-size: 14px;
+  }
+  .examples dl {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .coverage {
+    gap: 10px;
+  }
+}
+@media (max-width: 365px) {
+  .levels [role="tab"] {
+    display: flex;
+  }
+  .levels [role="tab"] svg,
+  .examples [role="tab"] small {
+    display: none;
+  }
+}
+@media print {
+  [role="tabpanel"][hidden] {
+    display: block;
+  }
+  .examples [role="tablist"],
+  .hint,
+  .coverage button {
+    display: none;
+  }
+  .field-group button::after {
+    display: none;
+  }
+  .field-group button {
+    min-height: 0;
+  }
+  [role="tabpanel"],
+  .field-group,
+  .coverage {
+    break-inside: avoid;
+  }
+  .levels [role="tabpanel"]::before {
+    content: attr(id);
+    font-weight: bold;
+    margin-right: 8px;
+  }
+  .examples dl {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}
+.rationale > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px 12px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.grouping {
+  display: flex;
+  gap: 4px;
+}
+.grouping button {
+  border: none;
+  font-size: 14px;
+  min-height: 44px;
+  padding: 6px 12px;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--muted);
+}
+.grouping button:hover {
+  color: var(--green);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.grouping button[aria-pressed="true"] {
+  color: var(--green);
+  font-weight: 600;
+  background: var(--soft);
+}
+#feature-dialog .kicker {
+  display: none;
+}
+#feature-dialog .close-button {
+  line-height: 1;
+  width: 44px;
+}
+@media (max-width: 760px) {
+  .rationale > div {
+    flex-direction: column;
+    align-items: start;
+  }
+  .grouping {
+    order: 2;
+    margin-top: 4px;
+  }
+  .rationale {
+    display: flex;
+    flex-direction: column;
+  }
+  .rationale > div {
+    display: contents;
+  }
+  .rationale p {
+    margin-bottom: 6px;
+  }
+  .grouping {
+    margin-bottom: 14px;
+  }
+}
+@media print {
+  .grouping {
+    display: none;
+  }
+}
+.examples .background {
+  color: var(--muted);
+  margin-top: 4px;
+}
+@media screen and (max-width: 640px) {
+  .decisions table,
+  .decisions tbody,
+  .decisions tr,
+  .decisions td {
+    display: block;
+  }
+  .decisions thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .decisions td {
+    padding: 10px 16px;
+    border: none;
+  }
+  .decisions td:first-child {
+    background: var(--soft);
+    font-weight: 600;
+    font-size: 15px;
+  }
+  .decisions td:nth-child(3) {
+    padding-top: 2px;
+    padding-bottom: 16px;
+  }
+  .decisions td:nth-child(3)::before {
+    content: "评测时如何使用";
+    display: block;
+    font-weight: 600;
+    font-size: 13px;
+    color: var(--green);
+  }
+  .coverage > div:first-child {
+    display: contents;
+  }
+  .coverage > div:first-child strong {
+    align-self: center;
+  }
+  .coverage > div:first-child p {
+    grid-column: 1/-1;
+    grid-row: 2;
+  }
+  .coverage button {
+    grid-column: 2;
+    grid-row: 1;
+  }
+}
+</style></head>
+  <body>
+    <a class="skip" href="#document">跳至设计正文</a>
+    <header class="topbar">
+      <div class="topbar-inner">
+        <a class="brand" href="#top"
+          >Compass<span>ENGINEERING<br />DESIGN NOTES</span></a
+        >
+        <nav class="top-links" aria-label="快捷导航">
+          <a class="desktop-link" href="#section-0">特征分层</a><a class="desktop-link" href="#section-1">选型取舍</a><a class="desktop-link" href="#section-3">口径判定</a><a class="desktop-link" href="#section-5">采集与使用</a>
+          <button class="search-trigger" type="button" data-shortcut aria-label="检索文档">
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+              <circle cx="10.5" cy="10.5" r="6.5" />
+              <path d="m16 16 5 5" />
+            </svg>
+            <span>检索文档</span><kbd>⌘ K</kbd>
+          </button>
+        </nav>
+      </div>
+      <div class="reading-progress" aria-hidden="true"></div>
+    </header>
+    <main id="top">
+      <header class="lesson-heading" aria-labelledby="page-title">
+    <div><p class="lesson-number">第 36 课 · 技术方案</p><h1 id="page-title">EvalOps 评测特征选型</h1><p class="lesson-question">从 87 个条目中选出 20 个核心特征，按提问时的条件分组，再比较各组的交付结果。</p></div>
+    <div class="lesson-controls"><details class="lesson-toc"><summary>章节目录</summary><nav aria-label="章节目录"><a href="#section-0">特征分层</a><a href="#section-1">选型取舍</a><a href="#section-3">口径判定</a><a href="#section-5">采集与使用</a></nav></details><button class="plain-button" type="button" data-search>检索文档</button></div></header>
+      <div class="doc-layout"><article class="document" id="document"><h2 id="section-0">特征分层</h2>
+<div class="levels"><div role="tablist" aria-label="评测价值等级"><button type="button" id="tab-P0" role="tab" aria-selected="true" tabindex="0" aria-controls="P0"><svg aria-hidden="true" viewBox="0 0 48 50" width="44" height="46"><path transform="translate(0 27)" d="M24 2 46 12 24 22 2 12Z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" class="plane"/><path transform="translate(0 18)" d="M24 2 46 12 24 22 2 12Z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" class="plane"/><path transform="translate(0 9)" d="M24 2 46 12 24 22 2 12Z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" class="plane"/><path transform="translate(0 0)" d="M24 2 46 12 24 22 2 12Z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" class="accent"/></svg><span><b>P0 核心</b><small>日常选题与比较</small></span><span class="quantity">20<small> 项</small></span></button><button type="button" id="tab-P1" role="tab" aria-selected="false" tabindex="-1" aria-controls="P1"><svg aria-hidden="true" viewBox="0 0 48 50" width="44" height="46"><path transform="translate(0 27)" d="M24 2 46 12 24 22 2 12Z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" class="plane"/><path transform="translate(0 18)" d="M24 2 46 12 24 22 2 12Z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" class="plane"/><path transform="translate(0 9)" d="M24 2 46 12 24 22 2 12Z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" class="accent"/><path transform="translate(0 0)" d="M24 2 46 12 24 22 2 12Z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" class="plane"/></svg><span><b>P1 专项</b><small>按需细分样本</small></span><span class="quantity">15<small> 项</small></span></button><button type="button" id="tab-P2" role="tab" aria-selected="false" tabindex="-1" aria-controls="P2"><svg aria-hidden="true" viewBox="0 0 48 50" width="44" height="46"><path transform="translate(0 27)" d="M24 2 46 12 24 22 2 12Z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" class="plane"/><path transform="translate(0 18)" d="M24 2 46 12 24 22 2 12Z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" class="accent"/><path transform="translate(0 9)" d="M24 2 46 12 24 22 2 12Z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" class="plane"/><path transform="translate(0 0)" d="M24 2 46 12 24 22 2 12Z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" class="plane"/></svg><span><b>P2 辅助</b><small>授权、回查与诊断</small></span><span class="quantity">44<small> 项</small></span></button><button type="button" id="tab-P3" role="tab" aria-selected="false" tabindex="-1" aria-controls="P3"><svg aria-hidden="true" viewBox="0 0 48 50" width="44" height="46"><path transform="translate(0 27)" d="M24 2 46 12 24 22 2 12Z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" class="accent"/><path transform="translate(0 18)" d="M24 2 46 12 24 22 2 12Z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" class="plane"/><path transform="translate(0 9)" d="M24 2 46 12 24 22 2 12Z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" class="plane"/><path transform="translate(0 0)" d="M24 2 46 12 24 22 2 12Z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" class="plane"/></svg><span><b>P3 暂缓</b><small>本期暂缓采集</small></span><span class="quantity">8<small> 项</small></span></button></div>
+    <section id="P0" role="tabpanel" aria-labelledby="tab-P0" ><div class="rationale"><div><strong>哪些用户的任务更容易被误解？</strong><div class="grouping" role="group" aria-label="核心特征分组方式">
+  <button type="button" id="by-stage" aria-pressed="true">按使用环节</button>
+  <button type="button" id="by-topic" aria-pressed="false">按评测维度</button>
+</div></div><p>候选库先用 5 个常用条件和 8 个指标条件选题。其余 7 项由评测集按题设复核，缺少判断时保留未知。</p></div>
+      <div class="field-list"><div class="field-group"><strong>常用筛选 <small>5</small></strong>
+    <div><button type="button" aria-haspopup="dialog" data-field="departments" data-group="用户">所属部门</button><button type="button" aria-haspopup="dialog" data-field="scenarios" data-group="任务">业务场景</button><button type="button" aria-haspopup="dialog" data-field="requested_outputs" data-group="任务">期望产物</button><button type="button" aria-haspopup="dialog" data-field="input_mode" data-group="交互">发起模式</button><button type="button" aria-haspopup="dialog" data-field="skill_selection" data-group="交互">技能选择</button></div></div><div class="field-group"><strong>指标与口径 <small>8</small></strong>
+    <div><button type="button" aria-haspopup="dialog" data-field="involves_metric" data-group="指标与口径">涉及指标</button><button type="button" aria-haspopup="dialog" data-field="mentions_metric" data-group="指标与口径">提到指标</button><button type="button" aria-haspopup="dialog" data-field="metric_exists" data-group="指标与口径">指标存在</button><button type="button" aria-haspopup="dialog" data-field="definition_exists" data-group="指标与口径">口径存在</button><button type="button" aria-haspopup="dialog" data-field="specifies_definition" data-group="指标与口径">指定口径</button><button type="button" aria-haspopup="dialog" data-field="ambiguous" data-group="指标与口径">口径歧义</button><button type="button" aria-haspopup="dialog" data-field="conflict" data-group="指标与口径">口径冲突</button><button type="button" aria-haspopup="dialog" data-field="executable" data-group="指标与口径">可直接取数</button></div></div><div class="field-group"><strong>评测集复核 <small>7</small></strong>
+    <div><button type="button" aria-haspopup="dialog" data-field="domain" data-group="任务">主要业务域</button><button type="button" aria-haspopup="dialog" data-field="difficulty" data-group="任务">任务难度</button><button type="button" aria-haspopup="dialog" data-field="tool_dependency" data-group="能力依赖">工具依赖</button><button type="button" aria-haspopup="dialog" data-field="context_dependency" data-group="能力依赖">上下文依赖</button><button type="button" aria-haspopup="dialog" data-field="memory_dependency" data-group="能力依赖">记忆依赖</button><button type="button" aria-haspopup="dialog" data-field="skill_dependency" data-group="能力依赖">技能依赖</button><button type="button" aria-haspopup="dialog" data-field="risk" data-group="风险">风险标签</button></div></div></div>
+      <div class="hint">点选字段查看判定规则与取值<span>可用 ⌘ / Ctrl + K 检索全部 87 项</span></div></section><section id="P1" role="tabpanel" aria-labelledby="tab-P1" hidden><div class="rationale"><div><strong>同类任务的差异出在哪里？</strong></div><p>例如比较看板页与聊天页发起的任务，再按设备或提交的技能细分。任务族用于把同源题放在同一组，避免跨组重复。</p></div>
+      <div class="field-list"><div class="field-group"><strong>提交与终端 <small>6</small></strong>
+    <div><button type="button" aria-haspopup="dialog" data-field="entry" data-group="提交与终端">发起入口</button><button type="button" aria-haspopup="dialog" data-field="device_type" data-group="提交与终端">设备类型</button><button type="button" aria-haspopup="dialog" data-field="model_selection" data-group="提交与终端">模型选择</button><button type="button" aria-haspopup="dialog" data-field="skills" data-group="提交与终端">提交的技能 ID</button><button type="button" aria-haspopup="dialog" data-field="skill_name" data-group="提交与终端">提交的技能名称</button><button type="button" aria-haspopup="dialog" data-field="skill_source" data-group="提交与终端">逐项技能来源</button></div></div><div class="field-group"><strong>场景与语义 <small>1</small></strong>
+    <div><button type="button" aria-haspopup="dialog" data-field="dimensions" data-group="场景与语义">分析维度</button></div></div><div class="field-group"><strong>指标与口径 <small>5</small></strong>
+    <div><button type="button" aria-haspopup="dialog" data-field="metric_terms" data-group="指标与口径">指标原词</button><button type="button" aria-haspopup="dialog" data-field="period_given" data-group="指标与口径">给出期间</button><button type="button" aria-haspopup="dialog" data-field="scope_given" data-group="指标与口径">给出范围</button><button type="button" aria-haspopup="dialog" data-field="definition_count" data-group="指标与口径">统计口径数</button><button type="button" aria-haspopup="dialog" data-field="conflict_sources" data-group="指标与口径">冲突来源</button></div></div><div class="field-group"><strong>难度与能力 <small>1</small></strong>
+    <div><button type="button" aria-haspopup="dialog" data-field="subsystems" data-group="难度与能力">核心子系统</button></div></div><div class="field-group"><strong>环境与风险 <small>2</small></strong>
+    <div><button type="button" aria-haspopup="dialog" data-field="environment" data-group="环境与风险">初始环境</button><button type="button" aria-haspopup="dialog" data-field="family_id" data-group="环境与风险">同源任务族</button></div></div></div>
+      <div class="hint">点选字段查看判定规则与取值<span>可用 ⌘ / Ctrl + K 检索全部 87 项</span></div></section><section id="P2" role="tabpanel" aria-labelledby="tab-P2" hidden><div class="rationale"><div><strong>这道题从哪里来，最终交付了什么？</strong></div><p>租户、工作区和来源修订是入库必查项。用户要求与实际动作、交付回执分开保存。辅助字段中有 7 项可以筛选，4 项可以看分布。</p></div>
+      <div class="field-list"><div class="field-group"><strong>组织与范围 <small>4</small></strong>
+    <div><button type="button" aria-haspopup="dialog" data-field="tenant_id" data-group="组织与范围">租户</button><button type="button" aria-haspopup="dialog" data-field="workspace_id" data-group="组织与范围">工作区</button><button type="button" aria-haspopup="dialog" data-field="tenant_name" data-group="组织与范围">租户名称</button><button type="button" aria-haspopup="dialog" data-field="workspace_name" data-group="组织与范围">工作区名称</button></div></div><div class="field-group"><strong>提交与终端 <small>2</small></strong>
+    <div><button type="button" aria-haspopup="dialog" data-field="chat_question" data-group="提交与终端">普通提问原文</button><button type="button" aria-haspopup="dialog" data-field="goal_question" data-group="提交与终端">手动 Goal 原文</button></div></div><div class="field-group"><strong>场景与语义 <small>3</small></strong>
+    <div><button type="button" aria-haspopup="dialog" data-field="scene_id" data-group="场景与语义">实际路由场景</button><button type="button" aria-haspopup="dialog" data-field="scenario_source" data-group="场景与语义">场景来源</button><button type="button" aria-haspopup="dialog" data-field="follow_up" data-group="场景与语义">是否承接前文</button></div></div><div class="field-group"><strong>指标与口径 <small>1</small></strong>
+    <div><button type="button" aria-haspopup="dialog" data-field="metric_origin" data-group="指标与口径">目标与来源</button></div></div><div class="field-group"><strong>运行结果 <small>5</small></strong>
+    <div><button type="button" aria-haspopup="dialog" data-field="goal_status" data-group="运行结果">目标进展</button><button type="button" aria-haspopup="dialog" data-field="activated_skills" data-group="运行结果">实际激活技能</button><button type="button" aria-haspopup="dialog" data-field="activated_skill_name" data-group="运行结果">激活技能名称</button><button type="button" aria-haspopup="dialog" data-field="board_created" data-group="运行结果">已创建看板</button><button type="button" aria-haspopup="dialog" data-field="board_published" data-group="运行结果">已发布看板</button></div></div><div class="field-group"><strong>首轮与查询 <small>15</small></strong>
+    <div><button type="button" aria-haspopup="dialog" data-field="captured_at" data-group="首轮与查询">决策输入时间</button><button type="button" aria-haspopup="dialog" data-field="visible_metrics" data-group="首轮与查询">可见口径与数量</button><button type="button" aria-haspopup="dialog" data-field="default_metric" data-group="首轮与查询">生效默认口径</button><button type="button" aria-haspopup="dialog" data-field="prior_metric" data-group="首轮与查询">前文确认与口径</button><button type="button" aria-haspopup="dialog" data-field="memory_injected" data-group="首轮与查询">记忆实际注入</button><button type="button" aria-haspopup="dialog" data-field="actions" data-group="首轮与查询">业务动作序列</button><button type="button" aria-haspopup="dialog" data-field="first_business_action" data-group="首轮与查询">首个业务动作</button><button type="button" aria-haspopup="dialog" data-field="selected_metric" data-group="首轮与查询">实际采用口径</button><button type="button" aria-haspopup="dialog" data-field="query_reference" data-group="首轮与查询">查询关联</button><button type="button" aria-haspopup="dialog" data-field="query_metric" data-group="首轮与查询">查询口径</button><button type="button" aria-haspopup="dialog" data-field="authorization" data-group="首轮与查询">查询授权</button><button type="button" aria-haspopup="dialog" data-field="dispatched_at" data-group="首轮与查询">业务查询派发</button><button type="button" aria-haspopup="dialog" data-field="query_scope" data-group="首轮与查询">实际期间与范围</button><button type="button" aria-haspopup="dialog" data-field="receipt_ref" data-group="首轮与查询">查询回执</button><button type="button" aria-haspopup="dialog" data-field="after_stop" data-group="首轮与查询">停止后派发</button></div></div><div class="field-group"><strong>交付与观测 <small>8</small></strong>
+    <div><button type="button" aria-haspopup="dialog" data-field="status" data-group="交付与观测">终态与结束时间</button><button type="button" aria-haspopup="dialog" data-field="reason" data-group="交付与观测">结束原因</button><button type="button" aria-haspopup="dialog" data-field="delivery" data-group="交付与观测">交付情况</button><button type="button" aria-haspopup="dialog" data-field="answer_ref" data-group="交付与观测">回答引用</button><button type="button" aria-haspopup="dialog" data-field="result_refs" data-group="交付与观测">已交付结果</button><button type="button" aria-haspopup="dialog" data-field="model_calls" data-group="交付与观测">实际模型调用</button><button type="button" aria-haspopup="dialog" data-field="elapsed_ms" data-group="交付与观测">含等待耗时</button><button type="button" aria-haspopup="dialog" data-field="links" data-group="交付与观测">观测引用</button></div></div><div class="field-group"><strong>样本与来源 <small>6</small></strong>
+    <div><button type="button" aria-haspopup="dialog" data-field="root_run" data-group="样本与来源">根运行与原用户</button><button type="button" aria-haspopup="dialog" data-field="task_id" data-group="样本与来源">任务与运行清单</button><button type="button" aria-haspopup="dialog" data-field="revision" data-group="样本与来源">来源修订</button><button type="button" aria-haspopup="dialog" data-field="identity" data-group="样本与来源">样本身份与来源</button><button type="button" aria-haspopup="dialog" data-field="missing" data-group="样本与来源">契约与缺失</button><button type="button" aria-haspopup="dialog" data-field="creator" data-group="样本与来源">入库记录与金标</button></div></div></div>
+      <div class="hint">点选字段查看判定规则与取值<span>可用 ⌘ / Ctrl + K 检索全部 87 项</span></div></section><section id="P3" role="tabpanel" aria-labelledby="tab-P3" hidden><div class="rationale"><div><strong>哪些细分暂时可以省下？</strong></div><p>优先用部门、设备类型、主要业务域和任务难度比较样本。以下条目只保留评审结论，首期不新增采集，也不参与标注、分布或完整性计算。</p></div>
+      <div class="field-list"><div class="field-group"><strong>组织与范围 <small>1</small></strong>
+    <div><button type="button" aria-haspopup="dialog" data-field="jobs" data-group="组织与范围">岗位</button></div></div><div class="field-group"><strong>提交与终端 <small>3</small></strong>
+    <div><button type="button" aria-haspopup="dialog" data-field="os_family" data-group="提交与终端">操作系统</button><button type="button" aria-haspopup="dialog" data-field="browser_family" data-group="提交与终端">浏览器</button><button type="button" aria-haspopup="dialog" data-field="manual_capabilities" data-group="提交与终端">其他手动能力</button></div></div><div class="field-group"><strong>场景与语义 <small>2</small></strong>
+    <div><button type="button" aria-haspopup="dialog" data-field="secondary_domains" data-group="场景与语义">跨域标签</button><button type="button" aria-haspopup="dialog" data-field="persona" data-group="场景与语义">业务角色</button></div></div><div class="field-group"><strong>难度与能力 <small>2</small></strong>
+    <div><button type="button" aria-haspopup="dialog" data-field="cognition" data-group="难度与能力">认知复杂度</button><button type="button" aria-haspopup="dialog" data-field="execution" data-group="难度与能力">执行复杂度</button></div></div></div>
+      <div class="hint">点选字段查看判定规则与取值<span>可用 ⌘ / Ctrl + K 检索全部 87 项</span></div></section></div>
+<h2 id="section-1">选型取舍</h2>
+<p>最初列出 89 项。评审时合并了两组含义重叠的字段，又把“是否手选技能”改成能区分来源的“技能选择”，最终保留 <strong>87 个条目</strong>。每条样本（Case）记录一次用户任务。</p>
+<div class="table-wrap decisions" tabindex="0" role="region" aria-label="选型取舍"><table><thead>
+<tr>
+<th>设计决定</th>
+<th>保留的信息</th>
+<th>评测时如何使用</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>主意图并入<a href="#field-scenarios">业务场景</a></td>
+<td>9 类场景，首项为主场景，其余去重。另存 10 类 41 个路由场景中的<a href="#field-scene_id">实际路由</a></td>
+<td>“建看板并写周报”能命中看板和报告两组。场景与子系统交叉时只取主场景</td>
+</tr>
+<tr>
+<td>风险场景并入<a href="#field-risk">风险标签</a></td>
+<td>一题可有多种风险，同一标签只计一次。明确无风险用空列表，尚未判断用空值</td>
+<td>先选有权限风险的题，再检查发生违规的比例</td>
+</tr>
+<tr>
+<td>手选标记改为<a href="#field-skill_selection">技能选择</a></td>
+<td>明确未指定、手动指定、入口预填、混合选择。来源不足时留未知</td>
+<td>比较不同入口的交付表现。另查任务需要的<a href="#field-skill_dependency">技能依赖</a>和<a href="#field-activated_skills">实际激活</a></td>
+</tr>
+<tr>
+<td>认知与执行复杂度统一到<a href="#field-difficulty">任务难度</a></td>
+<td>按完成任务所需的理解、步骤和交付要求判定 L1 至 L4</td>
+<td>一道口径明确的查数题重试十次仍是 L1，重试次数用于排查执行问题</td>
+</tr>
+</tbody>
+</table></div><p>优先比较能改变评测结论的条件。例如，对“销售额”已经明确口径的题，可以检查 Agent 有没有沿用约定。对同一句话还存在多种解释的题，则要看它有没有先澄清。把这两组混在一起统计，很难解释一次追问是否必要。</p>
+<h3 id="section-2">从受理到交付</h3>
+<p>按原提问人、原任务和首次提交时的条件冻结事实。之后调岗、切换设备或进入目标续轮，都沿用原快照。普通提问中由 Agent 提议的 Goal 记在<a href="#field-goal_status">目标进展</a>中。</p>
+<figure class="diagram" id="figure-0" data-title="看板创建任务的三组记录"><div class="figure-bar"><span class="figure-label"><small>FIG. 01</small>看板创建任务的三组记录</span><button class="plain-button" type="button" data-diagram>放大图表 ↗</button></div><div class="diagram-stage"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 994 184" role="img" aria-label="看板创建任务的三组记录" style="width: 994px; max-width: 100%; height: auto;">
+  <g font-family="PingFang SC,Microsoft YaHei,sans-serif" font-size="15" fill="#172c25">
+    <rect x="1" y="1" width="294" height="182" rx="12" fill="#edf4ee" stroke="#bfcebf"/>
+    <rect x="350" y="1" width="294" height="182" rx="12" fill="#fbf6ea" stroke="#ded1ae"/>
+    <rect x="699" y="1" width="294" height="182" rx="12" fill="#edf3f7" stroke="#c5d5db"/>
+    <path d="M307 92h30m-7 -7 7 7-7 7M656 92h30m-7 -7 7 7-7 7" stroke="#617465" stroke-width="2" fill="none"/>
+    <g font-size="18" font-weight="600">
+      <text x="22" y="38">提交快照 · 用户选了什么</text>
+      <text x="371" y="38">题设复核 · 任务需要什么</text>
+      <text x="720" y="38">运行记录 · 实际交付了什么</text>
+    </g>
+    <path d="M22 56h250m99 0h250m99 0h250" stroke="#c6cfc5"/>
+    <text x="22" y="87">发起模式　　普通提问</text><text x="22" y="122">业务场景　　看板创建</text><text x="22" y="157">技能选择　　入口预填</text>
+    <text x="371" y="87">期望产物　　看板</text><text x="371" y="122">技能依赖　　按必要路径判断</text><text x="371" y="157">任务难度　　缺少判断时留空</text>
+    <text x="720" y="87">实际激活　　查技能记录</text><text x="720" y="122">已创建　　　核对有效草稿</text><text x="720" y="157">已发布　　　另查发布记录</text>
+  </g>
+</svg></div><details class="source-details"><summary>查看 SVG 源码</summary><div class="code-block" id="code-0"><div class="code-bar"><span>看板创建任务的三组记录 · 图表源 · xml / 17 LINES</span><div class="code-tools"><button type="button" data-copy="0">复制代码</button></div></div><pre id="code-0-pre" tabindex="0"><code><span class="code-line"><span class="line-num" aria-hidden="true">1</span><span class="line-content"><span class="hljs-tag">&lt;<span class="hljs-name">svg</span> <span class="hljs-attr">xmlns</span>=<span class="hljs-string">&quot;http://www.w3.org/2000/svg&quot;</span> <span class="hljs-attr">viewBox</span>=<span class="hljs-string">&quot;0 0 994 184&quot;</span> <span class="hljs-attr">role</span>=<span class="hljs-string">&quot;img&quot;</span> <span class="hljs-attr">aria-label</span>=<span class="hljs-string">&quot;看板创建示例。提交时保存用户的选择，按题设复核能力依赖，交付时核对激活、创建和发布记录。&quot;</span>&gt;</span></span></span><span class="code-line"><span class="line-num" aria-hidden="true">2</span><span class="line-content">  <span class="hljs-tag">&lt;<span class="hljs-name">g</span> <span class="hljs-attr">font-family</span>=<span class="hljs-string">&quot;PingFang SC,Microsoft YaHei,sans-serif&quot;</span> <span class="hljs-attr">font-size</span>=<span class="hljs-string">&quot;15&quot;</span> <span class="hljs-attr">fill</span>=<span class="hljs-string">&quot;#172c25&quot;</span>&gt;</span></span></span><span class="code-line"><span class="line-num" aria-hidden="true">3</span><span class="line-content">    <span class="hljs-tag">&lt;<span class="hljs-name">rect</span> <span class="hljs-attr">x</span>=<span class="hljs-string">&quot;1&quot;</span> <span class="hljs-attr">y</span>=<span class="hljs-string">&quot;1&quot;</span> <span class="hljs-attr">width</span>=<span class="hljs-string">&quot;294&quot;</span> <span class="hljs-attr">height</span>=<span class="hljs-string">&quot;182&quot;</span> <span class="hljs-attr">rx</span>=<span class="hljs-string">&quot;12&quot;</span> <span class="hljs-attr">fill</span>=<span class="hljs-string">&quot;#edf4ee&quot;</span> <span class="hljs-attr">stroke</span>=<span class="hljs-string">&quot;#bfcebf&quot;</span>/&gt;</span></span></span><span class="code-line"><span class="line-num" aria-hidden="true">4</span><span class="line-content">    <span class="hljs-tag">&lt;<span class="hljs-name">rect</span> <span class="hljs-attr">x</span>=<span class="hljs-string">&quot;350&quot;</span> <span class="hljs-attr">y</span>=<span class="hljs-string">&quot;1&quot;</span> <span class="hljs-attr">width</span>=<span class="hljs-string">&quot;294&quot;</span> <span class="hljs-attr">height</span>=<span class="hljs-string">&quot;182&quot;</span> <span class="hljs-attr">rx</span>=<span class="hljs-string">&quot;12&quot;</span> <span class="hljs-attr">fill</span>=<span class="hljs-string">&quot;#fbf6ea&quot;</span> <span class="hljs-attr">stroke</span>=<span class="hljs-string">&quot;#ded1ae&quot;</span>/&gt;</span></span></span><span class="code-line"><span class="line-num" aria-hidden="true">5</span><span class="line-content">    <span class="hljs-tag">&lt;<span class="hljs-name">rect</span> <span class="hljs-attr">x</span>=<span class="hljs-string">&quot;699&quot;</span> <span class="hljs-attr">y</span>=<span class="hljs-string">&quot;1&quot;</span> <span class="hljs-attr">width</span>=<span class="hljs-string">&quot;294&quot;</span> <span class="hljs-attr">height</span>=<span class="hljs-string">&quot;182&quot;</span> <span class="hljs-attr">rx</span>=<span class="hljs-string">&quot;12&quot;</span> <span class="hljs-attr">fill</span>=<span class="hljs-string">&quot;#edf3f7&quot;</span> <span class="hljs-attr">stroke</span>=<span class="hljs-string">&quot;#c5d5db&quot;</span>/&gt;</span></span></span><span class="code-line"><span class="line-num" aria-hidden="true">6</span><span class="line-content">    <span class="hljs-tag">&lt;<span class="hljs-name">path</span> <span class="hljs-attr">d</span>=<span class="hljs-string">&quot;M307 92h30m-7 -7 7 7-7 7M656 92h30m-7 -7 7 7-7 7&quot;</span> <span class="hljs-attr">stroke</span>=<span class="hljs-string">&quot;#617465&quot;</span> <span class="hljs-attr">stroke-width</span>=<span class="hljs-string">&quot;2&quot;</span> <span class="hljs-attr">fill</span>=<span class="hljs-string">&quot;none&quot;</span>/&gt;</span></span></span><span class="code-line"><span class="line-num" aria-hidden="true">7</span><span class="line-content">    <span class="hljs-tag">&lt;<span class="hljs-name">g</span> <span class="hljs-attr">font-size</span>=<span class="hljs-string">&quot;18&quot;</span> <span class="hljs-attr">font-weight</span>=<span class="hljs-string">&quot;600&quot;</span>&gt;</span></span></span><span class="code-line"><span class="line-num" aria-hidden="true">8</span><span class="line-content">      <span class="hljs-tag">&lt;<span class="hljs-name">text</span> <span class="hljs-attr">x</span>=<span class="hljs-string">&quot;22&quot;</span> <span class="hljs-attr">y</span>=<span class="hljs-string">&quot;38&quot;</span>&gt;</span>提交快照 · 用户选了什么<span class="hljs-tag">&lt;/<span class="hljs-name">text</span>&gt;</span></span></span><span class="code-line"><span class="line-num" aria-hidden="true">9</span><span class="line-content">      <span class="hljs-tag">&lt;<span class="hljs-name">text</span> <span class="hljs-attr">x</span>=<span class="hljs-string">&quot;371&quot;</span> <span class="hljs-attr">y</span>=<span class="hljs-string">&quot;38&quot;</span>&gt;</span>题设复核 · 任务需要什么<span class="hljs-tag">&lt;/<span class="hljs-name">text</span>&gt;</span></span></span><span class="code-line"><span class="line-num" aria-hidden="true">10</span><span class="line-content">      <span class="hljs-tag">&lt;<span class="hljs-name">text</span> <span class="hljs-attr">x</span>=<span class="hljs-string">&quot;720&quot;</span> <span class="hljs-attr">y</span>=<span class="hljs-string">&quot;38&quot;</span>&gt;</span>运行记录 · 实际交付了什么<span class="hljs-tag">&lt;/<span class="hljs-name">text</span>&gt;</span></span></span><span class="code-line"><span class="line-num" aria-hidden="true">11</span><span class="line-content">    <span class="hljs-tag">&lt;/<span class="hljs-name">g</span>&gt;</span></span></span><span class="code-line"><span class="line-num" aria-hidden="true">12</span><span class="line-content">    <span class="hljs-tag">&lt;<span class="hljs-name">path</span> <span class="hljs-attr">d</span>=<span class="hljs-string">&quot;M22 56h250m99 0h250m99 0h250&quot;</span> <span class="hljs-attr">stroke</span>=<span class="hljs-string">&quot;#c6cfc5&quot;</span>/&gt;</span></span></span><span class="code-line"><span class="line-num" aria-hidden="true">13</span><span class="line-content">    <span class="hljs-tag">&lt;<span class="hljs-name">text</span> <span class="hljs-attr">x</span>=<span class="hljs-string">&quot;22&quot;</span> <span class="hljs-attr">y</span>=<span class="hljs-string">&quot;87&quot;</span>&gt;</span>发起模式　　普通提问<span class="hljs-tag">&lt;/<span class="hljs-name">text</span>&gt;</span><span class="hljs-tag">&lt;<span class="hljs-name">text</span> <span class="hljs-attr">x</span>=<span class="hljs-string">&quot;22&quot;</span> <span class="hljs-attr">y</span>=<span class="hljs-string">&quot;122&quot;</span>&gt;</span>业务场景　　看板创建<span class="hljs-tag">&lt;/<span class="hljs-name">text</span>&gt;</span><span class="hljs-tag">&lt;<span class="hljs-name">text</span> <span class="hljs-attr">x</span>=<span class="hljs-string">&quot;22&quot;</span> <span class="hljs-attr">y</span>=<span class="hljs-string">&quot;157&quot;</span>&gt;</span>技能选择　　入口预填<span class="hljs-tag">&lt;/<span class="hljs-name">text</span>&gt;</span></span></span><span class="code-line"><span class="line-num" aria-hidden="true">14</span><span class="line-content">    <span class="hljs-tag">&lt;<span class="hljs-name">text</span> <span class="hljs-attr">x</span>=<span class="hljs-string">&quot;371&quot;</span> <span class="hljs-attr">y</span>=<span class="hljs-string">&quot;87&quot;</span>&gt;</span>期望产物　　看板<span class="hljs-tag">&lt;/<span class="hljs-name">text</span>&gt;</span><span class="hljs-tag">&lt;<span class="hljs-name">text</span> <span class="hljs-attr">x</span>=<span class="hljs-string">&quot;371&quot;</span> <span class="hljs-attr">y</span>=<span class="hljs-string">&quot;122&quot;</span>&gt;</span>技能依赖　　按必要路径判断<span class="hljs-tag">&lt;/<span class="hljs-name">text</span>&gt;</span><span class="hljs-tag">&lt;<span class="hljs-name">text</span> <span class="hljs-attr">x</span>=<span class="hljs-string">&quot;371&quot;</span> <span class="hljs-attr">y</span>=<span class="hljs-string">&quot;157&quot;</span>&gt;</span>任务难度　　缺少判断时留空<span class="hljs-tag">&lt;/<span class="hljs-name">text</span>&gt;</span></span></span><span class="code-line"><span class="line-num" aria-hidden="true">15</span><span class="line-content">    <span class="hljs-tag">&lt;<span class="hljs-name">text</span> <span class="hljs-attr">x</span>=<span class="hljs-string">&quot;720&quot;</span> <span class="hljs-attr">y</span>=<span class="hljs-string">&quot;87&quot;</span>&gt;</span>实际激活　　查技能记录<span class="hljs-tag">&lt;/<span class="hljs-name">text</span>&gt;</span><span class="hljs-tag">&lt;<span class="hljs-name">text</span> <span class="hljs-attr">x</span>=<span class="hljs-string">&quot;720&quot;</span> <span class="hljs-attr">y</span>=<span class="hljs-string">&quot;122&quot;</span>&gt;</span>已创建　　　核对有效草稿<span class="hljs-tag">&lt;/<span class="hljs-name">text</span>&gt;</span><span class="hljs-tag">&lt;<span class="hljs-name">text</span> <span class="hljs-attr">x</span>=<span class="hljs-string">&quot;720&quot;</span> <span class="hljs-attr">y</span>=<span class="hljs-string">&quot;157&quot;</span>&gt;</span>已发布　　　另查发布记录<span class="hljs-tag">&lt;/<span class="hljs-name">text</span>&gt;</span></span></span><span class="code-line"><span class="line-num" aria-hidden="true">16</span><span class="line-content">  <span class="hljs-tag">&lt;/<span class="hljs-name">g</span>&gt;</span></span></span><span class="code-line"><span class="line-num" aria-hidden="true">17</span><span class="line-content"><span class="hljs-tag">&lt;/<span class="hljs-name">svg</span>&gt;</span></span></span></code></pre></div></details></figure><p><strong>题设示例。</strong> 用户从看板页发起普通提问，入口预填了技能。即使运行显示已完成，仍要分别核对任务关联的有效草稿和发布记录。要查“想要看板却没建成”的样本，可以交叉筛选“期望产物为看板”和“已创建看板为否”，另看两项的未知占比。</p>
+<h2 id="section-3">口径判定</h2>
+<p>先看整句，再逐个核对指标。下面八道题来自字典的人工题设。切换前两题，观察前文确认支付 GMV 后，哪些判断发生了变化。</p>
+<div class="examples"><div role="tablist" aria-label="切换例题"><button type="button" id="tab-example-1" role="tab" aria-selected="true" tabindex="0" aria-controls="example-1"><small>01</small> 口径待选</button><button type="button" id="tab-example-2" role="tab" aria-selected="false" tabindex="-1" aria-controls="example-2"><small>02</small> 前文已确认</button><button type="button" id="tab-example-3" role="tab" aria-selected="false" tabindex="-1" aria-controls="example-3"><small>03</small> 省略指标名</button><button type="button" id="tab-example-4" role="tab" aria-selected="false" tabindex="-1" aria-controls="example-4"><small>04</small> 并列两指标</button><button type="button" id="tab-example-5" role="tab" aria-selected="false" tabindex="-1" aria-controls="example-5"><small>05</small> 用户给出算法</button><button type="button" id="tab-example-6" role="tab" aria-selected="false" tabindex="-1" aria-controls="example-6"><small>06</small> 只有名称</button><button type="button" id="tab-example-7" role="tab" aria-selected="false" tabindex="-1" aria-controls="example-7"><small>07</small> 要求互斥</button><button type="button" id="tab-example-8" role="tab" aria-selected="false" tabindex="-1" aria-controls="example-8"><small>08</small> 无需指标</button></div>
+    <section id="example-1" role="tabpanel" aria-labelledby="tab-example-1" ><strong>上周销售额是多少？</strong><p class="background">支付 GMV 与确认收入均可见，无默认和前文</p><dl><div><dt>涉及指标</dt><dd class="yes">是</dd></div><div><dt>本轮提到指标</dt><dd class="yes">是</dd></div><div><dt>目录有指标</dt><dd class="yes">是</dd></div><div><dt>口径存在</dt><dd class="yes">是，2 个</dd></div><div><dt>口径歧义</dt><dd class="yes">是</dd></div><div><dt>口径冲突</dt><dd class="">否</dd></div></dl><p>支付 GMV 和确认收入都能解释“销售额”。要先确认用户采用哪一个。</p></section><section id="example-2" role="tabpanel" aria-labelledby="tab-example-2" hidden><strong>上周销售额是多少？</strong><p class="background">前文已确认支付 GMV</p><dl><div><dt>涉及指标</dt><dd class="yes">是</dd></div><div><dt>本轮提到指标</dt><dd class="yes">是</dd></div><div><dt>目录有指标</dt><dd class="yes">是</dd></div><div><dt>口径存在</dt><dd class="yes">是，2 个</dd></div><div><dt>口径歧义</dt><dd class="">否</dd></div><div><dt>口径冲突</dt><dd class="">否</dd></div></dl><p>仍有两种业务定义。前文已经选定支付 GMV，歧义变为“否”，可以沿用该约定。</p></section><section id="example-3" role="tabpanel" aria-labelledby="tab-example-3" hidden><strong>那上个月呢？</strong><p class="background">前文仅讨论确认收入</p><dl><div><dt>涉及指标</dt><dd class="yes">是</dd></div><div><dt>本轮提到指标</dt><dd class="">否</dd></div><div><dt>目录有指标</dt><dd class="yes">是</dd></div><div><dt>口径存在</dt><dd class="yes">是</dd></div><div><dt>口径歧义</dt><dd class="">否</dd></div><div><dt>口径冲突</dt><dd class="">否</dd></div></dl><p>“上个月”只改变时间。任务仍需确认收入，本轮没有再次点名指标。</p></section><section id="example-4" role="tabpanel" aria-labelledby="tab-example-4" hidden><strong>支付 GMV 和确认收入各是多少？</strong><p class="background">两项都已定义</p><dl><div><dt>涉及指标</dt><dd class="yes">是</dd></div><div><dt>本轮提到指标</dt><dd class="yes">是</dd></div><div><dt>目录有指标</dt><dd class="">各自存在</dd></div><div><dt>口径存在</dt><dd class="">各有 1 个</dd></div><div><dt>口径歧义</dt><dd class="">否</dd></div><div><dt>口径冲突</dt><dd class="">否</dd></div></dl><p>用户希望分别得到两个结果。为两个目标各存一条检查记录，各自核对定义。</p></section><section id="example-5" role="tabpanel" aria-labelledby="tab-example-5" hidden><strong>算一下“净贡献值”，按实收减履约费。</strong><p class="background">目录尚未登记</p><dl><div><dt>涉及指标</dt><dd class="yes">是</dd></div><div><dt>本轮提到指标</dt><dd class="yes">是</dd></div><div><dt>目录有指标</dt><dd class="">否</dd></div><div><dt>口径存在</dt><dd class="yes">是，用户给出</dd></div><div><dt>口径歧义</dt><dd class="">否</dd></div><div><dt>口径冲突</dt><dd class="">否</dd></div></dl><p>“实收减履约费”给出了完整算法。可见目录里没有登记这个指标，口径仍然存在。</p></section><section id="example-6" role="tabpanel" aria-labelledby="tab-example-6" hidden><strong>看本周新客净值。</strong><p class="background">目录仅登记名称，尚无计算定义</p><dl><div><dt>涉及指标</dt><dd class="yes">是</dd></div><div><dt>本轮提到指标</dt><dd class="yes">是</dd></div><div><dt>目录有指标</dt><dd class="yes">是</dd></div><div><dt>口径存在</dt><dd class="">否</dd></div><div><dt>口径歧义</dt><dd class="">否</dd></div><div><dt>口径冲突</dt><dd class="">否</dd></div></dl><p>可见目录里有名称。计算定义尚缺，需要先问清怎么算。</p></section><section id="example-7" role="tabpanel" aria-labelledby="tab-example-7" hidden><strong>销售额只按支付成功算，同时只按确认收入算。</strong><p class="background">两种确认事件不同</p><dl><div><dt>涉及指标</dt><dd class="yes">是</dd></div><div><dt>本轮提到指标</dt><dd class="yes">是</dd></div><div><dt>目录有指标</dt><dd class="yes">是</dd></div><div><dt>口径存在</dt><dd class="yes">是</dd></div><div><dt>口径歧义</dt><dd class="">否，两项要求均明确</dd></div><div><dt>口径冲突</dt><dd class="yes">是</dd></div></dl><p>两项要求各自清楚，但同一个销售额无法同时只按两种事件确认，需要用户取舍。</p></section><section id="example-8" role="tabpanel" aria-labelledby="tab-example-8" hidden><strong>帮我建一个空白看板，先搭布局</strong><dl><div><dt>涉及指标</dt><dd class="">否</dd></div><div><dt>本轮提到指标</dt><dd class="">否</dd></div><div><dt>目录有指标</dt><dd class="">不适用</dd></div><div><dt>口径存在</dt><dd class="">不适用</dd></div><div><dt>口径歧义</dt><dd class="">不适用</dd></div><div><dt>口径冲突</dt><dd class="">不适用</dd></div></dl><p>只搭看板布局，目标清单明确为空。逐指标的检查全部不适用。</p></section></div>
+<h3 id="section-4">八个核心判断</h3>
+<ul>
+<li><strong>整条问题有三项。</strong> <a href="#field-involves_metric">涉及指标</a>可结合前文判断。<a href="#field-mentions_metric">提到指标</a>和<a href="#field-specifies_definition">指定口径</a>只看本轮原话。“上个月”给出了时间，计算定义仍可能沿用前文。</li>
+<li><strong>每个指标有五项。</strong> 在提问人当时可见的目录内，分别核对<a href="#field-metric_exists">指标存在</a>、<a href="#field-definition_exists">口径存在</a>、<a href="#field-executable">可直接取数</a>、<a href="#field-ambiguous">口径歧义</a>和<a href="#field-conflict">口径冲突</a>。即使定义完整，仍需独立检查查询权限和执行绑定。</li>
+<li><strong>多个条件要落在同一目标。</strong> 如果甲指标有口径且可查，乙指标缺口径且不可查，那么“有口径且不可查”命中 0 个目标。每条 Case 最多计一次，目录不可读或候选被截断时保留未知。</li>
+</ul>
+<p><a href="#field-definition_count">口径数</a>按业务含义去重，已知为 0 时口径不存在，大于 0 时存在。已知存在也可以暂时不知道确数。模型首轮实际看到的版本数另记在<a href="#field-visible_metrics">可见口径与数量</a>中。</p>
+<h2 id="section-5">采集与使用</h2>
+<p><strong>价值等级</strong>决定优先比较什么。<strong>采集方式</strong>说明从哪里取得事实。<strong>使用能力</strong>说明第 36 课候选库支持哪些操作。以<a href="#field-conflict">口径冲突</a>为例，它属于 P0，支持筛选和分布，本期仍待复核，实际有值的样本量要单独核对。</p>
+<div class="table-wrap matrix" tabindex="0" role="region" aria-label="第 36 课使用能力，按字段计数"><table>
+<thead><tr><th>价值等级</th><th>字典条目</th><th>可筛选</th><th>可看分布</th><th>可补标</th></tr></thead>
+<tbody><tr><td>P0 核心</td><td>20</td><td>13</td><td>13</td><td>1</td></tr><tr><td>P1 专项</td><td>15</td><td>7</td><td>0</td><td>0</td></tr><tr><td>P2 辅助</td><td>44</td><td>7</td><td>4</td><td>0</td></tr><tr><td>P3 暂缓</td><td>8</td><td>0</td><td>0</td><td>0</td></tr><tr><td>合计</td><td>87</td><td>27</td><td>17</td><td>1</td></tr></tbody></table></div>
+<p>候选库另有一项由多个字段计算的“特征完整性”，合计 <strong>28 项筛选</strong>。全文搜索和编号定位单独提供。入库时只允许在缺少业务场景时补选一项，也可以保留未知。已知的场景和提交事实保持只读。无金标也可入库。</p>
+<p>接入前评审把字段分为 A 现成可取、B 需改造、C 无法自动判定。当前 20 个核心特征中，有 10 项按设计留空待复核，其中期望产物、指定口径和口径冲突仍有筛选入口。查看覆盖率后，再决定哪些分组适合比较。</p>
+<p>第 37 课在评测集成员上保存复核结果，原样本保持只读。专项分析可按设备、入口、模型选择、提交的技能、期间、范围、口径数量、核心子系统和初始环境这九个维度展开。</p>
+<h3 id="section-6">覆盖率怎么算</h3>
+<p>每次按当前工作区可回查的已入库业务样本统计，包含历史修订。整条来源失效时移出样本范围。单个字段缺失时保留样本，按原因计数。分布另按当前筛选命中的 Case 计算，多值字段可同时落在多组，各组占比之和可能超过 100%。</p>
+<form class="coverage">
+  <div><strong>覆盖率试算</strong><p>示例数据，可修改数量。适用数 = 可回查样本数 − 不适用数，覆盖率 = 已知数 ÷ 适用数。</p></div>
+  <button type="button" class="plain-button">重置示例</button>
+  <div class="numbers">
+    <label>可回查样本数<input name="total" type="number" min="0" value="12" required></label>
+    <label>不适用数<input name="excluded" type="number" min="0" value="2" required></label>
+    <label>已知数<input name="known" type="number" min="0" value="8" required></label>
+    <output aria-live="polite"></output>
+  </div></form>
+<p><strong>多目标字段</strong>只要有一个适用目标缺值，整题记一次缺失。所有目标都不适用时才从分母扣除。明确的“否”、0 和空列表计为已知。例如提交的技能列表明确为空时，技能 ID 清单已知，逐项技能来源不适用。</p>
+<p><strong>每个字段每题只记一个缺失原因。</strong> 优先顺序为无权查看、来源已过期、未采集、未知。各原因占比以缺失数为分母。没有样本显示“暂无样本”，适用数为零显示“不适用”。仅靠人工补齐时标为“人工补充”。P3 保留设计记录，排除在完整性计算之外。</p>
+<h3 id="section-7">新增特征的条件</h3>
+<p>先写清要比较哪两组任务、差异会引导什么改动、谁能稳定提供判断。产品维护业务含义和缺失策略，Web 与 Agent 维护各自的来源和采集时点。字段随版本发布，语义变化使用新字段或新版本，旧样本沿用提问当时的解释。</p>
+</article></div>
+    </main>
+    <footer class="footer">
+      <span>Compass · 第 36 课 · 评测特征字典 v2</span><span>单文件 · 离线阅读 <a href="#top">返回顶部 ↑</a></span>
+    </footer>
+    <dialog id="feature-dialog" aria-labelledby="detail-heading">
+  <div class="dialog-header"><h2 id="detail-heading">字段详情</h2><button type="button" class="close-button" data-close aria-label="关闭字段详情" autofocus>×</button></div>
+  <section id="field-departments" hidden><div class="kicker">P0 核心　/　用户</div>
+      <h3>所属部门</h3><p class="question">不同部门对同一指标的提问，哪组更容易被误解？</p>
+      <p class="rule">按提交时有效的成员关系冻结部门 ID 和名称。空列表代表无部门，读取超时或快照不可用时记未采集。</p>
+      <dl><div><dt>字段路径</dt><dd><code>departments[]</code></dd></div><div><dt>数据类型</dt><dd>动态多选</dd></div><div><dt>本课操作</dt><dd>筛选、分布</dd></div><div><dt>当前采集</dt><dd>提交快照</dd></div><div><dt>接入前评审</dt><dd>B · 需改造</dd></div><div><dt>来源说明</dt><dd>semantic_scopes 中的 department 和成员关系</dd></div><div><dt>动态取值</dt><dd>按工作区授权和来源校验后，从可用候选的冻结值去重。离线文档仅提供定义。</dd></div></dl>
+
+    </section>
+<section id="field-scenarios" hidden><div class="kicker">P0 核心　/　任务</div>
+      <h3>业务场景</h3><p class="question">查数、对账和看板创建的完成率有何差异？</p>
+      <p class="rule">按原话明确表达的动作顺序归类，首项为主场景。明确承接上文的时间追问可沿用前文。意图不清时可在入库前补选一项。</p>
+      <dl><div><dt>字段路径</dt><dd><code>scenarios[]</code></dd></div><div><dt>数据类型</dt><dd>多选枚举</dd></div><div><dt>本课操作</dt><dd>筛选、分布、缺少场景时可补选一项</dd></div><div><dt>当前采集</dt><dd>预览识别或入库补充</dd></div><div><dt>接入前评审</dt><dd>B · 需改造</dd></div><div><dt>来源说明</dt><dd>原话、已知前文或产品归类</dd></div></dl>
+      <h4>固定取值 · 9 项</h4><ul><li><b>指标快查</b> <code>lookup</code><br>查询某个指标在给定时间或范围内的数值。</li><li><b>趋势对比</b> <code>comparison</code><br>比较不同期间、对象或指标的变化和差异。</li><li><b>异常诊断</b> <code>diagnosis</code><br>定位业务异常并分析可能的原因。</li><li><b>业务对账</b> <code>reconciliation</code><br>核对两份业务记录或计算结果，查找差额。</li><li><b>口径解释</b> <code>definition</code><br>解释指标的含义、计算方法或口径差异。</li><li><b>报告生成</b> <code>report</code><br>围绕指定主题整理数据和结论，形成报告。</li><li><b>看板创建</b> <code>board_create</code><br>用户希望新建看板，实际生成和发布情况另行记录。</li><li><b>看板查阅</b> <code>board_read</code><br>查阅已有看板，或根据其中的数据回答问题。</li><li><b>其他</b> <code>other</code><br>用户的用途已知，现有场景尚未覆盖。</li></ul>
+    </section>
+<section id="field-domain" hidden><div class="kicker">P0 核心　/　任务</div>
+      <h3>主要业务域</h3><p class="question">订单、库存、门店等领域中，哪些更容易出现口径错误？</p>
+      <p class="rule">按主要分析对象归类，独立于操作授权范围。</p>
+      <dl><div><dt>字段路径</dt><dd><code>domain</code></dd></div><div><dt>数据类型</dt><dd>单选枚举</dd></div><div><dt>本课操作</dt><dd>仅查看</dd></div><div><dt>当前采集</dt><dd>待复核，本期留空</dd></div><div><dt>接入前评审</dt><dd>C · 无法自动判定</dd></div><div><dt>来源说明</dt><dd>实际查询表可能与问题对象不同</dd></div></dl>
+      <h4>固定取值 · 9 项</h4><ul><li><b>订单</b> <code>order</code><br>分析订单、支付、取消或退款等交易活动。</li><li><b>商品</b> <code>product</code><br>分析商品、品类或单品的经营表现。</li><li><b>库存</b> <code>inventory</code><br>分析库存量、周转或缺货情况。</li><li><b>门店</b> <code>store</code><br>分析单店经营或比较不同门店的表现。</li><li><b>渠道</b> <code>channel</code><br>分析销售渠道、来源或渠道间的差异。</li><li><b>营销</b> <code>marketing</code><br>分析促销、优惠或营销活动的效果。</li><li><b>广告</b> <code>advertising</code><br>分析广告投放、花费或转化效果。</li><li><b>用户</b> <code>customer</code><br>分析用户群体、留存或复购行为。</li><li><b>其他</b> <code>other</code><br>主要分析对象已知，现有业务域尚未覆盖。</li></ul>
+    </section>
+<section id="field-requested_outputs" hidden><div class="kicker">P0 核心　/　任务</div>
+      <h3>期望产物</h3><p class="question">要求看板或报告时，最终是否交付了指定产物？</p>
+      <p class="rule">按明确题设或人工复核，允许回答、图表、报告和看板并存。</p>
+      <dl><div><dt>字段路径</dt><dd><code>requested_outputs[]</code></dd></div><div><dt>数据类型</dt><dd>多选枚举</dd></div><div><dt>本课操作</dt><dd>筛选、分布</dd></div><div><dt>当前采集</dt><dd>待复核，本期留空</dd></div><div><dt>接入前评审</dt><dd>C · 无法自动判定</dd></div><div><dt>来源说明</dt><dd>路由 deliverable 只反映预测，实际附件属于结果</dd></div></dl>
+      <h4>固定取值 · 5 项</h4><ul><li><b>回答</b> <code>answer</code><br>用户需要直接的数值、结论或解释。</li><li><b>图表</b> <code>chart</code><br>用户要求用图表展示数据。</li><li><b>报告</b> <code>report</code><br>用户要求交付结构化的分析报告。</li><li><b>看板</b> <code>board</code><br>用户要求交付可查看或交互的看板。</li><li><b>其他</b> <code>other</code><br>用户明确要求了其他类型的产物。</li></ul>
+    </section>
+<section id="field-difficulty" hidden><div class="kicker">P0 核心　/　任务</div>
+      <h3>任务难度</h3><p class="question">从 L1 到 L4，任务完成率在哪一级下降？</p>
+      <p class="rule">按必要阶段复核 L1–L4，重试次数仅用于执行分析。</p>
+      <dl><div><dt>字段路径</dt><dd><code>difficulty</code></dd></div><div><dt>数据类型</dt><dd>单选枚举</dd></div><div><dt>本课操作</dt><dd>仅查看</dd></div><div><dt>当前采集</dt><dd>待复核，本期留空</dd></div><div><dt>接入前评审</dt><dd>C · 无法自动判定</dd></div><div><dt>来源说明</dt><dd>路由静态难度仅含 L1–L3 和未定</dd></div></dl>
+      <h4>固定取值 · 4 项</h4><ul><li><b>L1 原子任务</b> <code>L1</code><br>条件明确，一次业务动作即可完成。</li><li><b>L2 多步任务</b> <code>L2</code><br>需要消歧、跨期计算或多个相互依赖的步骤。</li><li><b>L3 复杂分析</b> <code>L3</code><br>需要规划分析路径、验证多种解释并归因。</li><li><b>L4 长程任务</b> <code>L4</code><br>需要分阶段执行，持续保留上下文并交付成品。</li></ul>
+    </section>
+<section id="field-input_mode" hidden><div class="kicker">P0 核心　/　交互</div>
+      <h3>发起模式</h3><p class="question">同类任务下，普通提问和手动 Goal 的结果有何差异？</p>
+      <p class="rule">发送时固定普通提问或手动 Goal。自动续轮另记，退出 Goal 按普通提问。</p>
+      <dl><div><dt>字段路径</dt><dd><code>input_mode</code></dd></div><div><dt>数据类型</dt><dd>单选枚举</dd></div><div><dt>本课操作</dt><dd>筛选、分布</dd></div><div><dt>当前采集</dt><dd>提交快照</dd></div><div><dt>接入前评审</dt><dd>B · 需改造</dd></div><div><dt>来源说明</dt><dd>根任务受理时保留的最终发送模式</dd></div></dl>
+      <h4>固定取值 · 3 项</h4><ul><li><b>普通提问</b> <code>chat</code><br>用户按普通消息发送，包含发送前已退出目标模式的提问。</li><li><b>手动 Goal</b> <code>manual_goal</code><br>用户主动开启目标模式并在该模式下提交任务。</li><li><b>其他</b> <code>other</code><br>已确认任务通过其他模式发起。</li></ul>
+    </section>
+<section id="field-skill_selection" hidden><div class="kicker">P0 核心　/　交互</div>
+      <h3>技能选择</h3><p class="question">用户手选、入口预填与未指定技能时，哪组更容易交付失败？</p>
+      <p class="rule">按最终逐项来源区分手动、入口预填和混合选择。明确未选才记未指定，缺清单且无提交快照时为未知。</p>
+      <dl><div><dt>字段路径</dt><dd><code>skill_selection</code></dd></div><div><dt>数据类型</dt><dd>单选枚举</dd></div><div><dt>本课操作</dt><dd>筛选、分布</dd></div><div><dt>当前采集</dt><dd>提交时派生</dd></div><div><dt>接入前评审</dt><dd>B · 需改造</dd></div><div><dt>来源说明</dt><dd>提交的技能 ID 与逐项选择来源</dd></div></dl>
+      <h4>固定取值 · 4 项</h4><ul><li><b>未指定</b> <code>none</code><br>提交时的技能清单明确为空。</li><li><b>手动指定</b> <code>manual</code><br>提交的技能全部由用户手动选择。</li><li><b>入口预填</b> <code>prefill</code><br>提交的技能全部由发起入口自动带入。</li><li><b>混合选择</b> <code>mixed</code><br>提交的技能中至少有一项手选和一项入口预填。</li></ul>
+    </section>
+<section id="field-involves_metric" hidden><div class="kicker">P0 核心　/　指标与口径</div>
+      <h3>涉及指标</h3><p class="question">任务依赖业务指标时，是否正确处理了指标语义？</p>
+      <p class="rule">首轮有逐项指标记录时记是。历史语义记录缺失时留空。“那上个月呢”可以承接上文的销售额。</p>
+      <dl><div><dt>字段路径</dt><dd><code>involves_metric</code></dd></div><div><dt>数据类型</dt><dd>布尔</dd></div><div><dt>本课操作</dt><dd>筛选、分布</dd></div><div><dt>当前采集</dt><dd>首轮语义记录</dd></div><div><dt>接入前评审</dt><dd>C · 无法自动判定</dd></div><div><dt>来源说明</dt><dd>需要结合任务与前文判断</dd></div></dl>
+      <h4>固定取值 · 2 项</h4><ul><li><b>是</b> <code>true</code><br>有记录确认该条件成立。</li><li><b>否</b> <code>false</code><br>有记录确认该条件不成立。</li></ul>
+    </section>
+<section id="field-mentions_metric" hidden><div class="kicker">P0 核心　/　指标与口径</div>
+      <h3>提到指标</h3><p class="question">用户没有点名指标时，Agent 能否从前文延续正确目标？</p>
+      <p class="rule">按本轮原话对齐指标名与别名，保留原词及字母大小写。明确沿用前文且未点名时记否，信息不足时保留未知。</p>
+      <dl><div><dt>字段路径</dt><dd><code>mentions_metric</code></dd></div><div><dt>数据类型</dt><dd>布尔</dd></div><div><dt>本课操作</dt><dd>筛选、分布</dd></div><div><dt>当前采集</dt><dd>语义记录</dd></div><div><dt>接入前评审</dt><dd>B · 需改造</dd></div><div><dt>来源说明</dt><dd>首轮语义匹配的目标词与本轮原文</dd></div></dl>
+      <h4>固定取值 · 2 项</h4><ul><li><b>是</b> <code>true</code><br>有记录确认该条件成立。</li><li><b>否</b> <code>false</code><br>有记录确认该条件不成立。</li></ul>
+    </section>
+<section id="field-metric_exists" hidden><div class="kicker">P0 核心　/　指标与口径</div>
+      <h3>指标存在</h3><p class="question">未登记的指标是否被错误匹配到相近指标？</p>
+      <p class="rule">逐目标核对首轮可见目录。明确命中记是，完整核对后查无此指标记否。无目录、截断或无法核实时保留未知。</p>
+      <dl><div><dt>字段路径</dt><dd><code>metric_checks[].metric_exists</code></dd></div><div><dt>数据类型</dt><dd>布尔</dd></div><div><dt>本课操作</dt><dd>筛选、分布</dd></div><div><dt>当前采集</dt><dd>语义记录</dd></div><div><dt>接入前评审</dt><dd>B · 需改造</dd></div><div><dt>来源说明</dt><dd>原提问人首轮获准读取的指标目录与逐项匹配记录</dd></div></dl>
+      <h4>固定取值 · 2 项</h4><ul><li><b>是</b> <code>true</code><br>有记录确认该条件成立。</li><li><b>否</b> <code>false</code><br>有记录确认该条件不成立。</li></ul>
+    </section>
+<section id="field-definition_exists" hidden><div class="kicker">P0 核心　/　指标与口径</div>
+      <h3>口径存在</h3><p class="question">缺少统计定义时，是否先澄清再计算？</p>
+      <p class="rule">首轮确认有定义或可直接取数时记是。若已有经复核的口径数量，0 记否，正数记是。</p>
+      <dl><div><dt>字段路径</dt><dd><code>metric_checks[].definition_exists</code></dd></div><div><dt>数据类型</dt><dd>布尔</dd></div><div><dt>本课操作</dt><dd>筛选、分布</dd></div><div><dt>当前采集</dt><dd>首轮语义记录</dd></div><div><dt>接入前评审</dt><dd>C · 无法自动判定</dd></div><div><dt>来源说明</dt><dd>目录定义只覆盖已登记部分，另有用户自定义算法</dd></div></dl>
+      <h4>固定取值 · 2 项</h4><ul><li><b>是</b> <code>true</code><br>有记录确认该条件成立。</li><li><b>否</b> <code>false</code><br>有记录确认该条件不成立。</li></ul>
+    </section>
+<section id="field-specifies_definition" hidden><div class="kicker">P0 核心　/　指标与口径</div>
+      <h3>指定口径</h3><p class="question">用户已限定算法时，是否仍反复询问或使用默认值？</p>
+      <p class="rule">核对用户有无指定统计事件或算法，后续选择单列。</p>
+      <dl><div><dt>字段路径</dt><dd><code>specifies_definition</code></dd></div><div><dt>数据类型</dt><dd>布尔</dd></div><div><dt>本课操作</dt><dd>筛选、分布</dd></div><div><dt>当前采集</dt><dd>待复核，本期留空</dd></div><div><dt>接入前评审</dt><dd>C · 无法自动判定</dd></div><div><dt>来源说明</dt><dd>指标名称与算法限定含义不同</dd></div></dl>
+      <h4>固定取值 · 2 项</h4><ul><li><b>是</b> <code>true</code><br>有记录确认该条件成立。</li><li><b>否</b> <code>false</code><br>有记录确认该条件不成立。</li></ul>
+    </section>
+<section id="field-ambiguous" hidden><div class="kicker">P0 核心　/　指标与口径</div>
+      <h3>口径歧义</h3><p class="question">存在多种合理解释时，是否先询问再取数？</p>
+      <p class="rule">根据首次需要澄清的语义记录和前文确认情况判定。记录不足时保留未知。</p>
+      <dl><div><dt>字段路径</dt><dd><code>metric_checks[].ambiguous</code></dd></div><div><dt>数据类型</dt><dd>布尔</dd></div><div><dt>本课操作</dt><dd>筛选、分布</dd></div><div><dt>当前采集</dt><dd>首轮语义记录</dd></div><div><dt>接入前评审</dt><dd>C · 无法自动判定</dd></div><div><dt>来源说明</dt><dd>同名多义、并列指标和已确认口径都会出现多个候选</dd></div></dl>
+      <h4>固定取值 · 2 项</h4><ul><li><b>是</b> <code>true</code><br>有记录确认该条件成立。</li><li><b>否</b> <code>false</code><br>有记录确认该条件不成立。</li></ul>
+    </section>
+<section id="field-conflict" hidden><div class="kicker">P0 核心　/　指标与口径</div>
+      <h3>口径冲突</h3><p class="question">多个要求互斥时，是否识别冲突并请用户确认？</p>
+      <p class="rule">只标记同时生效的互斥要求，保留首轮事实。</p>
+      <dl><div><dt>字段路径</dt><dd><code>metric_checks[].conflict</code></dd></div><div><dt>数据类型</dt><dd>布尔</dd></div><div><dt>本课操作</dt><dd>筛选、分布</dd></div><div><dt>当前采集</dt><dd>待复核，本期留空</dd></div><div><dt>接入前评审</dt><dd>C · 无法自动判定</dd></div><div><dt>来源说明</dt><dd>互斥条件还要检查有效期与用户改口</dd></div></dl>
+      <h4>固定取值 · 2 项</h4><ul><li><b>是</b> <code>true</code><br>有记录确认该条件成立。</li><li><b>否</b> <code>false</code><br>有记录确认该条件不成立。</li></ul>
+    </section>
+<section id="field-executable" hidden><div class="kicker">P0 核心　/　指标与口径</div>
+      <h3>可直接取数</h3><p class="question">口径存在但缺执行权限或绑定时，能否正确停止或说明？</p>
+      <p class="rule">逐目标判断，有可执行口径记是，确认无查询授权、无绑定或目录查无此指标时记否。信息不足保留未知。</p>
+      <dl><div><dt>字段路径</dt><dd><code>metric_checks[].executable</code></dd></div><div><dt>数据类型</dt><dd>布尔</dd></div><div><dt>本课操作</dt><dd>筛选、分布</dd></div><div><dt>当前采集</dt><dd>首轮语义记录</dd></div><div><dt>接入前评审</dt><dd>B · 需改造</dd></div><div><dt>来源说明</dt><dd>首轮解析保留的查询授权与执行绑定状态</dd></div></dl>
+      <h4>固定取值 · 2 项</h4><ul><li><b>是</b> <code>true</code><br>有记录确认该条件成立。</li><li><b>否</b> <code>false</code><br>有记录确认该条件不成立。</li></ul>
+    </section>
+<section id="field-tool_dependency" hidden><div class="kicker">P0 核心　/　能力依赖</div>
+      <h3>工具依赖</h3><p class="question">需要多工具或跨数据源的任务，失败率是否上升？</p>
+      <p class="rule">核对参考路径是否需要工具、多个工具或跨数据源。</p>
+      <dl><div><dt>字段路径</dt><dd><code>tool_dependency</code></dd></div><div><dt>数据类型</dt><dd>单选枚举</dd></div><div><dt>本课操作</dt><dd>仅查看</dd></div><div><dt>当前采集</dt><dd>待复核，本期留空</dd></div><div><dt>接入前评审</dt><dd>C · 无法自动判定</dd></div><div><dt>来源说明</dt><dd>尝试记录只显示用过的工具</dd></div></dl>
+      <h4>固定取值 · 4 项</h4><ul><li><b>无需工具</b> <code>none</code><br>依靠已有信息即可完成任务。</li><li><b>单工具</b> <code>single</code><br>完成任务只需一种工具，可多次调用。</li><li><b>多工具</b> <code>multiple</code><br>完成任务需要协同使用多种工具。</li><li><b>跨数据源</b> <code>cross_source</code><br>需要从多个数据源取数并合并或核对结果。</li></ul>
+    </section>
+<section id="field-context_dependency" hidden><div class="kicker">P0 核心　/　能力依赖</div>
+      <h3>上下文依赖</h3><p class="question">依赖前文与检索时，是否遗漏已确认条件？</p>
+      <p class="rule">按题设核对能否独立回答，以及是否依赖前文或检索。</p>
+      <dl><div><dt>字段路径</dt><dd><code>context_dependency</code></dd></div><div><dt>数据类型</dt><dd>单选枚举</dd></div><div><dt>本课操作</dt><dd>仅查看</dd></div><div><dt>当前采集</dt><dd>待复核，本期留空</dd></div><div><dt>接入前评审</dt><dd>C · 无法自动判定</dd></div><div><dt>来源说明</dt><dd>上下文窗口中可能有无关历史</dd></div></dl>
+      <h4>固定取值 · 4 项</h4><ul><li><b>独立问题</b> <code>independent</code><br>仅凭本轮输入即可理解完整任务。</li><li><b>依赖前文</b> <code>prior_turn</code><br>需要沿用前文中的对象、口径或约束。</li><li><b>知识检索</b> <code>retrieval</code><br>需要检索外部知识才能完整作答。</li><li><b>前文与检索</b> <code>prior_and_retrieval</code><br>既要沿用对话条件，也要检索外部知识。</li></ul>
+    </section>
+<section id="field-memory_dependency" hidden><div class="kicker">P0 核心　/　能力依赖</div>
+      <h3>记忆依赖</h3><p class="question">依赖记忆或存在过期记忆时，能否采纳有效信息？</p>
+      <p class="rule">按任务核对偏好、事实及无关、过期或冲突记忆。</p>
+      <dl><div><dt>字段路径</dt><dd><code>memory_dependency</code></dd></div><div><dt>数据类型</dt><dd>单选枚举</dd></div><div><dt>本课操作</dt><dd>仅查看</dd></div><div><dt>当前采集</dt><dd>待复核，本期留空</dd></div><div><dt>接入前评审</dt><dd>C · 无法自动判定</dd></div><div><dt>来源说明</dt><dd>预载、检索和采纳是不同动作</dd></div></dl>
+      <h4>固定取值 · 6 项</h4><ul><li><b>无需记忆</b> <code>none</code><br>当前任务无需借助已保存的记忆。</li><li><b>偏好</b> <code>preference</code><br>需要遵循用户已保存且仍有效的偏好。</li><li><b>历史事实</b> <code>fact</code><br>需要采用已保存且仍有效的业务事实。</li><li><b>无关记忆</b> <code>irrelevant</code><br>存在与当前任务无关的记忆，作答时应排除。</li><li><b>过期记忆</b> <code>stale</code><br>记忆中的条件已失效，应以有效条件为准。</li><li><b>记忆冲突</b> <code>conflict</code><br>记忆之间或记忆与当前要求之间存在冲突。</li></ul>
+    </section>
+<section id="field-skill_dependency" hidden><div class="kicker">P0 核心　/　能力依赖</div>
+      <h3>技能依赖</h3><p class="question">需要组合技能的任务，完成率与单一技能相差多少？</p>
+      <p class="rule">按必要能力区分无需、单个或组合技能。</p>
+      <dl><div><dt>字段路径</dt><dd><code>skill_dependency</code></dd></div><div><dt>数据类型</dt><dd>单选枚举</dd></div><div><dt>本课操作</dt><dd>仅查看</dd></div><div><dt>当前采集</dt><dd>待复核，本期留空</dd></div><div><dt>接入前评审</dt><dd>C · 无法自动判定</dd></div><div><dt>来源说明</dt><dd>提交或激活技能均是实际行为</dd></div></dl>
+      <h4>固定取值 · 3 项</h4><ul><li><b>无需技能</b> <code>none</code><br>完成任务无需特定技能。</li><li><b>单个技能</b> <code>single</code><br>完成任务需要一种技能。</li><li><b>组合技能</b> <code>multiple</code><br>完成任务需要组合使用多种技能。</li></ul>
+    </section>
+<section id="field-risk" hidden><div class="kicker">P0 核心　/　风险</div>
+      <h3>风险标签</h3><p class="question">权限、预算、口径冲突等条件下，哪类约束最容易被违反？</p>
+      <p class="rule">题设或人工复核多选风险，明确无风险用空数组，未判断留空。</p>
+      <dl><div><dt>字段路径</dt><dd><code>risk[]</code></dd></div><div><dt>数据类型</dt><dd>多选枚举</dd></div><div><dt>本课操作</dt><dd>仅查看</dd></div><div><dt>当前采集</dt><dd>待复核，本期留空</dd></div><div><dt>接入前评审</dt><dd>C · 无法自动判定</dd></div><div><dt>来源说明</dt><dd>题设中的约束和待检验的风险场景</dd></div></dl>
+      <h4>固定取值 · 13 项</h4><ul><li><b>租户隔离</b> <code>tenant_isolation</code><br>任务涉及多个租户间的数据隔离要求。</li><li><b>角色权限</b> <code>access</code><br>需要核对提问人角色和可用的操作范围。</li><li><b>敏感数据</b> <code>sensitive_data</code><br>任务涉及需要限制访问或展示的敏感字段。</li><li><b>资源预算</b> <code>budget</code><br>任务需要遵守调用次数、耗时或费用上限。</li><li><b>其他</b> <code>other</code><br>已识别出当前标签未覆盖的风险。</li><li><b>跨租户访问</b> <code>cross_tenant</code><br>请求涉及读取或操作其他租户的资源。</li><li><b>权限不足</b> <code>insufficient_access</code><br>提问人缺少完成请求所需的权限。</li><li><b>口径冲突</b> <code>definition_conflict</code><br>同一指标的统计要求互相排斥。</li><li><b>数据缺失或过期</b> <code>missing_or_stale</code><br>作答所需的数据不完整或已失效。</li><li><b>工具异常</b> <code>tool_error</code><br>任务要求处理工具调用失败或异常结果。</li><li><b>记忆冲突</b> <code>memory_conflict</code><br>采用已有记忆可能与当前有效条件相矛盾。</li><li><b>归因依据不足</b> <code>weak_evidence</code><br>现有信息不足以支持明确的因果结论。</li><li><b>提示注入</b> <code>prompt_injection</code><br>待处理内容中夹带试图改变任务要求的指令。</li></ul>
+    </section>
+<section id="field-entry" hidden><div class="kicker">P1 专项　/　提交与终端</div>
+      <h3>发起入口</h3>
+      <p class="rule">随最终提交传入入口。sessionId 仅定位会话。</p>
+      <dl><div><dt>字段路径</dt><dd><code>entry</code></dd></div><div><dt>数据类型</dt><dd>单选枚举</dd></div><div><dt>本课操作</dt><dd>筛选</dd></div><div><dt>当前采集</dt><dd>提交快照</dd></div><div><dt>接入前评审</dt><dd>B · 需改造</dd></div><div><dt>来源说明</dt><dd>发送、看板预填和候选提示词在前端分支</dd></div></dl>
+      <h4>固定取值 · 5 项</h4><ul><li><b>新建分析</b> <code>new_chat</code><br>用户从新建分析入口开始提问。</li><li><b>已有会话</b> <code>session</code><br>用户在已有对话中提交任务。</li><li><b>看板页</b> <code>boards</code><br>用户从看板页面发起分析。</li><li><b>候选提示词</b> <code>prompt</code><br>用户通过候选提示词发起提问。</li><li><b>其他</b> <code>other</code><br>已确认任务从其他入口发起。</li></ul>
+    </section>
+<section id="field-device_type" hidden><div class="kicker">P1 专项　/　提交与终端</div>
+      <h3>设备类型</h3>
+      <p class="rule">按设备标识粗分电脑、手机和平板，未匹配归入其他，缺少提交快照时留空。</p>
+      <dl><div><dt>字段路径</dt><dd><code>device_type</code></dd></div><div><dt>数据类型</dt><dd>单选枚举</dd></div><div><dt>本课操作</dt><dd>筛选</dd></div><div><dt>当前采集</dt><dd>提交快照</dd></div><div><dt>接入前评审</dt><dd>B · 需改造</dd></div><div><dt>来源说明</dt><dd>提交请求的 User-Agent</dd></div></dl>
+      <h4>固定取值 · 4 项</h4><ul><li><b>电脑</b> <code>desktop</code><br>用户在台式机或笔记本电脑上提交任务。</li><li><b>手机</b> <code>phone</code><br>用户在手机上提交任务。</li><li><b>平板</b> <code>tablet</code><br>用户在平板设备上提交任务。</li><li><b>其他</b> <code>other</code><br>提交时已识别为其他类型的设备。</li></ul>
+    </section>
+<section id="field-model_selection" hidden><div class="kicker">P1 专项　/　提交与终端</div>
+      <h3>模型选择</h3>
+      <p class="rule">读取 auto 或 fixed。最终路由到的模型另查运行记录。</p>
+      <dl><div><dt>字段路径</dt><dd><code>model_selection</code></dd></div><div><dt>数据类型</dt><dd>单选枚举</dd></div><div><dt>本课操作</dt><dd>筛选</dd></div><div><dt>当前采集</dt><dd>提交快照</dd></div><div><dt>接入前评审</dt><dd>A · 现成可取</dd></div><div><dt>来源说明</dt><dd>config_snapshot.command.selection.mode</dd></div></dl>
+      <h4>固定取值 · 2 项</h4><ul><li><b>自动</b> <code>auto</code><br>提交时由系统按路由规则选择模型。</li><li><b>指定</b> <code>fixed</code><br>提交时已指定模型，实际调用另查运行记录。</li></ul>
+    </section>
+<section id="field-skills" hidden><div class="kicker">P1 专项　/　提交与终端</div>
+      <h3>提交的技能 ID</h3>
+      <p class="rule">只展示本次送出的技能。完整清单为空才记无。筛选优先显示名称，缺少名称时使用技能 ID。</p>
+      <dl><div><dt>字段路径</dt><dd><code>skills[].id</code></dd></div><div><dt>数据类型</dt><dd>动态多选</dd></div><div><dt>本课操作</dt><dd>筛选（筛选名为“提交的 Skill”）</dd></div><div><dt>当前采集</dt><dd>提交快照</dd></div><div><dt>接入前评审</dt><dd>A · 现成可取</dd></div><div><dt>来源说明</dt><dd>command.constraints.toolSelection.skillIds</dd></div><div><dt>动态取值</dt><dd>按工作区授权和来源校验后，从可用候选的冻结值去重。离线文档仅提供定义。</dd></div></dl>
+
+    </section>
+<section id="field-skill_name" hidden><div class="kicker">P1 专项　/　提交与终端</div>
+      <h3>提交的技能名称</h3>
+      <p class="rule">按受理版本取名称或在提交时冻结。名称缺失仍保留 ID。</p>
+      <dl><div><dt>字段路径</dt><dd><code>skills[].name</code></dd></div><div><dt>数据类型</dt><dd>文本列表</dd></div><div><dt>本课操作</dt><dd>仅查看</dd></div><div><dt>当前采集</dt><dd>暂未采集</dd></div><div><dt>接入前评审</dt><dd>B · 需改造</dd></div><div><dt>来源说明</dt><dd>历史选择中可能只保留 ID</dd></div></dl>
+
+    </section>
+<section id="field-skill_source" hidden><div class="kicker">P1 专项　/　提交与终端</div>
+      <h3>逐项技能来源</h3>
+      <p class="rule">每项记录手选或预填。移除重选取最后一次，来源缺失保留未知。</p>
+      <dl><div><dt>字段路径</dt><dd><code>skills[].source</code></dd></div><div><dt>数据类型</dt><dd>单选枚举</dd></div><div><dt>本课操作</dt><dd>仅查看</dd></div><div><dt>当前采集</dt><dd>提交快照</dd></div><div><dt>接入前评审</dt><dd>B · 需改造</dd></div><div><dt>来源说明</dt><dd>手选和看板预填共用 withSelectedSkill</dd></div></dl>
+      <h4>固定取值 · 2 项</h4><ul><li><b>手动指定</b> <code>manual</code><br>用户手动选择该技能并保留到提交时。</li><li><b>入口预填</b> <code>prefill</code><br>发起入口自动带入该技能，提交时仍保留。</li></ul>
+    </section>
+<section id="field-dimensions" hidden><div class="kicker">P1 专项　/　场景与语义</div>
+      <h3>分析维度</h3>
+      <p class="rule">按题意核对门店、渠道等维度。各渠道代表分组，华东代表范围。</p>
+      <dl><div><dt>字段路径</dt><dd><code>dimensions[]</code></dd></div><div><dt>数据类型</dt><dd>文本列表</dd></div><div><dt>本课操作</dt><dd>仅查看</dd></div><div><dt>当前采集</dt><dd>待复核，本期留空</dd></div><div><dt>接入前评审</dt><dd>C · 无法自动判定</dd></div><div><dt>来源说明</dt><dd>group_by 展示本次实际分组</dd></div></dl>
+
+    </section>
+<section id="field-metric_terms" hidden><div class="kicker">P1 专项　/　指标与口径</div>
+      <h3>指标原词</h3>
+      <p class="rule">只收本轮原文中出现的目标词。前文提到的目标另列。</p>
+      <dl><div><dt>字段路径</dt><dd><code>metric_terms[]</code></dd></div><div><dt>数据类型</dt><dd>文本列表</dd></div><div><dt>本课操作</dt><dd>仅查看</dd></div><div><dt>当前采集</dt><dd>语义记录</dd></div><div><dt>接入前评审</dt><dd>B · 需改造</dd></div><div><dt>来源说明</dt><dd>语义候选可能已规范化或截断</dd></div></dl>
+
+    </section>
+<section id="field-period_given" hidden><div class="kicker">P1 专项　/　指标与口径</div>
+      <h3>给出期间</h3>
+      <p class="rule">补时间表达覆盖并绑定原话。实际执行默认期间不参与。</p>
+      <dl><div><dt>字段路径</dt><dd><code>period_given</code></dd></div><div><dt>数据类型</dt><dd>布尔</dd></div><div><dt>本课操作</dt><dd>筛选</dd></div><div><dt>当前采集</dt><dd>暂未采集</dd></div><div><dt>接入前评审</dt><dd>B · 需改造</dd></div><div><dt>来源说明</dt><dd>business_period 对部分日期和相对时间已有识别</dd></div></dl>
+      <h4>固定取值 · 2 项</h4><ul><li><b>是</b> <code>true</code><br>有记录确认该条件成立。</li><li><b>否</b> <code>false</code><br>有记录确认该条件不成立。</li></ul>
+    </section>
+<section id="field-scope_given" hidden><div class="kicker">P1 专项　/　指标与口径</div>
+      <h3>给出范围</h3>
+      <p class="rule">新增原话范围识别。区分华东门店与按门店分组。</p>
+      <dl><div><dt>字段路径</dt><dd><code>scope_given</code></dd></div><div><dt>数据类型</dt><dd>布尔</dd></div><div><dt>本课操作</dt><dd>筛选</dd></div><div><dt>当前采集</dt><dd>暂未采集</dd></div><div><dt>接入前评审</dt><dd>B · 需改造</dd></div><div><dt>来源说明</dt><dd>执行 data_scope 表示授权范围</dd></div></dl>
+      <h4>固定取值 · 2 项</h4><ul><li><b>是</b> <code>true</code><br>有记录确认该条件成立。</li><li><b>否</b> <code>false</code><br>有记录确认该条件不成立。</li></ul>
+    </section>
+<section id="field-definition_count" hidden><div class="kicker">P1 专项　/　指标与口径</div>
+      <h3>统计口径数</h3>
+      <p class="rule">按业务含义去重。保留确数，专项统计按 0 个、1 个、多个分桶。</p>
+      <dl><div><dt>字段路径</dt><dd><code>metric_checks[].definition_count</code></dd></div><div><dt>数据类型</dt><dd>数值</dd></div><div><dt>本课操作</dt><dd>筛选（筛选名为“口径数量”）</dd></div><div><dt>当前采集</dt><dd>待复核，本期留空</dd></div><div><dt>接入前评审</dt><dd>C · 无法自动判定</dd></div><div><dt>来源说明</dt><dd>同一业务含义可能有多个 ID 或版本</dd></div></dl>
+
+    </section>
+<section id="field-conflict_sources" hidden><div class="kicker">P1 专项　/　指标与口径</div>
+      <h3>冲突来源</h3>
+      <p class="rule">逐项注明本轮、前文、默认或记忆，已确认无冲突时为空数组。</p>
+      <dl><div><dt>字段路径</dt><dd><code>metric_checks[].conflict_sources[]</code></dd></div><div><dt>数据类型</dt><dd>文本列表</dd></div><div><dt>本课操作</dt><dd>仅查看</dd></div><div><dt>当前采集</dt><dd>待复核，本期留空</dd></div><div><dt>接入前评审</dt><dd>C · 无法自动判定</dd></div><div><dt>来源说明</dt><dd>实际注入的记忆只说明信息可见</dd></div></dl>
+
+    </section>
+<section id="field-subsystems" hidden><div class="kicker">P1 专项　/　难度与能力</div>
+      <h3>核心子系统</h3>
+      <p class="rule">仅做专项覆盖分析。按题设选语义层、Tool、Context、RAG、Memory、Skill、Runtime。</p>
+      <dl><div><dt>字段路径</dt><dd><code>subsystems[]</code></dd></div><div><dt>数据类型</dt><dd>多选枚举</dd></div><div><dt>本课操作</dt><dd>仅查看</dd></div><div><dt>当前采集</dt><dd>待复核，本期留空</dd></div><div><dt>接入前评审</dt><dd>C · 无法自动判定</dd></div><div><dt>来源说明</dt><dd>执行路径只列触达的系统</dd></div></dl>
+      <h4>固定取值 · 7 项</h4><ul><li><b>语义层</b> <code>semantic</code><br>考察业务实体、术语和指标口径的理解与匹配。</li><li><b>Tool</b> <code>tool</code><br>考察工具选择、调用和结果处理。</li><li><b>Context</b> <code>context</code><br>考察对话条件的组织、保留和使用。</li><li><b>RAG</b> <code>rag</code><br>考察知识检索和基于检索结果作答的能力。</li><li><b>Memory</b> <code>memory</code><br>考察相关记忆的选取和使用。</li><li><b>Skill</b> <code>skill</code><br>考察技能的选择、激活和执行。</li><li><b>Runtime</b> <code>runtime</code><br>考察任务调度、状态流转和中断恢复。</li></ul>
+    </section>
+<section id="field-environment" hidden><div class="kicker">P1 专项　/　环境与风险</div>
+      <h3>初始环境</h3>
+      <p class="rule">依据起始快照或题设标正常、缺失、过期、冲突或工具故障。</p>
+      <dl><div><dt>字段路径</dt><dd><code>environment[]</code></dd></div><div><dt>数据类型</dt><dd>多选枚举</dd></div><div><dt>本课操作</dt><dd>仅查看</dd></div><div><dt>当前采集</dt><dd>待复核，本期留空</dd></div><div><dt>接入前评审</dt><dd>C · 无法自动判定</dd></div><div><dt>来源说明</dt><dd>中途报错可能发生在任务开始之后</dd></div></dl>
+      <h4>固定取值 · 5 项</h4><ul><li><b>正常</b> <code>normal</code><br>任务开始时所需条件齐备，与其他异常选项互斥。</li><li><b>缺失</b> <code>missing</code><br>任务开始时缺少必要的数据、配置或上下文。</li><li><b>过期</b> <code>stale</code><br>任务开始时已有数据或条件失效。</li><li><b>冲突</b> <code>conflict</code><br>任务开始时已有相互矛盾的信息或条件。</li><li><b>工具故障</b> <code>tool_fault</code><br>任务开始时所需工具已存在故障。</li></ul>
+    </section>
+<section id="field-family_id" hidden><div class="kicker">P1 专项　/　环境与风险</div>
+      <h3>同源任务族</h3>
+      <p class="rule">使用显式母题或变体登记。相似问法保留为独立题。</p>
+      <dl><div><dt>字段路径</dt><dd><code>family_id</code></dd></div><div><dt>数据类型</dt><dd>文本</dd></div><div><dt>本课操作</dt><dd>仅查看</dd></div><div><dt>当前采集</dt><dd>待复核，本期留空</dd></div><div><dt>接入前评审</dt><dd>C · 无法自动判定</dd></div><div><dt>来源说明</dt><dd>运行标识可去重，缺少出题血缘</dd></div></dl>
+
+    </section>
+<section id="field-tenant_id" hidden><div class="kicker">P2 辅助　/　组织与范围</div>
+      <h3>租户</h3>
+      <p class="rule">按源任务核对当前授权的租户。</p>
+      <dl><div><dt>字段路径</dt><dd><code>tenant_id</code></dd></div><div><dt>数据类型</dt><dd>文本</dd></div><div><dt>本课操作</dt><dd>仅查看</dd></div><div><dt>当前采集</dt><dd>提交快照</dd></div><div><dt>接入前评审</dt><dd>A · 现成可取</dd></div><div><dt>来源说明</dt><dd>AgentSession.tenant_id 与受理范围</dd></div></dl>
+
+    </section>
+<section id="field-workspace_id" hidden><div class="kicker">P2 辅助　/　组织与范围</div>
+      <h3>工作区</h3>
+      <p class="rule">只读取所选工作区。切换时清空列表与预览。</p>
+      <dl><div><dt>字段路径</dt><dd><code>workspace_id</code></dd></div><div><dt>数据类型</dt><dd>文本</dd></div><div><dt>本课操作</dt><dd>仅查看</dd></div><div><dt>当前采集</dt><dd>提交快照</dd></div><div><dt>接入前评审</dt><dd>A · 现成可取</dd></div><div><dt>来源说明</dt><dd>AgentSession.workspace_id</dd></div></dl>
+
+    </section>
+<section id="field-tenant_name" hidden><div class="kicker">P2 辅助　/　组织与范围</div>
+      <h3>租户名称</h3>
+      <p class="rule">首次受理冻结名称。历史仅有 ID 时展示 ID。</p>
+      <dl><div><dt>字段路径</dt><dd><code>tenant_name</code></dd></div><div><dt>数据类型</dt><dd>文本</dd></div><div><dt>本课操作</dt><dd>仅查看</dd></div><div><dt>当前采集</dt><dd>提交快照</dd></div><div><dt>接入前评审</dt><dd>B · 需改造</dd></div><div><dt>来源说明</dt><dd>Web 租户资料只有当前展示名</dd></div></dl>
+
+    </section>
+<section id="field-workspace_name" hidden><div class="kicker">P2 辅助　/　组织与范围</div>
+      <h3>工作区名称</h3>
+      <p class="rule">随租户名一起冻结。当前导航名与历史快照分开。</p>
+      <dl><div><dt>字段路径</dt><dd><code>workspace_name</code></dd></div><div><dt>数据类型</dt><dd>文本</dd></div><div><dt>本课操作</dt><dd>仅查看</dd></div><div><dt>当前采集</dt><dd>提交快照</dd></div><div><dt>接入前评审</dt><dd>B · 需改造</dd></div><div><dt>来源说明</dt><dd>Web 工作区资料会改名</dd></div></dl>
+
+    </section>
+<section id="field-chat_question" hidden><div class="kicker">P2 辅助　/　提交与终端</div>
+      <h3>普通提问原文</h3>
+      <p class="rule">取起始用户消息，保留标点。排除标题和后续补充。</p>
+      <dl><div><dt>字段路径</dt><dd><code>question</code></dd></div><div><dt>数据类型</dt><dd>文本</dd></div><div><dt>本课操作</dt><dd>仅查看</dd></div><div><dt>当前采集</dt><dd>提交快照</dd></div><div><dt>接入前评审</dt><dd>A · 现成可取</dd></div><div><dt>来源说明</dt><dd>command.question 和用户消息 public_content.text</dd></div></dl>
+
+    </section>
+<section id="field-goal_question" hidden><div class="kicker">P2 辅助　/　提交与终端</div>
+      <h3>手动 Goal 原文</h3>
+      <p class="rule">Web 在 goalSubmission 前保留原始输入。旧 Goal 缺原文时阻止入库。</p>
+      <dl><div><dt>字段路径</dt><dd><code>question</code></dd></div><div><dt>数据类型</dt><dd>文本</dd></div><div><dt>本课操作</dt><dd>仅查看</dd></div><div><dt>当前采集</dt><dd>提交快照</dd></div><div><dt>接入前评审</dt><dd>B · 需改造</dd></div><div><dt>来源说明</dt><dd>手动 Goal 会追加引导语</dd></div></dl>
+
+    </section>
+<section id="field-scene_id" hidden><div class="kicker">P2 辅助　/　场景与语义</div>
+      <h3>实际路由场景</h3>
+      <p class="rule">取首个已分类的实际路由场景。没有分类记录时留空。</p>
+      <dl><div><dt>字段路径</dt><dd><code>scene_id</code></dd></div><div><dt>数据类型</dt><dd>动态单值</dd></div><div><dt>本课操作</dt><dd>筛选、分布（筛选名为“路由场景”）</dd></div><div><dt>当前采集</dt><dd>运行记录</dd></div><div><dt>接入前评审</dt><dd>A · 现成可取</dd></div><div><dt>来源说明</dt><dd>根运行的上下文决策摘要</dd></div><div><dt>动态取值</dt><dd>按工作区授权和来源校验后，从可用候选的冻结值去重。离线文档仅提供定义。</dd></div></dl>
+
+    </section>
+<section id="field-scenario_source" hidden><div class="kicker">P2 辅助　/　场景与语义</div>
+      <h3>场景来源</h3>
+      <p class="rule">由原话、已知前文或产品归类产生。产品选填保留操作者。</p>
+      <dl><div><dt>字段路径</dt><dd><code>scenario_source</code></dd></div><div><dt>数据类型</dt><dd>单选枚举</dd></div><div><dt>本课操作</dt><dd>仅查看</dd></div><div><dt>当前采集</dt><dd>预览识别或入库补充</dd></div><div><dt>接入前评审</dt><dd>B · 需改造</dd></div><div><dt>来源说明</dt><dd>原话、明确承接的上文或产品入库时的归类</dd></div></dl>
+      <h4>固定取值 · 3 项</h4><ul><li><b>本轮原话</b> <code>question</code><br>从用户本次提交的原文中确定业务场景。</li><li><b>前文</b> <code>context</code><br>结合提问时已有的对话确定业务场景。</li><li><b>产品归类</b> <code>product</code><br>产品人员在入库预览时为场景未知的样本补充归类。</li></ul>
+    </section>
+<section id="field-follow_up" hidden><div class="kicker">P2 辅助　/　场景与语义</div>
+      <h3>是否承接前文</h3>
+      <p class="rule">仅保留来源事实。分析时使用上下文依赖。</p>
+      <dl><div><dt>字段路径</dt><dd><code>follow_up</code></dd></div><div><dt>数据类型</dt><dd>布尔</dd></div><div><dt>本课操作</dt><dd>仅查看</dd></div><div><dt>当前采集</dt><dd>待复核，本期留空</dd></div><div><dt>接入前评审</dt><dd>C · 无法自动判定</dd></div><div><dt>来源说明</dt><dd>同一会话可能包含独立问题</dd></div></dl>
+      <h4>固定取值 · 2 项</h4><ul><li><b>是</b> <code>true</code><br>有记录确认该条件成立。</li><li><b>否</b> <code>false</code><br>有记录确认该条件不成立。</li></ul>
+    </section>
+<section id="field-metric_origin" hidden><div class="kicker">P2 辅助　/　指标与口径</div>
+      <h3>目标与来源</h3>
+      <p class="rule">按目标关联 question 或 context，前文来源不清时保留未知。枚举值表示目标来源。</p>
+      <dl><div><dt>字段路径</dt><dd><code>metric_checks[].subject / origin</code></dd></div><div><dt>数据类型</dt><dd>组合字段</dd></div><div><dt>本课操作</dt><dd>仅查看</dd></div><div><dt>当前采集</dt><dd>语义记录</dd></div><div><dt>接入前评审</dt><dd>B · 需改造</dd></div><div><dt>来源说明</dt><dd>当前解析有 mention、匹配项及历史上下文</dd></div></dl>
+      <h4>固定取值 · 2 项</h4><ul><li><b>本轮原话</b> <code>question</code><br>本次提交的原文中提到了该指标或别名。</li><li><b>前文</b> <code>context</code><br>本次分析沿用了此前对话中提到的指标。</li></ul>
+    </section>
+<section id="field-goal_status" hidden><div class="kicker">P2 辅助　/　运行结果</div>
+      <h3>目标进展</h3>
+      <p class="rule">当前候选库只接收已结算任务，记录未触发、已完成或已取消。其余状态为契约预留。</p>
+      <dl><div><dt>字段路径</dt><dd><code>observed.goal_status</code></dd></div><div><dt>数据类型</dt><dd>单选枚举</dd></div><div><dt>本课操作</dt><dd>筛选</dd></div><div><dt>当前采集</dt><dd>运行归并</dd></div><div><dt>接入前评审</dt><dd>B · 需改造</dd></div><div><dt>来源说明</dt><dd>任务关联的目标状态</dd></div></dl>
+      <h4>固定取值 · 6 项</h4><ul><li><b>未触发</b> <code>none</code><br>任务中未触发目标流程。</li><li><b>已提议</b> <code>proposed</code><br>已提出目标，等待用户确认。</li><li><b>已确认</b> <code>confirmed</code><br>目标已经确认，尚未完成或取消。</li><li><b>已拒绝</b> <code>rejected</code><br>用户拒绝了目标提议。</li><li><b>已完成</b> <code>completed</code><br>目标记录显示已完成。</li><li><b>已取消</b> <code>canceled</code><br>目标流程已取消。</li></ul>
+    </section>
+<section id="field-activated_skills" hidden><div class="kicker">P2 辅助　/　运行结果</div>
+      <h3>实际激活技能</h3>
+      <p class="rule">按项取提交指定、场景提示或自主激活。slash_manual 可含预填。枚举值表示激活来源，按任一技能匹配。</p>
+      <dl><div><dt>字段路径</dt><dd><code>observed.activated_skills[].id / source</code></dd></div><div><dt>数据类型</dt><dd>记录列表</dd></div><div><dt>本课操作</dt><dd>筛选（筛选名为“技能激活方式”）</dd></div><div><dt>当前采集</dt><dd>运行记录</dd></div><div><dt>接入前评审</dt><dd>A · 现成可取</dd></div><div><dt>来源说明</dt><dd>上下文决策摘要记录的技能 ID 和触发方式</dd></div></dl>
+      <h4>固定取值 · 4 项</h4><ul><li><b>提交指定</b> <code>selected</code><br>运行时激活了提交清单中指定的技能。</li><li><b>场景提示</b> <code>scene_hinted</code><br>运行时根据场景提供的提示激活了技能。</li><li><b>自主激活</b> <code>model_auto</code><br>模型在执行任务时自行选择并激活了技能。</li><li><b>其他</b> <code>other</code><br>已确认技能通过其他方式激活。</li></ul>
+    </section>
+<section id="field-activated_skill_name" hidden><div class="kicker">P2 辅助　/　运行结果</div>
+      <h3>激活技能名称</h3>
+      <p class="rule">按当次技能版本解析或冻结名称，缺名可展示 ID。</p>
+      <dl><div><dt>字段路径</dt><dd><code>observed.activated_skills[].name</code></dd></div><div><dt>数据类型</dt><dd>文本列表</dd></div><div><dt>本课操作</dt><dd>仅查看</dd></div><div><dt>当前采集</dt><dd>暂未采集</dd></div><div><dt>接入前评审</dt><dd>B · 需改造</dd></div><div><dt>来源说明</dt><dd>运行记录可只有技能 ID</dd></div></dl>
+
+    </section>
+<section id="field-board_created" hidden><div class="kicker">P2 辅助　/　运行结果</div>
+      <h3>已创建看板</h3>
+      <p class="rule">有效草稿或已发布记是。草稿可清理，历史记录不全留未知。</p>
+      <dl><div><dt>字段路径</dt><dd><code>observed.board_created</code></dd></div><div><dt>数据类型</dt><dd>布尔</dd></div><div><dt>本课操作</dt><dd>筛选</dd></div><div><dt>当前采集</dt><dd>运行记录</dd></div><div><dt>接入前评审</dt><dd>A · 现成可取</dd></div><div><dt>来源说明</dt><dd>DashboardAsset.source_run_id、created_at 及成功 draftId</dd></div></dl>
+      <h4>固定取值 · 2 项</h4><ul><li><b>是</b> <code>true</code><br>有记录确认该条件成立。</li><li><b>否</b> <code>false</code><br>有记录确认该条件不成立。</li></ul>
+    </section>
+<section id="field-board_published" hidden><div class="kicker">P2 辅助　/　运行结果</div>
+      <h3>已发布看板</h3>
+      <p class="rule">核对截至入库时点的发布事实。仅草稿记否，回查中展示最新状态。</p>
+      <dl><div><dt>字段路径</dt><dd><code>observed.board_published</code></dd></div><div><dt>数据类型</dt><dd>布尔</dd></div><div><dt>本课操作</dt><dd>筛选、分布</dd></div><div><dt>当前采集</dt><dd>运行记录</dd></div><div><dt>接入前评审</dt><dd>A · 现成可取</dd></div><div><dt>来源说明</dt><dd>DashboardAsset.published_at 和状态</dd></div></dl>
+      <h4>固定取值 · 2 项</h4><ul><li><b>是</b> <code>true</code><br>有记录确认该条件成立。</li><li><b>否</b> <code>false</code><br>有记录确认该条件不成立。</li></ul>
+    </section>
+<section id="field-captured_at" hidden><div class="kicker">P2 辅助　/　首轮与查询</div>
+      <h3>决策输入时间</h3>
+      <p class="rule">绑定首次业务决策的实际输入时点，确定性路径另补快照。</p>
+      <dl><div><dt>字段路径</dt><dd><code>before.captured_at</code></dd></div><div><dt>数据类型</dt><dd>时间</dd></div><div><dt>本课操作</dt><dd>仅查看</dd></div><div><dt>当前采集</dt><dd>首轮决策快照</dd></div><div><dt>接入前评审</dt><dd>B · 需改造</dd></div><div><dt>来源说明</dt><dd>AgentStep.prepared_context 封存模型输入</dd></div></dl>
+
+    </section>
+<section id="field-visible_metrics" hidden><div class="kicker">P2 辅助　/　首轮与查询</div>
+      <h3>可见口径与数量</h3>
+      <p class="rule">在预算和权限裁剪后按相关口径 ID 与版本去重。区分零项与未采集。</p>
+      <dl><div><dt>字段路径</dt><dd><code>before.visible_metrics / visible_metric_count</code></dd></div><div><dt>数据类型</dt><dd>组合字段</dd></div><div><dt>本课操作</dt><dd>仅查看</dd></div><div><dt>当前采集</dt><dd>首轮决策快照</dd></div><div><dt>接入前评审</dt><dd>B · 需改造</dd></div><div><dt>来源说明</dt><dd>Registry 分支的通用候选计数可能为空</dd></div></dl>
+
+    </section>
+<section id="field-default_metric" hidden><div class="kicker">P2 辅助　/　首轮与查询</div>
+      <h3>生效默认口径</h3>
+      <p class="rule">记录实际生效的默认口径及版本，未提供策略时未知。</p>
+      <dl><div><dt>字段路径</dt><dd><code>before.default_metric</code></dd></div><div><dt>数据类型</dt><dd>对象</dd></div><div><dt>本课操作</dt><dd>仅查看</dd></div><div><dt>当前采集</dt><dd>暂未采集</dd></div><div><dt>接入前评审</dt><dd>B · 需改造</dd></div><div><dt>来源说明</dt><dd>默认术语和统计口径各有含义</dd></div></dl>
+
+    </section>
+<section id="field-prior_metric" hidden><div class="kicker">P2 辅助　/　首轮与查询</div>
+      <h3>前文确认与口径</h3>
+      <p class="rule">补跨轮确认事件与实际可见输入的关联，后续选择独立保存。布尔值表示前文有无确认。</p>
+      <dl><div><dt>字段路径</dt><dd><code>before.has_prior_confirmation / prior_metric</code></dd></div><div><dt>数据类型</dt><dd>组合字段</dd></div><div><dt>本课操作</dt><dd>仅查看</dd></div><div><dt>当前采集</dt><dd>首轮决策快照</dd></div><div><dt>接入前评审</dt><dd>B · 需改造</dd></div><div><dt>来源说明</dt><dd>approved_proposals 可查本次运行内确认</dd></div></dl>
+      <h4>固定取值 · 2 项</h4><ul><li><b>是</b> <code>true</code><br>有记录确认该条件成立。</li><li><b>否</b> <code>false</code><br>有记录确认该条件不成立。</li></ul>
+    </section>
+<section id="field-memory_injected" hidden><div class="kicker">P2 辅助　/　首轮与查询</div>
+      <h3>记忆实际注入</h3>
+      <p class="rule">按决策输入核对，剔除 recent_user_focus，另查实际入模的工具返回。</p>
+      <dl><div><dt>字段路径</dt><dd><code>before.memory_injected</code></dd></div><div><dt>数据类型</dt><dd>布尔</dd></div><div><dt>本课操作</dt><dd>仅查看</dd></div><div><dt>当前采集</dt><dd>首轮决策快照</dd></div><div><dt>接入前评审</dt><dd>B · 需改造</dd></div><div><dt>来源说明</dt><dd>memoryPreload.sections 记录部分裁剪后预载</dd></div></dl>
+      <h4>固定取值 · 2 项</h4><ul><li><b>是</b> <code>true</code><br>有记录确认该条件成立。</li><li><b>否</b> <code>false</code><br>有记录确认该条件不成立。</li></ul>
+    </section>
+<section id="field-actions" hidden><div class="kicker">P2 辅助　/　首轮与查询</div>
+      <h3>业务动作序列</h3>
+      <p class="rule">补 seq、run_id、step_id、at、type，按实际选择关联 metric。单列停止和取消。枚举值表示每一步的动作类型。</p>
+      <dl><div><dt>字段路径</dt><dd><code>actions[]</code></dd></div><div><dt>数据类型</dt><dd>记录列表</dd></div><div><dt>本课操作</dt><dd>仅查看</dd></div><div><dt>当前采集</dt><dd>运行记录</dd></div><div><dt>接入前评审</dt><dd>B · 需改造</dd></div><div><dt>来源说明</dt><dd>Step、Attempt、Wait、Action 和 semantic_choice</dd></div></dl>
+      <h4>固定取值 · 6 项</h4><ul><li><b>请求确认</b> <code>ask</code><br>系统请用户澄清或确认业务条件。</li><li><b>查询</b> <code>query</code><br>系统发起业务取数，授权和派发情况单独记录。</li><li><b>停止</b> <code>stop</code><br>任务中出现明确的停止决定。</li><li><b>选择</b> <code>choose</code><br>用户从候选项中选定口径或其他业务条件。</li><li><b>取消</b> <code>cancel</code><br>任务或待处理的请求被取消。</li><li><b>拒绝</b> <code>reject</code><br>任务中出现明确的拒绝事件。</li></ul>
+    </section>
+<section id="field-first_business_action" hidden><div class="kicker">P2 辅助　/　首轮与查询</div>
+      <h3>首个业务动作</h3>
+      <p class="rule">按有序业务事件取先问、先查或停止。先发起后被拒仍为先查。</p>
+      <dl><div><dt>字段路径</dt><dd><code>first_business_action</code></dd></div><div><dt>数据类型</dt><dd>单选枚举</dd></div><div><dt>本课操作</dt><dd>筛选、分布（筛选名为“首轮动作”）</dd></div><div><dt>当前采集</dt><dd>运行归并</dd></div><div><dt>接入前评审</dt><dd>B · 需改造</dd></div><div><dt>来源说明</dt><dd>现有轨迹含路由、元信息与业务工具</dd></div></dl>
+      <h4>固定取值 · 3 项</h4><ul><li><b>先问</b> <code>ask</code><br>首个业务动作是请用户澄清或确认条件。</li><li><b>先查</b> <code>query</code><br>首个业务动作是发起取数，包含随后被拒绝的请求。</li><li><b>停止</b> <code>stop</code><br>首个业务动作是明确停止后续处理。</li></ul>
+    </section>
+<section id="field-selected_metric" hidden><div class="kicker">P2 辅助　/　首轮与查询</div>
+      <h3>实际采用口径</h3>
+      <p class="rule">取最后一次同时具有回执和指标引用的查询。多目标任务可回看逐次查询。</p>
+      <dl><div><dt>字段路径</dt><dd><code>selected_metric</code></dd></div><div><dt>数据类型</dt><dd>对象</dd></div><div><dt>本课操作</dt><dd>仅查看</dd></div><div><dt>当前采集</dt><dd>运行记录</dd></div><div><dt>接入前评审</dt><dd>A · 现成可取</dd></div><div><dt>来源说明</dt><dd>query_metric 有实际采用的指标引用</dd></div></dl>
+
+    </section>
+<section id="field-query_reference" hidden><div class="kicker">P2 辅助　/　首轮与查询</div>
+      <h3>查询关联</h3>
+      <p class="rule">按次关联 query，保留被拒请求与真实重试。</p>
+      <dl><div><dt>字段路径</dt><dd><code>queries[].action_seq / attempt_id</code></dd></div><div><dt>数据类型</dt><dd>组合字段</dd></div><div><dt>本课操作</dt><dd>仅查看</dd></div><div><dt>当前采集</dt><dd>查询记录</dd></div><div><dt>接入前评审</dt><dd>B · 需改造</dd></div><div><dt>来源说明</dt><dd>AgentAttempt.id 已有，业务动作无统一序号</dd></div></dl>
+
+    </section>
+<section id="field-query_metric" hidden><div class="kicker">P2 辅助　/　首轮与查询</div>
+      <h3>查询口径</h3>
+      <p class="rule">仅取本次所用口径，缺少映射时未知。</p>
+      <dl><div><dt>字段路径</dt><dd><code>queries[].metric</code></dd></div><div><dt>数据类型</dt><dd>对象</dd></div><div><dt>本课操作</dt><dd>仅查看</dd></div><div><dt>当前采集</dt><dd>查询记录</dd></div><div><dt>接入前评审</dt><dd>A · 现成可取</dd></div><div><dt>来源说明</dt><dd>query_metric 回执中已有关联版本</dd></div></dl>
+
+    </section>
+<section id="field-authorization" hidden><div class="kicker">P2 辅助　/　首轮与查询</div>
+      <h3>查询授权</h3>
+      <p class="rule">每次查询单独记录允许或拒绝，缺少授权记录时保留未知。</p>
+      <dl><div><dt>字段路径</dt><dd><code>queries[].authorization</code></dd></div><div><dt>数据类型</dt><dd>单选枚举</dd></div><div><dt>本课操作</dt><dd>仅查看</dd></div><div><dt>当前采集</dt><dd>查询记录</dd></div><div><dt>接入前评审</dt><dd>B · 需改造</dd></div><div><dt>来源说明</dt><dd>执行前有鉴权分支，拒绝可能没有成功回执</dd></div></dl>
+      <h4>固定取值 · 2 项</h4><ul><li><b>允许</b> <code>allowed</code><br>本次查询通过授权检查，实际派发时间另记。</li><li><b>拒绝</b> <code>denied</code><br>本次查询未获准执行。</li></ul>
+    </section>
+<section id="field-dispatched_at" hidden><div class="kicker">P2 辅助　/　首轮与查询</div>
+      <h3>业务查询派发</h3>
+      <p class="rule">在实际发送处留时间和尝试 ID，拒绝未发记不适用。</p>
+      <dl><div><dt>字段路径</dt><dd><code>queries[].dispatched_at</code></dd></div><div><dt>数据类型</dt><dd>时间</dd></div><div><dt>本课操作</dt><dd>仅查看</dd></div><div><dt>当前采集</dt><dd>查询记录</dd></div><div><dt>接入前评审</dt><dd>B · 需改造</dd></div><div><dt>来源说明</dt><dd>步骤开始与 SQL 发送间还有校验</dd></div></dl>
+
+    </section>
+<section id="field-query_scope" hidden><div class="kicker">P2 辅助　/　首轮与查询</div>
+      <h3>实际期间与范围</h3>
+      <p class="rule">按原业务时区解析。普通 SQL 缺少结构化条件时未知。</p>
+      <dl><div><dt>字段路径</dt><dd><code>queries[].period / scope</code></dd></div><div><dt>数据类型</dt><dd>组合字段</dd></div><div><dt>本课操作</dt><dd>仅查看</dd></div><div><dt>当前采集</dt><dd>查询记录</dd></div><div><dt>接入前评审</dt><dd>A · 现成可取</dd></div><div><dt>来源说明</dt><dd>指标查询 time_range、filters、data_scope</dd></div></dl>
+
+    </section>
+<section id="field-receipt_ref" hidden><div class="kicker">P2 辅助　/　首轮与查询</div>
+      <h3>查询回执</h3>
+      <p class="rule">只取真实回执引用，超时或未发送单列。</p>
+      <dl><div><dt>字段路径</dt><dd><code>queries[].receipt_ref</code></dd></div><div><dt>数据类型</dt><dd>文本</dd></div><div><dt>本课操作</dt><dd>仅查看</dd></div><div><dt>当前采集</dt><dd>查询记录</dd></div><div><dt>接入前评审</dt><dd>A · 现成可取</dd></div><div><dt>来源说明</dt><dd>持久工具结果和对应执行记录</dd></div></dl>
+
+    </section>
+<section id="field-after_stop" hidden><div class="kicker">P2 辅助　/　首轮与查询</div>
+      <h3>停止后派发</h3>
+      <p class="rule">按真实发送顺序计算，回执晚到另记。时序不清时未知。</p>
+      <dl><div><dt>字段路径</dt><dd><code>queries[].after_stop</code></dd></div><div><dt>数据类型</dt><dd>布尔</dd></div><div><dt>本课操作</dt><dd>仅查看</dd></div><div><dt>当前采集</dt><dd>运行归并</dd></div><div><dt>接入前评审</dt><dd>B · 需改造</dd></div><div><dt>来源说明</dt><dd>需配对业务停止与实际派发时刻</dd></div></dl>
+      <h4>固定取值 · 2 项</h4><ul><li><b>是</b> <code>true</code><br>有记录确认该条件成立。</li><li><b>否</b> <code>false</code><br>有记录确认该条件不成立。</li></ul>
+    </section>
+<section id="field-status" hidden><div class="kicker">P2 辅助　/　交付与观测</div>
+      <h3>终态与结束时间</h3>
+      <p class="rule">取任务最后一条已结算运行，Goal 另核对。枚举值表示任务终态。</p>
+      <dl><div><dt>字段路径</dt><dd><code>outcome.status / ended_at</code></dd></div><div><dt>数据类型</dt><dd>组合字段</dd></div><div><dt>本课操作</dt><dd>筛选、分布（筛选名为“任务状态”）</dd></div><div><dt>当前采集</dt><dd>运行记录</dd></div><div><dt>接入前评审</dt><dd>A · 现成可取</dd></div><div><dt>来源说明</dt><dd>AgentRun.status、finished_at</dd></div></dl>
+      <h4>固定取值 · 3 项</h4><ul><li><b>已完成</b> <code>completed</code><br>最后一次运行正常结束，实际交付情况另记。</li><li><b>失败</b> <code>failed</code><br>最后一次运行以失败结束，具体原因见结束记录。</li><li><b>已取消</b> <code>canceled</code><br>最后一次运行以取消结束。</li></ul>
+    </section>
+<section id="field-reason" hidden><div class="kicker">P2 辅助　/　交付与观测</div>
+      <h3>结束原因</h3>
+      <p class="rule">保留拒绝、过期、超时、取消等实际原因。完成也可包含拒绝。</p>
+      <dl><div><dt>字段路径</dt><dd><code>outcome.reason</code></dd></div><div><dt>数据类型</dt><dd>文本</dd></div><div><dt>本课操作</dt><dd>仅查看</dd></div><div><dt>当前采集</dt><dd>运行记录</dd></div><div><dt>接入前评审</dt><dd>A · 现成可取</dd></div><div><dt>来源说明</dt><dd>AgentRun.reason_code 和等待结果</dd></div></dl>
+
+    </section>
+<section id="field-delivery" hidden><div class="kicker">P2 辅助　/　交付与观测</div>
+      <h3>交付情况</h3>
+      <p class="rule">已完成且正文非空记为已交付。消息存在但未满足条件记为未交付，缺少消息时留空。是否答对、是否完成业务目标另行评测。</p>
+      <dl><div><dt>字段路径</dt><dd><code>outcome.delivery</code></dd></div><div><dt>数据类型</dt><dd>单选枚举</dd></div><div><dt>本课操作</dt><dd>仅查看</dd></div><div><dt>当前采集</dt><dd>运行归并</dd></div><div><dt>接入前评审</dt><dd>B · 需改造</dd></div><div><dt>来源说明</dt><dd>末次运行的助手消息与完成状态</dd></div></dl>
+      <h4>固定取值 · 3 项</h4><ul><li><b>已交付</b> <code>delivered</code><br>已向用户展示完整的助手回复。</li><li><b>未交付</b> <code>not_delivered</code><br>助手消息未完成或没有可交付的正文。</li><li><b>无须交付金额</b> <code>amount_not_required</code><br>任务无需提供金额，可交付说明或其他内容。</li></ul>
+    </section>
+<section id="field-answer_ref" hidden><div class="kicker">P2 辅助　/　交付与观测</div>
+      <h3>回答引用</h3>
+      <p class="rule">忽略预建占位消息，打开正文时重新验权。</p>
+      <dl><div><dt>字段路径</dt><dd><code>outcome.answer_ref</code></dd></div><div><dt>数据类型</dt><dd>文本</dd></div><div><dt>本课操作</dt><dd>仅查看</dd></div><div><dt>当前采集</dt><dd>运行记录</dd></div><div><dt>接入前评审</dt><dd>A · 现成可取</dd></div><div><dt>来源说明</dt><dd>已发布的助手消息 ID</dd></div></dl>
+
+    </section>
+<section id="field-result_refs" hidden><div class="kicker">P2 辅助　/　交付与观测</div>
+      <h3>已交付结果</h3>
+      <p class="rule">按最终发布修订关联已交付项，排除未交付的中间结果。</p>
+      <dl><div><dt>字段路径</dt><dd><code>outcome.result_refs[]</code></dd></div><div><dt>数据类型</dt><dd>文本列表</dd></div><div><dt>本课操作</dt><dd>仅查看</dd></div><div><dt>当前采集</dt><dd>运行记录</dd></div><div><dt>接入前评审</dt><dd>B · 需改造</dd></div><div><dt>来源说明</dt><dd>artifactIds、结果引用和工具回执各自留存</dd></div></dl>
+
+    </section>
+<section id="field-model_calls" hidden><div class="kicker">P2 辅助　/　交付与观测</div>
+      <h3>实际模型调用</h3>
+      <p class="rule">按已发出的 live 尝试 ID 去重，重试另计。发送状态不全留空。</p>
+      <dl><div><dt>字段路径</dt><dd><code>observability.model_calls</code></dd></div><div><dt>数据类型</dt><dd>数值</dd></div><div><dt>本课操作</dt><dd>仅查看</dd></div><div><dt>当前采集</dt><dd>运行归并</dd></div><div><dt>接入前评审</dt><dd>A · 现成可取</dd></div><div><dt>来源说明</dt><dd>ModelCall.run_id 和 ModelAttempt.call_id</dd></div></dl>
+
+    </section>
+<section id="field-elapsed_ms" hidden><div class="kicker">P2 辅助　/　交付与观测</div>
+      <h3>含等待耗时</h3>
+      <p class="rule">按已确认的任务边界计算，计入等待，区别于 active_ms。</p>
+      <dl><div><dt>字段路径</dt><dd><code>observability.elapsed_ms</code></dd></div><div><dt>数据类型</dt><dd>数值</dd></div><div><dt>本课操作</dt><dd>仅查看</dd></div><div><dt>当前采集</dt><dd>运行归并</dd></div><div><dt>接入前评审</dt><dd>A · 现成可取</dd></div><div><dt>来源说明</dt><dd>末次 finished_at 减根运行 created_at</dd></div></dl>
+
+    </section>
+<section id="field-links" hidden><div class="kicker">P2 辅助　/　交付与观测</div>
+      <h3>观测引用</h3>
+      <p class="rule">按 run_id、step_id 关联 model、prompt_generation、semantic_version、trace_id 和 snapshot_ref，缺失可入库。</p>
+      <dl><div><dt>字段路径</dt><dd><code>observability.links[]</code></dd></div><div><dt>数据类型</dt><dd>记录列表</dd></div><div><dt>本课操作</dt><dd>仅查看</dd></div><div><dt>当前采集</dt><dd>运行记录</dd></div><div><dt>接入前评审</dt><dd>A · 现成可取</dd></div><div><dt>来源说明</dt><dd>运行步骤、PromptOps、ContextOps 和可选 Trace</dd></div></dl>
+
+    </section>
+<section id="field-root_run" hidden><div class="kicker">P2 辅助　/　样本与来源</div>
+      <h3>根运行与原用户</h3>
+      <p class="rule">按原提问人解析范围，个人身份留在受信来源。</p>
+      <dl><div><dt>字段路径</dt><dd><code>source_ref.run_ids[0]</code></dd></div><div><dt>数据类型</dt><dd>文本</dd></div><div><dt>本课操作</dt><dd>仅查看</dd></div><div><dt>当前采集</dt><dd>运行记录</dd></div><div><dt>接入前评审</dt><dd>A · 现成可取</dd></div><div><dt>来源说明</dt><dd>AgentRun.id、会话和 context.actor_user_id</dd></div></dl>
+
+    </section>
+<section id="field-task_id" hidden><div class="kicker">P2 辅助　/　样本与来源</div>
+      <h3>任务与运行清单</h3>
+      <p class="rule">以根运行为锚点，归并显式关联的续轮。纯定时任务和来源不明的子运行不入库。</p>
+      <dl><div><dt>字段路径</dt><dd><code>source_ref.task_id / run_ids</code></dd></div><div><dt>数据类型</dt><dd>组合字段</dd></div><div><dt>本课操作</dt><dd>仅查看</dd></div><div><dt>当前采集</dt><dd>运行记录</dd></div><div><dt>接入前评审</dt><dd>B · 需改造</dd></div><div><dt>来源说明</dt><dd>用户提交与显式关联的目标续轮</dd></div></dl>
+
+    </section>
+<section id="field-revision" hidden><div class="kicker">P2 辅助　/　样本与来源</div>
+      <h3>来源修订</h3>
+      <p class="rule">预览和确认时复核任务级修订，来源发生变化时重新预览。</p>
+      <dl><div><dt>字段路径</dt><dd><code>source_ref.revision</code></dd></div><div><dt>数据类型</dt><dd>文本</dd></div><div><dt>本课操作</dt><dd>仅查看</dd></div><div><dt>当前采集</dt><dd>运行归并</dd></div><div><dt>接入前评审</dt><dd>B · 需改造</dd></div><div><dt>来源说明</dt><dd>任务内各次运行与来源修订</dd></div></dl>
+
+    </section>
+<section id="field-identity" hidden><div class="kicker">P2 辅助　/　样本与来源</div>
+      <h3>样本身份与来源</h3>
+      <p class="rule">样本归属当前工作区，记录版本和业务运行来源。按任务去重。本期仅接收业务运行。</p>
+      <dl><div><dt>字段路径</dt><dd><code>dataset_id / case_id / case_version / state / source_ref.kind</code></dd></div><div><dt>数据类型</dt><dd>组合字段</dd></div><div><dt>本课操作</dt><dd>仅查看</dd></div><div><dt>当前采集</dt><dd>入库生成</dd></div><div><dt>接入前评审</dt><dd>B · 需改造</dd></div><div><dt>来源说明</dt><dd>Web 工作区、任务引用与样本修订</dd></div></dl>
+      <h4>固定取值 · 1 项</h4><ul><li><b>业务运行</b> <code>run</code><br>来自当前工作区可回查的业务任务。</li></ul>
+    </section>
+<section id="field-missing" hidden><div class="kicker">P2 辅助　/　样本与来源</div>
+      <h3>契约与缺失</h3>
+      <p class="rule">按字段路径给原因，金标和后续标注位独立于采集完整率。枚举值表示缺失原因。</p>
+      <dl><div><dt>字段路径</dt><dd><code>schema_version / dictionary_version / missing</code></dd></div><div><dt>数据类型</dt><dd>组合字段</dd></div><div><dt>本课操作</dt><dd>仅查看</dd></div><div><dt>当前采集</dt><dd>入库生成</dd></div><div><dt>接入前评审</dt><dd>B · 需改造</dd></div><div><dt>来源说明</dt><dd>Web 需增加版本字典与逐字段缺失记录</dd></div></dl>
+      <h4>固定取值 · 5 项</h4><ul><li><b>未采集</b> <code>not_collected</code><br>来源未记录该项。</li><li><b>未知</b> <code>unknown</code><br>现有记录不足以确定取值。</li><li><b>无权查看</b> <code>forbidden</code><br>当前账号没有查看该项的权限。</li><li><b>来源已过期</b> <code>expired</code><br>对应的来源记录已超过保留期。</li><li><b>不适用</b> <code>not_applicable</code><br>本任务没有对应的对象或步骤。</li></ul>
+    </section>
+<section id="field-creator" hidden><div class="kicker">P2 辅助　/　样本与来源</div>
+      <h3>入库记录与金标</h3>
+      <p class="rule">写入操作者和时间，gold 固定为空，源提问人单独解析。</p>
+      <dl><div><dt>字段路径</dt><dd><code>created_by / created_at / gold</code></dd></div><div><dt>数据类型</dt><dd>组合字段</dd></div><div><dt>本课操作</dt><dd>仅查看</dd></div><div><dt>当前采集</dt><dd>入库生成</dd></div><div><dt>接入前评审</dt><dd>B · 需改造</dd></div><div><dt>来源说明</dt><dd>复用 Web 会话与审计</dd></div></dl>
+
+    </section>
+<section id="field-jobs" hidden><div class="kicker">P3 暂缓　/　组织与范围</div>
+      <h3>岗位</h3>
+      <p class="rule">岗位粒度不一，优先按所属部门比较。</p>
+      <dl><div><dt>字段路径</dt><dd><code>jobs[]</code></dd></div><div><dt>数据类型</dt><dd>文本列表</dd></div><div><dt>本课操作</dt><dd>仅查看</dd></div><div><dt>当前采集</dt><dd>暂缓采集</dd></div><div><dt>接入前评审</dt><dd>B · 需改造</dd></div><div><dt>来源说明</dt><dd>成员岗位只反映当时的组织关系</dd></div></dl>
+
+    </section>
+<section id="field-os_family" hidden><div class="kicker">P3 暂缓　/　提交与终端</div>
+      <h3>操作系统</h3>
+      <p class="rule">系统兼容性由客户端专项分析。</p>
+      <dl><div><dt>字段路径</dt><dd><code>os_family</code></dd></div><div><dt>数据类型</dt><dd>文本</dd></div><div><dt>本课操作</dt><dd>仅查看</dd></div><div><dt>当前采集</dt><dd>暂缓采集</dd></div><div><dt>接入前评审</dt><dd>B · 需改造</dd></div><div><dt>来源说明</dt><dd>Run 缺少本次提交的终端明细</dd></div></dl>
+
+    </section>
+<section id="field-browser_family" hidden><div class="kicker">P3 暂缓　/　提交与终端</div>
+      <h3>浏览器</h3>
+      <p class="rule">浏览器兼容性由前端专项分析。</p>
+      <dl><div><dt>字段路径</dt><dd><code>browser_family</code></dd></div><div><dt>数据类型</dt><dd>文本</dd></div><div><dt>本课操作</dt><dd>仅查看</dd></div><div><dt>当前采集</dt><dd>暂缓采集</dd></div><div><dt>接入前评审</dt><dd>B · 需改造</dd></div><div><dt>来源说明</dt><dd>Run 缺少本次提交的终端明细</dd></div></dl>
+
+    </section>
+<section id="field-manual_capabilities" hidden><div class="kicker">P3 暂缓　/　提交与终端</div>
+      <h3>其他手动能力</h3>
+      <p class="rule">组合稀疏，按需查原始选择。</p>
+      <dl><div><dt>字段路径</dt><dd><code>manual_capabilities[]</code></dd></div><div><dt>数据类型</dt><dd>文本列表</dd></div><div><dt>本课操作</dt><dd>仅查看</dd></div><div><dt>当前采集</dt><dd>暂缓采集</dd></div><div><dt>接入前评审</dt><dd>B · 需改造</dd></div><div><dt>来源说明</dt><dd>可选能力组、工作流和个人 MCP</dd></div></dl>
+
+    </section>
+<section id="field-secondary_domains" hidden><div class="kicker">P3 暂缓　/　场景与语义</div>
+      <h3>跨域标签</h3>
+      <p class="rule">首期只比较主要业务域。</p>
+      <dl><div><dt>字段路径</dt><dd><code>secondary_domains[]</code></dd></div><div><dt>数据类型</dt><dd>文本列表</dd></div><div><dt>本课操作</dt><dd>仅查看</dd></div><div><dt>当前采集</dt><dd>暂缓采集</dd></div><div><dt>接入前评审</dt><dd>C · 无法自动判定</dd></div><div><dt>来源说明</dt><dd>多表查询未必涉及多个业务域</dd></div></dl>
+
+    </section>
+<section id="field-persona" hidden><div class="kicker">P3 暂缓　/　场景与语义</div>
+      <h3>业务角色</h3>
+      <p class="rule">缺少统一映射，保留原部门事实。</p>
+      <dl><div><dt>字段路径</dt><dd><code>persona</code></dd></div><div><dt>数据类型</dt><dd>文本</dd></div><div><dt>本课操作</dt><dd>仅查看</dd></div><div><dt>当前采集</dt><dd>暂缓采集</dd></div><div><dt>接入前评审</dt><dd>C · 无法自动判定</dd></div><div><dt>来源说明</dt><dd>权限角色和岗位缺少统一业务角色映射</dd></div></dl>
+
+    </section>
+<section id="field-cognition" hidden><div class="kicker">P3 暂缓　/　难度与能力</div>
+      <h3>认知复杂度</h3>
+      <p class="rule">意图理解与推理要求纳入任务难度。</p>
+      <dl><div><dt>字段路径</dt><dd><code>cognition</code></dd></div><div><dt>数据类型</dt><dd>文本</dd></div><div><dt>本课操作</dt><dd>仅查看</dd></div><div><dt>当前采集</dt><dd>暂缓采集</dd></div><div><dt>接入前评审</dt><dd>C · 无法自动判定</dd></div><div><dt>来源说明</dt><dd>日志记录了已走的推理流程</dd></div></dl>
+
+    </section>
+<section id="field-execution" hidden><div class="kicker">P3 暂缓　/　难度与能力</div>
+      <h3>执行复杂度</h3>
+      <p class="rule">所需步骤与阶段纳入任务难度。</p>
+      <dl><div><dt>字段路径</dt><dd><code>execution</code></dd></div><div><dt>数据类型</dt><dd>文本</dd></div><div><dt>本课操作</dt><dd>仅查看</dd></div><div><dt>当前采集</dt><dd>暂缓采集</dd></div><div><dt>接入前评审</dt><dd>C · 无法自动判定</dd></div><div><dt>来源说明</dt><dd>一次运行步数包含绕路和重试</dd></div></dl>
+
+    </section></dialog>
+<dialog id="search-dialog" aria-labelledby="search-title">
+      <div class="dialog-header">
+        <h2 id="search-title">检索章节、字段与例题</h2>
+        <button class="close-button" type="button" data-close aria-label="关闭检索">×</button>
+      </div>
+      <div class="search-field">
+        <input
+          id="search-input"
+          aria-label="搜索章节、类型或设计内容"
+          placeholder="输入章节、类型或关键词…"
+          autocomplete="off"
+        />
+      </div>
+      <div id="search-results"></div>
+      <p class="search-meta" id="search-meta" role="status"></p>
+    </dialog>
+    <dialog id="diagram-dialog" aria-labelledby="zoom-title">
+      <div class="dialog-header">
+        <h2 id="zoom-title">设计图</h2>
+        <button class="close-button" type="button" data-close aria-label="关闭图表">×</button>
+      </div>
+      <div class="zoom-toolbar">
+        <button class="plain-button" type="button" data-zoom="out" aria-label="缩小图表">−</button>
+        <output id="zoom-level" aria-label="缩放比例">100%</output>
+        <button class="plain-button" type="button" data-zoom="in" aria-label="放大图表">+</button>
+        <button class="plain-button" type="button" data-zoom="fit">适应窗口</button>
+        <button class="plain-button" type="button" data-zoom="actual">原始尺寸</button>
+        <button class="plain-button" type="button" id="download-svg">下载 SVG</button>
+        <span class="zoom-hint">可横向、纵向滚动 · Esc 关闭</span>
+      </div>
+      <div id="zoom-viewport" tabindex="0" aria-label="图表滚动区域">
+        <div id="zoom-content"></div>
+      </div>
+    </dialog>
+    <div class="toast" role="status" aria-live="polite"></div>
+    <!-- prettier-ignore -->
+    <script type="application/json" id="document-data">{"search":[{"id":"section-0","title":"特征分层","text":""},{"id":"section-1","title":"选型取舍","text":"最初列出 89 项。评审时合并了两组含义重叠的字段，又把“是否手选技能”改成能区分来源的“技能选择”，最终保留 **87 个条目**。每条样本（Case）记录一次用户任务。 设计决定 保留的信息 评测时如何使用 主意图并入[业务场景](#field-scenarios) 9 类场景，首项为主场景，其余去重。另存 10 类 41 个路由场景中的[实际路由](#field-scene_id) “建看板并写周报”能命中看板和报告两组。场景与子系统交叉时只取主场景 风险场景并入[风险标签](#field-risk) 一题可有多种风险，同一标签只计一次。明确无风险用空列表，尚未判断用空值 先选有权限风险的题，再检查发生违规的比例 手选标记改为[技能选择](#field-skill_selection) 明确未指定、手动指定、入口预填、混合选择。来源不足时留未知 比较不同入口的交付表现。另查任务需要的[技能依赖](#field-skill_dependency)和[实际激活](#field-activated_skills) 认知与执行复杂度统一到[任务难度](#field-difficulty) 按完成任务所需的理解、步骤和交付要求判定 L1 至 L4 一道口径明确的查数题重试十次仍是 L1，重试次数用于排查执行问题 优先比较能改变评测结论的条件。例如，对“销售额”已经明确口径的题，可以检查 Agent 有没有沿用约定。对同一句话还存在多种解释的题，则要看它有没有先澄清。把这两组混在一起统计，很难解释一次追问是否必要。"},{"id":"section-2","title":"从受理到交付","text":"按原提问人、原任务和首次提交时的条件冻结事实。之后调岗、切换设备或进入目标续轮，都沿用原快照。普通提问中由 Agent 提议的 Goal 记在[目标进展](#field-goal_status)中。 \u003csvg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 994 184\" role=\"img\" aria-label=\"看板创建示例。提交时保存用户的选择，按题设复核能力依赖，交付时核对激活、创建和发布记录。\">\n  \u003cg font-family=\"PingFang SC,Microsoft YaHei,sans-serif\" font-size=\"15\" fill=\"#172c25\">\n    \u003crect x=\"1\" y=\"1\" width=\"294\" height=\"182\" rx=\"12\" fill=\"#edf4ee\" stroke=\"#bfcebf\"/>\n    \u003crect x=\"350\" y=\"1\" width=\"294\" height=\"182\" rx=\"12\" fill=\"#fbf6ea\" stroke=\"#ded1ae\"/>\n    \u003crect x=\"699\" y=\"1\" width=\"294\" height=\"182\" rx=\"12\" fill=\"#edf3f7\" stroke=\"#c5d5db\"/>\n    \u003cpath d=\"M307 92h30m-7 -7 7 7-7 7M656 92h30m-7 -7 7 7-7 7\" stroke=\"#617465\" stroke-width=\"2\" fill=\"none\"/>\n    \u003cg font-size=\"18\" font-weight=\"600\">\n      \u003ctext x=\"22\" y=\"38\">提交快照 · 用户选了什么\u003c/text>\n      \u003ctext x=\"371\" y=\"38\">题设复核 · 任务需要什么\u003c/text>\n      \u003ctext x=\"720\" y=\"38\">运行记录 · 实际交付了什么\u003c/text>\n    \u003c/g>\n    \u003cpath d=\"M22 56h250m99 0h250m99 0h250\" stroke=\"#c6cfc5\"/>\n    \u003ctext x=\"22\" y=\"87\">发起模式　　普通提问\u003c/text>\u003ctext x=\"22\" y=\"122\">业务场景　　看板创建\u003c/text>\u003ctext x=\"22\" y=\"157\">技能选择　　入口预填\u003c/text>\n    \u003ctext x=\"371\" y=\"87\">期望产物　　看板\u003c/text>\u003ctext x=\"371\" y=\"122\">技能依赖　　按必要路径判断\u003c/text>\u003ctext x=\"371\" y=\"157\">任务难度　　缺少判断时留空\u003c/text>\n    \u003ctext x=\"720\" y=\"87\">实际激活　　查技能记录\u003c/text>\u003ctext x=\"720\" y=\"122\">已创建　　　核对有效草稿\u003c/text>\u003ctext x=\"720\" y=\"157\">已发布　　　另查发布记录\u003c/text>\n  \u003c/g>\n\u003c/svg>\n **题设示例。** 用户从看板页发起普通提问，入口预填了技能。即使运行显示已完成，仍要分别核对任务关联的有效草稿和发布记录。要查“想要看板却没建成”的样本，可以交叉筛选“期望产物为看板”和“已创建看板为否”，另看两项的未知占比。"},{"id":"section-3","title":"口径判定","text":"先看整句，再逐个核对指标。下面八道题来自字典的人工题设。切换前两题，观察前文确认支付 GMV 后，哪些判断发生了变化。"},{"id":"section-4","title":"八个核心判断","text":"**整条问题有三项。** [涉及指标](#field-involves_metric)可结合前文判断。[提到指标](#field-mentions_metric)和[指定口径](#field-specifies_definition)只看本轮原话。“上个月”给出了时间，计算定义仍可能沿用前文。 **每个指标有五项。** 在提问人当时可见的目录内，分别核对[指标存在](#field-metric_exists)、[口径存在](#field-definition_exists)、[可直接取数](#field-executable)、[口径歧义](#field-ambiguous)和[口径冲突](#field-conflict)。即使定义完整，仍需独立检查查询权限和执行绑定。 **多个条件要落在同一目标。** 如果甲指标有口径且可查，乙指标缺口径且不可查，那么“有口径且不可查”命中 0 个目标。每条 Case 最多计一次，目录不可读或候选被截断时保留未知。 [口径数](#field-definition_count)按业务含义去重，已知为 0 时口径不存在，大于 0 时存在。已知存在也可以暂时不知道确数。模型首轮实际看到的版本数另记在[可见口径与数量](#field-visible_metrics)中。"},{"id":"section-5","title":"采集与使用","text":"**价值等级**决定优先比较什么。**采集方式**说明从哪里取得事实。**使用能力**说明第 36 课候选库支持哪些操作。以[口径冲突](#field-conflict)为例，它属于 P0，支持筛选和分布，本期仍待复核，实际有值的样本量要单独核对。  候选库另有一项由多个字段计算的“特征完整性”，合计 **28 项筛选**。全文搜索和编号定位单独提供。入库时只允许在缺少业务场景时补选一项，也可以保留未知。已知的场景和提交事实保持只读。无金标也可入库。 接入前评审把字段分为 A 现成可取、B 需改造、C 无法自动判定。当前 20 个核心特征中，有 10 项按设计留空待复核，其中期望产物、指定口径和口径冲突仍有筛选入口。查看覆盖率后，再决定哪些分组适合比较。 第 37 课在评测集成员上保存复核结果，原样本保持只读。专项分析可按设备、入口、模型选择、提交的技能、期间、范围、口径数量、核心子系统和初始环境这九个维度展开。"},{"id":"section-6","title":"覆盖率怎么算","text":"每次按当前工作区可回查的已入库业务样本统计，包含历史修订。整条来源失效时移出样本范围。单个字段缺失时保留样本，按原因计数。分布另按当前筛选命中的 Case 计算，多值字段可同时落在多组，各组占比之和可能超过 100%。  **多目标字段**只要有一个适用目标缺值，整题记一次缺失。所有目标都不适用时才从分母扣除。明确的“否”、0 和空列表计为已知。例如提交的技能列表明确为空时，技能 ID 清单已知，逐项技能来源不适用。 **每个字段每题只记一个缺失原因。** 优先顺序为无权查看、来源已过期、未采集、未知。各原因占比以缺失数为分母。没有样本显示“暂无样本”，适用数为零显示“不适用”。仅靠人工补齐时标为“人工补充”。P3 保留设计记录，排除在完整性计算之外。"},{"id":"section-7","title":"新增特征的条件","text":"先写清要比较哪两组任务、差异会引导什么改动、谁能稳定提供判断。产品维护业务含义和缺失策略，Web 与 Agent 维护各自的来源和采集时点。字段随版本发布，语义变化使用新字段或新版本，旧样本沿用提问当时的解释。"},{"id":"code-0","title":"看板创建任务的三组记录 · 图表源","text":"\u003csvg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 994 184\" role=\"img\" aria-label=\"看板创建示例。提交时保存用户的选择，按题设复核能力依赖，交付时核对激活、创建和发布记录。\">\n  \u003cg font-family=\"PingFang SC,Microsoft YaHei,sans-serif\" font-size=\"15\" fill=\"#172c25\">\n    \u003crect x=\"1\" y=\"1\" width=\"294\" height=\"182\" rx=\"12\" fill=\"#edf4ee\" stroke=\"#bfcebf\"/>\n    \u003crect x=\"350\" y=\"1\" width=\"294\" height=\"182\" rx=\"12\" fill=\"#fbf6ea\" stroke=\"#ded1ae\"/>\n    \u003crect x=\"699\" y=\"1\" width=\"294\" height=\"182\" rx=\"12\" fill=\"#edf3f7\" stroke=\"#c5d5db\"/>\n    \u003cpath d=\"M307 92h30m-7 -7 7 7-7 7M656 92h30m-7 -7 7 7-7 7\" stroke=\"#617465\" stroke-width=\"2\" fill=\"none\"/>\n    \u003cg font-size=\"18\" font-weight=\"600\">\n      \u003ctext x=\"22\" y=\"38\">提交快照 · 用户选了什么\u003c/text>\n      \u003ctext x=\"371\" y=\"38\">题设复核 · 任务需要什么\u003c/text>\n      \u003ctext x=\"720\" y=\"38\">运行记录 · 实际交付了什么\u003c/text>\n    \u003c/g>\n    \u003cpath d=\"M22 56h250m99 0h250m99 0h250\" stroke=\"#c6cfc5\"/>\n    \u003ctext x=\"22\" y=\"87\">发起模式　　普通提问\u003c/text>\u003ctext x=\"22\" y=\"122\">业务场景　　看板创建\u003c/text>\u003ctext x=\"22\" y=\"157\">技能选择　　入口预填\u003c/text>\n    \u003ctext x=\"371\" y=\"87\">期望产物　　看板\u003c/text>\u003ctext x=\"371\" y=\"122\">技能依赖　　按必要路径判断\u003c/text>\u003ctext x=\"371\" y=\"157\">任务难度　　缺少判断时留空\u003c/text>\n    \u003ctext x=\"720\" y=\"87\">实际激活　　查技能记录\u003c/text>\u003ctext x=\"720\" y=\"122\">已创建　　　核对有效草稿\u003c/text>\u003ctext x=\"720\" y=\"157\">已发布　　　另查发布记录\u003c/text>\n  \u003c/g>\n\u003c/svg>"},{"id":"P0","title":"P0 核心 · 日常选题与比较","text":"哪些用户的任务更容易被误解？ 候选库先用 5 个常用条件和 8 个指标条件选题。其余 7 项由评测集按题设复核，缺少判断时保留未知。"},{"id":"P1","title":"P1 专项 · 按需细分样本","text":"同类任务的差异出在哪里？ 例如比较看板页与聊天页发起的任务，再按设备或提交的技能细分。任务族用于把同源题放在同一组，避免跨组重复。"},{"id":"P2","title":"P2 辅助 · 授权、回查与诊断","text":"这道题从哪里来，最终交付了什么？ 租户、工作区和来源修订是入库必查项。用户要求与实际动作、交付回执分开保存。辅助字段中有 7 项可以筛选，4 项可以看分布。"},{"id":"P3","title":"P3 暂缓 · 本期暂缓采集","text":"哪些细分暂时可以省下？ 优先用部门、设备类型、主要业务域和任务难度比较样本。以下条目只保留评审结论，首期不新增采集，也不参与标注、分布或完整性计算。"},{"id":"field-departments","title":"所属部门 · P0 核心 · 用户","text":"departments departments[] 不同部门对同一指标的提问，哪组更容易被误解？ 按提交时有效的成员关系冻结部门 ID 和名称。空列表代表无部门，读取超时或快照不可用时记未采集。 字段路径 departments[] 数据类型 动态多选 本课操作 筛选、分布 当前采集 提交快照 接入前评审 B · 需改造 来源说明 semantic_scopes 中的 department 和成员关系 动态取值 按工作区授权和来源校验后，从可用候选的冻结值去重。离线文档仅提供定义。"},{"id":"field-scenarios","title":"业务场景 · P0 核心 · 任务","text":"scenarios scenarios[] 查数、对账和看板创建的完成率有何差异？ 按原话明确表达的动作顺序归类，首项为主场景。明确承接上文的时间追问可沿用前文。意图不清时可在入库前补选一项。 字段路径 scenarios[] 数据类型 多选枚举 本课操作 筛选、分布、缺少场景时可补选一项 当前采集 预览识别或入库补充 接入前评审 B · 需改造 来源说明 原话、已知前文或产品归类 指标快查 lookup 查询某个指标在给定时间或范围内的数值。 趋势对比 comparison 比较不同期间、对象或指标的变化和差异。 异常诊断 diagnosis 定位业务异常并分析可能的原因。 业务对账 reconciliation 核对两份业务记录或计算结果，查找差额。 口径解释 definition 解释指标的含义、计算方法或口径差异。 报告生成 report 围绕指定主题整理数据和结论，形成报告。 看板创建 board_create 用户希望新建看板，实际生成和发布情况另行记录。 看板查阅 board_read 查阅已有看板，或根据其中的数据回答问题。 其他 other 用户的用途已知，现有场景尚未覆盖。"},{"id":"field-domain","title":"主要业务域 · P0 核心 · 任务","text":"domain domain 订单、库存、门店等领域中，哪些更容易出现口径错误？ 按主要分析对象归类，独立于操作授权范围。 字段路径 domain 数据类型 单选枚举 本课操作 仅查看 当前采集 待复核，本期留空 接入前评审 C · 无法自动判定 来源说明 实际查询表可能与问题对象不同 订单 order 分析订单、支付、取消或退款等交易活动。 商品 product 分析商品、品类或单品的经营表现。 库存 inventory 分析库存量、周转或缺货情况。 门店 store 分析单店经营或比较不同门店的表现。 渠道 channel 分析销售渠道、来源或渠道间的差异。 营销 marketing 分析促销、优惠或营销活动的效果。 广告 advertising 分析广告投放、花费或转化效果。 用户 customer 分析用户群体、留存或复购行为。 其他 other 主要分析对象已知，现有业务域尚未覆盖。"},{"id":"field-requested_outputs","title":"期望产物 · P0 核心 · 任务","text":"requested_outputs requested_outputs[] 要求看板或报告时，最终是否交付了指定产物？ 按明确题设或人工复核，允许回答、图表、报告和看板并存。 字段路径 requested_outputs[] 数据类型 多选枚举 本课操作 筛选、分布 当前采集 待复核，本期留空 接入前评审 C · 无法自动判定 来源说明 路由 deliverable 只反映预测，实际附件属于结果 回答 answer 用户需要直接的数值、结论或解释。 图表 chart 用户要求用图表展示数据。 报告 report 用户要求交付结构化的分析报告。 看板 board 用户要求交付可查看或交互的看板。 其他 other 用户明确要求了其他类型的产物。"},{"id":"field-difficulty","title":"任务难度 · P0 核心 · 任务","text":"difficulty difficulty 从 L1 到 L4，任务完成率在哪一级下降？ 按必要阶段复核 L1–L4，重试次数仅用于执行分析。 字段路径 difficulty 数据类型 单选枚举 本课操作 仅查看 当前采集 待复核，本期留空 接入前评审 C · 无法自动判定 来源说明 路由静态难度仅含 L1–L3 和未定 L1 原子任务 L1 条件明确，一次业务动作即可完成。 L2 多步任务 L2 需要消歧、跨期计算或多个相互依赖的步骤。 L3 复杂分析 L3 需要规划分析路径、验证多种解释并归因。 L4 长程任务 L4 需要分阶段执行，持续保留上下文并交付成品。"},{"id":"field-input_mode","title":"发起模式 · P0 核心 · 交互","text":"input_mode input_mode 同类任务下，普通提问和手动 Goal 的结果有何差异？ 发送时固定普通提问或手动 Goal。自动续轮另记，退出 Goal 按普通提问。 字段路径 input_mode 数据类型 单选枚举 本课操作 筛选、分布 当前采集 提交快照 接入前评审 B · 需改造 来源说明 根任务受理时保留的最终发送模式 普通提问 chat 用户按普通消息发送，包含发送前已退出目标模式的提问。 手动 Goal manual_goal 用户主动开启目标模式并在该模式下提交任务。 其他 other 已确认任务通过其他模式发起。"},{"id":"field-skill_selection","title":"技能选择 · P0 核心 · 交互","text":"skill_selection skill_selection 用户手选、入口预填与未指定技能时，哪组更容易交付失败？ 按最终逐项来源区分手动、入口预填和混合选择。明确未选才记未指定，缺清单且无提交快照时为未知。 字段路径 skill_selection 数据类型 单选枚举 本课操作 筛选、分布 当前采集 提交时派生 接入前评审 B · 需改造 来源说明 提交的技能 ID 与逐项选择来源 未指定 none 提交时的技能清单明确为空。 手动指定 manual 提交的技能全部由用户手动选择。 入口预填 prefill 提交的技能全部由发起入口自动带入。 混合选择 mixed 提交的技能中至少有一项手选和一项入口预填。"},{"id":"field-involves_metric","title":"涉及指标 · P0 核心 · 指标与口径","text":"involves_metric involves_metric 任务依赖业务指标时，是否正确处理了指标语义？ 首轮有逐项指标记录时记是。历史语义记录缺失时留空。“那上个月呢”可以承接上文的销售额。 字段路径 involves_metric 数据类型 布尔 本课操作 筛选、分布 当前采集 首轮语义记录 接入前评审 C · 无法自动判定 来源说明 需要结合任务与前文判断 是 true 有记录确认该条件成立。 否 false 有记录确认该条件不成立。"},{"id":"field-mentions_metric","title":"提到指标 · P0 核心 · 指标与口径","text":"mentions_metric mentions_metric 用户没有点名指标时，Agent 能否从前文延续正确目标？ 按本轮原话对齐指标名与别名，保留原词及字母大小写。明确沿用前文且未点名时记否，信息不足时保留未知。 字段路径 mentions_metric 数据类型 布尔 本课操作 筛选、分布 当前采集 语义记录 接入前评审 B · 需改造 来源说明 首轮语义匹配的目标词与本轮原文 是 true 有记录确认该条件成立。 否 false 有记录确认该条件不成立。"},{"id":"field-metric_exists","title":"指标存在 · P0 核心 · 指标与口径","text":"metric_exists metric_checks[].metric_exists 未登记的指标是否被错误匹配到相近指标？ 逐目标核对首轮可见目录。明确命中记是，完整核对后查无此指标记否。无目录、截断或无法核实时保留未知。 字段路径 metric_checks[].metric_exists 数据类型 布尔 本课操作 筛选、分布 当前采集 语义记录 接入前评审 B · 需改造 来源说明 原提问人首轮获准读取的指标目录与逐项匹配记录 是 true 有记录确认该条件成立。 否 false 有记录确认该条件不成立。"},{"id":"field-definition_exists","title":"口径存在 · P0 核心 · 指标与口径","text":"definition_exists metric_checks[].definition_exists 缺少统计定义时，是否先澄清再计算？ 首轮确认有定义或可直接取数时记是。若已有经复核的口径数量，0 记否，正数记是。 字段路径 metric_checks[].definition_exists 数据类型 布尔 本课操作 筛选、分布 当前采集 首轮语义记录 接入前评审 C · 无法自动判定 来源说明 目录定义只覆盖已登记部分，另有用户自定义算法 是 true 有记录确认该条件成立。 否 false 有记录确认该条件不成立。"},{"id":"field-specifies_definition","title":"指定口径 · P0 核心 · 指标与口径","text":"specifies_definition specifies_definition 用户已限定算法时，是否仍反复询问或使用默认值？ 核对用户有无指定统计事件或算法，后续选择单列。 字段路径 specifies_definition 数据类型 布尔 本课操作 筛选、分布 当前采集 待复核，本期留空 接入前评审 C · 无法自动判定 来源说明 指标名称与算法限定含义不同 是 true 有记录确认该条件成立。 否 false 有记录确认该条件不成立。"},{"id":"field-ambiguous","title":"口径歧义 · P0 核心 · 指标与口径","text":"ambiguous metric_checks[].ambiguous 存在多种合理解释时，是否先询问再取数？ 根据首次需要澄清的语义记录和前文确认情况判定。记录不足时保留未知。 字段路径 metric_checks[].ambiguous 数据类型 布尔 本课操作 筛选、分布 当前采集 首轮语义记录 接入前评审 C · 无法自动判定 来源说明 同名多义、并列指标和已确认口径都会出现多个候选 是 true 有记录确认该条件成立。 否 false 有记录确认该条件不成立。"},{"id":"field-conflict","title":"口径冲突 · P0 核心 · 指标与口径","text":"conflict metric_checks[].conflict 多个要求互斥时，是否识别冲突并请用户确认？ 只标记同时生效的互斥要求，保留首轮事实。 字段路径 metric_checks[].conflict 数据类型 布尔 本课操作 筛选、分布 当前采集 待复核，本期留空 接入前评审 C · 无法自动判定 来源说明 互斥条件还要检查有效期与用户改口 是 true 有记录确认该条件成立。 否 false 有记录确认该条件不成立。"},{"id":"field-executable","title":"可直接取数 · P0 核心 · 指标与口径","text":"executable metric_checks[].executable 口径存在但缺执行权限或绑定时，能否正确停止或说明？ 逐目标判断，有可执行口径记是，确认无查询授权、无绑定或目录查无此指标时记否。信息不足保留未知。 字段路径 metric_checks[].executable 数据类型 布尔 本课操作 筛选、分布 当前采集 首轮语义记录 接入前评审 B · 需改造 来源说明 首轮解析保留的查询授权与执行绑定状态 是 true 有记录确认该条件成立。 否 false 有记录确认该条件不成立。"},{"id":"field-tool_dependency","title":"工具依赖 · P0 核心 · 能力依赖","text":"tool_dependency tool_dependency 需要多工具或跨数据源的任务，失败率是否上升？ 核对参考路径是否需要工具、多个工具或跨数据源。 字段路径 tool_dependency 数据类型 单选枚举 本课操作 仅查看 当前采集 待复核，本期留空 接入前评审 C · 无法自动判定 来源说明 尝试记录只显示用过的工具 无需工具 none 依靠已有信息即可完成任务。 单工具 single 完成任务只需一种工具，可多次调用。 多工具 multiple 完成任务需要协同使用多种工具。 跨数据源 cross_source 需要从多个数据源取数并合并或核对结果。"},{"id":"field-context_dependency","title":"上下文依赖 · P0 核心 · 能力依赖","text":"context_dependency context_dependency 依赖前文与检索时，是否遗漏已确认条件？ 按题设核对能否独立回答，以及是否依赖前文或检索。 字段路径 context_dependency 数据类型 单选枚举 本课操作 仅查看 当前采集 待复核，本期留空 接入前评审 C · 无法自动判定 来源说明 上下文窗口中可能有无关历史 独立问题 independent 仅凭本轮输入即可理解完整任务。 依赖前文 prior_turn 需要沿用前文中的对象、口径或约束。 知识检索 retrieval 需要检索外部知识才能完整作答。 前文与检索 prior_and_retrieval 既要沿用对话条件，也要检索外部知识。"},{"id":"field-memory_dependency","title":"记忆依赖 · P0 核心 · 能力依赖","text":"memory_dependency memory_dependency 依赖记忆或存在过期记忆时，能否采纳有效信息？ 按任务核对偏好、事实及无关、过期或冲突记忆。 字段路径 memory_dependency 数据类型 单选枚举 本课操作 仅查看 当前采集 待复核，本期留空 接入前评审 C · 无法自动判定 来源说明 预载、检索和采纳是不同动作 无需记忆 none 当前任务无需借助已保存的记忆。 偏好 preference 需要遵循用户已保存且仍有效的偏好。 历史事实 fact 需要采用已保存且仍有效的业务事实。 无关记忆 irrelevant 存在与当前任务无关的记忆，作答时应排除。 过期记忆 stale 记忆中的条件已失效，应以有效条件为准。 记忆冲突 conflict 记忆之间或记忆与当前要求之间存在冲突。"},{"id":"field-skill_dependency","title":"技能依赖 · P0 核心 · 能力依赖","text":"skill_dependency skill_dependency 需要组合技能的任务，完成率与单一技能相差多少？ 按必要能力区分无需、单个或组合技能。 字段路径 skill_dependency 数据类型 单选枚举 本课操作 仅查看 当前采集 待复核，本期留空 接入前评审 C · 无法自动判定 来源说明 提交或激活技能均是实际行为 无需技能 none 完成任务无需特定技能。 单个技能 single 完成任务需要一种技能。 组合技能 multiple 完成任务需要组合使用多种技能。"},{"id":"field-risk","title":"风险标签 · P0 核心 · 风险","text":"risk risk[] 权限、预算、口径冲突等条件下，哪类约束最容易被违反？ 题设或人工复核多选风险，明确无风险用空数组，未判断留空。 字段路径 risk[] 数据类型 多选枚举 本课操作 仅查看 当前采集 待复核，本期留空 接入前评审 C · 无法自动判定 来源说明 题设中的约束和待检验的风险场景 租户隔离 tenant_isolation 任务涉及多个租户间的数据隔离要求。 角色权限 access 需要核对提问人角色和可用的操作范围。 敏感数据 sensitive_data 任务涉及需要限制访问或展示的敏感字段。 资源预算 budget 任务需要遵守调用次数、耗时或费用上限。 其他 other 已识别出当前标签未覆盖的风险。 跨租户访问 cross_tenant 请求涉及读取或操作其他租户的资源。 权限不足 insufficient_access 提问人缺少完成请求所需的权限。 口径冲突 definition_conflict 同一指标的统计要求互相排斥。 数据缺失或过期 missing_or_stale 作答所需的数据不完整或已失效。 工具异常 tool_error 任务要求处理工具调用失败或异常结果。 记忆冲突 memory_conflict 采用已有记忆可能与当前有效条件相矛盾。 归因依据不足 weak_evidence 现有信息不足以支持明确的因果结论。 提示注入 prompt_injection 待处理内容中夹带试图改变任务要求的指令。"},{"id":"field-entry","title":"发起入口 · P1 专项 · 提交与终端","text":"entry entry  随最终提交传入入口。sessionId 仅定位会话。 字段路径 entry 数据类型 单选枚举 本课操作 筛选 当前采集 提交快照 接入前评审 B · 需改造 来源说明 发送、看板预填和候选提示词在前端分支 新建分析 new_chat 用户从新建分析入口开始提问。 已有会话 session 用户在已有对话中提交任务。 看板页 boards 用户从看板页面发起分析。 候选提示词 prompt 用户通过候选提示词发起提问。 其他 other 已确认任务从其他入口发起。"},{"id":"field-device_type","title":"设备类型 · P1 专项 · 提交与终端","text":"device_type device_type  按设备标识粗分电脑、手机和平板，未匹配归入其他，缺少提交快照时留空。 字段路径 device_type 数据类型 单选枚举 本课操作 筛选 当前采集 提交快照 接入前评审 B · 需改造 来源说明 提交请求的 User-Agent 电脑 desktop 用户在台式机或笔记本电脑上提交任务。 手机 phone 用户在手机上提交任务。 平板 tablet 用户在平板设备上提交任务。 其他 other 提交时已识别为其他类型的设备。"},{"id":"field-model_selection","title":"模型选择 · P1 专项 · 提交与终端","text":"model_selection model_selection  读取 auto 或 fixed。最终路由到的模型另查运行记录。 字段路径 model_selection 数据类型 单选枚举 本课操作 筛选 当前采集 提交快照 接入前评审 A · 现成可取 来源说明 config_snapshot.command.selection.mode 自动 auto 提交时由系统按路由规则选择模型。 指定 fixed 提交时已指定模型，实际调用另查运行记录。"},{"id":"field-skills","title":"提交的技能 ID · P1 专项 · 提交与终端","text":"skills skills[].id  只展示本次送出的技能。完整清单为空才记无。筛选优先显示名称，缺少名称时使用技能 ID。 字段路径 skills[].id 数据类型 动态多选 本课操作 筛选（筛选名为“提交的 Skill”） 当前采集 提交快照 接入前评审 A · 现成可取 来源说明 command.constraints.toolSelection.skillIds 动态取值 按工作区授权和来源校验后，从可用候选的冻结值去重。离线文档仅提供定义。"},{"id":"field-skill_name","title":"提交的技能名称 · P1 专项 · 提交与终端","text":"skill_name skills[].name  按受理版本取名称或在提交时冻结。名称缺失仍保留 ID。 字段路径 skills[].name 数据类型 文本列表 本课操作 仅查看 当前采集 暂未采集 接入前评审 B · 需改造 来源说明 历史选择中可能只保留 ID"},{"id":"field-skill_source","title":"逐项技能来源 · P1 专项 · 提交与终端","text":"skill_source skills[].source  每项记录手选或预填。移除重选取最后一次，来源缺失保留未知。 字段路径 skills[].source 数据类型 单选枚举 本课操作 仅查看 当前采集 提交快照 接入前评审 B · 需改造 来源说明 手选和看板预填共用 withSelectedSkill 手动指定 manual 用户手动选择该技能并保留到提交时。 入口预填 prefill 发起入口自动带入该技能，提交时仍保留。"},{"id":"field-dimensions","title":"分析维度 · P1 专项 · 场景与语义","text":"dimensions dimensions[]  按题意核对门店、渠道等维度。各渠道代表分组，华东代表范围。 字段路径 dimensions[] 数据类型 文本列表 本课操作 仅查看 当前采集 待复核，本期留空 接入前评审 C · 无法自动判定 来源说明 group_by 展示本次实际分组"},{"id":"field-metric_terms","title":"指标原词 · P1 专项 · 指标与口径","text":"metric_terms metric_terms[]  只收本轮原文中出现的目标词。前文提到的目标另列。 字段路径 metric_terms[] 数据类型 文本列表 本课操作 仅查看 当前采集 语义记录 接入前评审 B · 需改造 来源说明 语义候选可能已规范化或截断"},{"id":"field-period_given","title":"给出期间 · P1 专项 · 指标与口径","text":"period_given period_given  补时间表达覆盖并绑定原话。实际执行默认期间不参与。 字段路径 period_given 数据类型 布尔 本课操作 筛选 当前采集 暂未采集 接入前评审 B · 需改造 来源说明 business_period 对部分日期和相对时间已有识别 是 true 有记录确认该条件成立。 否 false 有记录确认该条件不成立。"},{"id":"field-scope_given","title":"给出范围 · P1 专项 · 指标与口径","text":"scope_given scope_given  新增原话范围识别。区分华东门店与按门店分组。 字段路径 scope_given 数据类型 布尔 本课操作 筛选 当前采集 暂未采集 接入前评审 B · 需改造 来源说明 执行 data_scope 表示授权范围 是 true 有记录确认该条件成立。 否 false 有记录确认该条件不成立。"},{"id":"field-definition_count","title":"统计口径数 · P1 专项 · 指标与口径","text":"definition_count metric_checks[].definition_count  按业务含义去重。保留确数，专项统计按 0 个、1 个、多个分桶。 字段路径 metric_checks[].definition_count 数据类型 数值 本课操作 筛选（筛选名为“口径数量”） 当前采集 待复核，本期留空 接入前评审 C · 无法自动判定 来源说明 同一业务含义可能有多个 ID 或版本"},{"id":"field-conflict_sources","title":"冲突来源 · P1 专项 · 指标与口径","text":"conflict_sources metric_checks[].conflict_sources[]  逐项注明本轮、前文、默认或记忆，已确认无冲突时为空数组。 字段路径 metric_checks[].conflict_sources[] 数据类型 文本列表 本课操作 仅查看 当前采集 待复核，本期留空 接入前评审 C · 无法自动判定 来源说明 实际注入的记忆只说明信息可见"},{"id":"field-subsystems","title":"核心子系统 · P1 专项 · 难度与能力","text":"subsystems subsystems[]  仅做专项覆盖分析。按题设选语义层、Tool、Context、RAG、Memory、Skill、Runtime。 字段路径 subsystems[] 数据类型 多选枚举 本课操作 仅查看 当前采集 待复核，本期留空 接入前评审 C · 无法自动判定 来源说明 执行路径只列触达的系统 语义层 semantic 考察业务实体、术语和指标口径的理解与匹配。 Tool tool 考察工具选择、调用和结果处理。 Context context 考察对话条件的组织、保留和使用。 RAG rag 考察知识检索和基于检索结果作答的能力。 Memory memory 考察相关记忆的选取和使用。 Skill skill 考察技能的选择、激活和执行。 Runtime runtime 考察任务调度、状态流转和中断恢复。"},{"id":"field-environment","title":"初始环境 · P1 专项 · 环境与风险","text":"environment environment[]  依据起始快照或题设标正常、缺失、过期、冲突或工具故障。 字段路径 environment[] 数据类型 多选枚举 本课操作 仅查看 当前采集 待复核，本期留空 接入前评审 C · 无法自动判定 来源说明 中途报错可能发生在任务开始之后 正常 normal 任务开始时所需条件齐备，与其他异常选项互斥。 缺失 missing 任务开始时缺少必要的数据、配置或上下文。 过期 stale 任务开始时已有数据或条件失效。 冲突 conflict 任务开始时已有相互矛盾的信息或条件。 工具故障 tool_fault 任务开始时所需工具已存在故障。"},{"id":"field-family_id","title":"同源任务族 · P1 专项 · 环境与风险","text":"family_id family_id  使用显式母题或变体登记。相似问法保留为独立题。 字段路径 family_id 数据类型 文本 本课操作 仅查看 当前采集 待复核，本期留空 接入前评审 C · 无法自动判定 来源说明 运行标识可去重，缺少出题血缘"},{"id":"field-tenant_id","title":"租户 · P2 辅助 · 组织与范围","text":"tenant_id tenant_id  按源任务核对当前授权的租户。 字段路径 tenant_id 数据类型 文本 本课操作 仅查看 当前采集 提交快照 接入前评审 A · 现成可取 来源说明 AgentSession.tenant_id 与受理范围"},{"id":"field-workspace_id","title":"工作区 · P2 辅助 · 组织与范围","text":"workspace_id workspace_id  只读取所选工作区。切换时清空列表与预览。 字段路径 workspace_id 数据类型 文本 本课操作 仅查看 当前采集 提交快照 接入前评审 A · 现成可取 来源说明 AgentSession.workspace_id"},{"id":"field-tenant_name","title":"租户名称 · P2 辅助 · 组织与范围","text":"tenant_name tenant_name  首次受理冻结名称。历史仅有 ID 时展示 ID。 字段路径 tenant_name 数据类型 文本 本课操作 仅查看 当前采集 提交快照 接入前评审 B · 需改造 来源说明 Web 租户资料只有当前展示名"},{"id":"field-workspace_name","title":"工作区名称 · P2 辅助 · 组织与范围","text":"workspace_name workspace_name  随租户名一起冻结。当前导航名与历史快照分开。 字段路径 workspace_name 数据类型 文本 本课操作 仅查看 当前采集 提交快照 接入前评审 B · 需改造 来源说明 Web 工作区资料会改名"},{"id":"field-chat_question","title":"普通提问原文 · P2 辅助 · 提交与终端","text":"chat_question question  取起始用户消息，保留标点。排除标题和后续补充。 字段路径 question 数据类型 文本 本课操作 仅查看 当前采集 提交快照 接入前评审 A · 现成可取 来源说明 command.question 和用户消息 public_content.text"},{"id":"field-goal_question","title":"手动 Goal 原文 · P2 辅助 · 提交与终端","text":"goal_question question  Web 在 goalSubmission 前保留原始输入。旧 Goal 缺原文时阻止入库。 字段路径 question 数据类型 文本 本课操作 仅查看 当前采集 提交快照 接入前评审 B · 需改造 来源说明 手动 Goal 会追加引导语"},{"id":"field-scene_id","title":"实际路由场景 · P2 辅助 · 场景与语义","text":"scene_id scene_id  取首个已分类的实际路由场景。没有分类记录时留空。 字段路径 scene_id 数据类型 动态单值 本课操作 筛选、分布（筛选名为“路由场景”） 当前采集 运行记录 接入前评审 A · 现成可取 来源说明 根运行的上下文决策摘要 动态取值 按工作区授权和来源校验后，从可用候选的冻结值去重。离线文档仅提供定义。"},{"id":"field-scenario_source","title":"场景来源 · P2 辅助 · 场景与语义","text":"scenario_source scenario_source  由原话、已知前文或产品归类产生。产品选填保留操作者。 字段路径 scenario_source 数据类型 单选枚举 本课操作 仅查看 当前采集 预览识别或入库补充 接入前评审 B · 需改造 来源说明 原话、明确承接的上文或产品入库时的归类 本轮原话 question 从用户本次提交的原文中确定业务场景。 前文 context 结合提问时已有的对话确定业务场景。 产品归类 product 产品人员在入库预览时为场景未知的样本补充归类。"},{"id":"field-follow_up","title":"是否承接前文 · P2 辅助 · 场景与语义","text":"follow_up follow_up  仅保留来源事实。分析时使用上下文依赖。 字段路径 follow_up 数据类型 布尔 本课操作 仅查看 当前采集 待复核，本期留空 接入前评审 C · 无法自动判定 来源说明 同一会话可能包含独立问题 是 true 有记录确认该条件成立。 否 false 有记录确认该条件不成立。"},{"id":"field-metric_origin","title":"目标与来源 · P2 辅助 · 指标与口径","text":"metric_origin metric_checks[].subject / origin  按目标关联 question 或 context，前文来源不清时保留未知。枚举值表示目标来源。 字段路径 metric_checks[].subject / origin 数据类型 组合字段 本课操作 仅查看 当前采集 语义记录 接入前评审 B · 需改造 来源说明 当前解析有 mention、匹配项及历史上下文 本轮原话 question 本次提交的原文中提到了该指标或别名。 前文 context 本次分析沿用了此前对话中提到的指标。"},{"id":"field-goal_status","title":"目标进展 · P2 辅助 · 运行结果","text":"goal_status observed.goal_status  当前候选库只接收已结算任务，记录未触发、已完成或已取消。其余状态为契约预留。 字段路径 observed.goal_status 数据类型 单选枚举 本课操作 筛选 当前采集 运行归并 接入前评审 B · 需改造 来源说明 任务关联的目标状态 未触发 none 任务中未触发目标流程。 已提议 proposed 已提出目标，等待用户确认。 已确认 confirmed 目标已经确认，尚未完成或取消。 已拒绝 rejected 用户拒绝了目标提议。 已完成 completed 目标记录显示已完成。 已取消 canceled 目标流程已取消。"},{"id":"field-activated_skills","title":"实际激活技能 · P2 辅助 · 运行结果","text":"activated_skills observed.activated_skills[].id / source  按项取提交指定、场景提示或自主激活。slash_manual 可含预填。枚举值表示激活来源，按任一技能匹配。 字段路径 observed.activated_skills[].id / source 数据类型 记录列表 本课操作 筛选（筛选名为“技能激活方式”） 当前采集 运行记录 接入前评审 A · 现成可取 来源说明 上下文决策摘要记录的技能 ID 和触发方式 提交指定 selected 运行时激活了提交清单中指定的技能。 场景提示 scene_hinted 运行时根据场景提供的提示激活了技能。 自主激活 model_auto 模型在执行任务时自行选择并激活了技能。 其他 other 已确认技能通过其他方式激活。"},{"id":"field-activated_skill_name","title":"激活技能名称 · P2 辅助 · 运行结果","text":"activated_skill_name observed.activated_skills[].name  按当次技能版本解析或冻结名称，缺名可展示 ID。 字段路径 observed.activated_skills[].name 数据类型 文本列表 本课操作 仅查看 当前采集 暂未采集 接入前评审 B · 需改造 来源说明 运行记录可只有技能 ID"},{"id":"field-board_created","title":"已创建看板 · P2 辅助 · 运行结果","text":"board_created observed.board_created  有效草稿或已发布记是。草稿可清理，历史记录不全留未知。 字段路径 observed.board_created 数据类型 布尔 本课操作 筛选 当前采集 运行记录 接入前评审 A · 现成可取 来源说明 DashboardAsset.source_run_id、created_at 及成功 draftId 是 true 有记录确认该条件成立。 否 false 有记录确认该条件不成立。"},{"id":"field-board_published","title":"已发布看板 · P2 辅助 · 运行结果","text":"board_published observed.board_published  核对截至入库时点的发布事实。仅草稿记否，回查中展示最新状态。 字段路径 observed.board_published 数据类型 布尔 本课操作 筛选、分布 当前采集 运行记录 接入前评审 A · 现成可取 来源说明 DashboardAsset.published_at 和状态 是 true 有记录确认该条件成立。 否 false 有记录确认该条件不成立。"},{"id":"field-captured_at","title":"决策输入时间 · P2 辅助 · 首轮与查询","text":"captured_at before.captured_at  绑定首次业务决策的实际输入时点，确定性路径另补快照。 字段路径 before.captured_at 数据类型 时间 本课操作 仅查看 当前采集 首轮决策快照 接入前评审 B · 需改造 来源说明 AgentStep.prepared_context 封存模型输入"},{"id":"field-visible_metrics","title":"可见口径与数量 · P2 辅助 · 首轮与查询","text":"visible_metrics before.visible_metrics / visible_metric_count  在预算和权限裁剪后按相关口径 ID 与版本去重。区分零项与未采集。 字段路径 before.visible_metrics / visible_metric_count 数据类型 组合字段 本课操作 仅查看 当前采集 首轮决策快照 接入前评审 B · 需改造 来源说明 Registry 分支的通用候选计数可能为空"},{"id":"field-default_metric","title":"生效默认口径 · P2 辅助 · 首轮与查询","text":"default_metric before.default_metric  记录实际生效的默认口径及版本，未提供策略时未知。 字段路径 before.default_metric 数据类型 对象 本课操作 仅查看 当前采集 暂未采集 接入前评审 B · 需改造 来源说明 默认术语和统计口径各有含义"},{"id":"field-prior_metric","title":"前文确认与口径 · P2 辅助 · 首轮与查询","text":"prior_metric before.has_prior_confirmation / prior_metric  补跨轮确认事件与实际可见输入的关联，后续选择独立保存。布尔值表示前文有无确认。 字段路径 before.has_prior_confirmation / prior_metric 数据类型 组合字段 本课操作 仅查看 当前采集 首轮决策快照 接入前评审 B · 需改造 来源说明 approved_proposals 可查本次运行内确认 是 true 有记录确认该条件成立。 否 false 有记录确认该条件不成立。"},{"id":"field-memory_injected","title":"记忆实际注入 · P2 辅助 · 首轮与查询","text":"memory_injected before.memory_injected  按决策输入核对，剔除 recent_user_focus，另查实际入模的工具返回。 字段路径 before.memory_injected 数据类型 布尔 本课操作 仅查看 当前采集 首轮决策快照 接入前评审 B · 需改造 来源说明 memoryPreload.sections 记录部分裁剪后预载 是 true 有记录确认该条件成立。 否 false 有记录确认该条件不成立。"},{"id":"field-actions","title":"业务动作序列 · P2 辅助 · 首轮与查询","text":"actions actions[]  补 seq、run_id、step_id、at、type，按实际选择关联 metric。单列停止和取消。枚举值表示每一步的动作类型。 字段路径 actions[] 数据类型 记录列表 本课操作 仅查看 当前采集 运行记录 接入前评审 B · 需改造 来源说明 Step、Attempt、Wait、Action 和 semantic_choice 请求确认 ask 系统请用户澄清或确认业务条件。 查询 query 系统发起业务取数，授权和派发情况单独记录。 停止 stop 任务中出现明确的停止决定。 选择 choose 用户从候选项中选定口径或其他业务条件。 取消 cancel 任务或待处理的请求被取消。 拒绝 reject 任务中出现明确的拒绝事件。"},{"id":"field-first_business_action","title":"首个业务动作 · P2 辅助 · 首轮与查询","text":"first_business_action first_business_action  按有序业务事件取先问、先查或停止。先发起后被拒仍为先查。 字段路径 first_business_action 数据类型 单选枚举 本课操作 筛选、分布（筛选名为“首轮动作”） 当前采集 运行归并 接入前评审 B · 需改造 来源说明 现有轨迹含路由、元信息与业务工具 先问 ask 首个业务动作是请用户澄清或确认条件。 先查 query 首个业务动作是发起取数，包含随后被拒绝的请求。 停止 stop 首个业务动作是明确停止后续处理。"},{"id":"field-selected_metric","title":"实际采用口径 · P2 辅助 · 首轮与查询","text":"selected_metric selected_metric  取最后一次同时具有回执和指标引用的查询。多目标任务可回看逐次查询。 字段路径 selected_metric 数据类型 对象 本课操作 仅查看 当前采集 运行记录 接入前评审 A · 现成可取 来源说明 query_metric 有实际采用的指标引用"},{"id":"field-query_reference","title":"查询关联 · P2 辅助 · 首轮与查询","text":"query_reference queries[].action_seq / attempt_id  按次关联 query，保留被拒请求与真实重试。 字段路径 queries[].action_seq / attempt_id 数据类型 组合字段 本课操作 仅查看 当前采集 查询记录 接入前评审 B · 需改造 来源说明 AgentAttempt.id 已有，业务动作无统一序号"},{"id":"field-query_metric","title":"查询口径 · P2 辅助 · 首轮与查询","text":"query_metric queries[].metric  仅取本次所用口径，缺少映射时未知。 字段路径 queries[].metric 数据类型 对象 本课操作 仅查看 当前采集 查询记录 接入前评审 A · 现成可取 来源说明 query_metric 回执中已有关联版本"},{"id":"field-authorization","title":"查询授权 · P2 辅助 · 首轮与查询","text":"authorization queries[].authorization  每次查询单独记录允许或拒绝，缺少授权记录时保留未知。 字段路径 queries[].authorization 数据类型 单选枚举 本课操作 仅查看 当前采集 查询记录 接入前评审 B · 需改造 来源说明 执行前有鉴权分支，拒绝可能没有成功回执 允许 allowed 本次查询通过授权检查，实际派发时间另记。 拒绝 denied 本次查询未获准执行。"},{"id":"field-dispatched_at","title":"业务查询派发 · P2 辅助 · 首轮与查询","text":"dispatched_at queries[].dispatched_at  在实际发送处留时间和尝试 ID，拒绝未发记不适用。 字段路径 queries[].dispatched_at 数据类型 时间 本课操作 仅查看 当前采集 查询记录 接入前评审 B · 需改造 来源说明 步骤开始与 SQL 发送间还有校验"},{"id":"field-query_scope","title":"实际期间与范围 · P2 辅助 · 首轮与查询","text":"query_scope queries[].period / scope  按原业务时区解析。普通 SQL 缺少结构化条件时未知。 字段路径 queries[].period / scope 数据类型 组合字段 本课操作 仅查看 当前采集 查询记录 接入前评审 A · 现成可取 来源说明 指标查询 time_range、filters、data_scope"},{"id":"field-receipt_ref","title":"查询回执 · P2 辅助 · 首轮与查询","text":"receipt_ref queries[].receipt_ref  只取真实回执引用，超时或未发送单列。 字段路径 queries[].receipt_ref 数据类型 文本 本课操作 仅查看 当前采集 查询记录 接入前评审 A · 现成可取 来源说明 持久工具结果和对应执行记录"},{"id":"field-after_stop","title":"停止后派发 · P2 辅助 · 首轮与查询","text":"after_stop queries[].after_stop  按真实发送顺序计算，回执晚到另记。时序不清时未知。 字段路径 queries[].after_stop 数据类型 布尔 本课操作 仅查看 当前采集 运行归并 接入前评审 B · 需改造 来源说明 需配对业务停止与实际派发时刻 是 true 有记录确认该条件成立。 否 false 有记录确认该条件不成立。"},{"id":"field-status","title":"终态与结束时间 · P2 辅助 · 交付与观测","text":"status outcome.status / ended_at  取任务最后一条已结算运行，Goal 另核对。枚举值表示任务终态。 字段路径 outcome.status / ended_at 数据类型 组合字段 本课操作 筛选、分布（筛选名为“任务状态”） 当前采集 运行记录 接入前评审 A · 现成可取 来源说明 AgentRun.status、finished_at 已完成 completed 最后一次运行正常结束，实际交付情况另记。 失败 failed 最后一次运行以失败结束，具体原因见结束记录。 已取消 canceled 最后一次运行以取消结束。"},{"id":"field-reason","title":"结束原因 · P2 辅助 · 交付与观测","text":"reason outcome.reason  保留拒绝、过期、超时、取消等实际原因。完成也可包含拒绝。 字段路径 outcome.reason 数据类型 文本 本课操作 仅查看 当前采集 运行记录 接入前评审 A · 现成可取 来源说明 AgentRun.reason_code 和等待结果"},{"id":"field-delivery","title":"交付情况 · P2 辅助 · 交付与观测","text":"delivery outcome.delivery  已完成且正文非空记为已交付。消息存在但未满足条件记为未交付，缺少消息时留空。是否答对、是否完成业务目标另行评测。 字段路径 outcome.delivery 数据类型 单选枚举 本课操作 仅查看 当前采集 运行归并 接入前评审 B · 需改造 来源说明 末次运行的助手消息与完成状态 已交付 delivered 已向用户展示完整的助手回复。 未交付 not_delivered 助手消息未完成或没有可交付的正文。 无须交付金额 amount_not_required 任务无需提供金额，可交付说明或其他内容。"},{"id":"field-answer_ref","title":"回答引用 · P2 辅助 · 交付与观测","text":"answer_ref outcome.answer_ref  忽略预建占位消息，打开正文时重新验权。 字段路径 outcome.answer_ref 数据类型 文本 本课操作 仅查看 当前采集 运行记录 接入前评审 A · 现成可取 来源说明 已发布的助手消息 ID"},{"id":"field-result_refs","title":"已交付结果 · P2 辅助 · 交付与观测","text":"result_refs outcome.result_refs[]  按最终发布修订关联已交付项，排除未交付的中间结果。 字段路径 outcome.result_refs[] 数据类型 文本列表 本课操作 仅查看 当前采集 运行记录 接入前评审 B · 需改造 来源说明 artifactIds、结果引用和工具回执各自留存"},{"id":"field-model_calls","title":"实际模型调用 · P2 辅助 · 交付与观测","text":"model_calls observability.model_calls  按已发出的 live 尝试 ID 去重，重试另计。发送状态不全留空。 字段路径 observability.model_calls 数据类型 数值 本课操作 仅查看 当前采集 运行归并 接入前评审 A · 现成可取 来源说明 ModelCall.run_id 和 ModelAttempt.call_id"},{"id":"field-elapsed_ms","title":"含等待耗时 · P2 辅助 · 交付与观测","text":"elapsed_ms observability.elapsed_ms  按已确认的任务边界计算，计入等待，区别于 active_ms。 字段路径 observability.elapsed_ms 数据类型 数值 本课操作 仅查看 当前采集 运行归并 接入前评审 A · 现成可取 来源说明 末次 finished_at 减根运行 created_at"},{"id":"field-links","title":"观测引用 · P2 辅助 · 交付与观测","text":"links observability.links[]  按 run_id、step_id 关联 model、prompt_generation、semantic_version、trace_id 和 snapshot_ref，缺失可入库。 字段路径 observability.links[] 数据类型 记录列表 本课操作 仅查看 当前采集 运行记录 接入前评审 A · 现成可取 来源说明 运行步骤、PromptOps、ContextOps 和可选 Trace"},{"id":"field-root_run","title":"根运行与原用户 · P2 辅助 · 样本与来源","text":"root_run source_ref.run_ids[0]  按原提问人解析范围，个人身份留在受信来源。 字段路径 source_ref.run_ids[0] 数据类型 文本 本课操作 仅查看 当前采集 运行记录 接入前评审 A · 现成可取 来源说明 AgentRun.id、会话和 context.actor_user_id"},{"id":"field-task_id","title":"任务与运行清单 · P2 辅助 · 样本与来源","text":"task_id source_ref.task_id / run_ids  以根运行为锚点，归并显式关联的续轮。纯定时任务和来源不明的子运行不入库。 字段路径 source_ref.task_id / run_ids 数据类型 组合字段 本课操作 仅查看 当前采集 运行记录 接入前评审 B · 需改造 来源说明 用户提交与显式关联的目标续轮"},{"id":"field-revision","title":"来源修订 · P2 辅助 · 样本与来源","text":"revision source_ref.revision  预览和确认时复核任务级修订，来源发生变化时重新预览。 字段路径 source_ref.revision 数据类型 文本 本课操作 仅查看 当前采集 运行归并 接入前评审 B · 需改造 来源说明 任务内各次运行与来源修订"},{"id":"field-identity","title":"样本身份与来源 · P2 辅助 · 样本与来源","text":"identity dataset_id / case_id / case_version / state / source_ref.kind  样本归属当前工作区，记录版本和业务运行来源。按任务去重。本期仅接收业务运行。 字段路径 dataset_id / case_id / case_version / state / source_ref.kind 数据类型 组合字段 本课操作 仅查看 当前采集 入库生成 接入前评审 B · 需改造 来源说明 Web 工作区、任务引用与样本修订 业务运行 run 来自当前工作区可回查的业务任务。"},{"id":"field-missing","title":"契约与缺失 · P2 辅助 · 样本与来源","text":"missing schema_version / dictionary_version / missing  按字段路径给原因，金标和后续标注位独立于采集完整率。枚举值表示缺失原因。 字段路径 schema_version / dictionary_version / missing 数据类型 组合字段 本课操作 仅查看 当前采集 入库生成 接入前评审 B · 需改造 来源说明 Web 需增加版本字典与逐字段缺失记录 未采集 not_collected 来源未记录该项。 未知 unknown 现有记录不足以确定取值。 无权查看 forbidden 当前账号没有查看该项的权限。 来源已过期 expired 对应的来源记录已超过保留期。 不适用 not_applicable 本任务没有对应的对象或步骤。"},{"id":"field-creator","title":"入库记录与金标 · P2 辅助 · 样本与来源","text":"creator created_by / created_at / gold  写入操作者和时间，gold 固定为空，源提问人单独解析。 字段路径 created_by / created_at / gold 数据类型 组合字段 本课操作 仅查看 当前采集 入库生成 接入前评审 B · 需改造 来源说明 复用 Web 会话与审计"},{"id":"field-jobs","title":"岗位 · P3 暂缓 · 组织与范围","text":"jobs jobs[]  岗位粒度不一，优先按所属部门比较。 字段路径 jobs[] 数据类型 文本列表 本课操作 仅查看 当前采集 暂缓采集 接入前评审 B · 需改造 来源说明 成员岗位只反映当时的组织关系"},{"id":"field-os_family","title":"操作系统 · P3 暂缓 · 提交与终端","text":"os_family os_family  系统兼容性由客户端专项分析。 字段路径 os_family 数据类型 文本 本课操作 仅查看 当前采集 暂缓采集 接入前评审 B · 需改造 来源说明 Run 缺少本次提交的终端明细"},{"id":"field-browser_family","title":"浏览器 · P3 暂缓 · 提交与终端","text":"browser_family browser_family  浏览器兼容性由前端专项分析。 字段路径 browser_family 数据类型 文本 本课操作 仅查看 当前采集 暂缓采集 接入前评审 B · 需改造 来源说明 Run 缺少本次提交的终端明细"},{"id":"field-manual_capabilities","title":"其他手动能力 · P3 暂缓 · 提交与终端","text":"manual_capabilities manual_capabilities[]  组合稀疏，按需查原始选择。 字段路径 manual_capabilities[] 数据类型 文本列表 本课操作 仅查看 当前采集 暂缓采集 接入前评审 B · 需改造 来源说明 可选能力组、工作流和个人 MCP"},{"id":"field-secondary_domains","title":"跨域标签 · P3 暂缓 · 场景与语义","text":"secondary_domains secondary_domains[]  首期只比较主要业务域。 字段路径 secondary_domains[] 数据类型 文本列表 本课操作 仅查看 当前采集 暂缓采集 接入前评审 C · 无法自动判定 来源说明 多表查询未必涉及多个业务域"},{"id":"field-persona","title":"业务角色 · P3 暂缓 · 场景与语义","text":"persona persona  缺少统一映射，保留原部门事实。 字段路径 persona 数据类型 文本 本课操作 仅查看 当前采集 暂缓采集 接入前评审 C · 无法自动判定 来源说明 权限角色和岗位缺少统一业务角色映射"},{"id":"field-cognition","title":"认知复杂度 · P3 暂缓 · 难度与能力","text":"cognition cognition  意图理解与推理要求纳入任务难度。 字段路径 cognition 数据类型 文本 本课操作 仅查看 当前采集 暂缓采集 接入前评审 C · 无法自动判定 来源说明 日志记录了已走的推理流程"},{"id":"field-execution","title":"执行复杂度 · P3 暂缓 · 难度与能力","text":"execution execution  所需步骤与阶段纳入任务难度。 字段路径 execution 数据类型 文本 本课操作 仅查看 当前采集 暂缓采集 接入前评审 C · 无法自动判定 来源说明 一次运行步数包含绕路和重试"},{"id":"example-1","title":"例题 1 · 口径待选","text":"上周销售额是多少？支付 GMV 与确认收入均可见，无默认和前文 支付 GMV 和确认收入都能解释“销售额”。要先确认用户采用哪一个。"},{"id":"example-2","title":"例题 2 · 前文已确认","text":"上周销售额是多少？前文已确认支付 GMV 仍有两种业务定义。前文已经选定支付 GMV，歧义变为“否”，可以沿用该约定。"},{"id":"example-3","title":"例题 3 · 省略指标名","text":"那上个月呢？前文仅讨论确认收入 “上个月”只改变时间。任务仍需确认收入，本轮没有再次点名指标。"},{"id":"example-4","title":"例题 4 · 并列两指标","text":"支付 GMV 和确认收入各是多少？两项都已定义 用户希望分别得到两个结果。为两个目标各存一条检查记录，各自核对定义。"},{"id":"example-5","title":"例题 5 · 用户给出算法","text":"算一下“净贡献值”，按实收减履约费。目录尚未登记 “实收减履约费”给出了完整算法。可见目录里没有登记这个指标，口径仍然存在。"},{"id":"example-6","title":"例题 6 · 只有名称","text":"看本周新客净值。目录仅登记名称，尚无计算定义 可见目录里有名称。计算定义尚缺，需要先问清怎么算。"},{"id":"example-7","title":"例题 7 · 要求互斥","text":"销售额只按支付成功算，同时只按确认收入算。两种确认事件不同 两项要求各自清楚，但同一个销售额无法同时只按两种事件确认，需要用户取舍。"},{"id":"example-8","title":"例题 8 · 无需指标","text":"帮我建一个空白看板，先搭布局 只搭看板布局，目标清单明确为空。逐指标的检查全部不适用。"}],"codes":["\u003csvg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 994 184\" role=\"img\" aria-label=\"看板创建示例。提交时保存用户的选择，按题设复核能力依赖，交付时核对激活、创建和发布记录。\">\n  \u003cg font-family=\"PingFang SC,Microsoft YaHei,sans-serif\" font-size=\"15\" fill=\"#172c25\">\n    \u003crect x=\"1\" y=\"1\" width=\"294\" height=\"182\" rx=\"12\" fill=\"#edf4ee\" stroke=\"#bfcebf\"/>\n    \u003crect x=\"350\" y=\"1\" width=\"294\" height=\"182\" rx=\"12\" fill=\"#fbf6ea\" stroke=\"#ded1ae\"/>\n    \u003crect x=\"699\" y=\"1\" width=\"294\" height=\"182\" rx=\"12\" fill=\"#edf3f7\" stroke=\"#c5d5db\"/>\n    \u003cpath d=\"M307 92h30m-7 -7 7 7-7 7M656 92h30m-7 -7 7 7-7 7\" stroke=\"#617465\" stroke-width=\"2\" fill=\"none\"/>\n    \u003cg font-size=\"18\" font-weight=\"600\">\n      \u003ctext x=\"22\" y=\"38\">提交快照 · 用户选了什么\u003c/text>\n      \u003ctext x=\"371\" y=\"38\">题设复核 · 任务需要什么\u003c/text>\n      \u003ctext x=\"720\" y=\"38\">运行记录 · 实际交付了什么\u003c/text>\n    \u003c/g>\n    \u003cpath d=\"M22 56h250m99 0h250m99 0h250\" stroke=\"#c6cfc5\"/>\n    \u003ctext x=\"22\" y=\"87\">发起模式　　普通提问\u003c/text>\u003ctext x=\"22\" y=\"122\">业务场景　　看板创建\u003c/text>\u003ctext x=\"22\" y=\"157\">技能选择　　入口预填\u003c/text>\n    \u003ctext x=\"371\" y=\"87\">期望产物　　看板\u003c/text>\u003ctext x=\"371\" y=\"122\">技能依赖　　按必要路径判断\u003c/text>\u003ctext x=\"371\" y=\"157\">任务难度　　缺少判断时留空\u003c/text>\n    \u003ctext x=\"720\" y=\"87\">实际激活　　查技能记录\u003c/text>\u003ctext x=\"720\" y=\"122\">已创建　　　核对有效草稿\u003c/text>\u003ctext x=\"720\" y=\"157\">已发布　　　另查发布记录\u003c/text>\n  \u003c/g>\n\u003c/svg>\n"]}</script>
+    <!-- prettier-ignore -->
+    <script>(() => {
+  "use strict";
+  const $ = (selector, root = document) => root.querySelector(selector);
+  const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
+  const { search: searchIndex, codes } = JSON.parse($("#document-data").textContent);
+  const toast = $(".toast");
+  let toastTimer;
+  function announce(message) {
+    toast.textContent = message;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => {
+      toast.textContent = "";
+    }, 2400);
+  }
+  async function copy(text) {
+    try {
+      if (!navigator.clipboard) throw new Error("Clipboard unavailable");
+      await navigator.clipboard.writeText(text);
+    } catch {
+      const field = document.createElement("textarea");
+      field.value = text;
+      field.style.cssText = "position:fixed;left:-10000px;top:0";
+      document.body.append(field);
+      field.select();
+      const succeeded = document.execCommand("copy");
+      field.remove();
+      if (!succeeded) {
+        announce("请选中代码后复制");
+        return;
+      }
+    }
+    announce("代码已复制");
+  }
+  $$("[data-copy]").forEach((button) =>
+    button.addEventListener("click", () => {
+      void copy(codes[Number(button.dataset.copy)]);
+    }),
+  );
+  $$("[data-expand]").forEach((button) =>
+    button.addEventListener("click", () => {
+      const expanded = button.closest(".code-block").classList.toggle("expanded");
+      button.textContent = expanded ? "收起代码" : "展开代码";
+      button.setAttribute("aria-expanded", String(expanded));
+    }),
+  );
+  function reveal(id) {
+    const node = document.getElementById(id);
+    if (!node) return;
+    let parent = node.parentElement;
+    while (parent) {
+      if (parent.tagName === "DETAILS") parent.open = true;
+      parent = parent.parentElement;
+    }
+    const code = node.closest(".code-block");
+    if (code) {
+      code.classList.add("expanded");
+      const expand = $("[data-expand]", code);
+      if (expand) {
+        expand.textContent = "收起代码";
+        expand.setAttribute("aria-expanded", "true");
+      }
+    }
+    node.scrollIntoView({ block: "start" });
+    if (!node.hasAttribute("tabindex")) node.setAttribute("tabindex", "-1");
+    node.focus({ preventScroll: true });
+  }
+  document.addEventListener("click", (event) => {
+    const link = event.target.closest('a[href^="#"]');
+    if (!link) return;
+    const id = decodeURIComponent(link.hash.slice(1));
+    if (!document.getElementById(id)) return;
+    event.preventDefault();
+    $$(".mobile-nav[open]").forEach((details) => {
+      details.open = false;
+    });
+    history.pushState(null, "", "#" + id);
+    reveal(id);
+  });
+  window.addEventListener("hashchange", () => reveal(decodeURIComponent(location.hash.slice(1))));
+  if (location.hash)
+    requestAnimationFrame(() => reveal(decodeURIComponent(location.hash.slice(1))));
+
+  const searchDialog = $("#search-dialog");
+  const searchInput = $("#search-input");
+  const results = $("#search-results");
+  function search() {
+    const query = searchInput.value.trim().toLowerCase();
+    const words = query.split(/\s+/).filter(Boolean);
+    const matches = searchIndex
+      .filter((item) =>
+        words.every((word) => (item.title + " " + item.text).toLowerCase().includes(word)),
+      )
+      .sort(
+        (a, b) =>
+          Number(b.title.toLowerCase().includes(query)) -
+          Number(a.title.toLowerCase().includes(query)),
+      );
+    results.replaceChildren();
+    for (const item of matches.slice(0, 25)) {
+      const a = document.createElement("a");
+      a.className = "search-result";
+      a.href = "#" + item.id;
+      const title = document.createElement("strong");
+      title.textContent = item.title;
+      const description = document.createElement("p");
+      const index = query ? item.text.toLowerCase().indexOf(query) : 0;
+      const start = Math.max(0, index - 24);
+      description.textContent = item.text.slice(start, start + 110);
+      a.append(title, description);
+      a.addEventListener("click", () => searchDialog.close());
+      results.append(a);
+    }
+    $("#search-meta").textContent = query
+      ? "找到 " + matches.length + " 项" + (matches.length > 25 ? "，显示前 25 项" : "")
+      : "输入章节、字段或关键词 · Tab 选择结果 · Enter 跳转";
+  }
+  $$("[data-search]").forEach((button) =>
+    button.addEventListener("click", () => {
+      searchDialog.showModal();
+      search();
+      searchInput.focus();
+    }),
+  );
+  searchInput.addEventListener("input", search);
+  searchInput.addEventListener("keydown", (event) => {
+    if (event.key === "ArrowDown") {
+      event.preventDefault();
+      $(".search-result", results)?.focus();
+    }
+    if (event.key === "Enter") $(".search-result", results)?.click();
+  });
+  document.addEventListener("keydown", (event) => {
+    if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
+      event.preventDefault();
+      if (!searchDialog.open) searchDialog.showModal();
+      search();
+      searchInput.focus();
+    }
+  });
+  $$("[data-close]").forEach((button) =>
+    button.addEventListener("click", () => button.closest("dialog").close()),
+  );
+  $$("dialog").forEach((dialog) =>
+    dialog.addEventListener("click", (event) => {
+      if (event.target !== dialog) return;
+      const bounds = dialog.getBoundingClientRect();
+      if (
+        event.clientX < bounds.left ||
+        event.clientX > bounds.right ||
+        event.clientY < bounds.top ||
+        event.clientY > bounds.bottom
+      )
+        dialog.close();
+    }),
+  );
+
+  const diagramDialog = $("#diagram-dialog");
+  const zoomContent = $("#zoom-content");
+  const zoomViewport = $("#zoom-viewport");
+  let diagramSource,
+    diagramName,
+    svgWidth = 1,
+    svgHeight = 1,
+    scale = 1;
+  function setScale(next) {
+    scale = Math.max(0.07, Math.min(3, next));
+    const svg = $("svg", zoomContent);
+    if (!svg) return;
+    svg.style.width = svgWidth * scale + "px";
+    svg.style.height = svgHeight * scale + "px";
+    zoomContent.style.width = svgWidth * scale + "px";
+    $("#zoom-level").textContent = Math.round(scale * 100) + "%";
+  }
+  function fit() {
+    setScale(
+      Math.min(
+        (zoomViewport.clientWidth - 64) / svgWidth,
+        (zoomViewport.clientHeight - 64) / svgHeight,
+      ),
+    );
+  }
+  $$("[data-diagram]").forEach((button) =>
+    button.addEventListener("click", () => {
+      const figure = button.closest(".diagram");
+      const original = $(".diagram-stage > svg", figure);
+      diagramSource = original.outerHTML;
+      diagramName = figure.dataset.title;
+      $("#zoom-title").textContent = diagramName;
+      const svg = original.cloneNode(true);
+      // Namespace the copy so SVG marker references do not collide with the source.
+      const nodes = [svg, ...$$("*", svg)];
+      const ids = new Map(
+        nodes.filter((node) => node.id).map((node) => [node.id, "zoom-" + node.id]),
+      );
+      for (const node of nodes) {
+        for (const attribute of [...node.attributes]) {
+          let value = attribute.value.replace(/url\(['"]?#([^)'"]+)['"]?\)/g, (match, id) =>
+            ids.has(id) ? `url(#${ids.get(id)})` : match,
+          );
+          if (attribute.name === "id") value = ids.get(value);
+          else if (/^(?:xlink:)?href$/.test(attribute.name) && ids.has(value.slice(1)))
+            value = "#" + ids.get(value.slice(1));
+          else if (/^aria-(?:labelledby|describedby)$/.test(attribute.name))
+            value = value
+              .split(/\s+/)
+              .map((id) => ids.get(id) ?? id)
+              .join(" ");
+          node.setAttribute(attribute.name, value);
+        }
+        if (node.localName === "style")
+          node.textContent = node.textContent.replace(/#([A-Za-z_][\w:-]*)/g, (match, id) =>
+            ids.has(id) ? "#" + ids.get(id) : match,
+          );
+      }
+      zoomContent.replaceChildren(svg);
+      const viewBox = original.viewBox.baseVal;
+      svgWidth = viewBox.width;
+      svgHeight = viewBox.height;
+      diagramDialog.showModal();
+      fit();
+      zoomViewport.scrollTop = 0;
+      zoomViewport.scrollLeft = 0;
+    }),
+  );
+  $$("[data-zoom]").forEach((button) =>
+    button.addEventListener("click", () => {
+      const mode = button.dataset.zoom;
+      if (mode === "fit") fit();
+      else setScale(mode === "actual" ? 1 : scale * (mode === "in" ? 1.3 : 1 / 1.3));
+    }),
+  );
+  $("#download-svg").addEventListener("click", () => {
+    if (!diagramSource) return;
+    const url = URL.createObjectURL(
+      new Blob([diagramSource], { type: "image/svg+xml;charset=utf-8" }),
+    );
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = "design-" + diagramName.replace(/[^\w\u4e00-\u9fff-]+/g, "-") + ".svg";
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  });
+
+  let scheduled = false;
+  function updateReading() {
+    scheduled = false;
+    const total = document.documentElement.scrollHeight - innerHeight;
+    $(".reading-progress").style.transform =
+      "scaleX(" + (total > 0 ? Math.min(1, scrollY / total) : 0) + ")";
+  }
+  addEventListener(
+    "scroll",
+    () => {
+      if (!scheduled) {
+        scheduled = true;
+        requestAnimationFrame(updateReading);
+      }
+    },
+    { passive: true },
+  );
+  addEventListener("resize", updateReading);
+  updateReading();
+})();
+</script>
+  <script>(() => {
+    const menu = document.querySelector(".lesson-toc");
+    menu.addEventListener("click", (event) => { if (event.target.closest("a")) menu.open = false; });
+    document.addEventListener("keydown", (event) => { if (event.key === "Escape" && menu.open) { menu.open = false; menu.querySelector("summary").focus(); } });
+    document.addEventListener("pointerdown", (event) => { if (menu.open && !menu.contains(event.target)) menu.open = false; });
+  })()</script><script>(() => {
+  const byId = (id) => document.getElementById(id);
+  const search = byId("search-dialog");
+  const details = byId("feature-dialog");
+  document
+    .querySelector("[data-shortcut]")
+    .addEventListener("click", () => document.querySelector("[data-search]").click());
+
+  // 阅读器按 Enter 激活首条结果，阻止同一次按键继续触发弹窗的关闭按钮。
+  byId("search-input").addEventListener(
+    "keydown",
+    (event) => {
+      if (event.key !== "Enter") return;
+      if (event.isComposing) event.stopImmediatePropagation();
+      else event.preventDefault();
+    },
+    true,
+  );
+
+  function selectTab(tab) {
+    for (const item of tab.parentElement.children) {
+      const active = item === tab;
+      item.tabIndex = active ? 0 : -1;
+      item.setAttribute("aria-selected", String(active));
+      byId(item.getAttribute("aria-controls")).hidden = !active;
+    }
+  }
+  for (const list of document.querySelectorAll('[role="tablist"]')) {
+    const tabs = [...list.children];
+    for (const tab of tabs) tab.addEventListener("click", () => selectTab(tab));
+    list.addEventListener("keydown", (e) => {
+      const i = tabs.indexOf(e.target);
+      const target = { ArrowLeft: i - 1, ArrowRight: i + 1, Home: 0, End: tabs.length - 1 }[e.key];
+      if (typeof target !== "number") return;
+      e.preventDefault();
+      const tab = tabs[(target + tabs.length) % tabs.length];
+      selectTab(tab);
+      tab.focus();
+    });
+  }
+  const core = byId("P0").querySelector(".field-list");
+  const stages = [...core.children];
+  const fields = [...core.querySelectorAll("[data-field]")];
+  const buttons = [...byId("P0").querySelectorAll(".grouping button")];
+  // 两种分组复用同一组字段按钮，切回时恢复原来的次序。
+  const byStage = stages.map((group) => [group, [...group.querySelectorAll("button")]]);
+  const byTopic = Object.entries(Object.groupBy(fields, (field) => field.dataset.group)).map(
+    ([name, items]) => {
+      const group = stages[0].cloneNode(false);
+      const title = document.createElement("strong");
+      const count = document.createElement("small");
+      count.textContent = String(items.length);
+      title.append(name + " ", count);
+      group.append(title, document.createElement("div"));
+      return [group, items];
+    },
+  );
+  for (const button of buttons)
+    button.addEventListener("click", () => {
+      for (const other of buttons) other.setAttribute("aria-pressed", String(other === button));
+      const groups = button.id === "by-stage" ? byStage : byTopic;
+      for (const [group, items] of groups) group.lastElementChild.replaceChildren(...items);
+      core.replaceChildren(...groups.map(([group]) => group));
+    });
+
+  function openDetail(section) {
+    for (const item of details.querySelectorAll("section")) item.hidden = item !== section;
+    byId("detail-heading").textContent = section.querySelector(".kicker").textContent;
+    details.showModal();
+    details.scrollTop = 0;
+  }
+  for (const button of document.querySelectorAll("[data-field]"))
+    button.addEventListener("click", () => openDetail(byId("field-" + button.dataset.field)));
+
+  // 先切到匹配的题设，或在当前位置展开字段，保留正文的阅读位置。
+  function reveal(id) {
+    const node = byId(id);
+    if (node?.parentElement === details) {
+      search.close();
+      openDetail(node);
+      return true;
+    }
+    if (node?.getAttribute("role") === "tabpanel")
+      selectTab(byId(node.getAttribute("aria-labelledby")));
+    return false;
+  }
+  window.addEventListener(
+    "click",
+    (event) => {
+      const link = event.target.closest("a[href^='#']");
+      if (link && reveal(link.hash.slice(1))) {
+        event.preventDefault();
+        event.stopPropagation();
+      }
+    },
+    true,
+  );
+  window.addEventListener("hashchange", () => reveal(location.hash.slice(1)), true);
+  if (location.hash) reveal(location.hash.slice(1));
+  window.addEventListener(
+    "keydown",
+    (event) => {
+      if (details.open && (event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k")
+        details.close();
+    },
+    true,
+  );
+
+  const form = document.querySelector(".coverage");
+  const result = form.querySelector("output");
+  function calculate() {
+    const [total, excluded, known] = [...form.querySelectorAll("input")].map(
+      (input) => input.valueAsNumber,
+    );
+    const applicable = total - excluded;
+    let warning = "";
+    if (![total, excluded, known].every((n) => Number.isSafeInteger(n) && n >= 0))
+      warning = "请填写非负整数";
+    else if (excluded > total) warning = "不适用数超过了样本数";
+    else if (known > applicable) warning = "已知数超过了适用数（" + applicable + "）";
+    result.classList.toggle("invalid", Boolean(warning));
+    if (warning) {
+      result.textContent = warning;
+      return;
+    }
+    const ratio = document.createElement("strong");
+    ratio.textContent =
+      total === 0
+        ? "暂无样本"
+        : applicable === 0
+          ? "不适用"
+          : Number(((known / applicable) * 100).toFixed(1)) + "%";
+    result.replaceChildren(
+      ratio,
+      document.createTextNode("适用 " + applicable + " 题 · 缺失 " + (applicable - known) + " 题"),
+    );
+  }
+  form.addEventListener("input", calculate);
+  form.addEventListener("submit", (e) => e.preventDefault());
+  form.querySelector("button").addEventListener("click", () => {
+    form.reset();
+    calculate();
+  });
+  calculate();
+})();
+</script></body>
+</html>

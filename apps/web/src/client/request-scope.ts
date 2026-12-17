@@ -310,6 +310,11 @@ export class DocumentSession {
       signal?: AbortSignal;
       timeoutMs?: number;
       durable?: boolean;
+      interaction?: {
+        mode: "chat" | "manual_goal";
+        entry: "boards" | "prompt" | "session" | "new_chat";
+        prefilled: boolean[];
+      };
     },
   ): Promise<T> {
     const generation = this.generation;
@@ -335,6 +340,9 @@ export class DocumentSession {
                   "Content-Type": "application/json",
                   "X-CSRF-Token": this.csrf,
                   ...(options?.durable ? { "X-Compass-Run-Version": "2" } : {}),
+                  ...(options?.interaction
+                    ? { "X-Compass-Interaction": JSON.stringify(options.interaction) }
+                    : {}),
                 },
           ...(method === "GET" ? {} : { body: JSON.stringify(body ?? {}) }),
         },

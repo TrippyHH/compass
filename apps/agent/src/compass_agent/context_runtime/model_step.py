@@ -530,6 +530,10 @@ async def call_model(journal, executor, step, draft, route, trusted, control, bu
             "continuation": continuation,
             "receipt": value.receipt,
         }
+        if registry_context and not child and phase != "identify":
+            from compass_agent.evalops.capture import remember_targets
+
+            remember_targets(compiled_frame, registry_context, journal.context_questions.get(path))
         if preload_trace is not None and optimizer is None:
             from compass_agent.context_runtime.memory_provider import record_preload
 

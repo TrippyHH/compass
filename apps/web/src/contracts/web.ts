@@ -101,6 +101,7 @@ export const patchMember = z
 export const createWorkspaceMember = z.strictObject({
   id: uuid,
   tenantMemberId: uuid,
+  expectedAuthzVersion: version.optional(),
   roleKey: z.enum(["analyst", "viewer", "auditor"]),
   permissionKeys,
 });
@@ -178,7 +179,7 @@ export const bindingDto = z.strictObject({
   userId: uuid,
   loginName: z.string(),
   displayName: z.string(),
-  roleKey: z.enum(["analyst", "viewer", "auditor"]),
+  roleKey: z.enum(["analyst", "viewer", "auditor", "direct"]),
   version,
 });
 export const profileDto = z.strictObject({

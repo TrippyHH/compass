@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>候选样本库 · EvalOps 原型 · Compass</title>
+    <link rel="stylesheet" href="../../../_ui/base.css" />
+    <link rel="stylesheet" href="evalops.css" />
+  </head>
+  <body>
+    <div class="app-shell">
+      <aside class="rail" aria-label="Compass 主导航示意">
+        <img
+          src="../../../../docs/assets/readme/compass-logo.svg"
+          alt="Compass"
+          width="34"
+          height="34"
+        />
+        <div id="rail-items"></div>
+        <div class="rail-spacer"></div>
+        <span class="avatar" id="avatar">产</span>
+      </aside>
+      <nav class="secondary-nav" aria-label="管理与治理导航示意">
+        <div class="secondary-title"><strong>管理与治理</strong><i data-icon="panel"></i></div>
+        <div id="side-items"></div>
+        <div class="rail-spacer"></div>
+        <div class="space">
+          <i data-icon="building"></i>华东零售<span id="member">产品人员</span>
+        </div>
+      </nav>
+      <main class="main-area">
+        <div class="top">
+          <div class="breadcrumb">
+            <span>管理与治理 <b>/</b></span> <strong>EvalOps</strong>
+          </div>
+          <div class="workspace">
+            <i data-icon="building"></i><span class="tenant">华东零售 / </span>华东区域工作区
+          </div>
+        </div>
+        <div class="content">
+          <nav id="tabs" aria-label="EvalOps 页签" class="tabs"></nav>
+          <div id="page"></div>
+        </div>
+      </main>
+    </div>
+    <footer class="proto-bar" aria-label="原型状态切换栏">
+      <div class="proto-bar-group">
+        <label for="state" class="proto-label">演示状态</label>
+        <select id="state" aria-label="演示状态">
+          <option value="default">默认列表</option>
+          <option value="compare">同问对比</option>
+          <option value="boardCompare">看板发起方式对比</option>
+          <option value="board">手动 Goal 建看板</option>
+          <option value="conflict">口径冲突</option>
+          <option value="implicit">沿用前文指标</option>
+          <option value="mixedBindings">多指标 · 绑定不同</option>
+          <option value="unregistered">目录未登记指标</option>
+          <option value="chooseScene">历史任务 · 补选场景</option>
+          <option value="preview">入库预览</option>
+          <option value="checkAnswer">预览 · 核对查询金额</option>
+          <option value="timeout">预览 · 查询超时</option>
+          <option value="canceled">预览 · 用户取消</option>
+          <option value="answerDenied">预览 · 回答无权</option>
+          <option value="traceDenied">预览 · 轨迹无权</option>
+          <option value="receiptDenied">预览 · 回执无权</option>
+          <option value="retryReview">预览 · 过程加载失败</option>
+          <option value="coverageLoading">字典 · 覆盖统计加载中</option>
+          <option value="coverageError">字典 · 覆盖统计失败</option>
+          <option value="fieldLoading">字典 · 取值加载中</option>
+          <option value="fieldEmpty">字典 · 暂无取值</option>
+          <option value="fieldError">字典 · 取值加载失败</option>
+          <option value="repeat">重复入库</option>
+          <option value="invalid">校验报错</option>
+          <option value="busy">运行中 · 禁用</option>
+          <option value="stale">版本变化</option>
+          <option value="failure">保存失败</option>
+          <option value="missing">历史样本 · 采集缺失</option>
+          <option value="legacyBoard">历史看板 · 仅有技能 ID</option>
+          <option value="mixed">手选与预填并存</option>
+          <option value="zero">零候选</option>
+          <option value="loading">加载中</option>
+          <option value="empty">空库</option>
+          <option value="error">加载失败</option>
+          <option value="expired">来源过期</option>
+          <option value="noread">轨迹无权</option>
+          <option value="unavailable">来源不可用</option>
+          <option value="denied">无访问权限</option>
+          <option value="grant">产品授权</option>
+        </select>
+        <select id="role" aria-label="切换访问身份">
+          <option>产品人员</option>
+          <option>平台管理员</option>
+          <option>普通成员</option>
+        </select>
+        <button class="proto-btn" id="reset">重置演示</button>
+      </div>
+      <span class="proto-disclaimer">第 36 课 · 离线原型 · 均为虚构示例（含拟补采字段）</span>
+    </footer>
+    <dialog id="sheet" aria-labelledby="sheet-title"></dialog>
+    <script src="feature-fields.js"></script>
+    <script src="field-catalog.js"></script>
+    <script src="run-review.js"></script>
+    <script src="evalops.js"></script>
+  </body>
+</html>

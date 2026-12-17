@@ -8,6 +8,7 @@ from sqlalchemy import select
 
 from compass_agent.context_runtime.source_access import record_source, record_sources
 from compass_agent.data_connections.connections import DataConnections
+from compass_agent.evalops.capture import query_facts, remember_metric, remember_resolution
 from compass_agent.models.errors import ModelError
 from compass_agent.runtime.private_state import digest
 from compass_agent.semantic import client
@@ -249,6 +250,9 @@ class RegistryTools:
                         "definition": saved["customDefinition"],
                     }
                 resolved = await self.api(op, intent)
+                remember_resolution(
+                    self.journal, execution, intent["mention"], resolved, None if grant else saved
+                )
                 if resolved["status"] == "needs_clarification":
                     picked = (saved or {}).get("choiceId") or (saved or {}).get("asset_id")
                     if picked not in [v["asset_id"] for v in resolved["options"]]:
@@ -292,7 +296,14 @@ class RegistryTools:
                     "manifest_hash": resolved["manifest_hash"],
                 }
             case "query":
-                return await self.query(args, execution)
+                records = []
+                token = query_facts.set((self.journal.run_id, records))
+                started = datetime.now(UTC).isoformat()
+                try:
+                    return await self.query(args, execution)
+                finally:
+                    query_facts.reset(token)
+                    remember_metric(self.journal, execution, records, started)
             case "discover":
                 if args["trigger"] == "suggest":
                     if not args.get("result_ref"):
@@ -700,7 +711,7 @@ async def verify_open(store, trusted, ref):
         raise ModelError("source_authorization_unavailable", 503) from exc
     finally:
         current_execution.reset(token)
-    if result in {"database_query_timeout", "database_unavailable"}:
+    if isinstance(result, str) and result in {"database_query_timeout", "database_unavailable"}:
         raise ModelError("source_authorization_unavailable", 503)
     return isinstance(result, DatabaseResult) and open_digest(result) == data.get("fingerprint")
 

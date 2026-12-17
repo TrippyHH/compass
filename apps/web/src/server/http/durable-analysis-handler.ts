@@ -5,6 +5,7 @@ import { traceHeaders } from "../../contracts/trace-context";
 import { agentResponse, readAgentResponses } from "../../contracts/agent-response";
 import { isModelContract } from "../../contracts/model-contract";
 import { execute } from "../composition";
+import { submissionHeaders } from "./submission-snapshot";
 import { reject } from "../platform/errors";
 import { errorResponse, privateHeaders, readJson } from "./responses";
 import { requireCsrf, requireSameOrigin } from "./security";
@@ -214,6 +215,9 @@ export async function handleDurableAnalysis(request: Request, token: string) {
       headers: {
         Authorization: `Bearer ${serviceToken}`,
         "X-Compass-Context": Buffer.from(JSON.stringify(context)).toString("base64url"),
+        ...(contract === "SessionSubmit" && !historicalRetry
+          ? await submissionHeaders(request, command, scope, context.actor_user_id)
+          : {}),
         "Content-Type": "application/json",
       },
       ...(contract ? { body: JSON.stringify(command) } : {}),

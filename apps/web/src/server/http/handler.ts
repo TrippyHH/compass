@@ -71,6 +71,10 @@ async function dispatchWebRequest(request: Request): Promise<Response> {
     if (path[0] === "knowledge") return handleKnowledge(request, token, path.slice(1));
     if (path[0] === "semantic") return handleSemantic(request, path.slice(1));
     if (isPromptOpsRoute(route)) return handlePromptOps(request, token, route, queryValues(url));
+    if (path[0] === "evalops") {
+      const { handleEvalOps } = await import("./evalops-handler");
+      return handleEvalOps(request, token, route, queryValues(url));
+    }
     if (path[0] === "contextops") return handleContextOps(request, token, route, queryValues(url));
     if (isDurableAnalysisRoute(route, request)) return handleDurableAnalysis(request, token);
     if (isAnalysisRunRoute(route)) return handleAnalysisRunRequest(request, token);

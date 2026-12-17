@@ -100,6 +100,8 @@ export function AnalysisComposer({
   const entryQuery = new URL(payload.viewKey, "https://compass.local").searchParams;
   const boardTopic = entryQuery.has("session") ? null : entryQuery.get("boardTopic");
   const boardSkillPrefilled = useRef(false);
+  const prefilledSkills = useRef<string[]>([]);
+  const fromStarter = useRef(false);
   const [question, setQuestion] = useState(() => {
     if (!boardTopic || !payload.session.navigation.some((item) => item.id === "boards-all"))
       return "";
@@ -148,6 +150,11 @@ export function AnalysisComposer({
   const [entry, setEntry] = useState<AnalysisRunEntry>(
     workflow ? { workflowAssetRef: workflow.ref } : {},
   );
+  const clearEntry = useCallback(() => {
+    prefilledSkills.current = [];
+    fromStarter.current = false;
+    setEntry({});
+  }, []);
   const constraints = entry.constraints;
   const [toolLabels, setToolLabels] = useState<Record<string, string>>({});
   const [skillsState, setSkillsState] = useState<{
@@ -357,6 +364,7 @@ export function AnalysisComposer({
             result.items.find((skill) => skill.slug === "executive_dashboard_and_report");
           if (dashboard && !boardSkillPrefilled.current && !api.dirty) {
             boardSkillPrefilled.current = true;
+            prefilledSkills.current = [dashboard.id];
             setEntry((current) => ({
               ...current,
               constraints: {
@@ -380,7 +388,7 @@ export function AnalysisComposer({
     const remove = api.onClear(() => {
       setQuestion("");
       setGoalMode(false);
-      setEntry({});
+      clearEntry();
       setSkillsState({ scopeKey: "", items: EMPTY_SKILLS });
       setActiveCommandIndex(0);
       setModels(null);
@@ -393,7 +401,7 @@ export function AnalysisComposer({
     return () => {
       remove();
     };
-  }, [api]);
+  }, [api, clearEntry]);
 
   async function changeModel(value: string) {
     if (busy || value === providerId) return;
@@ -478,12 +486,25 @@ export function AnalysisComposer({
         "analysis/sessions/submit",
         "POST",
         { ...workflowScope, ...input, requestId: pendingSubmit.current.requestId },
+        {
+          interaction: {
+            mode: goalMode ? "manual_goal" : "chat",
+            entry: sessionId
+              ? "session"
+              : fromStarter.current
+                ? "prompt"
+                : boardTopic
+                  ? "boards"
+                  : "new_chat",
+            prefilled: selectedSkillIds.map((id) => prefilledSkills.current.includes(id)),
+          },
+        },
       );
       saveModelPreference(preferenceKey, result.sessionId, providerId);
       pendingSubmit.current = null;
       setQuestion("");
       setGoalMode(false);
-      setEntry({});
+      clearEntry();
       api.setDirty(false);
       followOutput.current = true;
       notifySessionsChanged(
@@ -505,6 +526,11 @@ export function AnalysisComposer({
   }
 
   function changeConstraints(update: Partial<RunConstraints>) {
+    // 移除后再次选择属于手动指定。
+    if ("toolSelection" in update)
+      prefilledSkills.current = prefilledSkills.current.filter((id) =>
+        update.toolSelection?.skillIds?.includes(id),
+      );
     setEntry({ constraints: { ...constraints, ...update } });
     api.setDirty(true);
   }
@@ -513,7 +539,7 @@ export function AnalysisComposer({
     if (!sessionId) {
       setQuestion("");
       setGoalMode(false);
-      setEntry({});
+      clearEntry();
       setAttachments([]);
       api.setDirty(false);
       return;
@@ -615,7 +641,7 @@ export function AnalysisComposer({
                 }
               />
             </div>
-            <button type="button" className="secondary compact" onClick={() => setEntry({})}>
+            <button type="button" className="secondary compact" onClick={clearEntry}>
               清除约束
             </button>
           </fieldset>
@@ -862,7 +888,7 @@ export function AnalysisComposer({
         <p className="model-notice">暂无可用主模型，请联系平台管理员开放模型。</p>
       ) : null}
       {entry.workflowAssetRef && (
-        <button type="button" className="secondary compact" onClick={() => setEntry({})}>
+        <button type="button" className="secondary compact" onClick={clearEntry}>
           旧版工作流执行已停止 · 清除选择后继续分析
         </button>
       )}
@@ -1019,6 +1045,10 @@ export function AnalysisComposer({
                       disabled={busy}
                       onClick={() => {
                         setQuestion(question);
+                        fromStarter.current = true;
+                        prefilledSkills.current =
+                          (constraints as RunConstraints | undefined)?.toolSelection?.skillIds ??
+                          [];
                         setEntry(
                           constraints && isModelContract("RunConstraints", constraints)
                             ? { constraints: constraints as RunConstraints }

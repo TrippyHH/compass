@@ -370,6 +370,7 @@ class RuntimeStore:
         imported_history=None,
         *,
         run_environment=None,
+        submission=None,
     ):
         if context.scope.kind != "tenant":
             raise ModelError("forbidden", 403)
@@ -380,6 +381,7 @@ class RuntimeStore:
                 context,
                 imported_history=imported_history,
                 run_environment=run_environment,
+                submission=submission,
             )
 
         self.recent_prompts.invalidate(context)
@@ -402,6 +404,7 @@ class RuntimeStore:
         schedule=None,
         run_environment=None,
         goal_round=None,
+        submission=None,
     ):
         payload = self.submission_payload(command)
         kind = (
@@ -488,6 +491,8 @@ class RuntimeStore:
             "timeoutSeconds": (command.constraints.timeout_seconds if command.constraints else None)
             or DEFAULT_RUN_TIMEOUT_SECONDS,
         }
+        if submission and kind == "submit":
+            config["submission"] = submission
         from compass_agent.goal.controller import open_goal
 
         goal = open_goal(tx, session.id)

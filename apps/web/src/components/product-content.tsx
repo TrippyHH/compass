@@ -1,4 +1,5 @@
 "use client";
+import dynamic from "next/dynamic";
 import type { PagePayload } from "@/contracts/page";
 import { OrganizationPages } from "@/features/organization/pages";
 import { MemoryListPage } from "@/features/personal-memory/memory-list-page";
@@ -24,6 +25,8 @@ import { isModelContract } from "@/contracts/model-contract";
 
 import { MemoryOpsPage } from "@/features/memoryops/page";
 
+const EvalOpsPage = dynamic(() => import("@/features/evalops/page").then((m) => m.EvalOpsPage));
+
 function workflowSelection(viewKey: string) {
   const query = new URL(viewKey, "https://compass.local").searchParams;
   const value = query.get("workflow");
@@ -46,7 +49,9 @@ export function ProductContent({ payload }: { payload: PagePayload }) {
   const { page, session } = payload;
   const { tenantId, workspaceId } = session.scope;
   const content =
-    page.id === "my-memory" ? (
+    page.id === "evalops" && tenantId && workspaceId ? (
+      <EvalOpsPage key={payload.viewKey} payload={payload} scope={{ tenantId, workspaceId }} />
+    ) : page.id === "my-memory" ? (
       <MemoryListPage session={session} />
     ) : page.section === "memoryops" && tenantId && workspaceId ? (
       <MemoryOpsPage

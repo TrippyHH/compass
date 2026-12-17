@@ -75,11 +75,8 @@ group("runs", "运行与调度", "workspace", "module.admin.runs", [
   ["runs-schedules", "定时与投递", "admin/runs/schedules"],
   ["runs-triggers", "主动监控", "admin/runs/triggers"],
 ]);
-group("quality", "质量与发布", "workspace", "module.admin.quality", [
-  ["quality-evaluations", "质量门禁", "admin/quality/evaluations"],
-  ["quality-datasets", "评测集", "admin/quality/datasets"],
-  ["quality-releases", "组合发布", "admin/quality/releases"],
-  ["quality-experiments", "受控实验", "admin/quality/experiments"],
+group("evalops", "EvalOps", "workspace", "evalops.manage", [
+  ["evalops", "EvalOps", "admin/evalops", "implemented"],
 ]);
 group("security", "安全与审计", "tenant", "module.admin.security", [
   ["security-traces", "执行追踪", "admin/security/traces"],
@@ -143,7 +140,7 @@ export const ADMIN_SECTIONS = [
   "promptops",
   "sandbox",
   "runs",
-  "quality",
+  "evalops",
   "security",
   "memoryops",
   "organization",
@@ -177,12 +174,15 @@ export function matchPage(path: string): { page: PageSpec; scope: PageScope } | 
       : {};
   const kind = workspace ? "workspace" : tenant ? "tenant" : undefined;
   const route = workspace?.[3] ?? tenant?.[2] ?? path.slice(1);
-  // Published links from the previous category navigation still resolve to the board library.
-  const canonicalRoute = /^admin\/memory\/(memories|candidates)$/.test(route)
-    ? "admin/memory/overview"
-    : /^boards\/(overview|channels|inventory)$/.test(route)
-      ? "boards"
-      : route;
+  // Resolve bookmarked URLs through the active catalog, with the same workspace permission check.
+  const canonicalRoute =
+    route === "admin/quality/evalops"
+      ? "admin/evalops"
+      : /^admin\/memory\/(memories|candidates)$/.test(route)
+        ? "admin/memory/overview"
+        : /^boards\/(overview|channels|inventory)$/.test(route)
+          ? "boards"
+          : route;
   const page = pages.find(
     (p) =>
       p.path === canonicalRoute &&

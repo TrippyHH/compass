@@ -1,25 +1,12 @@
 import "server-only";
+import { appendAudit } from "../../platform/db/append-audit";
 import type { SqlClient } from "../../platform/db";
 import type { AuditStore, AuditRecord } from "./ports";
 
 export function bindAudit(client: SqlClient): AuditStore {
   return {
     async append(entry) {
-      await client.query(
-        "INSERT INTO web.audit_event(id,event_key,actor_user_id,tenant_id,workspace_id,action,target_type,target_id,outcome,safe_summary) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10::jsonb)",
-        [
-          entry.id,
-          entry.eventKey,
-          entry.actorUserId,
-          entry.tenantId,
-          entry.workspaceId,
-          entry.action,
-          entry.targetType,
-          entry.targetId,
-          entry.outcome,
-          JSON.stringify(entry.safeSummary),
-        ],
-      );
+      await appendAudit(client, entry);
     },
     async list(scope, filter, cursor, limit) {
       const params: unknown[] = [];

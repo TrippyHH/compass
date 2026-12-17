@@ -68,6 +68,7 @@ class TrustedContext(StrictModel):
         "runtime_usage",
         "contextops_read",
         "contextops_admin",
+        "evalops",
         "dashboard_refresh",
         "dashboard_read",
         "dashboard_write",
@@ -3525,3 +3526,86 @@ class ReportDetail(ReportItem):
     card: DashboardCard | None = None
     rows: list[dict[str, JsonValue]] = Field(default_factory=list)
     truncated: bool = False
+
+
+# EvalOps is a private, read-only projection. The Web service validates the complete
+# v2 business payload before admitting it as a Case. Run review never enters that payload.
+class EvalRun(StrictModel):
+    run_id: UUID
+    question: str | None
+    scene_id: str | None
+    status: DurableStatus
+    ended_at: datetime | None
+    reason: str | None
+
+
+class EvalRuns(StrictModel):
+    items: list[EvalRun]
+    next_cursor: str | None
+
+
+class EvalStep(StrictModel):
+    run_id: UUID
+    at: datetime
+    title: str
+    detail: str
+    kind: str
+
+
+EvalVisibility = Literal[
+    "available", "forbidden", "not_collected", "expired", "unavailable", "not_delivered"
+]
+
+
+class EvalReview(StrictModel):
+    answer: str | None
+    answer_status: EvalVisibility
+    timeline: list[EvalStep]
+    timeline_status: EvalVisibility
+    source_url: None = None
+
+
+class EvalSourceRef(StrictModel):
+    kind: Literal["run"]
+    task_id: UUID
+    run_ids: list[UUID] = Field(min_length=1)
+    revision: str = Field(min_length=1)
+
+
+class EvalSource(StrictModel):
+    source_ref: EvalSourceRef
+    question: str = Field(min_length=1)
+    scene_id: str | None
+    features: dict[str, Any]
+    observed: dict[str, Any]
+    before: dict[str, Any] | None
+    actions: list[dict[str, Any]] | None
+    first_business_action: Literal["ask", "query", "stop"] | None
+    selected_metric: dict[str, str] | None
+    queries: list[dict[str, Any]] | None
+    outcome: dict[str, Any]
+    observability: dict[str, Any]
+    missing: dict[
+        str, Literal["unknown", "not_collected", "not_applicable", "forbidden", "expired"]
+    ]
+
+
+class EvalPreview(StrictModel):
+    run: EvalRun
+    source: EvalSource | None
+    review: EvalReview
+    existing_id: None = None
+
+
+class EvalRunIds(StrictModel):
+    run_ids: list[UUID] = Field(min_length=1, max_length=100)
+
+
+class EvalAvailable(StrictModel):
+    run_id: UUID
+    revision: str
+    run_ids: list[UUID]
+
+
+class EvalAvailability(StrictModel):
+    items: list[EvalAvailable]

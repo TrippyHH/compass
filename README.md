@@ -264,5 +264,5 @@ pnpm data:prepare
 ## 仓库协作与能力边界
 
 - **课程子模块协作**：本仓库 CI 见 [Compass workflow](.github/workflows/compass.yml)。从上层课程仓库开发时执行 `git submodule update --init learner-kit/code/compass`；先在本仓库提交并推送，再回到课程仓库更新子模块指针。
-- **当前边界**：本地演示账号与默认密码仅限本机开发，Compose 宿主机端口默认绑定 `127.0.0.1`；企业 OIDC、云端隔离部署与 EvalOps 留待后续课次/Feature；共享或生产环境需另行配置 HTTPS、独立密钥与备份恢复策略。
+- **当前边界**：本地演示账号与默认密码仅限本机开发，Compose 宿主机端口默认绑定 `127.0.0.1`；[第 36 课 EvalOps](apps/web/README.md#第-36-课-evalops) 已开放候选样本库与特征字典，评测集、评估标准、评测任务、企业 OIDC 和云端隔离部署留待后续课次。共享或生产环境需另行配置 HTTPS、独立密钥与备份恢复策略。
 - **许可说明**：本工程没有授予开源许可证；第三方依赖许可证由各自上游项目提供。

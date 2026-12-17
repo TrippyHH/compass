@@ -20,6 +20,7 @@ import {
   allowedWorkspaceIds,
   effectivePermissions,
   mayOpenAggregate,
+  navigationWorkspaceIds,
   requirePermission,
   type CurrentAccess,
 } from "../domain/access-policy";
@@ -104,6 +105,7 @@ export function createQueryService({ context: ctx, digest, newId }: Dependencies
       tenant = { id: t.id, slug: t.slug, name: t.name };
       if (scope.workspaceId) {
         const w = await ctx.access.workspace(scope.tenantId, scope.workspaceId);
+        if (w.status !== "active") access = { ...access, isPlatformAdmin: false };
         if (
           !effectivePermissions(access, {
             tenantId: scope.tenantId,
@@ -160,7 +162,7 @@ export function createQueryService({ context: ctx, digest, newId }: Dependencies
     const access = await ctx.access.current(actor, chosen.id);
     const spaces = await ctx.access.workspaces(
       chosen.id,
-      allowedWorkspaceIds(access, ["workspaces.read"]),
+      navigationWorkspaceIds(access),
       firstPage,
     );
     const space =
@@ -445,7 +447,7 @@ export function createQueryService({ context: ctx, digest, newId }: Dependencies
             const access = await ctx.access.current(actor, chosen);
             pageData.workspaces = await ctx.access.workspaces(
               chosen,
-              allowedWorkspaceIds(access, ["workspaces.read"]),
+              navigationWorkspaceIds(access),
               query,
             );
           }

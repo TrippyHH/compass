@@ -14,6 +14,9 @@ export const revisions = [
   "0008_semantic_asset_grants",
   "0009_document_vectors",
   "0010_knowledge_library",
+  "0011_evalops",
+  "0012_evalops_search",
+  "0013_workspace_permissions",
 ];
 export const revision = revisions.at(-1);
 export const databaseRoot = new URL("../db/main/", import.meta.url);
@@ -174,8 +177,12 @@ export async function inspectVersion(client) {
     expected.push("document_vectors");
   if (ledger.some(({ name }) => name === "0010_knowledge_library"))
     expected.push("knowledge_base", "knowledge_file", "knowledge_chunk");
+  if (ledger.some(({ name }) => name === "0011_evalops"))
+    expected.push("evalops_grant", "evalops_case");
   const retired =
     ledger.at(-1).name >= "0007_semantic_cleanup" ? ["semantic_policy", "semantic_feedback"] : [];
+  if (ledger.some(({ name }) => name === "0013_workspace_permissions"))
+    retired.push("evalops_grant");
   const qualified = expected
     .filter((name) => !retired.includes(name))
     .map((name) => `web.${name}`)

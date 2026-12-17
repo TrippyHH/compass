@@ -65,6 +65,8 @@ def user_input(journal, question):
 
 
 def after_tool_batch(journal, step, results, registry, trusted):
+    from compass_agent.evalops.capture import batch_receipt
+
     observations = []
     with journal.store.transaction() as tx:
         _, run = journal.store.lock(tx, journal.run_id, trusted)
@@ -186,7 +188,11 @@ def after_tool_batch(journal, step, results, registry, trusted):
             tx,
             run,
             batch_key,
-            {"observations": observations, "revision": digest(evidence)},
+            {
+                "observations": observations,
+                "revision": digest(evidence),
+                **batch_receipt(journal, step, results),
+            },
             refs,
         )
     return observations

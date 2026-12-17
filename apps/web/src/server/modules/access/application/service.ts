@@ -5,7 +5,7 @@ import type {
   PageQuery,
   Transactions,
 } from "../../../platform/application-types";
-import type { AccessContext } from "./ports";
+import type { AccessContext, BindingState, TenantMemberState } from "./ports";
 import {
   allowedWorkspaceIds,
   requirePermission,
@@ -13,6 +13,8 @@ import {
 } from "../domain/access-policy";
 import {
   normalizePermissions,
+  isPlatformGrant,
+  workspaceGrants,
   type Permission,
   type TenantRole,
   type WorkspaceRole,
@@ -41,6 +43,34 @@ export function createAccessService(deps: Dependencies) {
     const access = await ctx.access.current(actor, tenantId);
     requirePermission(access, action, { tenantId });
     return { actor, tenant, access };
+  }
+  async function editedWorkspaceKeys(
+    ctx: AccessContext,
+    actor: Actor,
+    member: TenantMemberState,
+    binding: BindingState,
+    input: string[],
+  ) {
+    const previous = binding.permissionKeys;
+    const keys = workspaceGrants(input, previous, actor.isPlatformAdmin);
+    if (member.roleKey === "admin") {
+      const ordinary = (list: Permission[]) => list.filter((key) => !isPlatformGrant(key)).sort();
+      if (
+        !actor.isPlatformAdmin ||
+        JSON.stringify(ordinary(previous)) !== JSON.stringify(ordinary(keys))
+      )
+        reject("conflict", "租户管理员仅可由平台管理员调整专授权限。");
+    }
+    if (keys.some((key) => isPlatformGrant(key) && !previous.includes(key))) {
+      const workspace = await ctx.access.workspace(member.tenantId, binding.workspaceId);
+      if (
+        member.status !== "active" ||
+        member.userStatus !== "active" ||
+        workspace.status !== "active"
+      )
+        reject("conflict", "请先恢复工作区与成员资格。");
+    }
+    return keys;
   }
   async function emit(
     ctx: AccessContext,
@@ -355,17 +385,23 @@ export function createAccessService(deps: Dependencies) {
       input: {
         id: string;
         tenantMemberId: string;
+        expectedAuthzVersion?: string;
         roleKey: WorkspaceRole;
         permissionKeys: string[];
       },
     ) {
       return deps.command(async (ctx) => {
         const target = await ctx.access.memberUser(tenantId, input.tenantMemberId);
-        const { actor } = await lockTenant(ctx, token, tenantId, "members.write", target);
+        const { actor, tenant } = await lockTenant(ctx, token, tenantId, "members.write", target);
+        const keys = workspaceGrants(input.permissionKeys, [], actor.isPlatformAdmin);
+        const direct = keys.length > 0 && keys.every(isPlatformGrant);
+        if (keys.some(isPlatformGrant) && !input.expectedAuthzVersion) reject("validation_failed");
+        if (input.expectedAuthzVersion)
+          assertVersion(tenant.authzVersion, input.expectedAuthzVersion);
         const member = await ctx.access.member(tenantId, input.tenantMemberId, true);
         const workspace = await ctx.access.workspace(tenantId, workspaceId, true);
-        if (member.roleKey === "admin")
-          reject("conflict", "管理员已有完整权限，请先调整成员资格。");
+        if (member.roleKey === "admin" && !direct)
+          reject("conflict", "租户管理员仅可由平台管理员调整专授权限。");
         if (
           member.status !== "active" ||
           member.userStatus !== "active" ||
@@ -373,8 +409,10 @@ export function createAccessService(deps: Dependencies) {
         )
           reject("conflict", "成员和空间需处于启用状态。");
         const saved = await ctx.access.createBinding(tenantId, workspaceId, {
-          ...input,
-          permissionKeys: normalizePermissions(input.permissionKeys, "workspace"),
+          id: input.id,
+          tenantMemberId: input.tenantMemberId,
+          roleKey: direct ? "direct" : input.roleKey,
+          permissionKeys: keys,
         });
         await ctx.access.incrementAuthz(tenantId);
         await emit(
@@ -386,6 +424,7 @@ export function createAccessService(deps: Dependencies) {
           saved.version,
           member.userId,
           workspaceId,
+          { addedKeys: keys },
         );
         return mutation(saved);
       });
@@ -411,7 +450,7 @@ export function createAccessService(deps: Dependencies) {
         assertVersion(before.version, input.expectedVersion);
         assertVersion(tenant.authzVersion, input.expectedAuthzVersion);
         if (member.roleKey === "admin") reject("conflict", "请先调整管理员资格。");
-        const keys = normalizePermissions(input.permissionKeys, "workspace");
+        const keys = await editedWorkspaceKeys(ctx, actor, member, before, input.permissionKeys);
         const saved = await ctx.access.updateBinding(
           tenantId,
           workspaceId,
@@ -451,6 +490,8 @@ export function createAccessService(deps: Dependencies) {
         if (member.roleKey === "admin") reject("conflict", "请先调整管理员资格。");
         const before = await ctx.access.binding(tenantId, workspaceId, id, true);
         assertVersion(before.version, input.expectedVersion);
+        if (!actor.isPlatformAdmin && before.permissionKeys.some(isPlatformGrant))
+          reject("forbidden", "请先联系平台管理员收回专授权限。");
         await ctx.access.deleteBinding(tenantId, workspaceId, id, input.expectedVersion);
         await ctx.access.incrementAuthz(tenantId);
         await emit(
@@ -462,6 +503,7 @@ export function createAccessService(deps: Dependencies) {
           null,
           before.userId,
           workspaceId,
+          { removedKeys: before.permissionKeys },
         );
         return { resourceId: id, version: null };
       });
@@ -498,12 +540,11 @@ export function createAccessService(deps: Dependencies) {
         const before = assignment ?? member;
         assertVersion(before.version, input.expectedVersion);
         assertVersion(tenant.authzVersion, input.expectedAuthzVersion);
-        if (member.roleKey === "admin")
-          reject("conflict", "管理员拥有完整权限，请先调整成员资格。");
-        const keys = normalizePermissions(
-          input.permissionKeys,
-          workspaceId ? "workspace" : "tenant",
-        );
+        if (!assignment && member.roleKey === "admin")
+          reject("conflict", "管理员拥有完整租户权限，请先调整成员资格。");
+        const keys = assignment
+          ? await editedWorkspaceKeys(ctx, actor, member, assignment, input.permissionKeys)
+          : normalizePermissions(input.permissionKeys, "tenant");
         if (JSON.stringify([...before.permissionKeys].sort()) === JSON.stringify(keys))
           return ctx.access.memberPermissions(tenantId, memberId, workspaceId, bindingId);
         const saved = assignment
@@ -511,7 +552,13 @@ export function createAccessService(deps: Dependencies) {
               tenantId,
               workspaceId!,
               assignment.id,
-              { roleKey: assignment.roleKey, permissionKeys: keys },
+              {
+                roleKey:
+                  assignment.roleKey === "direct" && keys.some((key) => !isPlatformGrant(key))
+                    ? "viewer"
+                    : assignment.roleKey,
+                permissionKeys: keys,
+              },
               input.expectedVersion,
             )
           : await ctx.access.updateMember(

@@ -7,16 +7,23 @@ import type {
   PermissionsDto,
   WorkspaceDto,
 } from "@/contracts/web";
-import { PERMISSION_CATALOG, DEFAULT_TEMPLATES, type Permission } from "@/contracts/authorization";
+import {
+  PERMISSION_CATALOG,
+  DEFAULT_TEMPLATES,
+  isPlatformGrant,
+  type Permission,
+} from "@/contracts/authorization";
 import { useDocumentSession } from "@/components/shell/session-boundary";
 import { Modal } from "@/components/ui/dialog";
 
 export function PermissionsEditor({
   member,
+  isPlatformAdmin,
   tenantId,
   onClose,
 }: {
   member: MemberDto;
+  isPlatformAdmin: boolean;
   tenantId: string;
   onClose: () => void;
 }) {
@@ -27,10 +34,13 @@ export function PermissionsEditor({
     [binding, setBinding] = useState<BindingDto | null>(null),
     [keys, setKeys] = useState<Permission[]>([]),
     [template, setTemplate] = useState("viewer"),
+    [appliedTemplate, setAppliedTemplate] = useState<string | null>(null),
     [error, setError] = useState(""),
     [busy, setBusy] = useState(false),
     [confirming, setConfirming] = useState(false);
-  const sequence = useRef(0),
+  const scopeInput = useRef<HTMLSelectElement>(null),
+    feedback = useRef<HTMLDivElement>(null),
+    sequence = useRef(0),
     createId = useRef(crypto.randomUUID());
   async function load(workspaceId: string, preserveDraft = false) {
     const seq = ++sequence.current;
@@ -71,6 +81,12 @@ export function PermissionsEditor({
       if (!preserveDraft) {
         setKeys(next.directPermissionKeys);
         setTemplate(next.templateKey in DEFAULT_TEMPLATES ? next.templateKey : "viewer");
+        setAppliedTemplate(null);
+      } else if (!isPlatformAdmin) {
+        setKeys((previous) => [
+          ...previous.filter((key) => !isPlatformGrant(key)),
+          ...next.directPermissionKeys.filter(isPlatformGrant),
+        ]);
       }
       setBusy(false);
     } catch (e) {
@@ -109,9 +125,19 @@ export function PermissionsEditor({
     // This editor is mounted with a stable member and tenant, and unmounted on document retirement.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [api, tenantId, member.id]);
+  useEffect(() => {
+    if (confirming || error) feedback.current?.focus();
+  }, [confirming, error]);
   const visible = PERMISSION_CATALOG.filter(
-    (p) => p.personalGrantable && p.scopes.includes(scope ? "workspace" : "tenant"),
+    (p) =>
+      (p.personalGrantable || isPlatformGrant(p.id)) &&
+      p.scopes.includes(scope ? "workspace" : "tenant") &&
+      (p.id !== "module.admin.quality" || value?.directPermissionKeys.includes(p.id)),
   );
+  const active =
+    value?.targetStatus === "active" && spaces.find((w) => w.id === scope)?.status === "active";
+  const editable = value && (value.editable || (!!scope && isPlatformAdmin));
+  const hasRegularKeys = keys.some((key) => !isPlatformGrant(key));
   const added = keys.filter((key) => !value?.directPermissionKeys.includes(key)),
     removed = (value?.directPermissionKeys ?? []).filter((key) => !keys.includes(key));
   function label(key: Permission) {
@@ -132,15 +158,23 @@ export function PermissionsEditor({
         await api.request(`tenants/${tenantId}/workspaces/${scope}/members`, "POST", {
           id: createId.current,
           tenantMemberId: member.id,
-          roleKey: template,
+          roleKey: hasRegularKeys && appliedTemplate ? appliedTemplate : "viewer",
           permissionKeys: keys,
+          expectedAuthzVersion: value.authzVersion,
         });
-      else if (scope && binding && template !== value.templateKey)
+      else if (
+        scope &&
+        binding &&
+        value.editable &&
+        hasRegularKeys &&
+        appliedTemplate &&
+        appliedTemplate !== value.templateKey
+      )
         await api.request(
           `tenants/${tenantId}/workspaces/${scope}/members/${binding.id}`,
           "PATCH",
           {
-            roleKey: template,
+            roleKey: appliedTemplate,
             permissionKeys: keys,
             expectedVersion: value.version,
             expectedAuthzVersion: value.authzVersion,
@@ -167,18 +201,41 @@ export function PermissionsEditor({
   return (
     <Modal
       open
-      wide
+      placement="right"
+      initialFocus={scopeInput}
+      busy={busy}
       title={`配置个人权限 · ${member.displayName}`}
-      description="租户权限适用于全部空间；空间权限与租户授予合并。空清单表示本范围没有直接授予。"
+      description="租户权限适用于全部空间。工作区权限与租户授予合并。"
       onClose={close}
+      footer={
+        <div className="actions w-full">
+          <button className="secondary" disabled={busy} onClick={close}>
+            取消
+          </button>
+          {editable && (
+            <button
+              disabled={busy || (!added.length && !removed.length)}
+              onClick={() => {
+                setError("");
+                if (confirming) void save();
+                else setConfirming(true);
+              }}
+            >
+              {busy ? "处理中…" : confirming ? "确认保存" : "核对变更"}
+            </button>
+          )}
+        </div>
+      }
     >
       <div data-editor>
         <div className="form-grid">
           <label>
             配置范围
             <select
+              ref={scopeInput}
               data-editor-ignore
               value={scope}
+              disabled={busy}
               onChange={(event) => {
                 if (api.dirty && !confirm("切换范围将放弃当前草稿，是否继续？")) return;
                 api.setDirty(false);
@@ -201,17 +258,32 @@ export function PermissionsEditor({
             <strong>
               {member.roleKey === "admin" ? "租户管理员" : `${keys.length} 项直接权限`}
             </strong>
-            <small>状态：{value?.targetStatus ?? "读取中"}</small>
+            <small>
+              状态：
+              {!value
+                ? "读取中"
+                : value.targetStatus === "active"
+                  ? "已启用"
+                  : value.targetStatus === "archived"
+                    ? "已归档"
+                    : "已停用"}
+            </small>
           </div>
         </div>
         {value && !value.editable && (
-          <p className="notice">管理员拥有完整管理权限。调整个人权限前，请先修改成员资格。</p>
+          <p className="notice">
+            租户管理员具备常规管理权限。平台管理员可选择工作区，配置 EvalOps 管理权限。
+          </p>
         )}
         {value?.editable && (
           <div className="template-row">
             <label>
               使用默认模板
-              <select value={template} onChange={(e) => setTemplate(e.target.value)}>
+              <select
+                disabled={busy}
+                value={template}
+                onChange={(e) => setTemplate(e.target.value)}
+              >
                 <option value="analyst">分析师</option>
                 <option value="viewer">查看者</option>
                 <option value="auditor">审计员</option>
@@ -221,7 +293,11 @@ export function PermissionsEditor({
               className="secondary"
               disabled={busy}
               onClick={() => {
-                setKeys([...DEFAULT_TEMPLATES[template as keyof typeof DEFAULT_TEMPLATES]]);
+                setKeys([
+                  ...DEFAULT_TEMPLATES[template as keyof typeof DEFAULT_TEMPLATES],
+                  ...keys.filter(isPlatformGrant),
+                ]);
+                setAppliedTemplate(template);
                 api.setDirty(true);
                 setConfirming(false);
               }}
@@ -232,12 +308,13 @@ export function PermissionsEditor({
               className="secondary"
               disabled={busy}
               onClick={() => {
-                setKeys([]);
+                setKeys(keys.filter(isPlatformGrant));
+                setAppliedTemplate(null);
                 api.setDirty(true);
                 setConfirming(false);
               }}
             >
-              清空本范围
+              清空本范围常规权限
             </button>
           </div>
         )}
@@ -250,7 +327,13 @@ export function PermissionsEditor({
                   <input
                     type="checkbox"
                     checked={keys.includes(permission.id)}
-                    disabled={!value.editable || busy}
+                    disabled={
+                      busy ||
+                      (isPlatformGrant(permission.id)
+                        ? !isPlatformAdmin ||
+                          (!active && !value.directPermissionKeys.includes(permission.id))
+                        : !value.editable)
+                    }
                     onChange={(e) => {
                       setKeys((previous) =>
                         e.target.checked
@@ -264,6 +347,7 @@ export function PermissionsEditor({
                   <span>
                     {permission.label}
                     <small>{permission.id}</small>
+                    {isPlatformGrant(permission.id) && <small>仅平台管理员可授予或收回</small>}
                   </span>
                 </label>
               ))}
@@ -285,40 +369,33 @@ export function PermissionsEditor({
               </section>
             )}
             <p className="muted">
-              模板仅填入当前草稿，既有成员的权限配置独立保存。管理成员与权限始终由租户管理员负责。
+              {scope
+                ? "EvalOps 管理允许查看本工作区的团队提问摘要和评测样本。套用模板或清空常规权限会保留这一项的选择。"
+                : "模板只填入当前草稿，成员的权限配置独立保存。"}
+              {scope && !active && "请先启用账号、成员和工作区，再新增 EvalOps 管理权限。"}
             </p>
           </>
         )}
         {error && (
-          <div className="error" role="alert">
+          <div className="error" role="alert" ref={feedback} tabIndex={-1}>
             <p>{error}</p>
-            <button className="secondary" onClick={() => void load(scope, true)}>
+            <button className="secondary" onClick={() => void load(scope, !!value)}>
               重新读取并核对
             </button>
             <p>当前草稿保留在此页面。若访问权限已变化，页面将清理并重新加载。</p>
           </div>
         )}
         {confirming && (
-          <div className="confirm-panel">
+          <div className="confirm-panel" ref={feedback} tabIndex={-1}>
             <h3>确认权限变更</h3>
+            <p>
+              {member.displayName} · {spaces.find((w) => w.id === scope)?.name ?? "整个租户"}
+            </p>
             <p>新增：{added.map(label).join("、") || "无"}</p>
             <p>移除：{removed.map(label).join("、") || "无"}</p>
             <p>保存后按当前清单生效；停用成员的配置在恢复资格后生效。</p>
           </div>
         )}
-        <div className="dialog-actions">
-          <button className="secondary" onClick={close}>
-            取消
-          </button>
-          {value?.editable && (
-            <button
-              disabled={busy || (!added.length && !removed.length && (!scope || !!binding))}
-              onClick={() => (confirming ? void save() : setConfirming(true))}
-            >
-              {busy ? "处理中…" : confirming ? "确认保存" : "核对变更"}
-            </button>
-          )}
-        </div>
       </div>
     </Modal>
   );

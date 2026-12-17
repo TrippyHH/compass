@@ -14,7 +14,7 @@ import type {
   PermissionsDto,
 } from "../../../../contracts/web";
 import type { CurrentAccess } from "../domain/access-policy";
-import type { Permission, TenantRole, WorkspaceRole } from "../domain/permissions";
+import type { Permission, TenantRole } from "../domain/permissions";
 
 export type TenantMemberState = MemberDto & { permissionKeys: Permission[] };
 export type BindingState = BindingDto & { tenantId: string; permissionKeys: Permission[] };
@@ -79,7 +79,7 @@ export interface AccessStore {
     input: {
       id: string;
       tenantMemberId: string;
-      roleKey: WorkspaceRole;
+      roleKey: BindingDto["roleKey"];
       permissionKeys: Permission[];
     },
   ): Promise<BindingState>;
@@ -87,7 +87,7 @@ export interface AccessStore {
     tenantId: string,
     workspaceId: string,
     id: string,
-    patch: { roleKey: WorkspaceRole; permissionKeys: Permission[] },
+    patch: { roleKey: BindingDto["roleKey"]; permissionKeys: Permission[] },
     version: string,
   ): Promise<BindingState>;
   deleteBinding(tenantId: string, workspaceId: string, id: string, version: string): Promise<void>;

@@ -1139,6 +1139,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/evalops/availability": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Availability */
+        post: operations["availability_v1_evalops_availability_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/evalops/runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Runs */
+        get: operations["runs_v1_evalops_runs_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/evalops/runs/{run_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Preview */
+        get: operations["preview_v1_evalops_runs__run_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/internal/analysis/runs/{run_id}/events": {
         parameters: {
             query?: never;
@@ -4091,6 +4142,171 @@ export interface components {
              * Format: date
              */
             start_date: string;
+        };
+        /** EvalAvailability */
+        EvalAvailability: {
+            /** Items */
+            items: components["schemas"]["EvalAvailable"][];
+        };
+        /** EvalAvailable */
+        EvalAvailable: {
+            /** Revision */
+            revision: string;
+            /**
+             * Run Id
+             * Format: uuid
+             */
+            run_id: string;
+            /** Run Ids */
+            run_ids: string[];
+        };
+        /** EvalPreview */
+        EvalPreview: {
+            /**
+             * Existing Id
+             * @default null
+             */
+            existing_id: null;
+            review: components["schemas"]["EvalReview"];
+            run: components["schemas"]["EvalRun"];
+            source: components["schemas"]["EvalSource"] | null;
+        };
+        /** EvalReview */
+        EvalReview: {
+            /** Answer */
+            answer: string | null;
+            /**
+             * Answer Status
+             * @enum {string}
+             */
+            answer_status: "available" | "forbidden" | "not_collected" | "expired" | "unavailable" | "not_delivered";
+            /**
+             * Source Url
+             * @default null
+             */
+            source_url: null;
+            /** Timeline */
+            timeline: components["schemas"]["EvalStep"][];
+            /**
+             * Timeline Status
+             * @enum {string}
+             */
+            timeline_status: "available" | "forbidden" | "not_collected" | "expired" | "unavailable" | "not_delivered";
+        };
+        /** EvalRun */
+        EvalRun: {
+            /** Ended At */
+            ended_at: string | null;
+            /** Question */
+            question: string | null;
+            /** Reason */
+            reason: string | null;
+            /**
+             * Run Id
+             * Format: uuid
+             */
+            run_id: string;
+            /** Scene Id */
+            scene_id: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "created" | "running" | "waiting" | "paused" | "cancelling" | "completed" | "failed" | "canceled";
+        };
+        /** EvalRunIds */
+        EvalRunIds: {
+            /** Run Ids */
+            run_ids: string[];
+        };
+        /** EvalRuns */
+        EvalRuns: {
+            /** Items */
+            items: components["schemas"]["EvalRun"][];
+            /** Next Cursor */
+            next_cursor: string | null;
+        };
+        /** EvalSource */
+        EvalSource: {
+            /** Actions */
+            actions: {
+                [key: string]: unknown;
+            }[] | null;
+            /** Before */
+            before: {
+                [key: string]: unknown;
+            } | null;
+            /** Features */
+            features: {
+                [key: string]: unknown;
+            };
+            /** First Business Action */
+            first_business_action: ("ask" | "query" | "stop") | null;
+            /** Missing */
+            missing: {
+                [key: string]: "unknown" | "not_collected" | "not_applicable" | "forbidden" | "expired";
+            };
+            /** Observability */
+            observability: {
+                [key: string]: unknown;
+            };
+            /** Observed */
+            observed: {
+                [key: string]: unknown;
+            };
+            /** Outcome */
+            outcome: {
+                [key: string]: unknown;
+            };
+            /** Queries */
+            queries: {
+                [key: string]: unknown;
+            }[] | null;
+            /** Question */
+            question: string;
+            /** Scene Id */
+            scene_id: string | null;
+            /** Selected Metric */
+            selected_metric: {
+                [key: string]: string;
+            } | null;
+            source_ref: components["schemas"]["EvalSourceRef"];
+        };
+        /** EvalSourceRef */
+        EvalSourceRef: {
+            /**
+             * Kind
+             * @constant
+             */
+            kind: "run";
+            /** Revision */
+            revision: string;
+            /** Run Ids */
+            run_ids: string[];
+            /**
+             * Task Id
+             * Format: uuid
+             */
+            task_id: string;
+        };
+        /** EvalStep */
+        EvalStep: {
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /** Detail */
+            detail: string;
+            /** Kind */
+            kind: string;
+            /**
+             * Run Id
+             * Format: uuid
+             */
+            run_id: string;
+            /** Title */
+            title: string;
         };
         /** ExecutionDetail */
         ExecutionDetail: {
@@ -8762,7 +8978,7 @@ export interface components {
              * Purpose
              * @enum {string}
              */
-            purpose: "manage" | "test" | "chat" | "module_read" | "knowledge_manage" | "data_manage" | "mcp_manage" | "runtime_diagnostics" | "runtime_usage" | "contextops_read" | "contextops_admin" | "dashboard_refresh" | "dashboard_read" | "dashboard_write" | "report_read" | "plugin_learned_admin" | "schedule_manage" | "schedule_owner" | "schedule_run" | "promptops_manage" | "plugin_use" | "plugin_review" | "plugin_review_platform";
+            purpose: "manage" | "test" | "chat" | "module_read" | "knowledge_manage" | "data_manage" | "mcp_manage" | "runtime_diagnostics" | "runtime_usage" | "contextops_read" | "contextops_admin" | "evalops" | "dashboard_refresh" | "dashboard_read" | "dashboard_write" | "report_read" | "plugin_learned_admin" | "schedule_manage" | "schedule_owner" | "schedule_run" | "promptops_manage" | "plugin_use" | "plugin_review" | "plugin_review_platform";
             /** Scope */
             scope: components["schemas"]["PlatformScope"] | components["schemas"]["TenantScope"];
         };
@@ -12874,6 +13090,249 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DemoOverview"];
+                };
+            };
+        };
+    };
+    availability_v1_evalops_availability_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-compass-context"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EvalRunIds"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EvalAvailability"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelErrorResponse"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelErrorResponse"];
+                };
+            };
+        };
+    };
+    runs_v1_evalops_runs_get: {
+        parameters: {
+            query?: {
+                q?: string;
+                limit?: number;
+                cursor?: string | null;
+            };
+            header?: {
+                authorization?: string | null;
+                "x-compass-context"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EvalRuns"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelErrorResponse"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelErrorResponse"];
+                };
+            };
+        };
+    };
+    preview_v1_evalops_runs__run_id__get: {
+        parameters: {
+            query?: {
+                review?: boolean;
+            };
+            header?: {
+                authorization?: string | null;
+                "x-compass-context"?: string | null;
+            };
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EvalPreview"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelErrorResponse"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelErrorResponse"];
                 };
             };
         };

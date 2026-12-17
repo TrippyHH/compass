@@ -13,6 +13,7 @@ from pydantic import TypeAdapter
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from compass_agent.evalops.capture import attach_queries, query_facts
 from compass_agent.execution_context import BoundaryYield, execution_path, execution_scope
 from compass_agent.llm.continuation import canonical
 from compass_agent.models.errors import ModelError
@@ -1011,6 +1012,7 @@ class ExecutionJournal:
         if value.get("continuation") is not None:
             continuations[str(attempt.id)] = value["continuation"]
             value = {**value, "continuation": None}
+        attach_queries(attempt)
         attempt.output_content = self.store.private.seal(run.id, "attempt-output", value)
         attempt.output_sha256 = digest(value)
         attempt.status, attempt.finished_at = "completed", now()
@@ -1131,6 +1133,7 @@ class ExecutionJournal:
             attempt = tx.get(AgentAttempt, attempt_id)
             if attempt is None or attempt.run_id != run.id or attempt.execution_epoch != self.epoch:
                 return
+            attach_queries(attempt)
             if run.status == "cancelling" and sandbox_execution_id:
                 attempt.receipt = {**attempt.receipt, "sandboxExecutionId": sandbox_execution_id}
             if run.execution_epoch == self.epoch and attempt.status == "dispatched":
@@ -1273,6 +1276,7 @@ class ExecutionJournal:
                 )
                 raise PhaseCanceled(cleanup_confirmed=True) from None
         parent_token, attempt_token = self.parent.set(step_id), self.active_attempt.set(attempt_id)
+        capture_token = query_facts.set((attempt_id, []) if kind == "tool" else None)
         tool_finished = False
         model_finished = False
         sandbox_execution_id = None
@@ -1368,6 +1372,7 @@ class ExecutionJournal:
                 if kind == "model":
                     await self.flush_text(abort=True)
             finally:
+                query_facts.reset(capture_token)
                 self.parent.reset(parent_token)
                 self.active_attempt.reset(attempt_token)
 

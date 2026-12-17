@@ -212,3 +212,23 @@ ContextOps 节点详情的「工具装配」可折叠查看授权池、常驻/�
 持有 `module.admin.memory` 权限的成员从「管理与治理 → MemoryOps」进入总览与资产、全链路观测、异常与改进。原记忆候选页自动转到总览。个人设置继续提供用户自己的记忆管理。治理 BFF 从当前会话取得范围和权限，资产与回放的写操作使用同源与 CSRF 校验。
 
 [第 35 课操作路径](../../docs/guides/lessons/lesson-35.md)覆盖角色权限、维护、双回放和删除回执。浏览器用例见 [memoryops.spec.ts](tests/e2e/memoryops.spec.ts)。
+
+## 第 36 课 EvalOps
+
+在当前工作区的「管理与治理」侧栏点击「EvalOps」，直接打开候选样本库。地址为 `/t/<租户>/w/<工作区>/admin/evalops`。原 `admin/quality/evalops` 书签会跳转到同一工作区的新地址。可切换到只读特征字典。评测集、评估标准和评测任务保留占位入口。
+
+平台管理员可在「组织设置 → 成员与组 → 配置权限」选择具体工作区，在「直接授予」中勾选或取消「EvalOps 管理」，核对变更后与其他权限一起保存。该权限存入 `workspace_member.permission_keys`，只适用于所选工作区。仅授予这一项时，成员不会得到查看者模板、定向文档或分析权限。仅平台管理员和获显式授权的活跃成员能访问工作区内其他成员的提问摘要。答复全文、轨迹和工具明细按原系统权限读取。租户管理员和已有质量模块权限不会自动取得 EvalOps 资格。
+
+1. 按 [Web 数据库说明](db/main/README.md#evalops-工作区授权与候选样本) 将 Web 升级到 `0013_workspace_permissions`。业务运行依赖 Agent 与 Web 之间现有的内部授权和服务凭证。
+2. 在候选样本库选择「从运行入库」，核对来源、原问题、可见过程、样本特征和缺项后确认。相同任务重复保存返回原样本。无金标可直接入库。
+3. 「从运行入库」仅接受可回查的已结算任务。`web.evalops_case.payload` 保留 v2 快照，数据库提取 11 个 P0 单值与 4 个运行事实列。BFF 复核来源，PostgreSQL 组合筛选、分页和统计。每页最多 12 条，点击分布条可筛选全部命中样本。查询示例见[特征存储与查询](../../mai-specs/959-lesson-36-agent-eval-design/design/TECH_DESIGN.md#case-的特征与查询)。
+4. 在「特征字典」按采集状态、类型、能力、名称或枚举编码筛选。列表覆盖率按本工作区可回查候选计算，分母排除不适用项。详情展示四类缺失分布和人工补充数。统计读取失败可独立重试。点击特征名查看完整取值、业务释义和采集方式。部门、技能及路由场景详情按需读取本工作区可见候选的选项。场景缺失时仅在入库预览中可补选。
+
+字段在[注册表](src/contracts/evalops-registry.ts)中维护，固定取值在[值集](src/contracts/evalops-values.ts)中定义。[查询定义](src/contracts/evalops-query.ts)供 Web 页面和 BFF 共用。使用[样本 Schema](src/contracts/case-v2.schema.ts)校验入库及读取。特征字典沿用 v2。改动后从 Compass 根目录执行以下命令同步第 36 课的原型和离线契约。
+
+```sh
+node mai-specs/959-lesson-36-agent-eval-design/spec/sync-registry.mjs --write
+node mai-specs/959-lesson-36-agent-eval-design/spec/sync-registry.mjs --check
+```
+
+使用独立 Web 测试库执行 `pnpm test:integration -F web -- tests/integration/evalops.integration.ts tests/integration/evalops-filters.integration.ts`，覆盖组合筛选、整库分布、授权、撤权、并发去重、来源关联、故障回滚和普通任务隔离。运行委托由 Web 服务端生成，浏览器仅提交页面范围、选择和来源修订。使用独立教学测试库与 `WEB_TEST_PASSWORD`，将 `WEB_TEST_EVALOPS_RUN_ID` 指向同一隔离 Agent 工作区中可预览的已结算任务，执行 `pnpm test:e2e -F web -- tests/e2e/evalops.spec.ts tests/e2e/evalops-grant.spec.ts` 可验证候选入库、版本重开、权限授予及撤销。准备至少 13 条可见的业务样本可同时验证跨页对比。

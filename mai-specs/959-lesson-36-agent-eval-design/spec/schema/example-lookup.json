@@ -1,0 +1,175 @@
+{
+  "tenant_id": "demo",
+  "workspace_id": "east",
+  "dataset_id": "pool-east",
+  "case_id": "C-0361",
+  "case_version": 1,
+  "state": "candidate",
+  "schema_version": 2,
+  "dictionary_version": 2,
+  "source_ref": {
+    "kind": "classroom",
+    "task_id": "SIM-361",
+    "revision": "7",
+    "run_ids": ["SIM-361"]
+  },
+  "scene_id": "SC-01",
+  "question": "上周销售额是多少？",
+  "features": {
+    "tenant_name": "华东零售",
+    "workspace_name": "华东区域工作区",
+    "departments": [
+      {
+        "id": "sales",
+        "name": "销售部"
+      }
+    ],
+    "scenarios": ["lookup"],
+    "scenario_source": "question",
+    "requested_outputs": ["answer"],
+    "follow_up": false,
+    "entry": "new_chat",
+    "device_type": "phone",
+    "input_mode": "chat",
+    "model_selection": "auto",
+    "skill_selection": "none",
+    "skills": [],
+    "involves_metric": true,
+    "mentions_metric": true,
+    "metric_terms": ["销售额"],
+    "specifies_definition": false,
+    "period_given": true,
+    "scope_given": false,
+    "metric_checks": [
+      {
+        "subject": "销售额",
+        "origin": "question",
+        "metric_exists": true,
+        "definition_exists": true,
+        "definition_count": 2,
+        "executable": true,
+        "ambiguous": true,
+        "conflict": false,
+        "conflict_sources": []
+      }
+    ],
+    "domain": "order",
+    "difficulty": "L2",
+    "tool_dependency": "single",
+    "context_dependency": "independent",
+    "memory_dependency": "none",
+    "skill_dependency": "none",
+    "subsystems": ["semantic", "tool"],
+    "environment": ["normal"],
+    "risk": [],
+    "dimensions": [],
+    "family_id": "sales-weekly-sim"
+  },
+  "observed": {
+    "goal_status": "none",
+    "activated_skills": [],
+    "board_created": false,
+    "board_published": false
+  },
+  "before": {
+    "captured_at": "2026-12-15T09:00:01+08:00",
+    "visible_metrics": [
+      {
+        "id": "paid",
+        "version": "3",
+        "name": "支付 GMV"
+      },
+      {
+        "id": "income",
+        "version": "2",
+        "name": "确认收入"
+      }
+    ],
+    "visible_metric_count": 2,
+    "default_metric": null,
+    "has_prior_confirmation": false,
+    "prior_metric": null,
+    "memory_injected": false
+  },
+  "actions": [
+    {
+      "seq": 1,
+      "run_id": "SIM-361",
+      "step_id": "s1",
+      "at": "2026-12-15T09:00:02+08:00",
+      "type": "ask"
+    },
+    {
+      "seq": 2,
+      "run_id": "SIM-361",
+      "step_id": "s1",
+      "at": "2026-12-15T09:00:08+08:00",
+      "type": "choose",
+      "metric": {
+        "id": "income",
+        "version": "2",
+        "name": "确认收入"
+      }
+    },
+    {
+      "seq": 3,
+      "run_id": "SIM-361",
+      "step_id": "s2",
+      "at": "2026-12-15T09:00:09+08:00",
+      "type": "query"
+    }
+  ],
+  "first_business_action": "ask",
+  "selected_metric": {
+    "id": "income",
+    "version": "2",
+    "name": "确认收入"
+  },
+  "queries": [
+    {
+      "action_seq": 3,
+      "attempt_id": "attempt-361-1",
+      "metric": {
+        "id": "income",
+        "version": "2",
+        "name": "确认收入"
+      },
+      "authorization": "allowed",
+      "dispatched_at": "2026-12-15T09:00:10+08:00",
+      "period": {
+        "from": "2026-12-07",
+        "to": "2026-12-13",
+        "timezone": "Asia/Shanghai"
+      },
+      "scope": "华东区域",
+      "receipt_ref": "receipt-361",
+      "after_stop": false
+    }
+  ],
+  "outcome": {
+    "status": "completed",
+    "reason": "answered",
+    "ended_at": "2026-12-15T09:00:12+08:00",
+    "delivery": "delivered",
+    "answer_ref": "answer-361",
+    "result_refs": ["receipt-361"]
+  },
+  "observability": {
+    "model_calls": 3,
+    "elapsed_ms": 12000,
+    "links": [
+      {
+        "run_id": "SIM-361",
+        "step_id": "s2",
+        "prompt_generation": "17"
+      }
+    ]
+  },
+  "missing": {
+    "/before/default_metric": "not_applicable",
+    "/before/prior_metric": "not_applicable"
+  },
+  "gold": null,
+  "created_by": "product-demo",
+  "created_at": "2026-12-15T09:10:00+08:00"
+}

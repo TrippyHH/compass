@@ -17,6 +17,7 @@ export type ModelScope =
         | "plugin_use"
         | "plugin_review"
         | "runtime_usage"
+        | "evalops"
         | "contextops_read"
         | "contextops_admin"
         | "schedule_manage";
@@ -46,7 +47,9 @@ export function createModelAuthorizer(ctx: ModelAccessContext) {
     if (workspace.tenantId !== request.tenantId || workspace.status !== "active")
       reject("forbidden");
     const scope = { tenantId: request.tenantId, workspaceId: request.workspaceId };
-    if (request.purpose === "contextops_admin") {
+    if (request.purpose === "evalops") {
+      requirePermission(access, "evalops.manage", scope);
+    } else if (request.purpose === "contextops_admin") {
       if (!actor.isPlatformAdmin) reject("forbidden");
     } else if (request.purpose === "contextops_read") {
       requirePermission(access, "module.analysis", scope);

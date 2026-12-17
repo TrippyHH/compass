@@ -1,0 +1,224 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 1030" role="img" aria-label="第九篇 · EvalOps 评测工厂全景">
+<defs><marker id="flow" markerWidth="6" markerHeight="6" refX="5.6" refY="3" orient="auto"><path d="M0 0L6 3L0 6L1.4 3Z" fill="#2a5c54"/></marker><marker id="return" markerWidth="6" markerHeight="6" refX="5.6" refY="3" orient="auto"><path d="M0 0L6 3L0 6L1.4 3Z" fill="#ac5b19"/></marker></defs>
+<g font-family="-apple-system,BlinkMacSystemFont,PingFang SC,Microsoft YaHei,sans-serif">
+<rect x="0" y="0" width="1280" height="1030" rx="10" fill="#fff" stroke="none" stroke-width="1.25"/>
+<text x="18" y="37" font-size="25" font-weight="710" fill="#162f2b" text-anchor="start">第九篇 · EvalOps 评测工厂全景</text>
+<rect x="559" y="21" width="13" height="13" rx="3" fill="#07654f" stroke="none" stroke-width="1.25"/>
+<text x="582" y="34" font-size="16" font-weight="580" fill="#40554f" text-anchor="start">36  已实现</text>
+<rect x="695" y="21" width="13" height="13" rx="3" fill="#fff" stroke="#205c80" stroke-width="1.25"/>
+<text x="719" y="34" font-size="16" font-weight="580" fill="#40554f" text-anchor="start">37–40  目标架构</text>
+<path d="M903 28h36" fill="none" stroke="#2a5c54" stroke-width="2.15" stroke-linejoin="round" stroke-dasharray="none" marker-end="url(#flow)"/>
+<text x="951" y="34" font-size="16" font-weight="580" fill="#40554f" text-anchor="start">数据与控制</text>
+<path d="M1070 28h36" fill="none" stroke="#ac5b19" stroke-width="2.15" stroke-linejoin="round" stroke-dasharray="6 5" marker-end="url(#return)"/>
+<text x="1119" y="34" font-size="16" font-weight="580" fill="#40554f" text-anchor="start">触发与回流</text>
+<rect x="4" y="64" width="1222" height="144" rx="14" fill="#eaf6ef" stroke="none" stroke-width="1.25"/>
+<text x="23" y="110" font-size="15" font-weight="650" fill="#07654f" text-anchor="start">第 36 课</text>
+<text x="22" y="139" font-size="21" font-weight="700" fill="#07654f" text-anchor="start">样本采集</text>
+<rect x="22" y="154" width="84" height="26" rx="13" fill="#07654f" stroke="#99c8b4" stroke-width="1.25"/>
+<text x="64" y="172" font-size="14" font-weight="600" fill="#fff" text-anchor="middle">已实现</text>
+<rect x="4" y="222" width="1222" height="260" rx="14" fill="#ecf4fb" stroke="none" stroke-width="1.25"/>
+<text x="23" y="326" font-size="15" font-weight="650" fill="#205c80" text-anchor="start">37–38 课</text>
+<text x="22" y="355" font-size="21" font-weight="700" fill="#205c80" text-anchor="start">基准管理</text>
+<rect x="22" y="370" width="84" height="26" rx="13" fill="#fff" stroke="#abc7dd" stroke-width="1.25"/>
+<text x="64" y="388" font-size="14" font-weight="600" fill="#205c80" text-anchor="middle">设计</text>
+<rect x="4" y="496" width="1222" height="144" rx="14" fill="#eef2fb" stroke="none" stroke-width="1.25"/>
+<text x="23" y="542" font-size="15" font-weight="650" fill="#354f90" text-anchor="start">第 39 课</text>
+<text x="22" y="571" font-size="21" font-weight="700" fill="#354f90" text-anchor="start">评测执行</text>
+<rect x="22" y="586" width="84" height="26" rx="13" fill="#fff" stroke="#b4c4e5" stroke-width="1.25"/>
+<text x="64" y="604" font-size="14" font-weight="600" fill="#354f90" text-anchor="middle">设计</text>
+<rect x="4" y="654" width="1222" height="144" rx="14" fill="#f4f1fa" stroke="none" stroke-width="1.25"/>
+<text x="23" y="700" font-size="15" font-weight="650" fill="#5d498c" text-anchor="start">第 39 课</text>
+<text x="22" y="729" font-size="21" font-weight="700" fill="#5d498c" text-anchor="start">判分分析</text>
+<rect x="22" y="744" width="84" height="26" rx="13" fill="#fff" stroke="#c6bade" stroke-width="1.25"/>
+<text x="64" y="762" font-size="14" font-weight="600" fill="#5d498c" text-anchor="middle">设计</text>
+<rect x="4" y="812" width="1222" height="144" rx="14" fill="#fbf4e8" stroke="none" stroke-width="1.25"/>
+<text x="23" y="858" font-size="15" font-weight="650" fill="#87501e" text-anchor="start">第 40 课</text>
+<text x="22" y="887" font-size="21" font-weight="700" fill="#87501e" text-anchor="start">受控进化</text>
+<rect x="22" y="902" width="84" height="26" rx="13" fill="#fff" stroke="#e0c79d" stroke-width="1.25"/>
+<text x="64" y="920" font-size="14" font-weight="600" fill="#87501e" text-anchor="middle">设计</text>
+<g data-factory="source">
+<rect x="148" y="80" width="240" height="112" rx="10" fill="#fff" stroke="#99c8b4" stroke-width="1.25"/>
+<path d="M3 3H21V17H10L5 21V17H3Z M7 8H17 M7 12H13" transform="translate(163 95) scale(0.9)" fill="none" stroke="#07654f" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="193" y="113" font-size="18" font-weight="690" fill="#07654f" text-anchor="start">业务 Run · 真实提问</text>
+<text x="164" y="145" font-size="16" font-weight="480" fill="#162f2b" text-anchor="start">Web 受理 · Agent 执行</text>
+<text x="164" y="170" font-size="16" font-weight="480" fill="#40554f" text-anchor="start">根任务关联多轮 Run</text>
+</g>
+<g data-factory="events">
+<rect x="422" y="80" width="240" height="112" rx="10" fill="#fff" stroke="#99c8b4" stroke-width="1.25"/>
+<path d="M2 13H6L9 4L14 20L17 10L19 13H22" transform="translate(437 95) scale(0.9)" fill="none" stroke="#07654f" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="467" y="113" font-size="18" font-weight="690" fill="#07654f" text-anchor="start">业务埋点 E1–E5</text>
+<text x="438" y="145" font-size="16" font-weight="480" fill="#162f2b" text-anchor="start">受理 → 首轮上下文 → 决策</text>
+<text x="438" y="170" font-size="16" font-weight="480" fill="#40554f" text-anchor="start">授权与派发 → 回执与交付</text>
+</g>
+<g data-factory="feature">
+<rect x="696" y="80" width="240" height="112" rx="10" fill="#fff" stroke="#99c8b4" stroke-width="1.25"/>
+<path d="M4 4H20 M4 12H20 M4 20H20 M7 2V6 M16 10V14 M10 18V22" transform="translate(711 95) scale(0.9)" fill="none" stroke="#07654f" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="741" y="113" font-size="18" font-weight="690" fill="#07654f" text-anchor="start">Feature · 特征计算</text>
+<text x="712" y="145" font-size="16" font-weight="480" fill="#162f2b" text-anchor="start">授权读取 → 归并 → 取值</text>
+<text x="712" y="170" font-size="16" font-weight="480" fill="#40554f" text-anchor="start">87 项定义 · 20 项核心</text>
+</g>
+<g data-factory="pool">
+<rect x="970" y="80" width="240" height="112" rx="10" fill="#fff" stroke="#99c8b4" stroke-width="1.25"/>
+<path d="M3 6C3 1 21 1 21 6C21 11 3 11 3 6V18C3 23 21 23 21 18V6 M3 12C3 17 21 17 21 12" transform="translate(985 95) scale(0.9)" fill="none" stroke="#07654f" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="1015" y="113" font-size="18" font-weight="690" fill="#07654f" text-anchor="start">Case Pool · 候选库</text>
+<text x="986" y="145" font-size="16" font-weight="480" fill="#162f2b" text-anchor="start">E6 复核 → 人工确认</text>
+<text x="986" y="170" font-size="16" font-weight="480" fill="#40554f" text-anchor="start">冻结 Case 版本与特征</text>
+</g>
+<path d="M388 136h32" fill="none" stroke="#2a5c54" stroke-width="2.15" stroke-linejoin="round" stroke-dasharray="none" marker-end="url(#flow)"/>
+<path d="M662 136h32" fill="none" stroke="#2a5c54" stroke-width="2.15" stroke-linejoin="round" stroke-dasharray="none" marker-end="url(#flow)"/>
+<path d="M936 136h32" fill="none" stroke="#2a5c54" stroke-width="2.15" stroke-linejoin="round" stroke-dasharray="none" marker-end="url(#flow)"/>
+<path d="M1090 192V236" fill="none" stroke="#2a5c54" stroke-width="2.15" stroke-linejoin="round" stroke-dasharray="none" marker-end="url(#flow)"/>
+<text x="1101" y="220" font-size="14" font-weight="640" fill="#2a5c54" text-anchor="start">按特征选题</text>
+<g data-factory="datasets">
+<rect x="842" y="238" width="368" height="112" rx="10" fill="#fff" stroke="#abc7dd" stroke-width="1.25"/>
+<path d="M2 7L12 2L22 7L12 12Z M2 12L12 17L22 12 M2 17L12 22L22 17" transform="translate(857 253) scale(0.9)" fill="none" stroke="#205c80" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="887" y="271" font-size="18" font-weight="690" fill="#205c80" text-anchor="start">Datasets · 专项评测集</text>
+<text x="858" y="303" font-size="16" font-weight="480" fill="#162f2b" text-anchor="start">D1 首轮决策　 D2 业务语义</text>
+<text x="858" y="328" font-size="16" font-weight="480" fill="#40554f" text-anchor="start">D3 查询执行　 D4 答案交付</text>
+</g>
+<g data-factory="fixture">
+<rect x="148" y="238" width="310" height="112" rx="10" fill="#fff" stroke="#abc7dd" stroke-width="1.25"/>
+<path d="M12 2L22 7V17L12 22L2 17V7Z M2 7L12 12L22 7 M12 12V22 M7 4.5L17 9.5" transform="translate(163 253) scale(0.9)" fill="none" stroke="#205c80" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="193" y="271" font-size="18" font-weight="690" fill="#205c80" text-anchor="start">Fixture · 复现环境</text>
+<text x="164" y="303" font-size="16" font-weight="480" fill="#162f2b" text-anchor="start">业务时钟 · 数据快照 · 权限</text>
+<text x="164" y="328" font-size="16" font-weight="480" fill="#40554f" text-anchor="start">工具状态 · 用户应答脚本</text>
+</g>
+<g data-factory="rubric">
+<rect x="492" y="238" width="316" height="112" rx="10" fill="#fff" stroke="#abc7dd" stroke-width="1.25"/>
+<path d="M9 4H4V21H20V4H15 M9 2H15V6H9Z M8 13L11 16L17 10" transform="translate(507 253) scale(0.9)" fill="none" stroke="#205c80" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="537" y="271" font-size="18" font-weight="690" fill="#205c80" text-anchor="start">Rubric · 评估标准</text>
+<text x="508" y="303" font-size="16" font-weight="480" fill="#162f2b" text-anchor="start">适用条件 · 通过项 · 否决项</text>
+<text x="508" y="328" font-size="16" font-weight="480" fill="#40554f" text-anchor="start">评分器版本 · 人工校准</text>
+</g>
+<path d="M303 350v28" fill="none" stroke="#2a5c54" stroke-width="2.15" stroke-linejoin="round" stroke-dasharray="none" marker-end="url(#flow)"/>
+<path d="M650 350v28" fill="none" stroke="#2a5c54" stroke-width="2.15" stroke-linejoin="round" stroke-dasharray="none" marker-end="url(#flow)"/>
+<path d="M1026 350v28" fill="none" stroke="#2a5c54" stroke-width="2.15" stroke-linejoin="round" stroke-dasharray="none" marker-end="url(#flow)"/>
+<g data-factory="benchmark">
+<rect x="148" y="380" width="1062" height="86" rx="10" fill="#163f45" stroke="none" stroke-width="1.25"/>
+<path d="M4 21V3H19L16 8L19 13H4" transform="translate(167 400) scale(0.9)" fill="none" stroke="#a7e5d1" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="199" y="417" font-size="22" font-weight="700" fill="#ffffff" text-anchor="start">Benchmark</text>
+<text x="168" y="445" font-size="16" font-weight="480" fill="#cbebe4" text-anchor="start">按版本发布评测基准</text>
+<rect x="362" y="399" width="1" height="48" rx="0" fill="#547377" stroke="none" stroke-width="1.25"/>
+<text x="385" y="416" font-size="18" font-weight="650" fill="#a7e5d1" text-anchor="start">资产清单</text>
+<text x="385" y="443" font-size="16" font-weight="480" fill="#fff" text-anchor="start">题集与金标 · 环境 · 评估标准</text>
+<rect x="638" y="399" width="1" height="48" rx="0" fill="#547377" stroke="none" stroke-width="1.25"/>
+<text x="661" y="416" font-size="18" font-weight="650" fill="#a7e5d1" text-anchor="start">执行协议</text>
+<text x="661" y="443" font-size="16" font-weight="480" fill="#fff" text-anchor="start">重复次数 · 随机策略 · 超时上限</text>
+<rect x="935" y="399" width="1" height="48" rx="0" fill="#547377" stroke="none" stroke-width="1.25"/>
+<text x="958" y="416" font-size="18" font-weight="650" fill="#a7e5d1" text-anchor="start">判分协议</text>
+<text x="958" y="443" font-size="16" font-weight="480" fill="#fff" text-anchor="start">聚合分母 · 缺测处理 · 否决项</text>
+</g>
+<path d="M542 466V510" fill="none" stroke="#2a5c54" stroke-width="2.15" stroke-linejoin="round" stroke-dasharray="none" marker-end="url(#flow)"/>
+<text x="554" y="494" font-size="14" font-weight="640" fill="#2a5c54" text-anchor="start">锁定基准版本</text>
+<g data-factory="version">
+<rect x="148" y="512" width="240" height="112" rx="10" fill="#fff" stroke="#b4c4e5" stroke-width="1.25"/>
+<path d="M6 8A3 3 0 1 0 6 2A3 3 0 1 0 6 8V16A3 3 0 1 0 6 22A3 3 0 1 0 6 16C6 11 18 15 18 8A3 3 0 1 0 18 2A3 3 0 1 0 18 8" transform="translate(163 527) scale(0.9)" fill="none" stroke="#354f90" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="193" y="545" font-size="18" font-weight="690" fill="#354f90" text-anchor="start">被测应用 · A / B</text>
+<text x="164" y="577" font-size="16" font-weight="480" fill="#162f2b" text-anchor="start">代码 · 模型 · 提示词</text>
+<text x="164" y="602" font-size="16" font-weight="480" fill="#40554f" text-anchor="start">工具与技能 · 记忆与上下文</text>
+</g>
+<g data-factory="run">
+<rect x="422" y="512" width="240" height="112" rx="10" fill="#fff" stroke="#b4c4e5" stroke-width="1.25"/>
+<path d="M3 3H21V21H3Z M10 8L16 12L10 16Z" transform="translate(437 527) scale(0.9)" fill="none" stroke="#354f90" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="467" y="545" font-size="18" font-weight="690" fill="#354f90" text-anchor="start">Eval Run · 评测批次</text>
+<text x="438" y="577" font-size="16" font-weight="480" fill="#162f2b" text-anchor="start">基准版本 × 应用版本</text>
+<text x="438" y="602" font-size="16" font-weight="480" fill="#40554f" text-anchor="start">计划试次 · 并发 · 预算</text>
+</g>
+<g data-factory="trial">
+<rect x="696" y="512" width="240" height="112" rx="10" fill="#fff" stroke="#b4c4e5" stroke-width="1.25"/>
+<path d="M3 4H21V10H3Z M3 14H21V20H3Z M7 7H9 M7 17H9" transform="translate(711 527) scale(0.9)" fill="none" stroke="#354f90" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="741" y="545" font-size="18" font-weight="690" fill="#354f90" text-anchor="start">Runner · 试次调度</text>
+<text x="712" y="577" font-size="16" font-weight="480" fill="#162f2b" text-anchor="start">隔离 Trial · 超时与重试</text>
+<text x="712" y="602" font-size="16" font-weight="480" fill="#40554f" text-anchor="start">只传题面与获准上下文</text>
+</g>
+<g data-factory="trace">
+<rect x="970" y="512" width="240" height="112" rx="10" fill="#fff" stroke="#b4c4e5" stroke-width="1.25"/>
+<path d="M3 4V20H22 M6 15L11 10L15 13L21 5 M17 5H21V9" transform="translate(985 527) scale(0.9)" fill="none" stroke="#354f90" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="1015" y="545" font-size="18" font-weight="690" fill="#354f90" text-anchor="start">Trace · 评测埋点</text>
+<text x="986" y="577" font-size="16" font-weight="480" fill="#162f2b" text-anchor="start">决策 · 工具调用 · 最终回答</text>
+<text x="986" y="602" font-size="16" font-weight="480" fill="#40554f" text-anchor="start">耗时 · Token · 费用</text>
+</g>
+<path d="M388 568h32" fill="none" stroke="#2a5c54" stroke-width="2.15" stroke-linejoin="round" stroke-dasharray="none" marker-end="url(#flow)"/>
+<path d="M662 568h32" fill="none" stroke="#2a5c54" stroke-width="2.15" stroke-linejoin="round" stroke-dasharray="none" marker-end="url(#flow)"/>
+<path d="M936 568h32" fill="none" stroke="#2a5c54" stroke-width="2.15" stroke-linejoin="round" stroke-dasharray="none" marker-end="url(#flow)"/>
+<path d="M1090 624V668" fill="none" stroke="#2a5c54" stroke-width="2.15" stroke-linejoin="round" stroke-dasharray="none" marker-end="url(#flow)"/>
+<text x="1102" y="652" font-size="14" font-weight="640" fill="#2a5c54" text-anchor="start">实际轨迹</text>
+<path d="M1210 423H1240V726H1212" fill="none" stroke="#2a5c54" stroke-width="2.15" stroke-linejoin="round" stroke-dasharray="none" marker-end="url(#flow)"/>
+<rect x="1219" y="488" width="21" height="1.8" rx="0" fill="#2a5c54" stroke="none" stroke-width="1.25"/>
+<rect x="1237" y="486" width="6" height="6" rx="3" fill="#2a5c54" stroke="none" stroke-width="1.25"/>
+<text x="1211" y="494" font-size="14" font-weight="640" fill="#2a5c54" text-anchor="end">金标与标准仅供判分</text>
+<g data-factory="grader">
+<rect x="970" y="670" width="240" height="112" rx="10" fill="#fff" stroke="#c6bade" stroke-width="1.25"/>
+<path d="M12 3V21 M4 6H20 M8 21H16 M5 6L1 14Q5 19 9 14Z M19 6L15 14Q19 19 23 14Z" transform="translate(985 685) scale(0.9)" fill="none" stroke="#5d498c" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="1015" y="703" font-size="18" font-weight="690" fill="#5d498c" text-anchor="start">Grader · 判分</text>
+<text x="986" y="735" font-size="16" font-weight="480" fill="#162f2b" text-anchor="start">金标与轨迹逐项核对</text>
+<text x="986" y="760" font-size="16" font-weight="480" fill="#40554f" text-anchor="start">程序校验 · 模型评审 · 复核</text>
+</g>
+<g data-factory="result">
+<rect x="696" y="670" width="240" height="112" rx="10" fill="#fff" stroke="#c6bade" stroke-width="1.25"/>
+<path d="M3 6L5 8L9 4 M12 6H21 M3 13L5 15L9 11 M12 13H21 M3 20H9 M12 20H21" transform="translate(711 685) scale(0.9)" fill="none" stroke="#5d498c" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="741" y="703" font-size="18" font-weight="690" fill="#5d498c" text-anchor="start">Result · 逐项结果</text>
+<text x="712" y="735" font-size="16" font-weight="480" fill="#162f2b" text-anchor="start">试次 × 规则 → 分数与原因</text>
+<text x="712" y="760" font-size="16" font-weight="480" fill="#40554f" text-anchor="start">关联回执 · 缺测 · 硬违规</text>
+</g>
+<g data-factory="report">
+<rect x="422" y="670" width="240" height="112" rx="10" fill="#fff" stroke="#c6bade" stroke-width="1.25"/>
+<path d="M3 3H21V21H3Z M8 16V12 M12 16V7 M16 16V10" transform="translate(437 685) scale(0.9)" fill="none" stroke="#5d498c" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="467" y="703" font-size="18" font-weight="690" fill="#5d498c" text-anchor="start">Report · 评测报告</text>
+<text x="438" y="735" font-size="16" font-weight="480" fill="#162f2b" text-anchor="start">A/B 配对 · 按冻结特征切片</text>
+<text x="438" y="760" font-size="16" font-weight="480" fill="#40554f" text-anchor="start">修复与退化 · P95 · 成本</text>
+</g>
+<g data-factory="diagnosis">
+<rect x="148" y="670" width="240" height="112" rx="10" fill="#fff" stroke="#c6bade" stroke-width="1.25"/>
+<path d="M17 10A7 7 0 1 1 3 10A7 7 0 1 1 17 10L21 21 M7 10H13 M10 7V13" transform="translate(163 685) scale(0.9)" fill="none" stroke="#5d498c" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="193" y="703" font-size="18" font-weight="690" fill="#5d498c" text-anchor="start">诊断与复测</text>
+<text x="164" y="735" font-size="16" font-weight="480" fill="#162f2b" text-anchor="start">定位首处分歧 · 对比快照</text>
+<text x="164" y="760" font-size="16" font-weight="480" fill="#40554f" text-anchor="start">单变量修改 → 新版本 C</text>
+</g>
+<path d="M422 726h-32" fill="none" stroke="#2a5c54" stroke-width="2.15" stroke-linejoin="round" stroke-dasharray="none" marker-end="url(#flow)"/>
+<path d="M696 726h-32" fill="none" stroke="#2a5c54" stroke-width="2.15" stroke-linejoin="round" stroke-dasharray="none" marker-end="url(#flow)"/>
+<path d="M970 726h-32" fill="none" stroke="#2a5c54" stroke-width="2.15" stroke-linejoin="round" stroke-dasharray="none" marker-end="url(#flow)"/>
+<path d="M268 670V626" fill="none" stroke="#ac5b19" stroke-width="2.15" stroke-linejoin="round" stroke-dasharray="6 5" marker-end="url(#return)"/>
+<text x="280" y="652" font-size="14" font-weight="640" fill="#ac5b19" text-anchor="start">复测 C</text>
+<path d="M542 782V826" fill="none" stroke="#2a5c54" stroke-width="2.15" stroke-linejoin="round" stroke-dasharray="none" marker-end="url(#flow)"/>
+<text x="554" y="810" font-size="14" font-weight="640" fill="#2a5c54" text-anchor="start">验收批次报告</text>
+<g data-factory="trigger">
+<rect x="148" y="828" width="240" height="112" rx="10" fill="#fff" stroke="#e0c79d" stroke-width="1.25"/>
+<path d="M20 10A8 8 0 0 0 5 7L3 10 M3 4V10H9 M4 14A8 8 0 0 0 19 17L21 14 M21 20V14H15" transform="translate(163 843) scale(0.9)" fill="none" stroke="#87501e" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="193" y="861" font-size="18" font-weight="690" fill="#87501e" text-anchor="start">回归触发</text>
+<text x="164" y="893" font-size="16" font-weight="480" fill="#162f2b" text-anchor="start">应用变更 · 周期巡检</text>
+<text x="164" y="918" font-size="16" font-weight="480" fill="#40554f" text-anchor="start">线上问题 · 定向复测</text>
+</g>
+<path d="M148 884H127V568H146" fill="none" stroke="#ac5b19" stroke-width="2.15" stroke-linejoin="round" stroke-dasharray="6 5" marker-end="url(#return)"/>
+<g data-factory="gate">
+<rect x="422" y="828" width="240" height="112" rx="10" fill="#fff" stroke="#e0c79d" stroke-width="1.25"/>
+<path d="M12 2L21 6V11Q21 18 12 22Q3 18 3 11V6Z M8 12L11 15L16 9" transform="translate(437 843) scale(0.9)" fill="none" stroke="#87501e" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="467" y="861" font-size="18" font-weight="690" fill="#87501e" text-anchor="start">发布门禁</text>
+<text x="438" y="893" font-size="16" font-weight="480" fill="#162f2b" text-anchor="start">独立验收集 · 硬性门槛</text>
+<text x="438" y="918" font-size="16" font-weight="480" fill="#40554f" text-anchor="start">质量、延迟与成本预算</text>
+</g>
+<g data-factory="rollout">
+<rect x="696" y="828" width="240" height="112" rx="10" fill="#fff" stroke="#e0c79d" stroke-width="1.25"/>
+<path d="M4 21V9 M4 5V3 M12 21V17 M12 13V3 M20 21V11 M20 7V3 M1 5H7V9H1Z M9 13H15V17H9Z M17 7H23V11H17Z" transform="translate(711 843) scale(0.9)" fill="none" stroke="#87501e" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="741" y="861" font-size="18" font-weight="690" fill="#87501e" text-anchor="start">受控发布</text>
+<text x="712" y="893" font-size="16" font-weight="480" fill="#162f2b" text-anchor="start">影子验证 → 小流量灰度</text>
+<text x="712" y="918" font-size="16" font-weight="480" fill="#40554f" text-anchor="start">监测 · 暂停 · 版本回退</text>
+</g>
+<g data-factory="feedback">
+<rect x="970" y="828" width="240" height="112" rx="10" fill="#fff" stroke="#e0c79d" stroke-width="1.25"/>
+<path d="M4 6H21V16H15L10 21V16H4Z M8 2H2V11 M8 10H17" transform="translate(985 843) scale(0.9)" fill="none" stroke="#87501e" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="1015" y="861" font-size="18" font-weight="690" fill="#87501e" text-anchor="start">线上反馈</text>
+<text x="986" y="893" font-size="16" font-weight="480" fill="#162f2b" text-anchor="start">用户纠错 · 异常任务复核</text>
+<text x="986" y="918" font-size="16" font-weight="480" fill="#40554f" text-anchor="start">去重选题 → 更新评测资产</text>
+</g>
+<path d="M460 828V807H350V784" fill="none" stroke="#ac5b19" stroke-width="2.15" stroke-linejoin="round" stroke-dasharray="6 5" marker-end="url(#return)"/>
+<text x="361" y="801" font-size="14" font-weight="640" fill="#ac5b19" text-anchor="start">退化或违规</text>
+<path d="M662 884h32" fill="none" stroke="#2a5c54" stroke-width="2.15" stroke-linejoin="round" stroke-dasharray="none" marker-end="url(#flow)"/>
+<text x="679" y="875" font-size="14" font-weight="640" fill="#2a5c54" text-anchor="middle">通过</text>
+<path d="M936 884h32" fill="none" stroke="#2a5c54" stroke-width="2.15" stroke-linejoin="round" stroke-dasharray="none" marker-end="url(#flow)"/>
+<path d="M1210 884H1266V136H1212" fill="none" stroke="#ac5b19" stroke-width="2.15" stroke-linejoin="round" stroke-dasharray="6 5" marker-end="url(#return)"/>
+<rect x="4" y="972" width="1222" height="54" rx="10" fill="#f4f7f5" stroke="#d8e5db" stroke-width="1.25"/>
+<text x="23" y="1006" font-size="17" font-weight="670" fill="#2a5c54" text-anchor="start">报告回查</text>
+<text x="148" y="1006" font-size="17" font-weight="530" fill="#162f2b" text-anchor="start">报告  →  规则结果  →  试次轨迹  →  评测批次与应用快照  →  基准版本  →  评测集成员  →  候选样本  →  原始业务埋点</text>
+</g>
+</svg>

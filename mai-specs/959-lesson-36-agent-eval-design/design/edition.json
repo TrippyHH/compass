@@ -1,0 +1,11 @@
+{
+  "lesson": 36,
+  "title": "EvalOps 评测工厂架构",
+  "subtitle": "第九篇 · 第 36–40 课　从业务埋点、评测基准到多版本评测与发布。第 36 课已实现样本采集与特征字典，后四课展示目标架构。",
+  "source": "TECH_DESIGN.md",
+  "guide": "READING.md",
+  "output": "TECH_DESIGN.html",
+  "brand": "Compass",
+  "label": "第 36 课 · 候选样本库与特征字典",
+  "topics": ["架构", "埋点", "特征归并", "接口协议"]
+}

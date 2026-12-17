@@ -1,9 +1,9 @@
 {
   "owner": "web",
   "databaseKey": "main",
-  "feature": "973",
+  "feature": "959",
   "from": "empty",
-  "to": "0010_knowledge_library",
+  "to": "0013_workspace_permissions",
   "engine": "PostgreSQL 17",
   "tool": "node-pg-migrate 9.0.0",
   "sourceRevision": "working-tree; fixed by source SHA-256",
@@ -47,15 +47,28 @@
     {
       "source": "migrations/0010_knowledge_library.sql",
       "sha256": "ec2baa7541d88d0d2dfa118a79147fb4181a36fcdb50600522b80a2829bf9985"
+    },
+    {
+      "source": "migrations/0011_evalops.sql",
+      "sha256": "e0bb25bbe7a31dea9aa17bccd4e5b1727ed77bf2ee93d748e2238ff0b0f3c5d8"
+    },
+    {
+      "source": "migrations/0012_evalops_search.sql",
+      "sha256": "13ea93c2cdad396c4c4c747986c4830943636a18a0841f3b9960e5792b363d92"
+    },
+    {
+      "source": "migrations/0013_workspace_permissions.sql",
+      "sha256": "688eb8632adb0fb085c781d3a9ddc6770b781e4388749f22ff120f5e0e329738"
     }
   ],
   "bootstrap": "sql/bootstrap.sql",
-  "bootstrapSha256": "0f45930d4ed9de16815c07c8b296cd469760caef8f162f4465a566b5c6dca1ab",
-  "incremental": "sql/upgrades/0009_document_vectors__0010_knowledge_library.sql",
+  "bootstrapSha256": "f4e25e9727d8f65f5d688681fe3727c68af66fe2e893cedddfda3ae0215a7f2c",
+  "incremental": "sql/upgrades/0012_evalops_search__0013_workspace_permissions.sql",
   "generate": "pnpm db:sql -F web",
-  "apply": "pnpm db:apply-sql -F web -- --from empty --to 0010_knowledge_library",
+  "apply": "pnpm db:apply-sql -F web -- --from empty --to 0013_workspace_permissions",
   "prerequisites": "pgvector provisioned in public; owned empty web/main database, owner/migrator/runtime roles; managed target checks and lock",
   "transaction": "single transaction",
-  "dataImpact": "Adds workspace knowledge libraries, original files and editable pgvector chunks; preserves existing releases",
-  "recovery": "Restore verified backup into a new owned database; verify permissions/revision; revoke sessions before switching"
+  "dataImpact": "0012 rewrites evalops_case under an exclusive lock, preserving every payload. Stop old Web writers before 0013, which merges grants into workspace_member, advances affected authorization versions and drops evalops_grant after verification.",
+  "recovery": "Restore verified backup into a new owned database; verify permissions/revision; revoke sessions before switching",
+  "incrementalSha256": "c5501cb6e8fa6fa151b1737e8c991af77d85ddfe1e6ac48ceeb1887d9ceb7f7c"
 }

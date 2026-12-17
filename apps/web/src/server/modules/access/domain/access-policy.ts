@@ -1,5 +1,6 @@
 import {
   PERMISSION_BY_ID,
+  isPlatformGrant,
   PERMISSION_IDS,
   type Permission,
   type TenantRole,
@@ -11,6 +12,7 @@ export type Scope = { tenantId: string; workspaceId?: string };
 export type CurrentAccess = {
   tenantId: string;
   memberId: string | null;
+  isPlatformAdmin?: boolean;
   role: TenantRole;
   authzVersion: string;
   tenantPermissions: readonly Permission[];
@@ -22,6 +24,14 @@ export function allowed(access: CurrentAccess, action: Permission, scope: Scope)
   const rule = PERMISSION_BY_ID.get(action);
   const kind = scope.workspaceId ? "workspace" : "tenant";
   if (!rule?.scopes.includes(kind) || scope.tenantId !== access.tenantId) return false;
+  // Tenant administrators are eligible only through the same explicit grant as members.
+  if (isPlatformGrant(action)) {
+    return (
+      !!scope.workspaceId &&
+      (access.isPlatformAdmin === true ||
+        !!access.workspacePermissions.get(scope.workspaceId)?.includes(action))
+    );
+  }
   if (access.role === "admin") return true;
   if (!rule.personalGrantable) return false;
   return (
@@ -53,6 +63,17 @@ export function allowedWorkspaceIds(
   return [...access.workspacePermissions.keys()].filter((workspaceId) =>
     actions.every((action) => allowed(access, action, { ...tenantScope, workspaceId })),
   );
+}
+
+// A product-only member can choose the granted workspace without receiving general read access.
+export function navigationWorkspaceIds(access: CurrentAccess) {
+  const ids = allowedWorkspaceIds(access, ["workspaces.read"]);
+  if (ids === null) return null;
+  const visible = new Set(ids);
+  for (const [workspaceId, keys] of access.workspacePermissions) {
+    if (keys.some(isPlatformGrant)) visible.add(workspaceId);
+  }
+  return [...visible];
 }
 
 export function effectivePermissions(access: CurrentAccess, scope: Scope): Permission[] {

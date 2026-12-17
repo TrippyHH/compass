@@ -4,6 +4,7 @@ import json
 from datetime import UTC, datetime
 from uuid import uuid4
 
+from compass_agent.evalops.capture import note_query
 from compass_agent.tools.result_store import INLINE_TOKENS
 
 
@@ -20,6 +21,7 @@ async def full_result(cursor, query, binding, control, journal, projection, call
     ) as writer:
         # Named cursors fetch bounded chunks in the same repeatable-read snapshot.
         async with cursor.connection.cursor(name="result_" + uuid4().hex) as stream:
+            note_query("sql", "allowed")
             await stream.execute(
                 f"SELECT pg_catalog.row_to_json(result)::text FROM ({query}) AS result"
             )

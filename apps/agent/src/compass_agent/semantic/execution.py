@@ -14,6 +14,7 @@ from psycopg.types.json import Jsonb
 
 from compass_agent.data_connections.legacy import LegacyScopeCheck
 from compass_agent.data_connections.transport import read_database
+from compass_agent.evalops.capture import note_query
 from compass_agent.tools.contracts import ToolRejected
 
 
@@ -273,7 +274,7 @@ async def source_scope(cursor, plan):
     return attestation, attestation
 
 
-async def calculate(binding, plan, args, control, *, check_only=False):
+async def calculate(binding, plan, args, control, *, check_only=False, verify=False):
     if hashlib.sha256(plan["sql_text"].encode()).hexdigest() != plan["target_hash"]:
         raise ToolRejected("semantic_binding_changed")
     if not check_only and not Draft202012Validator(
@@ -289,6 +290,8 @@ async def calculate(binding, plan, args, control, *, check_only=False):
             return [], witness
         validator = Draft202012Validator(plan["result_schema"], format_checker=FormatChecker())
         async with psycopg.AsyncRawCursor(cursor.connection) as raw:
+            if not verify:
+                note_query("metric", "allowed", window=args)
             await raw.execute(plan["sql_text"], (Jsonb(args), Jsonb(authority)))
             columns = [c.name for c in raw.description or ()]
             records = [
@@ -338,7 +341,9 @@ async def verify_witness(store, trusted, ref, plan):
             return False
         for check in checks:
             records, witness = await control.perform(
-                lambda check=check: calculate(current, plan, check["parameters"], control)
+                lambda check=check: calculate(
+                    current, plan, check["parameters"], control, verify=True
+                )
             )
             if witness != ref["witness"] or digest(records) != check["digest"]:
                 return False

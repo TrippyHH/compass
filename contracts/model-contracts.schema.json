@@ -5598,6 +5598,493 @@
       "title": "DemoOverview",
       "type": "object"
     },
+    "EvalAvailability": {
+      "additionalProperties": false,
+      "properties": {
+        "items": {
+          "items": {
+            "$ref": "#/$defs/EvalAvailable"
+          },
+          "title": "Items",
+          "type": "array"
+        }
+      },
+      "required": [
+        "items"
+      ],
+      "title": "EvalAvailability",
+      "type": "object"
+    },
+    "EvalAvailable": {
+      "additionalProperties": false,
+      "properties": {
+        "revision": {
+          "title": "Revision",
+          "type": "string"
+        },
+        "run_id": {
+          "format": "uuid",
+          "title": "Run Id",
+          "type": "string"
+        },
+        "run_ids": {
+          "items": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "title": "Run Ids",
+          "type": "array"
+        }
+      },
+      "required": [
+        "run_id",
+        "revision",
+        "run_ids"
+      ],
+      "title": "EvalAvailable",
+      "type": "object"
+    },
+    "EvalPreview": {
+      "additionalProperties": false,
+      "properties": {
+        "existing_id": {
+          "default": null,
+          "title": "Existing Id",
+          "type": "null"
+        },
+        "review": {
+          "$ref": "#/$defs/EvalReview"
+        },
+        "run": {
+          "$ref": "#/$defs/EvalRun"
+        },
+        "source": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/EvalSource"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "run",
+        "source",
+        "review"
+      ],
+      "title": "EvalPreview",
+      "type": "object"
+    },
+    "EvalReview": {
+      "additionalProperties": false,
+      "properties": {
+        "answer": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Answer"
+        },
+        "answer_status": {
+          "enum": [
+            "available",
+            "forbidden",
+            "not_collected",
+            "expired",
+            "unavailable",
+            "not_delivered"
+          ],
+          "title": "Answer Status",
+          "type": "string"
+        },
+        "source_url": {
+          "default": null,
+          "title": "Source Url",
+          "type": "null"
+        },
+        "timeline": {
+          "items": {
+            "$ref": "#/$defs/EvalStep"
+          },
+          "title": "Timeline",
+          "type": "array"
+        },
+        "timeline_status": {
+          "enum": [
+            "available",
+            "forbidden",
+            "not_collected",
+            "expired",
+            "unavailable",
+            "not_delivered"
+          ],
+          "title": "Timeline Status",
+          "type": "string"
+        }
+      },
+      "required": [
+        "answer",
+        "answer_status",
+        "timeline",
+        "timeline_status"
+      ],
+      "title": "EvalReview",
+      "type": "object"
+    },
+    "EvalRun": {
+      "additionalProperties": false,
+      "properties": {
+        "ended_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Ended At"
+        },
+        "question": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Question"
+        },
+        "reason": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Reason"
+        },
+        "run_id": {
+          "format": "uuid",
+          "title": "Run Id",
+          "type": "string"
+        },
+        "scene_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Scene Id"
+        },
+        "status": {
+          "enum": [
+            "created",
+            "running",
+            "waiting",
+            "paused",
+            "cancelling",
+            "completed",
+            "failed",
+            "canceled"
+          ],
+          "title": "Status",
+          "type": "string"
+        }
+      },
+      "required": [
+        "run_id",
+        "question",
+        "scene_id",
+        "status",
+        "ended_at",
+        "reason"
+      ],
+      "title": "EvalRun",
+      "type": "object"
+    },
+    "EvalRunIds": {
+      "additionalProperties": false,
+      "properties": {
+        "run_ids": {
+          "items": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "maxItems": 100,
+          "minItems": 1,
+          "title": "Run Ids",
+          "type": "array"
+        }
+      },
+      "required": [
+        "run_ids"
+      ],
+      "title": "EvalRunIds",
+      "type": "object"
+    },
+    "EvalRuns": {
+      "additionalProperties": false,
+      "properties": {
+        "items": {
+          "items": {
+            "$ref": "#/$defs/EvalRun"
+          },
+          "title": "Items",
+          "type": "array"
+        },
+        "next_cursor": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Next Cursor"
+        }
+      },
+      "required": [
+        "items",
+        "next_cursor"
+      ],
+      "title": "EvalRuns",
+      "type": "object"
+    },
+    "EvalSource": {
+      "additionalProperties": false,
+      "properties": {
+        "actions": {
+          "anyOf": [
+            {
+              "items": {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Actions"
+        },
+        "before": {
+          "anyOf": [
+            {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Before"
+        },
+        "features": {
+          "additionalProperties": true,
+          "title": "Features",
+          "type": "object"
+        },
+        "first_business_action": {
+          "anyOf": [
+            {
+              "enum": [
+                "ask",
+                "query",
+                "stop"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "First Business Action"
+        },
+        "missing": {
+          "additionalProperties": {
+            "enum": [
+              "unknown",
+              "not_collected",
+              "not_applicable",
+              "forbidden",
+              "expired"
+            ],
+            "type": "string"
+          },
+          "title": "Missing",
+          "type": "object"
+        },
+        "observability": {
+          "additionalProperties": true,
+          "title": "Observability",
+          "type": "object"
+        },
+        "observed": {
+          "additionalProperties": true,
+          "title": "Observed",
+          "type": "object"
+        },
+        "outcome": {
+          "additionalProperties": true,
+          "title": "Outcome",
+          "type": "object"
+        },
+        "queries": {
+          "anyOf": [
+            {
+              "items": {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Queries"
+        },
+        "question": {
+          "minLength": 1,
+          "title": "Question",
+          "type": "string"
+        },
+        "scene_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Scene Id"
+        },
+        "selected_metric": {
+          "anyOf": [
+            {
+              "additionalProperties": {
+                "type": "string"
+              },
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Selected Metric"
+        },
+        "source_ref": {
+          "$ref": "#/$defs/EvalSourceRef"
+        }
+      },
+      "required": [
+        "source_ref",
+        "question",
+        "scene_id",
+        "features",
+        "observed",
+        "before",
+        "actions",
+        "first_business_action",
+        "selected_metric",
+        "queries",
+        "outcome",
+        "observability",
+        "missing"
+      ],
+      "title": "EvalSource",
+      "type": "object"
+    },
+    "EvalSourceRef": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "run",
+          "title": "Kind",
+          "type": "string"
+        },
+        "revision": {
+          "minLength": 1,
+          "title": "Revision",
+          "type": "string"
+        },
+        "run_ids": {
+          "items": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Run Ids",
+          "type": "array"
+        },
+        "task_id": {
+          "format": "uuid",
+          "title": "Task Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "task_id",
+        "run_ids",
+        "revision"
+      ],
+      "title": "EvalSourceRef",
+      "type": "object"
+    },
+    "EvalStep": {
+      "additionalProperties": false,
+      "properties": {
+        "at": {
+          "format": "date-time",
+          "title": "At",
+          "type": "string"
+        },
+        "detail": {
+          "title": "Detail",
+          "type": "string"
+        },
+        "kind": {
+          "title": "Kind",
+          "type": "string"
+        },
+        "run_id": {
+          "format": "uuid",
+          "title": "Run Id",
+          "type": "string"
+        },
+        "title": {
+          "title": "Title",
+          "type": "string"
+        }
+      },
+      "required": [
+        "run_id",
+        "at",
+        "title",
+        "detail",
+        "kind"
+      ],
+      "title": "EvalStep",
+      "type": "object"
+    },
     "ExecutionDetail": {
       "additionalProperties": false,
       "properties": {
@@ -18084,6 +18571,7 @@
             "runtime_usage",
             "contextops_read",
             "contextops_admin",
+            "evalops",
             "dashboard_refresh",
             "dashboard_read",
             "dashboard_write",

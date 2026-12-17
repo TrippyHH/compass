@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 
 from compass_agent.api.contextops import router as contextops_router
 from compass_agent.api.dashboards import router as dashboards_router
+from compass_agent.api.evalops import router as evalops_router
 from compass_agent.api.goals import router as goal_router
 from compass_agent.api.mcp import router as mcp_router
 from compass_agent.api.memory_ops import router as memory_ops_router
@@ -277,6 +278,7 @@ app.add_middleware(ModelBoundaryMiddleware)
 app.include_router(model_router)
 app.include_router(promptops_router)
 app.include_router(contextops_router)
+app.include_router(evalops_router)
 app.include_router(contextops_mcp_router)
 app.include_router(starter_router)
 app.include_router(mcp_router)
@@ -309,6 +311,7 @@ async def request_validation_handler(request, error):
             "/v1/models",
             "/v1/promptops",
             "/v1/contextops",
+            "/v1/evalops",
             "/v1/prompt-starters",
             "/v1/analysis",
             "/v1/data/",

@@ -854,5 +854,53 @@
         "href": "/resources/lessons/35/memoryops-architecture.svg"
       }
     ]
+  },
+  {
+    "number": 36,
+    "title": "Agent 评测体系设计——从行业基准到全应用评测选点",
+    "description": "从一次提问的埋点和特征出发，了解评测基准、执行与判分，再用交互原型体验选题、样本入库和特征查询。",
+    "artifacts": [
+      {
+        "id": "technical-design",
+        "title": "EvalOps 评测工厂 · 技术方案",
+        "source": "mai-specs/959-lesson-36-agent-eval-design/design/TECH_DESIGN.html",
+        "href": "/resources/lessons/36/technical-design.html",
+        "markdown": {
+          "source": "mai-specs/959-lesson-36-agent-eval-design/design/TECH_DESIGN.md",
+          "href": "/resources/lessons/36/technical-design.md"
+        }
+      },
+      {
+        "id": "features",
+        "title": "评测特征 · 分层与选型",
+        "source": "mai-specs/959-lesson-36-agent-eval-design/spec/FEATURES.html",
+        "href": "/resources/lessons/36/features.html",
+        "markdown": {
+          "source": "mai-specs/959-lesson-36-agent-eval-design/spec/FEATURES.md",
+          "href": "/resources/lessons/36/features.md"
+        }
+      },
+      {
+        "id": "ui-prototype",
+        "title": "候选样本库与特征字典 · 交互原型",
+        "source": "mai-specs/959-lesson-36-agent-eval-design/spec/prototype/index.html",
+        "href": "/resources/lessons/36/ui-prototype.html",
+        "inlineAssets": [
+          "mai-specs/_ui/base.css",
+          "docs/assets/readme/compass-logo.svg",
+          "mai-specs/959-lesson-36-agent-eval-design/spec/prototype/evalops.css",
+          "mai-specs/959-lesson-36-agent-eval-design/spec/prototype/feature-fields.js",
+          "mai-specs/959-lesson-36-agent-eval-design/spec/prototype/field-catalog.js",
+          "mai-specs/959-lesson-36-agent-eval-design/spec/prototype/run-review.js",
+          "mai-specs/959-lesson-36-agent-eval-design/spec/prototype/evalops.js"
+        ]
+      }
+    ],
+    "assets": [
+      {
+        "source": "mai-specs/959-lesson-36-agent-eval-design/design/EVALOPS_FACTORY.svg",
+        "href": "/resources/lessons/36/EVALOPS_FACTORY.svg"
+      }
+    ]
   }
 ]

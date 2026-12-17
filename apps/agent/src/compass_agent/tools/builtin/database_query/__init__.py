@@ -17,6 +17,7 @@ from compass_agent.data_connections.transport import (
     DatabaseIdentityMismatch,
     read_database,
 )
+from compass_agent.evalops.capture import note_query
 from compass_agent.execution_context import uuid4
 from compass_agent.prompt_assets import tool_text
 from compass_agent.schemas import (
@@ -326,6 +327,8 @@ async def query_database_live(
                 await cursor.execute(_ALLOWED_RELATIONS, (relations,))
                 allowed = {row[0] for row in await cursor.fetchall()}
                 if not set(relations) <= allowed:
+                    if not fingerprint_only:
+                        note_query("sql", "denied")
                     raise SqlRejected()
             control.require_running()
             if (
@@ -370,6 +373,8 @@ async def query_database_live(
                     "SELECT pg_catalog.left(pg_catalog.row_to_json(result)::text, "
                     f"{MAX_RESULT_BYTES + 1}) AS line FROM ({query}) AS result LIMIT {MAX_ROWS + 1}"
                 )
+                if isinstance(action, ReadSql) and not is_metadata(relations):
+                    note_query("sql", "allowed")
                 if projected:
                     await cursor.execute(
                         f"WITH preview AS ({preview}), "

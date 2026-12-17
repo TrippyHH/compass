@@ -84,7 +84,10 @@ test("local login, complete registered pages, and SPA navigation with a persiste
   page,
   context,
 }) => {
-  const pages = PAGE_CATALOG.filter((p) => p.scopeKind !== "platform");
+  // teaching.admin is a tenant admin without the explicit product grant.
+  const pages = PAGE_CATALOG.filter(
+    (p) => p.scopeKind !== "platform" && p.permission !== "evalops.manage",
+  );
   // Every catalog entry performs a full document navigation; individual assertions
   // retain the configured 15-second limit as the page catalog grows.
   test.setTimeout(pages.length * 3000 + 45000);
@@ -95,9 +98,16 @@ test("local login, complete registered pages, and SPA navigation with a persiste
   await page.getByRole("button", { name: "登录 Compass" }).click();
   await expect(page).toHaveURL(/\/w\/zongbu\/reports$/);
   await expect(page.locator("[data-protected-root]")).toBeVisible();
-  let futureRequests = 0;
+  await expect(page.getByRole("link", { name: "EvalOps", exact: true })).toHaveCount(0);
+  const unexpectedRequests: string[] = [];
   page.on("request", (request) => {
-    if (/\/api\/(reports|boards|memory|files|runs)/.test(request.url())) futureRequests++;
+    const path = new URL(request.url()).pathname;
+    // Memory pages have live read APIs. Other pages must not load them, and this
+    // tenant admin has no EvalOps grant on any page.
+    const from = new URL(request.headers().referer || page.url()).pathname;
+    if (path.startsWith("/api/memory/") && /\/(admin|settings)\/memory(\/|$)/.test(from)) return;
+    if (/^\/api\/(reports|boards|memory|files|runs|web\/v1\/evalops)(\/|$)/.test(path))
+      unexpectedRequests.push(`${from} → ${path}`);
   });
   for (const spec of pages) {
     const path = pageUrl(spec, scope)!;
@@ -113,7 +123,7 @@ test("local login, complete registered pages, and SPA navigation with a persiste
     await expect(page.locator(".breadcrumb strong")).toHaveText(spec.title);
     await expect(page.locator("#main-content .page-heading")).toHaveCount(0);
   }
-  expect(futureRequests).toBe(0);
+  expect(unexpectedRequests).toEqual([]);
   await active(page, `/t/${tenantId}/w/${workspaceId}/analysis`);
   let documentRequests = 0;
   page.on("request", (request) => {
@@ -339,13 +349,13 @@ test("prototype frame and mobile navigation remain usable at five viewport width
       true,
     );
     if (width === 1440) {
+      await expect(page.getByRole("link", { name: /^(质量与发布|EvalOps)$/ })).toHaveCount(0);
       for (const title of [
         "控制总览",
         "数据与语义",
         "模型路由",
         "代码环境",
         "运行与调度",
-        "质量与发布",
         "安全与审计",
         "MemoryOps",
         "组织设置",

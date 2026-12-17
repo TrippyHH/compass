@@ -1,6 +1,6 @@
 import { reject } from "../../../platform/errors.ts";
 
-export const PERMISSION_CATALOG_VERSION = "3";
+export const PERMISSION_CATALOG_VERSION = "5";
 export type GrantScope = "tenant" | "workspace";
 const entries = [
   ["module.analysis", "分析入口", "both"],
@@ -17,7 +17,8 @@ const entries = [
   ["module.admin.data", "数据与语义入口", "both"],
   ["module.admin.capabilities", "模型路由与代码环境入口", "both"],
   ["module.admin.runs", "运行与调度入口", "both"],
-  ["module.admin.quality", "质量与发布入口", "both"],
+  ["evalops.manage", "EvalOps 管理", "platform-granted"],
+  ["module.admin.quality", "旧版质量模块（已停用）", "both"],
   ["module.admin.security", "安全与审计入口", "both"],
   ["module.admin.memory", "MemoryOps 管理入口", "both"],
   ["module.admin.organization", "组织设置入口", "tenant"],
@@ -35,11 +36,19 @@ const entries = [
 
 export type Permission = (typeof entries)[number][0];
 export const PERMISSION_IDS = entries.map(([id]) => id);
+const platformGrants = new Set<Permission>(
+  entries.filter(([, , scope]) => scope === "platform-granted").map(([id]) => id),
+);
+export const isPlatformGrant = (id: Permission) => platformGrants.has(id);
 export const PERMISSION_CATALOG = entries.map(([id, label, scope]) => ({
   id,
   label,
-  scopes: (scope === "both" ? ["tenant", "workspace"] : ["tenant"]) as GrantScope[],
-  personalGrantable: scope !== "reserved",
+  scopes: (scope === "both"
+    ? ["tenant", "workspace"]
+    : scope === "platform-granted"
+      ? ["workspace"]
+      : ["tenant"]) as GrantScope[],
+  personalGrantable: scope !== "reserved" && scope !== "platform-granted",
 }));
 export const PERMISSION_BY_ID = new Map(PERMISSION_CATALOG.map((rule) => [rule.id, rule]));
 export type TenantRole = "admin" | "member";
@@ -72,4 +81,21 @@ export function normalizePermissions(input: readonly string[], scope: GrantScope
     }
   }
   return [...new Set(input)].sort() as Permission[];
+}
+
+// Replacing the ordinary checklist must preserve grants outside the editor's authority.
+export function workspaceGrants(
+  input: readonly string[],
+  previous: readonly Permission[],
+  isPlatformAdmin: boolean,
+): Permission[] {
+  if (input.length > PERMISSION_IDS.length) reject("validation_failed");
+  const special = input.filter((id): id is Permission => isPlatformGrant(id as Permission));
+  if (!isPlatformAdmin && special.some((key) => !previous.includes(key))) reject("forbidden");
+  const ordinary = normalizePermissions(
+    input.filter((id) => !isPlatformGrant(id as Permission)),
+    "workspace",
+  );
+  const retained = isPlatformAdmin ? special : previous.filter(isPlatformGrant);
+  return [...new Set([...ordinary, ...retained])].sort();
 }

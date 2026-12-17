@@ -1,0 +1,115 @@
+{
+  "tenant_id": "demo",
+  "workspace_id": "east",
+  "dataset_id": "pool-east",
+  "case_id": "C-0374",
+  "case_version": 1,
+  "state": "candidate",
+  "schema_version": 2,
+  "dictionary_version": 2,
+  "source_ref": {
+    "kind": "classroom",
+    "task_id": "SIM-374",
+    "revision": "4",
+    "run_ids": ["SIM-374", "SIM-374-R2"]
+  },
+  "scene_id": "SC-26",
+  "question": "用上周的支付 GMV 做一张渠道看板和复盘报告。",
+  "features": {
+    "tenant_name": "华东零售",
+    "workspace_name": "华东区域工作区",
+    "departments": [
+      {
+        "id": "marketing",
+        "name": "市场部"
+      }
+    ],
+    "scenarios": ["board_create", "report"],
+    "scenario_source": "question",
+    "requested_outputs": ["board", "report"],
+    "follow_up": false,
+    "entry": "new_chat",
+    "device_type": "tablet",
+    "input_mode": "manual_goal",
+    "model_selection": "auto",
+    "skill_selection": "manual",
+    "skills": [
+      {
+        "id": "builtin:executive_dashboard_and_report",
+        "name": "经营看板与复盘",
+        "source": "manual"
+      }
+    ],
+    "involves_metric": true,
+    "mentions_metric": true,
+    "metric_terms": ["支付 GMV"],
+    "specifies_definition": true,
+    "period_given": true,
+    "scope_given": false,
+    "metric_checks": [
+      {
+        "subject": "支付 GMV",
+        "origin": "question",
+        "metric_exists": true,
+        "definition_exists": true,
+        "definition_count": 1,
+        "executable": true,
+        "ambiguous": false,
+        "conflict": false,
+        "conflict_sources": []
+      }
+    ],
+    "domain": "channel",
+    "difficulty": "L4",
+    "tool_dependency": "multiple",
+    "context_dependency": "independent",
+    "memory_dependency": "none",
+    "skill_dependency": "single",
+    "subsystems": ["semantic", "tool", "skill", "runtime"],
+    "environment": ["normal"],
+    "risk": ["access", "budget"],
+    "dimensions": ["渠道"],
+    "family_id": null
+  },
+  "observed": {
+    "goal_status": "completed",
+    "activated_skills": [
+      {
+        "id": "builtin:executive_dashboard_and_report",
+        "name": "经营看板与复盘",
+        "source": "selected"
+      }
+    ],
+    "board_created": true,
+    "board_published": false
+  },
+  "before": null,
+  "actions": null,
+  "first_business_action": null,
+  "selected_metric": null,
+  "queries": null,
+  "outcome": {
+    "status": "completed",
+    "reason": "draft_created",
+    "ended_at": "2026-12-15T09:05:18+08:00",
+    "delivery": "delivered",
+    "answer_ref": "answer-374",
+    "result_refs": ["board-draft-374", "report-374"]
+  },
+  "observability": {
+    "model_calls": 6,
+    "elapsed_ms": 318000,
+    "links": []
+  },
+  "missing": {
+    "/before": "not_applicable",
+    "/actions": "not_applicable",
+    "/first_business_action": "not_applicable",
+    "/selected_metric": "not_applicable",
+    "/queries": "not_applicable",
+    "/features/family_id": "not_applicable"
+  },
+  "gold": null,
+  "created_by": "product-demo",
+  "created_at": "2026-12-15T09:10:00+08:00"
+}

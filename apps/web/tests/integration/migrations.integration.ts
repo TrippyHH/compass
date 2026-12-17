@@ -2,7 +2,7 @@ import { afterAll, beforeAll, it, expect } from "vitest";
 import pg from "pg";
 import { randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
-import { seedTeaching } from "../../scripts/db-seed.mjs";
+import { fixtureId, seedTeaching } from "../../scripts/db-seed.mjs";
 import { loadSemanticPack, seedRetailSemantics } from "../../scripts/retail-semantic-seed.mjs";
 import { spawnSync } from "node:child_process";
 import { provision } from "../../scripts/db-provision.mjs";
@@ -10,6 +10,9 @@ import { migrate } from "../../scripts/db-migrate.mjs";
 import { loadRevision, revisions, connectManaged } from "../../scripts/db-common.mjs";
 import { writeSql } from "../../scripts/db-sql.mjs";
 import { manage } from "../../scripts/db-manage.mjs";
+import type { EvalSource } from "../../src/contracts/evalops";
+import { makeCase } from "../../src/server/modules/evalops/case";
+import { classroomPreview } from "../fixtures/evalops";
 let admin: pg.Client;
 let adminUrl: URL;
 const databases: string[] = [];
@@ -59,7 +62,7 @@ async function schema(url: string) {
     return {
       columns: (
         await client.query(
-          "SELECT table_schema,table_name,column_name,data_type,is_nullable,column_default FROM information_schema.columns WHERE table_schema IN ('web','web_meta') ORDER BY table_schema,table_name,ordinal_position",
+          "SELECT table_schema,table_name,column_name,data_type,is_nullable,column_default,is_generated,generation_expression FROM information_schema.columns WHERE table_schema IN ('web','web_meta') ORDER BY table_schema,table_name,ordinal_position",
         )
       ).rows,
       constraints: (
@@ -88,6 +91,21 @@ async function schema(url: string) {
     await client.end();
   }
 }
+it.each(["0011_evalops", "0012_evalops_search", "0013_workspace_permissions"])(
+  "installs the versioned empty-to-%s SQL without altering regex literals",
+  async (to) => {
+    const url = await target(`empty_${to}`);
+    const client = await connectManaged(url);
+    try {
+      const file = new URL(`../../db/main/sql/upgrades/empty__${to}.sql`, import.meta.url);
+      await client.query(await readFile(file, "utf8"));
+    } finally {
+      await client.end();
+    }
+    expect(await migrate({ url, to })).toBe("already_applied");
+  },
+);
+
 it("installs native and complete SQL identically, preserves data on replay, and rejects drift", async () => {
   await writeSql(true);
   const native = await target("native"),
@@ -132,6 +150,31 @@ it("installs native and complete SQL identically, preserves data on replay, and 
   }
   await expect(migrate({ url: adminUrl.href })).rejects.toThrow(/Unregistered/);
 }, 30000);
+
+async function saveSnapshot(
+  db: pg.Client,
+  tenantId: string,
+  workspaceId: string,
+  fixture = "RUN-8375",
+) {
+  const source: EvalSource = JSON.parse(
+    JSON.stringify(classroomPreview(fixture)!.source!).replaceAll(fixture, randomUUID()),
+  );
+  source.source_ref.kind = "run";
+  const item = makeCase(source, {
+    tenant_id: tenantId,
+    workspace_id: workspaceId,
+    case_id: randomUUID(),
+    created_by: randomUUID(),
+  });
+  await db.query(
+    `INSERT INTO web.evalops_case
+      (tenant_id, workspace_id, source_kind, task_id, case_id, case_version, created_at, payload)
+     VALUES($1, $2, 'run', $3, $4, 1, $5, $6::jsonb)`,
+    [tenantId, workspaceId, item.source_ref.task_id, item.case_id, item.created_at, item],
+  );
+  return item;
+}
 
 function postgresTool(tool: string, url: string, input?: Buffer): Buffer {
   const connection = new URL(url),
@@ -193,6 +236,7 @@ it("restores representative data and permissions into a new database, then inval
     fileId = randomUUID();
   const embedding = JSON.stringify(Array(1024).fill(0.25));
   const client = await connectManaged(source);
+  let snapshot;
   try {
     await client.query(
       "INSERT INTO web.web_session(id,user_id,token_hash,device_label,expires_at) VALUES($1,$2,$3,'Restore fixture',now()+interval '1 hour')",
@@ -206,6 +250,7 @@ it("restores representative data and permissions into a new database, then inval
       "INSERT INTO web.workspace(id,tenant_id,name,slug) VALUES($1,$2,'Restore space','restore-space')",
       [workspaceId, tenantId],
     );
+    snapshot = await saveSnapshot(client, tenantId, workspaceId);
     const base = await client.query(
       "INSERT INTO web.knowledge_base(tenant_id,workspace_id,name) VALUES($1,$2,'Restore library') RETURNING id",
       [tenantId, workspaceId],
@@ -228,6 +273,13 @@ it("restores representative data and permissions into a new database, then inval
   expect(await migrate({ url: destination })).toBe("already_applied");
   const restored = await connectManaged(destination);
   try {
+    expect(
+      (
+        await restored.query(
+          "SELECT payload, input_mode, specifies_definition FROM web.evalops_case",
+        )
+      ).rows,
+    ).toEqual([{ payload: snapshot, input_mode: "chat", specifies_definition: false }]);
     const saved = await restored.query(
       `SELECT convert_from(f.original,'UTF8') AS original,c.body,c.enabled,public.vector_dims(c.embedding) AS dimensions,
       c.embedding OPERATOR(public.<->) $2::public.vector AS distance FROM web.knowledge_file f JOIN web.knowledge_chunk c ON c.file_id=f.id WHERE f.id=$1`,
@@ -343,7 +395,7 @@ it("upgrades v2 permission constraints without changing grants and keeps all whi
       await migrate({ url, from: "0002_readable_routes", mode: index ? "sql" : "native" });
       for (const [table, key, max] of [
         ["tenant_member", member, 27],
-        ["workspace_member", binding, 21],
+        ["workspace_member", binding, 22],
       ] as const) {
         expect(
           (await client.query(`SELECT permission_keys FROM web.${table} WHERE id=$1`, [key]))
@@ -609,3 +661,252 @@ it.each(["native", "sql"])(
   },
   30000,
 );
+
+it("upgrades v10 to immutable EvalOps cases without a separate grant table via both paths", async () => {
+  const urls = [await target("eval_native"), await target("eval_sql")];
+  for (const [index, url] of urls.entries()) {
+    await migrate({ url, to: "0010_knowledge_library" });
+    const before = await connectManaged(url);
+    const tenantId = randomUUID();
+    try {
+      await before.query(
+        "INSERT INTO web.tenant(id,name,slug,timezone) VALUES($1,'Upgrade','upgrade','UTC')",
+        [tenantId],
+      );
+    } finally {
+      await before.end();
+    }
+    const upgrade = { url, from: "0010_knowledge_library", mode: index ? "sql" : "native" };
+    expect(await migrate(upgrade)).toBe("applied");
+    expect(await migrate({ url })).toBe("already_applied");
+    const after = await connectManaged(url);
+    try {
+      expect(
+        (await after.query("SELECT name FROM web.tenant WHERE id=$1", [tenantId])).rows,
+      ).toEqual([{ name: "Upgrade" }]);
+      const result = await after.query(
+        "SELECT table_name,privilege_type FROM information_schema.table_privileges WHERE grantee='compass_web_runtime' AND table_schema='web' AND table_name IN ('evalops_grant','evalops_case') ORDER BY table_name,privilege_type",
+      );
+      expect(result.rows.map((r) => [r.table_name, r.privilege_type])).toEqual([
+        ["evalops_case", "INSERT"],
+        ["evalops_case", "SELECT"],
+      ]);
+    } finally {
+      await after.end();
+    }
+  }
+  expect(await schema(urls[0])).toEqual(await schema(urls[1]));
+});
+
+it("merges v12 grants into workspace permissions on the original and restored database", async () => {
+  const native = await target("permissions_native");
+  const restored = await target("permissions_restored");
+  const from = "0012_evalops_search";
+  await migrate({ url: native, to: from });
+  await seedTeaching("isolated-permissions-fixture", native);
+  const source = await connectManaged(native);
+  const grants = [
+    fixtureId(10),
+    fixtureId(20),
+    fixtureId(21),
+    fixtureId(30),
+    fixtureId(31),
+    fixtureId(32),
+  ];
+  const versions = async (client: pg.Client) =>
+    (
+      await client.query("SELECT authz_version::int AS version FROM web.tenant ORDER BY id")
+    ).rows.map((row) => row.version);
+  let snapshot, originalVersions, originalKeys;
+  try {
+    await source.query(
+      "INSERT INTO web.evalops_grant(tenant_id,workspace_id,tenant_member_id) VALUES($1,$2,$4),($1,$2,$5),($1,$3,$6)",
+      grants,
+    );
+    originalVersions = await versions(source);
+    originalKeys = (
+      await source.query("SELECT permission_keys FROM web.workspace_member WHERE id=$1", [
+        fixtureId(40),
+      ])
+    ).rows[0].permission_keys;
+    snapshot = await saveSnapshot(source, fixtureId(10), fixtureId(20));
+  } finally {
+    await source.end();
+  }
+  postgresTool("pg_restore", restored, postgresTool("pg_dump", native));
+  for (const [url, mode] of [
+    [native, "native"],
+    [restored, "sql"],
+  ]) {
+    const client = await connectManaged(url);
+    try {
+      expect(await migrate({ url, to: from })).toBe("already_applied");
+      expect(
+        (
+          await client.query(
+            "SELECT tenant_id,workspace_id,tenant_member_id FROM web.evalops_grant ORDER BY tenant_member_id",
+          )
+        ).rows.map(Object.values),
+      ).toEqual([
+        [fixtureId(10), fixtureId(20), fixtureId(30)],
+        [fixtureId(10), fixtureId(20), fixtureId(31)],
+        [fixtureId(10), fixtureId(21), fixtureId(32)],
+      ]);
+      expect(await migrate({ url, from, mode })).toBe("applied");
+      expect(await migrate({ url, from, mode })).toBe("already_applied");
+      expect(await versions(client)).toEqual([originalVersions[0] + 1, originalVersions[1]]);
+      expect(
+        (
+          await client.query(
+            "SELECT to_regclass('web.evalops_grant') AS grants, to_regclass('web.evalops_member_workspaces') AS idx",
+          )
+        ).rows,
+      ).toEqual([{ grants: null, idx: null }]);
+      expect(
+        (
+          await client.query(
+            `SELECT workspace_id, tenant_member_id, role_key, permission_keys, version::int
+          FROM web.workspace_member WHERE 'evalops.manage' = ANY(permission_keys) ORDER BY tenant_member_id`,
+          )
+        ).rows.map(Object.values),
+      ).toEqual([
+        [fixtureId(20), fixtureId(30), "direct", ["evalops.manage"], 1],
+        [fixtureId(20), fixtureId(31), "analyst", [...originalKeys, "evalops.manage"], 2],
+        [fixtureId(21), fixtureId(32), "direct", ["evalops.manage"], 1],
+      ]);
+      expect((await client.query("SELECT payload FROM web.evalops_case")).rows).toEqual([
+        { payload: snapshot },
+      ]);
+      await expect(
+        client.query(
+          "UPDATE web.tenant_member SET permission_keys=ARRAY['evalops.manage'] WHERE role_key='member'",
+        ),
+      ).rejects.toMatchObject({ code: "23514" });
+      await expect(
+        client.query(
+          "UPDATE web.workspace_member SET permission_keys=ARRAY['workspaces.read'] WHERE role_key='direct'",
+        ),
+      ).rejects.toMatchObject({ code: "23514" });
+      expect(
+        (
+          await client.query(
+            "UPDATE web.workspace_member SET permission_keys='{}' WHERE role_key='direct'",
+          )
+        ).rowCount,
+      ).toBe(2);
+    } finally {
+      await client.end();
+    }
+  }
+  expect(await schema(native)).toEqual(await schema(restored));
+}, 30000);
+
+it("projects immutable v11 snapshots through native and SQL upgrades without a second write", async () => {
+  const urls = [await target("projection_native"), await target("projection_sql")];
+  for (const [index, url] of urls.entries()) {
+    await migrate({ url, to: "0011_evalops" });
+    const tenantId = randomUUID(),
+      workspaceId = randomUUID();
+    const owner = await connectManaged(url);
+    const runtime = new URL(runtimeUrl);
+    runtime.pathname = new URL(url).pathname;
+    const client = new pg.Client({ connectionString: runtime.href });
+    await client.connect();
+    try {
+      await owner.query(
+        "INSERT INTO web.tenant(id,name,slug,timezone) VALUES($1,'EvalOps','evalops','UTC')",
+        [tenantId],
+      );
+      await owner.query(
+        "INSERT INTO web.workspace(id,tenant_id,name,slug) VALUES($1,$2,'Workspace','workspace')",
+        [workspaceId, tenantId],
+      );
+      const known = await saveSnapshot(client, tenantId, workspaceId);
+      const missing = await saveSnapshot(client, tenantId, workspaceId, "RUN-8380");
+      const upgrade = { url, from: "0011_evalops", mode: index ? "sql" : "native" };
+      // An active reader may prevent the table rewrite. No partial DDL should survive a timeout.
+      if (!index) {
+        await client.query("BEGIN; SELECT 1 FROM web.evalops_case LIMIT 1");
+        try {
+          await expect(migrate(upgrade)).rejects.toMatchObject({ code: "55P03" });
+        } finally {
+          await client.query("ROLLBACK");
+        }
+        expect(await migrate({ url, to: "0011_evalops" })).toBe("already_applied");
+      }
+      expect(await migrate(upgrade)).toBe("applied");
+      expect(await migrate(upgrade)).toBe("already_applied");
+      const snapshot = async (id: string) =>
+        (
+          await client.query(
+            `SELECT case_version,created_at,payload,domain,difficulty,input_mode,skill_selection,
+          involves_metric,mentions_metric,specifies_definition,tool_dependency,context_dependency,
+          memory_dependency,skill_dependency,scene_id,first_business_action,outcome_status,board_published
+         FROM web.evalops_case WHERE case_id=$1`,
+            [id],
+          )
+        ).rows[0];
+      expect(await snapshot(known.case_id)).toEqual({
+        case_version: 1,
+        created_at: new Date(known.created_at),
+        payload: known,
+        domain: known.features.domain,
+        difficulty: "L1",
+        input_mode: "chat",
+        skill_selection: "none",
+        involves_metric: true,
+        mentions_metric: true,
+        specifies_definition: false,
+        tool_dependency: "single",
+        context_dependency: "independent",
+        memory_dependency: "none",
+        skill_dependency: "none",
+        scene_id: "SC-01",
+        first_business_action: "query",
+        outcome_status: "completed",
+        board_published: false,
+      });
+      expect(await snapshot(missing.case_id)).toMatchObject({
+        payload: missing,
+        input_mode: null,
+        skill_selection: null,
+        domain: null,
+        involves_metric: null,
+        mentions_metric: null,
+        specifies_definition: null,
+        scene_id: null,
+        first_business_action: null,
+      });
+      const added = await saveSnapshot(client, tenantId, workspaceId, "SIM-1050");
+      expect(await snapshot(added.case_id)).toMatchObject({
+        payload: added,
+        skill_selection: "manual",
+        board_published: true,
+      });
+      await expect(client.query("UPDATE web.evalops_case SET payload='{}'")).rejects.toMatchObject({
+        code: "42501",
+      });
+      await expect(
+        client.query("INSERT INTO web.evalops_case(input_mode) VALUES('other')"),
+      ).rejects.toMatchObject({ code: "428C9" });
+      expect(
+        (
+          await owner.query(
+            "SELECT indexname FROM pg_indexes WHERE schemaname='web' AND tablename='evalops_case' AND indexname IN ('evalops_case_mode','evalops_case_skill','evalops_case_features')",
+          )
+        ).rowCount,
+      ).toBe(3);
+      expect(
+        (
+          await owner.query(
+            "SELECT column_name FROM information_schema.columns WHERE table_schema='web' AND table_name='evalops_case' AND is_generated='ALWAYS'",
+          )
+        ).rowCount,
+      ).toBe(15);
+    } finally {
+      await owner.end();
+      await client.end();
+    }
+  }
+  expect(await schema(urls[0])).toEqual(await schema(urls[1]));
+});

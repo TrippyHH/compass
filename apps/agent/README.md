@@ -240,3 +240,17 @@ uv run --env-file .env --locked python -m compass_agent.promptops.sync --apply -
 Agent 将预加载、混合检索与异步应用判别上报 Memory。JEV 复用当前路由模型，`COMPASS_MEMORY_JEV_ENABLED` 控制语义判别，单次超时由 `COMPASS_MEMORY_JEV_TIMEOUT_MS` 设置。修复回放经 `/internal/v1/memory-ops/supply-replay` 重新核验原作用域及来源授权，调用记忆供给与渲染路径。离线三组对照使用 `uv run --locked python apps/agent/scripts/memory_eval.py --help`，需要独立的本机 Memory 测试服务、对应迁移测试库及配置好的生成和向量模型。评测写入通过现有内部令牌与专用调用角色授权。
 
 [第 35 课手册](../../docs/guides/lessons/lesson-35.md)给出隔离测试库和三组评测步骤。`scripts/memory_eval.py` 运行固定题集或独立安全探针，`scripts/memory_search_latency.py` 分别测量已有向量与在线向量请求。
+
+## 第 36 课 EvalOps 运行取样
+
+候选库、特征字典和产品授权位于 Web。Agent 仅向受信 BFF 提供当前租户与工作区的运行事实，要求内部凭证和 `purpose=evalops` 回调授权。跨成员可见起始问题和业务摘要。原回答按本人 Chat 权限和来源权限复核，团队轨迹额外要求 ContextOps 管理权限。
+
+- `GET /v1/evalops/runs` 按 `q`、`limit` 和 `cursor` 查找用户主动提交的根任务。未结束、未完成投影或缺少 Goal 原文时附上暂不可取样原因。
+- `GET /v1/evalops/runs/{run_id}` 按同一目标连续的自动续轮聚合，遇到下一次独立输入结束。保存前传 `review=false` 只取业务快照和来源修订。
+- `POST /v1/evalops/availability` 每次按 `run_ids` 复核 1 至 100 个根任务，返回仍可见的根 ID、全部关联运行 ID 和修订。运行删除或失权后由 Web 隐藏关联内容。
+
+首次受理沿用 `POST /v1/analysis/sessions/submit`。可选 `X-Compass-Submission` 为不超过 4096 字符的 base64url JSON，独立保存于运行快照。缺失、超长或非法值直接忽略。重试保留原受理信息。业务查询的授权与派发记录附在既有尝试或加密批次回执中，元信息读取、指纹复核和内部语义解析单独处理。旧回执缺少派发时间时保留缺项。
+
+部门、发起模式和技能来源按受理快照读取。语义解析复用用户获准查看的目录，完整的指标匹配结果最多保留 8 个目标，存入已有的加密帧。补采不增加模型调用或目录查询，不参与业务决策和重放。取样时按首轮动作截断，一条 SQL 读取首尾各 3 个模型帧，结合原问题判断业务场景、提到指标、指标存在与可直接取数。缺少可信记录时保留未知。历史样本保持原值。
+
+来源摘要使用只读事务和 3 秒单条 SQL 超时。每进程最多并发两项 EvalOps 读取，繁忙时返回 503。取消请求后，仍在进行的数据库读取占用原名额直至退出。无需新增 Agent 数据表、迁移、常驻任务或环境变量。

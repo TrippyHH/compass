@@ -14,6 +14,7 @@
     "test:e2e": {
       "passThroughEnv": [
         "$TURBO_EXTENDS$",
+        "WEB_TEST_EVALOPS_RUN_ID",
         "WEB_TEST_WORKFLOW",
         "WEB_TEST_TOOL_RUNTIME",
         "COMPASS_MEMORY_LIVE_E2E",

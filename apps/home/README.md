@@ -122,7 +122,7 @@ Agent 决策权标签页使用 `public/resources/agent-authority-architecture.pn
 
 ## 课程资料维护
 
-“课程资料”栏目位于 `/resources`，左侧按课号（当前包含第二篇 AI Coding 第 07–09 课及第 11–35 课）呈现可折叠的课程树，点击子项后右侧 iframe 加载对应 HTML。阅读地址使用课号和文档 ID，例如 `/resources?lesson=15&doc=technical-design`，支持直接打开、刷新和浏览器前进后退。无课号时默认打开首个已登记课次，已知课号下省略或填错文档 ID 时打开该课首份文档。索引真源为 [lesson-resources.json](src/lib/lesson-resources.json)，每课的 `artifacts` 数组可登记多个 HTML 产物；每项记录稳定 ID、展示标题、Compass 根目录下的源路径和访问地址，需要附带静态图片等依赖时可通过 `assets` 数组同步分发。
+“课程资料”栏目位于 `/resources`，左侧按课号（当前包含第二篇 AI Coding 第 07–09 课及第 11–36 课）呈现可折叠的课程树，点击子项后右侧 iframe 加载对应 HTML。阅读地址使用课号和文档 ID，例如 `/resources?lesson=15&doc=technical-design`，支持直接打开、刷新和浏览器前进后退。无课号时默认打开首个已登记课次，已知课号下省略或填错文档 ID 时打开该课首份文档。索引真源为 [lesson-resources.json](src/lib/lesson-resources.json)，每课的 `artifacts` 数组可登记多个 HTML 产物；每项记录稳定 ID、展示标题、Compass 根目录下的源路径和访问地址，需要附带静态图片等依赖时可通过 `assets` 数组同步分发。
 
 第二篇 AI Coding 篇的 HTML 资产统一保存在 `docs/assets/ai-coding/`，包括第 07 课「企业级 AI Coding 之法」（方法论导航、SDD、CE、Verify、Skill）、第 08 课「企业级 AI Coding 之术」（实战经验导航与 6 个专题及主题配图）和第 09 课「企业级 AI Coding 之器」（五种 SDD 脚手架日常开发流程对比）；分发脚本按源路径解析嵌套相对链接（如 `../index.html`、`../ce/method.html`），并移除未发布的相对 Markdown 链接。
 
@@ -167,3 +167,7 @@ node apps/home/scripts/lesson-resources.mjs --lesson 33
 第 35 课「MemoryOps：记忆可观测管理、评测调优、演化与遗忘」默认打开[技术方案](/resources?lesson=35&doc=technical-design)，附 Markdown 原稿。可在[记忆运维台交互原型](/resources?lesson=35&doc=ui-prototype)中用模拟数据查看记忆资产、追踪调用和处理异常，也可阅读 [SDD 复盘](/resources?lesson=35&doc=sdd-retrospective)。方案和原型均可下载为单文件 HTML 离线使用。运行 `node apps/home/scripts/lesson-resources.mjs --lesson 35` 可单独刷新本课资料。
 
 技术方案按[总体分层架构图](/resources/lessons/35/memoryops-architecture.svg)讲解六个环节的观测上报、JEV 的两处判别和三层指标。Markdown 使用同目录的 `memoryops-architecture.svg`，离线版内嵌同一张图。修订时保持 `design/document/guide.md` 的首个 `diagram-svg` 图块与 SVG 一致，先在仓库根运行 `node scripts/course-design/reader.mjs mai-specs/961-lesson-35-memoryops-self-evolution/design/document/edition.json` 生成阅读版，再刷新本课资料。
+
+第 36 课「Agent 评测体系设计——从行业基准到全应用评测选点」默认打开 [EvalOps 评测工厂技术方案](/resources?lesson=36&doc=technical-design)，另有[评测特征分层与选型](/resources?lesson=36&doc=features)和[候选样本库与特征字典交互原型](/resources?lesson=36&doc=ui-prototype)。三份 HTML 均可单独下载离线使用，前两份附 Markdown，另提供[工厂架构矢量图](/resources/lessons/36/EVALOPS_FACTORY.svg)。
+
+从 Compass 根目录运行 `node apps/home/scripts/lesson-resources.mjs --lesson 36` 刷新本课。分发器按 `inlineAssets` 清单将两份样式、Logo 和四个脚本嵌入原型，脚本顺序沿用原型页面。隔离发布副本使用已内嵌依赖的 `ui-prototype.html`。编辑源和阅读版生成入口见[第 36 课技术方案](../../mai-specs/959-lesson-36-agent-eval-design/design/reading/README.md)与[特征设计](../../mai-specs/959-lesson-36-agent-eval-design/spec/document/README.md)。

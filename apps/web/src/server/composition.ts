@@ -158,7 +158,11 @@ export async function authorizeRuntime(
     )
       throw new ApplicationError("forbidden", "当前权限不足。");
     const scope = { tenantId: context.scope.tenant_id, workspaceId: context.scope.workspace_id };
-    if (context.purpose === "contextops_admin") {
+    if (context.purpose === "evalops") {
+      if (approval) throw new ApplicationError("forbidden", "评测摘要仅允许读取。");
+      requirePermission(current, "evalops.manage", scope);
+      return { details: false, revision: current.authzVersion };
+    } else if (context.purpose === "contextops_admin") {
       if (!actor.isPlatformAdmin) throw new ApplicationError("forbidden", "当前权限不足。");
     } else if (context.purpose === "contextops_read") {
       requirePermission(current, "module.analysis", scope);

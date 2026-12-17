@@ -39,6 +39,7 @@ canonical:
   production_runtime: docs/lesson-20-production-runtime.md
   context_runtime: mai-specs/975-lesson-21-context-runtime-promptops/design/TECH_DESIGN.md
   promptops: mai-specs/975-lesson-21-context-runtime-promptops/design/PROMPTOPS_TECH_DESIGN.md
+  evalops: mai-specs/959-lesson-36-agent-eval-design/BRIEF.md
   context_ops: mai-specs/971-lesson-26-context-ops/BRIEF.md
   lesson_resources: apps/home/src/lib/lesson-resources.json
   learner_data: data/retail/README.md

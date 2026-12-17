@@ -10,6 +10,7 @@ from fastapi.responses import StreamingResponse
 
 from compass_agent.api.runs import Executor, RunContext
 from compass_agent.context_runtime.source_access import project_sources
+from compass_agent.evalops.capture import submission
 from compass_agent.models.errors import ModelError
 from compass_agent.runtime.commands import context_reset, control
 from compass_agent.runtime.durable_service import DurableRuntime
@@ -111,7 +112,11 @@ async def submit(
 ):
     environment = await service.access.check(context, run_environment=True)
     receipt = await asyncio.to_thread(
-        service.store.submit, command, context, run_environment=environment
+        service.store.submit,
+        command,
+        context,
+        run_environment=environment,
+        submission=submission(request.headers.get("x-compass-submission")),
     )
     run_id = UUID(receipt["runId"])
     run = await asyncio.to_thread(service.store.read_run, run_id, context)

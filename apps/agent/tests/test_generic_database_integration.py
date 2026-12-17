@@ -533,3 +533,61 @@ def test_generic_in_process_write_replays_accepted_receipt_without_repeating_eff
                 assert tx.scalar(select(func.count()).select_from(AgentAttempt)) == 1
 
     asyncio.run(scenario())
+
+
+def test_evalops_business_sql_separates_metadata_and_denied_attempts(data_source):
+    from compass_agent.evalops.reader import Sources
+
+    engine, connections, _ = data_source
+
+    class Models(FakeModels):
+        async def run(self, prepared, request, **kwargs):
+            args = self.results.pop(0)
+            if args is None:
+                return model_result(text="已完成")
+            return model_result(
+                tool_calls=(call("database_query", f"sql_{len(self.results)}", json.dumps(args)),),
+                token="next",
+                finish="tool_calls",
+            )
+
+    models = Models(
+        [
+            {"op": "list_tables"},
+            {"op": "query", "sql": "SELECT * FROM private_978.secret"},
+            {"op": "query", "sql": "SELECT SUM(amount_cent) FROM analytics_978.daily_fact"},
+            None,
+        ]
+    )
+
+    async def scenario():
+        async with service(engine) as runtime:
+            worker = RunService(
+                cast(Any, models),
+                cast(Any, FakeRouting(selected_route())),
+                definition=compass_definition(),
+                tools_provider=provider(connections),
+            )
+            run = await execute(
+                runtime,
+                SessionSubmit(
+                    requestId=uuid4(), question="汇总实付", selection=run_command().selection
+                ),
+                worker,
+            )
+            assert run.status == "completed"
+            task, view = Sources(runtime, CHAT).preview(run.id)
+            source = view.source
+            assert source and source.first_business_action == "query"
+            assert source.queries and len(source.queries) == 2
+            denied, sent = source.queries
+            assert denied["authorization"] == "denied"
+            assert denied["dispatched_at"] is None and denied["after_stop"] is None
+            assert source.missing["/queries/0/dispatched_at"] == "not_applicable"
+            assert sent["authorization"] == "allowed"
+            assert sent["dispatched_at"] and sent["after_stop"] is False
+            assert sent["attempt_id"] != denied["attempt_id"]
+            assert sent["receipt_ref"] and (run.id, sent["receipt_ref"]) in task.receipt_times
+            assert "amount_cent" not in source.model_dump_json()
+
+    asyncio.run(scenario())

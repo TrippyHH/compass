@@ -193,6 +193,35 @@ export function initialItems(
   return [...matches, ...terms];
 }
 
+type Resolution = Awaited<ReturnType<typeof resolveMetric>>;
+
+// Private context metadata. Reuse the same authorized lookups, including negative
+// and blocked results that have no place in the model's list of requested queries.
+function metricTargets(
+  names: string[],
+  results: Resolution[],
+  intent: Resolution,
+  items: Array<{ asset_id: string }>,
+) {
+  try {
+    const seen = new Set(items.map((item) => item.asset_id));
+    if (intent.metric) seen.add(intent.metric.asset_id);
+    const targets: { term: string; ids: string[] }[] = [];
+    if (!names.length && intent.status !== "no_match") return;
+    if (names.length > 1 && results.length !== names.length) return;
+    for (const [index, term] of names.entries()) {
+      const result = results[index] ?? intent;
+      const options = result.options ?? (result.metric ? [result.metric] : []);
+      if (!options.length && result.status !== "no_match") return;
+      if (term.length > 256 || options.some((v) => !seen.has(v.asset_id))) return;
+      targets.push({ term, ids: options.map((v) => v.asset_id) });
+    }
+    return targets;
+  } catch {
+    return;
+  }
+}
+
 export async function registry(c: Context, operation: string, raw: unknown, releaseIds?: string[]) {
   const fixed = await releases(c, releaseIds ? pins.parse(releaseIds) : undefined);
   const manifest_hash = digest(fixed.map((r) => [r.partition, r.id, r.digest]));
@@ -255,9 +284,11 @@ export async function registry(c: Context, operation: string, raw: unknown, rele
       (name) => ![...metricNames].some((other) => name !== other && other.includes(name)),
     );
     const requested = new Map<string, { asset_id: string; code: string; name: string }>();
+    const resolutions: Resolution[] = [];
     if (explicitNames.length > 1 && explicitNames.length <= maxItems) {
       for (const name of explicitNames) {
         const match = await resolveMetric(c, { mention: name, dimensions: [] }, all, manifest_hash);
+        resolutions.push(match);
         if (match.status === "resolved" && match.metric) {
           const { asset_id, code, name } = match.metric;
           requested.set(asset_id, { asset_id, code, name });
@@ -291,6 +322,10 @@ export async function registry(c: Context, operation: string, raw: unknown, rele
     );
     return {
       ...release,
+      metric_targets:
+        capabilities.read && question && question.length < 2400 && intent
+          ? metricTargets(explicitNames, resolutions, intent, items)
+          : undefined,
       requested_metrics: [...requested.values()],
       resolution: intent
         ? {

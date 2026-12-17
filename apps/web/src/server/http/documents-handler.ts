@@ -70,7 +70,7 @@ export async function internalDocuments(request: Request, operation: string) {
         const verification = op === "verify" ? verifyArgs.parse(s.args) : undefined;
         const active = await db.query<{ id: string }>(
           "SELECT id FROM web.workspace WHERE tenant_id=$1 AND status='active' AND id=ANY($2::uuid[])",
-          [s.tenant_id, [...access.workspacePermissions.keys()]],
+          [s.tenant_id, [...(access.workspaceRoles?.keys() ?? [])]],
         );
         const activeIds = new Set(active.rows.map((r) => r.id));
         let accessDigest: string | undefined;

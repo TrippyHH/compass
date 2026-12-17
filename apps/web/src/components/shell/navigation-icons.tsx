@@ -49,7 +49,7 @@ export const governanceIcons: Record<string, NavigationIconName> = {
   contextops: "chart",
   sandbox: "code",
   runs: "play",
-  quality: "check",
+  evalops: "check",
   security: "shield",
   memoryops: "book",
   organization: "users",

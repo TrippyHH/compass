@@ -15,7 +15,7 @@ import {
   normalizePermissions,
   PERMISSION_BY_ID,
   type Permission,
-  type WorkspaceRole,
+  isPlatformGrant,
 } from "../domain/permissions";
 
 const tenantColumns =
@@ -99,6 +99,7 @@ export function bindAccess(client: SqlClient): AccessStore {
         tenantId,
         memberId: rows[0]?.id ?? null,
         role: "admin",
+        isPlatformAdmin: true,
         authzVersion: value.authzVersion,
         tenantPermissions: [],
         workspacePermissions: new Map(),
@@ -117,10 +118,13 @@ export function bindAccess(client: SqlClient): AccessStore {
     if (!row) reject("not_found");
     const assigned = await client.query<{
       workspace_id: string;
-      role_key: WorkspaceRole;
+      role_key: BindingDto["roleKey"];
+      status: WorkspaceDto["status"];
       permission_keys: Permission[];
     }>(
-      "SELECT workspace_id,role_key,permission_keys FROM web.workspace_member WHERE tenant_id=$1 AND tenant_member_id=$2",
+      `SELECT b.workspace_id,b.role_key,b.permission_keys,w.status
+       FROM web.workspace_member b JOIN web.workspace w ON w.tenant_id=b.tenant_id AND w.id=b.workspace_id
+       WHERE b.tenant_id=$1 AND b.tenant_member_id=$2`,
       [tenantId, row.id],
     );
     return {
@@ -129,8 +133,20 @@ export function bindAccess(client: SqlClient): AccessStore {
       role: row.role_key,
       authzVersion: row.authz_version,
       tenantPermissions: row.permission_keys,
-      workspacePermissions: new Map(assigned.rows.map((r) => [r.workspace_id, r.permission_keys])),
-      workspaceRoles: new Map(assigned.rows.map((r) => [r.workspace_id, r.role_key])),
+      workspacePermissions: new Map(
+        assigned.rows.map((r) => [
+          r.workspace_id,
+          r.status === "active"
+            ? r.permission_keys
+            : r.permission_keys.filter((key) => !isPlatformGrant(key)),
+        ]),
+      ),
+      // Direct grants carry no group membership or Agent role.
+      workspaceRoles: new Map(
+        assigned.rows.flatMap((r) =>
+          r.role_key === "direct" ? [] : [[r.workspace_id, r.role_key] as const],
+        ),
+      ),
     };
   }
   return {
@@ -386,7 +402,11 @@ export function bindAccess(client: SqlClient): AccessStore {
         templateKey: assignment?.roleKey ?? target.roleKey,
         directPermissionKeys: assignment?.permissionKeys ?? target.permissionKeys,
         inheritedPermissionKeys: inherited,
-        effectivePermissionKeys: active ? effectivePermissions(access, scope) : [],
+        effectivePermissionKeys: active
+          ? effectivePermissions(access, scope).filter(
+              (key) => spaceStatus === "active" || !isPlatformGrant(key),
+            )
+          : [],
         editable: target.roleKey !== "admin",
         version: assignment?.version ?? target.version,
         authzVersion: t.authzVersion,

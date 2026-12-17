@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { mkdtemp, mkdir, readFile, writeFile, rm } from "node:fs/promises";
+import { copyFile, mkdtemp, mkdir, readFile, writeFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -9,12 +9,12 @@ import { prepareLessonResources } from "../scripts/lesson-resources.mjs";
 const app = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const lessons = JSON.parse(await readFile(path.join(app, "src/lib/lesson-resources.json"), "utf8"));
 
-test("course resources list lessons 7–9 and 11–35 in order", () => {
+test("course resources list lessons 7–9 and 11–36 in order", () => {
   assert.deepEqual(
     lessons.map((lesson) => lesson.number),
     [
       7, 8, 9, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31,
-      32, 33, 34, 35,
+      32, 33, 34, 35, 36,
     ],
   );
 });
@@ -78,6 +78,67 @@ test("lesson 35 opens the technical design first and includes a standalone Memor
   }
 });
 
+test("lesson 36 distributes three offline EvalOps pages and preserves the prototype script order", async (t) => {
+  const lesson = lessons.find((item) => item.number === 36);
+  assert.deepEqual(
+    lesson.artifacts.map((item) => item.id),
+    ["technical-design", "features", "ui-prototype"],
+  );
+  const [design, features, prototype] = lesson.artifacts;
+  const root = await mkdtemp(path.join(tmpdir(), "compass-evalops-"));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const fixture = path.join(root, "apps/home");
+  await mkdir(path.join(fixture, "src/lib"), { recursive: true });
+  await writeFile(path.join(fixture, "src/lib/lesson-resources.json"), JSON.stringify([lesson]));
+  const inputs = [
+    design,
+    design.markdown,
+    features,
+    features.markdown,
+    prototype,
+    ...lesson.assets,
+  ];
+  for (const source of [...inputs.map((item) => item.source), ...prototype.inlineAssets]) {
+    const target = path.join(root, source);
+    await mkdir(path.dirname(target), { recursive: true });
+    await copyFile(path.resolve(app, "../..", source), target);
+  }
+  await prepareLessonResources(fixture, 36);
+  const read = (item) => readFile(path.join(fixture, "public", item.href), "utf8");
+  for (const item of lesson.artifacts) {
+    const html = await read(item);
+    assert.doesNotMatch(html, /<script\b[^>]*\bsrc=|<link\b[^>]*\brel="stylesheet"/i);
+    if (item === prototype) {
+      assert.match(html, /src="data:image\/svg\+xml;base64,/);
+      assert.match(html, /\.app-shell\s*\{/);
+      const scripts = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((match) => match[1]);
+      assert.equal(scripts.length, 4);
+      for (const [index, name] of [
+        "feature-fields.js",
+        "field-catalog.js",
+        "run-review.js",
+        "evalops.js",
+      ].entries()) {
+        assert.equal(
+          scripts[index],
+          await readFile(path.join(root, path.dirname(prototype.source), name), "utf8"),
+        );
+      }
+    } else {
+      assert.match(html, /class="lesson-controls"/);
+      assert.equal(
+        await read(item.markdown),
+        await readFile(path.join(root, item.markdown.source), "utf8"),
+      );
+    }
+  }
+  assert.match(await read(design), /data-factory="benchmark"/);
+  assert.match(await read(features), /id="tab-P0"/);
+  assert.match(await read(lesson.assets[0]), /<svg\b/);
+  await rm(path.join(root, prototype.inlineAssets[0]));
+  await assert.rejects(prepareLessonResources(fixture, 36), /Missing lesson resource/);
+});
+
 for (const lesson of lessons) {
   test(`lesson ${lesson.number} editions exist and are included in cache inputs`, async () => {
     const turbo = JSON.parse(await readFile(path.join(app, "turbo.json"), "utf8"));
@@ -90,6 +151,10 @@ for (const lesson of lessons) {
       );
       for (const task of ["build", "test"])
         assert.ok(turbo.tasks[task].inputs.includes(`$TURBO_ROOT$/${artifact.source}`));
+      for (const source of artifact.inlineAssets ?? []) {
+        for (const task of ["build", "test"])
+          assert.ok(turbo.tasks[task].inputs.includes(`$TURBO_ROOT$/${source}`));
+      }
       if (artifact.markdown) {
         const { source, href } = artifact.markdown;
         assert.match(await readFile(path.resolve(app, "../..", source), "utf8"), /^# /);

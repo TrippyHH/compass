@@ -1,5 +1,6 @@
 "use client";
 import { AppLink } from "@/components/shell/app-link";
+import { ApiError } from "@/client/request-scope";
 import { useState } from "react";
 import type { PagePayload } from "@/contracts/page";
 import type {
@@ -533,6 +534,7 @@ function MemberTable({ payload }: { payload: PagePayload }) {
       {permissions && (
         <PermissionsEditor
           key={permissions.id}
+          isPlatformAdmin={payload.session.isPlatformAdmin}
           member={permissions}
           tenantId={tenantId}
           onClose={() => setPermissions(null)}
@@ -554,6 +556,27 @@ function WorkspaceMembers({
   const [list, setList] = useState<ListPage<BindingDto> | null>(null),
     [error, setError] = useState(""),
     [query, setQuery] = useState("");
+  async function removeBinding(binding: BindingDto) {
+    const path = `tenants/${workspace.tenantId}/workspaces/${workspace.id}/members/${binding.id}`;
+    try {
+      await api.request(
+        path,
+        "DELETE",
+        { expectedVersion: binding.version },
+        { retainOnForbidden: true },
+      );
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 403) {
+        // The permissions endpoint checks members.write and the current session revision.
+        try {
+          await api.request(`${path}/permissions`);
+        } catch {
+          api.retire("暂时无法确认成员管理权限，请重新加载。");
+        }
+      }
+      throw error;
+    }
+  }
   async function load(page = 1) {
     try {
       setList(
@@ -610,18 +633,12 @@ function WorkspaceMembers({
                       {b.displayName}
                       <small className="table-sub">{b.loginName}</small>
                     </td>
-                    <td>{b.roleKey}</td>
+                    <td>{b.roleKey === "direct" ? "直接授予" : b.roleKey}</td>
                     <td>
                       {canWrite && (
                         <ActionButton
                           confirmation={`解除 ${b.displayName} 在此空间的直接分配？租户继承权限仍保留。`}
-                          action={() =>
-                            api.request(
-                              `tenants/${workspace.tenantId}/workspaces/${workspace.id}/members/${b.id}`,
-                              "DELETE",
-                              { expectedVersion: b.version },
-                            )
-                          }
+                          action={() => removeBinding(b)}
                         >
                           解除分配
                         </ActionButton>

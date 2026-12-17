@@ -5,6 +5,44 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 
 const EXTERNAL_HREF = /^(?:[a-z][a-z0-9+.-]*:|\/|#)/i;
 
+// Bundle only the local dependencies explicitly declared for a single-file download.
+async function inlineLessonAssets(html, source, assets) {
+  const replacements = new Map();
+  for (const file of assets) {
+    const href = path.relative(path.dirname(source), file).split(path.sep).join("/");
+    const bytes = await readFile(file);
+    switch (path.extname(file)) {
+      case ".css":
+        replacements.set(href, `<style>${bytes.toString("utf8")}</style>`);
+        break;
+      case ".js":
+        replacements.set(
+          href,
+          `<script>${bytes.toString("utf8").replace(/<\/script/gi, "<\\/script")}</script>`,
+        );
+        break;
+      case ".svg":
+        replacements.set(href, `src="data:image/svg+xml;base64,${bytes.toString("base64")}"`);
+        break;
+      default:
+        throw new Error("Unsupported inline asset: " + file);
+    }
+  }
+  const bundled = html.replace(
+    /<link rel="stylesheet" href="([^"]+)"\s*\/?>|<script src="([^"]+)"><\/script>|src="([^"]+\.svg)"/g,
+    (_, css, js, svg) => {
+      const href = css ?? js ?? svg;
+      const replacement = replacements.get(href);
+      if (!replacement) throw new Error(`Missing inline asset for ${source}: ${href}`);
+      replacements.delete(href);
+      return replacement;
+    },
+  );
+  if (replacements.size)
+    throw new Error("Unused inline assets: " + [...replacements.keys()].join(", "));
+  return bundled;
+}
+
 function buildLinkResolver(lesson) {
   const byCanonicalSource = new Map();
   const basenameCounts = new Map();
@@ -54,6 +92,9 @@ export async function prepareLessonResources(app, lessonNumber) {
           ? path.join(reference, "lessons", String(lesson.number), path.basename(edition.href))
           : path.resolve(app, "../..", edition.source),
         sourceRel: edition.source ? path.posix.normalize(edition.source) : undefined,
+        inlineAssets: useReference
+          ? undefined
+          : edition.inlineAssets?.map((file) => path.resolve(app, "../..", file)),
         destination: path.join(app, "public", edition.href),
         resolveLink: edition === artifact ? resolveLink : undefined,
       }));
@@ -71,14 +112,16 @@ export async function prepareLessonResources(app, lessonNumber) {
     return [...artifactFiles, ...assetFiles];
   });
   // Check every source before refreshing the generated directory.
-  for (const { source } of files) {
-    if (!existsSync(source)) throw new Error(`Missing lesson resource: ${source}`);
+  for (const { source, inlineAssets = [] } of files) {
+    for (const file of [source, ...inlineAssets]) {
+      if (!existsSync(file)) throw new Error(`Missing lesson resource: ${file}`);
+    }
   }
   if (lessonNumber === undefined) {
     await rm(path.join(app, "public/resources/lessons"), { recursive: true, force: true });
   }
   let needsReviewDesignAssets = false;
-  for (const { source, sourceRel, destination, resolveLink } of files) {
+  for (const { source, sourceRel, destination, resolveLink, inlineAssets } of files) {
     await mkdir(path.dirname(destination), { recursive: true });
     if (!resolveLink) {
       await copyFile(source, destination);
@@ -86,7 +129,7 @@ export async function prepareLessonResources(app, lessonNumber) {
     }
     const rawHtml = await readFile(source, "utf8");
     if (rawHtml.includes("../../_design/")) needsReviewDesignAssets = true;
-    const html = rawHtml
+    let html = rawHtml
       .replace(
         /<a\b[^>]*\bhref=(["'])([^"'#?]+)(?:[?#][^"']*)?\1[^>]*>([\s\S]*?)<\/a>/gi,
         (match, _quote, target, label) => {
@@ -101,6 +144,7 @@ export async function prepareLessonResources(app, lessonNumber) {
         const mapped = resolveLink(sourceRel, target);
         return mapped ? `href=${quote}${mapped}${suffix}${quote}` : match;
       });
+    if (inlineAssets) html = await inlineLessonAssets(html, source, inlineAssets);
     await writeFile(
       destination,
       html.replace(

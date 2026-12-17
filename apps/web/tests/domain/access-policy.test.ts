@@ -3,11 +3,13 @@ import {
   allowed,
   allowedWorkspaceIds,
   effectivePermissions,
+  navigationWorkspaceIds,
   requireRemainingAdministrator,
   type CurrentAccess,
 } from "../../src/server/modules/access/domain/access-policy";
 import {
   normalizePermissions,
+  workspaceGrants,
   DEFAULT_TEMPLATES,
 } from "../../src/server/modules/access/domain/permissions";
 import { safeReturnPath, PAGE_CATALOG, matchPage, pageUrl } from "../../src/lib/page-catalog";
@@ -55,6 +57,59 @@ describe("personal permission rules", () => {
     ).toBe(false);
     expect(() => requireRemainingAdministrator(0)).toThrow();
     expect(() => requireRemainingAdministrator(1)).not.toThrow();
+  });
+  it("reserves EvalOps for platform admins and explicitly granted workspaces", () => {
+    const scope = { tenantId: "tenant", workspaceId: "A" };
+    for (const kind of ["tenant", "workspace"] as const)
+      expect(() => normalizePermissions(["evalops.manage"], kind)).toThrow();
+    const inherited: CurrentAccess = {
+      ...access,
+      role: "admin",
+      tenantPermissions: ["evalops.manage"],
+      workspacePermissions: new Map(),
+    };
+    expect(allowed(inherited, "evalops.manage", scope)).toBe(false);
+    const platform = { ...inherited, isPlatformAdmin: true };
+    expect(allowed(platform, "evalops.manage", scope)).toBe(true);
+    expect(allowed(platform, "evalops.manage", { tenantId: "tenant" })).toBe(false);
+    expect(allowed(platform, "evalops.manage", { ...scope, tenantId: "other" })).toBe(false);
+    const product: CurrentAccess = {
+      ...access,
+      workspacePermissions: new Map([["A", ["evalops.manage"]]]),
+    };
+    expect(allowed({ ...product, role: "admin" }, "evalops.manage", scope)).toBe(true);
+    expect(workspaceGrants(["evalops.manage"], [], true)).toEqual(["evalops.manage"]);
+    expect(() => workspaceGrants(["evalops.manage"], [], false)).toThrow();
+    expect(workspaceGrants(["audit.read"], ["evalops.manage"], false)).toEqual([
+      "audit.read",
+      "evalops.manage",
+    ]);
+    expect(workspaceGrants([], ["evalops.manage"], true)).toEqual([]);
+    expect(() => workspaceGrants(["members.write"], [], true)).toThrow();
+    expect(navigationWorkspaceIds(product)).toEqual(["A"]);
+    expect(allowed(product, "evalops.manage", scope)).toBe(true);
+    expect(allowed(product, "workspaces.read", scope)).toBe(false);
+    expect(allowed(product, "evalops.manage", { ...scope, workspaceId: "B" })).toBe(false);
+  });
+  it("keeps EvalOps directly under governance and retires the outer quality pages", () => {
+    const root = "/t/yuanshan/w/zongbu/admin";
+    const entry = matchPage(root + "/evalops");
+    expect(entry?.page).toMatchObject({
+      id: "evalops",
+      section: "evalops",
+      sectionTitle: "EvalOps",
+      path: "admin/evalops",
+      scopeKind: "workspace",
+      permission: "evalops.manage",
+      kind: "implemented",
+    });
+    expect(matchPage(root + "/quality/evalops")).toEqual(entry);
+    expect(PAGE_CATALOG.some((page) => page.section === "quality")).toBe(false);
+    for (const name of ["evaluations", "datasets", "releases", "experiments"]) {
+      expect(matchPage(root + "/quality/" + name)).toBeNull();
+      expect(safeReturnPath(root + "/quality/" + name)).toBeNull();
+    }
+    expect(matchPage("/t/yuanshan/admin/evalops")).toBeNull();
   });
   it("registers every prototype tab and rejects external or ambiguous return paths", () => {
     expect(new Set(PAGE_CATALOG.map((p) => p.id)).size).toBe(PAGE_CATALOG.length);

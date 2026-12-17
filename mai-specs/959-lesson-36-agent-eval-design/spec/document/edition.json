@@ -1,0 +1,10 @@
+{
+  "lesson": 36,
+  "title": "EvalOps 评测特征选型",
+  "subtitle": "从 87 个条目中选出 20 个核心特征，按提问时的条件分组，再比较各组的交付结果。",
+  "brand": "Compass",
+  "label": "第 36 课 · 评测特征字典 v2",
+  "source": "../FEATURES.md",
+  "guide": "guide.md",
+  "output": "../FEATURES.html"
+}
