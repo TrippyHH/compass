@@ -59,8 +59,7 @@ def confirm_draft(
     response: Response,
 ) -> WorkflowAssetView:
     response.headers["Cache-Control"] = "no-store"
-    draft = drafts.get(context, draft_id)
-    return assets.save(context, value.name, draft.script_source, draft.entry_contract)
+    return drafts.confirm(context, draft_id, value.name, assets)
 
 
 @router.get("", response_model=WorkflowAssetList)

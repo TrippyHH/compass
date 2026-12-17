@@ -838,7 +838,23 @@ class RunService(AgentExecutor):
         validate_catalog(definitions)
         return retail, page
 
-    async def _select_route(
+    async def _select_route(self, command, context, control, budget, question, **options):
+        from compass_agent.execution_context import recorded
+
+        return await recorded(
+            "routing",
+            "routing",
+            {
+                "question": question,
+                "selection": command.selection.model_dump(mode="json"),
+                **options,
+            },
+            lambda: self._select_route_live(command, context, control, budget, question, **options),
+            SelectedRoute,
+            budget=budget,
+        )
+
+    async def _select_route_live(
         self,
         command: AnalysisRunInput,
         context: TrustedContext,

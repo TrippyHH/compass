@@ -76,6 +76,11 @@ test("真实 Retail 查询 → 独立 Python → 图表下载，执行树保留�
     "/artifacts/00000000-0000-4000-8000-000000000000",
   );
   expect((await context.request.get(unknown)).status()).toBe(404);
+  const originalPng = await response.body();
+  await page.reload();
+  await expect(chart).toBeVisible();
+  const restored = await context.request.get((await chart.getAttribute("src"))!);
+  expect(await restored.body()).toEqual(originalPng);
   await page.locator(".analysis-process-toggle").click();
   await expect(page.getByText("执行 Python 分析", { exact: true })).toBeVisible();
   await expect(page.getByText("Sandbox · Python", { exact: true })).toBeVisible();
@@ -131,16 +136,34 @@ test("本人 MCP 配置随任务加载，写操作待审，取消远端调用报
     await page.getByRole("button", { name: "新建对话" }).click();
   };
   await clear();
-  await ask(page, "调用需要审批的工具");
-  await expect(page.getByText("工具调用待审批", { exact: true })).toBeVisible();
+  await ask(page, "先生成图表后审批 MCP 写操作");
+  await expect(page.getByLabel("执行确认", { exact: true })).toContainText("等待你的决定");
+  const waitingChart = page.getByRole("img", { name: "Python 分析图表" });
+  await expect(waitingChart).toBeVisible();
+  const waitingSrc = await waitingChart.getAttribute("src");
+  const waitingBytes = await (await context.request.get(waitingSrc!)).body();
   await expect(page.getByText(/审批后调用 MCP 工具/).first()).toBeVisible();
+  const beforeWrite = await (await context.request.get("http://127.0.0.1:8129/write-count")).json();
+  await page.reload();
+  await expect(page.getByRole("button", { name: "批准执行", exact: true })).toBeVisible();
+  expect(await waitingChart.getAttribute("src")).toBe(waitingSrc);
+  expect(await (await context.request.get(waitingSrc!)).body()).toEqual(waitingBytes);
+  await page.getByRole("button", { name: "批准执行", exact: true }).click();
+  await expect(page.getByRole("region", { name: "最终回答" })).toContainText("MCP 计算结果是 5");
+  await page.reload();
+  await expect(page.getByRole("region", { name: "最终回答" })).toContainText("MCP 计算结果是 5");
+  expect(await (await context.request.get("http://127.0.0.1:8129/write-count")).json()).toEqual({
+    count: beforeWrite.count + 1,
+  });
   await clear();
   await ask(page, "调用 MCP 慢工具，然后取消");
   const toggle = page.locator(".analysis-process-toggle");
   if ((await toggle.getAttribute("aria-expanded")) === "false") await toggle.click();
   await expect(page.getByText("调用工具", { exact: true }).last()).toBeVisible();
   await page.getByRole("button", { name: "停止任务" }).click();
-  await expect(page.getByText("终止清理失败", { exact: true })).toBeVisible();
+  await expect(
+    page.getByText("执行资源正在核对，确认完成前无法继续。", { exact: true }),
+  ).toBeVisible();
   expect(
     (
       await context.request.patch(`/api/mcp/connections/${connection.id}?${query}`, {

@@ -89,6 +89,91 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/analysis/runs/{run_id}/decisions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Decide */
+        post: operations["decide_v1_analysis_runs__run_id__decisions_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/analysis/runs/{run_id}/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Events */
+        get: operations["events_v1_analysis_runs__run_id__events_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/analysis/runs/{run_id}/pause": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Pause */
+        post: operations["pause_v1_analysis_runs__run_id__pause_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/analysis/runs/{run_id}/reconcile": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Reconcile */
+        post: operations["reconcile_v1_analysis_runs__run_id__reconcile_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/analysis/runs/{run_id}/resume": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Resume */
+        post: operations["resume_v1_analysis_runs__run_id__resume_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/analysis/runs/{run_id}/sandboxes/{allocation_id}/inspect": {
         parameters: {
             query?: never;
@@ -100,6 +185,91 @@ export interface paths {
         put?: never;
         /** Inspect Sandbox */
         post: operations["inspect_sandbox_v1_analysis_runs__run_id__sandboxes__allocation_id__inspect_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/analysis/runs/{run_id}/waits/{wait_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Wait */
+        get: operations["wait_v1_analysis_runs__run_id__waits__wait_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/analysis/sessions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Sessions */
+        get: operations["sessions_v1_analysis_sessions_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/analysis/sessions/submit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Submit */
+        post: operations["submit_v1_analysis_sessions_submit_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/analysis/sessions/{session_id}/context-reset": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Reset */
+        post: operations["reset_v1_analysis_sessions__session_id__context_reset_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/analysis/sessions/{session_id}/messages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Messages */
+        get: operations["messages_v1_analysis_sessions__session_id__messages_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -273,6 +443,23 @@ export interface paths {
         get: operations["demo_overview"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/internal/analysis/runs/{run_id}/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** External Event */
+        post: operations["external_event_v1_internal_analysis_runs__run_id__events_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -559,6 +746,48 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** AgentPacket */
+        AgentPacket: {
+            /** Event */
+            event: components["schemas"]["MessageUpsert"] | components["schemas"]["MessageDelta"] | components["schemas"]["RunUpsert"] | components["schemas"]["ViewUpsert"];
+            /** Occurredat */
+            occurredAt: string;
+            /** Packetid */
+            packetId: string;
+            /** Requestid */
+            requestId: string;
+            /** Runid */
+            runId: string;
+            /** Seq */
+            seq: string | null;
+        };
+        /** AgentResponse */
+        AgentResponse: {
+            /** Cursors */
+            cursors: components["schemas"]["RunCursor"][];
+            /**
+             * Mode
+             * @enum {string}
+             */
+            mode: "snapshot" | "delta";
+            /** Packets */
+            packets: components["schemas"]["AgentPacket"][];
+            page: components["schemas"]["MessagePage"] | null;
+            /**
+             * Protocol
+             * @default compass.run
+             * @constant
+             */
+            protocol: "compass.run";
+            /** Sessionid */
+            sessionId: string;
+            /**
+             * Version
+             * @default 2
+             * @constant
+             */
+            version: 2;
+        };
         /** AnalysisCancelAccepted */
         AnalysisCancelAccepted: {
             /** Runid */
@@ -659,6 +888,32 @@ export interface components {
             showcase: ("dynamic_workflow" | "budget_proposal" | "weekly_review") | null;
             /** @default null */
             workflowAssetRef: components["schemas"]["WorkflowAssetRef"] | null;
+        };
+        /** ApprovalView */
+        ApprovalView: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "approval";
+            /** Objectid */
+            objectId: string;
+            /** Revision */
+            revision: number;
+            value: components["schemas"]["PublicApproval"];
+        };
+        /** ArtifactView */
+        ArtifactView: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "artifact";
+            /** Objectid */
+            objectId: string;
+            /** Revision */
+            revision: number;
+            value: components["schemas"]["PublicArtifact"];
         };
         /** AttemptSummary */
         AttemptSummary: {
@@ -1073,6 +1328,32 @@ export interface components {
              */
             type: "classification_status";
         };
+        /** ControlCommand */
+        ControlCommand: {
+            /** Expectedversion */
+            expectedVersion: number;
+            /**
+             * Requestid
+             * Format: uuid
+             */
+            requestId: string;
+        };
+        /** ControlReceipt */
+        ControlReceipt: {
+            /**
+             * Code
+             * @default null
+             */
+            code: string | null;
+            /** Runid */
+            runId: string | null;
+            /** Sessionid */
+            sessionId: string;
+            /** Status */
+            status: string;
+            /** Version */
+            version: number;
+        };
         /** DataConnectionFields */
         DataConnectionFields: {
             /** Database Name */
@@ -1225,6 +1506,40 @@ export interface components {
              * @enum {string}
              */
             type: "choice" | "noul" | "score";
+        };
+        /** DecisionCommand */
+        DecisionCommand: {
+            /**
+             * Decision
+             * @enum {string}
+             */
+            decision: "approve" | "reject";
+            /**
+             * Decisionid
+             * Format: uuid
+             */
+            decisionId: string;
+            /** Expectedversion */
+            expectedVersion: number;
+            /** Proposaldigest */
+            proposalDigest: string;
+            /**
+             * Proposalid
+             * Format: uuid
+             */
+            proposalId: string;
+            /** Proposalrevision */
+            proposalRevision: number;
+            /**
+             * Requestid
+             * Format: uuid
+             */
+            requestId: string;
+            /**
+             * Waitid
+             * Format: uuid
+             */
+            waitId: string;
         };
         /** DecisionInput */
         DecisionInput: {
@@ -1396,6 +1711,19 @@ export interface components {
              */
             version: 1;
         };
+        /** ExecutionView */
+        ExecutionView: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "execution.node";
+            /** Objectid */
+            objectId: string;
+            /** Revision */
+            revision: number;
+            value: components["schemas"]["RunExecutionNode"];
+        };
         /** ExecutionWorkflow */
         ExecutionWorkflow: {
             /** Assetid */
@@ -1409,6 +1737,27 @@ export interface components {
             name?: string | null;
             /** Version */
             version?: number | null;
+        };
+        /** ExternalRunEvent */
+        ExternalRunEvent: {
+            /** Correlationkey */
+            correlationKey: string;
+            /**
+             * Eventid
+             * Format: uuid
+             */
+            eventId: string;
+            /** Eventtype */
+            eventType: string;
+            /** Payload */
+            payload: {
+                [key: string]: components["schemas"]["JsonValue"];
+            };
+            /**
+             * Waitid
+             * Format: uuid
+             */
+            waitId: string;
         };
         /** FinalEvent */
         FinalEvent: {
@@ -1697,6 +2046,65 @@ export interface components {
             /** Name */
             name: string;
         };
+        /** MessageContent */
+        MessageContent: {
+            /** Artifactids */
+            artifactIds?: string[];
+            /** Text */
+            text: string;
+        };
+        /** MessageDelta */
+        MessageDelta: {
+            payload: components["schemas"]["MessageDeltaValue"];
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "message.delta";
+        };
+        /** MessageDeltaValue */
+        MessageDeltaValue: {
+            /** Messageid */
+            messageId: string;
+            /** Revision */
+            revision: number;
+            /** Text */
+            text: string;
+        };
+        /** MessagePage */
+        MessagePage: {
+            /** Nextcursor */
+            nextCursor: string | null;
+        };
+        /** MessageSnapshot */
+        MessageSnapshot: {
+            content: components["schemas"]["MessageContent"];
+            /** Messageid */
+            messageId: string;
+            /** Ordinal */
+            ordinal: number;
+            /** Revision */
+            revision: number;
+            /**
+             * Role
+             * @enum {string}
+             */
+            role: "user" | "assistant";
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "streaming" | "completed" | "incomplete";
+        };
+        /** MessageUpsert */
+        MessageUpsert: {
+            payload: components["schemas"]["MessageSnapshot"];
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "message.upsert";
+        };
         /** ModelCapabilities */
         ModelCapabilities: {
             json_output: components["schemas"]["Capability"];
@@ -1911,6 +2319,19 @@ export interface components {
              */
             reasoning_tokens: number | null;
         };
+        /** NarrationView */
+        NarrationView: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "narration";
+            /** Objectid */
+            objectId: string;
+            /** Revision */
+            revision: number;
+            value: components["schemas"]["RunRoutedPayload"];
+        };
         /** ObservabilityStatus */
         ObservabilityStatus: {
             /** Configured */
@@ -1955,6 +2376,19 @@ export interface components {
              * @enum {string}
              */
             status: "not_requested" | "valid" | "invalid";
+        };
+        /** PlanView */
+        PlanView: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "plan";
+            /** Objectid */
+            objectId: string;
+            /** Revision */
+            revision: number;
+            value: components["schemas"]["RunAutonomyResult"];
         };
         /** PlatformScope */
         PlatformScope: {
@@ -2133,6 +2567,72 @@ export interface components {
             /** Version */
             version: number;
         };
+        /** PublicApproval */
+        PublicApproval: {
+            /** Actionid */
+            actionId: string;
+            /** Decisionid */
+            decisionId: string | null;
+            /** Expiresat */
+            expiresAt: string | null;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "approval" | "external_event" | "reconciliation";
+            /** Proposaldigest */
+            proposalDigest: string;
+            /** Proposalid */
+            proposalId: string;
+            /** Proposalrevision */
+            proposalRevision: number;
+            /** Reasoncode */
+            reasonCode: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "pending" | "approved" | "rejected" | "expired" | "canceled";
+            /** Summary */
+            summary: string;
+            /** Waitid */
+            waitId: string;
+        };
+        /** PublicArtifact */
+        PublicArtifact: {
+            /** Bytesize */
+            byteSize: number;
+            /** Id */
+            id: string;
+            /**
+             * Mediatype
+             * @enum {string}
+             */
+            mediaType: "image/png" | "text/csv";
+            /** Name */
+            name: string;
+            /** Sha256 */
+            sha256: string;
+            /** Stepid */
+            stepId: string;
+            /** Toolcallid */
+            toolCallId: string;
+        };
+        /** PublicWorkflow */
+        PublicWorkflow: {
+            /** Assetid */
+            assetId: string | null;
+            draft: components["schemas"]["WorkflowDraftView"];
+            /** Draftid */
+            draftId: string;
+            /** Expiresat */
+            expiresAt: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "offered" | "saved" | "expired";
+        };
         /** ReasoningMetaEvent */
         ReasoningMetaEvent: {
             /**
@@ -2152,6 +2652,26 @@ export interface components {
              * @enum {string}
              */
             type: "reasoning_meta";
+        };
+        /** ReconcileCommand */
+        ReconcileCommand: {
+            /**
+             * Actionid
+             * Format: uuid
+             */
+            actionId: string;
+            /** Expectedversion */
+            expectedVersion: number;
+            /**
+             * Requestid
+             * Format: uuid
+             */
+            requestId: string;
+            /**
+             * Waitid
+             * Format: uuid
+             */
+            waitId: string;
         };
         /** @enum {string} */
         ReliabilityScenario: "success" | "rate_limit" | "unavailable" | "exhausted" | "authentication" | "timeout" | "interrupted" | "schema_invalid" | "cancel" | "concurrency" | "cleanup_failed";
@@ -2485,6 +3005,13 @@ export interface components {
         };
         /** RunContractModel */
         RunContractModel: Record<string, never>;
+        /** RunCursor */
+        RunCursor: {
+            /** Runid */
+            runId: string;
+            /** Seq */
+            seq: string;
+        };
         /** RunEmpty */
         RunEmpty: Record<string, never>;
         /**
@@ -2599,6 +3126,30 @@ export interface components {
             /** Start */
             start: string;
         };
+        /** RunPublicSnapshot */
+        RunPublicSnapshot: {
+            /**
+             * Cleanupstatus
+             * @enum {string}
+             */
+            cleanupStatus: "none" | "pending" | "confirmed" | "unconfirmed";
+            /** Ordinal */
+            ordinal: number;
+            /** Reasoncode */
+            reasonCode: string | null;
+            /**
+             * Recoverystatus
+             * @enum {string}
+             */
+            recoveryStatus: "ready" | "required" | "blocked";
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "created" | "running" | "waiting" | "paused" | "cancelling" | "completed" | "failed" | "canceled";
+            /** Version */
+            version: number;
+        };
         /** RunRouted */
         RunRouted: {
             payload: components["schemas"]["RunRoutedPayload"];
@@ -2670,6 +3221,15 @@ export interface components {
             stepId: string;
             /** Toolindex */
             toolIndex: number;
+        };
+        /** RunUpsert */
+        RunUpsert: {
+            payload: components["schemas"]["RunPublicSnapshot"];
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "run.upsert";
         };
         /** RunVerifiedSummary */
         RunVerifiedSummary: {
@@ -2797,6 +3357,71 @@ export interface components {
             provider_id: string;
             /** Version */
             version: number;
+        };
+        /** SessionAccepted */
+        SessionAccepted: {
+            /** Runid */
+            runId: string;
+            /** Sessionid */
+            sessionId: string;
+            /** Streamurl */
+            streamUrl: string;
+        };
+        /** SessionList */
+        SessionList: {
+            /** Items */
+            items: components["schemas"]["SessionListItem"][];
+            /** Nextcursor */
+            nextCursor: string | null;
+        };
+        /** SessionListItem */
+        SessionListItem: {
+            /** Executionstatus */
+            executionStatus: ("created" | "running" | "waiting" | "paused" | "cancelling" | "completed" | "failed" | "canceled") | null;
+            /**
+             * Iconkey
+             * @enum {string}
+             */
+            iconKey: "chat" | "workflow";
+            /** Latestrunid */
+            latestRunId: string | null;
+            /** Sessionid */
+            sessionId: string;
+            /**
+             * Sessiontype
+             * @enum {string}
+             */
+            sessionType: "chat" | "workflow";
+            /** Title */
+            title: string;
+            /** Updatedat */
+            updatedAt: string;
+            /** Version */
+            version: number;
+        };
+        /** SessionSubmit */
+        SessionSubmit: {
+            constraints?: components["schemas"]["RunConstraints"];
+            /** Question */
+            question: string;
+            /**
+             * Requestid
+             * Format: uuid
+             */
+            requestId: string;
+            selection: components["schemas"]["MainModelSelection"];
+            /**
+             * Sessionid
+             * @default null
+             */
+            sessionId: string | null;
+            /**
+             * Showcase
+             * @default null
+             */
+            showcase: ("dynamic_workflow" | "budget_proposal" | "weekly_review") | null;
+            /** @default null */
+            workflowAssetRef: components["schemas"]["WorkflowAssetRef"] | null;
         };
         /** ShowcaseCall */
         ShowcaseCall: {
@@ -3061,6 +3686,26 @@ export interface components {
              */
             type: "text_delta";
         };
+        /** TimelineValue */
+        TimelineValue: {
+            /** Event */
+            event: components["schemas"]["RunRouted"] | components["schemas"]["StepStarted"] | components["schemas"]["ToolStarted"] | components["schemas"]["ToolFinished"] | components["schemas"]["StepFinished"] | components["schemas"]["StreamExtension"];
+            /** Ordinal */
+            ordinal: number;
+        };
+        /** TimelineView */
+        TimelineView: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "timeline";
+            /** Objectid */
+            objectId: string;
+            /** Revision */
+            revision: number;
+            value: components["schemas"]["TimelineValue"];
+        };
         /** ToolApprovalProposal */
         ToolApprovalProposal: {
             /** Argumentsdigest */
@@ -3307,6 +3952,58 @@ export interface components {
             /** Error Type */
             type: string;
         };
+        /** ViewObject */
+        ViewObject: {
+            /** Objectid */
+            objectId: string;
+            /** Revision */
+            revision: number;
+        };
+        /** ViewUpsert */
+        ViewUpsert: {
+            /** Payload */
+            payload: components["schemas"]["ExecutionView"] | components["schemas"]["TimelineView"] | components["schemas"]["PlanView"] | components["schemas"]["NarrationView"] | components["schemas"]["WorkflowView"] | components["schemas"]["ApprovalView"] | components["schemas"]["ArtifactView"];
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "view.upsert";
+        };
+        /** WaitView */
+        WaitView: {
+            /** Actionid */
+            actionId: string;
+            /** Allowedactions */
+            allowedActions: ("approve" | "reject" | "reconcile")[];
+            /** Decisionid */
+            decisionId: string | null;
+            /** Expiresat */
+            expiresAt: string | null;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "approval" | "external_event" | "reconciliation";
+            /** Proposaldigest */
+            proposalDigest: string;
+            /** Proposalid */
+            proposalId: string;
+            /** Proposalrevision */
+            proposalRevision: number;
+            /** Reasoncode */
+            reasonCode: string | null;
+            /** Runversion */
+            runVersion: number;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "pending" | "approved" | "rejected" | "expired" | "canceled";
+            /** Summary */
+            summary: string;
+            /** Waitid */
+            waitId: string;
+        };
         /** WorkflowAssetList */
         WorkflowAssetList: {
             /** Items */
@@ -3400,6 +4097,19 @@ export interface components {
         WorkflowPeriods: {
             baseline: components["schemas"]["RunPeriod"];
             current: components["schemas"]["RunPeriod"];
+        };
+        /** WorkflowView */
+        WorkflowView: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "workflow";
+            /** Objectid */
+            objectId: string;
+            /** Revision */
+            revision: number;
+            value: components["schemas"]["PublicWorkflow"];
         };
     };
     responses: never;
@@ -3626,7 +4336,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["RunEmpty"];
+                "application/json": components["schemas"]["ControlCommand"] | components["schemas"]["RunEmpty"];
             };
         };
         responses: {
@@ -3636,7 +4346,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["AnalysisCancelAck"];
+                    "application/json": components["schemas"]["AnalysisCancelAck"] | components["schemas"]["ControlReceipt"];
                 };
             };
             /** @description Unauthorized */
@@ -3691,6 +4401,192 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ModelErrorResponse"];
+                };
+            };
+        };
+    };
+    decide_v1_analysis_runs__run_id__decisions_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-compass-context"?: string | null;
+            };
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DecisionCommand"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ControlReceipt"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    events_v1_analysis_runs__run_id__events_get: {
+        parameters: {
+            query?: {
+                after?: string;
+            };
+            header?: {
+                authorization?: string | null;
+                "x-compass-context"?: string | null;
+            };
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    pause_v1_analysis_runs__run_id__pause_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-compass-context"?: string | null;
+            };
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ControlCommand"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ControlReceipt"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reconcile_v1_analysis_runs__run_id__reconcile_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-compass-context"?: string | null;
+            };
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReconcileCommand"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ControlReceipt"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    resume_v1_analysis_runs__run_id__resume_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-compass-context"?: string | null;
+            };
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ControlCommand"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ControlReceipt"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
@@ -3771,6 +4667,187 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ModelErrorResponse"];
+                };
+            };
+        };
+    };
+    wait_v1_analysis_runs__run_id__waits__wait_id__get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-compass-context"?: string | null;
+            };
+            path: {
+                run_id: string;
+                wait_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WaitView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    sessions_v1_analysis_sessions_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+                cursor?: string | null;
+            };
+            header?: {
+                authorization?: string | null;
+                "x-compass-context"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionList"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    submit_v1_analysis_sessions_submit_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-compass-context"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SessionSubmit"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionAccepted"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reset_v1_analysis_sessions__session_id__context_reset_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-compass-context"?: string | null;
+            };
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ControlCommand"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ControlReceipt"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    messages_v1_analysis_sessions__session_id__messages_get: {
+        parameters: {
+            query?: {
+                cursor?: string | null;
+                runId?: string | null;
+            };
+            header?: {
+                authorization?: string | null;
+                "x-compass-context"?: string | null;
+            };
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgentResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
@@ -4524,6 +5601,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DemoOverview"];
+                };
+            };
+        };
+    };
+    external_event_v1_internal_analysis_runs__run_id__events_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExternalRunEvent"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ControlReceipt"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

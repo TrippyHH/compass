@@ -7,6 +7,7 @@ from dataclasses import dataclass, field
 from time import monotonic
 from uuid import UUID, uuid5
 
+from compass_agent.execution_context import current_execution
 from compass_agent.tools.contracts import ArtifactRef, ToolExecutionContext, ToolRejected
 
 
@@ -104,6 +105,8 @@ class ArtifactStore:
             len(content),
             digest,
         )
+        if journal := current_execution.get():
+            journal.artifact(ref, content)
         self._files[identifier] = StoredArtifact(ref, context.owner, bytes(content))
         self._bytes[context.run_id] = used + len(content)
         self._expires[context.run_id] = monotonic() + 1800

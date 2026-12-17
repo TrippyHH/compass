@@ -140,6 +140,7 @@ class ReliableExecutor:
         *,
         observation=None,
         attempt_budget: AttemptBudget | None = None,
+        recorder=None,
     ):
         request = deepcopy(request)
         run = LogicalRun(request, logical_policy)
@@ -203,6 +204,9 @@ class ReliableExecutor:
                         invocation, attempt_id
                     ):
                         return run.finish("non_retryable", "autonomy_admission_denied")
+                    if recorder is not None:
+                        await recorder.prepare(attempt_id, number, invocation)
+                        await recorder.dispatched(attempt_id)
                     cleanup_confirmed = False
                     active_observation = (
                         observation.child(
@@ -226,6 +230,8 @@ class ReliableExecutor:
                             **({"observation": active_observation} if active_observation else {}),
                         )
                     except RuntimeCancelled as exc:
+                        if recorder is not None:
+                            await recorder.finish(attempt_id, exc.result)
                         cleanup_confirmed = exc.result.cleanup_confirmed
                         if attempt_budget is not None:
                             attempt_budget.settle(attempt_id, exc.result)
@@ -234,9 +240,13 @@ class ReliableExecutor:
                             active_observation.finish_attempt(exc.result)
                         raise
                     except BaseException:
+                        if recorder is not None:
+                            await recorder.finish(attempt_id, None)
                         if attempt_budget is not None:
                             attempt_budget.settle(attempt_id, None)
                         raise
+                    if recorder is not None:
+                        await recorder.finish(attempt_id, result)
                     cleanup_confirmed = result.cleanup_confirmed
                     if attempt_budget is not None:
                         attempt_budget.settle(attempt_id, result)

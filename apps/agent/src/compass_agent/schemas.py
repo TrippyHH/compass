@@ -3,6 +3,7 @@ from typing import Annotated, Any, Literal
 from uuid import UUID
 
 from pydantic import (
+    AfterValidator,
     BaseModel,
     ConfigDict,
     Field,
@@ -1462,3 +1463,297 @@ class SandboxInspection(RunContractModel):
     cleanup: Literal["confirmed", "unconfirmed"]
     result: JsonValue = None
     chart_sha256: str | None = Field(default=None, alias="chartSha256", pattern=r"^[0-9a-f]{64}$")
+
+
+# Message snapshots and Run streams share this single v2 business protocol.
+def valid_stream_id(value: str) -> str:
+    if any(int(part) > 2**64 - 1 for part in value.split("-")):
+        raise ValueError("stream ID overflow")
+    return value
+
+
+StreamId = Annotated[
+    str,
+    Field(pattern=r"^(0|[1-9][0-9]{0,19})-(0|[1-9][0-9]{0,19})$"),
+    AfterValidator(valid_stream_id),
+]
+DurableStatus = Literal[
+    "created", "running", "waiting", "paused", "cancelling", "completed", "failed", "canceled"
+]
+
+
+class SessionSubmit(RunContractModel):
+    request_id: UUID = Field(alias="requestId", strict=False)
+    session_id: UUID | None = Field(default=None, alias="sessionId", strict=False)
+    question: str = Field(min_length=1, max_length=8000)
+    selection: MainModelSelection
+    showcase: Literal["dynamic_workflow", "budget_proposal", "weekly_review"] | None = None
+    workflow_asset_ref: WorkflowAssetRef | None = Field(default=None, alias="workflowAssetRef")
+
+    constraints: RunConstraints = Field(default_factory=RunConstraints)
+
+    @model_validator(mode="after")
+    def valid_submission(self):
+        if not self.question.strip() or (self.showcase and self.workflow_asset_ref):
+            raise ValueError("invalid submission")
+        return self
+
+
+class SessionAccepted(RunContractModel):
+    session_id: RunUUID = Field(alias="sessionId")
+    run_id: RunUUID = Field(alias="runId")
+    stream_url: str = Field(alias="streamUrl")
+
+
+class ControlCommand(RunContractModel):
+    request_id: UUID = Field(alias="requestId", strict=False)
+    expected_version: int = Field(alias="expectedVersion", ge=1)
+
+
+class DecisionCommand(ControlCommand):
+    wait_id: UUID = Field(alias="waitId", strict=False)
+    proposal_id: UUID = Field(alias="proposalId", strict=False)
+    proposal_revision: int = Field(alias="proposalRevision", ge=1)
+    proposal_digest: str = Field(alias="proposalDigest", pattern=r"^[a-f0-9]{64}$")
+    decision_id: UUID = Field(alias="decisionId", strict=False)
+    decision: Literal["approve", "reject"]
+
+
+class ReconcileCommand(ControlCommand):
+    wait_id: UUID = Field(alias="waitId", strict=False)
+    action_id: UUID = Field(alias="actionId", strict=False)
+
+
+class ExternalRunEvent(RunContractModel):
+    event_id: UUID = Field(alias="eventId", strict=False)
+    wait_id: UUID = Field(alias="waitId", strict=False)
+    event_type: str = Field(alias="eventType", min_length=1, max_length=80)
+    correlation_key: str = Field(alias="correlationKey", min_length=1, max_length=200)
+    payload: dict[str, JsonValue]
+
+
+class ControlReceipt(RunContractModel):
+    run_id: RunUUID | None = Field(alias="runId")
+    session_id: RunUUID = Field(alias="sessionId")
+    version: int = Field(ge=1)
+    status: str = Field(max_length=32)
+    code: str | None = Field(default=None, max_length=80)
+
+
+class RunPublicSnapshot(RunContractModel):
+    ordinal: int = Field(ge=1)
+    version: int = Field(ge=1)
+    status: DurableStatus
+    reason_code: str | None = Field(alias="reasonCode", max_length=80)
+    recovery_status: Literal["ready", "required", "blocked"] = Field(alias="recoveryStatus")
+    cleanup_status: Literal["none", "pending", "confirmed", "unconfirmed"] = Field(
+        alias="cleanupStatus"
+    )
+
+
+class MessageContent(RunContractModel):
+    text: str = Field(max_length=RUN_STREAM_LIMITS["answerBytes"])
+    artifact_ids: list[RunUUID] = Field(alias="artifactIds", default_factory=list, max_length=40)
+
+
+class MessageSnapshot(RunContractModel):
+    message_id: RunUUID = Field(alias="messageId")
+    ordinal: int = Field(ge=1)
+    role: Literal["user", "assistant"]
+    revision: int = Field(ge=1)
+    status: Literal["streaming", "completed", "incomplete"]
+    content: MessageContent
+
+
+class MessageUpsert(RunContractModel):
+    type: Literal["message.upsert"] = "message.upsert"
+    payload: MessageSnapshot
+
+
+class MessageDeltaValue(RunContractModel):
+    message_id: RunUUID = Field(alias="messageId")
+    revision: int = Field(ge=2)
+    text: str = Field(min_length=1, max_length=8192)
+
+
+class MessageDelta(RunContractModel):
+    type: Literal["message.delta"] = "message.delta"
+    payload: MessageDeltaValue
+
+
+class RunUpsert(RunContractModel):
+    type: Literal["run.upsert"] = "run.upsert"
+    payload: RunPublicSnapshot
+
+
+class PublicApproval(RunContractModel):
+    wait_id: RunUUID = Field(alias="waitId")
+    proposal_id: RunUUID = Field(alias="proposalId")
+    proposal_revision: int = Field(alias="proposalRevision", ge=1)
+    proposal_digest: str = Field(alias="proposalDigest", pattern=r"^[a-f0-9]{64}$")
+    action_id: RunUUID = Field(alias="actionId")
+    kind: Literal["approval", "external_event", "reconciliation"]
+    status: Literal["pending", "approved", "rejected", "expired", "canceled"]
+    summary: str = Field(max_length=2000)
+    expires_at: str | None = Field(alias="expiresAt")
+    decision_id: RunUUID | None = Field(alias="decisionId")
+    reason_code: str | None = Field(alias="reasonCode", max_length=80)
+
+
+class PublicArtifact(RunContractModel):
+    id: RunUUID
+    name: str = Field(min_length=1, max_length=160)
+    media_type: Literal["image/png", "text/csv"] = Field(alias="mediaType")
+    byte_size: int = Field(alias="byteSize", ge=1, le=2097152)
+    sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
+    step_id: RunUUID = Field(alias="stepId")
+    tool_call_id: str = Field(alias="toolCallId", max_length=200)
+
+
+class WaitView(PublicApproval):
+    run_version: int = Field(alias="runVersion", ge=1)
+    allowed_actions: list[Literal["approve", "reject", "reconcile"]] = Field(alias="allowedActions")
+
+
+class PublicWorkflow(RunContractModel):
+    draft_id: RunUUID = Field(alias="draftId")
+    draft: WorkflowDraftView
+    status: Literal["offered", "saved", "expired"]
+    asset_id: RunUUID | None = Field(alias="assetId")
+    expires_at: str = Field(alias="expiresAt")
+
+
+class ViewObject(RunContractModel):
+    object_id: str = Field(alias="objectId", min_length=1, max_length=200)
+    revision: int = Field(ge=1)
+
+
+class ExecutionView(ViewObject):
+    kind: Literal["execution.node"] = "execution.node"
+    value: RunExecutionNode
+
+
+class TimelineValue(RunContractModel):
+    ordinal: int = Field(ge=1)
+    event: RunProgressEvent
+
+
+class TimelineView(ViewObject):
+    kind: Literal["timeline"] = "timeline"
+    value: TimelineValue
+
+
+class PlanView(ViewObject):
+    kind: Literal["plan"] = "plan"
+    value: RunAutonomyResult
+
+
+class NarrationView(ViewObject):
+    kind: Literal["narration"] = "narration"
+    value: RunRoutedPayload
+
+
+class WorkflowView(ViewObject):
+    kind: Literal["workflow"] = "workflow"
+    value: PublicWorkflow
+
+
+class ApprovalView(ViewObject):
+    kind: Literal["approval"] = "approval"
+    value: PublicApproval
+
+
+class ArtifactView(ViewObject):
+    kind: Literal["artifact"] = "artifact"
+    value: PublicArtifact
+
+
+PublicViewObject = Annotated[
+    ExecutionView
+    | TimelineView
+    | PlanView
+    | NarrationView
+    | WorkflowView
+    | ApprovalView
+    | ArtifactView,
+    Field(discriminator="kind"),
+]
+
+
+class ViewUpsert(RunContractModel):
+    type: Literal["view.upsert"] = "view.upsert"
+    payload: PublicViewObject
+
+
+AgentEvent = Annotated[
+    MessageUpsert | MessageDelta | RunUpsert | ViewUpsert, Field(discriminator="type")
+]
+
+
+class AgentPacket(RunContractModel):
+    packet_id: str = Field(alias="packetId", min_length=1, max_length=240)
+    run_id: RunUUID = Field(alias="runId")
+    seq: StreamId | None
+    request_id: RunUUID = Field(alias="requestId")
+    occurred_at: str = Field(alias="occurredAt", max_length=40)
+    event: AgentEvent
+
+
+class RunCursor(RunContractModel):
+    run_id: RunUUID = Field(alias="runId")
+    seq: StreamId
+
+
+class MessagePage(RunContractModel):
+    next_cursor: str | None = Field(alias="nextCursor", max_length=500)
+
+
+class AgentResponse(RunContractModel):
+    protocol: Literal["compass.run"] = "compass.run"
+    version: Literal[2] = 2
+    session_id: RunUUID = Field(alias="sessionId")
+    mode: Literal["snapshot", "delta"]
+    packets: list[AgentPacket] = Field(max_length=8192)
+    cursors: list[RunCursor] = Field(max_length=50)
+    page: MessagePage | None
+
+    @model_validator(mode="after")
+    def envelope(self):
+        runs = {cursor.run_id for cursor in self.cursors}
+        if len(runs) != len(self.cursors) or any(p.run_id not in runs for p in self.packets):
+            raise ValueError("run cursor mismatch")
+        if self.mode == "snapshot":
+            if self.page is None or any(
+                p.seq is not None or p.event.type == "message.delta" for p in self.packets
+            ):
+                raise ValueError("invalid snapshot")
+        else:
+            if self.page is not None or len(self.cursors) != 1 or not self.packets:
+                raise ValueError("invalid delta")
+            previous = (0, 0)
+            for packet in self.packets:
+                if packet.seq is None:
+                    raise ValueError("missing stream ID")
+                current = tuple(map(int, packet.seq.split("-")))
+                if current <= previous:
+                    raise ValueError("invalid stream order")
+                previous = current
+            if self.cursors[0].seq != self.packets[-1].seq:
+                raise ValueError("invalid envelope cursor")
+        return self
+
+
+class SessionListItem(RunContractModel):
+    session_id: RunUUID = Field(alias="sessionId")
+    title: str
+    session_type: Literal["chat", "workflow"] = Field(alias="sessionType")
+    icon_key: Literal["chat", "workflow"] = Field(alias="iconKey")
+    version: int = Field(ge=1)
+    updated_at: str = Field(alias="updatedAt")
+    latest_run_id: RunUUID | None = Field(alias="latestRunId")
+    execution_status: DurableStatus | None = Field(alias="executionStatus")
+
+
+class SessionList(RunContractModel):
+    items: list[SessionListItem] = Field(max_length=50)
+    next_cursor: str | None = Field(alias="nextCursor")

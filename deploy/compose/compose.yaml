@@ -20,6 +20,29 @@ services:
       interval: 5s
       timeout: 5s
       retries: 20
+  redis:
+    image: public.ecr.aws/docker/library/redis:8.2.11-alpine@sha256:fe9daae35cd4fd6ec22416aa4fe0cf6b3e36741e06ff45b9986253fe2a81c041
+    restart: unless-stopped
+    command:
+      [
+        redis-server,
+        /usr/local/etc/redis/redis.conf,
+        --requirepass,
+        "${COMPASS_REDIS_PASSWORD:-compass_redis_local_only}",
+      ]
+    environment:
+      REDISCLI_AUTH: ${COMPASS_REDIS_PASSWORD:-compass_redis_local_only}
+    ports:
+      - "127.0.0.1:56379:6379"
+    volumes:
+      - redis-data:/data
+      - ../redis/redis.conf:/usr/local/etc/redis/redis.conf:ro
+    mem_limit: 768m
+    healthcheck:
+      test: [CMD, redis-cli, ping]
+      interval: 2s
+      timeout: 3s
+      retries: 30
   postgres:
     image: pgvector/pgvector:pg17@sha256:feb68f4f15446397d8cac7f4fe48fe4586de83160d1fc48b46283312d1a33966
     environment:
@@ -63,6 +86,11 @@ services:
       context: ../..
       dockerfile: deploy/containers/agent.Dockerfile
     environment:
+      COMPASS_REDIS_URL: redis://redis:6379/0
+      COMPASS_REDIS_PASSWORD: ${COMPASS_REDIS_PASSWORD:-compass_redis_local_only}
+      COMPASS_RUNTIME_STATE_KEY: ${COMPASS_RUNTIME_STATE_KEY:-}
+      COMPASS_RUNTIME_EVENT_TOKEN: ${COMPASS_RUNTIME_EVENT_TOKEN:-}
+      COMPASS_WEB_AUTHZ_URL: http://web:8100/api/internal/analysis/authorize
       DATABASE_URL: ${COMPASS_AGENT_RUNTIME_URL:-postgresql+psycopg://compass_agent_runtime:compass_agent_runtime_local_only@postgres:5432/compass_agent}
       COMPASS_DEMO_ENABLED: "true"
       COMPASS_AGENT_SERVICE_TOKEN: ${COMPASS_AGENT_SERVICE_TOKEN:-}
@@ -95,6 +123,8 @@ services:
     ports:
       - "127.0.0.1:8102:8102"
     depends_on:
+      redis:
+        condition: service_healthy
       migrate:
         condition: service_completed_successfully
     healthcheck:
@@ -184,4 +214,5 @@ services:
     init: true
     stop_grace_period: 10s
 volumes:
+  redis-data:
   postgres-data:

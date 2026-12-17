@@ -6,7 +6,6 @@ import re
 from dataclasses import dataclass
 from string import punctuation
 from typing import Annotated, Any, Literal
-from uuid import uuid4
 
 import psycopg
 from pglast import ast, parse_sql
@@ -15,6 +14,7 @@ from pglast.stream import RawStream
 from pglast.visitors import Visitor, referenced_relations
 from pydantic import Field, TypeAdapter
 
+from compass_agent.execution_context import uuid4
 from compass_agent.schemas import (
     RUN_STREAM_LIMITS,
     RunContractModel,
@@ -299,6 +299,23 @@ def database_request(question: str) -> bool:
 
 
 async def query_database(
+    call: ToolCall, binding: RetailBinding, control: ToolControl
+) -> DatabaseResult | RunToolError:
+    from compass_agent.execution_context import recorded
+
+    return await recorded(
+        "tool",
+        f"database:{call.id}",
+        {
+            "call": call.model_dump(mode="json"),
+            "scope": [str(binding.tenant_id), str(binding.workspace_id), binding.role],
+        },
+        lambda: _query_database_live(call, binding, control),
+        DatabaseResult | RunToolError,
+    )
+
+
+async def _query_database_live(
     call: ToolCall, binding: RetailBinding, control: ToolControl
 ) -> DatabaseResult | RunToolError:
     try:

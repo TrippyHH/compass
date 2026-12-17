@@ -116,17 +116,11 @@ async def dispatch_batch(
                     for task in workers:
                         if task is not asyncio.current_task() and not task.done():
                             task.cancel()
-            except Exception:
+            except BaseException:
                 stopped = True
                 for task in workers:
                     if task is not asyncio.current_task() and not task.done():
                         task.cancel()
-                raise
-            except asyncio.CancelledError:
-                # Cancellation before dispatch needs no external-resource cleanup.
-                results[index] = ToolExecutionResult(
-                    item.call_id, "canceled", reason_code="batch_stopped"
-                )
                 raise
 
     try:
@@ -134,7 +128,9 @@ async def dispatch_batch(
         workers = [asyncio.create_task(work()) for _ in range(count)]
         outcomes = await asyncio.gather(*workers, return_exceptions=True)
         for outcome in outcomes:
-            if isinstance(outcome, Exception):
+            if isinstance(outcome, BaseException) and not isinstance(
+                outcome, asyncio.CancelledError
+            ):
                 raise outcome
     except BaseException as error:
         for task in workers:

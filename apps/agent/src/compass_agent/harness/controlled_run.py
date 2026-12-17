@@ -120,6 +120,42 @@ class ControlledRun:
         self.missing_data = False
         self.empty_queries: set = set()
 
+    def checkpoint_state(self):
+        """Plain, versioned business state for the execution persistence port."""
+        from pydantic import TypeAdapter
+
+        plan = {
+            "version": self.plan.version,
+            "firstStep": self.plan.first_step,
+            "items": {key: value.model_dump(mode="json") for key, value in self.plan.items.items()},
+            "status": self.plan.status.copy(),
+            "skips": self.plan.skips.copy(),
+            "verified": self.plan.verified.copy(),
+            "retired": sorted(self.plan.retired),
+            "selected": self.plan.selected,
+            "active": self.plan.active,
+        }
+        verifier = {
+            "queries": [
+                TypeAdapter(VerifiedQuery).dump_python(value, mode="json")
+                for value in self.verifier.by_id.values()
+            ],
+            "missingData": self.missing_data,
+        }
+        budget = {
+            key: getattr(self.budget, key)
+            for key in (
+                "steps",
+                "tools",
+                "tokens",
+                "cost_microusd",
+                "attempts",
+                "unknown_attempts",
+                "reason",
+            )
+        }
+        return {"plan": plan, "verifier": verifier, "budget": budget}
+
     @staticmethod
     def parse(call: ToolCall) -> ParsedAction:
         value = parse_tool_arguments(call.function.arguments, 4096)

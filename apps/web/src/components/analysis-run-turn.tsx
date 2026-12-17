@@ -427,6 +427,8 @@ export const AnalysisRunTurn = memo(function AnalysisRunTurn({
   scope,
   pluginHref,
   onWorkflowSaved,
+  saved = false,
+  partialText,
 }: {
   turn: AnalysisTurnView;
   onDownload: (file: ReadyFile) => void;
@@ -434,6 +436,8 @@ export const AnalysisRunTurn = memo(function AnalysisRunTurn({
   scope?: AnalysisRunScope;
   pluginHref?: string;
   onWorkflowSaved: (assetId: string) => void;
+  saved?: boolean;
+  partialText?: string;
 }) {
   const processId = useId();
   const toggle = useRef<HTMLButtonElement>(null);
@@ -454,7 +458,7 @@ export const AnalysisRunTurn = memo(function AnalysisRunTurn({
   const completed = turn.terminal?.status === "completed" ? turn.terminal : undefined;
   const waiting = turn.terminal?.status === "waiting" ? turn.terminal : undefined;
   const answer = completed?.finalAnswer ?? waiting?.proposal.summary;
-  const revealing = answer !== undefined && revealedAnswer !== answer;
+  const revealing = !saved && answer !== undefined && revealedAnswer !== answer;
   const outputPending = turn.phase === "running" || revealing;
   const narration = runNarration(turn, tools);
   const processLabel = narration ?? (revealing ? "正在输出回答…" : durationLabel(turn.durationMs));
@@ -559,13 +563,22 @@ export const AnalysisRunTurn = memo(function AnalysisRunTurn({
           </div>
         )}
 
+        {!completed && partialText && (
+          <section aria-label="正在生成的回答">
+            <AnalysisMarkdown source={partialText} revealing={false} />
+          </section>
+        )}
         {completed && (
           <section className="analysis-final-answer" aria-label="最终回答">
-            <StreamingAnswer
-              source={completed.finalAnswer}
-              onReveal={onReveal}
-              onRevealed={setRevealedAnswer}
-            />
+            {saved ? (
+              <AnalysisMarkdown source={completed.finalAnswer} revealing={false} />
+            ) : (
+              <StreamingAnswer
+                source={completed.finalAnswer}
+                onReveal={onReveal}
+                onRevealed={setRevealedAnswer}
+              />
+            )}
             {readyFile && (
               <AnalysisFileCard file={readyFile} onDownload={() => onDownload(readyFile)} />
             )}

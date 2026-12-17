@@ -213,7 +213,7 @@ def test_unknown_sequence_refused_before_adopting_database(targets):
         "ALTER TABLE model_provider DROP COLUMN api_key_ciphertext",
         "ALTER TABLE model_provider ALTER COLUMN api_key_ciphertext TYPE integer USING 0",
         "ALTER TABLE model_provider DROP CONSTRAINT ck_model_provider_chat_kind",
-        "ALTER TABLE model_call DROP CONSTRAINT model_call_pkey",
+        "ALTER TABLE model_call DROP CONSTRAINT model_call_pkey CASCADE",
         "ALTER TABLE model_provider DROP CONSTRAINT ck_model_provider_adapter; "
         "ALTER TABLE model_provider ADD CONSTRAINT ck_model_provider_adapter "
         "CHECK (adapter IN ('litellm_chat','aliyun_decision'))",
@@ -609,7 +609,7 @@ def test_0006_upgrade_adds_workflow_assets_without_broadening_runtime_grants(tar
     assert db.migrate(mode=mode, start="0006") == "applied"
     assert db.migrate(mode=mode) == "already_applied"
     with psycopg.connect(db.dsn(runtime)) as connection:
-        assert connection.execute("SELECT version_num FROM alembic_version").fetchone() == ("0008",)
+        assert connection.execute("SELECT version_num FROM alembic_version").fetchone() == ("0009",)
         assert connection.execute("SELECT revenue_minor FROM demo_daily_sales").fetchone() == (
             12345,
         )
@@ -622,17 +622,67 @@ def test_0006_upgrade_adds_workflow_assets_without_broadening_runtime_grants(tar
         ).fetchone() == (True, True, False)
 
 
-def test_0007_sql_upgrade_adds_tool_runtime_tables(targets):
-    url, _ = targets("tool_runtime")
-    assert db.migrate(target="0007") == "applied"
-    assert db.migrate(mode="sql", start="0007") == "applied"
-    assert db.migrate(mode="sql", start="0007") == "already_applied"
+@pytest.mark.parametrize("mode", ["native", "sql"])
+def test_0008_upgrade_backfills_attempt_summaries_without_inventing_content(targets, mode):
+    from compass_agent.models.repository import ModelRepository
 
-    engine = create_engine(url)
+    from .test_models import ORIGINS, TEST, create
+
+    runtime, migration = targets("attempts_" + mode)
+    assert db.migrate(target="0008") == "applied"
+    engine = create_engine(runtime)
     try:
-        with engine.connect() as connection:
-            assert connection.scalar(text("SELECT version_num FROM alembic_version")) == "0008"
-            assert connection.scalar(text("SELECT count(*) FROM mcp_connection")) == 0
-            assert connection.scalar(text("SELECT count(*) FROM sandbox_allocation")) == 0
+        repo = ModelRepository(engine, SecretStore(Fernet.generate_key().decode()), ORIGINS)
+        body, provider = create(repo)
+        call_id, first_attempt = uuid4(), uuid4()
+        historical = {
+            "version": 1,
+            "attempts": [
+                {
+                    "attempt_id": str(first_attempt),
+                    "status": "failed",
+                    "sent": True,
+                    "cleanup_confirmed": True,
+                    "upstream_outcome_unknown": False,
+                    "error_code": "upstream_unavailable",
+                    "usage": {"input_tokens": 12},
+                },
+                {"status": "completed", "sent": True, "duration_ms": 10},
+            ],
+        }
+        with psycopg.connect(db.dsn(migration)) as connection:
+            connection.execute("SET ROLE compass_agent_owner")
+            connection.execute(
+                "INSERT INTO model_call (call_id,provider_id,config_version,binding_version,"
+                "requested_model,purpose,actor_user_id,capability_summary,status,started_at,"
+                "deadline_at,upstream_outcome_unknown,execution) VALUES (%s,%s,1,1,%s,'test',"
+                "%s,'[]','completed',now(),now()+interval '180 seconds',false,%s)",
+                (
+                    call_id,
+                    provider.provider_id,
+                    body.api_model,
+                    TEST.actor_user_id,
+                    json.dumps(historical),
+                ),
+            )
+        assert db.migrate(mode=mode, start="0008") == "applied"
+        assert db.migrate(mode=mode) == "already_applied"
+        with psycopg.connect(db.dsn(runtime)) as connection:
+            rows = connection.execute(
+                "SELECT id,number,status,origin,request_content,output_content,"
+                "actual_cost_microusd,usage FROM model_attempt WHERE call_id=%s ORDER BY number",
+                (call_id,),
+            ).fetchall()
+            assert len(rows) == 2 and rows[0][0] == first_attempt
+            assert [row[1:4] for row in rows] == [
+                (1, "failed", "legacy_summary"),
+                (2, "completed", "legacy_summary"),
+            ]
+            assert all(row[4:7] == (None, None, None) for row in rows)
+            assert rows[0][7] == {"input_tokens": 12} and rows[1][7] == {}
+            assert connection.execute(
+                "SELECT request_content,output_content FROM model_call WHERE call_id=%s",
+                (call_id,),
+            ).fetchone() == (None, None)
     finally:
         engine.dispose()

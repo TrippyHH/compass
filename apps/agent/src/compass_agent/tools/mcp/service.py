@@ -138,7 +138,7 @@ class McpRun:
 
         def proposal(args, context):
             return ToolApprovalProposal(
-                proposalId=str(uuid5(context.run_id, context.call_id)),
+                proposalId=str(uuid5(context.run_id, f"{context.step_id}:{context.call_id}")),
                 toolName=name,
                 toolCallId=context.call_id,
                 argumentsDigest=hashlib.sha256(json_bytes(args)).hexdigest(),

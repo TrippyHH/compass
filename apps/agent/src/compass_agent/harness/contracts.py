@@ -5,8 +5,9 @@ from __future__ import annotations
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any, Literal, Protocol
-from uuid import UUID, uuid4
+from uuid import UUID
 
+from compass_agent.execution_context import uuid4
 from compass_agent.harness.controlled_run import ControlledRun
 from compass_agent.schemas import (
     ChatMessage,

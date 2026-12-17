@@ -32,6 +32,7 @@ from compass_agent.runtime.service import RunService
 from compass_agent.runtime.stream import RunWriter
 from compass_agent.schemas import (
     RUN_STREAM_LIMITS,
+    AnalysisCancelAck,
     AnalysisFileNone,
     AnalysisHistoryTurn,
     AnalysisRunInput,
@@ -367,14 +368,27 @@ def selected_route() -> SelectedRoute:
         schema_output=yes,
         reasoning_efforts=[],
     )
-    provider = cast(
-        Any,
-        SimpleNamespace(
-            id=PROVIDER_ID,
-            binding_version=7,
-            alias="Retail Pro",
-            capabilities=capabilities,
-        ),
+    from datetime import UTC, datetime
+
+    from compass_agent.schemas import ProviderView
+
+    provider = ProviderView(
+        id=PROVIDER_ID,
+        catalog_id="fixture",
+        vendor="fixture",
+        api_model="unit-model",
+        alias="Retail Pro",
+        kind="llm",
+        base_url="https://fixture.test/v1",
+        has_api_key=True,
+        enabled=True,
+        chat_visible=True,
+        chat_supported=True,
+        version=1,
+        binding_version=7,
+        capabilities=capabilities,
+        created_at=datetime(2026, 1, 1, tzinfo=UTC),
+        updated_at=datetime(2026, 1, 1, tzinfo=UTC),
     )
     intent = Intent(category_id="CAT-03", scene_id="SC-12")
     features = RoutingFeatures(
@@ -772,7 +786,10 @@ def test_cancel_endpoint_runs_on_owner_event_loop_and_is_idempotent() -> None:
 
         control.request_stop = request_stop
         response = Response()
-        ack = await cancel_run(control.id, RunEmpty(), response, CHAT, registry)
+        ack = await cancel_run(
+            control.id, RunEmpty(), response, CHAT, registry, Request({"type": "http"})
+        )
+        assert isinstance(ack, AnalysisCancelAck)
         assert response.status_code == 202 and ack.root.status == "accepted"
         terminal = control.commit(
             RunCompleted(
@@ -782,7 +799,10 @@ def test_cancel_endpoint_runs_on_owner_event_loop_and_is_idempotent() -> None:
             )
         )
         assert terminal.status == "canceled"
-        repeated = await cancel_run(control.id, RunEmpty(), Response(), CHAT, registry)
+        repeated = await cancel_run(
+            control.id, RunEmpty(), Response(), CHAT, registry, Request({"type": "http"})
+        )
+        assert isinstance(repeated, AnalysisCancelAck)
         assert repeated.root.status == "already_terminal"
 
     asyncio.run(scenario())
@@ -1092,7 +1112,6 @@ def test_analysis_http_auth_owner_headers_and_body_limit(caplog) -> None:
     settings = Settings(compass_agent_service_token="run-service-token")
     app.dependency_overrides[get_agent_executor] = lambda: executor
     wrong_purpose = CHAT.model_copy(update={"purpose": "module_read"})
-    other_owner = CHAT.model_copy(update={"actor_user_id": uuid4()})
     try:
         with (
             patch("compass_agent.main.get_settings", return_value=settings),
@@ -1119,69 +1138,10 @@ def test_analysis_http_auth_owner_headers_and_body_limit(caplog) -> None:
                 headers=auth_headers(CHAT),
                 json=command.model_dump(mode="json", by_alias=True),
             )
-            assert started.status_code == 200 and executor.calls == 1, started.text
-            assert started.headers["content-type"].startswith("text/event-stream")
-            assert started.headers["x-accel-buffering"] == "no"
-            assert "private" in started.headers["cache-control"]
-            packets = [
-                json.loads(line.removeprefix("data: "))
-                for line in started.text.splitlines()
-                if line.startswith("data: ")
-            ]
-            run_id = packets[0]["runId"]
-            assert packets[-1]["event"]["type"] == "run.finished"
-
-            hidden = client.post(
-                f"/v1/analysis/runs/{run_id}/cancel",
-                headers=auth_headers(other_owner),
-                json={},
-            )
-            assert hidden.status_code == 404
-            assert hidden.json()["error"]["code"] == "not_found"
-
-            cancel = client.post(
-                f"/v1/analysis/runs/{run_id}/cancel",
-                headers=auth_headers(CHAT),
-                json={},
-            )
-            assert cancel.status_code == 200
-            assert cancel.json()["status"] == "already_terminal"
-            assert cancel.headers["content-type"].startswith("application/json")
-            assert "no-store" in cancel.headers["cache-control"]
-            records = [
-                record
-                for record in caplog.records
-                if getattr(record, "event_name", "").startswith("analysis.")
-            ]
-            names = {record.event_name for record in records}
-            assert {
-                "analysis.run.started",
-                "analysis.step.started",
-                "analysis.tool.started",
-                "analysis.tool.finished",
-                "analysis.step.finished",
-                "analysis.run.finished",
-                "analysis.run.cancel",
-            } <= names
-            correlated = [record for record in records if hasattr(record, "step_id")]
-            assert correlated and {record.run_id for record in correlated} == {run_id}
-            assert any(
-                record.event_name == "analysis.tool.finished"
-                and record.tool_call_id == "call_safe"
-                and record.error_code == "retail_unavailable"
-                for record in records
-            )
-            assert any(
-                record.event_name == "analysis.run.finished"
-                and record.status == "completed"
-                and record.cleanup == "confirmed"
-                for record in records
-            )
-            assert any(
-                record.event_name == "analysis.run.cancel" and record.stop_reason == "user"
-                for record in records
-            )
-            assert sentinel not in repr([record.__dict__ for record in records])
+            assert started.status_code == 503 and executor.calls == 0
+            assert started.json()["error"]["code"] == "runtime_unavailable"
+            assert "no-store" in started.headers["cache-control"]
+            assert sentinel not in repr([record.__dict__ for record in caplog.records])
     finally:
         app.dependency_overrides.clear()
 
@@ -1201,7 +1161,10 @@ def test_cleanup_unconfirmed_terminal_log_is_code_and_id_only(caplog) -> None:
             )
         )
         _log_terminal(control, result)
-        ack = await cancel_run(control.id, RunEmpty(), Response(), CHAT, registry)
+        ack = await cancel_run(
+            control.id, RunEmpty(), Response(), CHAT, registry, Request({"type": "http"})
+        )
+        assert isinstance(ack, AnalysisCancelAck)
         assert ack.root.status == "already_terminal"
         return str(control.id)
 

@@ -9,10 +9,11 @@ from dataclasses import dataclass, field
 from datetime import date, timedelta
 from pathlib import Path
 from typing import Literal, cast
-from uuid import UUID, uuid4, uuid5
+from uuid import UUID, uuid5
 
 from pydantic import Field
 
+from compass_agent.execution_context import uuid4
 from compass_agent.harness.controlled_run import ControlledRun
 from compass_agent.harness.verifier import (
     VerifiedQuery,

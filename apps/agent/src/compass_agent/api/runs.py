@@ -27,6 +27,18 @@ from compass_agent.runtime.control import (
     RunRegistryClosed,
     TerminalRunSummary,
 )
+from compass_agent.runtime.observation import (
+    _log_cancel as _log_cancel,
+)
+from compass_agent.runtime.observation import (
+    _log_progress as _log_progress,
+)
+from compass_agent.runtime.observation import (
+    _log_terminal as _log_terminal,
+)
+from compass_agent.runtime.observation import (
+    _run_log as _run_log,
+)
 from compass_agent.runtime.service import RunService
 from compass_agent.runtime.stream import RunWriter
 from compass_agent.schemas import (
@@ -34,6 +46,8 @@ from compass_agent.schemas import (
     AnalysisCancelAck,
     AnalysisCancelAlreadyTerminal,
     AnalysisRunInput,
+    ControlCommand,
+    ControlReceipt,
     ModelErrorResponse,
     RunEmpty,
     RunFailed,
@@ -51,14 +65,6 @@ from compass_agent.workflows.assets import WorkflowAssets
 
 logger = logging.getLogger(__name__)
 
-PROGRESS_LOG_EVENTS = {
-    "run.routed": "analysis.run.routed",
-    "step.started": "analysis.step.started",
-    "tool.started": "analysis.tool.started",
-    "tool.finished": "analysis.tool.finished",
-    "step.finished": "analysis.step.finished",
-    "stream.extension": "analysis.stream.extension",
-}
 
 router = APIRouter(
     prefix="/v1/analysis",
@@ -129,62 +135,6 @@ class RunStreamResponse(StreamingResponse):
 def _owner(context: TrustedContext) -> OwnerKey:
     require(context, {"chat"}, "tenant")
     return OwnerKey.from_context(context)
-
-
-def _run_log(event_name: str, control: RunControl, **fields) -> None:
-    # Every caller supplies only IDs or closed enums.  Content-bearing request,
-    # tool, observation, continuation and connection values never enter here.
-    logger.info(
-        event_name,
-        extra={
-            "event_name": event_name,
-            "run_id": str(control.id),
-            **{key: value for key, value in fields.items() if value is not None},
-        },
-    )
-
-
-def _log_progress(control: RunControl, event: RunProgressEvent) -> None:
-    payload = event.payload
-    fields = {
-        "step_id": getattr(payload, "step_id", None),
-        "model_call_id": getattr(payload, "model_call_id", None),
-        "tool_call_id": getattr(payload, "tool_call_id", None),
-        "status": getattr(payload, "status", None),
-        "error_code": getattr(payload, "error_code", None),
-    }
-    if fields["step_id"] is not None:
-        fields["step_id"] = str(fields["step_id"])
-    if fields["model_call_id"] is not None:
-        fields["model_call_id"] = str(fields["model_call_id"])
-    _run_log(PROGRESS_LOG_EVENTS[event.type], control, **fields)
-
-
-def _log_terminal(control: RunControl, result) -> None:
-    _run_log(
-        "analysis.run.finished",
-        control,
-        status=result.status,
-        error_code=getattr(result, "error_code", None),
-        stop_reason=getattr(result, "reason", None),
-        cleanup=getattr(
-            result,
-            "cleanup",
-            "unconfirmed" if result.status == "cleanup_unconfirmed" else "confirmed",
-        ),
-        duration_ms=control.duration_ms,
-    )
-
-
-def _log_cancel(control: RunControl, ack, reason: str) -> None:
-    _run_log(
-        "analysis.run.cancel",
-        control,
-        status=ack.status,
-        terminal_status=getattr(ack, "terminal_status", None),
-        stop_reason=reason,
-        cleanup="pending" if ack.status == "accepted" else "confirmed",
-    )
 
 
 def require_run_context(context: Context) -> TrustedContext:
@@ -282,6 +232,13 @@ async def start_run(
     registry: Registry,
     executor: Executor,
 ):
+    if hasattr(request.app.state, "durable_runtime"):
+        from compass_agent.runtime.legacy import start_legacy
+
+        service = request.app.state.durable_runtime
+        if service is None or not service.store.private.key:
+            raise ModelError("runtime_unavailable", 503)
+        return await start_legacy(service, body, context, executor, request.headers)
     owner = _owner(context)
     try:
         control = registry.register(owner, lifetime_s=body.constraints.timeout_seconds)
@@ -383,15 +340,48 @@ async def start_run(
     )
 
 
-@router.post("/runs/{run_id}/cancel", response_model=AnalysisCancelAck)
+@router.post("/runs/{run_id}/cancel", response_model=AnalysisCancelAck | ControlReceipt)
 async def cancel_run(
     run_id: UUID,
-    _body: RunEmpty,
+    _body: ControlCommand | RunEmpty,
     response: Response,
     context: RunContext,
     registry: Registry,
+    request: Request,
 ):
+    if isinstance(_body, ControlCommand):
+        from compass_agent.api.sessions import apply_control, runtime
+
+        response.headers["Cache-Control"] = "no-store"
+        return await apply_control(run_id, "cancel", _body, context, runtime(request))
     owner = _owner(context)
+    durable = getattr(getattr(request.scope.get("app"), "state", None), "durable_runtime", None)
+    if durable is not None:
+        from uuid import uuid4
+
+        from compass_agent.api.sessions import apply_control
+        from compass_agent.runtime.store import TERMINAL
+        from compass_agent.schemas import AnalysisCancelAccepted
+
+        run = await asyncio.to_thread(durable.store.read_run, run_id, context)
+        response.headers["Cache-Control"] = "no-store"
+        if run.status in TERMINAL:
+            await durable.access.check(context)
+            response.status_code = 200
+            return AnalysisCancelAck(
+                root=AnalysisCancelAlreadyTerminal(
+                    runId=str(run_id), status="already_terminal", terminalStatus=run.status
+                )
+            )
+        await apply_control(
+            run_id,
+            "cancel",
+            ControlCommand(requestId=uuid4(), expectedVersion=run.version),
+            context,
+            durable,
+        )
+        response.status_code = 202
+        return AnalysisCancelAck(root=AnalysisCancelAccepted(runId=str(run_id), status="accepted"))
     item = registry.lookup(run_id)
     if item is None or item.owner != owner:
         raise ModelError("not_found", 404)
@@ -426,6 +416,19 @@ async def cancel_run(
     responses={200: {"content": {"image/png": {}}}},
 )
 async def read_artifact(run_id: UUID, artifact_id: UUID, request: Request, context: RunContext):
+    service = request.app.state.durable_runtime
+    if service is not None and service.store.private.key:
+        await service.access.check(context)
+        item = await asyncio.to_thread(service.store.artifact, run_id, artifact_id, context)
+        return Response(
+            item.content,
+            media_type=item.media_type,
+            headers={
+                "Cache-Control": "private, no-store",
+                "X-Content-Type-Options": "nosniff",
+                "Content-Disposition": f'attachment; filename="{item.name}"',
+            },
+        )
     try:
         item = request.app.state.tool_loader.artifacts.read(
             str(artifact_id), owner_key(context), run_id

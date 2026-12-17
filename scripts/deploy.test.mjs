@@ -15,7 +15,7 @@ function fixture(
   const ports = [];
   const config = {
     services: Object.fromEntries(
-      [...apps, "postgres"].map((app) => [
+      [...apps, "postgres", "redis"].map((app) => [
         app,
         {
           ports:
@@ -30,6 +30,7 @@ function fixture(
                       agent: 8102,
                       memory: 8103,
                       postgres: 55432,
+                      redis: 56379,
                     }[app],
                   },
                 ],
@@ -111,6 +112,11 @@ test("full deploy checks contracts, builds first, migrates on every run and veri
   const index = (word) => f.calls.findIndex((call) => call.args.includes(word));
   assert.ok(index("contracts:check") < index("build"));
   assert.ok(index("build") < index("stop"));
+  const infrastructure = f.calls.find(
+    (call) => call.args.includes("up") && call.args.includes("redis"),
+  );
+  assert.deepEqual(infrastructure.args.slice(-2), ["postgres", "redis"]);
+  assert.ok(f.calls.indexOf(infrastructure) < index("run"));
   assert.ok(index("stop") < index("run"));
   assert.ok(index("run") < index("--force-recreate"));
   assert.ok(index("--force-recreate") < index("scripts/smoke.mjs"));

@@ -63,6 +63,10 @@ export default async function Page({
         "fromLocal",
         "toLocal",
       ]);
+      if (matchPage(path)?.page.id === "analysis-new") {
+        allowed.add("session");
+        if (search.session) uuid.parse(search.session);
+      }
       if (pairs.some(([key]) => !allowed.has(key)))
         throw new ApplicationError("validation_failed", "页面参数无效。");
       const query = pageQuery.parse(

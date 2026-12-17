@@ -2,7 +2,7 @@ import asyncio
 from contextlib import asynccontextmanager
 from typing import Annotated
 
-from fastapi import Depends, FastAPI, HTTPException, Response
+from fastapi import Depends, FastAPI, HTTPException, Request, Response
 from fastapi.exceptions import RequestValidationError
 from sqlalchemy import func, select, text
 from sqlalchemy.exc import SQLAlchemyError
@@ -13,14 +13,17 @@ from compass_agent.api.models import ModelBoundaryMiddleware, error_response
 from compass_agent.api.models import router as model_router
 from compass_agent.api.retail import router as retail_connection_router
 from compass_agent.api.runs import router as run_router
+from compass_agent.api.sessions import internal_router
+from compass_agent.api.sessions import router as session_router
 from compass_agent.api.workflows import router as workflow_asset_router
-from compass_agent.database import DemoSale, get_engine, get_session
+from compass_agent.database import Base, DemoSale, get_engine, get_session
 from compass_agent.llm.admission import ExecutionGate
 from compass_agent.models.entities import ModelCall, ModelChange, Provider
 from compass_agent.models.errors import ModelError
 from compass_agent.models.lifecycle import ExecutionTasks
 from compass_agent.observability.observer import Observer
 from compass_agent.runtime.control import RunRegistry
+from compass_agent.runtime.durable_service import DurableRuntime
 from compass_agent.schemas import DemoOverview, Health
 from compass_agent.settings import get_settings
 from compass_agent.tools.builtin.retail.entities import DataConnection
@@ -45,7 +48,18 @@ async def lifespan(app):
     app.state.model_tasks = ExecutionTasks()
     app.state.run_registry = RunRegistry()
     app.state.workflow_drafts = WorkflowDrafts()
+    app.state.durable_runtime = None
+    try:
+        app.state.durable_runtime = DurableRuntime(get_engine(), settings, app.state.run_registry)
+        await app.state.durable_runtime.start()
+        from compass_agent.runtime.resources import RuntimeResources
+
+        app.state.workflow_drafts.durable = RuntimeResources(app.state.durable_runtime.store)
+    except SQLAlchemyError:
+        pass  # /healthz remains available while /readyz reports the dependency failure.
     app.state.observation = Observer(settings)
+    if app.state.durable_runtime:
+        app.state.durable_runtime.observer = app.state.observation
     app.state.showcase_running = False
     sandbox = (
         SandboxBackend(
@@ -90,6 +104,8 @@ async def lifespan(app):
     try:
         yield
     finally:
+        if app.state.durable_runtime:
+            await app.state.durable_runtime.close()
         await app.state.run_registry.close()
         closing.set()
         if reconciler:
@@ -117,11 +133,11 @@ def health() -> Health:
 
 
 @app.get("/readyz", response_model=Health, operation_id="readiness")
-def readiness() -> Health:
+def readiness(request: Request) -> Health:
     try:
         with get_engine().connect() as connection:
             revisions = connection.scalars(text("SELECT version_num FROM alembic_version")).all()
-            if revisions != ["0008"]:
+            if revisions != ["0009"]:
                 raise HTTPException(status_code=503, detail="Database or migration unavailable")
             # Resolve required columns without fetching configuration, credentials or call data.
             for model in (
@@ -135,8 +151,14 @@ def readiness() -> Health:
                 SandboxAllocation,
             ):
                 connection.execute(select(model).limit(0))
+            for table in Base.metadata.tables.values():
+                if table.name.startswith("agent_") or table.name == "model_attempt":
+                    connection.execute(select(table).limit(0))
     except SQLAlchemyError as exc:
         raise HTTPException(status_code=503, detail="Database or migration unavailable") from exc
+    service = request.app.state.durable_runtime
+    if service is None or not service.store.ready:
+        raise HTTPException(status_code=503, detail="Runtime dependencies unavailable")
     return Health()
 
 
@@ -174,6 +196,9 @@ app.add_middleware(ModelBoundaryMiddleware)
 app.include_router(model_router)
 app.include_router(mcp_router)
 app.include_router(run_router)
+app.include_router(session_router)
+
+app.include_router(internal_router)
 app.include_router(retail_connection_router)
 
 
@@ -184,7 +209,9 @@ async def model_error_handler(request, error):
 
 @app.exception_handler(RequestValidationError)
 async def request_validation_handler(request, error):
-    if request.url.path.startswith(("/v1/models", "/v1/analysis", "/v1/data/", "/v1/mcp/")):
+    if request.url.path.startswith(
+        ("/v1/models", "/v1/analysis", "/v1/data/", "/v1/mcp/", "/v1/internal/analysis/")
+    ):
         return error_response(ModelError("validation_failed"))
     from fastapi.exception_handlers import request_validation_exception_handler
 

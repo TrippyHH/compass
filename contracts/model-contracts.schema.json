@@ -1,5 +1,144 @@
 {
   "$defs": {
+    "AgentPacket": {
+      "additionalProperties": false,
+      "properties": {
+        "event": {
+          "discriminator": {
+            "mapping": {
+              "message.delta": "#/$defs/MessageDelta",
+              "message.upsert": "#/$defs/MessageUpsert",
+              "run.upsert": "#/$defs/RunUpsert",
+              "view.upsert": "#/$defs/ViewUpsert"
+            },
+            "propertyName": "type"
+          },
+          "oneOf": [
+            {
+              "$ref": "#/$defs/MessageUpsert"
+            },
+            {
+              "$ref": "#/$defs/MessageDelta"
+            },
+            {
+              "$ref": "#/$defs/RunUpsert"
+            },
+            {
+              "$ref": "#/$defs/ViewUpsert"
+            }
+          ],
+          "title": "Event"
+        },
+        "occurredAt": {
+          "maxLength": 40,
+          "title": "Occurredat",
+          "type": "string"
+        },
+        "packetId": {
+          "maxLength": 240,
+          "minLength": 1,
+          "title": "Packetid",
+          "type": "string"
+        },
+        "requestId": {
+          "pattern": "^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$",
+          "title": "Requestid",
+          "type": "string"
+        },
+        "runId": {
+          "pattern": "^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$",
+          "title": "Runid",
+          "type": "string"
+        },
+        "seq": {
+          "anyOf": [
+            {
+              "pattern": "^(0|[1-9][0-9]{0,19})-(0|[1-9][0-9]{0,19})$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Seq"
+        }
+      },
+      "required": [
+        "packetId",
+        "runId",
+        "seq",
+        "requestId",
+        "occurredAt",
+        "event"
+      ],
+      "title": "AgentPacket",
+      "type": "object"
+    },
+    "AgentResponse": {
+      "additionalProperties": false,
+      "properties": {
+        "cursors": {
+          "items": {
+            "$ref": "#/$defs/RunCursor"
+          },
+          "maxItems": 50,
+          "title": "Cursors",
+          "type": "array"
+        },
+        "mode": {
+          "enum": [
+            "snapshot",
+            "delta"
+          ],
+          "title": "Mode",
+          "type": "string"
+        },
+        "packets": {
+          "items": {
+            "$ref": "#/$defs/AgentPacket"
+          },
+          "maxItems": 8192,
+          "title": "Packets",
+          "type": "array"
+        },
+        "page": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/MessagePage"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "protocol": {
+          "const": "compass.run",
+          "default": "compass.run",
+          "title": "Protocol",
+          "type": "string"
+        },
+        "sessionId": {
+          "pattern": "^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$",
+          "title": "Sessionid",
+          "type": "string"
+        },
+        "version": {
+          "const": 2,
+          "default": 2,
+          "title": "Version",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "sessionId",
+        "mode",
+        "packets",
+        "cursors",
+        "page"
+      ],
+      "title": "AgentResponse",
+      "type": "object"
+    },
     "AnalysisCancelAccepted": {
       "additionalProperties": false,
       "properties": {
@@ -258,6 +397,70 @@
         "selection"
       ],
       "title": "AnalysisRunInput",
+      "type": "object"
+    },
+    "ApprovalView": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "approval",
+          "default": "approval",
+          "title": "Kind",
+          "type": "string"
+        },
+        "objectId": {
+          "maxLength": 200,
+          "minLength": 1,
+          "title": "Objectid",
+          "type": "string"
+        },
+        "revision": {
+          "minimum": 1,
+          "title": "Revision",
+          "type": "integer"
+        },
+        "value": {
+          "$ref": "#/$defs/PublicApproval"
+        }
+      },
+      "required": [
+        "objectId",
+        "revision",
+        "value"
+      ],
+      "title": "ApprovalView",
+      "type": "object"
+    },
+    "ArtifactView": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "artifact",
+          "default": "artifact",
+          "title": "Kind",
+          "type": "string"
+        },
+        "objectId": {
+          "maxLength": 200,
+          "minLength": 1,
+          "title": "Objectid",
+          "type": "string"
+        },
+        "revision": {
+          "minimum": 1,
+          "title": "Revision",
+          "type": "integer"
+        },
+        "value": {
+          "$ref": "#/$defs/PublicArtifact"
+        }
+      },
+      "required": [
+        "objectId",
+        "revision",
+        "value"
+      ],
+      "title": "ArtifactView",
       "type": "object"
     },
     "AttemptSummary": {
@@ -1202,6 +1405,80 @@
       "title": "ClassificationEvent",
       "type": "object"
     },
+    "ControlCommand": {
+      "additionalProperties": false,
+      "properties": {
+        "expectedVersion": {
+          "minimum": 1,
+          "title": "Expectedversion",
+          "type": "integer"
+        },
+        "requestId": {
+          "format": "uuid",
+          "title": "Requestid",
+          "type": "string"
+        }
+      },
+      "required": [
+        "requestId",
+        "expectedVersion"
+      ],
+      "title": "ControlCommand",
+      "type": "object"
+    },
+    "ControlReceipt": {
+      "additionalProperties": false,
+      "properties": {
+        "code": {
+          "anyOf": [
+            {
+              "maxLength": 80,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Code"
+        },
+        "runId": {
+          "anyOf": [
+            {
+              "pattern": "^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Runid"
+        },
+        "sessionId": {
+          "pattern": "^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$",
+          "title": "Sessionid",
+          "type": "string"
+        },
+        "status": {
+          "maxLength": 32,
+          "title": "Status",
+          "type": "string"
+        },
+        "version": {
+          "minimum": 1,
+          "title": "Version",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "runId",
+        "sessionId",
+        "version",
+        "status"
+      ],
+      "title": "ControlReceipt",
+      "type": "object"
+    },
     "DataConnectionFields": {
       "additionalProperties": false,
       "properties": {
@@ -1614,6 +1891,66 @@
         "type"
       ],
       "title": "DecisionAnswer",
+      "type": "object"
+    },
+    "DecisionCommand": {
+      "additionalProperties": false,
+      "properties": {
+        "decision": {
+          "enum": [
+            "approve",
+            "reject"
+          ],
+          "title": "Decision",
+          "type": "string"
+        },
+        "decisionId": {
+          "format": "uuid",
+          "title": "Decisionid",
+          "type": "string"
+        },
+        "expectedVersion": {
+          "minimum": 1,
+          "title": "Expectedversion",
+          "type": "integer"
+        },
+        "proposalDigest": {
+          "pattern": "^[a-f0-9]{64}$",
+          "title": "Proposaldigest",
+          "type": "string"
+        },
+        "proposalId": {
+          "format": "uuid",
+          "title": "Proposalid",
+          "type": "string"
+        },
+        "proposalRevision": {
+          "minimum": 1,
+          "title": "Proposalrevision",
+          "type": "integer"
+        },
+        "requestId": {
+          "format": "uuid",
+          "title": "Requestid",
+          "type": "string"
+        },
+        "waitId": {
+          "format": "uuid",
+          "title": "Waitid",
+          "type": "string"
+        }
+      },
+      "required": [
+        "requestId",
+        "expectedVersion",
+        "waitId",
+        "proposalId",
+        "proposalRevision",
+        "proposalDigest",
+        "decisionId",
+        "decision"
+      ],
+      "title": "DecisionCommand",
       "type": "object"
     },
     "DecisionInput": {
@@ -2064,6 +2401,38 @@
       "title": "ExecutionSummary",
       "type": "object"
     },
+    "ExecutionView": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "execution.node",
+          "default": "execution.node",
+          "title": "Kind",
+          "type": "string"
+        },
+        "objectId": {
+          "maxLength": 200,
+          "minLength": 1,
+          "title": "Objectid",
+          "type": "string"
+        },
+        "revision": {
+          "minimum": 1,
+          "title": "Revision",
+          "type": "integer"
+        },
+        "value": {
+          "$ref": "#/$defs/RunExecutionNode"
+        }
+      },
+      "required": [
+        "objectId",
+        "revision",
+        "value"
+      ],
+      "title": "ExecutionView",
+      "type": "object"
+    },
     "ExecutionWorkflow": {
       "additionalProperties": false,
       "properties": {
@@ -2117,6 +2486,49 @@
         "mode"
       ],
       "title": "ExecutionWorkflow",
+      "type": "object"
+    },
+    "ExternalRunEvent": {
+      "additionalProperties": false,
+      "properties": {
+        "correlationKey": {
+          "maxLength": 200,
+          "minLength": 1,
+          "title": "Correlationkey",
+          "type": "string"
+        },
+        "eventId": {
+          "format": "uuid",
+          "title": "Eventid",
+          "type": "string"
+        },
+        "eventType": {
+          "maxLength": 80,
+          "minLength": 1,
+          "title": "Eventtype",
+          "type": "string"
+        },
+        "payload": {
+          "additionalProperties": {
+            "$ref": "#/$defs/JsonValue"
+          },
+          "title": "Payload",
+          "type": "object"
+        },
+        "waitId": {
+          "format": "uuid",
+          "title": "Waitid",
+          "type": "string"
+        }
+      },
+      "required": [
+        "eventId",
+        "waitId",
+        "eventType",
+        "correlationKey",
+        "payload"
+      ],
+      "title": "ExternalRunEvent",
       "type": "object"
     },
     "FinalEvent": {
@@ -2775,6 +3187,168 @@
       "title": "McpToolSelection",
       "type": "object"
     },
+    "MessageContent": {
+      "additionalProperties": false,
+      "properties": {
+        "artifactIds": {
+          "items": {
+            "pattern": "^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$",
+            "type": "string"
+          },
+          "maxItems": 40,
+          "title": "Artifactids",
+          "type": "array"
+        },
+        "text": {
+          "maxLength": 32768,
+          "title": "Text",
+          "type": "string"
+        }
+      },
+      "required": [
+        "text"
+      ],
+      "title": "MessageContent",
+      "type": "object"
+    },
+    "MessageDelta": {
+      "additionalProperties": false,
+      "properties": {
+        "payload": {
+          "$ref": "#/$defs/MessageDeltaValue"
+        },
+        "type": {
+          "const": "message.delta",
+          "default": "message.delta",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "payload"
+      ],
+      "title": "MessageDelta",
+      "type": "object"
+    },
+    "MessageDeltaValue": {
+      "additionalProperties": false,
+      "properties": {
+        "messageId": {
+          "pattern": "^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$",
+          "title": "Messageid",
+          "type": "string"
+        },
+        "revision": {
+          "minimum": 2,
+          "title": "Revision",
+          "type": "integer"
+        },
+        "text": {
+          "maxLength": 8192,
+          "minLength": 1,
+          "title": "Text",
+          "type": "string"
+        }
+      },
+      "required": [
+        "messageId",
+        "revision",
+        "text"
+      ],
+      "title": "MessageDeltaValue",
+      "type": "object"
+    },
+    "MessagePage": {
+      "additionalProperties": false,
+      "properties": {
+        "nextCursor": {
+          "anyOf": [
+            {
+              "maxLength": 500,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Nextcursor"
+        }
+      },
+      "required": [
+        "nextCursor"
+      ],
+      "title": "MessagePage",
+      "type": "object"
+    },
+    "MessageSnapshot": {
+      "additionalProperties": false,
+      "properties": {
+        "content": {
+          "$ref": "#/$defs/MessageContent"
+        },
+        "messageId": {
+          "pattern": "^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$",
+          "title": "Messageid",
+          "type": "string"
+        },
+        "ordinal": {
+          "minimum": 1,
+          "title": "Ordinal",
+          "type": "integer"
+        },
+        "revision": {
+          "minimum": 1,
+          "title": "Revision",
+          "type": "integer"
+        },
+        "role": {
+          "enum": [
+            "user",
+            "assistant"
+          ],
+          "title": "Role",
+          "type": "string"
+        },
+        "status": {
+          "enum": [
+            "streaming",
+            "completed",
+            "incomplete"
+          ],
+          "title": "Status",
+          "type": "string"
+        }
+      },
+      "required": [
+        "messageId",
+        "ordinal",
+        "role",
+        "revision",
+        "status",
+        "content"
+      ],
+      "title": "MessageSnapshot",
+      "type": "object"
+    },
+    "MessageUpsert": {
+      "additionalProperties": false,
+      "properties": {
+        "payload": {
+          "$ref": "#/$defs/MessageSnapshot"
+        },
+        "type": {
+          "const": "message.upsert",
+          "default": "message.upsert",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "payload"
+      ],
+      "title": "MessageUpsert",
+      "type": "object"
+    },
     "ModelCapabilities": {
       "additionalProperties": false,
       "properties": {
@@ -3313,6 +3887,38 @@
       "title": "ModelUsage",
       "type": "object"
     },
+    "NarrationView": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "narration",
+          "default": "narration",
+          "title": "Kind",
+          "type": "string"
+        },
+        "objectId": {
+          "maxLength": 200,
+          "minLength": 1,
+          "title": "Objectid",
+          "type": "string"
+        },
+        "revision": {
+          "minimum": 1,
+          "title": "Revision",
+          "type": "integer"
+        },
+        "value": {
+          "$ref": "#/$defs/RunRoutedPayload"
+        }
+      },
+      "required": [
+        "objectId",
+        "revision",
+        "value"
+      ],
+      "title": "NarrationView",
+      "type": "object"
+    },
     "ObservabilityStatus": {
       "additionalProperties": false,
       "properties": {
@@ -3420,6 +4026,38 @@
         }
       },
       "title": "OutputValidation",
+      "type": "object"
+    },
+    "PlanView": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "plan",
+          "default": "plan",
+          "title": "Kind",
+          "type": "string"
+        },
+        "objectId": {
+          "maxLength": 200,
+          "minLength": 1,
+          "title": "Objectid",
+          "type": "string"
+        },
+        "revision": {
+          "minimum": 1,
+          "title": "Revision",
+          "type": "integer"
+        },
+        "value": {
+          "$ref": "#/$defs/RunAutonomyResult"
+        }
+      },
+      "required": [
+        "objectId",
+        "revision",
+        "value"
+      ],
+      "title": "PlanView",
       "type": "object"
     },
     "PlatformScope": {
@@ -3814,6 +4452,214 @@
       "title": "ProviderView",
       "type": "object"
     },
+    "PublicApproval": {
+      "additionalProperties": false,
+      "properties": {
+        "actionId": {
+          "pattern": "^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$",
+          "title": "Actionid",
+          "type": "string"
+        },
+        "decisionId": {
+          "anyOf": [
+            {
+              "pattern": "^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Decisionid"
+        },
+        "expiresAt": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Expiresat"
+        },
+        "kind": {
+          "enum": [
+            "approval",
+            "external_event",
+            "reconciliation"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "proposalDigest": {
+          "pattern": "^[a-f0-9]{64}$",
+          "title": "Proposaldigest",
+          "type": "string"
+        },
+        "proposalId": {
+          "pattern": "^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$",
+          "title": "Proposalid",
+          "type": "string"
+        },
+        "proposalRevision": {
+          "minimum": 1,
+          "title": "Proposalrevision",
+          "type": "integer"
+        },
+        "reasonCode": {
+          "anyOf": [
+            {
+              "maxLength": 80,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Reasoncode"
+        },
+        "status": {
+          "enum": [
+            "pending",
+            "approved",
+            "rejected",
+            "expired",
+            "canceled"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "summary": {
+          "maxLength": 2000,
+          "title": "Summary",
+          "type": "string"
+        },
+        "waitId": {
+          "pattern": "^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$",
+          "title": "Waitid",
+          "type": "string"
+        }
+      },
+      "required": [
+        "waitId",
+        "proposalId",
+        "proposalRevision",
+        "proposalDigest",
+        "actionId",
+        "kind",
+        "status",
+        "summary",
+        "expiresAt",
+        "decisionId",
+        "reasonCode"
+      ],
+      "title": "PublicApproval",
+      "type": "object"
+    },
+    "PublicArtifact": {
+      "additionalProperties": false,
+      "properties": {
+        "byteSize": {
+          "maximum": 2097152,
+          "minimum": 1,
+          "title": "Bytesize",
+          "type": "integer"
+        },
+        "id": {
+          "pattern": "^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$",
+          "title": "Id",
+          "type": "string"
+        },
+        "mediaType": {
+          "enum": [
+            "image/png",
+            "text/csv"
+          ],
+          "title": "Mediatype",
+          "type": "string"
+        },
+        "name": {
+          "maxLength": 160,
+          "minLength": 1,
+          "title": "Name",
+          "type": "string"
+        },
+        "sha256": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Sha256",
+          "type": "string"
+        },
+        "stepId": {
+          "pattern": "^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$",
+          "title": "Stepid",
+          "type": "string"
+        },
+        "toolCallId": {
+          "maxLength": 200,
+          "title": "Toolcallid",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "mediaType",
+        "byteSize",
+        "sha256",
+        "stepId",
+        "toolCallId"
+      ],
+      "title": "PublicArtifact",
+      "type": "object"
+    },
+    "PublicWorkflow": {
+      "additionalProperties": false,
+      "properties": {
+        "assetId": {
+          "anyOf": [
+            {
+              "pattern": "^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Assetid"
+        },
+        "draft": {
+          "$ref": "#/$defs/WorkflowDraftView"
+        },
+        "draftId": {
+          "pattern": "^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$",
+          "title": "Draftid",
+          "type": "string"
+        },
+        "expiresAt": {
+          "title": "Expiresat",
+          "type": "string"
+        },
+        "status": {
+          "enum": [
+            "offered",
+            "saved",
+            "expired"
+          ],
+          "title": "Status",
+          "type": "string"
+        }
+      },
+      "required": [
+        "draftId",
+        "draft",
+        "status",
+        "assetId",
+        "expiresAt"
+      ],
+      "title": "PublicWorkflow",
+      "type": "object"
+    },
     "ReasoningMetaEvent": {
       "additionalProperties": false,
       "properties": {
@@ -3850,6 +4696,39 @@
         "thinking"
       ],
       "title": "ReasoningMetaEvent",
+      "type": "object"
+    },
+    "ReconcileCommand": {
+      "additionalProperties": false,
+      "properties": {
+        "actionId": {
+          "format": "uuid",
+          "title": "Actionid",
+          "type": "string"
+        },
+        "expectedVersion": {
+          "minimum": 1,
+          "title": "Expectedversion",
+          "type": "integer"
+        },
+        "requestId": {
+          "format": "uuid",
+          "title": "Requestid",
+          "type": "string"
+        },
+        "waitId": {
+          "format": "uuid",
+          "title": "Waitid",
+          "type": "string"
+        }
+      },
+      "required": [
+        "requestId",
+        "expectedVersion",
+        "waitId",
+        "actionId"
+      ],
+      "title": "ReconcileCommand",
       "type": "object"
     },
     "ReliabilityScenario": {
@@ -4779,6 +5658,27 @@
       "title": "RunContractModel",
       "type": "object"
     },
+    "RunCursor": {
+      "additionalProperties": false,
+      "properties": {
+        "runId": {
+          "pattern": "^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$",
+          "title": "Runid",
+          "type": "string"
+        },
+        "seq": {
+          "pattern": "^(0|[1-9][0-9]{0,19})-(0|[1-9][0-9]{0,19})$",
+          "title": "Seq",
+          "type": "string"
+        }
+      },
+      "required": [
+        "runId",
+        "seq"
+      ],
+      "title": "RunCursor",
+      "type": "object"
+    },
     "RunEmpty": {
       "additionalProperties": false,
       "properties": {},
@@ -5235,6 +6135,76 @@
       "title": "RunPeriod",
       "type": "object"
     },
+    "RunPublicSnapshot": {
+      "additionalProperties": false,
+      "properties": {
+        "cleanupStatus": {
+          "enum": [
+            "none",
+            "pending",
+            "confirmed",
+            "unconfirmed"
+          ],
+          "title": "Cleanupstatus",
+          "type": "string"
+        },
+        "ordinal": {
+          "minimum": 1,
+          "title": "Ordinal",
+          "type": "integer"
+        },
+        "reasonCode": {
+          "anyOf": [
+            {
+              "maxLength": 80,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Reasoncode"
+        },
+        "recoveryStatus": {
+          "enum": [
+            "ready",
+            "required",
+            "blocked"
+          ],
+          "title": "Recoverystatus",
+          "type": "string"
+        },
+        "status": {
+          "enum": [
+            "created",
+            "running",
+            "waiting",
+            "paused",
+            "cancelling",
+            "completed",
+            "failed",
+            "canceled"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "version": {
+          "minimum": 1,
+          "title": "Version",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "ordinal",
+        "version",
+        "status",
+        "reasonCode",
+        "recoveryStatus",
+        "cleanupStatus"
+      ],
+      "title": "RunPublicSnapshot",
+      "type": "object"
+    },
     "RunRouted": {
       "additionalProperties": false,
       "properties": {
@@ -5422,6 +6392,25 @@
         "status"
       ],
       "title": "RunToolPreparation",
+      "type": "object"
+    },
+    "RunUpsert": {
+      "additionalProperties": false,
+      "properties": {
+        "payload": {
+          "$ref": "#/$defs/RunPublicSnapshot"
+        },
+        "type": {
+          "const": "run.upsert",
+          "default": "run.upsert",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "payload"
+      ],
+      "title": "RunUpsert",
       "type": "object"
     },
     "RunVerifiedSummary": {
@@ -5755,6 +6744,216 @@
         "operation_id"
       ],
       "title": "SavedProvider",
+      "type": "object"
+    },
+    "SessionAccepted": {
+      "additionalProperties": false,
+      "properties": {
+        "runId": {
+          "pattern": "^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$",
+          "title": "Runid",
+          "type": "string"
+        },
+        "sessionId": {
+          "pattern": "^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$",
+          "title": "Sessionid",
+          "type": "string"
+        },
+        "streamUrl": {
+          "title": "Streamurl",
+          "type": "string"
+        }
+      },
+      "required": [
+        "sessionId",
+        "runId",
+        "streamUrl"
+      ],
+      "title": "SessionAccepted",
+      "type": "object"
+    },
+    "SessionList": {
+      "additionalProperties": false,
+      "properties": {
+        "items": {
+          "items": {
+            "$ref": "#/$defs/SessionListItem"
+          },
+          "maxItems": 50,
+          "title": "Items",
+          "type": "array"
+        },
+        "nextCursor": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Nextcursor"
+        }
+      },
+      "required": [
+        "items",
+        "nextCursor"
+      ],
+      "title": "SessionList",
+      "type": "object"
+    },
+    "SessionListItem": {
+      "additionalProperties": false,
+      "properties": {
+        "executionStatus": {
+          "anyOf": [
+            {
+              "enum": [
+                "created",
+                "running",
+                "waiting",
+                "paused",
+                "cancelling",
+                "completed",
+                "failed",
+                "canceled"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Executionstatus"
+        },
+        "iconKey": {
+          "enum": [
+            "chat",
+            "workflow"
+          ],
+          "title": "Iconkey",
+          "type": "string"
+        },
+        "latestRunId": {
+          "anyOf": [
+            {
+              "pattern": "^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Latestrunid"
+        },
+        "sessionId": {
+          "pattern": "^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$",
+          "title": "Sessionid",
+          "type": "string"
+        },
+        "sessionType": {
+          "enum": [
+            "chat",
+            "workflow"
+          ],
+          "title": "Sessiontype",
+          "type": "string"
+        },
+        "title": {
+          "title": "Title",
+          "type": "string"
+        },
+        "updatedAt": {
+          "title": "Updatedat",
+          "type": "string"
+        },
+        "version": {
+          "minimum": 1,
+          "title": "Version",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "sessionId",
+        "title",
+        "sessionType",
+        "iconKey",
+        "version",
+        "updatedAt",
+        "latestRunId",
+        "executionStatus"
+      ],
+      "title": "SessionListItem",
+      "type": "object"
+    },
+    "SessionSubmit": {
+      "additionalProperties": false,
+      "properties": {
+        "constraints": {
+          "$ref": "#/$defs/RunConstraints"
+        },
+        "question": {
+          "maxLength": 8000,
+          "minLength": 1,
+          "title": "Question",
+          "type": "string"
+        },
+        "requestId": {
+          "format": "uuid",
+          "title": "Requestid",
+          "type": "string"
+        },
+        "selection": {
+          "$ref": "#/$defs/MainModelSelection"
+        },
+        "sessionId": {
+          "anyOf": [
+            {
+              "format": "uuid",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Sessionid"
+        },
+        "showcase": {
+          "anyOf": [
+            {
+              "enum": [
+                "dynamic_workflow",
+                "budget_proposal",
+                "weekly_review"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Showcase"
+        },
+        "workflowAssetRef": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/WorkflowAssetRef"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "requestId",
+        "question",
+        "selection"
+      ],
+      "title": "SessionSubmit",
       "type": "object"
     },
     "ShowcaseCall": {
@@ -6376,6 +7575,88 @@
         "text"
       ],
       "title": "TextDeltaEvent",
+      "type": "object"
+    },
+    "TimelineValue": {
+      "additionalProperties": false,
+      "properties": {
+        "event": {
+          "discriminator": {
+            "mapping": {
+              "run.routed": "#/$defs/RunRouted",
+              "step.finished": "#/$defs/StepFinished",
+              "step.started": "#/$defs/StepStarted",
+              "stream.extension": "#/$defs/StreamExtension",
+              "tool.finished": "#/$defs/ToolFinished",
+              "tool.started": "#/$defs/ToolStarted"
+            },
+            "propertyName": "type"
+          },
+          "oneOf": [
+            {
+              "$ref": "#/$defs/RunRouted"
+            },
+            {
+              "$ref": "#/$defs/StepStarted"
+            },
+            {
+              "$ref": "#/$defs/ToolStarted"
+            },
+            {
+              "$ref": "#/$defs/ToolFinished"
+            },
+            {
+              "$ref": "#/$defs/StepFinished"
+            },
+            {
+              "$ref": "#/$defs/StreamExtension"
+            }
+          ],
+          "title": "Event"
+        },
+        "ordinal": {
+          "minimum": 1,
+          "title": "Ordinal",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "ordinal",
+        "event"
+      ],
+      "title": "TimelineValue",
+      "type": "object"
+    },
+    "TimelineView": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "timeline",
+          "default": "timeline",
+          "title": "Kind",
+          "type": "string"
+        },
+        "objectId": {
+          "maxLength": 200,
+          "minLength": 1,
+          "title": "Objectid",
+          "type": "string"
+        },
+        "revision": {
+          "minimum": 1,
+          "title": "Revision",
+          "type": "integer"
+        },
+        "value": {
+          "$ref": "#/$defs/TimelineValue"
+        }
+      },
+      "required": [
+        "objectId",
+        "revision",
+        "value"
+      ],
+      "title": "TimelineView",
       "type": "object"
     },
     "ToolApprovalProposal": {
@@ -7023,6 +8304,206 @@
       "title": "TrustedContext",
       "type": "object"
     },
+    "ViewObject": {
+      "additionalProperties": false,
+      "properties": {
+        "objectId": {
+          "maxLength": 200,
+          "minLength": 1,
+          "title": "Objectid",
+          "type": "string"
+        },
+        "revision": {
+          "minimum": 1,
+          "title": "Revision",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "objectId",
+        "revision"
+      ],
+      "title": "ViewObject",
+      "type": "object"
+    },
+    "ViewUpsert": {
+      "additionalProperties": false,
+      "properties": {
+        "payload": {
+          "discriminator": {
+            "mapping": {
+              "approval": "#/$defs/ApprovalView",
+              "artifact": "#/$defs/ArtifactView",
+              "execution.node": "#/$defs/ExecutionView",
+              "narration": "#/$defs/NarrationView",
+              "plan": "#/$defs/PlanView",
+              "timeline": "#/$defs/TimelineView",
+              "workflow": "#/$defs/WorkflowView"
+            },
+            "propertyName": "kind"
+          },
+          "oneOf": [
+            {
+              "$ref": "#/$defs/ExecutionView"
+            },
+            {
+              "$ref": "#/$defs/TimelineView"
+            },
+            {
+              "$ref": "#/$defs/PlanView"
+            },
+            {
+              "$ref": "#/$defs/NarrationView"
+            },
+            {
+              "$ref": "#/$defs/WorkflowView"
+            },
+            {
+              "$ref": "#/$defs/ApprovalView"
+            },
+            {
+              "$ref": "#/$defs/ArtifactView"
+            }
+          ],
+          "title": "Payload"
+        },
+        "type": {
+          "const": "view.upsert",
+          "default": "view.upsert",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "payload"
+      ],
+      "title": "ViewUpsert",
+      "type": "object"
+    },
+    "WaitView": {
+      "additionalProperties": false,
+      "properties": {
+        "actionId": {
+          "pattern": "^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$",
+          "title": "Actionid",
+          "type": "string"
+        },
+        "allowedActions": {
+          "items": {
+            "enum": [
+              "approve",
+              "reject",
+              "reconcile"
+            ],
+            "type": "string"
+          },
+          "title": "Allowedactions",
+          "type": "array"
+        },
+        "decisionId": {
+          "anyOf": [
+            {
+              "pattern": "^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Decisionid"
+        },
+        "expiresAt": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Expiresat"
+        },
+        "kind": {
+          "enum": [
+            "approval",
+            "external_event",
+            "reconciliation"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "proposalDigest": {
+          "pattern": "^[a-f0-9]{64}$",
+          "title": "Proposaldigest",
+          "type": "string"
+        },
+        "proposalId": {
+          "pattern": "^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$",
+          "title": "Proposalid",
+          "type": "string"
+        },
+        "proposalRevision": {
+          "minimum": 1,
+          "title": "Proposalrevision",
+          "type": "integer"
+        },
+        "reasonCode": {
+          "anyOf": [
+            {
+              "maxLength": 80,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Reasoncode"
+        },
+        "runVersion": {
+          "minimum": 1,
+          "title": "Runversion",
+          "type": "integer"
+        },
+        "status": {
+          "enum": [
+            "pending",
+            "approved",
+            "rejected",
+            "expired",
+            "canceled"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "summary": {
+          "maxLength": 2000,
+          "title": "Summary",
+          "type": "string"
+        },
+        "waitId": {
+          "pattern": "^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$",
+          "title": "Waitid",
+          "type": "string"
+        }
+      },
+      "required": [
+        "waitId",
+        "proposalId",
+        "proposalRevision",
+        "proposalDigest",
+        "actionId",
+        "kind",
+        "status",
+        "summary",
+        "expiresAt",
+        "decisionId",
+        "reasonCode",
+        "runVersion",
+        "allowedActions"
+      ],
+      "title": "WaitView",
+      "type": "object"
+    },
     "WorkflowAssetList": {
       "additionalProperties": false,
       "properties": {
@@ -7249,6 +8730,38 @@
         "current"
       ],
       "title": "WorkflowPeriods",
+      "type": "object"
+    },
+    "WorkflowView": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "workflow",
+          "default": "workflow",
+          "title": "Kind",
+          "type": "string"
+        },
+        "objectId": {
+          "maxLength": 200,
+          "minLength": 1,
+          "title": "Objectid",
+          "type": "string"
+        },
+        "revision": {
+          "minimum": 1,
+          "title": "Revision",
+          "type": "integer"
+        },
+        "value": {
+          "$ref": "#/$defs/PublicWorkflow"
+        }
+      },
+      "required": [
+        "objectId",
+        "revision",
+        "value"
+      ],
+      "title": "WorkflowView",
       "type": "object"
     }
   },

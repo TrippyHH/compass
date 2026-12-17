@@ -363,8 +363,9 @@ export async function analysisArtifactAgent(
       cache: "no-store",
     });
     if (!upstream.ok) throw domainError(await boundedJson(upstream), upstream.status);
-    if (upstream.headers.get("content-type") !== "image/png" || !upstream.body)
-      throw protocolError();
+    const media = upstream.headers.get("content-type") ?? "";
+    const csv = media === "text/csv; charset=utf-8";
+    if ((!csv && media !== "image/png") || !upstream.body) throw protocolError();
     const reader = upstream.body.getReader();
     let size = 0;
     const chunks: Uint8Array[] = [];
@@ -381,14 +382,16 @@ export async function analysisArtifactAgent(
       reader.releaseLock();
     }
     const data = Buffer.concat(chunks);
-    if (data.length < 8 || data.subarray(0, 8).toString("hex") !== "89504e470d0a1a0a")
+    if (!csv && (data.length < 8 || data.subarray(0, 8).toString("hex") !== "89504e470d0a1a0a"))
       throw protocolError();
     return new Response(data, {
       headers: {
         ...privateHeaders,
-        "Content-Type": "image/png",
+        "Content-Type": media,
         "X-Content-Type-Options": "nosniff",
-        "Content-Disposition": 'inline; filename="chart.png"',
+        "Content-Disposition": csv
+          ? 'attachment; filename="analysis.csv"'
+          : 'inline; filename="chart.png"',
         "X-Compass-View-Revision": options.revision,
       },
     });

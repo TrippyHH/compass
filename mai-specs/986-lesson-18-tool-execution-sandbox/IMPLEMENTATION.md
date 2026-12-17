@@ -73,5 +73,3 @@
 - `pnpm check`、`pnpm build`、Agent SQL 一致性检查、Home 课次资源测试与生成均通过。
 - 专用 PostgreSQL 与 Docker OpenSandbox/NFS 集成共 53 项通过，覆盖数据库权限、Workflow、MCP、计算与取件、取消和超时、控制面重启、NAS 故障及回收。发布版 Retail `a_east` 的 5 项专用测试沿用历史实施记录。
 - Chromium 复验先列计划预设与 Todo 面板。解压后的技术页通过 375～1440 px 离线检查，目录、搜索、代码复制、图表缩放及 SVG 导出可操作。
-
-`compass/L18-complete-r2` 补齐从 0007 到 0008 的离线 SQL，并将 SQL 清单归属标为 Feature 986。真实 PostgreSQL 上的受管 SQL 升级、重复执行检查及 SQL 一致性检查通过。学习包沿用原节点的相同内容。

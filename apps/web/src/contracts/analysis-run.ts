@@ -2,7 +2,7 @@ import Ajv2020, { type ValidateFunction } from "ajv/dist/2020.js";
 import addFormats from "ajv-formats";
 import { ExecutionSequence, type ExecutionNode } from "./execution-node";
 import type { components } from "../generated/api";
-import runStreamSchema from "../generated/run-stream.schema.json";
+import runStreamSchema from "../generated/run-stream.schema.json" with { type: "json" };
 import {
   RUN_STREAM_LIMITS,
   RUN_STREAM_PROTOCOL,

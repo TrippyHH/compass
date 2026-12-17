@@ -9,6 +9,7 @@ from uuid import uuid4
 
 from jsonschema import Draft202012Validator
 
+from compass_agent.execution_context import current_execution, recorded
 from compass_agent.schemas import ToolCall
 from compass_agent.tools.artifacts import ArtifactStore
 from compass_agent.tools.contracts import (
@@ -161,6 +162,18 @@ class ToolDispatcher:
         tool.authorize(prepared.args, context)
         if tool.policy.approval == "required":
             assert tool.prepare_proposal is not None
+            journal = current_execution.get()
+            if journal:
+                proposal = tool.prepare_proposal(prepared.args, context)
+                journal.pending_proposal = {
+                    "toolName": tool.name,
+                    "callId": prepared.call_id,
+                    "stepId": str(context.step_id),
+                    "args": prepared.args,
+                    "proposal": proposal.model_dump(mode="json", by_alias=True),
+                }
+                if journal.approves(prepared, context.step_id):
+                    return None
             return ToolExecutionResult(
                 prepared.call_id, "waiting", proposal=tool.prepare_proposal(prepared.args, context)
             )
@@ -307,6 +320,44 @@ class ToolDispatcher:
                 )
 
     async def _invoke(self, prepared, context):
+        if not isinstance(prepared.tool.binding, InProcessBinding):
+            import base64
+            from dataclasses import asdict
+
+            async def invoke():
+                receipt = await self._invoke_live(prepared, context)
+                value = asdict(receipt)
+                value["file"] = base64.b64encode(receipt.file).decode() if receipt.file else None
+                return value
+
+            value = await recorded(
+                "tool",
+                f"physical:{prepared.call_id}",
+                {
+                    "tool": prepared.tool.name,
+                    "args": prepared.args,
+                    "owner": [str(v) for v in context.owner],
+                    "actionId": (
+                        (
+                            current_execution.get().approved_action(prepared, context.step_id) or {}
+                        ).get("actionId")
+                        if current_execution.get()
+                        else None
+                    ),
+                },
+                invoke,
+                dict,
+                definition=current_execution.get().binding_snapshot(prepared.tool)
+                if current_execution.get()
+                else None,
+            )
+            value["file"] = (
+                base64.b64decode(value["file"], validate=True) if value["file"] else None
+            )
+            return ExecutionReceipt(**value)
+        return await self._invoke_live(prepared, context)
+
+    async def _invoke_live(self, prepared, context):
         binding = prepared.tool.binding
         if isinstance(binding, InProcessBinding):
             return await binding.handler(prepared.args, context)

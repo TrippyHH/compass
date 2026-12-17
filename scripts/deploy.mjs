@@ -55,6 +55,10 @@ export function deploymentPlan(selected) {
     migrations,
     services: [...selected, ...migrations],
     database: migrations.length > 0,
+    infrastructure: [
+      ...(migrations.length ? ["postgres"] : []),
+      ...(selected.includes("agent") ? ["redis"] : []),
+    ],
   };
 }
 
@@ -137,11 +141,11 @@ export async function deploy(
   docker(["info", "--format", "{{.OSType}}"], capture);
   compose(["version", "--short"], capture);
   if (action === "status") {
-    compose(["ps", "--all", ...plan.services, ...(plan.database ? ["postgres"] : [])]);
+    compose(["ps", "--all", ...plan.services, ...plan.infrastructure]);
     return;
   }
   if (action === "logs") {
-    compose(["logs", "--tail", "100", ...plan.services, ...(plan.database ? ["postgres"] : [])]);
+    compose(["logs", "--tail", "100", ...plan.services, ...plan.infrastructure]);
     return;
   }
   mkdirSync(path.join(workspace, "work"), { recursive: true });
@@ -177,7 +181,7 @@ export async function deploy(
       throw new Error(
         "Existing PostgreSQL container is unhealthy. Inspect Docker/storage health before retrying; existing data is preserved.",
       );
-    for (const service of [...selected, ...(plan.database ? ["postgres"] : [])]) {
+    for (const service of [...selected, ...plan.infrastructure]) {
       if (!config.services[service]) throw new Error(`Missing Compose service: ${service}`);
       for (const port of config.services[service].ports ?? []) {
         if (port.host_ip !== "127.0.0.1")
@@ -199,7 +203,8 @@ export async function deploy(
       run(process.execPath, ["apps/home/scripts/prepare-assets.mjs"], { env });
     console.log(`Deploying locally: ${selected.join(", ")}`);
     compose(["build", ...plan.services]);
-    if (plan.database) compose(["up", "--detach", "--wait", "--wait-timeout", "120", "postgres"]);
+    if (plan.infrastructure.length)
+      compose(["up", "--detach", "--wait", "--wait-timeout", "120", ...plan.infrastructure]);
     compose(["stop", "--timeout", "15", ...selected]);
     for (const migration of plan.migrations) compose(["run", "--rm", "--no-deps", "-T", migration]);
     compose([

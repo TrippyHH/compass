@@ -1,5 +1,6 @@
 import { test, expect, type BrowserContext, type Page } from "@playwright/test";
-import type { RunEvent, RunPacket } from "../../src/contracts/analysis-run";
+import type { RunEvent } from "../../src/contracts/analysis-run";
+import { agentResponse, type AgentResponse } from "../../src/contracts/agent-response";
 
 const tenantId = "99500000-0000-4000-8000-000000000010";
 const workspaceId = "99500000-0000-4000-8000-000000000020";
@@ -46,22 +47,38 @@ async function configure(context: BrowserContext) {
 
 async function send(page: Page, question: string) {
   const response = page.waitForResponse(
-    (r) => r.url().endsWith("/analysis/runs") && r.request().method() === "POST",
+    (r) => r.url().endsWith("/analysis/sessions/submit") && r.request().method() === "POST",
   );
   await page.getByLabel("分析问题").fill(question);
   await page.getByRole("button", { name: "发送消息", exact: true }).click();
-  const run = await response;
-  expect(run.status()).toBe(200);
-  const events = (await run.text())
-    .split(/\r?\n/)
-    .filter((line) => line.startsWith("data: "))
-    .flatMap<RunEvent>((line) => {
-      const { event } = JSON.parse(line.slice(6)) as RunPacket;
-      return event.type === "stream.batch" ? event.payload : [event];
-    });
+  const submitted = await response;
+  expect(submitted.status(), await submitted.text()).toBe(202);
+  const accepted = await submitted.json();
+  let snapshot: AgentResponse | undefined;
+  await expect
+    .poll(async () => {
+      const result = await page.request.get(
+        `/api/web/v1/analysis/sessions/${accepted.sessionId}/messages`,
+        {
+          params: { tenantId, workspaceId },
+        },
+      );
+      expect(result.status(), await result.text()).toBe(200);
+      snapshot = agentResponse(await result.json());
+      return snapshot.packets.find(
+        (packet) => packet.runId === accepted.runId && packet.event.type === "run.upsert",
+      )?.event;
+    })
+    .toMatchObject({ type: "run.upsert", payload: { status: "completed" } });
+  const events = snapshot!.packets.flatMap<RunEvent>((packet) =>
+    packet.runId === accepted.runId &&
+    packet.event.type === "view.upsert" &&
+    packet.event.payload.kind === "timeline"
+      ? [packet.event.payload.value.event as RunEvent]
+      : [],
+  );
   const route = events.find((event) => event.type === "run.routed");
   const step = events.find((event) => event.type === "step.started");
-  expect(events.at(-1)).toMatchObject({ type: "run.finished", payload: { status: "completed" } });
   expect(step).toBeDefined();
   const record = await page.request.get(`/api/web/v1/models/calls/${step!.payload.modelCallId}`, {
     params: { tenantId, workspaceId },

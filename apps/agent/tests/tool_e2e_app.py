@@ -7,13 +7,17 @@ from typing import Any, cast
 from compass_agent.api.runs import RunContext, get_agent_executor
 from compass_agent.main import app
 from compass_agent.runtime.service import RunService
-from compass_agent.schemas import TenantScope
+from compass_agent.schemas import TenantScope, ToolCall, ToolCallFunction
 from compass_agent.tools.builtin.retail.handler import RetailBinding
 from fastapi import Request
 from pydantic import SecretStr
 
 from .test_agent_run import FakeModels, FakeRouting, model_result, selected_route
-from .test_tool_dispatcher import call
+
+
+def call(name, identifier, arguments):
+    return ToolCall(id=identifier, function=ToolCallFunction(name=name, arguments=arguments))
+
 
 CODE = """
 import matplotlib.pyplot as plt
@@ -34,7 +38,8 @@ class ToolModels(FakeModels):
             for m in value.messages
             if m.role == "tool"
         }
-        if "MCP" in question or "审批" in question:
+        chart_first = "图表后审批" in question and "python" not in observations
+        if ("MCP" in question or "审批" in question) and not chart_first:
             remote = "write" if "审批" in question else "slow" if "取消" in question else "add"
             definition = next(t for t in value.tools if f"/ {remote}:" in t.function.description)
             if "remote" in observations:

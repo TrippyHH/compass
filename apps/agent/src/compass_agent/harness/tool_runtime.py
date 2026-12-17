@@ -6,8 +6,9 @@ import json
 import logging
 from dataclasses import replace
 from typing import TYPE_CHECKING
-from uuid import uuid4, uuid5
+from uuid import uuid5
 
+from compass_agent.execution_context import uuid4
 from compass_agent.harness.autonomy import AutonomyBudget, AutonomyLimits, AutonomyStopped
 from compass_agent.harness.context import generate_input
 from compass_agent.harness.contracts import AgentState, Step, ToolResult
@@ -113,6 +114,10 @@ class HarnessTools:
         )
 
         assert self.runtime is not None
+        from compass_agent.execution_context import current_execution
+
+        if journal := current_execution.get():
+            journal.freeze_catalog(self.runtime.registry)
         self.emit(
             StreamExtension(
                 type="stream.extension",

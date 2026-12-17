@@ -16,6 +16,7 @@ from alembic.autogenerate import compare_metadata
 from alembic.config import Config
 from alembic.migration import MigrationContext
 from compass_agent.models import entities
+from compass_agent.runtime.entities import RUNTIME_TABLES
 from compass_agent.tools.builtin.retail.entities import DataConnection, RetailConnection
 from compass_agent.tools.mcp.entities import McpConnection
 from compass_agent.tools.sandbox.entities import SandboxAllocation
@@ -34,8 +35,9 @@ REVISIONS = {
     "0006": "0006_data_connections.py",
     "0007": "0007_workflow_assets.py",
     "0008": "0008_tool_runtime.py",
+    "0009": "0009_durable_runs.py",
 }
-TARGET = "0008"
+TARGET = "0009"
 MARKER = "compass:agent/main"
 OWNER = "compass_agent_owner"
 MIGRATOR = "compass_agent_migrator"
@@ -127,6 +129,8 @@ def inspect_version(connection, *, legacy: bool = False) -> str:
         expected.add("workflow_asset")
     if revision >= "0008":
         expected |= {"mcp_connection", "sandbox_allocation"}
+    if revision >= "0009":
+        expected |= RUNTIME_TABLES
     if tables != expected:
         raise DatabaseError("Unknown database tables; refusing migration")
     actual = connection.execute(
@@ -165,16 +169,40 @@ def inspect_version(connection, *, legacy: bool = False) -> str:
         # 0002 and 0003 share columns, indexes and keys. Their adapter CHECK differs;
         # verify its version-specific definition separately below.
         metadata = entities.Base.metadata
-        if revision < "0008":
+        if revision < "0009":
             metadata = MetaData()
             for table in entities.Base.metadata.sorted_tables:
-                if table.name in {McpConnection.__tablename__, SandboxAllocation.__tablename__}:
+                if table.name in RUNTIME_TABLES:
+                    continue
+                if revision < "0008" and table.name in {
+                    McpConnection.__tablename__,
+                    SandboxAllocation.__tablename__,
+                }:
                     continue
                 if (revision < "0007" and table.name == WorkflowAsset.__tablename__) or (
                     revision < "0006" and table.name == DataConnection.__tablename__
                 ):
                     continue
                 copied = table.to_metadata(metadata)
+                if table.name == "model_call":
+                    for constraint in list(copied.constraints):
+                        if constraint.name in {"fk_model_call_agent_attempt", "ck_model_call_run"}:
+                            copied.constraints.remove(constraint)
+                            for foreign_key in getattr(constraint, "elements", ()):
+                                copied.foreign_keys.discard(foreign_key)
+                                foreign_key.parent.foreign_keys.discard(foreign_key)
+                    for index in list(copied.indexes):
+                        if index.name == "ix_model_call_run":
+                            copied.indexes.remove(index)
+                    for name in (
+                        "run_id",
+                        "agent_attempt_id",
+                        "input_message_refs",
+                        "request_content",
+                        "output_content",
+                        "content_status",
+                    ):
+                        copied._columns.remove(copied.c[name])
                 if table.name == "model_call" and revision < "0004":
                     copied._columns.remove(copied.c.execution)
             if revision == "0005":
@@ -238,6 +266,12 @@ GRANT SELECT, INSERT ON model_change TO {RUNTIME};"""
     if target >= "0008":
         grants += f"\nGRANT SELECT, INSERT, UPDATE, DELETE ON mcp_connection TO {RUNTIME};"
         grants += f"\nGRANT SELECT, INSERT, UPDATE ON sandbox_allocation TO {RUNTIME};"
+    if target >= "0009":
+        grants += (
+            "\nGRANT SELECT, INSERT, UPDATE ON "
+            + ", ".join(sorted(RUNTIME_TABLES))
+            + f" TO {RUNTIME};"
+        )
     return grants
 
 
@@ -259,6 +293,7 @@ def sql_delivery(start: str, target: str = TARGET) -> str:
         "0006": "982",
         "0007": "987",
         "0008": "986",
+        "0009": "985",
     }[target]
     change = "transactional Retail copy" if target == "0006" else "additive schema"
     return (
@@ -286,13 +321,14 @@ def write_sql(*, check: bool = False) -> None:
         files[f"upgrades/{start}__0005.sql"] = sql_delivery(start, "0005")
     for start in ("0001", "0002", "0003", "0004", "0005"):
         files[f"upgrades/{start}__0006.sql"] = sql_delivery(start, "0006")
-    for start in REVISIONS:
-        if start < TARGET:
-            files[f"upgrades/{start}__{TARGET}.sql"] = sql_delivery(start)
+    for target in ("0007", "0008", TARGET):
+        for start in REVISIONS:
+            if start < target:
+                files[f"upgrades/{start}__{target}.sql"] = sql_delivery(start, target)
     manifest = {
         "owner": "agent",
         "databaseKey": "main",
-        "feature": "986",
+        "feature": "985",
         "from": "empty",
         "to": TARGET,
         "engine": "PostgreSQL 17",
@@ -310,6 +346,8 @@ def write_sql(*, check: bool = False) -> None:
         "dataImpact": (
             "Adds model configuration and metadata; renames decision adapter; "
             "adds execution summaries and multi-engine workspace connections; "
+            "adds durable runs, checkpoints, HITL and immutable artifacts; "
+            "backfills historical model attempt metadata without raw content; "
             "preserves existing Retail configuration, credentials and revisions"
         ),
         "recovery": "Restore verified backup to new owned database with original encryption key",

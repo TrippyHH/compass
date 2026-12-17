@@ -43,6 +43,7 @@ from compass_agent.schemas import (
     StepStarted,
     StepStartedPayload,
     StreamExtension,
+    TextDeltaEvent,
     ToolCall,
     ToolDeltaEvent,
     ToolEmptyPayload,
@@ -109,6 +110,10 @@ class AgentExecutor:
         workflow_tools: frozenset[str] | None = None,
         max_steps: int = RUN_STREAM_LIMITS["steps"],
     ) -> RunResult:
+        from compass_agent.execution_context import current_execution, execution_path
+
+        if controlled and (journal := current_execution.get()):
+            journal.state_providers[execution_path.get()] = controlled.checkpoint_state
         budget = controlled.budget if controlled else None
         workflow_retry_used = False
         for index in range(1, max_steps + 1):
@@ -641,7 +646,24 @@ class AgentExecutor:
         )
         return result
 
-    async def _invoke_model(
+    async def _invoke_model(self, step, request, route, context, control, budget, emit=None):
+        from compass_agent.execution_context import recorded
+        from compass_agent.schemas import CallResponse
+
+        return await recorded(
+            "model",
+            f"model:{step.id}",
+            {
+                "request": request.model_dump(mode="json", exclude={"continuation_token"}),
+                "provider": str(route.provider_id),
+                "binding": route.binding_version,
+            },
+            lambda: self._invoke_model_live(step, request, route, context, control, budget, emit),
+            CallResponse,
+            budget=budget,
+        )
+
+    async def _invoke_model_live(
         self,
         step: Step,
         request: GenerateInput,
@@ -670,6 +692,15 @@ class AgentExecutor:
             )
 
         async def project_delta(event: RuntimeDelta) -> None:
+            from compass_agent.execution_context import current_execution, execution_path
+
+            journal = current_execution.get()
+            if (
+                journal
+                and isinstance(event, TextDeltaEvent)
+                and execution_path.get().startswith("root/model:")
+            ):
+                await journal.text_delta(event.text)
             if emit is None or not isinstance(event, ToolDeltaEvent):
                 return
             index = event.index + 1

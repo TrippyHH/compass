@@ -229,7 +229,7 @@ function closeInterruptedSteps(turn: AnalysisTurnView): AnalysisStepView[] {
   }));
 }
 
-function confirmCanceledSteps(steps: readonly AnalysisStepView[]): AnalysisStepView[] {
+export function confirmCanceledSteps(steps: readonly AnalysisStepView[]): AnalysisStepView[] {
   return steps.map((step) => ({
     ...step,
     status: step.status === "running" || step.status === "incomplete" ? "canceled" : step.status,

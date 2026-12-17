@@ -112,5 +112,24 @@
         "href": "/resources/lessons/18/technical-design.html"
       }
     ]
+  },
+  {
+    "number": 19,
+    "title": "完整运行持久化与人工确认",
+    "description": "Session、Run、执行恢复与 Human in the Loop。",
+    "artifacts": [
+      {
+        "id": "technical-design",
+        "title": "技术方案 · 学员阅读版",
+        "source": "mai-specs/985-lesson-19-durable-runtime-hitl/design/TECH_DESIGN.html",
+        "href": "/resources/lessons/19/technical-design.html"
+      },
+      {
+        "id": "hitl-design",
+        "title": "Human in the Loop · 增量方案",
+        "source": "mai-specs/985-lesson-19-durable-runtime-hitl/design/HITL_DESIGN.html",
+        "href": "/resources/lessons/19/hitl-design.html"
+      }
+    ]
   }
 ]

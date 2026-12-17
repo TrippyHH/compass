@@ -7,6 +7,7 @@ from collections.abc import Callable, Coroutine
 from pathlib import Path
 from typing import Any
 
+from compass_agent.execution_context import current_execution, execution_scope
 from compass_agent.tools.contracts import ExecutionError as WorkflowError
 from compass_agent.tools.contracts import PhaseCanceled, ResourceUnconfirmed
 
@@ -46,6 +47,10 @@ async def execute_script(
     groups: dict[int, str] = {}
     canceled = False
     cleanup_confirmed = True
+    journal = current_execution.get()
+    workflow = journal.workflow(source, args) if journal else None
+    delivered: set[int] = set()
+    completed: dict[int, object] = {}
 
     async def send(message: dict) -> None:
         line = json.dumps(message, ensure_ascii=False, allow_nan=False).encode()
@@ -56,7 +61,13 @@ async def execute_script(
 
     try:
         await send(
-            {"type": "start", "source": source, "args": args, "timeoutMs": int(remaining * 1000)}
+            {
+                "type": "start",
+                "source": source,
+                "args": args,
+                "timeoutMs": int(remaining * 1000),
+                **({"replay": workflow["clock"]} if workflow else {}),
+            }
         )
         read = asyncio.create_task(reader.readline())
         while True:
@@ -64,7 +75,19 @@ async def execute_script(
             for child in tuple(pending):
                 if child in done:
                     child_id = pending.pop(child)
-                    await send({"type": "result", "requestId": child_id, "value": child.result()})
+                    completed[child_id] = child.result()
+            order = workflow["deliveryOrder"] if workflow else []
+            while completed:
+                expected = next(
+                    (identifier for identifier in order if identifier not in delivered), None
+                )
+                identifier = expected if expected is not None else next(iter(completed))
+                if identifier not in completed:
+                    break
+                await send(
+                    {"type": "result", "requestId": identifier, "value": completed.pop(identifier)}
+                )
+                delivered.add(identifier)
             if read not in done:
                 continue
             line = read.result()
@@ -119,11 +142,31 @@ async def execute_script(
                 type(group_id) is not int or groups.get(group_id) != "running"
             ):
                 raise WorkflowError("invalid_workflow_group")
-            invocation = (
-                grouped_dispatch(profile, frame["input"], group_id)
-                if grouped_dispatch
-                else dispatch(profile, frame["input"])
-            )
+
+            async def invoke(
+                profile=profile, frame=frame, group_id=group_id, request_id=request_id
+            ):
+                prepared = None
+                if journal:
+                    assert workflow is not None
+                    prepared = await journal.host_begin(
+                        workflow["key"],
+                        request_id,
+                        {"profile": profile, "input": frame["input"], "groupId": group_id},
+                    )
+                with execution_scope(
+                    f"host:{workflow['key'] if workflow else 'volatile'}:{request_id}"
+                ):
+                    value = await (
+                        grouped_dispatch(profile, frame["input"], group_id)
+                        if grouped_dispatch
+                        else dispatch(profile, frame["input"])
+                    )
+                    if journal:
+                        await journal.host_result(prepared, value)
+                    return value
+
+            invocation = invoke()
             pending[asyncio.create_task(invocation)] = request_id
             read = asyncio.create_task(reader.readline())
     except asyncio.CancelledError as error:

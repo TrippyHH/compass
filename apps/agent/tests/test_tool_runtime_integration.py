@@ -300,7 +300,15 @@ def test_real_control_restart_and_nas_disconnect_preserve_owner_and_files(engine
                         created_at=datetime.now(UTC) - timedelta(minutes=4),
                     )
                 )
-            await backend.reconcile()
+            # Reconciliation claims a bounded batch across all retained allocations.
+            # Observe this allocation's receipt, including when earlier cases left work due.
+            async with asyncio.timeout(45):
+                while True:
+                    await backend.reconcile()
+                    current = backend.allocations.get(identifier, ctx.owner)
+                    if current.state == "retained" and current.sandbox_id is None:
+                        break
+                    await asyncio.sleep(0.25)
         inspected = await backend.inspect(identifier, ctx.owner)
         assert inspected.status == "ok" and inspected.payload == {"retained": 17}, inspected
         await release_test_volume(engine, backend, str(identifier), ctx.owner)

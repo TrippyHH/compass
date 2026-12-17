@@ -3,10 +3,10 @@
 import re
 from dataclasses import dataclass
 from typing import Annotated, Literal
-from uuid import uuid4
 
 from pydantic import Field, TypeAdapter
 
+from compass_agent.execution_context import uuid4
 from compass_agent.harness.autonomy import AutonomyStopped
 from compass_agent.schemas import (
     ChannelRunParams,

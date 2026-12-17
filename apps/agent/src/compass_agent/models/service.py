@@ -24,6 +24,7 @@ from compass_agent.llm.litellm_chat import LiteLLMChatAdapter
 from compass_agent.llm.policy import CallPolicy, LogicalPolicy
 from compass_agent.llm.runtime import Runtime
 from compass_agent.llm.systemone_decision import SystemOneDecisionAdapter
+from compass_agent.models.attempts import AttemptRecorder
 from compass_agent.models.errors import ModelError
 from compass_agent.models.secrets import ModelContinuationCodec
 from compass_agent.schemas import CallResponse
@@ -270,6 +271,7 @@ class ModelService:
                     logical_policy or LogicalPolicy(),
                     emit,
                     observation=self.observations.get(prepared.context.call_id),
+                    recorder=AttemptRecorder(self.repository, attempt_budget),
                     **({"attempt_budget": attempt_budget} if attempt_budget is not None else {}),
                 )
             )

@@ -83,7 +83,7 @@ def readiness_engine():
     Base.metadata.create_all(engine)
     with engine.begin() as connection:
         connection.execute(text("CREATE TABLE alembic_version (version_num VARCHAR(32))"))
-        connection.execute(text("INSERT INTO alembic_version VALUES ('0008')"))
+        connection.execute(text("INSERT INTO alembic_version VALUES ('0009')"))
     yield engine
     engine.dispose()
 
@@ -94,6 +94,7 @@ def test_readiness_accepts_current_empty_schema_without_model_key(readiness_engi
         patch("compass_agent.main.get_settings", return_value=Settings()),
         TestClient(app) as client,
     ):
+        app.state.durable_runtime.store.ready = True
         assert client.get("/readyz").status_code == 200
 
 

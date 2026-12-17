@@ -73,14 +73,18 @@ class RunRegistry:
         self.terminal: OrderedDict[UUID, TerminalRunSummary] = OrderedDict()
         self.closing = False
 
-    def register(self, owner: OwnerKey, *, lifetime_s: float = 180) -> RunControl:
+    def register(
+        self, owner: OwnerKey, *, lifetime_s: float = 180, run_id: UUID | None = None
+    ) -> RunControl:
         if self.closing:
             raise RunRegistryClosed()
         self._purge()
         if len(self.active) >= self.max_active:
             raise RunCapacityExceeded()
         loop = asyncio.get_running_loop()
-        run_id = uuid4()
+        run_id = run_id or uuid4()
+        if run_id in self.active:
+            raise RunCapacityExceeded()
         control = RunControl(
             run_id=run_id,
             owner=owner,

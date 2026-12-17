@@ -5,3 +5,6 @@
 
 # Lesson 14 source slide captures are distributed through Git LFS.
 /mai-specs/990-lesson-14-model-observability/context/codex-clipboard-*.png filter=lfs diff=lfs merge=lfs -text
+
+# Deployed migration hashes include the original generated DDL whitespace.
+/apps/agent/migrations/versions/0009_durable_runs.py whitespace=-blank-at-eol

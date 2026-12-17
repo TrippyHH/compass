@@ -4,8 +4,8 @@ from collections.abc import Callable, Iterator, Sequence
 from contextlib import contextmanager
 from contextvars import ContextVar
 from time import time
-from uuid import uuid4
 
+from compass_agent.execution_context import uuid4
 from compass_agent.schemas import (
     RUN_STREAM_LIMITS,
     ExecutionDisplay,

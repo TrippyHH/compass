@@ -13,6 +13,7 @@ export class ApiError extends Error {
 }
 export type DocumentPhase = "boot" | "active" | "retired";
 export type StreamRequestOptions<T> = {
+  method?: "GET" | "POST";
   signal: AbortSignal;
   consume: (body: ReadableStream<Uint8Array>, signal: AbortSignal) => Promise<T>;
   onHeaders?: (headers: Headers) => void;
@@ -119,12 +120,13 @@ export class DocumentSession {
     return true;
   }
   navigate(destination: string) {
-    if (this.disposed || !this.confirmNavigation()) return;
+    if (this.disposed || !this.confirmNavigation()) return false;
     const target = new URL(destination, location.href);
     if (target.origin !== location.origin) throw new Error("Invalid navigation target");
     const path = target.pathname + target.search + target.hash;
     if (this.navigation) this.navigation.push(path);
     else this.recover(path);
+    return true;
   }
   private recover(destination: string) {
     if (this.disposed) return;
@@ -307,7 +309,12 @@ export class DocumentSession {
     path: string,
     method = "GET",
     body?: unknown,
-    options?: { retainOnNotFound?: boolean; signal?: AbortSignal; timeoutMs?: number },
+    options?: {
+      retainOnNotFound?: boolean;
+      signal?: AbortSignal;
+      timeoutMs?: number;
+      durable?: boolean;
+    },
   ): Promise<T> {
     const generation = this.generation;
     this.assertCurrent(generation);
@@ -324,7 +331,13 @@ export class DocumentSession {
         credentials: "same-origin",
         signal: controller.signal,
         headers:
-          method === "GET" ? {} : { "Content-Type": "application/json", "X-CSRF-Token": this.csrf },
+          method === "GET"
+            ? {}
+            : {
+                "Content-Type": "application/json",
+                "X-CSRF-Token": this.csrf,
+                ...(options?.durable ? { "X-Compass-Run-Version": "2" } : {}),
+              },
         ...(method === "GET" ? {} : { body: JSON.stringify(body ?? {}) }),
       });
       this.assertCurrent(generation);
@@ -380,12 +393,12 @@ export class DocumentSession {
     }, options.timeoutMs ?? 200000);
     try {
       const response = await fetch(`/api/web/v1/${path}`, {
-        method: "POST",
+        method: options.method ?? "POST",
         cache: "no-store",
         credentials: "same-origin",
         signal: controller.signal,
         headers: { "Content-Type": "application/json", "X-CSRF-Token": this.csrf },
-        body: serialized,
+        ...(options.method === "GET" ? {} : { body: serialized }),
       });
       this.assertCurrent(generation);
       if (controller.signal.aborted) throw new DOMException("运行读取已停止。", "AbortError");

@@ -398,7 +398,34 @@ async def read_retail[ReadResult](
             raise ResourceUnconfirmed("retail cleanup unconfirmed")
 
 
-async def query_retail(
+async def query_retail(prepared, control, *, connect=open_retail_connection):
+    from hashlib import sha256
+
+    from compass_agent.execution_context import recorded
+
+    binding = prepared.binding
+
+    return await recorded(
+        "tool",
+        f"retail:{prepared.tool_call_id}",
+        {
+            "params": prepared.params.model_dump(mode="json") if prepared.params else None,
+            "binding": {
+                "tenantId": str(binding.tenant_id),
+                "workspaceId": str(binding.workspace_id),
+                "role": binding.role,
+                "retailTenantId": binding.retail_tenant_id,
+                "connectionDigest": sha256(binding.dsn.get_secret_value().encode()).hexdigest(),
+            }
+            if binding
+            else None,
+        },
+        lambda: _query_retail_live(prepared, control, connect=connect),
+        RetailQueryResult,
+    )
+
+
+async def _query_retail_live(
     prepared: PreparedRetailCall,
     control: ToolControl,
     *,

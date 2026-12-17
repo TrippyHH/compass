@@ -10,13 +10,13 @@ import {
   Square,
 } from "lucide-react";
 import {
-  AnalysisRunClient,
-  type AnalysisRunConstraints,
-  completedAnalysisHistory,
   type AnalysisFileView,
   type AnalysisRunEntry,
-  type AnalysisTurnView,
+  type AnalysisRunConstraints,
 } from "@/client/analysis-run";
+import { useDurableConversation } from "@/client/durable-analysis";
+import { DurableRunActions } from "./durable-run-actions";
+import type { components } from "@/generated/api";
 import type { PagePayload } from "@/contracts/page";
 import type { AvailableModels } from "@/features/models/types";
 import { AnalysisAttachments, type ComposerAttachment } from "./analysis-attachments";
@@ -120,6 +120,21 @@ const promptCards: readonly PromptCard[] = [
     ],
   },
   {
+    title: "第 19 课 · 持久运行与人工确认",
+    suggestions: [
+      {
+        label: "暂停、刷新与继续",
+        question:
+          "对比 Retail 门店渠道最近两个有数据周的商品实付金额，再用 Python 绘制变化最大的三项。标明使用的时段，并说明缺失数据。",
+      },
+      {
+        label: "人工确认后查一个数",
+        question:
+          "用本次任务中需要人工确认的只读 MCP 工具，查询 2025-11-24 的实付总额。保留待确认提案，获批后返回金额与来源。",
+      },
+    ],
+  },
+  {
     title: "通用分析",
     suggestions: ["如何拆解销售增长的影响因素？", "怎样评估库存健康度？"].map((question) => ({
       label: question,
@@ -140,7 +155,9 @@ export function AnalysisComposer({ payload }: { payload: PagePayload }) {
   const fileInput = useRef<HTMLInputElement>(null);
   const history = useRef<HTMLDivElement>(null);
   const followOutput = useRef(true);
-  const active = useRef<AnalysisRunClient | null>(null);
+  const pendingSubmit = useRef<Record<string, unknown> | null>(null);
+  const [accepting, setAccepting] = useState(false);
+  const [navigating, setNavigating] = useState(false);
   const [attachments, setAttachments] = useState<ComposerAttachment[]>([]);
   const [attachmentError, setAttachmentError] = useState("");
   const [question, setQuestion] = useState("");
@@ -150,15 +167,17 @@ export function AnalysisComposer({ payload }: { payload: PagePayload }) {
   const [workflowRefresh, setWorkflowRefresh] = useState<string>();
   const [models, setModels] = useState<AvailableModels | null>(null);
   const [providerId, setProviderId] = useState("auto");
-  const [turns, setTurns] = useState<AnalysisTurnView[]>([]);
-  const [historyStart, setHistoryStart] = useState(0);
-  const [busy, setBusy] = useState(false);
+
   const [loadError, setLoadError] = useState("");
   const [retry, setRetry] = useState(0);
   const [formError, setFormError] = useState("");
   const allowed = payload.session.capabilities.includes("models.invoke");
   const { tenantId, workspaceId } = payload.session.scope;
   const workflowScope = tenantId && workspaceId ? { tenantId, workspaceId } : undefined;
+  const sessionId = new URL(payload.viewKey, "https://compass.local").searchParams.get("session");
+  const conversation = useDurableConversation(api, sessionId, workflowScope);
+  const { turns } = conversation;
+  const busy = accepting || navigating || conversation.loading || Boolean(conversation.active);
   const workflowPluginHref = payload.session.navigation.find(
     (item) => item.id === "plugins-workflows",
   )?.href;
@@ -212,16 +231,11 @@ export function AnalysisComposer({ payload }: { payload: PagePayload }) {
 
   useEffect(() => {
     const remove = api.onClear(() => {
-      active.current?.dispose();
-      active.current = null;
       setQuestion("");
       setConstraints(undefined);
       setEntry({});
       setModels(null);
       setProviderId("auto");
-      setTurns([]);
-      setHistoryStart(0);
-      setBusy(false);
       setAttachments([]);
       setAttachmentError("");
       setFormError("");
@@ -230,112 +244,101 @@ export function AnalysisComposer({ payload }: { payload: PagePayload }) {
     });
     return () => {
       remove();
-      active.current?.dispose();
-      active.current = null;
     };
   }, [api]);
 
-  function changeModel(value: string) {
+  async function changeModel(value: string) {
     if (busy) return;
-    if (
-      completedAnalysisHistory(turns.slice(historyStart)).length > 0 &&
-      !window.confirm("切换模型将开启新的对话上下文，已有内容仍保留在当前页面。继续？")
-    )
-      return;
+    if (sessionId && turns.length) {
+      if (!window.confirm("切换模型将开启新的对话上下文，已有内容保留在会话中。继续？")) return;
+      try {
+        let cursor: string | null = null;
+        let found: components["schemas"]["SessionListItem"] | undefined;
+        do {
+          const query = new URLSearchParams({
+            ...workflowScope,
+            limit: "50",
+            ...(cursor ? { cursor } : {}),
+          });
+          const list: components["schemas"]["SessionList"] = await api.request(
+            `analysis/sessions?${query}`,
+          );
+          found = list.items.find((item) => item.sessionId === sessionId);
+          cursor = list.nextCursor;
+        } while (!found && cursor);
+        if (!found) throw new Error("会话信息已变化，请重新加载。");
+        await api.request(`analysis/sessions/${sessionId}/context-reset`, "POST", {
+          ...workflowScope,
+          requestId: crypto.randomUUID(),
+          expectedVersion: found.version,
+        });
+      } catch (error) {
+        setFormError(error instanceof Error ? error.message : "上下文重置失败。");
+        return;
+      }
+    }
     setProviderId(value);
-    setHistoryStart(turns.length);
     setFormError("");
   }
 
-  function updateTurn(next: AnalysisTurnView) {
-    setTurns((items) => {
-      const index = items.findIndex((item) => item.id === next.id);
-      if (index < 0) return [...items, next];
-      const copy = [...items];
-      copy[index] = next;
-      return copy;
-    });
-  }
-
-  function send(event: React.FormEvent) {
+  async function send(event: React.FormEvent) {
     event.preventDefault();
-    if (!canSend) return;
+    if (!canSend || !workflowScope) return;
     if (attachments.length) {
       setFormError("附件暂不支持发送给模型，请移除附件后发送文字。");
       return;
     }
-    const { tenantId, workspaceId } = payload.session.scope;
-    if (!tenantId || !workspaceId) {
-      setFormError("当前工作区范围无效，请重新进入分析页面。");
-      return;
-    }
     const text = question.trim();
-    let client: AnalysisRunClient;
-    try {
-      client = new AnalysisRunClient({
-        api,
-        scope: { tenantId, workspaceId },
-        question: text,
-        history: completedAnalysisHistory(turns.slice(historyStart)),
-        selection: automatic
-          ? { mode: "auto", provider_id: null }
-          : { mode: "fixed", provider_id: selected!.id },
-        modelLabel: selected?.alias ?? "Auto",
-        entry,
-        constraints,
-        onChange: updateTurn,
-        onSettled(settled) {
-          if (active.current !== settled) return;
-          active.current = null;
-          setBusy(false);
-          const terminal = settled.snapshot.terminal;
-          if (terminal?.status === "failed" && terminal.errorCode === "model_unavailable") {
-            setProviderId("");
-            setQuestion(text);
-            setRetry((value) => value + 1);
-          }
-          if (api.phase === "active") input.current?.focus();
-        },
-      });
-    } catch (error) {
-      setFormError(error instanceof Error ? error.message : "无法启动本轮分析。");
-      return;
-    }
-    active.current = client;
-    setEntry({});
-    setBusy(true);
-    setQuestion("");
-    setConstraints(undefined);
+    const input = {
+      question: text,
+      sessionId,
+      selection: automatic
+        ? { mode: "auto", provider_id: null }
+        : { mode: "fixed", provider_id: selected!.id },
+      ...entry,
+      ...(constraints && { constraints }),
+    };
+    if (
+      !pendingSubmit.current ||
+      JSON.stringify(pendingSubmit.current.input) !== JSON.stringify(input)
+    )
+      pendingSubmit.current = { input, requestId: crypto.randomUUID() };
+    setAccepting(true);
     setFormError("");
-    followOutput.current = true;
-    api.setDirty(true);
-    void client.start();
+    try {
+      const result = await api.request<components["schemas"]["SessionAccepted"]>(
+        "analysis/sessions/submit",
+        "POST",
+        { ...workflowScope, ...input, requestId: pendingSubmit.current.requestId },
+      );
+      pendingSubmit.current = null;
+      setQuestion("");
+      setConstraints(undefined);
+      setEntry({});
+      api.setDirty(false);
+      followOutput.current = true;
+      window.dispatchEvent(new Event("compass-sessions-changed"));
+      if (result.sessionId === sessionId) conversation.reload();
+      else if (api.navigate(`${payload.viewKey.split("?")[0]}?session=${result.sessionId}`))
+        setNavigating(true);
+    } catch (error) {
+      setFormError(error instanceof Error ? error.message : "提交未确认，请重试。");
+    } finally {
+      setAccepting(false);
+    }
   }
 
   function reset() {
-    if (
-      (turns.length || question || busy || attachments.length) &&
-      !window.confirm("清空当前页面的对话内容并新建对话？")
-    )
+    if (!sessionId) {
+      setQuestion("");
+      setConstraints(undefined);
+      setEntry({});
+      setAttachments([]);
+      api.setDirty(false);
       return;
-    active.current?.dispose();
-    active.current = null;
-    api.releaseDownloads();
-    setTurns([]);
-    setHistoryStart(0);
-    setBusy(false);
-    setQuestion("");
-    setConstraints(undefined);
-    setEntry({});
-    setProviderId("auto");
-    setRetry((value) => value + 1);
-    setFormError("");
-    setAttachments([]);
-    setAttachmentError("");
-    followOutput.current = true;
-    if (fileInput.current) fileInput.current.value = "";
-    api.setDirty(false);
-    input.current?.focus();
+    }
+    api.setDirty(Boolean(question || attachments.length));
+    if (api.navigate(payload.viewKey.split("?")[0])) setNavigating(true);
   }
 
   function addAttachments(files: FileList | null) {
@@ -360,14 +363,16 @@ export function AnalysisComposer({ payload }: { payload: PagePayload }) {
     setAttachments(remaining);
     setAttachmentError("");
     setFormError("");
-    api.setDirty(Boolean(question || remaining.length || turns.length || busy));
+    api.setDirty(Boolean(question || remaining.length));
   }
 
   const stopWaiting =
-    activeTurn &&
-    ["waiting_for_run", "requesting", "accepted", "already_terminal"].includes(
-      activeTurn.stopState,
-    );
+    accepting ||
+    conversation.loading ||
+    (activeTurn &&
+      ["waiting_for_run", "requesting", "accepted", "already_terminal"].includes(
+        activeTurn.stopState,
+      ));
   const stopLabel =
     activeTurn?.stopState === "unconfirmed"
       ? "重试停止"
@@ -401,26 +406,55 @@ export function AnalysisComposer({ payload }: { payload: PagePayload }) {
           <div
             ref={history}
             className="model-chat-history"
-            aria-label="当前页面对话记录"
+            aria-label="当前会话记录"
             tabIndex={0}
             onScroll={(event) => {
               const node = event.currentTarget;
               followOutput.current = node.scrollHeight - node.scrollTop - node.clientHeight < 80;
             }}
           >
+            {conversation.state?.nextCursor && (
+              <button className="secondary" onClick={conversation.older}>
+                加载更早记录
+              </button>
+            )}
             {turns.map((turn) => (
-              <AnalysisRunTurn
-                key={turn.id}
-                turn={turn}
-                onDownload={downloadFile}
-                onReveal={revealOutput}
-                scope={workflowScope}
-                pluginHref={workflowPluginHref}
-                onWorkflowSaved={setWorkflowRefresh}
-              />
+              <div key={turn.id}>
+                <AnalysisRunTurn
+                  key={turn.id}
+                  turn={turn}
+                  onDownload={downloadFile}
+                  onReveal={revealOutput}
+                  scope={workflowScope}
+                  pluginHref={workflowPluginHref}
+                  onWorkflowSaved={setWorkflowRefresh}
+                  saved
+                  partialText={
+                    Object.values(
+                      conversation.runs.find((r) => r.runId === turn.id)?.messages ?? {},
+                    ).find((m) => m.role === "assistant")?.content.text
+                  }
+                />
+                {workflowScope && (
+                  <DurableRunActions
+                    run={conversation.runs.find((run) => run.runId === turn.id)!}
+                    scope={workflowScope}
+                    reload={conversation.reload}
+                  />
+                )}
+              </div>
             ))}
           </div>
         </>
+      )}
+      {conversation.loading && <p role="status">正在读取会话…</p>}
+      {conversation.error && (
+        <p role="alert">
+          {conversation.error}
+          <button className="secondary" onClick={conversation.reload}>
+            重新加载会话
+          </button>
+        </p>
       )}
       {dockTurn?.plan && (
         <AnalysisTodoPanel key={dockTurn.id} plan={dockTurn.plan} onFocusReturn={focusInput} />
@@ -554,7 +588,25 @@ export function AnalysisComposer({ payload }: { payload: PagePayload }) {
                         ? "正在终止任务"
                         : stopLabel
                   }
-                  onClick={() => active.current?.requestStop()}
+                  onClick={async () => {
+                    const run = conversation.active;
+                    if (!run?.run) return;
+                    try {
+                      await api.request(
+                        `analysis/runs/${run.runId}/cancel`,
+                        "POST",
+                        {
+                          ...workflowScope,
+                          requestId: crypto.randomUUID(),
+                          expectedVersion: run.run.version,
+                        },
+                        { durable: true },
+                      );
+                      conversation.reload();
+                    } catch (error) {
+                      setFormError(error instanceof Error ? error.message : "终止未确认。");
+                    }
+                  }}
                 >
                   <Square size={15} aria-hidden="true" />
                   {activeTurn?.stopState === "already_terminal"
@@ -658,7 +710,7 @@ export function AnalysisComposer({ payload }: { payload: PagePayload }) {
         )}
         <p className="analysis-availability">
           <span className="composer-shortcut">Enter 发送，Shift + Enter 换行 · </span>
-          <span>对话内容仅保留在本页</span>
+          <span>对话和执行进度自动保存，可随时返回继续</span>
         </p>
       </div>
     </section>

@@ -128,11 +128,13 @@ test("生成并保存 JS、改名和启停、换时段复用、固定提案和�
       "对比 2025-11-10 至 2025-11-16 和 2025-11-17 至 2025-11-23，找出实付额变化最大的渠道，再并行拆解前三项商品贡献并独立复核。",
     );
   const runRequest = page.waitForRequest(
-    (request) => request.method() === "POST" && request.url().endsWith("/api/web/v1/analysis/runs"),
+    (request) =>
+      request.method() === "POST" && request.url().endsWith("/api/web/v1/analysis/sessions/submit"),
   );
   await send(page);
   const automatic = (await runRequest).postDataJSON();
-  expect(automatic.history).toEqual([]);
+  expect(automatic.history).toBeUndefined();
+  expect(automatic.sessionId).toBeNull();
   expect(automatic.workflowAssetRef).toBeUndefined();
   expect(automatic.showcase).toBeUndefined();
   await expect(page.getByRole("region", { name: "最终回答" })).toContainText("150.00");
@@ -153,7 +155,9 @@ test("生成并保存 JS、改名和启停、换时段复用、固定提案和�
   await clear();
   await page.getByRole("button", { name: "广告预算提案", exact: true }).click();
   await send(page);
-  await expect(page.getByRole("region", { name: "等待人工决策" })).toContainText("提案编号");
+  await expect(page.getByLabel("执行确认", { exact: true })).toContainText("等待你的决定");
+  await page.getByRole("button", { name: "拒绝执行", exact: true }).click();
+  await expect(page.getByRole("region", { name: "最终回答" })).toContainText("已拒绝本次动作");
 
   await clear();
   await page.getByRole("button", { name: "每周经营复盘", exact: true }).click();

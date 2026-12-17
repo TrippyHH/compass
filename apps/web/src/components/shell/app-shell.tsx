@@ -1,4 +1,5 @@
 "use client";
+import { ConversationList } from "./conversation-list";
 import { AppLink } from "./app-link";
 import {
   useEffect,
@@ -379,7 +380,7 @@ export function AppShell({
                   const target = entries.find((entry) => entry.id === "analysis-new")?.href;
                   if (!target) return;
                   if (page.id === "analysis-new") {
-                    if (api.confirmNavigation()) api.reload();
+                    api.navigate(target);
                   } else api.navigate(target);
                 }}
               >
@@ -400,15 +401,11 @@ export function AppShell({
                   按主题
                 </button>
               </div>
-              <div
-                className="conversation-list"
-                aria-live="polite"
-                data-group-by={conversationOrder}
-              >
-                <p className="conversation-empty">
-                  {conversationOrder === "time" ? "暂无分析会话" : "暂无主题会话"}
-                </p>
-              </div>
+              <ConversationList
+                key={JSON.stringify(payload.session.scope)}
+                payload={payload}
+                order={conversationOrder === "topic" ? "topic" : "time"}
+              />
             </>
           )}
           {section === "reports" && (

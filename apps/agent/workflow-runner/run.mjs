@@ -77,6 +77,29 @@ async function start(frame) {
   runtime.setMaxStackSize(256 * 1024);
   runtime.setInterruptHandler(() => performance.now() >= deadline);
   context = runtime.newContext();
+  if (frame.replay) {
+    if (!Number.isSafeInteger(frame.replay.timeMs) || !Number.isSafeInteger(frame.replay.seed))
+      throw new Error("invalid_replay_clock");
+    const clock = context.evalCode(`(() => {
+      const NativeDate = Date;
+      const fixed = ${frame.replay.timeMs};
+      class ReplayDate extends NativeDate {
+        constructor(...args) { super(...(args.length ? args : [fixed])); }
+        static now() { return fixed; }
+      }
+      globalThis.Date = ReplayDate;
+      let seed = ${frame.replay.seed} >>> 0;
+      Object.defineProperty(Math, "random", { value: () => {
+        seed = (Math.imul(1664525, seed) + 1013904223) >>> 0;
+        return seed / 4294967296;
+      }, writable: false, configurable: false });
+    })()`);
+    if (clock.error) {
+      clock.error.dispose();
+      throw new Error("invalid_replay_clock");
+    }
+    clock.value.dispose();
+  }
   const bridge = context.newFunction("dispatch", (value) => {
     if (context.typeof(value) !== "string") throw new Error("invalid_request");
     const payload = context.getString(value);

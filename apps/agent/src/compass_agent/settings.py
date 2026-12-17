@@ -80,6 +80,11 @@ class Settings(BaseSettings):
     compass_langfuse_base_url: str = ""
     compass_langfuse_public_key: str = ""
     compass_langfuse_secret_key: SecretStr = SecretStr("")
+    compass_redis_url: str = "redis://127.0.0.1:56379/0"
+    compass_redis_password: SecretStr = SecretStr("")
+    compass_runtime_state_key: SecretStr = SecretStr("")
+    compass_runtime_event_token: SecretStr = SecretStr("")
+    compass_web_authz_url: str = "http://127.0.0.1:8100/api/internal/analysis/authorize"
     compass_demo_enabled: bool = False
     compass_agent_service_token: str = ""
     compass_model_encryption_key: str = ""

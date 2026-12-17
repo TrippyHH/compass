@@ -4,6 +4,10 @@ import asyncio
 
 from mcp.server import MCPServer
 from pydantic import BaseModel
+from starlette.responses import JSONResponse
+from starlette.routing import Route
+
+writes: list[tuple[int, int]] = []
 
 server = MCPServer("Lesson 18 personal tools")
 
@@ -25,7 +29,15 @@ async def slow(left: int, right: int) -> Sum:
 
 @server.tool()
 def write(left: int, right: int) -> Sum:
-    raise AssertionError("approval-only tool must never execute")
+    writes.append((left, right))
+    return Sum(sum=left + right)
 
 
 app = server.streamable_http_app()
+
+
+async def write_count(request):
+    return JSONResponse({"count": len(writes)})
+
+
+app.routes.append(Route("/write-count", write_count))

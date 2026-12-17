@@ -658,3 +658,63 @@
   padding: 0.75rem 1rem;
   font-size: 0.875rem;
 }
+
+/* Durable conversations reuse the card, focus and spacing system. */
+.conversation-item {
+  display: flex;
+  gap: 8px;
+  padding: 12px;
+  min-height: 44px;
+  border-radius: 8px;
+  color: var(--ink);
+  text-decoration: none;
+}
+.conversation-item[aria-current="page"] {
+  background: var(--surface);
+}
+.conversation-item > span {
+  min-width: 0;
+  display: grid;
+  gap: 4px;
+}
+.conversation-item strong {
+  font-size: 14px;
+  font-weight: 500;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.conversation-item small {
+  color: var(--muted);
+  font-size: 12px;
+}
+.durable-run-status {
+  margin: 12px 0 24px;
+  padding: 16px 20px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--surface);
+}
+.durable-run-status-heading {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.durable-run-status p {
+  margin: 8px 0;
+  overflow-wrap: anywhere;
+}
+.durable-run-status .actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+.durable-run-status button {
+  min-height: 44px;
+}
+.durable-approval {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
