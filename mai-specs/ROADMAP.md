@@ -20,7 +20,10 @@
 | 968 | [意图分类体系极简重构与全局动态装配](968-intent-taxonomy-global-assembly/BRIEF.md) | standard | P1 | 废弃 40 场景扁平字典与双轨意图模型，建立极简正交的任务意图、业务域与复杂度三维度分类体系，打通 PromptOps、语义检索、工具与 Skill 装配、Context Runtime、契约与 ContextOps 可观测全链路（不兼容历史数据，零历史债）。 |
 | 967 | [第 29 课｜DataAgent 场景 Skill（上）：渐进式加载体系与无脚本核心 Skill 落地调优](967-lesson-29-skill-loader-attribution-skill/BRIEF.md) | standard | P1 | 深化内置 Skill 三级渐进式加载与 PromptOps/NAS/Sandbox 不可变代次同步发布机制，支持场景路由、租户归属、输入框 `/` 指定与 AI 自发挂载，打通多类型归因产物持久化展示、ContextOps 专属观测与 12 Case 三轮量化调优闭环（不含插件-Skill 管理页）。 |
 | 965 | [第 31 课｜企业级 MCP 工具网关、默认数据场景接入与 MCP App 实战](965-lesson-31-enterprise-mcp-gateway/BRIEF.md) | standard | P1 | 新增独立应用 `apps/mcp-gateway` 统一面向 Agent 的工具能力出口，提供全局权限、审计、动态工具注册检索、质量评估治理与生命周期管理；默认接入两个数据场景 MCP Server，并在 Compass Chat 实现交互式数据探索/指标下钻 MCP App。 |
+| 960  | [记忆搜索与应用优化](960-memory-search-application/BRIEF.md)                                                                             | standard | P0     | 保障授权搜索可用，恢复混合检索，按信息缺口补查并核验记忆的适用范围与结论。                                                                                                                                                                   |
 | 959 | [第 36 课｜Agent 评测体系设计——从行业基准到全应用评测选点](959-lesson-36-agent-eval-design/BRIEF.md) | standard | P1 | 搭建 EvalOps 最小应用，把一次获准的 Compass 运行存入 Case Pool，能筛选样本、查看特征、回查来源。 |
+| 956 | [第 39 课｜EvalOps 系统实战——自动评测、问题诊断与调优实验](956-lesson-39-eval-diagnosis-experiments/BRIEF.md) | standard | P1 | 接入题集、评分器和应用快照，支持异步批测、失败恢复、同题对照、轨迹诊断与单变量调优。 |
+| 955 | [第 40 课｜持续评测与受控进化——变更回归、线上观测与反馈迭代](955-lesson-40-continuous-eval-release/BRIEF.md) | standard | P1 | 根据变更、定时计划与用户反馈触发回归，支持独立验收、灰度暂停、回退和失败样本回流。 |
 
 ## 进行中
 

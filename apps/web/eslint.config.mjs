@@ -15,7 +15,14 @@ export default defineConfig([
         {
           patterns: [
             {
-              group: ["**/agent/**", "**/memory/**", "**/worker/**"],
+              group: [
+                "**/agent/**",
+                "**/memory/**",
+                "**/../mcp-gateway/**",
+                "@compass/mcp-gateway/**",
+                "**/../home/**",
+                "@compass/home/**",
+              ],
               message: "Apps communicate through HTTP contracts.",
             },
           ],

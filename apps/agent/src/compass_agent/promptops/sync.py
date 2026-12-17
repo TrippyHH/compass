@@ -18,6 +18,8 @@ from compass_agent.promptops.template import validate_template
 
 
 def plan(tx, pointer):
+    from compass_agent.memory.binding import APPLICATION_PATH, POLICY_CHANGES
+
     previous = service.active(tx, pointer)
     before = previous.manifest if previous else {}
     assets = catalog.bundled()
@@ -62,6 +64,16 @@ def plan(tx, pointer):
         if pending is not None and path.endswith(".json"):
             validate_template(path, pending)
         updates[path] = (source, published, pending)
+    if previous and APPLICATION_PATH not in before and APPLICATION_PATH in updates:
+        # After a rollback the import baseline can be newer than the live text.
+        # A source-only sync must never attach a new marker to retained old instructions.
+        for path in sorted(POLICY_CHANGES):
+            if path not in updates or updates[path][0] != updates[path][1]:
+                raise PromptError(
+                    "source_conflict",
+                    f"{path} 有保留的在线修订，请核对并整体发布记忆与路由提示词。",
+                    409,
+                )
     return previous, before, rows, updates
 
 

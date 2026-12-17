@@ -1,9 +1,9 @@
 "use client";
 
-import { assetUrl, prototypeUrl } from "@/lib/asset-url";
+import { prototypeUrl } from "@/lib/asset-url";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { type ComponentProps, useState, useSyncExternalStore } from "react";
+import { useState, useSyncExternalStore } from "react";
 import { ArrowUpRight, Menu } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
@@ -40,14 +40,6 @@ const getScrolled = () => {
 };
 const getServerScrolled = () => false;
 
-function NavLink({ href, ...props }: ComponentProps<"a"> & { href: string }) {
-  return href.endsWith(".html") ? (
-    <a href={assetUrl(href)} {...props} />
-  ) : (
-    <Link href={href} {...props} />
-  );
-}
-
 export function SiteHeader() {
   const pathname = usePathname().replace(/\/$/, "") || "/";
   const [open, setOpen] = useState(false);
@@ -68,13 +60,13 @@ export function SiteHeader() {
           </Link>
           <nav className="desktop-nav" aria-label="主导航">
             {navigation.map((item) => (
-              <NavLink
+              <Link
                 key={item.href}
                 href={item.href}
                 aria-current={pathname === item.href ? "page" : undefined}
               >
                 {item.label}
-              </NavLink>
+              </Link>
             ))}
           </nav>
           <Button asChild variant="ghost" className="header-cta">
@@ -96,7 +88,7 @@ export function SiteHeader() {
               </SheetHeader>
               <nav className="mobile-nav" aria-label="移动端导航">
                 {navigation.map((item) => (
-                  <NavLink
+                  <Link
                     key={item.href}
                     href={item.href}
                     aria-current={pathname === item.href ? "page" : undefined}
@@ -104,7 +96,7 @@ export function SiteHeader() {
                   >
                     {item.label}
                     <ArrowUpRight size={18} />
-                  </NavLink>
+                  </Link>
                 ))}
               </nav>
               <p className="muted text-sm">
@@ -121,8 +113,8 @@ export function SiteHeader() {
 }
 
 export function SiteFooter() {
-  const pathname = usePathname();
-  if (pathname.replace(/\/$/, "") === "/resources") return null;
+  const pathname = usePathname().replace(/\/$/, "");
+  if (pathname === "/resources" || pathname === "/practice") return null;
   return (
     <footer className="site-footer">
       <div className="container footer-top">
@@ -133,9 +125,9 @@ export function SiteFooter() {
         <p>面向电商团队的经营分析 Agent</p>
         <nav aria-label="页脚导航">
           {navigation.slice(1).map((item) => (
-            <NavLink key={item.href} href={item.href}>
+            <Link key={item.href} href={item.href}>
               {item.label}
-            </NavLink>
+            </Link>
           ))}
         </nav>
       </div>

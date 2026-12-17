@@ -39,6 +39,8 @@ class CatalogContext:
     goals: object | None = None
     memory: MemoryServiceClient | None = None
     memory_version: int = 2
+    memory_read_policy: int = 0
+    memory_write_policy: int = 0
 
 
 @dataclass(frozen=True)
@@ -59,6 +61,7 @@ class ToolSpec:
     fingerprint: Callable | None = None
     public_projection: Literal["normal", "status_only"] = "normal"
     classify_intent: bool = False
+    bound_policy: ToolPolicy | None = None
 
     def current_definition(self, context):
         from compass_agent.execution_context import current_execution

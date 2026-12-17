@@ -8,6 +8,7 @@ from html import escape
 from xml.etree import ElementTree as ET
 
 from compass_agent.context_security.redactor import redact
+from compass_agent.memory.labels import normalized, whole_label
 from compass_agent.memory.templates import USAGE_HINTS, safe_xml_text
 from compass_agent.tools.result_store import byte_tokens
 
@@ -20,6 +21,22 @@ LEGACY_BUDGETS = {**BUDGETS, "recalled_memories": 800}
 
 
 PROFILE_BUDGET = 3400
+_SCOPE_NAMES = {"region", "channel", "entity", "scene"}
+_SCOPED_SECTIONS = ("user_preferences", "active_business_context")
+
+
+def _applies(item: dict, question: str) -> bool:
+    """Match explicit scope values only. Ordinary tags describe the memory itself."""
+    scoped = False
+    for tag in item.get("entity_tags", ()):
+        namespace, _, value = normalized(tag).partition(":")
+        value = value.strip()
+        if namespace.strip() not in _SCOPE_NAMES or not value:
+            continue
+        scoped = True
+        if whole_label(value, question):
+            return True
+    return not scoped
 
 
 def memory_position(messages, digest):
@@ -272,7 +289,9 @@ def render_preload(preload, recent, as_of: date):
     )
 
 
-async def load_preload(store, trusted, run_id, as_of, *, profile_only=False, include_profile=True):
+async def load_preload(
+    store, trusted, run_id, as_of, *, profile_only=False, include_profile=True, question=None
+):
     from sqlalchemy.exc import SQLAlchemyError
 
     from compass_agent.memory.client import (
@@ -304,8 +323,20 @@ async def load_preload(store, trusted, run_id, as_of, *, profile_only=False, inc
     )
     if not include_profile:
         items = {key: value for key, value in items.items() if key != "personal_profile"}
+    scope_trace = {}
+    if question is not None:
+        text = normalized(question)
+        candidates = {name: len(items.get(name, ())) for name in _SCOPED_SECTIONS}
+        items = items | {
+            name: [item for item in items.get(name, ()) if _applies(item, text)]
+            for name in _SCOPED_SECTIONS
+        }
+        scope_trace.update(
+            candidateCounts=candidates,
+            scopeFiltered={name: count - len(items[name]) for name, count in candidates.items()},
+        )
     result = render_preload(items, recent, as_of)
-    result.trace.update(sources={"memory": remote, "recent": local})
+    result.trace.update(sources={"memory": remote, "recent": local}, **scope_trace)
     return result
 
 
@@ -366,6 +397,7 @@ async def prepare_recall_frame(journal, trusted, draft, route, phase, question, 
             journal.context_date,
             profile_only=not route.preload_memory,
             include_profile=ordinary_chat,
+            question=question if journal.context_binding.get("memoryReadPolicy") == 1 else None,
         )
     extension = bool(
         root

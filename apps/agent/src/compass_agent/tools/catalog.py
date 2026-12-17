@@ -1,5 +1,7 @@
 """Shipped generic tools; per-Run providers supply authorized bindings."""
 
+from dataclasses import replace
+
 from compass_agent.tools.builtin.create_workflow import SPEC as CREATE_WORKFLOW
 from compass_agent.tools.builtin.database_query import SPEC as DATABASE_QUERY
 from compass_agent.tools.builtin.final_answer import SPEC as FINAL_ANSWER
@@ -61,9 +63,29 @@ TOOLS: tuple[ToolSpec, ...] = (
 )
 
 
+def effective_spec(spec: ToolSpec, context: CatalogContext) -> ToolSpec:
+    """Apply the Run's loading policy without changing catalog or authorization metadata."""
+    if context.memory_version == 1 and spec is MEMORY_SEARCH:
+        return LEGACY_MEMORY_SEARCH
+    if context.memory_version != 2:
+        return spec
+    if context.memory_read_policy == 1 and (spec is MEMORY_SEARCH or spec is MEMORY_GET):
+        policy = replace(spec.governance, channel="always_on", pack="core_base")
+    elif context.memory_write_policy == 1 and (spec is MEMORY_SAVE or spec is MEMORY_FORGET):
+        policy = replace(
+            spec.governance,
+            channel="scene_routed",
+            pack="deep_analysis_pack",
+            requires_explicit_intent=True,
+        )
+    else:
+        return spec
+    return replace(spec, governance=policy)
+
+
 def selected(context: CatalogContext) -> tuple[ToolSpec, ...]:
     return tuple(
-        LEGACY_MEMORY_SEARCH if spec is MEMORY_SEARCH and context.memory_version == 1 else spec
+        effective_spec(spec, context)
         for spec in TOOLS
         if spec.capability in context.enabled
         and spec.available(context)

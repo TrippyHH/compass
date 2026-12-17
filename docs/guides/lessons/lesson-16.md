@@ -1,132 +1,214 @@
-# 第 16 课跟随开发指南：受控自主执行（Plan-and-Execute）
+# 第 16 课｜受控自主执行
 
-> [← 上一课：第 15 课](./lesson-15.md) · [返回总指南](../README.md) · [下一课：第 17 课 →](./lesson-17.md)
+《企业级Agent工程架构实战营》 · Compass 跟随开发手册
 
-| 项                | 内容                                                                                                                                               |
-| ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **本课目标**      | 在同一 ReAct 循环中引入 Todo 驱动的 Plan-and-Execute、通用 `database_query` 探查与受控 SQL、以及轮次 / 时限 / Token / 费用执行预算与前端 Todo 浮条 |
-| **唯一 SDD 目录** | `mai-specs/988-lesson-16-controlled-autonomy`                                                                                                      |
-| **在线图解方案**  | https://shanggqm.github.io/compass/resources （左侧选第 16 课）                                                                                    |
-| **课堂运行文档**  | [docs/lesson-16-controlled-autonomy.md](../../lesson-16-controlled-autonomy.md)                                                                    |
-| **涉及子系统**    | `apps/agent`（Run 规划控制、Todo 工具、通用 SQL 工具、预算账本）、`apps/web`（Chat 约束输入与输入框上方 Todo 浮条）                                |
-| **数据库变更**    | 本课无新增表迁移（沿用 Web `0003`、Agent `0005`/`0006`）                                                                                           |
-| **前置基线**      | 个人 `my/L15-done`（需已具备第 15 课 ReAct 执行内核与受管只读数据连接）                                                                            |
+## 本课目标概述
 
----
+第 15 课建立了 Agent 执行循环，本课要让复杂任务有计划地推进，并限制运行开销。
 
-## Step 1：确认起点与代码分支
+- **Agent 任务规划**维护待办事项，按执行结果调整计划。
+- **Agent 工具层**通过通用查询能力获取分析所需的数据。
+- **运行控制模块**限制轮次、耗时和 Token 用量，说明停止原因。
 
-```bash
-# 在个人开发分支确认 L15 已提交并打标签
-git status -sb
-git tag -l "my/L*"
-```
+第一次练第 16 课，先选工程 A/B，再选设计方式 X/Y。在同一会话分两次发送指令。已有个人需求时，直接从第 3 节继续。换过会话时，先看第 6 节。
 
-> 远端仓库 L16 无独立 Tag，需要对照代码时可查看 `../compass-ref` 中对应的预算、Todo 与 `database_query` 模块。
+## 01 准备第 16 课工程
 
----
+**代码和规格分开取。** 选练从第 15 课完成标签开分支，连续跟课接着自己的代码做。从老师仓库的 `main` 取第 16 课规格，首次准备时记下提交号，之后沿用这一版。
 
-## Step 2：本课环境变量（`.env`）与外部依赖
+需要联调时再查[各课配置与数据](../references/integration.md)。
 
-- **外部依赖**：无新增容器或第三方服务。
-- **本课新增 `.env` 变量**（普通 Todo 计划、`maxSteps` 轮次和 `timeoutSeconds` 时限默认生效；如需演示**按费率档案的 Token 与费用硬上限**，在根 `.env` 追加以下 4 项）：
+在 Codex 打开**练习父目录**，让 AI 能同时找到课程工具、参考库和你的工程。输入 `@`，选中 `compass-prepare`，再补上课号和跟课方式。
 
-```dotenv
-# 设为 true 开启按模型费率档案核验的硬预算（普通开发联调可先保持 false）
-COMPASS_CONTROLLED_AUTONOMY_ENABLED=false
+> **获取跟课工具包，确认 Skill 可用**
+>
+> [获取跟课工具包](../follow-along/README.md)。解压后打开 `compass-practice`，确认里面有 `.agents/skills` 和 `.agents/prompts`。旧版选练工具会从完成标签取资料。已装旧版的同学可在单独的父目录使用新版，保留原工程。
+>
+> 准备工程需要 Git、Git LFS 和课程仓库访问权限。新电脑需要搭建公共环境时，先发下面这条指令。已有环境可以跳过。
+>
+> ```text
+> @compass-bootstrap 准备公共开发环境和零售数据库。
+> ```
+>
+> 课程 Skill 负责准备工程和资料。下一步创建个人需求还要用 My AI Infra 的 `my-create-feature`。如果搜不到，先核对安装位置和当前工作区。
 
-# 登记实际使用的 Flash 和主生成模型计费上界（JSON 数组，字段说明见 docs/lesson-16-controlled-autonomy.md）
-# 字段：provider_id, binding_version, sdk_model, api_base, input_tokens, output_tokens, input_microusd, output_microusd
-COMPASS_AUTONOMY_MODEL_PROFILES=[]
-
-# 单 Run 默认 Token 与费用（微美元）硬预算上限
-COMPASS_AUTONOMY_TOKEN_BUDGET=10000000
-COMPASS_AUTONOMY_COST_BUDGET_MICROUSD=10000000
-```
-
-> 提醒：修改模型绑定版本后，若开启了 `COMPASS_CONTROLLED_AUTONOMY_ENABLED=true`，须同步核对 `COMPASS_AUTONOMY_MODEL_PROFILES` 中的 `binding_version`，否则会在出站前被预算守卫拦截。
-
----
-
-## Step 3：本课数据库结构与迁移 SQL
-
-- **Web 主库（`web/main`）**：无新增迁移（保持 `0003`）。
-- **Agent 主库（`agent/main`）**：本课本身无新增迁移（若第 15 课尚未补做 `982-managed-data-connections` 的 `0006_data_connections`，建议在本课开始前顺手补齐并执行 `pnpm db:migrate -F agent`，让 `database_query` 可按 `connectionId` 列出并查询受管连接）。
-
----
-
-## Step 4：读懂本课设计并准备 SDD 规格上下文
-
-### 4.1 必读文档
-
-从 `../compass-ref/mai-specs/988-lesson-16-controlled-autonomy/` 阅读：
-
-1. `BRIEF.md`
-2. `design/TECH_DESIGN.html`（离线图解版）
-3. `spec/PRD.md`（`AC-01` ～ `AC-11`）
-4. `design/TECH_DESIGN.md`、`design/CODE_DESIGN.md`、`review/design_review.md`
-5. 搭配阅读 [docs/lesson-16-controlled-autonomy.md](../../lesson-16-controlled-autonomy.md) 了解页面交互与预算字段细节。
-
-### 4.2 复制当课 SDD（路径 B 使用）
-
-```bash
-mkdir -p mai-specs/988-lesson-16-controlled-autonomy/review
-cp ../compass-ref/mai-specs/988-lesson-16-controlled-autonomy/BRIEF.md \
-   mai-specs/988-lesson-16-controlled-autonomy/
-cp -R ../compass-ref/mai-specs/988-lesson-16-controlled-autonomy/spec \
-      ../compass-ref/mai-specs/988-lesson-16-controlled-autonomy/design \
-      mai-specs/988-lesson-16-controlled-autonomy/
-cp ../compass-ref/mai-specs/988-lesson-16-controlled-autonomy/review/design_review.md \
-   mai-specs/988-lesson-16-controlled-autonomy/review/
-```
-
----
-
-## Step 5：动手实现（路径 A / 路径 B）
-
-### 推荐分批实施顺序（4 批）
-
-1. **批次 1（Todo 状态与工具）**：在 Agent 实现 `todo_write` 计划工具、状态推进校验及 SSE 进度事件。
-2. **批次 2（通用受限 `database_query`）**：支持列连接、列 schema/表/字段注释、受限单条 `SELECT`（含 CTE/JOIN/窗口/LIMIT）与行数/体积/超时边界。
-3. **批次 3（执行预算与停止守卫）**：接入 `maxSteps`、`timeoutSeconds`、最大工具派发数，以及可选的 Token / 微美元费用预算预留与结算。
-4. **批次 4（Web 约束面板与 Todo 浮条）**：运行 `pnpm contracts` 同步契约，在 Chat 输入框上方实现可折叠 Todo 浮条、约束开关与键盘可访问性（遵守 `docs/ui-style-guide.md`）。
-
-### 可直接复制的启动 Prompt（路径 B）
+### A · 接着自己的第 15 课做
 
 ```text
-请阅读根 AGENTS.md、docs/ui-style-guide.md、docs/lesson-16-controlled-autonomy.md 与 mai-specs/988-lesson-16-controlled-autonomy/（BRIEF.md、spec/PRD.md、design/TECH_DESIGN.md、review/design_review.md）。
-当前工作区已完成第 15 课，尚未实现第 16 课。请先做现状对齐并拆出 4 个可验证实施批次供我确认；确认后使用 /my-implement-code 逐批落地，改完契约运行 pnpm contracts && pnpm contracts:check，完成后调用 /my-review-code 审查。
+@compass-prepare 沿用 compass-mine，继续第 16 课。
 ```
 
----
+核对返回的目录和分支。代码应保留在你上次停下的位置，课程资料取自参考库固定的主线提交。如果个人工程用了别的名字，把指令里的目录名换成自己的。
 
-## Step 6：启动、验收、调优与打 Tag
+> **不用课程 Skill，复制这段 Prompt**
+>
+> ```text
+> 我要在 compass-mine 继续第 16 课。请保留当前分支和改动，核对上次进度并重跑已有回归。
+> 只在 compass-ref 更新课程资料，首次准备时固定老师 main 的提交号。
+> 从本课固定的主线提交取需求、原型和附件，保留相对路径，放在本地忽略的 course-context/L16/提交短号/，短号取主线提交号前 12 位。
+> 已有 preparation.json 或准备记录.md 时沿用原主线版本，记录冲突先停下核对。首次准备时在 course-context/L16/准备记录.md 分行填写真实值，保留已有记录。
+> main: 主线完整提交号
+> branch: 当前分支名
+> start: 准备前个人工程完整提交号
+> 返回工作目录、分支、资料位置和测试结果，先停在这里。
+> ```
 
-### 6.1 工程门禁与启动
+### B · 单独练第 16 课
 
-```bash
-pnpm contracts
-pnpm contracts:check
-pnpm format
-pnpm check
-pnpm build
-pnpm dev
+```text
+@compass-prepare 选练第 16 课。从 compass/L15-complete 创建练习工程，从老师 main 固定一份第 16 课规格。请分别返回代码起点和规格提交号。
 ```
 
-### 6.2 本课业务验收要点
+第一次会创建 `compass-l16`，分支为 `practice/l16`。核对两个位置。
 
-1. **先列计划**：在 Chat 勾选/触发先列计划，发送复杂经营分析题，观察模型先调用 `todo_write` 登记步骤，输入框上方浮动条实时更新环形进度与当前步名，悬停或点击可展开完整清单。
-2. **临时 SQL 探查**：依次提问「当前有哪些可查的数据表」「查看 `core.spu`（或 `retail_course.spu`）的字段」「按渠道统计某月订单数」，验证 `database_query` 自动先查结构再执行受限 `SELECT`。
-3. **预算硬停止（反例）**：把最大轮次设为 `2` 轮发送多步问题，确认 Run 在 2 轮后干净停止并返回明确停止原因；测试发送 `DELETE` / `DROP` 等写 SQL 确认被严格拦截。
+- **练习代码**从 `compass/L15-complete` 起步。
+- **第 16 课规格**从 `compass-ref` 的 `main` 取，快照保存在 `course-context/L16/提交短号/`。
 
-### 6.3 复盘对照与保存个人检查点
+已有练习保留原分支和修改。如果旧记录指向完成标签，先在独立目录取主线规格，对照后再决定如何更新个人文档。
 
-对比 `../compass-ref`，重点复盘：**为什么不把 Planner 拆成死板独立阶段而放在同一 ReAct 循环内用 Todo 驱动、预算预留怎样处理未知 Token 回执、受限 SQL 如何防越权和防大结果撑爆内存**。完成后打标签：
+> **不用课程 Skill，复制这段 Prompt**
+>
+> ```text
+> 我要单独练第 16 课。请复用 compass-ref，缺少时从 https://github.com/shanggqm/compass.git 获取。
+> 首次准备时固定老师 main 的提交号，核实该版本逐课目录登记的选练起点。起点缺失、不匹配或标签不可用时停下，保留已有工程。
+> 首次从 compass/L15-complete 创建独立工程 compass-l16 和分支 practice/l16，不绑定老师的远端。已有工程保留分支与修改。
+> 从本课固定的主线提交取需求、原型和附件，保留相对路径，放在本地忽略的 course-context/L16/提交短号/，短号取主线提交号前 12 位。
+> 已有 preparation.json 或准备记录.md 时沿用原主线版本，记录冲突先停下核对。首次准备时在 course-context/L16/准备记录.md 分行填写真实值，保留已有记录。
+> main: 主线完整提交号
+> branch: 当前分支名
+> start: 准备前个人工程完整提交号
+> 新工程先准备依赖。运行起点已有的相关测试，返回目录、分支、代码起点、规格提交号和测试结果，先不写代码。
+> ```
 
-```bash
-git add -A
-git commit -m "feat(practice): 完成第 16 课受控自主执行、Todo 与预算控制"
-git tag my/L16-done
+### 等 AI 返回，再发下一条
+
+确认**练习目录正确、资料版本明确、起点测试通过**。如果准备失败，留在当前会话继续排查，保留已有工程。
+
+> **目录、版本或测试有问题时怎么问？**
+>
+> ```text
+> 请只检查刚才第 16 课的准备结果。告诉我当前打开的目录、个人工程和参考库分别在哪里，资料取自哪个提交，哪一步失败了。给出保留现有进度的处理建议，先不要切分支、重建工程或修改业务代码。
+> ```
+>
+> 使用 Skill 时核对 `preparation.json` 的 `source` 与 `main` 是否指向同一提交。纯 Prompt 用户保留 `准备记录.md`。切回 Skill 时，先用 `@compass-prepare` 复用原工程和固定版本，重跑起点测试。工具包里的 Prompt 10 可以继续排查依赖和工具问题。
+
+- [ ] 已核对工程、资料版本和起点测试。
+
+## 02 给自己建一份第 16 课需求
+
+留在刚才的会话里。下面的建档 Skill 会调用 `my-create-feature` 分配个人编号。相同工程、课次和路线再次调用时，会复用已有需求。
+
+### X · 从 PRD 开始
+
+```text
+@compass-from-prd 第 16 课
 ```
 
-> [← 上一课：第 15 课](./lesson-15.md) · [返回总指南](../README.md) · [下一课：第 17 课｜混合编排 →](./lesson-17.md)
+使用纯 Prompt 时，下面的指令和工具包 **02B** 任选其一。建档后打开 AI 返回的个人 PRD，默认路径为 `spec/PRD.md`。有原型和配图时，按原目录查看附件。等你形成自己的方案后，再决定何时看老师的设计。
+
+> **不用课程 Skill，复制这段 Prompt**
+>
+> ```text
+> 请沿用刚才准备的第 16 课工程和固定的主线提交，先核对准备记录和起点测试，确认通过后按个人工程的建档规则创建或复用本课 X 路线的个人需求。带入课程背景、需求、原型和附件，先不读老师的设计与实现。保留我的个人编号和已有修改，返回个人目录及 PRD 路径后停下。
+> ```
+
+### Y · 从老师的技术方案开始
+
+```text
+@compass-from-design 第 16 课
+```
+
+使用纯 Prompt 时，下面的指令和工具包 **02A** 任选其一。建档后按 AI 返回的路径打开个人 PRD 和技术方案，默认分别为 `spec/PRD.md` 和 `design/TECH_DESIGN.md`。
+
+> **不用课程 Skill，复制这段 Prompt**
+>
+> ```text
+> 请沿用刚才准备的第 16 课工程和固定的主线提交，先核对准备记录和起点测试，确认通过后按个人工程的建档规则创建或复用本课 Y 路线的个人需求。从该主线提交补齐课程背景、完整 spec 和 design。保留附件、个人编号与已有修改。返回个人目录、PRD 和技术方案路径后停下。
+> ```
+
+### 记住接下来改哪份文件
+
+后续工作都指向 AI 返回的 **`mai-specs/个人编号-…/`**。`course-context/L16/` 留作资料快照，`compass-ref` 留作对照。起点中已有的课程草稿保留原样。
+
+页面切换 X/Y 只会更换说明。想在同一工程试另一条路线，再调用对应的建档 Skill。两份个人需求分开保存，代码仍在同一工作区。
+
+- [ ] 已找到个人需求目录，记下了路径。
+
+## 03 用 My AI Infra 按 SDD 流程开发
+
+从这一步开始，所有指令都围绕第 2 节返回的**个人需求目录**。SDD（规格驱动开发）的做法是先写清要做什么、怎么做、怎样算完成，再按确认的范围实现和检查。
+
+**确认需求 → 设计与评审 → 准备验收计划 → 实现与自测 → 代码评审**
+
+X 路线从个人 PRD 推导方案，Y 路线先对照自己的工程调整已有方案。已有可用文档就接着用。下面的指令按需逐条发送，每次看完结果再决定下一步。
+
+| 现在要做什么 | 发给 AI 的指令                                                                  |
+| ------------ | ------------------------------------------------------------------------------- |
+| 确认需求     | `@my-create-prd 把我们确认的范围和完成条件写入第 16 课个人 PRD，保留待讨论项。` |
+| 整理方案     | `@my-create-design 根据我的个人 PRD 和现有代码，整理或修订本课技术方案。`       |
+| 评审方案     | `@my-review-design 评审我的个人方案，列出需要我决定的问题，先不改代码。`        |
+| 准备验收计划 | `@my-create-test-plan 按已确认的范围更新验收计划，先给我看，暂不执行。`         |
+| 实现与自测   | `@my-implement-code 按评审后的方案实现我选定的范围，运行相关测试，记录结果。`   |
+| 代码评审     | `@my-review-code 对照个人需求和方案检查本次改动，列出遗漏和需要复测的地方。`    |
+
+需要分批时，自己决定每次的范围。处理完评审意见，重跑受影响的测试，再继续下一批或进入验收。
+
+> **只用 Prompt，怎么接着做？**
+>
+> 打开工具包的 `.agents/prompts/`，复制对应文件的全文，并附上课号和个人需求路径。
+>
+> - 02A 和 02B 只建档。确定方案后，如果需要写入取舍并评审，再用 02C。
+> - 开始实现用 03，继续已有工作用 06。
+
+## 04 开发完成后，执行验收
+
+打开个人 PRD 和测试计划，确认这次要验收的范围。可以自己逐项操作，也可以让 AI 按计划执行。第 3 节只准备了计划，这次要明确说“执行验收”。
+
+```text
+@my-create-test-plan 请在我的第 16 课练习工程中，按已确认的个人验收计划执行本次验收。逐项记录预期、实际结果和通过情况。需要我操作的步骤请单独列出。失败、跳过或环境不具备的项目，写明原因和复测方法。先不要提交或打标签。
+```
+
+**有问题时**，把失败项交给 `@my-implement-code` 修复，再请 `@my-review-code` 检查改动。重新执行失败项和相关回归，更新同一份验收记录。
+
+**可选 · 对照老师的实现**
+
+自己完成自测和首次评审后，选一个想验证的场景，固定输入、数据、权限和模型。开发后用 04A 对照老师的 `compass/L16-complete`，采纳修改后用 04B 复测。先看两版行为，找到最早产生差异的接口或状态。自行决定是否采纳建议，改动后用相同条件复测并更新验收记录。
+
+**准备收尾时**，核对最新代码与验收记录是否一致。只验收了一部分，就按本次范围保存进度。整课约定的项目全部通过后，再保存整课完成检查点。
+
+## 05 保存个人检查点
+
+先用 `git status -sb` 看清当前分支和改动。以下指令会创建本地提交。也可以使用工具包的 **Prompt 05**，两种方式选一种即可。
+
+```text
+请在我当前的第 16 课个人练习分支保存进度。先核对目录、分支、暂存区和验收记录，只提交本次已确认的代码、测试和个人 SDD 文档。保留无关修改，排除密钥、环境配置和参考副本。连续跟课且整课验收通过、提交包含完整成果时，给该提交打本地标签 my/L16-done。已有标签保持原位。按课选练或只完成部分内容时只做本地提交。最后告诉我提交号、标签和剩余改动，不推送。
+```
+
+- **A 连续跟课**：整课完成后，`my/L16-done` 标记自己的完成版本。下一课继续用原工程。
+- **B 按课选练**：记下 `compass-l16` 的分支和提交号，保留练习目录。下次回到这里继续。
+
+> **如何确认检查点保存成功？**
+>
+> 在个人工程执行 `git log -1 --oneline --decorate`，核对最新提交。连续跟课完成整课后，再执行 `git tag --points-at HEAD`，查看是否列出 `my/L16-done`。如果同名标签已指向较早的提交，先核对历史，保留原标签。
+>
+> 最后执行 `git status -sb`，确认剩余改动符合预期。老师的完成标签留在参考库用于对照。
+
+## 06 中途暂停与恢复练习
+
+### 今天只记进度，暂不提交
+
+```text
+请在第 16 课个人实施记录里写下当前工程、分支、个人需求路径、今天做到哪里、还没确认的事项，以及下次从哪个文件继续。保留工作区现状，先不提交。
+```
+
+需要本地提交时，按第 5 节保存。
+
+### 换会话后继续
+
+打开原来的练习父目录，发下面这句。若同时有两份个人需求，附上第 2 步记下的路径。
+
+```text
+请帮我接着做第 16 课。先找到我上次的个人需求和实施记录，核对当前分支与未提交改动。如果有多个可能的工程或需求，先让我选。告诉我上次停在哪里，等我决定下一步。保留现有工程，不重新建档。
+```
+
+也可用工具包的 Prompt 07 恢复进度。页面勾选只用来标记准备步骤，实际开发进度保存在个人工程中。

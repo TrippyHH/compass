@@ -2,7 +2,7 @@
   "type": "function",
   "function": {
     "name": "memory_forget",
-    "description": "- 用户明确要求遗忘某条记忆时调用。优先使用已注入或已检索的记忆 ID；缺少 ID 时用正文精确关键词定位。多条匹配时请用户指明目标，按删除回执确认结果。 只有用户明确要求遗忘或删除时才调用；变更同主题记忆时直接使用 memory_save。",
+    "description": "- 仅在用户本轮明确要求删除整条记忆或整份个人档案时调用。修订同一事项、移除档案中的单项信息或询问历史操作时跳过。\n- 优先按已知的精确 ID 定位，缺少 ID 时用正文中的精确关键词。多条匹配时请用户指明目标。\n- 只按删除回执确认结果。没有删除记录时说明本次未删除。",
     "parameters": {
       "additionalProperties": false,
       "properties": {

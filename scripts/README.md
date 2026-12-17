@@ -39,4 +39,4 @@ Web 数据库任务通过相同短名发现机制转发，入口在 [apps/web/sc
 
 - `sandbox.mjs`：`pnpm sandbox <init|up|status|logs|down>` 管理课堂 OpenSandbox/NFS；私有密钥写入忽略目录，停止保留数据卷。
 
-- `local-ports.mjs`：restart 清理 8100–8103 的监听进程及同仓库启动器、热重载父进程和 Scheduler；先 TERM，5 秒后 KILL，确认端口释放。Docker 发布端口只停止对应容器，保留卷。`local-ports.test.mjs` 用真实监听进程验证热重载、忽略 TERM、重复清理及其他端口不受影响；`restart.test.mjs` 验证实际 pnpm 生命周期和参数透传。
+- `local-ports.mjs`：restart 清理 8100–8103 和 8105 的监听进程及同仓库启动器、热重载父进程和 Scheduler；先 TERM，5 秒后 KILL，确认端口释放。Docker 发布端口只停止对应容器，保留卷。`local-ports.test.mjs` 用真实监听进程验证热重载、忽略 TERM、重复清理及其他端口不受影响；`restart.test.mjs` 验证实际 pnpm 生命周期和参数透传。

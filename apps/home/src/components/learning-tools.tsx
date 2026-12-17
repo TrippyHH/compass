@@ -1,9 +1,8 @@
 "use client";
 
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
-import { Check, Copy, Folder, ArrowRight, RotateCcw } from "lucide-react";
+import { Check, Copy, RotateCcw } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
   Accordion,
@@ -11,7 +10,6 @@ import {
   AccordionItem,
   AccordionTrigger,
 } from "@/components/ui/accordion";
-import { codeMap } from "@/lib/content";
 
 export function CopyBlock({ code, title = "终端命令" }: { code: string; title?: string }) {
   const [state, setState] = useState<"idle" | "copied" | "failed">("idle");
@@ -46,42 +44,12 @@ export function CopyBlock({ code, title = "终端命令" }: { code: string; titl
   );
 }
 
-export function CodeExplorer() {
-  const [selected, setSelected] = useState(1);
-  return (
-    <div className="code-explorer">
-      <div className="file-tree" role="group" aria-label="代码目录选择">
-        <div className="file-tree-title">compass /</div>
-        {codeMap.map((node, i) => (
-          <button
-            className="ghost-control"
-            key={node.path}
-            aria-pressed={selected === i}
-            onClick={() => setSelected(i)}
-          >
-            <Folder size={15} />
-            <code>{node.path}</code>
-            <ArrowRight size={14} />
-          </button>
-        ))}
-      </div>
-      <div className="file-detail" aria-live="polite">
-        <Badge variant="secondary">{codeMap[selected].status}</Badge>
-        <h3>{codeMap[selected].role}</h3>
-        <code>{codeMap[selected].path}</code>
-        <p>{codeMap[selected].detail}</p>
-        <span>应用通过明确契约协作，共享能力按实际消费关系提取。</span>
-      </div>
-    </div>
-  );
-}
-
 const checklist = [
   ["hardware", "检查硬件与系统", "虚拟化、内存与磁盘满足本地开发，Windows 准备 WSL2。"],
   [
     "software",
     "准备软件环境与项目依赖",
-    "Git、Node.js、pnpm、uv、Docker 可用，完成 setup 与 doctor。",
+    "Git、Node.js、pnpm、uv、Docker 可用，完成 pnpm run setup 与 pnpm doctor。",
   ],
   ["ai-coding", "准备 AI Coding 工具", "账号可用，能读取 Compass 代码、修改文件并执行检查。"],
   [

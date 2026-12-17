@@ -339,8 +339,13 @@ def prepare_input(
         paths = ["answer/evidence.md" if answer_mode == "evidence" else "answer/plain.md"]
     if memory_extension:
         paths.append("shared/fragments/memory-extension.md")
+    memory_paths = []
     if memory_enabled:
-        paths.append("shared/fragments/memory-policy.md")
+        memory_paths.append("shared/fragments/memory-policy.md")
+        if binding.get("memoryVersion") == 2 and binding.get("memoryReadPolicy") == 1:
+            memory_paths.append("shared/fragments/memory-application.md")
+        paths.extend(memory_paths)
+    policy_tail = memory_enabled and binding.get("memoryVersion") == 2
     files = exact(tx, binding, paths)
     extension_path = "shared/fragments/memory-extension.md"
     extension_text = next(
@@ -388,11 +393,10 @@ def prepare_input(
         if "database_query" in [t.function.name for t in declared]:
             used_sources = {**used_sources, **current}
     else:
-        policy_tail = memory_enabled and binding.get("memoryVersion") == 2
         sections = [
             render(f.path, f.body, variables)
             for f in files
-            if not (policy_tail and f.path == "shared/fragments/memory-policy.md")
+            if not (policy_tail and f.path in memory_paths)
         ]
         if ctx.phase != "identify":
             (scene_catalog,) = exact(tx, binding, ["support/routing/scenes.json"])
@@ -505,14 +509,12 @@ def prepare_input(
         messages[0] = messages[0].model_copy(
             update={"content": (messages[0].content or "") + "\n\n" + goal_anchor}
         )
-    if not draft.continuation_token and memory_enabled and binding.get("memoryVersion") == 2:
-        policy = next(f for f in files if f.path == "shared/fragments/memory-policy.md")
+    if not draft.continuation_token and policy_tail:
+        policy = "\n\n".join(
+            render(f.path, f.body, variables) for f in files if f.path in memory_paths
+        )
         messages[0] = messages[0].model_copy(
-            update={
-                "content": (messages[0].content or "")
-                + "\n\n"
-                + render(policy.path, policy.body, variables)
-            }
+            update={"content": (messages[0].content or "") + "\n\n" + policy}
         )
     update: dict = {"messages": messages, "tools": declared}
     if output_schema:

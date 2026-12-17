@@ -471,13 +471,25 @@ class RuntimeStore:
             .order_by(AgentRun.ordinal.desc())
             .limit(1)
         )
+        # Lost streams cannot deliver their remaining outbox. Once cancellation
+        # is confirmed and visible, a follow-up gets its own independent stream.
+        lost_cancel = (
+            last is not None
+            and last.status == "canceled"
+            and last.cleanup_status == "confirmed"
+            and last.recovery_status == "blocked"
+            and last.reason_code == "stream_data_lost"
+        )
         if last and (
             last.status not in TERMINAL
             or last.public_view["run"]["status"] not in TERMINAL
-            or tx.scalar(
-                select(AgentOutbox.id)
-                .where(AgentOutbox.run_id == last.id, AgentOutbox.delivered_at.is_(None))
-                .limit(1)
+            or (
+                not lost_cancel
+                and tx.scalar(
+                    select(AgentOutbox.id)
+                    .where(AgentOutbox.run_id == last.id, AgentOutbox.delivered_at.is_(None))
+                    .limit(1)
+                )
             )
         ):
             raise ModelError("session_busy", 409)
@@ -521,17 +533,15 @@ class RuntimeStore:
 
             paths = PromptReader.published_paths(tx, config["contextRuntime"]["generation"])
             if self.source_settings.compass_memory_enabled:
-                from compass_agent.memory.binding import published_memory_version
+                from compass_agent.memory.binding import pin_memory
 
-                version = published_memory_version(
-                    tx, config["contextRuntime"]["generation"], paths
+                pin_memory(
+                    tx,
+                    config["contextRuntime"],
+                    paths,
+                    ordinary_chat=context.purpose == "chat" and not schedule,
+                    extension=self.source_settings.compass_memory_proactive_extension_enabled,
                 )
-                if version:
-                    config["contextRuntime"]["memoryVersion"] = version
-                if version == 2:
-                    config["contextRuntime"]["memoryExtension"] = (
-                        self.source_settings.compass_memory_proactive_extension_enabled
-                    )
             if "tools/run_skill_script.json" in paths:
                 config["contextRuntime"]["skillScripts"] = 1
             exact(
@@ -938,6 +948,17 @@ class RuntimeStore:
                 and answer_acceptance["completion"] == "complete"
             ):
                 run.config_snapshot = {**run.config_snapshot, "memoryExtraction": memory_job}
+            if cleanup == "unconfirmed" and self.scheduler:
+                # Correlate late confirmations with precisely the attempts outstanding
+                # at the loss of this epoch. Prior successful tools cannot clear it.
+                for attempt in tx.scalars(
+                    select(AgentAttempt).where(
+                        AgentAttempt.run_id == run_id,
+                        AgentAttempt.execution_epoch == epoch,
+                        AgentAttempt.status.in_(("dispatched", "unknown", "incomplete")),
+                    )
+                ):
+                    attempt.receipt = {**attempt.receipt, "awaitingCleanup": True}
             run.status, run.reason_code, run.cleanup_status = status, reason, cleanup
             run.execution_epoch = None
             if status in TERMINAL:
@@ -1056,7 +1077,14 @@ class RuntimeStore:
     def blocked(self, run_id, reason):
         with self.transaction() as tx:
             session, run = self.lock(tx, run_id)
-            if run.status not in TERMINAL and run.recovery_status != "blocked":
+            # A recovered cancellation can postdate the last surviving Redis
+            # stream. Publish only its control state at the preserved cursor.
+            lost_cancel = (
+                run.status == "canceled"
+                and run.public_view["run"]["status"] not in TERMINAL
+                and reason == "stream_data_lost"
+            )
+            if (run.status not in TERMINAL or lost_cancel) and run.recovery_status != "blocked":
                 run.recovery_status = "blocked"
                 run.reason_code = reason
                 if run.status == "running":

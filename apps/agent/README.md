@@ -101,6 +101,8 @@ Agent 使用 OTel 1.45.2 显式关联请求、分类、路由、逻辑调用、�
 
 第 20 课多副本消费、Scheduler、0015 迁移与恢复入口见 [运行说明](../../docs/lesson-20-production-runtime.md)。
 
+遇到 `runtime.cleanup_overdue` 告警时，按[回收阻塞任务](../../docs/lesson-20-production-runtime.md#回收阻塞任务)核实旧执行已停止。已释放资源且外部结果待核对的任务会隔离保存，后续提问可以继续。
+
 会话首次受理时保存由首条消息生成的临时标题。Agent 后台用已选模型或 Auto 的 Flash 模型生成短标题，持久化到会话。手动改名优先，已结束会话支持软删除。数据库升级与恢复见 [agent/main](db/main/README.md)。
 
 ## 通用 Agent 装配
@@ -221,7 +223,7 @@ uv run --env-file .env --locked python -m compass_agent.promptops.sync --apply -
 
 启动后打开新会话。先升级 Memory 至 0003，再发布 Memory Policy、关联延展片段和四份记忆工具声明。新 Run 固定该代次，进行中的 Run 沿用原代次。
 
-`COMPASS_MEMORY_ENABLED=false` 可关闭新 Run 的记忆供给。`COMPASS_MEMORY_PROACTIVE_EXTENSION_ENABLED=false` 可单独关闭回答末尾延展。查询向量使用现有 Embedding Provider，默认总期限由 `COMPASS_MEMORY_EMBED_SEARCH_TIMEOUT_MS=250` 指定。Provider 不可用时使用词法与标签召回，服务端候选、排名和耗时存入受限 ContextOps 快照。
+`COMPASS_MEMORY_ENABLED=false` 可关闭新 Run 的记忆供给。`COMPASS_MEMORY_PROACTIVE_EXTENSION_ENABLED=false` 可单独关闭回答末尾延展。查询向量使用现有 Embedding Provider，由 `COMPASS_MEMORY_EMBED_SEARCH_TIMEOUT_MS` 限定查询向量生成的等待时间，默认 250 毫秒，范围 1–1,500 毫秒。按在线参与率、尾延迟与备用读取次数调整配置，重载进程后生效。回退旧版本前先恢复为 250 毫秒或更低。Provider 不可用时使用词法与标签召回，服务端候选、排名和耗时存入受限 ContextOps 快照。
 
 在现有 ContextOps 的 Run 明细中，模型快照的 `memoryPreload` 记录实际送达的区块、条目和预算。记忆检索快照记录各通道的候选与最终选择。两类快照通过 Web 的 `/api/web/v1/contextops/snapshots/{ref}` 读取，含个人记忆的快照按原运行人和当前授权复核。普通 Chat 的对照验收入口在 [memory_eval](tests/memory_eval/)。
 
@@ -235,13 +237,23 @@ uv run --env-file .env --locked python -m compass_agent.promptops.sync --apply -
 
 普通 Chat 默认读取一份个人档案。用户的背景、基本信息、与助手的关系、称谓和长期回答风格都写在这份档案中。用户补充、纠正或移除某项信息时，助手保留其余内容，用 `memory_save` 提交合并后的正文并引用当前版本。产品帮助和澄清只加载档案，业务问答按路由追加其他记忆。
 
+## 第 34 课记忆搜索与应用
+
+普通 Chat 在新代次中按主对话阶段、身份和授权直接提供搜索与详情，显式写入或遗忘意图才开放对应操作。首轮可以并行核实多个条件，后续只补查一次缺失信息。配置中的记忆总开关仍可关闭新会话的记忆读取。
+
+已有 PromptOps 环境先升级兼容节点，再核对发布预览。首次启用时一并发布四份记忆工具声明、通用记忆规则、应用规则和路由说明。回退到旧快照前先将向量等待恢复至 250 毫秒以内，保留兼容节点供在途请求使用。评测配置、复算及恢复步骤见[第 34 课独立评测](../../mai-specs/960-memory-search-application/test/README.md)。
+
+每次检索先为 Memory 读取预留最多 1.5 秒，预算紧张时直接走词法与标签查询。向量窗口剩余约 100 毫秒时可预发同一身份和范围的备用读取。向量及时返回时只交付混合查询的结果，向量失败时复用备用结果。已知权限拒绝或 Memory 故障直接终止本次检索。受限快照记录最终候选、配置读取、向量服务与校验耗时，另记失败阶段、备用读取和实际读取次数。
+
 ## 第 35 课 MemoryOps
 
 Agent 将预加载、混合检索与异步应用判别上报 Memory。JEV 复用当前路由模型，`COMPASS_MEMORY_JEV_ENABLED` 控制语义判别，单次超时由 `COMPASS_MEMORY_JEV_TIMEOUT_MS` 设置。修复回放经 `/internal/v1/memory-ops/supply-replay` 重新核验原作用域及来源授权，调用记忆供给与渲染路径。离线三组对照使用 `uv run --locked python apps/agent/scripts/memory_eval.py --help`，需要独立的本机 Memory 测试服务、对应迁移测试库及配置好的生成和向量模型。评测写入通过现有内部令牌与专用调用角色授权。
 
-[第 35 课手册](../../docs/guides/lessons/lesson-35.md)给出隔离测试库和三组评测步骤。`scripts/memory_eval.py` 运行固定题集或独立安全探针，`scripts/memory_search_latency.py` 分别测量已有向量与在线向量请求。
+[第 35 课联调参考](../../docs/guides/references/memoryops.md)给出隔离测试库和三组评测步骤。`scripts/memory_eval.py` 运行固定题集或独立安全探针，`scripts/memory_search_latency.py` 分别测量已有向量与在线向量请求。
 
 ## 第 36 课 EvalOps 运行取样
+
+[第 36 课跟随开发](../../docs/guides/lessons/lesson-36.md) · [取样与权限复验](../../docs/guides/references/evalops.md)
 
 候选库、特征字典和产品授权位于 Web。Agent 仅向受信 BFF 提供当前租户与工作区的运行事实，要求内部凭证和 `purpose=evalops` 回调授权。跨成员可见起始问题和业务摘要。原回答按本人 Chat 权限和来源权限复核，团队轨迹额外要求 ContextOps 管理权限。
 

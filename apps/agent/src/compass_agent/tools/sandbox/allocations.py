@@ -8,6 +8,7 @@ from sqlalchemy import case, func, or_, select, text
 from sqlalchemy.engine import Engine
 from sqlalchemy.orm import Session
 
+from compass_agent.execution_context import current_execution
 from compass_agent.tools.contracts import ToolRejected
 from compass_agent.tools.sandbox.entities import SandboxAllocation
 
@@ -142,6 +143,8 @@ class Allocations:
                 reconcile_until=None,
                 reconcile_token=None,
             )
+            if journal := current_execution.get():
+                journal.bind_sandbox(session, run_id, row.id)
             session.add(row)
             session.flush()
             return self.value(row)

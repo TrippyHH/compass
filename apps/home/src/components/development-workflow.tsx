@@ -113,8 +113,8 @@ export function DevelopmentWorkflow() {
               code={"pnpm dev -F web\npnpm dev -F agent\npnpm dev -F memory\npnpm dev -F worker"}
             />
             <p className={s.commandNote}>
-              按需选择一条。Python 应用先完成 pnpm setup；Web / Agent 示例链路需初始化数据库，Memory
-              / Worker 当前脚手架可独立运行。
+              仅适用于 v0.0.1，按需选择一条。Python 应用先完成 pnpm run setup；Web / Agent
+              示例链路需初始化数据库，Memory / Worker 当前脚手架可独立运行。
             </p>
           </div>
         </div>
@@ -127,7 +127,7 @@ export function DevelopmentWorkflow() {
             <CopyBlock
               title="安装与环境检查"
               code={
-                "# 已有 .env 时保留本地配置\ncp -n .env.example .env\npnpm install --frozen-lockfile\npnpm setup\npnpm doctor"
+                "# 已有 .env 时保留本地配置\ncp -n .env.example .env\npnpm install --frozen-lockfile\npnpm run setup\npnpm doctor"
               }
             />
             <CopyBlock title="初始化数据库" code={"pnpm db:up\npnpm db:migrate\npnpm db:seed"} />

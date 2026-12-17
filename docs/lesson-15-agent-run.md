@@ -49,7 +49,7 @@ COMPASS_RETAIL_RUN_SCOPE={"tenantId":"<Web tenant UUID>","workspaceId":"<Web wor
 COMPASS_RETAIL_RUN_READONLY_DSN=postgresql://<a_east role>:<a_east password>@<retail host>:<port>/<active.json 中的 database>
 ```
 
-> 若从 `compass/L14-complete` 起步自行实现第 15 课，配置解析应参照 `main` 分支 `apps/agent/src/compass_agent/settings.py` 的 `RetailRunScopeConfig`：`release` 校验为通用非空字符串，`contentHash` 校验为通用 64 位十六进制 SHA-256，保留 `role`（`*_a_east`）、`schema`（`core`）、只读事务与 RLS 强校验，不要硬编码历史快照 `retail-dev-20261022b`。
+> 若按[第 15 课手册](guides/lessons/lesson-15.md)从 `compass/L14-complete-r2` 起步选练，配置解析应参照 `main` 分支 `apps/agent/src/compass_agent/settings.py` 的 `RetailRunScopeConfig`：`release` 校验为通用非空字符串，`contentHash` 校验为通用 64 位十六进制 SHA-256，保留 `role`（`*_a_east`）、`schema`（`core`）、只读事务与 RLS 强校验，不要硬编码历史快照 `retail-dev-20261022b`。
 
 `tenantId` 和 `workspaceId` 来自课堂 Web 范围，`role` 填发布私有记录中的实际 `a_east` 角色名。Compose 内的 DSN 使用容器可达的主机和端口，同一编排内通常是 `postgres:5432`。其他目标通过 `COMPASS_RETAIL_ALLOWED_ENDPOINTS` 按主机与端口放行。
 

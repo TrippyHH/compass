@@ -16,6 +16,30 @@ from compass_agent.runtime.run_scheduler import ACTIVE_JOBS
 from compass_agent.runtime.store import TERMINAL, canceled_execution, now, owner_filter
 
 
+def has_unresolved_execution(tx, run_id, *, settling_wait=None):
+    # The attempt can be complete even when the effect it recorded is unknown.
+    effect = select(AgentAction.id).where(
+        AgentAction.run_id == run_id, AgentAction.state == "unknown"
+    )
+    attempt = (
+        select(AgentAttempt.id)
+        .join(AgentStep, AgentStep.id == AgentAttempt.step_id)
+        .where(
+            AgentAttempt.run_id == run_id,
+            AgentAttempt.status.in_(("dispatched", "unknown", "incomplete")),
+            AgentStep.kind != "workflow_host",
+        )
+    )
+    reconciliation = select(AgentWait.id).where(
+        AgentWait.run_id == run_id,
+        AgentWait.kind == "reconciliation",
+        AgentWait.status == "pending",
+    )
+    if settling_wait is not None:
+        reconciliation = reconciliation.where(AgentWait.id != settling_wait)
+    return tx.scalar(select(effect.exists() | attempt.exists() | reconciliation.exists()))
+
+
 def control(store, run_id, kind, command, context):
     payload = {"kind": kind, "runId": str(run_id), **command.model_dump(mode="json", by_alias=True)}
     with store.transaction(admission=kind == "resume") as tx:
@@ -60,6 +84,7 @@ def control_run(store, tx, session, run, kind):
             (run.status != "paused" and not legacy_created)
             or run.recovery_status == "blocked"
             or run.cleanup_status == "unconfirmed"
+            or has_unresolved_execution(tx, run.id)
         ):
             raise ModelError("resume_blocked", 409)
         if not store.ready:
@@ -71,18 +96,11 @@ def control_run(store, tx, session, run, kind):
         run.status, run.control_intent = "cancelling", None
         job = store.scheduler.job(tx, run.id) if store.scheduler else None
         reclaiming = job is not None and job.status in ACTIVE_JOBS
-        unknown = tx.scalar(
-            select(AgentAttempt.id)
-            .join(AgentStep, AgentStep.id == AgentAttempt.step_id)
-            .where(
-                AgentAttempt.run_id == run.id,
-                AgentAttempt.status.in_(["dispatched", "unknown", "incomplete"]),
-                AgentStep.kind != "workflow_host",
-            )
-            .limit(1)
-        )
+        unknown = has_unresolved_execution(tx, run.id)
         if unknown and run.execution_epoch is None and not reclaiming:
-            if job is not None and job.status == "parked":
+            if (job is not None and job.status == "parked") or (
+                job is None and run.cleanup_status == "confirmed"
+            ):
                 if run.recovery_status != "blocked":
                     run.recovery_status, run.reason_code = "blocked", "execution_unknown"
             else:

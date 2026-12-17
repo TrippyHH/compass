@@ -1,0 +1,246 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Compass · MemoryOps</title>
+<style>
+:root{--ink:#172c25;--muted:#596b63;--green:#176349;--line:#e0e9e2;--bg:#f5f7f4;--mint:#e9f4ed;--red:#a34436;--amber:#90601b}*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.55 system-ui,"PingFang SC","Microsoft YaHei",sans-serif}button,select{font:inherit;color:inherit;cursor:pointer}button:focus-visible,select:focus-visible,summary:focus-visible{outline:2px solid #27866a;outline-offset:3px}button,select{border:1px solid var(--line);border-radius:8px;background:white;padding:8px 12px}button:hover{border-color:#83ae99}button.primary{background:var(--green);color:white;border-color:var(--green)}aside{position:fixed;inset:0 auto 0 0;width:218px;background:#102c24;color:#d8e8df;display:flex;flex-direction:column;padding:25px 15px;z-index:2}.brand{display:flex;align-items:center;gap:11px;margin:0 8px 30px;color:white;font-size:19px;letter-spacing:-.5px;font-weight:760}.logo{display:grid;place-items:center;background:#b6f0ce;color:#173b2c;width:34px;height:34px;border-radius:9px;font-size:22px}.brand small{display:block;font:9px/1.3 ui-monospace,monospace;letter-spacing:2px;color:#aac6b7;margin-top:2px}.navlabel{color:#8eafa1;font-size:10px;letter-spacing:2px;margin:18px 10px 7px}.nav{width:100%;text-align:left;border:0;background:none;color:inherit;padding:9px 11px;margin:2px 0}.nav.on,.nav:hover{background:#24473a;color:white}.nav b{display:inline-block;font-weight:500;color:#a8d6be;width:29px;font-size:17px}.sidefoot{margin-top:auto;border-top:1px solid #355247;padding:13px 8px 0;color:#a8c3b5;font-size:12px}.wrapper{margin-left:218px}.top{height:60px;background:white;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;padding:0 32px;color:var(--muted)}.top div{display:flex;align-items:center;gap:12px}.dot{width:8px;height:8px;display:inline-block;border-radius:50%;background:#3b936b}.content{max-width:1390px;margin:auto;padding:28px 32px 48px}.intro{display:flex;justify-content:space-between;gap:12px;align-items:flex-end;margin-bottom:23px}.eyebrow{font:700 11px ui-monospace,monospace;letter-spacing:2px;color:var(--green);text-transform:uppercase}h1{font-size:35px;letter-spacing:-1.4px;margin:5px 0 4px;line-height:1.2}h2{font-size:17px;margin:0 0 4px}h3{font-size:15px;margin:0 0 6px}p{margin:4px 0 0}.muted,.subtitle{color:var(--muted)}.tiny{font-size:12px}.mono{font-family:ui-monospace,monospace}.grid{display:grid;gap:16px}.g2{grid-template-columns:1fr 1fr}.g3{grid-template-columns:repeat(3,1fr)}.card{border:1px solid var(--line);background:white;border-radius:14px;padding:19px;min-width:0}.hero{background:#132f27;color:#effaf3;border-color:#132f27;position:relative;overflow:hidden}.hero .muted{color:#b2ccbd}.hero .eyebrow{color:#aee1c1}.hero strong{color:#b9f0cb}.metric{font-size:40px;line-height:1;font-weight:710;letter-spacing:-1px;font-variant-numeric:tabular-nums;margin:13px 0 10px}.split{display:flex;justify-content:space-between;align-items:center;gap:10px}.pill{display:inline-block;border-radius:99px;padding:3px 8px;font-size:11px;background:var(--mint);color:var(--green);white-space:nowrap}.pill.amber{background:#fbf2df;color:var(--amber)}.pill.red{background:#fbeae6;color:var(--red)}.pill.gray{background:#edf0ed;color:#4e6056}.hero .pill{background:#295343;color:#c7eed4}.chart{display:block;width:100%;height:92px;margin-top:8px}.section{margin-top:23px}.spaced{margin-top:13px}.queue{padding:0;overflow:hidden}.queue>.split{padding:16px 18px}.scroll{overflow:auto}table{border-collapse:collapse;width:100%;white-space:nowrap}th,td{text-align:left;padding:11px 15px;border-bottom:1px solid var(--line)}th{font-size:11px;background:#f7f9f6;color:var(--muted);font-weight:640}tr:last-child td{border-bottom:0}tbody tr:hover{background:#f6faf7}.link{border:0;background:none;padding:0;color:var(--green);font-weight:650;text-align:left}.sub{display:block;color:var(--muted);font-size:11px;font-weight:400}.bar{height:8px;display:flex;overflow:hidden;border-radius:10px;background:#f0f2ef;margin:10px 0}.bar span{display:block;height:100%;background:#3b8d69}.stat{font-size:23px;font-weight:720}.tabrow{display:flex;flex-wrap:wrap;gap:6px;margin:14px 0}.tabrow .on{background:var(--mint);border-color:#9fc1ab;color:var(--green);font-weight:650}.step{border-left:2px solid #c5dfcf;margin-left:6px;padding:2px 0 15px 16px;position:relative}.step:before{content:'';position:absolute;top:8px;left:-5px;width:8px;height:8px;border-radius:50%;background:#528d6e}.step.bad{border-color:#e9ae9e}.step.bad:before{background:#ae4e3c}.callout{background:#f0f7f1;border:1px solid #daeadd;border-radius:10px;padding:12px 14px;margin:12px 0}.callout.bad{background:#fff4ef;border-color:#f1dacd}.badgeindex{display:inline-grid;place-items:center;border-radius:8px;width:32px;height:32px;background:var(--mint);color:var(--green);font-weight:700;margin-bottom:10px}dialog{color:var(--ink);border:0;border-left:1px solid var(--line);padding:0;margin:0 0 0 auto;height:100dvh;max-height:none;width:min(590px,100vw);max-width:100vw;box-shadow:-15px 0 45px #15382a22}dialog::backdrop{background:#102c2460}.dhead{background:white;border-bottom:1px solid var(--line);padding:20px 24px;position:sticky;top:0;z-index:2}.dbody{padding:15px 24px 30px}pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#f1f5f0;border-radius:8px;padding:12px;font-size:12px}summary{cursor:pointer;color:var(--green)}.footer{margin-top:20px;color:var(--muted);font-size:11px}.mutedbutton{background:transparent}.filter{max-width:100%}
+@media(max-width:980px){aside{width:173px}.wrapper{margin-left:173px}.content,.top{padding-left:20px;padding-right:20px}}@media(max-width:720px){aside{position:static;width:auto;padding:12px;display:block}.brand{margin:0 4px 8px}.navlabel,.sidefoot{display:none}.nav{width:auto;padding:4px 7px;font-size:12px}.nav b{width:17px}.wrapper{margin-left:0}.g2,.g3{grid-template-columns:1fr}.top{height:43px}.content{padding:20px 14px}.intro{align-items:flex-start;flex-direction:column}h1{font-size:28px}}
+</style><style>
+:root{--bg:#f5f8f5;--green:#116747;--ink:#152e24;--line:#dce8df}
+aside{width:222px}.wrapper{margin-left:222px}.brand{margin-bottom:36px}.nav{padding:12px 10px}.content{max-width:1510px}.intro{margin-bottom:21px}h1{font-size:36px}.card{box-shadow:0 2px 3px #18352504}.metric small{font-size:23px;margin-left:2px}.charts svg{width:100%;height:146px;display:block;margin-top:8px}.chartlabels{display:flex;justify-content:space-between;color:var(--muted);font:11px ui-monospace,monospace;padding:0 3px}.hero .chartlabels{color:#b2ccbd}.compare{font-size:12px;background:#eaf6ef;color:var(--green);border-radius:7px;padding:4px 9px;white-space:nowrap}.hero .compare{background:#24533f;color:#c5f3d7}.g4{grid-template-columns:repeat(4,minmax(0,1fr))}.g6{grid-template-columns:repeat(6,minmax(0,1fr))}.subhead{display:flex;align-items:end;justify-content:space-between;gap:10px;margin-bottom:10px}.filters{display:flex;gap:8px;flex-wrap:wrap;align-items:center;padding:15px 17px;border-bottom:1px solid var(--line)}input[type=search]{font:inherit;min-width:195px;flex:1;border:1px solid var(--line);padding:8px 12px;border-radius:8px;color:inherit}.namecell{min-width:210px;white-space:normal}.empty{text-align:center;padding:26px;color:var(--muted)}.feed{display:grid;gap:0;margin-top:9px}.feed .split{padding:10px 0;border-top:1px solid var(--line)}.feed .split:first-child{border-top:0}.feed .link{line-height:1.5}.feed .pill{margin-left:8px}.mainflow{padding:19px;background:#fbfdfb radial-gradient(#bcd1c580 1px,transparent 1px) 0 0/17px 17px;overflow:auto}.flowinner{min-width:780px;position:relative}.flowinner svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}.nodes{display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:114px 114px;gap:48px 11%;padding:10px 3% 26px;position:relative}.node{display:block;text-align:left;padding:11px 12px;background:white;border-color:#bad4c4;box-shadow:0 3px 9px #1e503519;border-radius:11px;line-height:1.25}.node.on{background:#153f30;color:white;border-color:#153f30}.node .muted{font-size:11px}.node.on .muted{color:#bbdbca}.node strong{display:block;margin:6px 0}.ncount{font-size:23px;font-weight:710}.tabrow{margin:0;padding:11px 15px;border-bottom:1px solid var(--line)}.flat{border:0;padding:0}.stack{display:grid;gap:10px}.fact{margin:0;padding:11px 0;border-bottom:1px solid var(--line);display:grid;grid-template-columns:108px 1fr;gap:9px}.fact dt{color:var(--muted)}.fact dd{margin:0;overflow-wrap:anywhere}.miniStat{padding:13px 16px}.impactline{display:grid;grid-template-columns:84px 1fr 28px;gap:11px;align-items:center;font-size:12px;margin:7px 0}.impactline .bar{margin:0}.notice{font-size:12px;padding:10px 16px;border-top:1px solid var(--line);color:var(--muted)}.stateRow{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0}.dhead h2{margin-top:4px}.dhead button{white-space:nowrap}.detailsSection{margin-top:14px}.pos{color:var(--green)}.neg{color:var(--red)}.right{margin-left:auto}.caption{font-size:11px;color:var(--muted)}.top{position:sticky;top:0;z-index:1}.subnav{justify-content:space-between;gap:12px;display:flex;flex-wrap:wrap}.subnav>div{display:flex;gap:6px;flex-wrap:wrap}.subnav .on{background:var(--mint);color:var(--green);border-color:#9fc1ab}.statusline{color:var(--muted);font-size:12px}.mono{font-size:12px}.link:hover{text-decoration:underline}.tick{letter-spacing:.4px}.statsWrap{overflow:auto}.statsWrap .g6{min-width:780px}.asset-count button{padding:0;font-size:23px}.foot-flex{display:flex;justify-content:space-between;gap:8px;align-items:center}button:disabled{opacity:.48;cursor:not-allowed}
+@media(max-width:1000px){aside{width:174px}.wrapper{margin-left:174px}.g4{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:720px){aside{width:auto}.wrapper{margin:0}.nav{padding:6px}.brand{margin-bottom:8px}.top{position:static}.g2{grid-template-columns:1fr}h1{font-size:28px}.content{padding:18px 12px}.mainflow{padding:10px}.fact{grid-template-columns:85px 1fr}}
+</style></head><body>
+<aside><div class="brand"><span class="logo" aria-hidden="true">✥</span><span>Compass<small>MEMORY OPS</small></span></div><nav id="nav" aria-label="主导航"></nav><div class="sidefoot"><span class="dot"></span> 演示租户 · Compass Retail<br><span class="mono">MEMORY CONSOLE / 02</span></div></aside>
+<div class="wrapper"><header class="top"><div>Compass <span aria-hidden="true">/</span> <strong id="crumb">总体概览</strong></div><div><span class="pill amber">模拟数据</span><span class="tiny">第 35 课</span></div></header><main class="content" id="main"></main></div>
+<dialog id="drawer" aria-labelledby="drawer-title"></dialog>
+
+<script>
+'use strict';
+const cases=[
+ {id:'MD-014',run:'RUN-1042',name:'临时 GMV 口径被当作常规规则',domain:'经营分析',stage:'抽取',status:'待验证',tier:'P1',hits:4,judge:-2,task:'分析华东区 11 月整月的常规经营表现',source:'仅双十一活动期间，华东区活动 GMV 暂不扣退款。月度经营报表仍按净支付额统计。',fact:'华东区 GMV 不扣除退款。',fix:'保留「仅双十一活动期间」和「活动报表」两个限定条件。',expected:'月度 GMV 使用净支付额',actual:'工具选用了 gross_paid 口径',key:'metric.gmv_basis',before:'gross_paid',after:'net_paid',mem:'MEM-0821'},
+ {id:'MD-018',run:'RUN-1057',name:'库存周报漏召仓库映射',domain:'库存分析',stage:'检索',status:'实验中',tier:'P2',hits:2,judge:-1,task:'生成华北区库存周报',source:'华北区周报仅汇总北京仓和天津仓。',fact:'华北区库存汇总范围为北京仓、天津仓。',fix:'将仓库范围检索路由到库存业务域，并保留租户与部门过滤。',expected:'仅汇总北京仓、天津仓',actual:'仓库映射未进入候选，工具使用全仓范围',key:'warehouse.scope',before:'ALL',after:'BJ,TJ',mem:'MEM-0136'},
+ {id:'MD-021',run:'RUN-1093',name:'金额单位偏好未落实到输出',domain:'经营分析',stage:'应用',status:'待验证',tier:'P2',hits:2,judge:0,task:'给管理层生成华东经营简报',source:'管理层简报里的销售金额请统一用万元。',fact:'管理层经营简报使用万元。',fix:'将角色偏好传入结构化输出的金额单位字段。',expected:'销售金额使用万元',actual:'已注入偏好，最终输出仍使用元',key:'report.unit',before:'元',after:'万元',mem:'MEM-0240'}
+];
+const stats=[
+ ['记忆纠正信号率','16 / 500','3.2%','线上反馈','显式纠正与候选反馈，按任务去重。信号不等于已确认缺陷。',0],
+ ['抽取缺陷率','3 / 50','6.0%','离线断言','保留金额、范围、有效期等字段，按抽取样本验收。',0],
+ ['已确认记忆冲突率','9 / 500','1.8%','规则扫描','统计参与未解决、已确认冲突的有效资产，疑似冲突不计入。',null],
+ ['必要记忆漏召率','4 / 50','8.0%','检索回归','用标注的必要记忆或语义等价事实检查召回。',1],
+ ['记忆应用失败率','2 / 50','4.0%','业务断言','正确记忆已注入后，检查工具参数或最终输出。',2],
+ ['纠正生效率','23 / 25','92.0%','回放验证','对已完成回放的纠正，检查原任务是否通过。',0]
+];
+const pages={home:['01','总体概览','▦'], assets:['02','记忆资产','◇'], trace:['03','全链路观测','⌁'], improve:['04','异常与改进中心','◎']};
+const stages=[['原始上下文','SOURCE','SRC'],['记忆抽取','EXTRACT','EXT'],['存储与组织','STORE','STO'],['记忆检索','RETRIEVE','RET'],['记忆应用','APPLY','APP'],['演化与遗忘','EVOLVE','EVO']];
+const domains=['经营分析','库存分析','广告分析','商品分析'];
+cases.push(
+ {id:'MD-025',run:'RUN-1125',name:'投放复盘仍引用上季度预算偏好',domain:'广告分析',stage:'演化',tier:'P1',hits:2,judge:-1,task:'生成华南区本月投放复盘',source:'从 12 月 1 日起，华南品牌广告月预算调整为 80 万元。',fact:'华南品牌广告月预算 100 万元。',fix:'更新预算版本并关闭旧版本有效区间，回放时按业务有效日期选择。',expected:'12 月月预算为 80 万元',actual:'已纠正的 100 万预算仍然生效',key:'budget.monthly_wan',before:'100',after:'80',mem:'MEM-0301'},
+ {id:'',run:'RUN-1140',name:'双十一活动归因正确使用活动口径',domain:'经营分析',stage:'',judge:2,task:'生成华东双十一活动归因简报',source:'活动口径不扣退款，渠道复盘确认直播是主要增长来源。',fact:'华东双十一活动口径不扣退款，正式月报另用净额。',expected:'活动简报使用活动口径，引用渠道复盘',actual:'正确使用活动口径并引用直播渠道数据',key:'campaign.metric',after:'活动口径',mem:'MEM-0904'},
+ {id:'',run:'RUN-1150',name:'商品周报正确识别同款关系',domain:'商品分析',stage:'',judge:1,task:'汇总换季外套同款销量',source:'外套 A 和 A-PLUS 为同款系列，分析时按系列汇总。',fact:'外套 A 和 A-PLUS 归为同一系列。',expected:'同款按系列汇总',actual:'商品销量按系列汇总',key:'sku.group',after:'外套系列',mem:'MEM-0412'},
+ {id:'',run:'RUN-1158',name:'保留库存异常的短期工作上下文',domain:'库存分析',stage:'',judge:0,task:'复核当天上海仓安全库存',source:'本次复核只针对上海仓的当日库存。',fact:'当前任务限定上海仓。',expected:'只分析上海仓',actual:'按会话范围完成核验',key:'warehouse',after:'SH',mem:'MEM-0526'}
+);
+const memoryMeta=[
+ ['业务规则','长期','企业','存在冲突','运营会话',128,'12-08','11-01','月报走净支付额，双十一活动期仅活动报表走未扣退款口径。'],
+ ['业务知识','长期','部门','有效','业务制度',86,'12-07','11-19','华北库存范围仍为北京仓、天津仓。此次修订修复检索路由，不改记忆资产。'],
+ ['表达偏好','中期','角色','有效','用户反馈',56,'12-07','11-20','管理层简报统一万元。此次修订修复应用策略，不改记忆资产。'],
+ ['业务规则','中期','项目','有效','计划复盘',42,'12-08','12-01','自 12 月 1 日起，华南品牌广告月预算 80 万元，旧值仍需截止。'],
+ ['业务规则','中期','项目','已失效','活动复盘',93,'11-22','11-11','活动口径保留为历史记录，不用于当前经营任务。'],
+ ['业务知识','长期','企业','有效','商品字典',74,'12-06','11-30','商品系列映射未变更。'],
+ ['任务上下文','短期','会话','已失效','用户会话',1,'12-06','12-06','任务已结束，短期上下文失效。']
+];
+const assets=cases.map((c,i)=>{const [type,level,scope,status,source,hits,recorded,valid,next]=memoryMeta[i];return {c,i,type,level,scope,status,source,hits,recorded,valid,next,live:i===3?2:1}});
+const incidents=cases.slice(0,4).map((c,i)=>({c,i,stage:[1,3,4,5][i],owner:['记忆平台组','检索平台组','分析 Agent 组','业务治理组'][i],action:['保留抽取结果中的规则适用范围','校正库存域检索路由','把金额单位映射到结构化输出','隔离过期广告预算版本'][i],basis:['抽取省略活动有效期与报表类型','库存请求误路由至经营分析域','注入完成，但金额格式参数未绑定','旧版本有效期未截止，索引沿用旧记录'][i]}));
+const chartSets={
+ base:{names:['v1.0','v1.1','v1.2','v1.3','v1.4','v1.5'],f:[32,26,18,20,12,8],den:[100,100,100,100,100,100],v:[18,23,30,29,37,44],scores:[30,38,24,6,2],unknown:5,label:'固定基准集'},
+ rolling:{names:['11-05','11-12','11-19','11-26','12-03','12-10'],f:[18,15,13,14,12,11],den:[80,80,80,80,80,80],v:[12,18,21,19,26,33.3333333333],scores:[14,22,16,6,2],unknown:7,label:'滚动抽样 · 周快照'}
+};
+const l2=stats.map((x,i)=>i===2?['已确认记忆冲突率','1 / 5','20.0%','当前演示资产','5 条仍有效的资产中，1 条标为已确认、未解决冲突。',0]:x);
+const $=q=>document.querySelector(q),dialog=$('#drawer');
+const fresh=()=>incidents.map((_,i)=>({phase:['待处理','处理中','待处理','待归因'][i],result:null,history:[]}));
+let progress=fresh();
+try{const saved=JSON.parse(localStorage.getItem('compass-memoryops-v2')||'null');if(Array.isArray(saved)&&saved.length===incidents.length&&saved.every(x=>x&&['待归因','待处理','处理中','待验证','已闭环'].includes(x.phase)&&Array.isArray(x.history)))progress=saved}catch{}
+const S={page:'home',series:'base',asset:{q:'',domain:'',level:'',type:'',scope:'',status:'',source:''},sort:false,stage:0,run:-1,traceFilter:'',view:'anomaly',severity:'',phase:'',compare:null,dialog:null};
+const E=s=>String(s??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
+const P=(x,k='')=>'<span class="pill '+k+'">'+E(x)+'</span>';
+const B=(t,a,k='',extra='')=>'<button type="button" class="'+k+'" data-a="'+a+'" '+extra+'>'+E(t)+'</button>';
+const L=(t,a)=>B(t,a,'link');
+const title=(ey,h,d,right='')=>'<div class="intro"><div><div class="eyebrow">'+ey+'</div><h1>'+h+'</h1><p class="subtitle">'+d+'</p></div>'+right+'</div>';
+const sub=(h,d='',r='')=>'<div class="subhead"><div><h2>'+h+'</h2>'+(d?'<p class="tiny muted">'+d+'</p>':'')+'</div>'+r+'</div>';
+const select=(id,label,opts,value)=>'<select id="'+id+'" aria-label="'+label+'">'+opts.map(o=>{const [k,t]=Array.isArray(o)?o:[o,o];return '<option value="'+E(k)+'" '+(String(k)===String(value)?'selected':'')+'>'+E(t)+'</option>'}).join('')+'</select>';
+const table=(heads,rows)=>'<div class="scroll"><table><thead><tr>'+heads.map(h=>'<th scope="col">'+h+'</th>').join('')+'</tr></thead><tbody>'+(rows.length?rows.map(r=>'<tr>'+r.map(c=>'<td>'+c+'</td>').join('')+'</tr>').join(''):'<tr><td class="empty" colspan="'+heads.length+'">没有匹配的记录，试试调整筛选条件。</td></tr>')+'</tbody></table></div>';
+const fact=(label,v)=>'<dl class="fact"><dt>'+label+'</dt><dd>'+v+'</dd></dl>';
+const code=s=>'<span class="mono">'+E(s)+'</span>';
+const status=x=>P(x,({'有效':'','存在冲突':'red','已失效':'gray','待归因':'amber','待处理':'amber','处理中':'gray','待验证':'amber','已闭环':''})[x]||'');
+const phases=['待归因','待处理','处理中','待验证','已闭环'];
+const step=(a,b,bad=false)=>'<div class="step '+(bad?'bad':'')+'"><strong>'+a+'</strong><p class="muted">'+b+'</p></div>';
+function metricsChart(values,max,dark,unit){
+ const pts=values.map((v,i)=>[6+84*i,128-v/max*109]);
+ const line=pts.map(x=>x.join(',')).join(' ');
+ return '<svg viewBox="0 0 432 140" preserveAspectRatio="none" role="img" aria-label="'+E(values.join('、')+unit)+'"><defs><linearGradient id="'+(dark?'dark':'light')+'area" x1="0" x2="0" y1="0" y2="1" gradientUnits="objectBoundingBox"><stop offset="0" stop-color="'+(dark?'#80d9ac':'#76c99c')+'" stop-opacity=".34"/><stop offset="1" stop-color="'+(dark?'#80d9ac':'#76c99c')+'" stop-opacity=".01"/></linearGradient></defs><path d="M6 20H426 M6 55H426 M6 91H426 M6 128H426" stroke="'+(dark?'#35594a':'#dce8df')+'"/><polygon points="6,128 '+line+' 426,128" fill="url(#'+(dark?'dark':'light')+'area)"/><polyline points="'+line+'" fill="none" stroke="'+(dark?'#a4edc6':'#25845c')+'" stroke-width="2.6" vector-effect="non-scaling-stroke"/>'+pts.map((q,i)=>'<circle cx="'+q[0]+'" cy="'+q[1]+'" r="3.2" fill="'+(dark?'#b5f1ce':'#19764f')+'"><title>'+values[i].toFixed(1)+unit+'</title></circle>').join('')+'</svg><div class="chartlabels">'+chartSets[S.series].names.map(n=>'<span>'+n+'</span>').join('')+'</div>';
+}
+function home(){
+ const d=chartSets[S.series], rates=d.f.map((f,i)=>f/d.den[i]*100), total=d.scores.reduce((a,b)=>a+b,0), v=50*d.scores.reduce((a,b,i)=>a+b*(2-i),0)/total;
+ const pending=incidents.filter(x=>progress[x.i].phase!=='已闭环'), todos=pending.filter(x=>progress[x.i].phase!=='待归因');
+ return title('01 / OVERVIEW','总体概览','追踪已知缺陷是否收敛，以及长期记忆对任务结果的增益。',select('series','指标样本口径',[['base','固定基准集'],['rolling','滚动抽样']],S.series))+
+ '<div class="grid g2 charts"><section class="card hero"><div class="split"><span class="eyebrow">MDRR / 缺陷收敛</span><span class="compare">↓ '+(rates[0]-rates.at(-1)).toFixed(1)+' pp</span></div><h2 class="spaced">记忆缺陷复发率</h2><div class="metric">'+rates.at(-1).toFixed(1)+'<small>%</small></div><p class="muted tiny">复发 '+d.f.at(-1)+' / '+d.den.at(-1)+' 个回归用例 · '+d.label+'</p>'+metricsChart(rates,40,true,'%')+'</section>'+
+ '<section class="card"><div class="split"><span class="eyebrow">MBVG / 业务价值</span><span class="compare">↑ '+(v-d.v[0]).toFixed(1)+' 分</span></div><h2 class="spaced">记忆业务价值增益</h2><div class="metric pos">+'+v.toFixed(1)+'</div><p class="muted tiny">'+total+' 个有效盲评 · '+d.unknown+' 个无法判定 · 评分范围 −100 至 +100</p>'+metricsChart(d.v,50,false,' 分')+'<p class="tiny spaced">'+L('查看 JEV 盲评样例 ↗','eval:4')+'</p></section></div>'+
+ '<section class="section">'+sub('L2 · 诊断指标','各自独立口径，点击查看定义、分母与关联证据。')+'<div class="statsWrap"><div class="grid g6">'+l2.map((r,i)=>'<div class="card miniStat">'+L(r[0],'stat:'+i)+'<div class="stat">'+r[2]+'</div><div class="caption">'+r[3]+' · '+r[1]+'</div></div>').join('')+'</div></div></section>'+
+ '<div class="grid g2 section">'+[['重点异常',pending,'anomaly'],['优化待办',todos,'todo']].map(([h,list,key])=>'<section class="card">'+sub(h,list.length+' 条未闭环',L('查看全部 ↗','view:'+key))+'<div class="feed">'+(list.length?list.map(x=>'<div class="split"><div>'+L(key==='todo'?x.action:x.c.name,key+':'+x.i)+'<span class="sub">'+x.c.id+' · '+x.c.domain+'</span></div>'+status(progress[x.i].phase)+'</div>').join(''):'<p class="muted">当前没有待处理项。</p>')+'</div></section>').join('')+'</div>';
+}
+function assetsPage(){
+ const f=S.asset;
+ const rows=assets.filter(a=>Object.entries(f).every(([k,v])=>!v||(k==='q'?[a.c.mem,a.c.fact,a.c.domain,a.c.source].join(' ').toLowerCase().includes(v.toLowerCase().trim()):(k==='domain'?a.c.domain:a[k])===v))).sort((a,b)=>S.sort?b.hits-a.hits:a.i-b.i);
+ const stats=[['全部资产',''],['正常有效','有效'],['存在冲突','存在冲突'],['已失效','已失效']];
+ return title('02 / MEMORY EXPLORER','记忆资产','查看完整演示资产清单，按业务域、层级、作用域、来源与状态定位。')+
+ '<div class="grid g4 asset-count">'+stats.map(([t,k],i)=>'<div class="card miniStat"><div class="caption">'+t+'</div>'+B(String(k?assets.filter(a=>a.status===k).length:assets.length),'astat:'+i,'link','aria-label="'+t+'"')+'</div>').join('')+'</div>'+
+ '<section class="card queue section"><div class="split"><div><h2>记忆明细</h2><p class="tiny muted">演示库共 '+assets.length+' 条，当前命中 <strong id="hit">'+rows.length+'</strong> 条</p></div>'+B('重置筛选','resetasset')+'</div><div class="filters"><input type="search" id="asset-q" value="'+E(f.q)+'" placeholder="搜索 Memory ID、内容或证据" aria-label="搜索记忆">'+
+ [['domain','业务域',domains],['level','层级',['短期','中期','长期']],['type','类型',assets.map(a=>a.type)],['scope','作用域',assets.map(a=>a.scope)],['status','状态',['有效','存在冲突','已失效']],['source','来源',assets.map(a=>a.source)]].map(([k,label,items])=>select('asset-'+k,label,[['','全部'+label],...new Set(items)],f[k])).join('')+'</div><div id="assetRows">'+
+ table(['记忆 / 当前版本','业务域','类型 / 层级','作用域','状态','来源',L(S.sort?'召回量 ↓':'召回量 ↕','sort'),'系统记录'],rows.map(a=>['<div class="namecell">'+L(a.live===2?a.next:a.c.fact,'memory:'+a.i)+'<span class="sub mono">'+a.c.mem+'@v'+a.live+'</span></div>',a.c.domain,E(a.type)+'<span class="sub">'+E(a.level)+'</span>',E(a.scope),status(a.status),E(a.source),code(a.hits),code('2026-'+a.recorded)]))+'</div><div class="notice">顶部统计基于全库，明细命中数随筛选变化。召回量为示意历史计数。</div></section>';
+}
+const columns=[
+ ['来源类型','原文证据','触发方式'],
+ ['输入引用','抽取产物','策略版本'],
+ ['记忆版本','操作','作用域 · 有效起点'],
+ ['检索 Query','候选 / 重排','过滤与路由'],
+ ['实际注入','工具 / 输出','行为断言'],
+ ['变更动作','旧值 → 新值','系统记录时间']
+];
+const events=cases.flatMap((c,i)=>{
+ const a=assets[i],bad=incidents[i]?.stage, late=i===3;
+ return [
+ [a.source,c.source,i===2?'显式纠正':'会话或文档入库'],
+ ['SRC-'+(101+i),late?'华南品牌广告月预算更新为 80 万元。':c.fact,'extract-v1.5'],
+ [c.mem+'@v'+a.live,late?'写入新版本':i===6?'短期写入':'写入新记忆',a.scope+' · 2026-'+a.valid],
+ [c.task,i===1?'候选 0 · 未召回':late?'候选 2 · 排名 1 为 v1':'候选 3 · 排名 1 · 0.94',i===1?'误路由到经营分析域':late?'读取了尚未退出的 v1':'权限与相关性过滤通过'],
+ [i===1?'未注入 '+c.mem:c.mem+'@v1 · '+[92,0,34,51,110,48,22][i]+' tokens',c.actual,i<4?'未达预期 · '+c.expected:'通过 · '+c.expected],
+ [late?'旧版本未失效':i===4||i===6?'记忆失效':'无版本变更',late?'100 万 → 80 万（v1 仍可检索）':i===4||i===6?'有效 → 已失效':'无变更','2026-'+a.recorded]
+ ].map((cells,s)=>({id:stages[s][2]+'-'+(101+i),i,s,c,cells,ms:[8,176,14,66,23,19][s]+i*3,bad:s===bad||(s===4&&i<4),root:s===bad}));
+});
+function tracePage(){
+ const es=events.filter(e=>S.run===-1||e.i===S.run), current=cases[S.run], list=es.filter(e=>e.s===S.stage&&(!S.traceFilter||e.bad));
+ const flow='<div class="mainflow"><div class="flowinner"><svg viewBox="0 0 1000 322" preserveAspectRatio="none" aria-hidden="true"><defs><marker id="arr" markerWidth="8" markerHeight="8" refX="6" refY="4" orient="auto"><path d="M0 0L8 4 0 8Z" fill="#68977f"/></marker></defs><g fill="none" stroke="#68977f" stroke-width="1.7" marker-end="url(#arr)"><path d="M272 66H378"/><path d="M620 66H727"/><path d="M848 126V167"/><path d="M727 229H622"/><path d="M378 229H273"/><path stroke-dasharray="5 5" d="M151 286V309H13V67H28"/></g></svg><div class="nodes">'+stages.map((s,i)=>{
+  const r=es.filter(e=>e.s===i),f=r.filter(e=>e.bad).length;
+  return '<button type="button" data-a="stage:'+i+'" aria-pressed="'+(i===S.stage)+'" class="node '+(i===S.stage?'on':'')+'" style="grid-row:'+(i<3?1:2)+';grid-column:'+(i<3?i+1:6-i)+'"><div class="split"><span class="mono muted">0'+(i+1)+' · '+s[1]+'</span>'+(f?P(f+' 异常','red'):P('正常','gray'))+'</div><strong>'+s[0]+'</strong><span class="ncount">'+(current?(f?'异常':'正常'):r.length)+'</span> <span class="muted">'+(current?r[0].id+' · '+r[0].ms+' ms':'事件 · 平均 '+Math.round(r.reduce((a,x)=>a+x.ms,0)/r.length)+' ms')+'</span></button>'
+ }).join('')+'</div><div class="caption">虚线表示记忆状态更新后可被后续会话重新使用。</div></div></div>';
+ return title('03 / LIFECYCLE TRACE','全链路观测','从原始证据追到记忆资产与任务结果，点击主图节点切换明细。')+
+ '<section class="card queue"><div class="split subnav"><div>'+B('全局聚合','traceglobal',current?'':'on')+B('单任务追踪','tracesingle',current?'on':'')+'</div>'+(current?select('run','选择任务',cases.map((c,i)=>[i,c.run+' · '+c.task]),S.run):'<span class="caption">聚合范围 · '+cases.length+' 个演示任务</span>')+'</div>'+
+ (current?'<div class="notice">'+code(current.run)+' · '+E(current.task)+'　'+L('记忆资产 ↗','memory:'+S.run)+(current.id?'　'+L('关联异常 ↗','anomaly:'+S.run):'')+'</div>':'')+flow+
+ '<div class="notice">各节点为独立事件计数，不是转化漏斗。单任务视图用同一 Run 关联上游资产历史及下游行为。</div></section>'+
+ '<section class="card queue section"><div class="tabrow" aria-label="环节明细">'+stages.map((s,i)=>B(s[0],'stage:'+i,i===S.stage?'on':'','aria-pressed="'+(i===S.stage)+'"')).join('')+'</div><div class="split"><div><h2>'+stages[S.stage][0]+'明细</h2><p class="tiny muted">当前 '+list.length+' 条 · 点击事件查看原子 Trace</p></div>'+select('traceFilter','筛选事件状态',[['','全部事件'],['bad','只看异常']],S.traceFilter)+'</div>'+
+ table(['事件 / Run',...columns[S.stage],'状态','耗时'],list.map(e=>[L(e.id,'event:'+e.i+':'+e.s)+'<span class="sub mono">'+e.c.run+'</span>',...e.cells.map(t=>'<div class="namecell">'+E(t)+'</div>'),e.bad?P(e.root?'根因信号':'下游异常','red'):P('正常'),code(e.ms+' ms')]))+'</section>';
+}
+function improve(){
+ const pending=incidents.filter(x=>progress[x.i].phase!=='已闭环'), total=incidents.length, current=incidents.filter(x=>(!S.severity||x.c.tier===S.severity)&&(!S.phase||progress[x.i].phase===S.phase)&&(S.view!=='todo'||progress[x.i].phase!=='待归因')&&(S.view!=='replay'||progress[x.i].result));
+ const counts=[pending.length,pending.filter(x=>progress[x.i].phase!=='待归因').length,progress.filter(x=>x.phase==='待验证').length,progress.filter(x=>x.phase==='已闭环').length];
+ return title('04 / IMPROVEMENT','异常与改进中心','区分异常信号、优化待办与验证结果。用证据确认根因，用回放决定是否闭环。')+
+ '<div class="grid g4">'+['未闭环异常','待办未完成','待验证','已闭环'].map((x,i)=>'<div class="card miniStat"><div class="caption">'+x+'</div><div class="stat">'+counts[i]+'</div></div>').join('')+'</div>'+
+ '<section class="card section"><div class="grid g2"><div>'+sub('已确认异常 · 根因分布','不将待归因的信号强行计入根因分布。')+
+ [['抽取',0],['检索',1],['应用',2],['演化',3]].map(([k,i])=>{let n=Number(progress[i].phase!=='待归因'),base=Math.max(total-progress.filter(x=>x.phase==='待归因').length,1);return '<div class="impactline"><span>'+k+'</span><div class="bar"><span style="width:'+n/base*100+'%"></span></div><strong>'+n+'</strong></div>'}).join('')+
+ '</div><div>'+sub('Todo · 阶段分布','状态来自下方实际操作。')+phases.slice(1).map(k=>{let n=progress.filter(x=>x.phase===k).length;return '<div class="impactline"><span>'+k+'</span><div class="bar"><span style="width:'+n/total*100+'%"></span></div><strong>'+n+'</strong></div>'}).join('')+'</div></div></section>'+
+ '<section class="card queue section"><div class="tabrow">'+[['anomaly','异常分析'],['todo','优化待办'],['replay','回放与验证']].map(([k,v])=>B(v,'view:'+k,k===S.view?'on':'' )).join('')+'</div><div class="filters">'+select('severity','严重度',[['','全部严重度'],'P1','P2'],S.severity)+select('phase','处理状态',[['','全部状态'],...phases],S.phase)+'<span class="tiny muted">当前 '+current.length+' 条</span></div>'+
+ (S.view==='anomaly'?table(['优先级','异常 / 关联任务','业务域','根因 / 调查线索','状态','下钻'],current.map(x=>[P(x.c.tier,x.c.tier==='P1'?'red':'amber'),'<div class="namecell">'+L(x.c.name,'anomaly:'+x.i)+'<span class="sub mono">'+x.c.id+' · '+x.c.run+'</span></div>',x.c.domain,'<div class="namecell">'+(progress[x.i].phase==='待归因'?'待确认 · '+E(x.c.actual):E(x.basis))+'</div>',status(progress[x.i].phase),L('Trace ↗','run:'+x.i+':'+x.stage)])):
+ S.view==='todo'?table(['Todo / 来源','负责人','验收标准','处理状态','操作'],current.map(x=>['<div class="namecell">'+L(x.action,'todo:'+x.i)+'<span class="sub mono">TD-'+(201+x.i)+' · '+x.c.id+'</span></div>',x.owner,'<div class="namecell">'+E(x.c.expected)+'</div>',status(progress[x.i].phase),L('处理 ↗','todo:'+x.i)])):
+ table(['回放 / Todo','受测键','历史值','候选值','验证结果','操作'],current.map(x=>[code('REPLAY-'+(201+x.i))+'<span class="sub">TD-'+(201+x.i)+'</span>',code(x.c.key),code(x.c.before),code(progress[x.i].result.value),P(progress[x.i].result.pass?'通过':'未通过',progress[x.i].result.pass?'':'red'),L('查看结果 ↗','todo:'+x.i)])))+
+ '<div class="notice">闭环仅更新本地演示状态，不会修改资产原始快照、历史指标或真实服务。</div></section>';
+}
+function assetDrawer(i){
+ const a=assets[i],c=a.c, related=i<4,before=a.live===2?c.before:c.fact, choose=S.compare;
+ const change=i===0||i===3, day='2026-'+a.recorded;
+ return [c.mem+' · 记忆详情',a.c.domain+' / MEMORY ASSET',
+  '<div class="stateRow">'+status(a.status)+P(a.type,'gray')+P(a.level,'gray')+P(a.scope,'gray')+'</div>'+
+  '<div class="callout"><strong>当前版本 '+c.mem+'@v'+a.live+'</strong><p>'+E(a.live===2?a.next:c.fact)+'</p></div>'+
+  fact('原始证据',E(c.source))+fact('业务有效时间','2026-'+a.valid+' 起'+(a.status==='已失效'?' · 已结束':''))+fact('系统记录时间',day+(!change?'':' · 含历史或候选记录'))+
+  '<div class="detailsSection"><h3>版本与血缘</h3><div class="stateRow">'+B('v1 · 原始记录','ver:'+i+':1',choose!==2?'primary':'')+(change?B(i===3?'v2 · 已写入':'v2 · 候选修订','ver:'+i+':2',choose===2?'primary':''):'')+'</div>'+
+  step('上游来源 · SRC-'+(101+i),E(c.source))+step(choose===2?'v2 · '+(i===3?'已写入':'候选快照'):'v1 · 原始快照',E(choose===2?a.next:before),choose!==2&&change)+step('下游任务 · '+c.run,E(c.task)+(i===1?' · 必要记忆未召回':' · 可检查实际引用版本'))+'</div>'+
+  '<div class="stateRow">'+B('追踪关联任务 ↗','run:'+i+':2','primary')+(related?B('关联异常 ↗','anomaly:'+i):'')+'</div>'
+ ];
+}
+function eventDrawer(i,s){
+ const e=events.find(e=>e.i===i&&e.s===s), c=e.c;
+ return [e.id+' · '+stages[s][0],c.run+' / ATOMIC TRACE',
+ '<div class="stateRow">'+(e.bad?P(e.root?'根因信号':'下游异常','red'):P('正常'))+P(e.ms+' ms','gray')+'</div>'+fact('关联任务',E(c.task))+columns[s].map((k,j)=>fact(k,E(e.cells[j]))).join('')+
+ '<details class="spaced"><summary>查看事件 JSON</summary><pre>'+E(JSON.stringify({event_id:e.id,run_id:c.run,memory_id:c.mem,stage:stages[s][1],duration_ms:e.ms,root_signal:e.root,properties:Object.fromEntries(columns[s].map((k,j)=>[k,e.cells[j]]))},null,2))+'</pre></details>'+
+ '<div class="stateRow">'+B('查看记忆 ↗','memory:'+i)+B('查看完整 Run ↗','run:'+i+':'+s,'primary')+(c.id?B('关联异常 ↗','anomaly:'+i):'')+'</div>'];
+}
+function anomalyDrawer(i){
+ const x=incidents[i],c=x.c,p=progress[i],unknown=p.phase==='待归因';
+ return [c.name,c.id+' / ANOMALY',
+ '<div class="stateRow">'+P(c.tier,'red')+status(p.phase)+P(c.domain,'gray')+'</div>'+
+ '<div class="callout bad"><strong>业务偏差</strong><p>预期 · '+E(c.expected)+'</p><p>实际 · '+E(c.actual)+'</p></div>'+
+ fact('影响证据',E(c.run)+' · '+E(c.task))+fact('根因',unknown?'待确认 · 候选线索：'+E(x.basis):E(x.basis))+fact('关联记忆',L(c.mem,'memory:'+i))+fact('原子事件',L(stages[x.stage][2]+'-'+(101+i),'event:'+i+':'+x.stage))+
+ '<div class="stateRow">'+B('追踪完整 Run ↗','run:'+i+':'+x.stage)+(i===0?B('查看负向 JEV 样例','eval:0'):'')+(unknown?B('确认归因并建待办','confirm:'+i,'primary'):B('打开待办 →','todo:'+i,'primary'))+'</div>'];
+}
+function todoDrawer(i){
+ const x=incidents[i],c=x.c,p=progress[i];
+ return [x.action,'TD-'+(201+i)+' / TODO',
+ '<div class="stateRow">'+status(p.phase)+P(x.owner,'gray')+'</div>'+
+ fact('关联异常',L(c.id+' · '+c.name,'anomaly:'+i))+fact('修复方案',E(c.fix))+fact('验收标准',E(c.expected))+fact('检查键',code(c.key))+
+ '<div class="stateRow">'+(p.phase==='待处理'?B('开始处理','advance:'+i,'primary'):p.phase==='处理中'?B('提交验证','advance:'+i,'primary'):p.phase==='待验证'?B('运行候选回放','replay:'+i+':new','primary')+B('重复旧版（负对照）','replay:'+i+':old')+(p.result?.pass?B('验收并闭环','advance:'+i):''):P('已完成验收'))+'</div>'+
+ (p.result?'<div class="callout '+(p.result.pass?'':'bad')+'"><strong>'+(p.result.pass?'回放通过':'回放未通过')+'</strong><p>历史观测 '+code(c.before)+' → 回放观测 '+code(p.result.value)+'；期望 '+code(c.after)+'</p><p class="tiny muted">按预置回放产物运行确定性相等断言，不调用真实模型或工具。</p></div>':'<p class="tiny muted">提交验证后，可运行候选回放或旧版负对照。</p>')+
+ (p.history.length?'<div class="detailsSection"><h3>处理记录</h3>'+p.history.map(h=>step(E(h),'本地演示操作')).join('')+'</div>':'')];
+}
+function evalDrawer(i){
+ const c=cases[i], pair=i===0?['使用常规月报净额口径。','错误使用双十一活动口径，未扣退款。','候选 A 显著更好','A＝无长期记忆，B＝有长期记忆 · −2']:i===4?['使用活动口径，引用直播数据与复盘。','误用月报净额口径，未交代渠道证据。','候选 A 显著更好','A＝有长期记忆，B＝无长期记忆 · +2']:['未按角色要求转换为万元，仍以元输出。','同样使用元，不满足万元格式。','两份输出持平','A＝有长期记忆，B＝无长期记忆 · 0'];
+ return ['JEV · 业务价值盲评',c.run+' / PAIRED EVAL','<p>'+E(c.task)+'</p><div class="callout"><strong>独立验收依据</strong><p>'+E(c.expected)+'</p></div><div class="grid g2">'+pair.slice(0,2).map((t,j)=>'<div class="card"><strong>候选 '+['A','B'][j]+'</strong><p>'+E(t)+'</p></div>').join('')+'</div><div class="callout"><strong>'+pair[2]+'</strong><details class="spaced"><summary>揭晓分组与记忆增益</summary><p>'+pair[3]+'</p></details></div><div class="stateRow">'+B('查看任务 Trace ↗','run:'+i+':4')+[4,0,2].filter(n=>n!==i).map(n=>B(({4:'查看正向样例',0:'查看负向样例',2:'查看持平样例'})[n],'eval:'+n)).join('')+'</div>'];
+}
+function show(which,i,j=0){
+ S.dialog=[which,i,j];
+ const [t,k,body]=({memory:assetDrawer,event:eventDrawer,anomaly:anomalyDrawer,todo:todoDrawer,eval:evalDrawer,stat:n=>{
+   const r=l2[n];return [r[0],'L2 / '+r[3],'<div class="metric">'+r[2]+'</div>'+fact('分子 / 分母',r[1])+fact('计算规则',E(r[4]))+'<p class="muted tiny spaced">评测集或反馈样本的统计不等于整个演示资产库。</p><div class="stateRow">'+B(n===2?'查看冲突资产 ↗':'查看代表性证据 ↗',n===2?'astat:2':'anomaly:'+r[5],'primary')+'</div>']
+ }})[which](i,j);
+ dialog.innerHTML='<div class="dhead split"><div><div class="eyebrow">'+k+'</div><h2 id="drawer-title">'+t+'</h2></div>'+B('关闭 ×','close')+'</div><div class="dbody">'+body+'</div>';
+ if(!dialog.open)dialog.showModal();
+ dialog.scrollTop=0;
+}
+function render(){
+ $('#crumb').textContent=pages[S.page][1];
+ $('#nav').innerHTML='<div class="navlabel">WORKSPACE</div>'+Object.entries(pages).map(([k,[n,t,icon]])=>'<button type="button" data-a="go:'+k+'" class="nav '+(S.page===k?'on':'')+'" '+(S.page===k?'aria-current="page"':'')+'><b aria-hidden="true">'+icon+'</b>'+t+'</button>').join('');
+ $('#main').innerHTML=({home,assets:assetsPage,trace:tracePage,improve})[S.page]()+'<div class="footer">课堂演示 · Compass Retail 模拟电商数据 · 单文件离线运行，不连接生产 Memory 或 JEV 服务</div>';
+}
+function route(k){if(dialog.open)dialog.close();S.dialog=null;S.page=k;render();window.scrollTo(0,0)}
+function persist(){try{localStorage.setItem('compass-memoryops-v2',JSON.stringify(progress))}catch{}}
+function update(i,fn,where='todo'){fn(progress[i]);persist();render();show(where,i)}
+document.addEventListener('click',e=>{
+ const hit=e.target.closest('[data-a]');if(!hit)return;
+ const [a,b,c]=hit.dataset.a.split(':'),i=Number(b),j=Number(c);
+ if(a==='go'){route(b);return}
+ if(a==='close'){dialog.close();return}
+ if(a==='memory'){S.compare=null;show(a,i);return}
+ if(a==='event'){show(a,i,j);return}
+ if(['anomaly','todo','stat','eval'].includes(a)){show(a,i);return}
+ if(a==='ver'){S.compare=j;show('memory',i);return}
+ if(a==='astat'){S.asset={q:'',domain:'',level:'',type:'',scope:'',status:['','有效','存在冲突','已失效'][i],source:''};route('assets');return}
+ if(a==='run'){S.run=i;S.stage=j;S.traceFilter='';route('trace');return}
+ if(a==='view'){S.view=b;S.phase='';S.severity='';if(S.page!=='improve')route('improve');else render();return}
+ if(a==='confirm'&&progress[i].phase==='待归因'){update(i,p=>{p.phase='待处理';p.history.push('归因已确认，创建待办')});return}
+ if(a==='advance'){update(i,p=>{
+  if(p.phase==='待处理')p.phase='处理中';else if(p.phase==='处理中')p.phase='待验证';else if(p.phase==='待验证'&&p.result?.pass)p.phase='已闭环';else return;
+  p.history.push('状态更新 · '+p.phase);
+ });return}
+ if(a==='replay'&&progress[i].phase==='待验证'){update(i,p=>{
+  const x=cases[i],value=c==='new'?x.after:x.before;
+  p.result={value,pass:value===x.after};p.history.push((c==='new'?'候选回放':'旧版负对照')+' · '+(p.result.pass?'通过':'未通过'));
+ });return}
+ if(a==='stage'){S.stage=i}
+ if(a==='traceglobal'){S.run=-1;S.traceFilter=''}
+ if(a==='tracesingle'){if(S.run===-1)S.run=0;S.traceFilter=''}
+ if(a==='resetasset'){Object.keys(S.asset).forEach(k=>S.asset[k]='');S.sort=false}
+ if(a==='sort'){S.sort=!S.sort}
+ render();
+ if(a==='stage')document.querySelector('.tabrow [data-a="stage:'+i+'"]')?.focus({preventScroll:true});
+});
+document.addEventListener('change',e=>{
+ const {id,value}=e.target;
+ if(id==='series')S.series=value;
+ else if(id==='run'){S.run=Number(value);S.traceFilter=''}
+ else if(['traceFilter','severity','phase'].includes(id))S[id]=value;
+ else if(id.startsWith('asset-')&&id!=='asset-q')S.asset[id.slice(6)]=value;
+ else return;
+ render();document.getElementById(id)?.focus({preventScroll:true});
+});
+document.addEventListener('input',e=>{
+ if(e.target.id!=='asset-q')return;
+ S.asset.q=e.target.value;
+ const temp=document.createElement('div');temp.innerHTML=assetsPage();
+ $('#assetRows').innerHTML=temp.querySelector('#assetRows').innerHTML;
+ $('#hit').textContent=temp.querySelector('#hit').textContent;
+});
+dialog.addEventListener('click',e=>{if(e.target===dialog&&e.clientX<dialog.getBoundingClientRect().left)dialog.close()});
+render();
+</script></body></html>

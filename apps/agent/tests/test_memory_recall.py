@@ -114,6 +114,8 @@ async def test_hybrid_tool_sends_typed_history_and_records_only_restricted_metad
                     "vector_used": True,
                     "visible_expired_count": 1,
                     "query": body["query"],
+                    "embedding_outcome": "untrusted",
+                    "embedding_provider_ms": -1,
                     "candidates": entries,
                 },
             },
@@ -129,7 +131,15 @@ async def test_hybrid_tool_sends_typed_history_and_records_only_restricted_metad
         assert set(result.payload) == {"memory_xml"}
         xml = result.payload["memory_xml"]
         assert all(
-            s not in xml for s in ["rrf_score", "final_score", "敏感检索词", "memory-test-sentinel"]
+            s not in xml
+            for s in [
+                "rrf_score",
+                "final_score",
+                "敏感检索词",
+                "memory-test-sentinel",
+                "embedding_outcome",
+                "memory_read_count",
+            ]
         )
         node = ET.fromstring(xml)
         assert node.findtext("usage_hint") and node.findtext("./records/record", "").startswith(
@@ -149,6 +159,9 @@ async def test_hybrid_tool_sends_typed_history_and_records_only_restricted_metad
                 len(payload["candidates"]) == 31 and payload["candidates"][-1]["id"] == root["id"]
             )
             assert payload["search_ms"] <= payload["tool_ms"]
+            assert payload["embedding_outcome"] == "ok" and payload["embedding_provider_ms"] >= 0
+            assert payload["memory_read_count"] == 1 and not payload["fallback_started"]
+            assert "embedding_failure_stage" not in payload
     finally:
         recorder.close()
         engine.dispose()
@@ -362,8 +375,12 @@ def test_duplicate_calls_are_idempotent_and_closed_trace_queue_drops_safely(tmp_
                 row.ciphertext, row.content_sha256
             )
             assert value["visible_expired_count"] == 0
+            assert "embedding_outcome" not in value and "fallback_started" not in value
         recorder.submit_memory_search(execution, {}, **kwargs)
-        assert recorder.errors == 1
+        recorder.submit_memory_search(
+            execution, trace, **kwargs, diagnostics={"embedding_outcome": "unsafe raw response"}
+        )
+        assert recorder.errors == 2
     finally:
         recorder.close()
         engine.dispose()

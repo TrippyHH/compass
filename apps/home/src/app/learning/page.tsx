@@ -12,7 +12,6 @@ import {
   MessageSquareText,
   Terminal,
 } from "lucide-react";
-import { assetUrl } from "@/lib/asset-url";
 import { StoryPage } from "@/components/story-page";
 import { Disclosure } from "@/components/ui/disclosure";
 import { CopyBlock, FAQ, ReadinessChecklist } from "@/components/learning-tools";
@@ -36,31 +35,27 @@ const chapters = [
 const learnerGuides = [
   {
     step: "01",
-    title: "第 14 课前完整环境搭建与跑通",
-    summary:
-      "从空白本机完成软件环境、.env 安全密钥、应用库与 111,055 单零售库、模型接入与本地 Langfuse，跑通 compass/L14-complete 基线。",
-    href: "https://github.com/shanggqm/compass/blob/main/docs/guides/pre-lesson-14-setup.md",
+    title: "第一次跟课",
+    summary: "选择连续开发或单课选练，了解从需求或技术方案开始的区别，下载练习工具包。",
+    href: "/practice",
   },
   {
     step: "02",
-    title: "模型供应商接入、路由与成本指南",
-    summary:
-      "覆盖 DeepSeek、OpenAI、百炼与兼容网关接入配方、自动路由绑定、第 23 课 Embedding 配置及分阶段 Token 成本控制策略。",
-    href: "https://github.com/shanggqm/compass/blob/main/docs/guides/model-providers.md",
+    title: "准备公共环境",
+    summary: "安装软件、准备本地数据库和教学数据。已有环境可直接核对起点。",
+    href: "/practice?page=library/setup-software.html",
   },
   {
     step: "03",
-    title: "逐课跟随开发总指南（方法与索引）",
-    summary:
-      "厘清课程官网、mai-specs/ 与老师源码分工，选择完整 SDD 或复用 SDD 路径，掌握跨 Tag 分库原则并进入各课独立入口。",
-    href: "https://github.com/shanggqm/compass/blob/main/docs/guides/README.md",
+    title: "逐课开发手册",
+    summary: "按课号查找目标与起点，复制准备和建档指令，按 SDD 开发、验收并保存进度。",
+    href: "/practice?page=lessons/index.html",
   },
   {
     step: "04",
-    title: "第 15～31 课逐课独立跟随手册",
-    summary:
-      "每课独立成篇，按顺序串联该课起点分支、增量 .env、数据库迁移与 SQL、SDD 规格、分批实现与业务验收，看一页做一课。",
-    href: "https://github.com/shanggqm/compass/blob/main/docs/guides/README.md#五第-1531-课独立跟随手册索引",
+    title: "开发环境与常见问题",
+    summary: "按需查找联调配置、Git 检查点、纯 Prompt 跟课方法和排障说明。",
+    href: "/practice?page=library/index.html",
   },
 ] as const;
 
@@ -132,7 +127,7 @@ export default function LearningPage() {
           </ol>
           <div className={l.actions}>
             <Link className="ghost-control" href="#guides">
-              打开四份跟练手册 <ArrowRight size={16} aria-hidden="true" />
+              查看跟课入口 <ArrowRight size={16} aria-hidden="true" />
             </Link>
             <Link className="ghost-control" href="#ready">
               查看课前任务 <ArrowRight size={16} aria-hidden="true" />
@@ -148,37 +143,32 @@ export default function LearningPage() {
       >
         <div className={s.inner}>
           <header className={s.heading}>
-            <p className={s.kicker}>实操导航 · 四份核心跟练手册</p>
+            <p className={s.kicker}>实操导航 · 跟随开发</p>
             <h2 id="guides-title">
-              一套清晰入口，<em>按顺序把系统做出来。</em>
+              从自己的进度<em>接着练。</em>
             </h2>
             <p className={s.lead}>
-              官网看架构图解，GitHub 仓库的 mai-specs/ 看当课规格，检查点分支用来对照复盘。
+              第一次跟课先看总手册，已经准备好工程就直接进入逐课目录。
               <br />
-              按下面四份文档依次推进，把时间集中在设计理解、动手实现与效果调优。
+              连续开发沿用个人代码，按课选练从指定的前置检查点开始。
             </p>
           </header>
           <div className={l.guideGrid}>
             {learnerGuides.map(({ step, title, summary, href }) => (
-              <a key={step} className={l.guideCard} href={href} target="_blank" rel="noreferrer">
+              <Link key={step} className={l.guideCard} href={href}>
                 <div className={l.guideHead}>
                   <span className={l.guideStep}>{step}</span>
-                  <ArrowUpRight size={16} aria-hidden="true" />
+                  <ArrowRight size={16} aria-hidden="true" />
                 </div>
                 <h3>{title}</h3>
                 <p>{summary}</p>
-              </a>
+              </Link>
             ))}
           </div>
           <div className={l.actions}>
-            <a
-              className="ghost-control"
-              href={assetUrl("/follow-along/index.html")}
-              target="_blank"
-              rel="noopener"
-            >
-              跟随开发手册 <ArrowUpRight size={16} aria-hidden="true" />
-            </a>
+            <Link className="ghost-control" href="/practice">
+              跟随开发手册 <ArrowRight size={16} aria-hidden="true" />
+            </Link>
             <Link className="ghost-control" href="/resources">
               浏览随课技术方案 <ArrowRight size={16} aria-hidden="true" />
             </Link>

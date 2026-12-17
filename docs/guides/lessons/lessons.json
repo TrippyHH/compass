@@ -1,0 +1,552 @@
+[
+  {
+    "number": 11,
+    "title": "统一模型调用与 Runtime",
+    "baseTag": "v0.0.1",
+    "completedTag": "compass/L11-complete",
+    "background": "第 10 课准备好了开发环境和脚手架，本课要打通从配置模型到完成一次对话的调用链。",
+    "goals": [
+      {
+        "module": "Web 模型管理",
+        "task": "配置供应商和模型，检查连接及调用权限。"
+      },
+      {
+        "module": "Agent 模型运行时",
+        "task": "统一模型请求、流式响应和错误处理。"
+      },
+      {
+        "module": "Web 对话页",
+        "task": "展示可用模型，阻止调用已停用的模型。"
+      }
+    ]
+  },
+  {
+    "number": 12,
+    "title": "多模型路由",
+    "baseTag": "compass/L11-complete",
+    "completedTag": "compass/L12-complete",
+    "background": "第 11 课打通了模型调用，本课要让不同任务使用合适的模型。",
+    "goals": [
+      {
+        "module": "Agent 意图识别",
+        "task": "根据用户输入判断任务类型和复杂度。"
+      },
+      {
+        "module": "Agent 模型路由",
+        "task": "按模型能力和分层配置选择执行模型。"
+      },
+      {
+        "module": "Web 模型设置",
+        "task": "支持自动选择与手动指定，保留用户选择。"
+      }
+    ]
+  },
+  {
+    "number": 13,
+    "title": "可靠模型执行",
+    "baseTag": "compass/L12-complete",
+    "completedTag": "compass/L13-complete",
+    "background": "第 12 课实现了多模型路由，本课要让调用在并发、超时和中断时保持可控。",
+    "goals": [
+      {
+        "module": "Agent 调用管理",
+        "task": "为一次逻辑调用管理尝试次数和时间预算。"
+      },
+      {
+        "module": "Agent 并发控制",
+        "task": "让多个执行进程共享并发限制。"
+      },
+      {
+        "module": "Agent 流式输出",
+        "task": "区分首段输出前后的失败，避免重复交付内容。"
+      }
+    ]
+  },
+  {
+    "number": 14,
+    "title": "模型调用可观测与运营治理",
+    "baseTag": "compass/L13-complete",
+    "completedTag": "compass/L14-complete-r2",
+    "background": "第 13 课增强了模型调用的可靠性，本课要让一次请求的执行过程、耗时和用量都可追踪。",
+    "goals": [
+      {
+        "module": "Agent 观测模块",
+        "task": "关联路由、模型调用和重试记录。"
+      },
+      {
+        "module": "遥测采集模块",
+        "task": "按配置控制采集范围，保护敏感内容。"
+      },
+      {
+        "module": "Langfuse 观测环境",
+        "task": "按模型比较延迟、Token 用量和失败情况。"
+      }
+    ]
+  },
+  {
+    "number": 15,
+    "title": "搭建 Agent 执行内核",
+    "baseTag": "compass/L14-complete-r2",
+    "completedTag": "compass/L15-complete",
+    "background": "第 14 课让模型调用可追踪，本课要让 Agent 自己调用工具完成一次经营分析。",
+    "goals": [
+      {
+        "module": "Agent 执行内核",
+        "task": "串联模型决策、工具调用与结果反馈。"
+      },
+      {
+        "module": "Agent 数据工具",
+        "task": "通过授权的只读连接查询零售数据并生成分析产物。"
+      },
+      {
+        "module": "Web 分析页",
+        "task": "逐步展示执行进度，支持用户中途停止。"
+      }
+    ]
+  },
+  {
+    "number": 16,
+    "title": "受控自主执行",
+    "baseTag": "compass/L15-complete",
+    "completedTag": "compass/L16-complete",
+    "background": "第 15 课建立了 Agent 执行循环，本课要让复杂任务有计划地推进，并限制运行开销。",
+    "goals": [
+      {
+        "module": "Agent 任务规划",
+        "task": "维护待办事项，按执行结果调整计划。"
+      },
+      {
+        "module": "Agent 工具层",
+        "task": "通过通用查询能力获取分析所需的数据。"
+      },
+      {
+        "module": "运行控制模块",
+        "task": "限制轮次、耗时和 Token 用量，说明停止原因。"
+      }
+    ]
+  },
+  {
+    "number": 17,
+    "title": "Agent 主导的混合 Workflow",
+    "baseTag": "compass/L16-complete",
+    "completedTag": "compass/L17-complete",
+    "background": "第 16 课让 Agent 按计划执行，本课要把可重复的步骤组织成能复用的工作流。",
+    "goals": [
+      {
+        "module": "Agent 工作流引擎",
+        "task": "执行动态生成的工作流，管理步骤输入和输出。"
+      },
+      {
+        "module": "子任务执行模块",
+        "task": "让子 Agent 独立处理分配的任务并返回结果。"
+      },
+      {
+        "module": "Web 工作流管理",
+        "task": "让用户确认保存工作流，供后续分析调用。"
+      }
+    ]
+  },
+  {
+    "number": 18,
+    "title": "统一工具执行与 Sandbox",
+    "baseTag": "compass/L17-complete",
+    "completedTag": "compass/L18-complete",
+    "background": "第 17 课接入了工作流和子任务，本课要用同一套方式管理多种工具的执行。",
+    "goals": [
+      {
+        "module": "Agent 工具调度",
+        "task": "统一内置工具、MCP 工具和沙箱调用的生命周期。"
+      },
+      {
+        "module": "沙箱运行环境",
+        "task": "隔离执行分析代码并管理文件和产物。"
+      },
+      {
+        "module": "Agent 执行控制",
+        "task": "按权限和依赖安排串并行调用，处理取消与失败。"
+      }
+    ]
+  },
+  {
+    "number": 19,
+    "title": "完整运行持久化与人工确认",
+    "baseTag": "compass/L18-complete",
+    "completedTag": "compass/L19-complete",
+    "background": "第 18 课统一了工具执行，本课要让长任务能跨刷新、等待和进程重启继续运行。",
+    "goals": [
+      {
+        "module": "Agent 持久化模块",
+        "task": "保存会话、运行状态和事件，支持恢复与重放。"
+      },
+      {
+        "module": "Agent 确认流程",
+        "task": "在需要授权时暂停，收到决定后继续或终止。"
+      },
+      {
+        "module": "Web 分析页",
+        "task": "恢复执行现场，展示待确认操作和处理结果。"
+      }
+    ]
+  },
+  {
+    "number": 20,
+    "title": "异步 Run 与 Worker 接管",
+    "baseTag": "compass/L19-complete",
+    "completedTag": "compass/L20-complete-r2",
+    "background": "第 19 课实现了持久运行和人工确认，本课要让多个 Worker 协同处理任务。",
+    "goals": [
+      {
+        "module": "Agent 调度模块",
+        "task": "异步领取任务，按租约处理失联和跨实例接管。"
+      },
+      {
+        "module": "Scheduler 服务",
+        "task": "按计划触发任务，跟踪定时交付状态。"
+      },
+      {
+        "module": "运行治理模块",
+        "task": "控制租户并发和资源配额，展示排队与推进状态。"
+      }
+    ]
+  },
+  {
+    "number": 21,
+    "title": "Context Runtime 与 PromptOps",
+    "baseTag": "compass/L20-complete-r2",
+    "completedTag": "compass/L21-complete",
+    "background": "第 20 课实现了异步执行，本课要让每次运行使用清晰、可追溯的上下文。",
+    "goals": [
+      {
+        "module": "Agent 上下文模块",
+        "task": "根据当前任务组合系统指令、业务资料和工具信息。"
+      },
+      {
+        "module": "Web PromptOps",
+        "task": "管理提示词、发布快照并查看生效版本。"
+      },
+      {
+        "module": "Agent 运行恢复",
+        "task": "沿用本次运行固定的提示词版本。"
+      }
+    ]
+  },
+  {
+    "number": 22,
+    "title": "企业经营语义层",
+    "baseTag": "compass/L21-complete",
+    "completedTag": "compass/L22-complete",
+    "background": "第 21 课实现了上下文装配，本课要让 Agent 按企业定义的业务口径查询数据。",
+    "goals": [
+      {
+        "module": "Web 语义管理",
+        "task": "维护经营实体、术语、指标和使用范围。"
+      },
+      {
+        "module": "Web 授权与发布",
+        "task": "管理执行绑定、审批和可用口径清单。"
+      },
+      {
+        "module": "Agent 查询模块",
+        "task": "按固定清单和当前权限执行查询，遇到口径歧义时澄清。"
+      }
+    ]
+  },
+  {
+    "number": 23,
+    "title": "Agentic Search",
+    "baseTag": "compass/L22-complete",
+    "completedTag": "compass/L23-complete",
+    "background": "第 22 课统一了经营指标口径，本课要让 Agent 结合企业文档和业务数据回答问题。",
+    "goals": [
+      {
+        "module": "Web 知识库",
+        "task": "管理文档、分段内容和检索索引。"
+      },
+      {
+        "module": "Agent 检索工具",
+        "task": "按权限搜索和回读文档，按需继续补查。"
+      },
+      {
+        "module": "Agent 回答模块",
+        "task": "在经营结论中标明可核对的资料来源。"
+      }
+    ]
+  },
+  {
+    "number": 24,
+    "title": "动态上下文选择与压缩",
+    "baseTag": "compass/L23-complete",
+    "completedTag": "compass/L24-complete",
+    "background": "第 23 课已经实现了企业知识库和多轮检索，本课要让 Agent 在检索结果越来越多、对话越来越长时，仍能找到回答当前问题所需的信息。",
+    "goals": [
+      {
+        "module": "Agent 工具执行模块",
+        "task": "保存大体量的工具结果，只向模型发送预览和引用，支持按需回读原文。"
+      },
+      {
+        "module": "Agent 上下文模块",
+        "task": "根据当前问题筛选历史对话，保留最近几轮的完整内容。"
+      },
+      {
+        "module": "Agent 上下文模块",
+        "task": "按模型窗口计算可用预算，接近上限时裁剪工具预览，将较早的对话压缩成摘要。"
+      },
+      {
+        "module": "Web 分析页面",
+        "task": "在执行时间线中展示“整理上下文”步骤，在查询摘要中标明结果是完整保存、部分保存还是已截断。"
+      }
+    ]
+  },
+  {
+    "number": 25,
+    "title": "长任务上下文治理",
+    "baseTag": "compass/L24-complete",
+    "completedTag": "lesson-25-checkpoint-20261125",
+    "background": "第 24 课实现了历史选择与压缩，本课要让长任务在多次追问和并行执行中保持目标一致。",
+    "goals": [
+      {
+        "module": "Agent 目标管理",
+        "task": "记录任务目标、约束、进度和未完成事项。"
+      },
+      {
+        "module": "Agent 子任务调度",
+        "task": "为并发任务分配必要上下文，并合并结果。"
+      },
+      {
+        "module": "Web 执行详情",
+        "task": "展示跨轮续接、子任务进展和授权轨迹。"
+      }
+    ]
+  },
+  {
+    "number": 26,
+    "title": "ContextOps 与上下文安全体系",
+    "baseTag": "lesson-25-checkpoint-20261125",
+    "completedTag": "lesson-26-checkpoint-20261126",
+    "background": "第 25 课支持长任务续接，本课要让上下文的来源、权限和变化过程可检查。",
+    "goals": [
+      {
+        "module": "Agent 安全模块",
+        "task": "在内容进入模型前检查来源、信任等级和访问权限。"
+      },
+      {
+        "module": "上下文存储模块",
+        "task": "加密保存快照，按保留期限清理。"
+      },
+      {
+        "module": "Web ContextOps",
+        "task": "查看上下文组成、策略决定与回放结果。"
+      }
+    ]
+  },
+  {
+    "number": 27,
+    "title": "内建工具体系诊断与场景化动态组装",
+    "baseTag": "lesson-26-checkpoint-20261126",
+    "completedTag": "lesson-27-checkpoint-20261128",
+    "background": "第 26 课让上下文可审查，本课要控制模型每次能看到哪些工具以及如何调用。",
+    "goals": [
+      {
+        "module": "Agent 工具目录",
+        "task": "统一工具定义、参数说明和可恢复的错误反馈。"
+      },
+      {
+        "module": "Agent 工具装配",
+        "task": "按权限组合常驻、场景和手动选择的工具。"
+      },
+      {
+        "module": "Agent 回答模块",
+        "task": "将工具结果与最终回答中的依据关联起来。"
+      }
+    ]
+  },
+  {
+    "number": 28,
+    "title": "轻量插件市场、云端 MCP 接入与 Tool Search",
+    "baseTag": "lesson-27-checkpoint-20261128",
+    "completedTag": "lesson-28-checkpoint-20261129",
+    "background": "第 27 课实现了工具动态装配，本课要让用户接入并按需发现外部工具。",
+    "goals": [
+      {
+        "module": "Web 插件管理",
+        "task": "浏览和配置 MCP 服务，查看可用状态。"
+      },
+      {
+        "module": "Agent MCP 客户端",
+        "task": "连接远程服务，检查工具描述和调用权限。"
+      },
+      {
+        "module": "Agent 工具搜索",
+        "task": "按任务发现并加载所需工具，记录发现和调用过程。"
+      }
+    ]
+  },
+  {
+    "number": 29,
+    "title": "内置场景 Skill 渐进式加载与归因诊断",
+    "baseTag": "lesson-28-checkpoint-20261129",
+    "completedTag": "lesson-29-checkpoint-20261205",
+    "background": "第 28 课支持按需发现工具，本课要让 Agent 在合适的场景加载业务 Skill。",
+    "goals": [
+      {
+        "module": "Web PromptOps",
+        "task": "发布带版本的场景 Skill 和配套资源。"
+      },
+      {
+        "module": "Agent Skill 装配",
+        "task": "按任务逐层加载说明、正文和所需附件。"
+      },
+      {
+        "module": "执行观测模块",
+        "task": "记录触发原因和加载内容，定位误触发或漏触发。"
+      }
+    ]
+  },
+  {
+    "number": 30,
+    "title": "脚本协同、文件自进化与高管看板报告构建",
+    "baseTag": "lesson-29-checkpoint-20261205",
+    "completedTag": "lesson-30-checkpoint-20261205",
+    "background": "第 29 课实现了 Skill 渐进加载，本课要让分析脚本和产物能够复用与持续更新。",
+    "goals": [
+      {
+        "module": "Agent 脚本执行",
+        "task": "在隔离环境使用已授权脚本和预计算结果。"
+      },
+      {
+        "module": "工作区文件管理",
+        "task": "校验并保存用户确认的文件修改。"
+      },
+      {
+        "module": "Web 看板与报告空间",
+        "task": "展示可复用的经营看板和报告产物。"
+      }
+    ]
+  },
+  {
+    "number": 31,
+    "title": "企业级 MCP 工具网关、默认数据场景接入与 MCP App 实战",
+    "baseTag": "lesson-30-checkpoint-20261205",
+    "completedTag": "lesson-31-checkpoint-20261206",
+    "background": "第 30 课接通了脚本与报告交付，本课要为多个 Agent 提供统一的企业工具入口。",
+    "goals": [
+      {
+        "module": "MCP Gateway",
+        "task": "集中管理工具发现、身份凭据、授权和调用审计。"
+      },
+      {
+        "module": "Agent 工具接入",
+        "task": "从网关搜索工具，在执行前复核当前权限。"
+      },
+      {
+        "module": "Web 网关管理",
+        "task": "展示服务与审批状态，在对话中承载交互式 MCP 应用。"
+      }
+    ]
+  },
+  {
+    "number": 32,
+    "title": "Memory 分层架构与独立服务边界",
+    "baseTag": "lesson-31-checkpoint-20261206",
+    "completedTag": "lesson-32-checkpoint-20261209-r2",
+    "background": "第 31 课统一了企业工具接入，本课要让 Agent 在不同会话之间使用获准保留的信息。",
+    "goals": [
+      {
+        "module": "Memory 服务",
+        "task": "独立保存、检索和遗忘个人及工作区记忆。"
+      },
+      {
+        "module": "Agent 上下文模块",
+        "task": "组合近期提问与长期记忆，限制注入规模。"
+      },
+      {
+        "module": "Web 记忆管理",
+        "task": "让用户查看和管理记忆，区分个人与共享范围。"
+      }
+    ]
+  },
+  {
+    "number": 33,
+    "title": "分层记忆抽取与存储架构",
+    "baseTag": "lesson-32-checkpoint-20261209-r2",
+    "completedTag": "lesson-33-checkpoint-20261210",
+    "background": "第 32 课建立了独立记忆服务，本课要把对话中的有效信息整理成可以更新的记忆。",
+    "goals": [
+      {
+        "module": "Agent 抽取模块",
+        "task": "支持用户明确要求保存和对话结束后的异步提炼。"
+      },
+      {
+        "module": "Memory 存储模块",
+        "task": "区分记忆类型，处理冲突、替代与撤销。"
+      },
+      {
+        "module": "Web 个人设置",
+        "task": "管理自动抽取开关，查看和修订个人记忆。"
+      }
+    ]
+  },
+  {
+    "number": 34,
+    "title": "多源记忆的自适应检索与应用",
+    "baseTag": "lesson-33-checkpoint-20261210",
+    "completedTag": "lesson-34-checkpoint-20261211",
+    "background": "第 33 课实现了记忆抽取和更新，本课要让 Agent 为不同问题找到并使用相关记忆。",
+    "goals": [
+      {
+        "module": "Memory 检索模块",
+        "task": "组合多路召回结果，排序并去除重复项。"
+      },
+      {
+        "module": "Agent 检索策略",
+        "task": "按当前任务决定是否补查以及读取哪些原文。"
+      },
+      {
+        "module": "评测工具",
+        "task": "分别检查检索命中、答案质量、耗时与费用。"
+      }
+    ]
+  },
+  {
+    "number": 35,
+    "title": "MemoryOps：记忆可观测管理、评测调优、演化与遗忘",
+    "baseTag": "lesson-34-checkpoint-20261211",
+    "completedTag": "lesson-35-checkpoint-20261213",
+    "background": "第 34 课完善了记忆检索，本课要让记忆的使用效果、更新与遗忘都可追踪。",
+    "goals": [
+      {
+        "module": "Agent 记忆判别",
+        "task": "在回答后和写入前判断记忆的作用与处理方式。"
+      },
+      {
+        "module": "Memory 治理模块",
+        "task": "处理等价记忆整合、授权修复与主动遗忘。"
+      },
+      {
+        "module": "Web MemoryOps",
+        "task": "按运行记录追踪记忆供给、判别和治理结果。"
+      }
+    ]
+  },
+  {
+    "number": 36,
+    "title": "Agent 评测体系设计——从行业基准到全应用评测选点",
+    "baseTag": "lesson-35-checkpoint-20261213",
+    "completedTag": "lesson-36-checkpoint-20261217",
+    "background": "从「上周销售额是多少？」开始，观察 Agent 先询问口径还是直接查询。把这次运行保存为候选样本，再按首轮动作找回它。",
+    "goals": [
+      {
+        "module": "Web 特征字典",
+        "task": "查阅首个业务动作、实际采用口径等特征的定义、取值和适用范围。"
+      },
+      {
+        "module": "Web 候选样本库",
+        "task": "从真实运行入库，按首轮动作筛选，核对重复保存仍返回同一样本。"
+      },
+      {
+        "module": "运行数据采集",
+        "task": "区分首轮可见条件和后续确认，关联原提问、运行过程与回答，按当前权限回查来源。"
+      }
+    ]
+  }
+]

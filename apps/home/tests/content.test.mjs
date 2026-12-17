@@ -11,13 +11,11 @@ test("follow-along is next to learning and every navigation destination exists",
   const learning = navigation.findIndex((page) => page.href === "/learning");
   assert.ok(learning >= 0);
   assert.deepEqual(navigation[learning + 1], {
-    href: "/follow-along/index.html",
+    href: "/practice",
     label: "跟随开发",
   });
   for (const page of navigation) {
-    const file = page.href.endsWith(".html")
-      ? path.join(app, "public", page.href)
-      : path.join(app, "src/app", page.href, "page.tsx");
+    const file = path.join(app, "src/app", page.href, "page.tsx");
     assert.ok(existsSync(file), page.href);
   }
 });

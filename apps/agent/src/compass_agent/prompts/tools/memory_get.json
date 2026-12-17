@@ -2,7 +2,7 @@
   "type": "function",
   "function": {
     "name": "memory_get",
-    "description": "- 按已知记忆 ID 读取可见的原始摘录、来源和相邻版本。\n- 回答需要原文、出处或版本依据且上下文仅有摘要时调用；回溯历史规则时沿用检索时点。已有完整依据时跳过。",
+    "description": "- 已有可见的记忆 ID，需要核对原文、出处、适用版本或替换关系时调用。已有完整依据时跳过。\n- 回顾历史约定时沿用原查询时点。先分清当前记录和相邻版本，再按任务所需的时点选用。\n- 条目不可见时说明无法核查，保留已确认的内容。",
     "parameters": {
       "additionalProperties": false,
       "properties": {

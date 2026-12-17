@@ -36,8 +36,10 @@ class PortableInstall(unittest.TestCase):
         moved = self.root / "学员 新位置"
         self.work.rename(moved)
         config = moved / ".agents"
+        self.assertTrue((config / "skills/compass-prepare/references/lessons.json").is_file())
         self.assertEqual(len(list((config / "skills").glob("*/SKILL.md"))), 4)
         self.assertEqual(len(list((config / "prompts").glob("[0-9]*.md"))), 17)
+        self.assertFalse(list(config.rglob("evals")))
         self.assertFalse(any(p.is_symlink() for p in config.rglob("*")))
         for doc in config.rglob("*.md"):
             for ref in re.findall(r"\]\(([^)]+)\)", doc.read_text(encoding="utf-8")):

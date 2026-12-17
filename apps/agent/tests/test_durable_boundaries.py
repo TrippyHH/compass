@@ -7,6 +7,7 @@ from types import SimpleNamespace
 from uuid import UUID, uuid4
 
 import httpx
+import pytest
 from compass_agent.api.models import ModelBoundaryMiddleware, error_response
 from compass_agent.api.sessions import internal_router
 from compass_agent.context_runtime.source_access import project_sources
@@ -22,13 +23,21 @@ from compass_agent.models.service import ModelService, create_runtime
 from compass_agent.runtime.commands import control
 from compass_agent.runtime.context import compass_definition
 from compass_agent.runtime.entities import (
+    AgentAction,
     AgentAttempt,
     AgentStep,
     AgentWait,
     ModelAttempt,
 )
 from compass_agent.runtime.journal import RecoveryStop
-from compass_agent.schemas import AnalysisFileNone, CallResponse, ControlCommand, RunCompleted
+from compass_agent.schemas import (
+    AnalysisFileNone,
+    CallResponse,
+    ControlCommand,
+    DecisionCommand,
+    ReconcileCommand,
+    RunCompleted,
+)
 from compass_agent.tools.builtin.python_analysis import python_analysis_tool
 from compass_agent.tools.registry import ToolRegistry
 from fastapi import FastAPI
@@ -55,6 +64,95 @@ def message_run(runtime, run):
         for packet in runtime.reader.messages(run.session_id, CHAT).packets
         if packet.event.type == "run.upsert" and packet.run_id == str(run.id)
     )
+
+
+@pytest.mark.parametrize("cancel", [False, True])
+def test_quarantined_action_cannot_be_replayed_or_canceled_before_confirmation(targets, cancel):
+    from .test_run_scheduler_integration import (
+        control_command,
+        job,
+        legacy_continuation,
+        owner,
+        runtime_service,
+        scheduler,
+        submit,
+    )
+
+    engine = prepare(targets)
+
+    async def scenario():
+        async with runtime_service(engine, compass_runtime_tenant_backlog=1) as runtime:
+            run_id, approval = await legacy_continuation(runtime, "approval")
+            assert isinstance(approval, DecisionCommand)
+            runtime.hitl.decide(run_id, approval, owner(), may_approve=True)
+            # Reclamation won the race with the creation of the reconciliation wait.
+            with runtime.store.transaction() as tx:
+                _, run = runtime.store.lock(tx, run_id)
+                action = tx.scalars(select(AgentAction).where(AgentAction.run_id == run_id)).one()
+                action.state = "unknown"
+                identifier = action.id
+                run.status, run.cleanup_status = "paused", "confirmed"
+                run.recovery_status, run.reason_code = "blocked", "execution_unknown"
+                scheduler(runtime).job(tx, run_id).status = "parked"
+            runtime.hitl.require_reconciliation(run_id)
+            with Session(engine) as tx:
+                wait_id = tx.scalars(
+                    select(AgentWait.id).where(
+                        AgentWait.run_id == run_id, AgentWait.kind == "reconciliation"
+                    )
+                ).one()
+            occupied = await submit(runtime)
+            with pytest.raises(ModelError, match="resume_blocked"):
+                control(runtime.store, run_id, "resume", control_command(runtime, run_id), owner())
+            if cancel:
+                for _ in range(2):
+                    receipt = control(
+                        runtime.store, run_id, "cancel", control_command(runtime, run_id), owner()
+                    )
+                    assert receipt["status"] == "cancelling"
+            run = runtime.store.read_run(run_id)
+            assert (run.recovery_status, run.cleanup_status) == ("blocked", "confirmed")
+            assert job(engine, run_id).status == "parked"
+
+            def reconcile(wait):
+                return ReconcileCommand(
+                    requestId=uuid4(),
+                    expectedVersion=runtime.store.read_run(run_id).version,
+                    waitId=wait,
+                    actionId=identifier,
+                )
+
+            pending = runtime.hitl.reconcile(run_id, reconcile(wait_id), owner())
+            assert pending["code"] == "effect_unconfirmed"
+            with runtime.store.transaction() as tx:
+                action = tx.get(AgentAction, identifier)
+                assert action and action.state == "unknown"
+                action.state, action.receipt = "applied", {"status": "ok"}
+            if cancel:
+                receipt = control(
+                    runtime.store, run_id, "cancel", control_command(runtime, run_id), owner()
+                )
+                assert receipt["status"] == "cancelling"
+            with pytest.raises(ModelError, match="not_found"):
+                runtime.hitl.reconcile(run_id, reconcile(approval.wait_id), owner())
+            request = reconcile(wait_id)
+            if not cancel:
+                with pytest.raises(ModelError, match="runtime_backpressure"):
+                    runtime.hitl.reconcile(run_id, request, owner())
+                assert job(engine, run_id).status == "parked"
+                control(
+                    runtime.store, occupied, "cancel", control_command(runtime, occupied), owner()
+                )
+            result = runtime.hitl.reconcile(run_id, request, owner())
+            assert runtime.hitl.reconcile(run_id, request, owner()) == result
+            assert result["code"] == "effect_confirmed"
+            assert result["status"] == ("canceled" if cancel else "paused")
+            assert job(engine, run_id).status == ("done" if cancel else "ready")
+
+    try:
+        asyncio.run(scenario())
+    finally:
+        engine.dispose()
 
 
 class EventRunner:

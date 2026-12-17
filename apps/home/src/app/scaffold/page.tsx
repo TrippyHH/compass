@@ -61,16 +61,18 @@ export default function ScaffoldPage() {
       >
         <div className={s.inner}>
           <header className={s.heading}>
-            <p className={s.kicker}>项目脚手架 · 技术栈选型</p>
+            <p className={s.kicker}>第 10 课 · 初始脚手架 v0.0.1</p>
             <h1 id="stack-title">
               AI 编程的两位一等公民，
               <br />
               <em>TypeScript + Python</em>
             </h1>
             <p className={s.lead}>
-              贴合工程开发者的主流选型，让熟悉的技术栈成为构建 Agent 的起点。
+              启动示例适用于第 11 课起点 v0.0.1。后续课程请按
+              <Link href="/practice?page=lessons/index.html">逐课手册</Link>选择版本。
               <br />
-              TypeScript 承载产品交互与 BFF，Python 连接模型、数据与分析生态。
+              当前主干由 Agent 副本消费任务，Scheduler 定时交付，Memory 使用独立数据库，MCP 网关监听
+              8105。
             </p>
           </header>
           <div className={s.stackFlow}>
@@ -108,13 +110,13 @@ export default function ScaffoldPage() {
               基础检查 <strong>pytest · Vitest · Node test</strong>
             </span>
           </div>
-          <Disclosure className={s.details} title="后续 Agent 能力的技术方向">
+          <Disclosure className={s.details} title="从初始工程到当前主干">
             <div className={s.targetStack}>
               {[
-                ["模型接入", "薄 LLM Runtime + PydanticAI Direct 适配器"],
-                ["持久执行", "在 worker 中接入 Temporal"],
-                ["查询与隔离计算", "SQLGlot · DuckDB · pandas · PyArrow"],
-                ["检索、产物与观测", "pgvector · S3 兼容存储 · OpenTelemetry"],
+                ["模型接入", "统一模型调用与 LiteLLM 路由"],
+                ["持久执行", "Agent 多副本消费持久队列，Scheduler 定时交付"],
+                ["查询与隔离计算", "授权只读连接 · OpenSandbox"],
+                ["检索、产物与观测", "pgvector · 工作区产物 · Langfuse"],
               ].map(([a, b]) => (
                 <div key={a}>
                   <strong>{a}</strong>
@@ -122,10 +124,7 @@ export default function ScaffoldPage() {
                 </div>
               ))}
             </div>
-            <p className={s.footnote}>
-              以上为目标选型，随实际需求引入并验证。当前 M0 尚未实现真实模型、Run /
-              SSE、租户权限或隔离执行。
-            </p>
+            <p className={s.footnote}>以上能力随课程逐步接入。v0.0.1 仅提供工程基座和示例链路。</p>
           </Disclosure>
         </div>
       </section>
@@ -148,7 +147,7 @@ export default function ScaffoldPage() {
             <div className={s.repoRoot}>
               <FolderGit2 />
               <strong>compass /</strong>
-              <span>一个工作区，五个独立 App</span>
+              <span>v0.0.1 的五个独立应用</span>
             </div>
             <div className={s.appBranches}>
               {[
@@ -240,7 +239,7 @@ export default function ScaffoldPage() {
       >
         <div className={s.inner}>
           <header className={s.heading}>
-            <p className={s.kicker}>工程规范</p>
+            <p className={s.kicker}>工程规范 · 当前主干</p>
             <h2 id="standards-title">
               规范、配置、检查，<em>逐项对应。</em>
             </h2>
@@ -380,12 +379,12 @@ export default function ScaffoldPage() {
             </div>
             <CopyBlock title="启动官网" code={"pnpm install --frozen-lockfile\npnpm dev -F home"} />
           </div>
-          <Disclosure id="start" className={s.details} title="启动完整工程与数据库">
+          <Disclosure id="start" className={s.details} title="启动 v0.0.1 脚手架与数据库">
             <div className={s.setupGrid}>
               <CopyBlock
                 title="安装与环境检查"
                 code={
-                  "cp -n .env.example .env\npnpm install --frozen-lockfile\npnpm setup\npnpm doctor"
+                  "cp -n .env.example .env\npnpm install --frozen-lockfile\npnpm run setup\npnpm doctor"
                 }
               />
               <CopyBlock title="初始化数据库" code={"pnpm db:up\npnpm db:migrate\npnpm db:seed"} />
@@ -416,7 +415,7 @@ export default function ScaffoldPage() {
                 {
                   question: "需要同时启动 Memory 和 Worker 吗？",
                   answer:
-                    "基础示例链路可用 pnpm dev -F home -F web -F agent 启动，再运行 pnpm smoke。pnpm dev 会启动全部五个应用，pnpm smoke --memory 额外检查 Memory 就绪。Memory 和 Worker 当前仅提供健康检查与进程生命周期脚手架，独立运行无需数据库或 Temporal；记忆业务和持久任务仍待接入。",
+                    "基础示例链路可用 pnpm dev -F home -F web -F agent 启动，再运行 pnpm smoke。pnpm dev 会启动全部五个应用，pnpm smoke --memory 额外检查 Memory 就绪。v0.0.1 的 Memory 和 Worker 仅提供健康检查与进程生命周期脚手架，独立运行无需数据库或 Temporal；记忆业务和持久任务仍待接入。",
                 },
               ]}
             />

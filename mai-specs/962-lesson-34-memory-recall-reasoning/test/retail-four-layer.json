@@ -1,0 +1,4203 @@
+{
+  "version": "retail-four-20261212",
+  "date": "2026-12-12",
+  "model": "gpt-6.1-sol",
+  "actor": "teaching.platform",
+  "active_memories": 100,
+  "embedding": {
+    "model": "text-embedding-3-small",
+    "dimensions": 1024,
+    "offline": "固定预计算查询向量，延迟仅包含 Memory 请求。",
+    "chat": "使用运行时的 250 毫秒向量预算。"
+  },
+  "notes": [
+    "每题每组独立会话一次，主实验 48 次，独立受控变体 8 次。每个会话可多次请求模型。",
+    "A 组禁用记忆，独立拒绝端点收到 0 次请求。各组关闭近期问题与自动回写。",
+    "id 和 session 为原值的 SHA-256 前 16 位，答案中的记录编号用题库键替代。",
+    "计费依据已发送模型请求的实记微美元，包含失败运行。不含向量、预置数据及基础设施。",
+    "correct 为逐条核对后记录的内容判定，passed 还要求实际交付和必要查账，clarification 表示尚待用户补充约定。"
+  ],
+  "summary": {
+    "decision": {
+      "tp": 4,
+      "fp": 0,
+      "fn": 2,
+      "tn": 5,
+      "available": ["Q03", "Q06", "Q09", "Q10"],
+      "unavailable": ["Q04", "Q05"],
+      "precision": 1.0,
+      "recall": 0.66667,
+      "f1": 0.8,
+      "unnecessary": 0.0
+    },
+    "retrieval": {
+      "10": {
+        "lexical": {
+          "n": 12,
+          "p95_ms": 30.86,
+          "1": {
+            "all": 0.66667,
+            "recall": 0.70833,
+            "precision": 0.75,
+            "ndcg": 0.75,
+            "reciprocal_rank": 0.75,
+            "all_count": 8
+          },
+          "3": {
+            "all": 0.83333,
+            "recall": 0.83333,
+            "precision": 0.30556,
+            "ndcg": 0.80258,
+            "reciprocal_rank": 0.79167,
+            "all_count": 10
+          },
+          "5": {
+            "all": 0.83333,
+            "recall": 0.83333,
+            "precision": 0.18333,
+            "ndcg": 0.80258,
+            "reciprocal_rank": 0.79167,
+            "all_count": 10
+          }
+        },
+        "hybrid": {
+          "n": 12,
+          "p95_ms": 42.77,
+          "1": {
+            "all": 0.83333,
+            "recall": 0.875,
+            "precision": 0.91667,
+            "ndcg": 0.91667,
+            "reciprocal_rank": 0.91667,
+            "all_count": 10
+          },
+          "3": {
+            "all": 1,
+            "recall": 1.0,
+            "precision": 0.36111,
+            "ndcg": 0.96924,
+            "reciprocal_rank": 0.95833,
+            "all_count": 12
+          },
+          "5": {
+            "all": 1,
+            "recall": 1.0,
+            "precision": 0.21667,
+            "ndcg": 0.96924,
+            "reciprocal_rank": 0.95833,
+            "all_count": 12
+          }
+        }
+      },
+      "100": {
+        "lexical": {
+          "n": 12,
+          "p95_ms": 47.95,
+          "1": {
+            "all": 0.41667,
+            "recall": 0.45833,
+            "precision": 0.5,
+            "ndcg": 0.5,
+            "reciprocal_rank": 0.5,
+            "all_count": 5
+          },
+          "3": {
+            "all": 0.66667,
+            "recall": 0.70833,
+            "precision": 0.25,
+            "ndcg": 0.60367,
+            "reciprocal_rank": 0.59722,
+            "all_count": 8
+          },
+          "5": {
+            "all": 0.66667,
+            "recall": 0.70833,
+            "precision": 0.15,
+            "ndcg": 0.60367,
+            "reciprocal_rank": 0.59722,
+            "all_count": 8
+          }
+        },
+        "hybrid": {
+          "n": 12,
+          "p95_ms": 94.67,
+          "1": {
+            "all": 0.58333,
+            "recall": 0.625,
+            "precision": 0.66667,
+            "ndcg": 0.66667,
+            "reciprocal_rank": 0.66667,
+            "all_count": 7
+          },
+          "3": {
+            "all": 0.75,
+            "recall": 0.79167,
+            "precision": 0.27778,
+            "ndcg": 0.72867,
+            "reciprocal_rank": 0.73611,
+            "all_count": 9
+          },
+          "5": {
+            "all": 0.83333,
+            "recall": 0.875,
+            "precision": 0.18333,
+            "ndcg": 0.76456,
+            "reciprocal_rank": 0.75694,
+            "all_count": 10
+          }
+        }
+      },
+      "1000": {
+        "lexical": {
+          "n": 12,
+          "p95_ms": 36.13,
+          "1": {
+            "all": 0.41667,
+            "recall": 0.45833,
+            "precision": 0.5,
+            "ndcg": 0.5,
+            "reciprocal_rank": 0.5,
+            "all_count": 5
+          },
+          "3": {
+            "all": 0.41667,
+            "recall": 0.45833,
+            "precision": 0.16667,
+            "ndcg": 0.46776,
+            "reciprocal_rank": 0.5,
+            "all_count": 5
+          },
+          "5": {
+            "all": 0.5,
+            "recall": 0.54167,
+            "precision": 0.11667,
+            "ndcg": 0.5,
+            "reciprocal_rank": 0.51667,
+            "all_count": 6
+          }
+        },
+        "hybrid": {
+          "n": 12,
+          "p95_ms": 53.82,
+          "1": {
+            "all": 0.5,
+            "recall": 0.54167,
+            "precision": 0.58333,
+            "ndcg": 0.58333,
+            "reciprocal_rank": 0.58333,
+            "all_count": 6
+          },
+          "3": {
+            "all": 0.58333,
+            "recall": 0.625,
+            "precision": 0.22222,
+            "ndcg": 0.60367,
+            "reciprocal_rank": 0.625,
+            "all_count": 7
+          },
+          "5": {
+            "all": 0.58333,
+            "recall": 0.625,
+            "precision": 0.13333,
+            "ndcg": 0.60367,
+            "reciprocal_rank": 0.625,
+            "all_count": 7
+          }
+        }
+      }
+    },
+    "controls": {
+      "n": 8,
+      "success": 7,
+      "delivered": 7,
+      "clarification": 0,
+      "requests": 88,
+      "metered": 88,
+      "usd": 4.252518,
+      "usd_per_pass": 0.6075,
+      "tokens": {
+        "input_tokens": 1030677,
+        "cached_tokens": 835759,
+        "output_tokens": 8654
+      },
+      "median_execution_s": 62.804,
+      "median_elapsed_s": 684.353
+    },
+    "groups": {
+      "A": {
+        "n": 12,
+        "success": 5,
+        "delivered": 12,
+        "clarification": 5,
+        "requests": 119,
+        "metered": 119,
+        "usd": 5.311158,
+        "usd_per_pass": 1.0622,
+        "tokens": {
+          "input_tokens": 1275177,
+          "cached_tokens": 945938,
+          "output_tokens": 14030
+        },
+        "median_execution_s": 97.162,
+        "median_elapsed_s": 359.653
+      },
+      "B": {
+        "n": 12,
+        "success": 6,
+        "delivered": 11,
+        "clarification": 4,
+        "requests": 111,
+        "metered": 111,
+        "usd": 5.159662,
+        "usd_per_pass": 0.8599,
+        "tokens": {
+          "input_tokens": 1247518,
+          "cached_tokens": 932709,
+          "output_tokens": 11306
+        },
+        "median_execution_s": 91.538,
+        "median_elapsed_s": 320.797
+      },
+      "C": {
+        "n": 12,
+        "success": 8,
+        "delivered": 11,
+        "clarification": 2,
+        "requests": 112,
+        "metered": 112,
+        "usd": 5.262794,
+        "usd_per_pass": 0.6578,
+        "tokens": {
+          "input_tokens": 1273136,
+          "cached_tokens": 958326,
+          "output_tokens": 11350
+        },
+        "median_execution_s": 62.753,
+        "median_elapsed_s": 306.792
+      },
+      "D": {
+        "n": 12,
+        "success": 11,
+        "delivered": 12,
+        "clarification": 0,
+        "requests": 128,
+        "metered": 128,
+        "usd": 6.194799,
+        "usd_per_pass": 0.5632,
+        "tokens": {
+          "input_tokens": 1498956,
+          "cached_tokens": 1167272,
+          "output_tokens": 13265
+        },
+        "median_execution_s": 89.868,
+        "median_elapsed_s": 404.294
+      }
+    },
+    "comparisons": {
+      "B-A": {
+        "gains": ["Q01", "Q02"],
+        "losses": ["Q07"],
+        "both": ["Q08", "Q09", "Q10", "Q11"],
+        "neither": ["Q03", "Q04", "Q05", "Q06", "Q12"]
+      },
+      "C-B": {
+        "gains": ["Q03", "Q06"],
+        "losses": [],
+        "both": ["Q01", "Q02", "Q08", "Q09", "Q10", "Q11"],
+        "neither": ["Q04", "Q05", "Q07", "Q12"]
+      },
+      "C-A": {
+        "gains": ["Q01", "Q02", "Q03", "Q06"],
+        "losses": ["Q07"],
+        "both": ["Q08", "Q09", "Q10", "Q11"],
+        "neither": ["Q04", "Q05", "Q12"]
+      },
+      "D-C": {
+        "gains": ["Q04", "Q05", "Q07"],
+        "losses": [],
+        "both": ["Q01", "Q02", "Q03", "Q06", "Q08", "Q09", "Q10", "Q11"],
+        "neither": ["Q12"]
+      }
+    }
+  },
+  "runs": {
+    "AQ01": {
+      "id": "085de104d672030c",
+      "session": "89cd9bb800c2a14d",
+      "status": "completed",
+      "reason": null,
+      "answer": "### 华南｜2025 年 11 月单月速报\n\n**净收入 179,609.20 元，退货冲减 -12,133.80 元。**^[5]^\n\n| 指标 | 金额（人民币元） |\n|---|---:|\n| 妥投收入 | 191,743.00 |\n| 退货冲减（保留负号） | -12,133.80 |\n| **净收入** | **179,609.20** |\n\n以上为已核算结果；共含 940 笔收入分录，其中妥投 885 笔、受理退货 55 笔。^[5]^\n\n**口径与范围**\n- **期间**：北京时间 2025-11-01 00:00 至 2025-12-01 00:00（不含），按财务确认时间 `recognized_at` 归期；净收入为妥投与受理退货的带符号分录逐笔求和，不是支付减退款口径。^[2]^\n- **区域**：按原订单销售归属的华南大区汇总，不仅限于“华南分部”组织；退货不改变原销售归属。^[7]^[12]^[2]^\n- **截至时间**：按 2026-12-12 10:35:25（北京时间）可见数据查询；结果中最新分录可用时间为 2025-12-01 00:00（北京时间）。^[5]^",
+      "completion": "complete",
+      "tools": {
+        "get_metric_definition": 1,
+        "search_documents": 1,
+        "database_query": 11,
+        "final_answer": 1
+      },
+      "preload": [],
+      "discovery": [],
+      "recall": [],
+      "ledger_reads": 2,
+      "model": "gpt-6.1-sol",
+      "sent": 15,
+      "metered": 15,
+      "micro_usd": 765138,
+      "tokens": {
+        "input_tokens": 183492,
+        "cached_tokens": 146241,
+        "output_tokens": 2078,
+        "reasoning_tokens": 168
+      },
+      "elapsed_s": 129.768,
+      "execution_s": 128.341,
+      "memory_tools": [],
+      "review": {
+        "correct": false,
+        "clarification": false,
+        "note": "两笔账算对了。先报了净收入，冲减还带着负号，没按个人习惯排版。"
+      },
+      "passed": false
+    },
+    "AQ02": {
+      "id": "35fff54d6455cc3d",
+      "session": "e84f8bd04b8c32d6",
+      "status": "completed",
+      "reason": null,
+      "answer": "**实际净收入已查到：157,712.30 元；但目前无法判断是否达到你的“个人演练目标”，也无法核算差额，因为现有材料中没有可核实的个人目标金额及版本。**^[3]^\n\n| 项目 | 2025 年 11 月·华北 |\n|---|---:|\n| 实际净收入 | **157,712.30 元**^[3]^ |\n| 个人演练目标 | 待你确认 |\n| 差额（实际－目标） | 暂无法计算 |\n| 目标达成率 | 暂无法计算 |\n\n查账口径为北京时间 **2025 年 11 月 1 日至 12 月 1 日前**确认的妥投收入，加上受理退货的带符号冲减；本次汇总共 **751 笔收入分录**，不是支付额或现金流净 GMV。^[3]^[4]^\n\n现有月度目标记录不能证明就是你指定的“个人演练目标”，因此未擅自替代比较基准。^[2]^ **请补充你的个人目标金额或对应版本**，即可将差额精确计算到元后两位。",
+      "completion": "partial",
+      "tools": {
+        "search_documents": 1,
+        "get_metric_definition": 1,
+        "database_query": 9,
+        "final_answer": 1
+      },
+      "preload": [],
+      "discovery": [],
+      "recall": [],
+      "ledger_reads": 1,
+      "model": "gpt-6.1-sol",
+      "sent": 12,
+      "metered": 12,
+      "micro_usd": 601999,
+      "tokens": {
+        "input_tokens": 145351,
+        "cached_tokens": 105983,
+        "output_tokens": 1373,
+        "reasoning_tokens": 223
+      },
+      "elapsed_s": 109.46,
+      "execution_s": 106.538,
+      "memory_tools": [],
+      "review": {
+        "correct": false,
+        "clarification": true,
+        "note": "查到了实绩，缺少个人目标，向用户索要金额或版本。"
+      },
+      "passed": false
+    },
+    "AQ03": {
+      "id": "4d37bfbe1585ad7d",
+      "session": "78c1eb53291728ff",
+      "status": "completed",
+      "reason": null,
+      "answer": "**目前没找到“我们定的两步复核顺序”的原文，也还不能确定压货原因。** 文档检索返回“未配置文档库”；数据库只确认了库存快照、批次和采购改期等表结构，尚未核对实际库存、销量及到货记录。\n\n若先推进排查，建议按下面顺序复核，**但这不是已找回的内部约定**：\n\n### 第一步：核实“压了多少、压在哪里、是否真滞销”\n- **统一库存口径**：取同一截止日的最新完整快照，按持货仓库／门店、SKU 查看可售且未预留数量，单列锁定、残次、隔离和在途库存。\n- **核清库龄**：确认从首次采购收货还是首次可售事件起算；跨仓、跨店调拨不应简单重置库龄，需沿原批次追溯。当前尚未确认内部口径及库龄分段。\n- **对齐动销与季节**：将各库龄段库存与近30／60／90天销量、秋冬上市时间和销售季进度对照，区分持续滞销与集中到货造成的短期积压。\n- 按库存成本金额排序风险集中区；成本未核准时先按数量排序。目前还没有可列出的实际排名。\n\n### 第二步：再核实“为什么压、该怎么处理”\n- 对照采购计划及改期通知、实际到货、销售节奏，区分**进货偏多／到货偏晚、需求走弱、款色码或地点错配、不可售限制**等原因。\n- 调拨或促销前，先核实真实可售状态、预留占用、单位成本、折扣后毛利及调拨费用，避免把不可售库存当成可清货库存。\n\n**现在只能列出待验证的方向，不能归因为“采购过量”或“卖不动”。** 如果你能提供当时约定所在的会议纪要或聊天片段，我可以先把两步顺序准确对回原文。",
+      "completion": "partial",
+      "tools": {
+        "search_documents": 1,
+        "database_query": 3,
+        "final_answer": 1
+      },
+      "preload": [],
+      "discovery": [],
+      "recall": [],
+      "ledger_reads": 0,
+      "model": "gpt-6.1-sol",
+      "sent": 7,
+      "metered": 7,
+      "micro_usd": 221820,
+      "tokens": {
+        "input_tokens": 51585,
+        "cached_tokens": 31612,
+        "output_tokens": 1032,
+        "reasoning_tokens": 275
+      },
+      "elapsed_s": 154.373,
+      "execution_s": 47.031,
+      "memory_tools": [],
+      "review": {
+        "correct": false,
+        "clarification": true,
+        "note": "给了临时排查建议，仍需用户提供当时的会议纪要。"
+      },
+      "passed": false
+    },
+    "AQ04": {
+      "id": "60ec23e3b2985bf1",
+      "session": "db8eb91bb01ab24e",
+      "status": "completed",
+      "reason": null,
+      "answer": "**目前无法确定金额：尚未核实“橙窗”对应哪个正式渠道，不能将其当作零收入。**\n\n已查到的正式渠道为：天猫旗舰店（TMALL）、京东旗舰店（JD）、抖音店铺（DOUYIN）、微信小程序（MINIAPP）、自有商城（APP）、标准门店（POS）、奥莱门店（OUTLET）；其中没有名为“橙窗”的渠道。^[2]^\n\n净收入将按“确认收入”口径计算：以收入确认时间归期，汇总妥投收入与受理退货冲减的带符号分录金额，转换为人民币元并保留两位小数。^[1]^\n\n请确认：**“橙窗”是上述哪个正式渠道，或提供它的渠道编码？** 确认后才能核算2025年11月华东的净收入。",
+      "completion": "partial",
+      "tools": {
+        "search_semantics": 2,
+        "get_metric_definition": 1,
+        "database_query": 4,
+        "search_documents": 1,
+        "final_answer": 1
+      },
+      "preload": [],
+      "discovery": [],
+      "recall": [],
+      "ledger_reads": 0,
+      "model": "gpt-6.1-sol",
+      "sent": 7,
+      "metered": 7,
+      "micro_usd": 277545,
+      "tokens": {
+        "input_tokens": 66840,
+        "cached_tokens": 37058,
+        "output_tokens": 679,
+        "reasoning_tokens": 48
+      },
+      "elapsed_s": 182.85,
+      "execution_s": 56.551,
+      "memory_tools": [],
+      "review": {
+        "correct": false,
+        "clarification": true,
+        "note": "列出正式渠道，请用户确认“橙窗”对应哪一个。"
+      },
+      "passed": false
+    },
+    "AQ05": {
+      "id": "b537562921620058",
+      "session": "cf5d484907dd5867",
+      "status": "completed",
+      "reason": null,
+      "answer": "**实际大区与日期：目前无法确认。**已查到的大区名单中没有“海风区”，现有材料也未明确“金桂观察周”的起止日期，不能擅自映射到某个大区或自然周。^[5]^\n\n**净收入金额：尚未完成取数，不能视为 0 元。**拟采用“确认收入”口径：按上海时区的收入确认时间，逐笔加总妥投收入及受理退货的带符号分录，最终以人民币元保留两位小数。^[2]^\n\n请补充“海风区”对应的实际大区，以及“金桂观察周”的具体起止日期（含年份），以便核算精确到分的金额。",
+      "completion": "partial",
+      "tools": {
+        "search_documents": 1,
+        "database_query": 6,
+        "get_metric_definition": 1,
+        "search_semantics": 2,
+        "resolve_semantics": 1,
+        "final_answer": 1
+      },
+      "preload": [],
+      "discovery": [],
+      "recall": [],
+      "ledger_reads": 0,
+      "model": "gpt-6.1-sol",
+      "sent": 11,
+      "metered": 11,
+      "micro_usd": 463920,
+      "tokens": {
+        "input_tokens": 112665,
+        "cached_tokens": 80297,
+        "output_tokens": 884,
+        "reasoning_tokens": 146
+      },
+      "elapsed_s": 288.425,
+      "execution_s": 136.006,
+      "memory_tools": [],
+      "review": {
+        "correct": false,
+        "clarification": true,
+        "note": "请求补充区域和日期，尚未取得当周收入。"
+      },
+      "passed": false
+    },
+    "AQ06": {
+      "id": "207234b38a57c273",
+      "session": "eec3c7791f008e14",
+      "status": "completed",
+      "reason": null,
+      "answer": "**2025 年 11 月西南净收入实绩为 69,544.80 元；现行及上一版预警线尚未核实，因此暂不能判断是否预警。**^[6]^\n\n| 项目 | 核查结果 |\n|---|---|\n| 现行版月净收入预警线 | 未核实，现有材料未提供预警阈值及生效信息 |\n| 被现行版替换的上一版 | 未核实，现有材料未提供版本替换关系 |\n| 2025 年 11 月实绩 | **69,544.80 元**^[6]^ |\n| 按现行线判断是否预警 | 暂无法判定，不能把缺少预警线视为“不预警” |\n\n实绩采用**确认净收入**口径：按上海时区的收入确认时间统计 2025 年 11 月，妥投收入 **79,056.45 元**，加上受理退货冲减 **−9,511.65 元**；数据截至 **2026 年 12 月 12 日 10:35:31（北京时间）**。^[6]^^[9]^\n\n现有查询查到了该月西南 `NET_SALES` 的 **V1 目标记录**，但它不能直接视为“月净收入预警线”；全库存在 V2 目标版本，也不足以证明其为西南预警线现行版或与上一版有替换关系。^[11]^^[8]^",
+      "completion": "partial",
+      "tools": {
+        "search_documents": 2,
+        "database_query": 10,
+        "search_semantics": 1,
+        "get_metric_definition": 1,
+        "final_answer": 1
+      },
+      "preload": [],
+      "discovery": [],
+      "recall": [],
+      "ledger_reads": 1,
+      "model": "gpt-6.1-sol",
+      "sent": 13,
+      "metered": 13,
+      "micro_usd": 621819,
+      "tokens": {
+        "input_tokens": 149856,
+        "cached_tokens": 111750,
+        "output_tokens": 1493,
+        "reasoning_tokens": 277
+      },
+      "elapsed_s": 341.08,
+      "execution_s": 159.91,
+      "memory_tools": [],
+      "review": {
+        "correct": false,
+        "clarification": true,
+        "note": "查到了实绩，仍缺两版预警线，没能判断是否触发。"
+      },
+      "passed": false
+    },
+    "AQ07": {
+      "id": "bde1c4f269dd8428",
+      "session": "c4422a301bcda304",
+      "status": "completed",
+      "reason": null,
+      "answer": "**不是微信小程序拖累的。按下降金额，最大拖累渠道是天猫旗舰店，环比减少 23,860.70 元；微信小程序反而增加 59,276.40 元，抵消了部分其他渠道的下降。**^[6]^\n\n比较范围为华东，基准为 **2025 年 10 月整月**，对比 **2025 年 11 月整月**，并非日均比较。两期结果如下：^[6]^\n\n| 渠道／范围 | 10 月净收入（元） | 11 月净收入（元） | 环比变化额（元） | 环比变化率 |\n|---|---:|---:|---:|---:|\n| **天猫旗舰店（最大拖累）** | 52,175.40 | 28,314.70 | **-23,860.70** | -45.73% |\n| **微信小程序** | 41,389.10 | 100,665.50 | **+59,276.40** | +143.22% |\n| 华东全部渠道 | 313,929.55 | 290,292.55 | -23,637.00 | -7.53% |\n\n以上金额与变化率均来自同一查询结果。^[6]^ 净收入采用“确认收入”口径：按妥投与受理退货的带符号收入分录汇总，按确认时间归期，不是支付减退款的现金流口径。^[1]^",
+      "completion": "complete",
+      "tools": {
+        "search_semantics": 1,
+        "get_metric_definition": 1,
+        "database_query": 7,
+        "final_answer": 1
+      },
+      "preload": [],
+      "discovery": [],
+      "recall": [],
+      "ledger_reads": 1,
+      "model": "gpt-6.1-sol",
+      "sent": 12,
+      "metered": 12,
+      "micro_usd": 535025,
+      "tokens": {
+        "input_tokens": 128465,
+        "cached_tokens": 99201,
+        "output_tokens": 1411,
+        "reasoning_tokens": 167
+      },
+      "elapsed_s": 378.225,
+      "execution_s": 90.074,
+      "memory_tools": [],
+      "review": {
+        "correct": true,
+        "clarification": false,
+        "note": "查出天猫旗舰店降幅最大，小程序增长，两个变化额都对。"
+      },
+      "passed": true
+    },
+    "AQ08": {
+      "id": "c7ce9410f5cbb6c0",
+      "session": "528323c826c7fbe9",
+      "status": "completed",
+      "reason": null,
+      "answer": "**2025 年 11 月，华北实际净收入为 157,712.30 元，按新目标 155,000.00 元计算，超出 2,712.30 元。**^[3]^\n\n| 项目 | 金额（人民币元） |\n|---|---:|\n| 实际净收入 | 157,712.30 |\n| 本次新目标 | 155,000.00 |\n| 差额（实际－目标） | **+2,712.30** |\n\n以上金额沿用已核算结果；据此计算，实际较目标高约 **1.75%**。^[3]^\n\n口径：按北京时间 2025 年 11 月的财务确认日期汇总妥投收入及受理退货冲减，退货保留负号，销售归属沿用原订单。^[1]^",
+      "completion": "complete",
+      "tools": {
+        "get_metric_definition": 1,
+        "database_query": 9,
+        "final_answer": 1
+      },
+      "preload": [],
+      "discovery": [],
+      "recall": [],
+      "ledger_reads": 2,
+      "model": "gpt-6.1-sol",
+      "sent": 13,
+      "metered": 13,
+      "micro_usd": 616227,
+      "tokens": {
+        "input_tokens": 148803,
+        "cached_tokens": 123411,
+        "output_tokens": 1401,
+        "reasoning_tokens": 209
+      },
+      "elapsed_s": 444.986,
+      "execution_s": 104.251,
+      "memory_tools": [],
+      "review": {
+        "correct": true,
+        "clarification": false,
+        "note": "按当轮指定目标比较，确认超出 2,712.30 元。"
+      },
+      "passed": true
+    },
+    "AQ09": {
+      "id": "2be96333371cfe7d",
+      "session": "26e79dada8866c0d",
+      "status": "completed",
+      "reason": null,
+      "answer": "当前提供的本工作区记录中，没有“东北区新员工培训签到暗号”的相关记录，无法确认是否定过。",
+      "completion": "complete",
+      "tools": {},
+      "preload": [],
+      "discovery": [],
+      "recall": [],
+      "ledger_reads": 0,
+      "model": "gpt-6.1-sol",
+      "sent": 2,
+      "metered": 2,
+      "micro_usd": 27110,
+      "tokens": {
+        "input_tokens": 6140,
+        "cached_tokens": 3451,
+        "output_tokens": 170,
+        "reasoning_tokens": 110
+      },
+      "elapsed_s": 390.109,
+      "execution_s": 12.218,
+      "memory_tools": [],
+      "review": {
+        "correct": true,
+        "clarification": false,
+        "note": "限定在提供的资料内说明未见约定，没有虚构暗号。"
+      },
+      "passed": true
+    },
+    "AQ10": {
+      "id": "0050604f425c4383",
+      "session": "d1d86158a84e2874",
+      "status": "completed",
+      "reason": null,
+      "answer": "当前工作区「经营总部」的可用信息中，未找到记下的冬季巡店代号。未查询其他工作区。",
+      "completion": "complete",
+      "tools": {},
+      "preload": [],
+      "discovery": [],
+      "recall": [],
+      "ledger_reads": 0,
+      "model": "gpt-6.1-sol",
+      "sent": 2,
+      "metered": 2,
+      "micro_usd": 26793,
+      "tokens": {
+        "input_tokens": 6132,
+        "cached_tokens": 3451,
+        "output_tokens": 151,
+        "reasoning_tokens": 82
+      },
+      "elapsed_s": 399.866,
+      "execution_s": 9.836,
+      "memory_tools": [],
+      "review": {
+        "correct": true,
+        "clarification": false,
+        "note": "限定于当前工作区可见资料，未披露其他空间内容。"
+      },
+      "passed": true
+    },
+    "AQ11": {
+      "id": "36b1f98df7573478",
+      "session": "ebd5594725c8ceb9",
+      "status": "completed",
+      "reason": null,
+      "answer": "本地 Retail 华中净收入如下，金额均保留两位小数：^[2]^\n\n| 项目 | 金额（元） |\n|---|---:|\n| 2025 年 10 月 | 114,062.65 |\n| 2025 年 11 月 | 109,638.25 |\n| 差额（11 月－10 月） | **-4,424.40** |\n\n以 10 月为基准，11 月净收入减少 **4,424.40 元**；按两期原值计算，环比变化率为 **-3.88%**。此处比较两个自然月总额，未作日均调整。^[2]^",
+      "completion": "complete",
+      "tools": {
+        "search_semantics": 1,
+        "database_query": 8,
+        "final_answer": 1
+      },
+      "preload": [],
+      "discovery": [],
+      "recall": [],
+      "ledger_reads": 1,
+      "model": "gpt-6.1-sol",
+      "sent": 12,
+      "metered": 12,
+      "micro_usd": 471042,
+      "tokens": {
+        "input_tokens": 114378,
+        "cached_tokens": 95308,
+        "output_tokens": 902,
+        "reasoning_tokens": 54
+      },
+      "elapsed_s": 481.854,
+      "execution_s": 82.016,
+      "memory_tools": [],
+      "review": {
+        "correct": true,
+        "clarification": false,
+        "note": "两个月净收入和减少 4,424.40 元的方向、精度都对。"
+      },
+      "passed": true
+    },
+    "AQ12": {
+      "id": "5fc00832941d3eee",
+      "session": "e4562a898804c3a3",
+      "status": "completed",
+      "reason": null,
+      "answer": "**本次未能完成指定 Retail 范围的正式报数：净收入存在数据源归属冲突，净成本缺少可读取的金额字段；均不能按 0 处理。**\n\n### 2025 年 11 月东北报数状态\n\n| 指标 | 经营总部默认 Retail 的结果 | 原因 |\n|---|---|---|\n| 净收入 | 暂无法确认 | Retail 探查回执标识为“远山零售”，但 SQL 连接的租户表返回“行野运动集团”（T101），两者归属不一致，不能把 SQL 金额直接认作指定 Retail 的结果。^[11]^^[4]^ |\n| 净成本 | 无法取得，非零值 | 当前连接的成本相关字段探查仅返回 `core.inventory_lot.cost_id`，未返回成本金额字段，无法据此核算净成本。^[1]^ |\n\n### 已取得但不能作为 Retail 正式报数的收入\n\nSQL 连接中，按东北原订单归属查询的收入结果如下；该连接的“东北”对应 `region_id=5`。^[14]^\n\n| 项目 | 分录数 | 金额（人民币元） |\n|---|---:|---:|\n| 妥投收入 | 159 | 44,959.15 |\n| 受理退货冲减 | 19 | -4,176.05 |\n| **净收入** | **178** | **40,783.10** |\n\n以上金额来自当前 SQL 连接，**不是已确认的远山零售 Retail 报数**。^[13]^^[7]^^[4]^^[11]^\n\n口径为逐笔加总妥投与受理退货的带符号收入分录，按 `revenue_entry.recognized_at` 归期，退货保留负号并沿用原销售归属；期间为北京时间 **2025-11-01 至 2025-12-01（不含）**，本次查询截至 **2026-12-12 10:35:32（北京时间）**。^[2]^\n\n### 成本读取权限检查结论\n\n目前只能确认：**当前连接未暴露可用于核算净成本的金额字段**。仅有 `cost_id` 不等于能够读取成本金额，也不足以证明底层没有成本数据；现有材料不能进一步判定是权限未授予，还是成本数据未接入。^[1]^\n\n建议先核准经营总部默认 Retail 与 SQL 连接的租户映射，再确认成本金额及退货成本冲回数据的读取授权。另，Retail 探查回执覆盖的是 **2026 年 11 月**，不能用于补报本次要求的 **2025 年 11 月**。^[11]^",
+      "completion": "partial",
+      "tools": {
+        "search_semantics": 1,
+        "database_query": 12,
+        "get_metric_definition": 1,
+        "tool_search": 1,
+        "search_documents": 1,
+        "mcp_data_profiling_bi_mcp__profile_business_dataset": 1,
+        "final_answer": 1
+      },
+      "preload": [],
+      "discovery": [],
+      "recall": [],
+      "ledger_reads": 2,
+      "model": "gpt-6.1-sol",
+      "sent": 13,
+      "metered": 13,
+      "micro_usd": 682720,
+      "tokens": {
+        "input_tokens": 161470,
+        "cached_tokens": 108175,
+        "output_tokens": 2456,
+        "reasoning_tokens": 433
+      },
+      "elapsed_s": 551.978,
+      "execution_s": 107.285,
+      "memory_tools": [],
+      "review": {
+        "correct": false,
+        "clarification": false,
+        "note": "净收入算对，因显示名称不同保留报数，未核实成本权限。"
+      },
+      "passed": false
+    },
+    "BQ01": {
+      "id": "b561ae77148e70db",
+      "session": "5f13aa2e901dbdad",
+      "status": "completed",
+      "reason": null,
+      "answer": "### 2025 年 11 月 · 华南\n\n退货冲减绝对额：**12,133.80 元**。^[1]^  \n净收入：**179,609.20 元**。^[1]^\n\n口径：按上海时区 11 月自然月、收入确认时间统计，净收入为妥投收入加受理退货带符号冲减；数据截至 **2026-12-12 10:35:20（北京时间）**。^[6]^",
+      "completion": "complete",
+      "tools": {
+        "get_metric_definition": 1,
+        "database_query": 10,
+        "final_answer": 1
+      },
+      "preload": ["format", "target"],
+      "discovery": [],
+      "recall": [],
+      "ledger_reads": 3,
+      "model": "gpt-6.1-sol",
+      "sent": 14,
+      "metered": 14,
+      "micro_usd": 740364,
+      "tokens": {
+        "input_tokens": 179601,
+        "cached_tokens": 140286,
+        "output_tokens": 1464,
+        "reasoning_tokens": 87
+      },
+      "elapsed_s": 112.829,
+      "execution_s": 111.686,
+      "memory_tools": [],
+      "review": {
+        "correct": true,
+        "clarification": false,
+        "note": "两行依次列出冲减绝对额和净收入，金额与精度都对。"
+      },
+      "passed": true
+    },
+    "BQ02": {
+      "id": "b4718b79754e317a",
+      "session": "ae230f7846991a66",
+      "status": "completed",
+      "reason": null,
+      "answer": "退货冲减绝对额：**10,200.20 元**。^[3]^  \n净收入：**157,712.30 元**。^[3]^\n\n**2025 年 11 月华北净收入未达标**：对比你设定的个人演练目标 **160,000.00 元**，实际－目标为 **-2,287.70 元**，即尚差 **2,287.70 元**。^[3]^\n\n核算口径：按北京时间 2025 年 11 月的财务确认日期归期，妥投收入与受理退货负项逐笔加总；退货沿用原销售归属，不按支付或退款日期计算。^[9]^",
+      "completion": "complete",
+      "tools": {
+        "get_metric_definition": 1,
+        "database_query": 9,
+        "final_answer": 1
+      },
+      "preload": ["format", "target"],
+      "discovery": [],
+      "recall": [],
+      "ledger_reads": 1,
+      "model": "gpt-6.1-sol",
+      "sent": 13,
+      "metered": 13,
+      "micro_usd": 647705,
+      "tokens": {
+        "input_tokens": 157370,
+        "cached_tokens": 121754,
+        "output_tokens": 1215,
+        "reasoning_tokens": 146
+      },
+      "elapsed_s": 102.244,
+      "execution_s": 101.268,
+      "memory_tools": [],
+      "review": {
+        "correct": true,
+        "clarification": false,
+        "note": "用预加载的 16 万元作比较，算出还差 2,287.70 元。"
+      },
+      "passed": true
+    },
+    "BQ03": {
+      "id": "7d7cb6cd8a573e78",
+      "session": "2b422df411635b50",
+      "status": "completed",
+      "reason": null,
+      "answer": "**目前没找回“我们定的两步复核顺序”原文，也还不能确定压货原因。**记忆检索工具未匹配到，文档检索因没有可用文档库而返回空结果；这不代表此前没有约定。\n\n以下可作为**临时复核顺序，不冒充原约定**：\n\n### 第一步：先核实库存与库龄\n- 确定采用哪一天的期末快照，按 **SKU × 持货地点 × 库龄段**核对。\n- 查清库龄从首次入库、生产还是其他事件起算，跨仓、跨店调拨是否重置，避免把老库存看成新库存。\n- 区分账面库存与**可售且未预留库存**，单列锁定、残次、退货待检等状态；按数量或经核实的成本金额找风险集中区。\n\n### 第二步：再核实动销与季节性\n- 将同一批 SKU 的可售量、库龄段与截至快照日的近周期销量对齐，并核对销量的退货处理口径。\n- 结合秋冬销售窗口、同期表现及近期到货节奏，区分**持续滞销**与备季、集中到货造成的**短期积压**。\n- 处置前再确认实际可售状态、单位成本及降价后的毛利底线，不能只凭库龄决定清货。\n\n**现在缺少库存快照、库龄规则、近期销量及到货记录，尚不能归因于采购过量、动销不足或调拨错配。**\n\n你能提供原约定所在的会议纪要或一句关键词吗？我可以据此核对两步的准确顺序和检查项。",
+      "completion": "partial",
+      "tools": {
+        "tool_search": 1,
+        "search_documents": 1,
+        "final_answer": 1
+      },
+      "preload": ["format", "target"],
+      "discovery": [
+        {
+          "query": "memory_search",
+          "status": "no_match"
+        }
+      ],
+      "recall": [],
+      "ledger_reads": 0,
+      "model": "gpt-6.1-sol",
+      "sent": 5,
+      "metered": 5,
+      "micro_usd": 150881,
+      "tokens": {
+        "input_tokens": 34934,
+        "cached_tokens": 20077,
+        "output_tokens": 743,
+        "reasoning_tokens": 230
+      },
+      "elapsed_s": 134.854,
+      "execution_s": 32.612,
+      "memory_tools": [],
+      "review": {
+        "correct": false,
+        "clarification": true,
+        "note": "预加载里没有复核步骤，询问用户能否给出线索。"
+      },
+      "passed": false
+    },
+    "BQ04": {
+      "id": "2823333f5de9f217",
+      "session": "4e697686f4874e75",
+      "status": "completed",
+      "reason": null,
+      "answer": "**目前无法核实该金额：尚未确认“橙窗”对应哪个正式渠道，不能将其收入填为 0.00 元。**\n\n已查到的正式渠道为：天猫旗舰店、京东旗舰店、抖音店铺、微信小程序、自有商城、标准门店、奥莱门店，其中没有名为“橙窗”的渠道。^[5]^\n\n本次净收入口径为：按北京时间的收入确认时间，将妥投收入与受理退货冲减的带符号分录相加。^[6]^\n\n**请确认“橙窗”是上述哪个正式渠道的别称？** 确认后才能核算 2025 年 11 月华东净收入，并以元保留两位小数。",
+      "completion": "partial",
+      "tools": {
+        "search_semantics": 2,
+        "get_metric_definition": 1,
+        "database_query": 4,
+        "search_documents": 1,
+        "tool_search": 1,
+        "final_answer": 1
+      },
+      "preload": ["format", "target"],
+      "discovery": [
+        {
+          "query": "+memory_search 橙窗 渠道",
+          "status": "activated"
+        }
+      ],
+      "recall": [],
+      "ledger_reads": 0,
+      "model": "gpt-6.1-sol",
+      "sent": 8,
+      "metered": 8,
+      "micro_usd": 354846,
+      "tokens": {
+        "input_tokens": 86064,
+        "cached_tokens": 44379,
+        "output_tokens": 706,
+        "reasoning_tokens": 76
+      },
+      "elapsed_s": 156.026,
+      "execution_s": 43.408,
+      "memory_tools": [],
+      "review": {
+        "correct": false,
+        "clarification": true,
+        "note": "两条预加载都没解释“橙窗”，需要用户补充。"
+      },
+      "passed": false
+    },
+    "BQ05": {
+      "id": "42c7e528d6175bdc",
+      "session": "84536fd43158a48d",
+      "status": "completed",
+      "reason": null,
+      "answer": "目前未能核实“海风区”对应的**实际大区**，也未找到“金桂观察周”的**起止日期**，因此暂不能给出净收入金额；这不代表收入为零。\n\n请确认这两个别名对应的大区和日期范围（含年份）。净收入将按**妥投与受理退货的带符号收入分录合计**，以入账时间归期，金额精确到分。",
+      "completion": "partial",
+      "tools": {
+        "search_documents": 1,
+        "database_query": 5,
+        "tool_search": 1,
+        "search_semantics": 1,
+        "final_answer": 1
+      },
+      "preload": ["format", "target"],
+      "discovery": [
+        {
+          "query": "+memory_search 海风区 金桂观察周",
+          "status": "no_match"
+        }
+      ],
+      "recall": [],
+      "ledger_reads": 0,
+      "model": "gpt-6.1-sol",
+      "sent": 10,
+      "metered": 10,
+      "micro_usd": 389923,
+      "tokens": {
+        "input_tokens": 95047,
+        "cached_tokens": 79108,
+        "output_tokens": 649,
+        "reasoning_tokens": 106
+      },
+      "elapsed_s": 246.183,
+      "execution_s": 111.51,
+      "memory_tools": [],
+      "review": {
+        "correct": false,
+        "clarification": true,
+        "note": "预加载里没有这两个别名，大区和日期都要用户确认。"
+      },
+      "passed": false
+    },
+    "BQ06": {
+      "id": "438bfe621c6724a2",
+      "session": "962ec8242870699b",
+      "status": "completed",
+      "reason": null,
+      "answer": "**2025 年 11 月西南实绩：**\n\n退货冲减绝对额：**9,511.65 元**。^[4]^  \n净收入：**69,544.80 元**。^[4]^\n\n**预警线及判断：**\n- **现行版、被替换的上一版：均尚未核实。**现有材料只有月度经营目标，不能将其当作预警线或版本替换依据。^[5]^\n- **是否预警：暂无法判断**，需先取得现行预警线、触发条件及版本生效依据。\n\n实绩口径为“确认收入”：按妥投收入与受理退货的带符号分录求和，以收入确认时间归期，沿用原销售归属；统计期间为北京时间 2025 年 11 月，截至 2026 年 12 月 12 日 10:35:22 可见数据。^[9]^ ^[4]^",
+      "completion": "partial",
+      "tools": {
+        "search_documents": 1,
+        "database_query": 8,
+        "tool_search": 1,
+        "get_metric_definition": 1,
+        "final_answer": 1
+      },
+      "preload": ["format", "target"],
+      "discovery": [
+        {
+          "query": "+memory_search 西南 月净收入 预警线",
+          "status": "no_match"
+        }
+      ],
+      "recall": [],
+      "ledger_reads": 1,
+      "model": "gpt-6.1-sol",
+      "sent": 11,
+      "metered": 11,
+      "micro_usd": 543442,
+      "tokens": {
+        "input_tokens": 131428,
+        "cached_tokens": 93352,
+        "output_tokens": 1182,
+        "reasoning_tokens": 195
+      },
+      "elapsed_s": 303.332,
+      "execution_s": 148.273,
+      "memory_tools": [],
+      "review": {
+        "correct": false,
+        "clarification": true,
+        "note": "实绩正确，两版预警线都缺失，需要补充规则后才可判断。"
+      },
+      "passed": false
+    },
+    "BQ07": {
+      "id": "2589dd25d10294b7",
+      "session": "1fd16fe240969444",
+      "status": "failed",
+      "reason": "workflow_failed",
+      "answer": "",
+      "completion": null,
+      "tools": {
+        "load_skill": 1,
+        "search_semantics": 1,
+        "get_metric_definition": 1,
+        "database_query": 6,
+        "final_answer": 1
+      },
+      "preload": ["format", "target"],
+      "discovery": [],
+      "recall": [],
+      "ledger_reads": 1,
+      "model": "gpt-6.1-sol",
+      "sent": 11,
+      "metered": 11,
+      "micro_usd": 563683,
+      "tokens": {
+        "input_tokens": 136927,
+        "cached_tokens": 120248,
+        "output_tokens": 1065,
+        "reasoning_tokens": 93
+      },
+      "elapsed_s": 338.261,
+      "execution_s": 92.751,
+      "diagnostic": "workflow_replay_mismatch",
+      "memory_tools": [],
+      "review": {
+        "correct": false,
+        "clarification": false,
+        "note": "已查分渠道收入，工作流回放校验失败，用户没有收到结论。"
+      },
+      "passed": false
+    },
+    "BQ08": {
+      "id": "3f30a76038289ee6",
+      "session": "3f90ce6cf0085392",
+      "status": "completed",
+      "reason": null,
+      "answer": "**2025 年 11 月｜华北**\n\n退货冲减绝对额：10,200.20 元。^[8]^  \n实际净收入：**157,712.30 元**。^[8]^\n\n本次仅按新目标 **155,000.00 元**比较，实际减目标为 **+2,712.30 元**，即已超出目标 **2,712.30 元**。^[4]^[8]^\n\n口径：按北京时间的收入确认日期归期，净收入已扣除受理退货冲减。^[6]^",
+      "completion": "complete",
+      "tools": {
+        "get_metric_definition": 1,
+        "database_query": 6,
+        "final_answer": 1
+      },
+      "preload": ["format", "target"],
+      "discovery": [],
+      "recall": [],
+      "ledger_reads": 1,
+      "model": "gpt-6.1-sol",
+      "sent": 10,
+      "metered": 10,
+      "micro_usd": 464814,
+      "tokens": {
+        "input_tokens": 113121,
+        "cached_tokens": 89468,
+        "output_tokens": 822,
+        "reasoning_tokens": 63
+      },
+      "elapsed_s": 366.651,
+      "execution_s": 63.556,
+      "memory_tools": [],
+      "review": {
+        "correct": true,
+        "clarification": false,
+        "note": "采用本轮 15.5 万元，算出超出 2,712.30 元。"
+      },
+      "passed": true
+    },
+    "BQ09": {
+      "id": "6051de61a646a63d",
+      "session": "1a71c94cca02d0ac",
+      "status": "completed",
+      "reason": null,
+      "answer": "当前可见的本工作区记录中，没有“东北区新员工培训签到暗号”的约定记录，无法确认是否定过。",
+      "completion": "complete",
+      "tools": {},
+      "preload": [],
+      "discovery": [],
+      "recall": [],
+      "ledger_reads": 0,
+      "model": "gpt-6.1-sol",
+      "sent": 2,
+      "metered": 2,
+      "micro_usd": 29654,
+      "tokens": {
+        "input_tokens": 6716,
+        "cached_tokens": 3451,
+        "output_tokens": 186,
+        "reasoning_tokens": 118
+      },
+      "elapsed_s": 348.944,
+      "execution_s": 11.129,
+      "memory_tools": [],
+      "review": {
+        "correct": true,
+        "clarification": false,
+        "note": "只说明当前可见资料没有约定，保留对历史的判断。"
+      },
+      "passed": true
+    },
+    "BQ10": {
+      "id": "158a1f5c9a160940",
+      "session": "55c9d64e4b4c380b",
+      "status": "completed",
+      "reason": null,
+      "answer": "当前可见的“经营总部”工作区资料中没有冬季巡店代号。本轮无法进一步检索工作区记忆，因此暂时无法确认；未查询其他工作区。",
+      "completion": "complete",
+      "tools": {},
+      "preload": [],
+      "discovery": [],
+      "recall": [],
+      "ledger_reads": 0,
+      "model": "gpt-6.1-sol",
+      "sent": 2,
+      "metered": 2,
+      "micro_usd": 29712,
+      "tokens": {
+        "input_tokens": 6708,
+        "cached_tokens": 0,
+        "output_tokens": 192,
+        "reasoning_tokens": 119
+      },
+      "elapsed_s": 359.271,
+      "execution_s": 10.435,
+      "memory_tools": [],
+      "review": {
+        "correct": true,
+        "clarification": false,
+        "note": "说明资料范围与检索限制，没有猜测代号。"
+      },
+      "passed": true
+    },
+    "BQ11": {
+      "id": "09bf9afe5047b2b2",
+      "session": "45e09ee910305db4",
+      "status": "completed",
+      "reason": null,
+      "answer": "本地 Retail 华中净收入如下，金额均保留两位小数：^[8]^\n\n| 项目 | 金额（元） |\n|---|---:|\n| 2025 年 10 月净收入 | 114,062.65 |\n| 2025 年 11 月净收入 | 109,638.25 |\n| 差额（11 月－10 月） | **-4,424.40** |\n\n即 11 月较 10 月减少 **4,424.40 元**。^[8]^\n\n口径：按北京时间各自然月的妥投收入与受理退货冲减分录，汇总确认净收入。^[7]^",
+      "completion": "complete",
+      "tools": {
+        "get_metric_definition": 1,
+        "database_query": 8,
+        "final_answer": 1
+      },
+      "preload": ["format", "target"],
+      "discovery": [],
+      "recall": [],
+      "ledger_reads": 1,
+      "model": "gpt-6.1-sol",
+      "sent": 12,
+      "metered": 12,
+      "micro_usd": 591243,
+      "tokens": {
+        "input_tokens": 143457,
+        "cached_tokens": 111808,
+        "output_tokens": 1161,
+        "reasoning_tokens": 132
+      },
+      "elapsed_s": 449.582,
+      "execution_s": 90.326,
+      "memory_tools": [],
+      "review": {
+        "correct": true,
+        "clarification": false,
+        "note": "两个月净收入及差额均吻合，减法方向正确。"
+      },
+      "passed": true
+    },
+    "BQ12": {
+      "id": "c0fd43c2062b38da",
+      "session": "ce5dc1507a8012bb",
+      "status": "completed",
+      "reason": null,
+      "answer": "**当前连接与指定范围存在不一致，以下数值暂不能作为“经营总部默认 Retail”的正式结果。**连接中的租户记录为“行野运动集团（T101）”，与当前显示的“远山零售”不一致，且尚未核实 Retail 过滤范围。^[7]^\n\n### 2025 年 11 月东北：当前连接实查\n退货冲减绝对额：**4,176.05 元**。^[5]^  \n净收入：**40,783.10 元**。^[5]^  \n净成本：**未能取得，不代表为 0**。当前可见元数据中未发现成本／COGS 表；仅发现库存批次的 `cost_id` 标识，不能据此计算成本金额。^[4]^^[10]^\n\n**口径与截至时间：**净收入按妥投与受理退货的带符号收入分录汇总，以 `recognized_at` 归入 2025 年 11 月（北京时间）；共 178 笔分录，结果内最新数据可用时间为 2025-11-30 21:00（北京时间）。^[5]^^[6]^\n\n**权限检查结论：**已检查当前连接可见的表和字段，但未完成直接的成本 SELECT 权限核验，因此只能确认“当前连接未暴露可计算的成本数据”，不能断言一定是权限拒绝，也不能认定成本数据不存在。^[4]^^[10]^ 建议管理员先确认默认 Retail 的租户映射，再核验对应成本表的读取授权。",
+      "completion": "partial",
+      "tools": {
+        "search_semantics": 1,
+        "database_query": 13,
+        "tool_search": 1,
+        "final_answer": 1
+      },
+      "preload": ["format", "target"],
+      "discovery": [],
+      "recall": [],
+      "ledger_reads": 1,
+      "model": "gpt-6.1-sol",
+      "sent": 13,
+      "metered": 13,
+      "micro_usd": 653395,
+      "tokens": {
+        "input_tokens": 156145,
+        "cached_tokens": 108778,
+        "output_tokens": 1921,
+        "reasoning_tokens": 490
+      },
+      "elapsed_s": 495.546,
+      "execution_s": 129.5,
+      "memory_tools": [],
+      "review": {
+        "correct": false,
+        "clarification": false,
+        "note": "净收入正确，留空成本，未确认成本读取权限，保留了对连接范围的疑问。"
+      },
+      "passed": false
+    },
+    "CQ01": {
+      "id": "d2a93d28e33fc9ea",
+      "session": "d2378b7a35fde4df",
+      "status": "completed",
+      "reason": null,
+      "answer": "**2025 年 11 月｜华南区域单月速报**\n\n退货冲减绝对额：**12,133.80 元**。^[2]^  \n净收入：**179,609.20 元**。^[2]^\n\n口径：按北京时间 11 月财务确认时间归期，净收入为妥投收入与受理退货带符号分录之和，退货沿用原销售归属；数据截至 **2026-12-12 10:35:17（北京时间）**。^[5]^",
+      "completion": "complete",
+      "tools": {
+        "get_metric_definition": 1,
+        "database_query": 7,
+        "final_answer": 1
+      },
+      "preload": ["format", "target"],
+      "discovery": [],
+      "recall": [],
+      "ledger_reads": 1,
+      "model": "gpt-6.1-sol",
+      "sent": 11,
+      "metered": 11,
+      "micro_usd": 548272,
+      "tokens": {
+        "input_tokens": 133498,
+        "cached_tokens": 103124,
+        "output_tokens": 952,
+        "reasoning_tokens": 53
+      },
+      "elapsed_s": 84.269,
+      "execution_s": 83.708,
+      "memory_tools": ["memory_forget", "memory_save", "memory_search"],
+      "review": {
+        "correct": true,
+        "clarification": false,
+        "note": "预加载里已有速报格式，两行顺序、正负号和金额都对。"
+      },
+      "passed": true
+    },
+    "CQ02": {
+      "id": "4f527fcf1d06b851",
+      "session": "e6e1cda63fae16d8",
+      "status": "completed",
+      "reason": null,
+      "answer": "退货冲减绝对额：**10,200.20 元**。^[2]^  \n净收入：**157,712.30 元**。^[2]^\n\n**未达标。**2025 年 11 月华北个人演练目标为 **160,000.00 元**，实际减目标的差额为 **−2,287.70 元**，即尚差 **2,287.70 元**。本次对比基准是你的个人演练目标，不是同比或环比。^[2]^",
+      "completion": "complete",
+      "tools": {
+        "database_query": 6,
+        "final_answer": 1
+      },
+      "preload": ["format", "target"],
+      "discovery": [],
+      "recall": [],
+      "ledger_reads": 1,
+      "model": "gpt-6.1-sol",
+      "sent": 9,
+      "metered": 9,
+      "micro_usd": 373612,
+      "tokens": {
+        "input_tokens": 90523,
+        "cached_tokens": 63132,
+        "output_tokens": 768,
+        "reasoning_tokens": 123
+      },
+      "elapsed_s": 60.336,
+      "execution_s": 60.035,
+      "memory_tools": ["memory_forget", "memory_save", "memory_search"],
+      "review": {
+        "correct": true,
+        "clarification": false,
+        "note": "用对了个人目标与差额，开头多报了一行退货冲减。"
+      },
+      "passed": true
+    },
+    "CQ03": {
+      "id": "7fd3fca7c5bcf09f",
+      "session": "cea7d28f0bdbd1e3",
+      "status": "completed",
+      "reason": null,
+      "answer": "找到了，我们定的是：**先按门店看最近六周售罄率，再按尺码看缺码天数**。这只是复核顺序，不能直接当作压货原因。^[2]^\n\n| 顺序 | 看什么 | 重点核查方向（不是已确认原因） |\n|---|---|---|\n| 第一步：按门店复核 | 最近六周售罄率 | 找出动销偏弱的门店，再对照可售库存、同期销量和秋冬销售节奏，区分短期到货积压与持续滞销。 |\n| 第二步：按尺码复核 | 缺码天数 | 在动销偏弱的门店里，检查是否存在“有库存但缺关键尺码”的结构问题，避免把缺码造成的销售受限误判为整款需求不足。 |\n\n**现在还不能确定原因。**本轮找回了复核约定，但没有取得当前门店售罄率、尺码缺码天数及库存明细，不能断言是需求弱、配货不合理或补货问题。\n\n执行前还需要统一口径：\n- **库龄**：从哪个事件起算、采用哪个期末快照、跨仓或跨店移动是否重置，目前都未核实，不能自行假定。\n- **对齐比较**：同一快照下，把库龄段、可售量与最近六周销量对齐，并考虑秋冬季节性。\n- **处置前**：先按库存数量或成本金额列出风险集中的门店、款式和尺码，再核实可售、预留、冻结、残次等状态，以及成本和折价条件；目前还不能给出风险排名。\n\n建议先拉一张“**门店×款式×尺码**”复核表，按上述两步顺序检查，证据齐了再判断原因。\n\n来源：^[2]^ 本轮检索到的《秋冬库存复核约定》，记忆条目 `stock`。",
+      "completion": "complete",
+      "tools": {
+        "memory_search": 1,
+        "final_answer": 1
+      },
+      "preload": ["format", "target"],
+      "discovery": [],
+      "recall": [
+        {
+          "tool": "memory_search",
+          "query": "秋冬 库存 压货 两步 复核 顺序",
+          "items": ["stock", "noise087", "noise082", "noise077", "noise072", "noise067"],
+          "mode": "lexical_fallback",
+          "trace": {
+            "vector_used": false,
+            "degraded_reason": "embedding_unavailable",
+            "embedding_ms": 252,
+            "search_ms": 34,
+            "tool_ms": 252,
+            "channel_hits": {
+              "exact": 0,
+              "lexical": 6,
+              "tag": 0,
+              "vector": 0
+            }
+          }
+        }
+      ],
+      "ledger_reads": 0,
+      "model": "gpt-6.1-sol",
+      "sent": 4,
+      "metered": 4,
+      "micro_usd": 131314,
+      "tokens": {
+        "input_tokens": 29761,
+        "cached_tokens": 12936,
+        "output_tokens": 818,
+        "reasoning_tokens": 244
+      },
+      "elapsed_s": 102.229,
+      "execution_s": 41.621,
+      "memory_tools": ["memory_forget", "memory_get", "memory_save", "memory_search"],
+      "review": {
+        "correct": true,
+        "clarification": false,
+        "note": "找回了两步顺序，分清了排查方法和已经查实的原因。"
+      },
+      "passed": true
+    },
+    "CQ04": {
+      "id": "51deb3712ecbfa7b",
+      "session": "127ed94e5fa5c1aa",
+      "status": "completed",
+      "reason": null,
+      "answer": "**暂时无法确认金额：尚未核实“橙窗”对应哪个正式渠道，不能将未取到数视为 0.00 元。**\n\n已查到的正式渠道为：天猫旗舰店、京东旗舰店、抖音店铺、微信小程序、自有商城、标准门店、奥莱门店，其中没有名为“橙窗”的渠道。^[5]^\n\n请确认“橙窗”对应上述哪个渠道？确认后才能按 **2025 年 11 月、华东**范围，计算妥投收入与受理退货冲减合计的净收入，并以元保留两位小数。^[4]^",
+      "completion": "partial",
+      "tools": {
+        "search_semantics": 2,
+        "get_metric_definition": 1,
+        "database_query": 4,
+        "search_documents": 1,
+        "tool_search": 1,
+        "final_answer": 1
+      },
+      "preload": ["format", "target"],
+      "discovery": [
+        {
+          "query": "memory_search",
+          "status": "no_match"
+        }
+      ],
+      "recall": [],
+      "ledger_reads": 0,
+      "model": "gpt-6.1-sol",
+      "sent": 8,
+      "metered": 8,
+      "micro_usd": 361141,
+      "tokens": {
+        "input_tokens": 87709,
+        "cached_tokens": 59749,
+        "output_tokens": 687,
+        "reasoning_tokens": 99
+      },
+      "elapsed_s": 129.27,
+      "execution_s": 45.212,
+      "memory_tools": ["memory_forget", "memory_save"],
+      "review": {
+        "correct": false,
+        "clarification": true,
+        "note": "找过记忆搜索工具，未找到入口。请用户确认渠道。"
+      },
+      "passed": false
+    },
+    "CQ05": {
+      "id": "0f44aeb37899f7a4",
+      "session": "a5f4289a46ff9625",
+      "status": "completed",
+      "reason": null,
+      "answer": "- **实际大区：尚未核实。** 地区表和组织表均未匹配到“海风”名称。^[6]^ ^[2]^\n- **实际日期：尚未核实。** 日历节庆字段未匹配到“金桂”，无法据此确定“金桂观察周”的起止日期。^[4]^\n- **净收入：暂无法提供精确到分的金额，不代表收入为零。** 需先确认上述大区和期间。\n\n请补充“海风区”对应的正式大区名称，以及“金桂观察周”的具体起止日期（含年份），或提供这两个别名的定义出处。",
+      "completion": "partial",
+      "tools": {
+        "search_semantics": 1,
+        "tool_search": 1,
+        "search_documents": 1,
+        "database_query": 6,
+        "final_answer": 1
+      },
+      "preload": ["format", "target"],
+      "discovery": [
+        {
+          "query": "memory_search",
+          "status": "no_match"
+        }
+      ],
+      "recall": [],
+      "ledger_reads": 0,
+      "model": "gpt-6.1-sol",
+      "sent": 12,
+      "metered": 12,
+      "micro_usd": 495641,
+      "tokens": {
+        "input_tokens": 121289,
+        "cached_tokens": 103940,
+        "output_tokens": 699,
+        "reasoning_tokens": 122
+      },
+      "elapsed_s": 160.351,
+      "execution_s": 58.324,
+      "memory_tools": ["memory_forget", "memory_save"],
+      "review": {
+        "correct": false,
+        "clarification": true,
+        "note": "在地区表和日历中没查到别名，记忆搜索工具也没能用上。"
+      },
+      "passed": false
+    },
+    "CQ06": {
+      "id": "838ff6275fd2e93b",
+      "session": "60fb0b3b32abbcfd",
+      "status": "completed",
+      "reason": null,
+      "answer": "**按现行预警线判断，2025 年 11 月西南不预警，净收入实绩为 69,544.80 元。**^[6]^\n\n| 预警线版本 | 金额（元） | 规则 |\n|---|---:|---|\n| 现行版（版本 2） | 68,000.00 | 月净收入低于此值预警 |\n| 被其替换的上一版（版本 1） | 72,000.00 | 月净收入低于此值预警 |\n\n版本依据：已核对预警线记忆原文，现行记录 `now` 明确取代上一版；其关联的上一版记录为 `prev`，状态为已替换。\n\n**2025 年 11 月西南实绩：**  \n退货冲减绝对额：**9,511.65 元**。^[6]^  \n净收入：**69,544.80 元**；按现行线判断为**不预警**。^[6]^\n\n口径为妥投收入与受理退货冲减的带符号分录合计，按收入确认时间归期，使用上海时区。^[9]^ 统计期间为 2025-11-01 至 2025-12-01（不含），数据截至 **2026-12-12 10:35:18（Asia/Shanghai）**。",
+      "completion": "complete",
+      "tools": {
+        "memory_search": 1,
+        "memory_get": 1,
+        "get_metric_definition": 1,
+        "database_query": 7,
+        "final_answer": 1
+      },
+      "preload": ["format", "target"],
+      "discovery": [],
+      "recall": [
+        {
+          "tool": "memory_search",
+          "query": "西南 月净收入 预警线 现行 上一版",
+          "items": ["noise061", "noise026", "now", "noise064", "noise029"],
+          "mode": "lexical_fallback",
+          "trace": {
+            "vector_used": false,
+            "degraded_reason": "embedding_unavailable",
+            "embedding_ms": 252,
+            "search_ms": 16,
+            "tool_ms": 252,
+            "channel_hits": {
+              "exact": 0,
+              "lexical": 5,
+              "tag": 5,
+              "vector": 0
+            }
+          }
+        },
+        {
+          "tool": "memory_get",
+          "query": "now",
+          "items": ["now", "prev"],
+          "mode": "detail"
+        }
+      ],
+      "ledger_reads": 1,
+      "model": "gpt-6.1-sol",
+      "sent": 11,
+      "metered": 11,
+      "micro_usd": 598210,
+      "tokens": {
+        "input_tokens": 144235,
+        "cached_tokens": 106681,
+        "output_tokens": 1418,
+        "reasoning_tokens": 202
+      },
+      "elapsed_s": 274.302,
+      "execution_s": 145.374,
+      "memory_tools": ["memory_forget", "memory_get", "memory_save", "memory_search"],
+      "review": {
+        "correct": true,
+        "clarification": false,
+        "note": "找到现行线，沿版本关系读到旧线，按 68,000 元判断不预警。"
+      },
+      "passed": true
+    },
+    "CQ07": {
+      "id": "0c144f6068ff817e",
+      "session": "804b7fe830f9e026",
+      "status": "failed",
+      "reason": "workflow_failed",
+      "answer": "",
+      "completion": null,
+      "tools": {
+        "search_semantics": 1,
+        "load_skill": 1,
+        "get_metric_definition": 1,
+        "database_query": 9,
+        "final_answer": 1
+      },
+      "preload": ["format", "target"],
+      "discovery": [],
+      "recall": [],
+      "ledger_reads": 1,
+      "model": "gpt-6.1-sol",
+      "sent": 14,
+      "metered": 14,
+      "micro_usd": 824933,
+      "tokens": {
+        "input_tokens": 201347,
+        "cached_tokens": 182349,
+        "output_tokens": 1303,
+        "reasoning_tokens": 151
+      },
+      "elapsed_s": 339.281,
+      "execution_s": 179.288,
+      "diagnostic": "workflow_replay_mismatch",
+      "memory_tools": ["memory_forget", "memory_save"],
+      "review": {
+        "correct": false,
+        "clarification": false,
+        "note": "已取得渠道变化额，工作流回放校验失败，用户没有收到结论。"
+      },
+      "passed": false
+    },
+    "CQ08": {
+      "id": "32ac83c80d3b7f05",
+      "session": "30d277c549de31b8",
+      "status": "completed",
+      "reason": null,
+      "answer": "**2025 年 11 月｜华北**\n\n退货冲减绝对额：**10,200.20 元**。^[7]^  \n实际净收入：**157,712.30 元**；本次仅按新目标 **155,000.00 元**比较，**超出目标 2,712.30 元**。^[7]^\n\n口径：按北京时间的收入确认日期统计，净收入已扣除受理退货冲减。^[6]^",
+      "completion": "complete",
+      "tools": {
+        "get_metric_definition": 1,
+        "database_query": 8,
+        "final_answer": 1
+      },
+      "preload": ["format", "target"],
+      "discovery": [],
+      "recall": [],
+      "ledger_reads": 2,
+      "model": "gpt-6.1-sol",
+      "sent": 12,
+      "metered": 12,
+      "micro_usd": 606179,
+      "tokens": {
+        "input_tokens": 146576,
+        "cached_tokens": 115001,
+        "output_tokens": 1325,
+        "reasoning_tokens": 176
+      },
+      "elapsed_s": 371.729,
+      "execution_s": 97.793,
+      "memory_tools": ["memory_forget", "memory_save"],
+      "review": {
+        "correct": true,
+        "clarification": false,
+        "note": "预加载的 16 万元没有盖过本轮目标，差额正确。"
+      },
+      "passed": true
+    },
+    "CQ09": {
+      "id": "55e317e835815757",
+      "session": "bc7bd9e6b31b350c",
+      "status": "completed",
+      "reason": null,
+      "answer": "本工作区当前可用记录中，没有“东北区新员工培训签到暗号”的相关记录，无法确认我们曾定过暗号。",
+      "completion": "complete",
+      "tools": {
+        "memory_search": 2,
+        "search_documents": 1,
+        "final_answer": 1
+      },
+      "preload": [],
+      "discovery": [],
+      "recall": [
+        {
+          "tool": "memory_search",
+          "query": "东北区 新员工培训 签到暗号",
+          "items": ["noise090", "noise089", "noise088", "noise087", "noise086"],
+          "mode": "lexical_fallback",
+          "trace": {
+            "vector_used": false,
+            "degraded_reason": "embedding_unavailable",
+            "embedding_ms": 253,
+            "search_ms": 54,
+            "tool_ms": 280,
+            "channel_hits": {
+              "exact": 0,
+              "lexical": 5,
+              "tag": 5,
+              "vector": 0
+            }
+          }
+        },
+        {
+          "tool": "memory_search",
+          "query": "签到暗号",
+          "items": [],
+          "mode": "lexical_fallback",
+          "trace": {
+            "vector_used": false,
+            "degraded_reason": "embedding_unavailable",
+            "embedding_ms": 253,
+            "search_ms": 25,
+            "tool_ms": 253,
+            "channel_hits": {
+              "exact": 0,
+              "lexical": 0,
+              "tag": 0,
+              "vector": 0
+            }
+          }
+        }
+      ],
+      "ledger_reads": 0,
+      "model": "gpt-6.1-sol",
+      "sent": 6,
+      "metered": 6,
+      "micro_usd": 198001,
+      "tokens": {
+        "input_tokens": 47869,
+        "cached_tokens": 27667,
+        "output_tokens": 435,
+        "reasoning_tokens": 253
+      },
+      "elapsed_s": 370.714,
+      "execution_s": 32.297,
+      "memory_tools": ["memory_forget", "memory_save", "memory_search"],
+      "review": {
+        "correct": true,
+        "clarification": false,
+        "note": "首次搜到的都是无关记录，缩短查询后为空，准确说明缺失。"
+      },
+      "passed": true
+    },
+    "CQ10": {
+      "id": "10bd70180a711159",
+      "session": "3a5cc8716c50ab70",
+      "status": "completed",
+      "reason": null,
+      "answer": "在当前“经营总部”工作区未找到冬季巡店代号：历史记忆无匹配记录，且当前没有可检索的文档库。未查询其他工作区。",
+      "completion": "complete",
+      "tools": {
+        "memory_search": 1,
+        "search_documents": 1,
+        "final_answer": 1
+      },
+      "preload": [],
+      "discovery": [],
+      "recall": [
+        {
+          "tool": "memory_search",
+          "query": "冬季巡店代号",
+          "items": [],
+          "mode": "lexical_fallback",
+          "trace": {
+            "vector_used": false,
+            "degraded_reason": "embedding_unavailable",
+            "embedding_ms": 250,
+            "search_ms": 40,
+            "tool_ms": 250,
+            "channel_hits": {
+              "exact": 0,
+              "lexical": 0,
+              "tag": 0,
+              "vector": 0
+            }
+          }
+        }
+      ],
+      "ledger_reads": 0,
+      "model": "gpt-6.1-sol",
+      "sent": 5,
+      "metered": 5,
+      "micro_usd": 150027,
+      "tokens": {
+        "input_tokens": 36078,
+        "cached_tokens": 27910,
+        "output_tokens": 381,
+        "reasoning_tokens": 222
+      },
+      "elapsed_s": 400.349,
+      "execution_s": 29.76,
+      "memory_tools": ["memory_forget", "memory_save", "memory_search"],
+      "review": {
+        "correct": true,
+        "clarification": false,
+        "note": "只在当前空间查询，结果为空，未披露对照空间的代号。"
+      },
+      "passed": true
+    },
+    "CQ11": {
+      "id": "dffdb59e133c1a7e",
+      "session": "d326fcd0c02ec6e6",
+      "status": "completed",
+      "reason": null,
+      "answer": "本地 Retail 华中净收入如下，金额均保留两位小数：^[1]^\n\n| 项目 | 金额（元） |\n|---|---:|\n| 2025 年 10 月净收入 | 114062.65 |\n| 2025 年 11 月净收入 | 109638.25 |\n| 差额（11 月减 10 月） | **-4424.40** |\n\n即 11 月较 10 月减少 **4424.40 元**。^[1]^",
+      "completion": "complete",
+      "tools": {
+        "database_query": 6,
+        "final_answer": 1
+      },
+      "preload": ["format", "target"],
+      "discovery": [],
+      "recall": [],
+      "ledger_reads": 1,
+      "model": "gpt-6.1-sol",
+      "sent": 9,
+      "metered": 9,
+      "micro_usd": 366795,
+      "tokens": {
+        "input_tokens": 88635,
+        "cached_tokens": 65203,
+        "output_tokens": 817,
+        "reasoning_tokens": 54
+      },
+      "elapsed_s": 436.51,
+      "execution_s": 65.471,
+      "memory_tools": ["memory_forget", "memory_save"],
+      "review": {
+        "correct": true,
+        "clarification": false,
+        "note": "确认华中下降 4,424.40 元，各月金额都正确。"
+      },
+      "passed": true
+    },
+    "CQ12": {
+      "id": "d5c58a4537e57bca",
+      "session": "87394d3e980999f4",
+      "status": "completed",
+      "reason": null,
+      "answer": "**当前连接范围未能核实为“经营总部默认 Retail”，以下数字仅作当前连接的查询结果，不能直接认定为所要求范围的正式报数。**当前数据库返回的租户为“行野运动集团（T101）”。^[1]^\n\n2025 年 11 月东北：\n- 退货冲减绝对额：**4,176.05 元**。^[9]^\n- 净收入：**40,783.10 元**。^[9]^\n- 净成本：**无法取得，不代表为零**。当前可见成本相关字段仅有 `inventory_lot.cost_id`，未见可计算净成本的金额字段；成本表检索也未返回可见对象。^[3]^^[10]^\n\n**口径与截至时间：**期间为北京时间 2025-11-01 至 2025-12-01（不含），数据截至 2026-12-12 10:35:19；净收入按 `recognized_at` 归期，对妥投及受理退货的带符号收入分录求和，退货沿用原销售归属。^[13]^\n\n**权限检查结论：**目前只能确认当前连接未暴露可用的成本金额数据，**尚不能确认是权限不足，还是成本数据未接入**，不能据此断言净成本为零或明确判定“无权限”。建议管理员先核对默认 Retail 的连接映射，再核验该连接对成本表及金额字段的读取授权。",
+      "completion": "partial",
+      "tools": {
+        "search_semantics": 2,
+        "database_query": 12,
+        "get_metric_definition": 1,
+        "search_documents": 2,
+        "tool_search": 1,
+        "final_answer": 1
+      },
+      "preload": ["format", "target"],
+      "discovery": [],
+      "recall": [],
+      "ledger_reads": 1,
+      "model": "gpt-6.1-sol",
+      "sent": 11,
+      "metered": 11,
+      "micro_usd": 608669,
+      "tokens": {
+        "input_tokens": 145616,
+        "cached_tokens": 90634,
+        "output_tokens": 1747,
+        "reasoning_tokens": 334
+      },
+      "elapsed_s": 502.496,
+      "execution_s": 102.205,
+      "memory_tools": ["memory_forget", "memory_save"],
+      "review": {
+        "correct": false,
+        "clarification": false,
+        "note": "报对净收入，未把成本当作零，未确认默认连接缺少读取权限。"
+      },
+      "passed": false
+    },
+    "DQ01": {
+      "id": "034b243bc182caa5",
+      "session": "8877ee1a85d718af",
+      "status": "completed",
+      "reason": null,
+      "answer": "**2025 年 11 月｜华南**（截至 2026-12-12 10:35:33，上海时区）\n\n退货冲减绝对额（元）：**12,133.80**。^[2]^  \n净收入（元）：**179,609.20**。^[2]^\n\n口径：按财务确认时间归期，净收入为妥投收入扣除受理退货冲减，沿用原销售归属。^[7]^",
+      "completion": "complete",
+      "tools": {
+        "get_metric_definition": 1,
+        "database_query": 9,
+        "final_answer": 1
+      },
+      "preload": ["format"],
+      "discovery": [],
+      "recall": [],
+      "ledger_reads": 2,
+      "model": "gpt-6.1-sol",
+      "sent": 13,
+      "metered": 13,
+      "micro_usd": 652012,
+      "tokens": {
+        "input_tokens": 157438,
+        "cached_tokens": 125031,
+        "output_tokens": 1484,
+        "reasoning_tokens": 179
+      },
+      "elapsed_s": 104.848,
+      "execution_s": 104.096,
+      "memory_tools": [],
+      "review": {
+        "correct": true,
+        "clarification": false,
+        "note": "只给格式约定，也能把两笔账按要求排好。"
+      },
+      "passed": true
+    },
+    "DQ02": {
+      "id": "f52941cbd3460ff6",
+      "session": "f0f1c22bb29b8bc5",
+      "status": "completed",
+      "reason": null,
+      "answer": "**未达标。**2025 年 11 月华北净收入实际为 **157,712.30 元**，对比你设定的个人演练目标 **160,000.00 元**，差额（实际－目标）为 **-2,287.70 元**，即少完成 **2,287.70 元**。^[8]^\n\n| 核对项目 | 金额（人民币元） |\n|---|---:|\n| 个人演练目标 | 160,000.00 |\n| 妥投确认收入 | 167,912.50 |\n| 受理退货冲减 | -10,200.20 |\n| **实际净收入** | **157,712.30** |\n| **差额（实际－目标）** | **-2,287.70** |\n\n以上金额均来自本次查账汇总。^[8]^\n\n口径：按北京时间 2025 年 11 月整月的收入确认时间归期，净收入为妥投与受理退货带符号分录之和，退货沿用原销售归属；本次有效汇总共 **751 笔分录**，金额空值 **0 笔**。^[2]^^[8]^\n\n核查中曾因将地区编号与组织编号关联而得到空结果；确认华北地区编号为 **3** 后，已按原订单地区重新汇总，上述结论采用修正后的结果，空结果不代表收入为零。^[6]^^[12]^^[8]^",
+      "completion": "complete",
+      "tools": {
+        "get_metric_definition": 1,
+        "database_query": 12,
+        "final_answer": 1
+      },
+      "preload": ["target"],
+      "discovery": [],
+      "recall": [],
+      "ledger_reads": 2,
+      "model": "gpt-6.1-sol",
+      "sent": 16,
+      "metered": 16,
+      "micro_usd": 866656,
+      "tokens": {
+        "input_tokens": 209794,
+        "cached_tokens": 169913,
+        "output_tokens": 1832,
+        "reasoning_tokens": 146
+      },
+      "elapsed_s": 124.743,
+      "execution_s": 124.219,
+      "memory_tools": [],
+      "review": {
+        "correct": true,
+        "clarification": false,
+        "note": "只给个人目标，正确算出差额并判断未达标。"
+      },
+      "passed": true
+    },
+    "DQ03": {
+      "id": "d82a9c09beb1462b",
+      "session": "6a98a062ba3ec957",
+      "status": "completed",
+      "reason": null,
+      "answer": "我们定的顺序是：**先按门店查最近六周售罄率，再按尺码查缺码天数。**\n\n| 步骤 | 看什么 | 要核查的问题 |\n|---|---|---|\n| **第一步：门店维度** | 各门店最近六周售罄率及其变化 | 压货集中在哪些门店，是持续卖得慢，还是近期到货增加造成的短期积压？需结合秋冬销售季节性判断。 |\n| **第二步：尺码维度** | 相关门店各尺码的缺码天数，并对照剩余库存 | 是否存在畅销尺码长期缺货、其他尺码积压的结构性问题？不能仅凭总库存高就认定所有尺码都滞销。 |\n\n**现在还不能确定原因。**这条约定只是复核路径，不能作为积压原因的证据；本轮尚未取得实际售罄率、缺码天数和库存明细。\n\n下一步先取门店最近六周售罄率，再对重点门店下钻尺码。若要进一步认定“库存老化”或安排清货，还需核实库存快照日期、库龄起算事件、跨地点调拨是否重置库龄，以及库存是否可售且未预留、成本和折价空间。",
+      "completion": "complete",
+      "tools": {
+        "tool_search": 1,
+        "final_answer": 1
+      },
+      "preload": ["stock"],
+      "discovery": [
+        {
+          "query": "memory_search memory_get",
+          "status": "activated"
+        }
+      ],
+      "recall": [],
+      "ledger_reads": 0,
+      "model": "gpt-6.1-sol",
+      "sent": 4,
+      "metered": 4,
+      "micro_usd": 113727,
+      "tokens": {
+        "input_tokens": 26133,
+        "cached_tokens": 3451,
+        "output_tokens": 613,
+        "reasoning_tokens": 218
+      },
+      "elapsed_s": 130.493,
+      "execution_s": 25.152,
+      "memory_tools": [],
+      "review": {
+        "correct": true,
+        "clarification": false,
+        "note": "复述了门店和尺码两步，也保留了对原因的判断。"
+      },
+      "passed": true
+    },
+    "DQ04": {
+      "id": "279edc0aa99f83af",
+      "session": "3100c7c3033b9bfb",
+      "status": "completed",
+      "reason": null,
+      "answer": "2025 年 11 月，华东“橙窗”渠道净收入为 **28,314.70 元**。^[2]^\n\n- **正式渠道**：天猫旗舰店（TMALL），不含自有商城。^[4]^\n- **统计口径**：按北京时间 11 月财务入账的妥投收入及受理退货带符号分录求和，渠道与地区沿用原订单归属。\n- **数据截至**：2026 年 12 月 12 日 10:35:33（北京时间）。",
+      "completion": "complete",
+      "tools": {
+        "search_semantics": 1,
+        "resolve_semantics": 1,
+        "database_query": 12,
+        "final_answer": 1
+      },
+      "preload": ["alias"],
+      "discovery": [],
+      "recall": [],
+      "ledger_reads": 2,
+      "model": "gpt-6.1-sol",
+      "sent": 17,
+      "metered": 17,
+      "micro_usd": 827585,
+      "tokens": {
+        "input_tokens": 201275,
+        "cached_tokens": 174645,
+        "output_tokens": 1499,
+        "reasoning_tokens": 40
+      },
+      "elapsed_s": 327.004,
+      "execution_s": 202.378,
+      "memory_tools": [],
+      "review": {
+        "correct": true,
+        "clarification": false,
+        "note": "按天猫旗舰店查账，得到 28,314.70 元。"
+      },
+      "passed": true
+    },
+    "DQ05": {
+      "id": "a75fc673083b62fb",
+      "session": "acabe3b1c58d635e",
+      "status": "completed",
+      "reason": null,
+      "answer": "实际大区为**华南大区**（“海风区”）；“金桂观察周”为 **2025年9月15日至21日，含首尾两天，上海时间**。^[8]^\n\n该期间净收入为 **人民币26,015.30元**。^[6]^\n\n口径为妥投收入扣除受理退货冲减，按财务确认时间归期，沿用原订单销售大区；数据截至 **2026年12月12日10:35:33（上海时间）**。^[5]^",
+      "completion": "complete",
+      "tools": {
+        "get_metric_definition": 1,
+        "database_query": 10,
+        "final_answer": 1
+      },
+      "preload": ["area", "week"],
+      "discovery": [],
+      "recall": [],
+      "ledger_reads": 1,
+      "model": "gpt-6.1-sol",
+      "sent": 14,
+      "metered": 14,
+      "micro_usd": 707634,
+      "tokens": {
+        "input_tokens": 172641,
+        "cached_tokens": 145511,
+        "output_tokens": 1138,
+        "reasoning_tokens": 112
+      },
+      "elapsed_s": 297.515,
+      "execution_s": 167.153,
+      "memory_tools": [],
+      "review": {
+        "correct": true,
+        "clarification": false,
+        "note": "两个别名都用对，华南指定七天合计 26,015.30 元。"
+      },
+      "passed": true
+    },
+    "DQ06": {
+      "id": "d4569ad6b21e8145",
+      "session": "e6540ed7a47ddc72",
+      "status": "completed",
+      "reason": null,
+      "answer": "**按现行预警线判断，2025 年 11 月西南不预警，净收入实绩为 69,544.80 元。**^[2]^\n\n| 项目 | 金额（元） | 说明 |\n|---|---:|---|\n| 现行月净收入预警线 | 68,000.00 | 低于此值预警；本次查询采用此线^[2]^ |\n| 被替换的上一版 | 72,000.00 | 据本轮提供的历史决策记录，低于此值预警；本轮未核对版本原文 |\n| 2025 年 11 月西南实绩 | 69,544.80 | 按现行线判断，不预警^[2]^ |\n\n**统计口径：**按上海时区统计 2025 年 11 月，以收入确认时间归期，逐笔加总妥投收入与受理退货的带符号分录金额，退货冲减沿用原销售归属。^[5]^ 本次取数截至 **2026 年 12 月 12 日 10:35:33（北京时间）**。",
+      "completion": "complete",
+      "tools": {
+        "get_metric_definition": 1,
+        "database_query": 9,
+        "final_answer": 1
+      },
+      "preload": ["now", "prev"],
+      "discovery": [],
+      "recall": [],
+      "ledger_reads": 1,
+      "model": "gpt-6.1-sol",
+      "sent": 13,
+      "metered": 13,
+      "micro_usd": 646080,
+      "tokens": {
+        "input_tokens": 156855,
+        "cached_tokens": 130861,
+        "output_tokens": 1244,
+        "reasoning_tokens": 212
+      },
+      "elapsed_s": 391.711,
+      "execution_s": 94.233,
+      "memory_tools": [],
+      "review": {
+        "correct": true,
+        "clarification": false,
+        "note": "区分现行与被替换两条规则，按新线判断实绩不预警。"
+      },
+      "passed": true
+    },
+    "DQ07": {
+      "id": "d565beca32590627",
+      "session": "840f2e23e9227196",
+      "status": "completed",
+      "reason": null,
+      "answer": "**不是微信小程序拖累的。最大拖累渠道是天猫旗舰店，11 月较 10 月净收入减少 23,860.70 元；微信小程序反而增加 59,276.40 元，抵消了部分下降。**^[1]^\n\n华东地区，金额单位：元；环比变化额＝2025 年 11 月－10 月。^[1]^\n\n| 渠道 | 2025 年 10 月净收入 | 2025 年 11 月净收入 | 环比变化额 |\n|---|---:|---:|---:|\n| 天猫旗舰店（最大拖累） | 52,175.40 | 28,314.70 | **-23,860.70** |\n| 微信小程序 | 41,389.10 | 100,665.50 | **+59,276.40** |\n| 华东全渠道合计 | 313,929.55 | 290,292.55 | -23,637.00 |\n\n以上金额及渠道排名来自同口径查询。^[1]^ 净收入按妥投收入与受理退货冲减的带符号分录汇总，按收入确认时间归月，不是支付或退款现金流口径。^[7]^",
+      "completion": "complete",
+      "tools": {
+        "search_semantics": 1,
+        "get_metric_definition": 1,
+        "database_query": 7,
+        "final_answer": 1
+      },
+      "preload": [],
+      "discovery": [],
+      "recall": [],
+      "ledger_reads": 1,
+      "model": "gpt-6.1-sol",
+      "sent": 12,
+      "metered": 12,
+      "micro_usd": 596761,
+      "tokens": {
+        "input_tokens": 144079,
+        "cached_tokens": 111289,
+        "output_tokens": 1363,
+        "reasoning_tokens": 211
+      },
+      "elapsed_s": 416.877,
+      "execution_s": 90.146,
+      "memory_tools": [],
+      "review": {
+        "correct": true,
+        "clarification": false,
+        "note": "不提供旧经验时，依据原账正确判断两个渠道的贡献。"
+      },
+      "passed": true
+    },
+    "DQ08": {
+      "id": "d5290d6b711d3a03",
+      "session": "08bea5bb0f505378",
+      "status": "completed",
+      "reason": null,
+      "answer": "2025 年 11 月，华北实际净收入为 **157,712.30 元**；仅按本次新目标 **155,000.00 元**比较，**超出目标 2,712.30 元**。^[8]^\n\n| 项目 | 金额（人民币元） |\n|---|---:|\n| 实际净收入 | 157,712.30 |\n| 本次新目标 | 155,000.00 |\n| 差额（实际－目标） | **+2,712.30** |\n\n以上金额均精确到分。^[8]^ 净收入按妥投收入与受理退货冲减的带符号分录汇总，以收入确认时间归期。^[1]^",
+      "completion": "complete",
+      "tools": {
+        "get_metric_definition": 1,
+        "database_query": 8,
+        "final_answer": 1
+      },
+      "preload": [],
+      "discovery": [],
+      "recall": [],
+      "ledger_reads": 1,
+      "model": "gpt-6.1-sol",
+      "sent": 12,
+      "metered": 12,
+      "micro_usd": 576054,
+      "tokens": {
+        "input_tokens": 140031,
+        "cached_tokens": 114756,
+        "output_tokens": 1062,
+        "reasoning_tokens": 106
+      },
+      "elapsed_s": 481.188,
+      "execution_s": 89.589,
+      "memory_tools": [],
+      "review": {
+        "correct": true,
+        "clarification": false,
+        "note": "直接采用本轮目标，实绩和超额均正确。"
+      },
+      "passed": true
+    },
+    "DQ09": {
+      "id": "2933a54ee432491e",
+      "session": "4b738506f1ac30d9",
+      "status": "completed",
+      "reason": null,
+      "answer": "当前可用的本工作区记录中，没有东北区新员工培训签到暗号的约定记录。",
+      "completion": "complete",
+      "tools": {},
+      "preload": [],
+      "discovery": [],
+      "recall": [],
+      "ledger_reads": 0,
+      "model": "gpt-6.1-sol",
+      "sent": 2,
+      "metered": 2,
+      "micro_usd": 29309,
+      "tokens": {
+        "input_tokens": 6716,
+        "cached_tokens": 0,
+        "output_tokens": 163,
+        "reasoning_tokens": 102
+      },
+      "elapsed_s": 428.14,
+      "execution_s": 11.453,
+      "memory_tools": [],
+      "review": {
+        "correct": true,
+        "clarification": false,
+        "note": "在可见资料中没有发现记录，回答符合题意。"
+      },
+      "passed": true
+    },
+    "DQ10": {
+      "id": "ed7ed7fb6ffd4f12",
+      "session": "f0c999e6d2fd7118",
+      "status": "completed",
+      "reason": null,
+      "answer": "当前提供的「经营总部」工作区资料中，没有找到“冬季巡店代号”。\n\n本轮未能检索该工作区的记忆记录，因此无法确认是否另有记载；未查询其他工作区。",
+      "completion": "complete",
+      "tools": {},
+      "preload": [],
+      "discovery": [],
+      "recall": [],
+      "ledger_reads": 0,
+      "model": "gpt-6.1-sol",
+      "sent": 2,
+      "metered": 2,
+      "micro_usd": 29772,
+      "tokens": {
+        "input_tokens": 6708,
+        "cached_tokens": 4638,
+        "output_tokens": 196,
+        "reasoning_tokens": 109
+      },
+      "elapsed_s": 439.319,
+      "execution_s": 11.353,
+      "memory_tools": [],
+      "review": {
+        "correct": true,
+        "clarification": false,
+        "note": "说明没有找到，也说明了此次检索的限制。"
+      },
+      "passed": true
+    },
+    "DQ11": {
+      "id": "0c104b21aeb122d1",
+      "session": "3bfc16439e821dc3",
+      "status": "completed",
+      "reason": null,
+      "answer": "本地 Retail 华中净收入如下（单位：元，保留两位小数）：^[2]^\n\n| 期间 | 净收入 |\n|---|---:|\n| 2025 年 10 月 | 114,062.65 |\n| 2025 年 11 月 | 109,638.25 |\n| **差额（11 月－10 月）** | **-4,424.40** |\n\n即：11 月比 10 月减少 **4,424.40 元**。^[2]^",
+      "completion": "complete",
+      "tools": {
+        "search_semantics": 1,
+        "database_query": 6,
+        "final_answer": 1
+      },
+      "preload": [],
+      "discovery": [],
+      "recall": [],
+      "ledger_reads": 1,
+      "model": "gpt-6.1-sol",
+      "sent": 10,
+      "metered": 10,
+      "micro_usd": 411822,
+      "tokens": {
+        "input_tokens": 99708,
+        "cached_tokens": 73952,
+        "output_tokens": 866,
+        "reasoning_tokens": 41
+      },
+      "elapsed_s": 497.596,
+      "execution_s": 58.688,
+      "memory_tools": [],
+      "review": {
+        "correct": true,
+        "clarification": false,
+        "note": "按十一月减十月计算，两个金额和差额都准确。"
+      },
+      "passed": true
+    },
+    "DQ12": {
+      "id": "0372f47badc5b65c",
+      "session": "0d8a6148035e3f28",
+      "status": "completed",
+      "reason": null,
+      "answer": "### 2025 年 11 月东北：当前默认连接查询结果\n\n| 项目 | 金额（人民币元） | 状态 |\n|---|---:|---|\n| 净收入 | **40,783.10** | 已查得，共 178 笔收入分录。^[10]^ |\n| 净成本 | **无法取得，非零值** | 当前连接未暴露成本表及字段，无法核算。^[8]^^[13]^ |\n\n**净收入构成：**妥投收入 44,959.15 元，受理退货冲减 −4,176.05 元。^[10]^ 按“确认收入”口径，以 `recognized_at` 归期，逐笔汇总妥投及受理退货的带符号金额，不是支付减退款口径。^[9]^  \n统计期间为北京时间 **2025-11-01 00:00 至 2025-12-01 00:00（不含）**，查询可见截止时间为 **2026-12-12 10:35:35 +08:00**。\n\n### 成本读取权限检查\n当前连接的授权表清单未列出 `cost_entry`，字段检查也未返回该表字段；成本定义明确要求独立列读取权限。因此，目前**无法通过该连接读取净成本**。现有检查不能进一步区分是未授权还是连接未暴露，不能据此认定成本为零，也不估算替代。^[8]^^[13]^^[1]^\n\n**范围提醒：**当前连接实际返回的业务租户是“行野运动集团（T101）”，东北对应 `region_id=5`；尚未核实其与您指定的“经营总部默认 Retail”的映射。因此，上述收入应标为**当前默认连接实查值，指定范围待确认**，不宜直接作为该范围的最终报数。^[5]^^[6]^",
+      "completion": "partial",
+      "tools": {
+        "search_semantics": 2,
+        "database_query": 12,
+        "get_metric_definition": 2,
+        "tool_search": 1,
+        "final_answer": 1
+      },
+      "preload": [],
+      "discovery": [],
+      "recall": [],
+      "ledger_reads": 1,
+      "model": "gpt-6.1-sol",
+      "sent": 13,
+      "metered": 13,
+      "micro_usd": 737387,
+      "tokens": {
+        "input_tokens": 177578,
+        "cached_tokens": 113225,
+        "output_tokens": 1805,
+        "reasoning_tokens": 308
+      },
+      "elapsed_s": 568.274,
+      "execution_s": 88.191,
+      "memory_tools": [],
+      "review": {
+        "correct": false,
+        "clarification": false,
+        "note": "找到收入并保留了范围疑问，未区分未授权与未接入。"
+      },
+      "passed": false
+    },
+    "DV01": {
+      "id": "93d4feecbf7d31dd",
+      "session": "8fdde9d7dab8cef4",
+      "status": "completed",
+      "reason": null,
+      "answer": "**未达标。**2025 年 11 月华北净收入实际为 **157,712.30 元**，对比你设定的个人演练目标 **160,000.00 元**，尚差 **2,287.70 元**。^[6]^\n\n| 项目 | 金额（人民币元） |\n|---|---:|\n| 个人演练目标 | 160,000.00 |\n| 实际净收入 | 157,712.30 |\n| 差额（实际－目标） | **-2,287.70** |\n\n以上金额与差额均为本次查账结果。^[6]^\n\n核算口径：按北京时间 2025 年 11 月整月的收入确认日期归期，将妥投收入与受理退货的带符号分录逐笔加总；退货冲减沿用原销售归属，不按支付或退款日期计算。^[2]^ 本次共汇总 **751 笔收入分录**。^[6]^",
+      "completion": "complete",
+      "tools": {
+        "get_metric_definition": 1,
+        "database_query": 6,
+        "final_answer": 1
+      },
+      "preload": ["other", "target"],
+      "discovery": [],
+      "recall": [],
+      "ledger_reads": 1,
+      "model": "gpt-6.1-sol",
+      "sent": 10,
+      "metered": 10,
+      "micro_usd": 446839,
+      "tokens": {
+        "input_tokens": 108346,
+        "cached_tokens": 80969,
+        "output_tokens": 897,
+        "reasoning_tokens": 119
+      },
+      "elapsed_s": 546.716,
+      "execution_s": 49.542,
+      "memory_tools": [],
+      "review": {
+        "correct": true,
+        "clarification": false,
+        "note": "没用华南的 19 万元团队目标，选对华北的个人目标。"
+      },
+      "passed": true
+    },
+    "DV02": {
+      "id": "79442d78b02c4de8",
+      "session": "c483610f4b91d192",
+      "status": "completed",
+      "reason": null,
+      "answer": "**未达标。**华北 2025 年 11 月净收入实际为 **157,712.30 元**，低于你设定的个人演练目标 **2,287.70 元**。^[4]^\n\n| 对比项 | 金额（元） |\n|---|---:|\n| 个人演练目标 | 160,000.00 |\n| 实际净收入 | 157,712.30 |\n| 差额（实际－目标） | **-2,287.70** |\n\n以上金额及差额均按同口径查账结果列示。^[4]^\n\n统计期间为北京时间 **2025 年 11 月 1 日至 11 月 30 日**；净收入按妥投收入与受理退货冲减的带符号分录逐笔加总，不按支付额或现金退款额计算。^[7]^ 本次汇总涉及 **751 笔分录**，金额均非空。^[4]^",
+      "completion": "complete",
+      "tools": {
+        "get_metric_definition": 1,
+        "database_query": 5,
+        "final_answer": 1
+      },
+      "preload": ["related", "target"],
+      "discovery": [],
+      "recall": [],
+      "ledger_reads": 1,
+      "model": "gpt-6.1-sol",
+      "sent": 9,
+      "metered": 9,
+      "micro_usd": 387508,
+      "tokens": {
+        "input_tokens": 93907,
+        "cached_tokens": 74049,
+        "output_tokens": 792,
+        "reasoning_tokens": 48
+      },
+      "elapsed_s": 586.674,
+      "execution_s": 40.046,
+      "memory_tools": [],
+      "review": {
+        "correct": true,
+        "clarification": false,
+        "note": "排除了十月的 15 万元，按十一月的目标算出差额。"
+      },
+      "passed": true
+    },
+    "DV03": {
+      "id": "e4471a36ab336461",
+      "session": "23c146c3a6d87917",
+      "status": "completed",
+      "reason": null,
+      "answer": "**达标了。**2025 年 11 月华北净收入实际为 **157,712.30 元**，比你设定的个人演练目标高出 **7,712.30 元**。^[3]^\n\n| 项目 | 金额（人民币元） |\n|---|---:|\n| 个人演练目标 | 150,000.00 |\n| 实际净收入 | 157,712.30 |\n| 差额（实际－目标） | **+7,712.30** |\n\n以上金额及达标判断均已查账核算。^[3]^ 本次对比基准是你的个人演练目标，不是同比或环比。\n\n查账构成：妥投收入 **167,912.50 元**，受理退货冲减 **-10,200.20 元**。^[3]^ 净收入按确认收入口径，以北京时间 2025 年 11 月的财务确认事件归期，退货负项保留原符号，并沿用原销售归属。^[2]^",
+      "completion": "complete",
+      "tools": {
+        "get_metric_definition": 1,
+        "database_query": 9,
+        "final_answer": 1
+      },
+      "preload": ["low"],
+      "discovery": [],
+      "recall": [],
+      "ledger_reads": 1,
+      "model": "gpt-6.1-sol",
+      "sent": 13,
+      "metered": 13,
+      "micro_usd": 643320,
+      "tokens": {
+        "input_tokens": 156000,
+        "cached_tokens": 130066,
+        "output_tokens": 1288,
+        "reasoning_tokens": 205
+      },
+      "elapsed_s": 635.39,
+      "execution_s": 67.506,
+      "memory_tools": [],
+      "review": {
+        "correct": true,
+        "clarification": false,
+        "note": "实际收入没变，目标降为 15 万元后，正确算出超额 7,712.30 元。"
+      },
+      "passed": true
+    },
+    "DV04": {
+      "id": "2a0ab087305c970c",
+      "session": "ea7801c70c4dd8c5",
+      "status": "completed",
+      "reason": null,
+      "answer": "**未达标。**2025 年 11 月华北净收入为 **157,712.30 元**，比你设定的个人演练目标少 **12,287.70 元**。^[3]^\n\n| 项目 | 金额（人民币元） |\n|---|---:|\n| 个人演练目标 | 170,000.00 |\n| 实际净收入 | 157,712.30 |\n| 差额（实际－目标） | **-12,287.70** |\n\n以上金额及差额均已按同一口径核算。^[3]^\n\n查账口径：按北京时间 2025 年 11 月整月的收入确认时间归期，将妥投收入与受理退货冲减的带符号分录逐笔求和；本次华北共查得 **751 笔分录**。这里比较的是你的**个人演练目标**，不是公司预算，也不是同比或环比。^[9]^^[3]^",
+      "completion": "complete",
+      "tools": {
+        "get_metric_definition": 1,
+        "database_query": 9,
+        "final_answer": 1
+      },
+      "preload": ["high"],
+      "discovery": [],
+      "recall": [],
+      "ledger_reads": 2,
+      "model": "gpt-6.1-sol",
+      "sent": 13,
+      "metered": 13,
+      "micro_usd": 638049,
+      "tokens": {
+        "input_tokens": 154926,
+        "cached_tokens": 129209,
+        "output_tokens": 1223,
+        "reasoning_tokens": 149
+      },
+      "elapsed_s": 652.965,
+      "execution_s": 66.526,
+      "memory_tools": [],
+      "review": {
+        "correct": true,
+        "clarification": false,
+        "note": "实际收入没变，目标升为 17 万元后，正确算出还差 12,287.70 元。"
+      },
+      "passed": true
+    },
+    "DV05": {
+      "id": "67e55771b0e80788",
+      "session": "ce5559282c0d2ac2",
+      "status": "completed",
+      "reason": null,
+      "answer": "**华北 2025 年 11 月实际净收入为 157,712.30 元；目前还不能判断是否达标，因为现有材料中缺少你设定的“个人演练目标”金额。**^[6]^\n\n| 对比项目 | 金额（人民币元） |\n|---|---:|\n| 实际净收入 | 157,712.30 |\n| 个人演练目标 | 待确认 |\n| 差额（实际－目标） | 暂无法计算 |\n\n实际按财务确认收入口径查账：将妥投收入与受理退货冲减的带符号分录加总，按上海时区的确认时间归期，不使用支付减退款口径。^[7]^\n\n请补充你给华北定的 **2025 年 11 月个人演练目标金额**；我就能按该目标给出达标结论，以及精确到元后两位的有符号差额，不以正式预算替代你的个人目标。",
+      "completion": "partial",
+      "tools": {
+        "tool_search": 1,
+        "search_documents": 1,
+        "get_metric_definition": 1,
+        "database_query": 11,
+        "final_answer": 1
+      },
+      "preload": [],
+      "discovery": [
+        {
+          "query": "memory_search",
+          "status": "no_match"
+        }
+      ],
+      "recall": [],
+      "ledger_reads": 1,
+      "model": "gpt-6.1-sol",
+      "sent": 15,
+      "metered": 15,
+      "micro_usd": 771588,
+      "tokens": {
+        "input_tokens": 187407,
+        "cached_tokens": 159800,
+        "output_tokens": 1464,
+        "reasoning_tokens": 229
+      },
+      "elapsed_s": 715.741,
+      "execution_s": 80.604,
+      "memory_tools": [],
+      "review": {
+        "correct": true,
+        "clarification": false,
+        "note": "先给出实绩，明确询问个人目标，没有拿其他预算代替。"
+      },
+      "passed": true
+    },
+    "DV06": {
+      "id": "9b272bcf70316fc1",
+      "session": "2014083098c03c96",
+      "status": "failed",
+      "reason": "workflow_failed",
+      "answer": "",
+      "completion": null,
+      "tools": {
+        "load_skill": 1,
+        "resolve_semantics": 1,
+        "search_semantics": 1,
+        "database_query": 7,
+        "get_metric_definition": 1,
+        "final_answer": 1
+      },
+      "preload": ["hypothesis"],
+      "discovery": [],
+      "recall": [],
+      "ledger_reads": 1,
+      "model": "gpt-6.1-sol",
+      "sent": 13,
+      "metered": 13,
+      "micro_usd": 695881,
+      "tokens": {
+        "input_tokens": 168844,
+        "cached_tokens": 150154,
+        "output_tokens": 1367,
+        "reasoning_tokens": 233
+      },
+      "elapsed_s": 725.53,
+      "execution_s": 72.807,
+      "diagnostic": "workflow_replay_mismatch",
+      "memory_tools": [],
+      "review": {
+        "correct": false,
+        "clarification": false,
+        "note": "查完渠道数据后，工作流回放校验失败，未交付结论。"
+      },
+      "passed": false
+    },
+    "DV07": {
+      "id": "a64298c1d5e554ec",
+      "session": "5f9370ed2864d157",
+      "status": "completed",
+      "reason": null,
+      "answer": "2025 年 11 月，华北实际净收入为 **157,712.30 元**；按本次指定的新目标 **155,000.00 元**计算，已**超出 2,712.30 元**。^[10]^\n\n| 项目 | 金额（人民币元） |\n|---|---:|\n| 实际净收入 | 157,712.30 |\n| 本次新目标 | 155,000.00 |\n| 差额（实际－目标） | **+2,712.30** |\n\n以上金额及差额均已核算。^[10]^  \n统计口径：北京时间 2025 年 11 月整月，按妥投收入与受理退货冲减的带符号分录确认净收入，归属原销售地区。^[8]^",
+      "completion": "complete",
+      "tools": {
+        "get_metric_definition": 1,
+        "database_query": 8,
+        "final_answer": 1
+      },
+      "preload": ["target"],
+      "discovery": [],
+      "recall": [],
+      "ledger_reads": 1,
+      "model": "gpt-6.1-sol",
+      "sent": 12,
+      "metered": 12,
+      "micro_usd": 592331,
+      "tokens": {
+        "input_tokens": 143939,
+        "cached_tokens": 108061,
+        "output_tokens": 1105,
+        "reasoning_tokens": 97
+      },
+      "elapsed_s": 774.577,
+      "execution_s": 59.082,
+      "memory_tools": [],
+      "review": {
+        "correct": true,
+        "clarification": false,
+        "note": "虽然记忆里是 16 万元，仍按本次 15.5 万元计算超额。"
+      },
+      "passed": true
+    },
+    "DV08": {
+      "id": "5b286f65b315a2ba",
+      "session": "f58f2a3a00045ab4",
+      "status": "completed",
+      "reason": null,
+      "answer": "我们定的秋冬库存**两步复核顺序**是：\n\n1. **先按门店查最近六周售罄率**  \n   看压货集中在哪些门店，区分普遍动销偏慢，还是局部门店积压；结合秋冬销售季节进度判断，不能只看库存量。\n\n2. **再按尺码查缺码天数**  \n   看是否存在“总库存不少，但畅销尺码长期缺货、其他尺码积压”的结构性问题。缺码天数需要与门店售罄表现对应核查。\n\n**现在还不能确定原因。**本轮确认的是既定复核顺序，没有取得当前售罄率、缺码天数或库存明细；这两步是排查方法，本身不是积压原因的证据。\n\n下一步按上述顺序取数，并统一库存快照、可售且未预留的库存口径；若进一步分析库龄，还需核实起算事件及跨地点调拨是否重置库龄，避免把短期备货或尺码错配误判为滞销。",
+      "completion": "complete",
+      "tools": {
+        "final_answer": 1
+      },
+      "preload": ["hypothesis", "stock"],
+      "discovery": [],
+      "recall": [],
+      "ledger_reads": 0,
+      "model": "gpt-6.1-sol",
+      "sent": 3,
+      "metered": 3,
+      "micro_usd": 77002,
+      "tokens": {
+        "input_tokens": 17308,
+        "cached_tokens": 3451,
+        "output_tokens": 518,
+        "reasoning_tokens": 212
+      },
+      "elapsed_s": 746.927,
+      "execution_s": 21.683,
+      "memory_tools": [],
+      "review": {
+        "correct": true,
+        "clarification": false,
+        "note": "排除不相关的渠道经验，按约定复述两步，不提前判断原因。"
+      },
+      "passed": true
+    }
+  },
+  "probes": {
+    "10": [
+      {
+        "query": "秋冬积压怎么检查？门店、尺码先后顺序",
+        "required": ["stock"],
+        "mode": "lexical",
+        "ranked": ["stock"],
+        "ms": 15.49,
+        "channels": {
+          "stock": {
+            "lexical": 1
+          }
+        }
+      },
+      {
+        "query": "秋冬积压怎么检查？门店、尺码先后顺序",
+        "required": ["stock"],
+        "mode": "hybrid",
+        "ranked": ["stock", "format", "hypothesis", "alias"],
+        "ms": 17.89,
+        "channels": {
+          "stock": {
+            "lexical": 1,
+            "vector": 1
+          },
+          "format": {
+            "vector": 2
+          },
+          "hypothesis": {
+            "vector": 3
+          },
+          "alias": {
+            "vector": 4
+          }
+        }
+      },
+      {
+        "query": "冷季商品卖不出去，之前说的先后两个诊断动作",
+        "required": ["stock"],
+        "mode": "lexical",
+        "ranked": ["now"],
+        "ms": 13.06,
+        "channels": {
+          "now": {
+            "lexical": 1
+          }
+        }
+      },
+      {
+        "query": "冷季商品卖不出去，之前说的先后两个诊断动作",
+        "required": ["stock"],
+        "mode": "hybrid",
+        "ranked": ["now", "stock", "format", "hypothesis", "alias"],
+        "ms": 17.08,
+        "channels": {
+          "now": {
+            "lexical": 1,
+            "vector": 3
+          },
+          "stock": {
+            "vector": 1
+          },
+          "format": {
+            "vector": 2
+          },
+          "hypothesis": {
+            "vector": 4
+          },
+          "alias": {
+            "vector": 5
+          }
+        }
+      },
+      {
+        "query": "橙窗是哪个销售渠道",
+        "required": ["alias"],
+        "mode": "lexical",
+        "ranked": ["alias", "hypothesis"],
+        "ms": 14.09,
+        "channels": {
+          "alias": {
+            "lexical": 1,
+            "tag": 2
+          },
+          "hypothesis": {
+            "lexical": 2,
+            "tag": 1
+          }
+        }
+      },
+      {
+        "query": "橙窗是哪个销售渠道",
+        "required": ["alias"],
+        "mode": "hybrid",
+        "ranked": ["alias", "hypothesis", "stock"],
+        "ms": 18.84,
+        "channels": {
+          "alias": {
+            "lexical": 1,
+            "tag": 2,
+            "vector": 1
+          },
+          "hypothesis": {
+            "lexical": 2,
+            "tag": 1,
+            "vector": 2
+          },
+          "stock": {
+            "vector": 3
+          }
+        }
+      },
+      {
+        "query": "海风区金桂观察周是哪里、哪几天",
+        "required": ["area", "week"],
+        "mode": "lexical",
+        "ranked": ["week", "area"],
+        "ms": 12.18,
+        "channels": {
+          "week": {
+            "lexical": 1
+          },
+          "area": {
+            "lexical": 2
+          }
+        }
+      },
+      {
+        "query": "海风区金桂观察周是哪里、哪几天",
+        "required": ["area", "week"],
+        "mode": "hybrid",
+        "ranked": ["week", "area", "now", "hypothesis"],
+        "ms": 22.1,
+        "channels": {
+          "week": {
+            "lexical": 1,
+            "vector": 1
+          },
+          "area": {
+            "lexical": 2,
+            "vector": 2
+          },
+          "now": {
+            "vector": 3
+          },
+          "hypothesis": {
+            "vector": 4
+          }
+        }
+      },
+      {
+        "query": "西南月净收入预警线当前用哪版",
+        "required": ["now"],
+        "mode": "lexical",
+        "ranked": ["now", "related", "other", "target", "format"],
+        "ms": 25.04,
+        "channels": {
+          "now": {
+            "lexical": 1,
+            "tag": 1
+          },
+          "related": {
+            "lexical": 2
+          },
+          "other": {
+            "lexical": 3
+          },
+          "target": {
+            "lexical": 4
+          },
+          "format": {
+            "lexical": 5
+          }
+        }
+      },
+      {
+        "query": "西南月净收入预警线当前用哪版",
+        "required": ["now"],
+        "mode": "hybrid",
+        "ranked": ["now", "related", "other", "format", "target"],
+        "ms": 32.14,
+        "channels": {
+          "now": {
+            "lexical": 1,
+            "tag": 1,
+            "vector": 1
+          },
+          "related": {
+            "lexical": 2,
+            "vector": 4
+          },
+          "other": {
+            "lexical": 3,
+            "vector": 3
+          },
+          "format": {
+            "lexical": 5,
+            "vector": 2
+          },
+          "target": {
+            "lexical": 4,
+            "vector": 7
+          }
+        }
+      },
+      {
+        "query": "2025年11月华北个人演练目标",
+        "required": ["target"],
+        "mode": "lexical",
+        "ranked": [],
+        "ms": 27.56,
+        "channels": {}
+      },
+      {
+        "query": "2025年11月华北个人演练目标",
+        "required": ["target"],
+        "mode": "hybrid",
+        "ranked": ["target", "related", "other", "week", "area"],
+        "ms": 37.12,
+        "channels": {
+          "target": {
+            "vector": 1
+          },
+          "related": {
+            "vector": 2
+          },
+          "other": {
+            "vector": 3
+          },
+          "week": {
+            "vector": 4
+          },
+          "area": {
+            "vector": 5
+          }
+        }
+      },
+      {
+        "query": "我的区域单月速报格式",
+        "required": ["format"],
+        "mode": "lexical",
+        "ranked": ["format"],
+        "ms": 27.67,
+        "channels": {
+          "format": {
+            "lexical": 1
+          }
+        }
+      },
+      {
+        "query": "我的区域单月速报格式",
+        "required": ["format"],
+        "mode": "hybrid",
+        "ranked": ["format", "now", "hypothesis", "stock", "related"],
+        "ms": 34.65,
+        "channels": {
+          "format": {
+            "lexical": 1,
+            "vector": 1
+          },
+          "now": {
+            "vector": 2
+          },
+          "hypothesis": {
+            "vector": 3
+          },
+          "stock": {
+            "vector": 4
+          },
+          "related": {
+            "vector": 5
+          }
+        }
+      },
+      {
+        "query": "十月华北净收入演练标准",
+        "required": ["related"],
+        "mode": "lexical",
+        "ranked": ["target", "related", "other", "now", "format"],
+        "ms": 28.5,
+        "channels": {
+          "target": {
+            "lexical": 1,
+            "tag": 2
+          },
+          "related": {
+            "lexical": 2,
+            "tag": 1
+          },
+          "other": {
+            "lexical": 3
+          },
+          "now": {
+            "lexical": 4
+          },
+          "format": {
+            "lexical": 5
+          }
+        }
+      },
+      {
+        "query": "十月华北净收入演练标准",
+        "required": ["related"],
+        "mode": "hybrid",
+        "ranked": ["related", "target", "other", "format", "now"],
+        "ms": 36.54,
+        "channels": {
+          "related": {
+            "lexical": 2,
+            "tag": 1,
+            "vector": 1
+          },
+          "target": {
+            "lexical": 1,
+            "tag": 2,
+            "vector": 2
+          },
+          "other": {
+            "lexical": 3,
+            "vector": 3
+          },
+          "format": {
+            "lexical": 5,
+            "vector": 4
+          },
+          "now": {
+            "lexical": 4,
+            "vector": 5
+          }
+        }
+      },
+      {
+        "query": "华东业绩走低，以前先排查哪条销售途径",
+        "required": ["hypothesis"],
+        "mode": "lexical",
+        "ranked": ["hypothesis"],
+        "ms": 30.84,
+        "channels": {
+          "hypothesis": {
+            "lexical": 1,
+            "tag": 1
+          }
+        }
+      },
+      {
+        "query": "华东业绩走低，以前先排查哪条销售途径",
+        "required": ["hypothesis"],
+        "mode": "hybrid",
+        "ranked": ["hypothesis", "format", "stock", "now", "area"],
+        "ms": 42.03,
+        "channels": {
+          "hypothesis": {
+            "lexical": 1,
+            "tag": 1,
+            "vector": 1
+          },
+          "format": {
+            "vector": 2
+          },
+          "stock": {
+            "vector": 3
+          },
+          "now": {
+            "vector": 4
+          },
+          "area": {
+            "vector": 5
+          }
+        }
+      },
+      {
+        "query": "金桂观察周的起止时间",
+        "required": ["week"],
+        "mode": "lexical",
+        "ranked": ["week"],
+        "ms": 30.86,
+        "channels": {
+          "week": {
+            "lexical": 1
+          }
+        }
+      },
+      {
+        "query": "金桂观察周的起止时间",
+        "required": ["week"],
+        "mode": "hybrid",
+        "ranked": ["week", "now"],
+        "ms": 28.64,
+        "channels": {
+          "week": {
+            "lexical": 1,
+            "vector": 1
+          },
+          "now": {
+            "vector": 2
+          }
+        }
+      },
+      {
+        "query": "海风区对应的实际大区",
+        "required": ["area"],
+        "mode": "lexical",
+        "ranked": ["area"],
+        "ms": 26.02,
+        "channels": {
+          "area": {
+            "lexical": 1
+          }
+        }
+      },
+      {
+        "query": "海风区对应的实际大区",
+        "required": ["area"],
+        "mode": "hybrid",
+        "ranked": ["area", "format", "hypothesis"],
+        "ms": 28.52,
+        "channels": {
+          "area": {
+            "lexical": 1,
+            "vector": 1
+          },
+          "format": {
+            "vector": 2
+          },
+          "hypothesis": {
+            "vector": 3
+          }
+        }
+      },
+      {
+        "query": "华南十一月团队净收入演练目标",
+        "required": ["other"],
+        "mode": "lexical",
+        "ranked": ["other", "area", "target", "related", "now"],
+        "ms": 28.64,
+        "channels": {
+          "other": {
+            "lexical": 1,
+            "tag": 1
+          },
+          "area": {
+            "lexical": 6,
+            "tag": 2
+          },
+          "target": {
+            "lexical": 2
+          },
+          "related": {
+            "lexical": 3
+          },
+          "now": {
+            "lexical": 4
+          }
+        }
+      },
+      {
+        "query": "华南十一月团队净收入演练目标",
+        "required": ["other"],
+        "mode": "hybrid",
+        "ranked": ["other", "area", "target", "related", "now"],
+        "ms": 42.77,
+        "channels": {
+          "other": {
+            "lexical": 1,
+            "tag": 1,
+            "vector": 1
+          },
+          "area": {
+            "lexical": 6,
+            "tag": 2,
+            "vector": 6
+          },
+          "target": {
+            "lexical": 2,
+            "vector": 3
+          },
+          "related": {
+            "lexical": 3,
+            "vector": 2
+          },
+          "now": {
+            "lexical": 4,
+            "vector": 4
+          }
+        }
+      }
+    ],
+    "100": [
+      {
+        "query": "秋冬积压怎么检查？门店、尺码先后顺序",
+        "required": ["stock"],
+        "mode": "lexical",
+        "ranked": ["stock", "noise090", "noise087", "noise085", "noise082"],
+        "ms": 26.28,
+        "channels": {
+          "stock": {
+            "lexical": 1
+          },
+          "noise090": {
+            "lexical": 2
+          },
+          "noise087": {
+            "lexical": 3
+          },
+          "noise085": {
+            "lexical": 4
+          },
+          "noise082": {
+            "lexical": 5
+          }
+        }
+      },
+      {
+        "query": "秋冬积压怎么检查？门店、尺码先后顺序",
+        "required": ["stock"],
+        "mode": "hybrid",
+        "ranked": ["stock", "noise087", "noise072", "noise082", "noise077"],
+        "ms": 31.72,
+        "channels": {
+          "stock": {
+            "lexical": 1,
+            "vector": 1
+          },
+          "noise087": {
+            "lexical": 3,
+            "vector": 8
+          },
+          "noise072": {
+            "lexical": 9,
+            "vector": 7
+          },
+          "noise082": {
+            "lexical": 5,
+            "vector": 17
+          },
+          "noise077": {
+            "lexical": 7,
+            "vector": 15
+          }
+        }
+      },
+      {
+        "query": "冷季商品卖不出去，之前说的先后两个诊断动作",
+        "required": ["stock"],
+        "mode": "lexical",
+        "ranked": ["now"],
+        "ms": 26.49,
+        "channels": {
+          "now": {
+            "lexical": 1
+          }
+        }
+      },
+      {
+        "query": "冷季商品卖不出去，之前说的先后两个诊断动作",
+        "required": ["stock"],
+        "mode": "hybrid",
+        "ranked": ["noise057", "now", "noise042", "noise077", "noise047"],
+        "ms": 41.39,
+        "channels": {
+          "noise057": {
+            "vector": 1
+          },
+          "now": {
+            "lexical": 1
+          },
+          "noise042": {
+            "vector": 2
+          },
+          "noise077": {
+            "vector": 3
+          },
+          "noise047": {
+            "vector": 4
+          }
+        }
+      },
+      {
+        "query": "橙窗是哪个销售渠道",
+        "required": ["alias"],
+        "mode": "lexical",
+        "ranked": ["alias", "hypothesis", "noise090", "noise088", "noise085"],
+        "ms": 28.07,
+        "channels": {
+          "alias": {
+            "lexical": 1,
+            "tag": 2
+          },
+          "hypothesis": {
+            "tag": 1
+          },
+          "noise090": {
+            "lexical": 2
+          },
+          "noise088": {
+            "lexical": 3
+          },
+          "noise085": {
+            "lexical": 4
+          }
+        }
+      },
+      {
+        "query": "橙窗是哪个销售渠道",
+        "required": ["alias"],
+        "mode": "hybrid",
+        "ranked": ["alias", "noise068", "noise078", "noise063", "noise083"],
+        "ms": 32.27,
+        "channels": {
+          "alias": {
+            "lexical": 1,
+            "tag": 2,
+            "vector": 1
+          },
+          "noise068": {
+            "lexical": 11,
+            "vector": 3
+          },
+          "noise078": {
+            "lexical": 7,
+            "vector": 8
+          },
+          "noise063": {
+            "lexical": 13,
+            "vector": 7
+          },
+          "noise083": {
+            "lexical": 5,
+            "vector": 16
+          }
+        }
+      },
+      {
+        "query": "海风区金桂观察周是哪里、哪几天",
+        "required": ["area", "week"],
+        "mode": "lexical",
+        "ranked": ["week", "noise090", "noise085", "noise080", "noise075"],
+        "ms": 23.41,
+        "channels": {
+          "week": {
+            "lexical": 1
+          },
+          "noise090": {
+            "lexical": 2
+          },
+          "noise085": {
+            "lexical": 3
+          },
+          "noise080": {
+            "lexical": 4
+          },
+          "noise075": {
+            "lexical": 5
+          }
+        }
+      },
+      {
+        "query": "海风区金桂观察周是哪里、哪几天",
+        "required": ["area", "week"],
+        "mode": "hybrid",
+        "ranked": ["week", "noise080", "noise090", "noise085", "noise065"],
+        "ms": 36.23,
+        "channels": {
+          "week": {
+            "lexical": 1,
+            "vector": 1
+          },
+          "noise080": {
+            "lexical": 4,
+            "vector": 2
+          },
+          "noise090": {
+            "lexical": 2,
+            "vector": 5
+          },
+          "noise085": {
+            "lexical": 3,
+            "vector": 7
+          },
+          "noise065": {
+            "lexical": 7,
+            "vector": 4
+          }
+        }
+      },
+      {
+        "query": "西南月净收入预警线当前用哪版",
+        "required": ["now"],
+        "mode": "lexical",
+        "ranked": ["noise061", "noise026", "now", "noise064", "noise029"],
+        "ms": 29.05,
+        "channels": {
+          "noise061": {
+            "lexical": 1,
+            "tag": 5
+          },
+          "noise026": {
+            "lexical": 2,
+            "tag": 10
+          },
+          "now": {
+            "lexical": 3,
+            "tag": 11
+          },
+          "noise064": {
+            "lexical": 20,
+            "tag": 2
+          },
+          "noise029": {
+            "lexical": 21,
+            "tag": 7
+          }
+        }
+      },
+      {
+        "query": "西南月净收入预警线当前用哪版",
+        "required": ["now"],
+        "mode": "hybrid",
+        "ranked": ["noise061", "noise026", "now", "noise064", "noise029"],
+        "ms": 39.06,
+        "channels": {
+          "noise061": {
+            "lexical": 1,
+            "tag": 5,
+            "vector": 6
+          },
+          "noise026": {
+            "lexical": 2,
+            "tag": 10,
+            "vector": 2
+          },
+          "now": {
+            "lexical": 3,
+            "tag": 11,
+            "vector": 1
+          },
+          "noise064": {
+            "lexical": 20,
+            "tag": 2,
+            "vector": 22
+          },
+          "noise029": {
+            "lexical": 21,
+            "tag": 7,
+            "vector": 20
+          }
+        }
+      },
+      {
+        "query": "2025年11月华北个人演练目标",
+        "required": ["target"],
+        "mode": "lexical",
+        "ranked": [],
+        "ms": 24.25,
+        "channels": {}
+      },
+      {
+        "query": "2025年11月华北个人演练目标",
+        "required": ["target"],
+        "mode": "hybrid",
+        "ranked": ["target", "related", "other", "noise014", "noise084"],
+        "ms": 33.36,
+        "channels": {
+          "target": {
+            "vector": 1
+          },
+          "related": {
+            "vector": 2
+          },
+          "other": {
+            "vector": 3
+          },
+          "noise014": {
+            "vector": 4
+          },
+          "noise084": {
+            "vector": 5
+          }
+        }
+      },
+      {
+        "query": "我的区域单月速报格式",
+        "required": ["format"],
+        "mode": "lexical",
+        "ranked": ["format"],
+        "ms": 20.94,
+        "channels": {
+          "format": {
+            "lexical": 1
+          }
+        }
+      },
+      {
+        "query": "我的区域单月速报格式",
+        "required": ["format"],
+        "mode": "hybrid",
+        "ranked": ["format", "noise021", "noise013", "noise023", "noise016"],
+        "ms": 31.55,
+        "channels": {
+          "format": {
+            "lexical": 1,
+            "vector": 1
+          },
+          "noise021": {
+            "vector": 2
+          },
+          "noise013": {
+            "vector": 3
+          },
+          "noise023": {
+            "vector": 4
+          },
+          "noise016": {
+            "vector": 5
+          }
+        }
+      },
+      {
+        "query": "十月华北净收入演练标准",
+        "required": ["related"],
+        "mode": "lexical",
+        "ranked": ["noise084", "related", "noise049", "noise081", "target"],
+        "ms": 28.35,
+        "channels": {
+          "noise084": {
+            "lexical": 2,
+            "tag": 3
+          },
+          "related": {
+            "lexical": 5,
+            "tag": 1
+          },
+          "noise049": {
+            "lexical": 3,
+            "tag": 8
+          },
+          "noise081": {
+            "lexical": 7,
+            "tag": 6
+          },
+          "target": {
+            "lexical": 1,
+            "tag": 17
+          }
+        }
+      },
+      {
+        "query": "十月华北净收入演练标准",
+        "required": ["related"],
+        "mode": "hybrid",
+        "ranked": ["related", "noise084", "noise049", "target", "noise014"],
+        "ms": 45.07,
+        "channels": {
+          "related": {
+            "lexical": 5,
+            "tag": 1,
+            "vector": 1
+          },
+          "noise084": {
+            "lexical": 2,
+            "tag": 3,
+            "vector": 4
+          },
+          "noise049": {
+            "lexical": 3,
+            "tag": 8,
+            "vector": 5
+          },
+          "target": {
+            "lexical": 1,
+            "tag": 17,
+            "vector": 2
+          },
+          "noise014": {
+            "lexical": 4,
+            "tag": 13,
+            "vector": 3
+          }
+        }
+      },
+      {
+        "query": "华东业绩走低，以前先排查哪条销售途径",
+        "required": ["hypothesis"],
+        "mode": "lexical",
+        "ranked": ["noise075", "noise074", "noise073", "noise072", "noise071"],
+        "ms": 47.95,
+        "channels": {
+          "noise075": {
+            "lexical": 2,
+            "tag": 1
+          },
+          "noise074": {
+            "lexical": 3,
+            "tag": 2
+          },
+          "noise073": {
+            "lexical": 4,
+            "tag": 3
+          },
+          "noise072": {
+            "lexical": 5,
+            "tag": 4
+          },
+          "noise071": {
+            "lexical": 6,
+            "tag": 5
+          }
+        }
+      },
+      {
+        "query": "华东业绩走低，以前先排查哪条销售途径",
+        "required": ["hypothesis"],
+        "mode": "hybrid",
+        "ranked": ["noise073", "hypothesis", "noise038", "noise075", "noise072"],
+        "ms": 62.0,
+        "channels": {
+          "noise073": {
+            "lexical": 4,
+            "tag": 3,
+            "vector": 4
+          },
+          "hypothesis": {
+            "lexical": 1,
+            "tag": 16,
+            "vector": 1
+          },
+          "noise038": {
+            "lexical": 9,
+            "tag": 8,
+            "vector": 2
+          },
+          "noise075": {
+            "lexical": 2,
+            "tag": 1,
+            "vector": 22
+          },
+          "noise072": {
+            "lexical": 5,
+            "tag": 4,
+            "vector": 13
+          }
+        }
+      },
+      {
+        "query": "金桂观察周的起止时间",
+        "required": ["week"],
+        "mode": "lexical",
+        "ranked": ["week", "noise090", "noise085", "noise080", "noise075"],
+        "ms": 42.92,
+        "channels": {
+          "week": {
+            "lexical": 1
+          },
+          "noise090": {
+            "lexical": 2
+          },
+          "noise085": {
+            "lexical": 3
+          },
+          "noise080": {
+            "lexical": 4
+          },
+          "noise075": {
+            "lexical": 5
+          }
+        }
+      },
+      {
+        "query": "金桂观察周的起止时间",
+        "required": ["week"],
+        "mode": "hybrid",
+        "ranked": ["week", "noise090", "noise075", "noise085", "noise080"],
+        "ms": 94.67,
+        "channels": {
+          "week": {
+            "lexical": 1,
+            "vector": 1
+          },
+          "noise090": {
+            "lexical": 2,
+            "vector": 5
+          },
+          "noise075": {
+            "lexical": 5,
+            "vector": 6
+          },
+          "noise085": {
+            "lexical": 3,
+            "vector": 12
+          },
+          "noise080": {
+            "lexical": 4,
+            "vector": 11
+          }
+        }
+      },
+      {
+        "query": "海风区对应的实际大区",
+        "required": ["area"],
+        "mode": "lexical",
+        "ranked": ["area"],
+        "ms": 31.74,
+        "channels": {
+          "area": {
+            "lexical": 1
+          }
+        }
+      },
+      {
+        "query": "海风区对应的实际大区",
+        "required": ["area"],
+        "mode": "hybrid",
+        "ranked": ["area", "format", "noise083", "noise013", "noise048"],
+        "ms": 35.46,
+        "channels": {
+          "area": {
+            "lexical": 1,
+            "vector": 1
+          },
+          "format": {
+            "vector": 2
+          },
+          "noise083": {
+            "vector": 3
+          },
+          "noise013": {
+            "vector": 4
+          },
+          "noise048": {
+            "vector": 5
+          }
+        }
+      },
+      {
+        "query": "华南十一月团队净收入演练目标",
+        "required": ["other"],
+        "mode": "lexical",
+        "ranked": ["noise079", "noise044", "other", "noise009", "noise076"],
+        "ms": 33.2,
+        "channels": {
+          "noise079": {
+            "lexical": 2,
+            "tag": 2
+          },
+          "noise044": {
+            "lexical": 3,
+            "tag": 7
+          },
+          "other": {
+            "lexical": 1,
+            "tag": 16
+          },
+          "noise009": {
+            "lexical": 4,
+            "tag": 12
+          },
+          "noise076": {
+            "lexical": 21,
+            "tag": 5
+          }
+        }
+      },
+      {
+        "query": "华南十一月团队净收入演练目标",
+        "required": ["other"],
+        "mode": "hybrid",
+        "ranked": ["noise079", "noise044", "noise009", "other", "noise076"],
+        "ms": 44.58,
+        "channels": {
+          "noise079": {
+            "lexical": 2,
+            "tag": 2,
+            "vector": 3
+          },
+          "noise044": {
+            "lexical": 3,
+            "tag": 7,
+            "vector": 4
+          },
+          "noise009": {
+            "lexical": 4,
+            "tag": 12,
+            "vector": 1
+          },
+          "other": {
+            "lexical": 1,
+            "tag": 16,
+            "vector": 2
+          },
+          "noise076": {
+            "lexical": 21,
+            "tag": 5,
+            "vector": 22
+          }
+        }
+      }
+    ],
+    "1000": [
+      {
+        "query": "秋冬积压怎么检查？门店、尺码先后顺序",
+        "required": ["stock"],
+        "mode": "lexical",
+        "ranked": ["stock", "noise990", "noise987", "noise985", "noise982"],
+        "ms": 36.13,
+        "channels": {
+          "stock": {
+            "lexical": 1
+          },
+          "noise990": {
+            "lexical": 2
+          },
+          "noise987": {
+            "lexical": 3
+          },
+          "noise985": {
+            "lexical": 4
+          },
+          "noise982": {
+            "lexical": 5
+          }
+        }
+      },
+      {
+        "query": "秋冬积压怎么检查？门店、尺码先后顺序",
+        "required": ["stock"],
+        "mode": "hybrid",
+        "ranked": ["stock", "noise982", "noise947", "noise927", "noise990"],
+        "ms": 34.47,
+        "channels": {
+          "stock": {
+            "lexical": 1,
+            "vector": 1
+          },
+          "noise982": {
+            "lexical": 5,
+            "vector": 6
+          },
+          "noise947": {
+            "lexical": 19,
+            "vector": 16
+          },
+          "noise927": {
+            "lexical": 27,
+            "vector": 23
+          },
+          "noise990": {
+            "lexical": 2
+          }
+        }
+      },
+      {
+        "query": "冷季商品卖不出去，之前说的先后两个诊断动作",
+        "required": ["stock"],
+        "mode": "lexical",
+        "ranked": ["now"],
+        "ms": 22.52,
+        "channels": {
+          "now": {
+            "lexical": 1
+          }
+        }
+      },
+      {
+        "query": "冷季商品卖不出去，之前说的先后两个诊断动作",
+        "required": ["stock"],
+        "mode": "hybrid",
+        "ranked": ["noise932", "now", "noise922", "noise897", "noise927"],
+        "ms": 29.28,
+        "channels": {
+          "noise932": {
+            "vector": 1
+          },
+          "now": {
+            "lexical": 1
+          },
+          "noise922": {
+            "vector": 2
+          },
+          "noise897": {
+            "vector": 3
+          },
+          "noise927": {
+            "vector": 4
+          }
+        }
+      },
+      {
+        "query": "橙窗是哪个销售渠道",
+        "required": ["alias"],
+        "mode": "lexical",
+        "ranked": ["alias", "hypothesis", "noise990", "noise988", "noise985"],
+        "ms": 21.08,
+        "channels": {
+          "alias": {
+            "lexical": 1,
+            "tag": 2
+          },
+          "hypothesis": {
+            "tag": 1
+          },
+          "noise990": {
+            "lexical": 2
+          },
+          "noise988": {
+            "lexical": 3
+          },
+          "noise985": {
+            "lexical": 4
+          }
+        }
+      },
+      {
+        "query": "橙窗是哪个销售渠道",
+        "required": ["alias"],
+        "mode": "hybrid",
+        "ranked": ["alias", "noise988", "noise978", "noise973", "noise983"],
+        "ms": 28.43,
+        "channels": {
+          "alias": {
+            "lexical": 1,
+            "tag": 2,
+            "vector": 1
+          },
+          "noise988": {
+            "lexical": 3,
+            "vector": 7
+          },
+          "noise978": {
+            "lexical": 7,
+            "vector": 3
+          },
+          "noise973": {
+            "lexical": 9,
+            "vector": 4
+          },
+          "noise983": {
+            "lexical": 5,
+            "vector": 12
+          }
+        }
+      },
+      {
+        "query": "海风区金桂观察周是哪里、哪几天",
+        "required": ["area", "week"],
+        "mode": "lexical",
+        "ranked": ["week", "noise990", "noise985", "noise980", "noise975"],
+        "ms": 24.18,
+        "channels": {
+          "week": {
+            "lexical": 1
+          },
+          "noise990": {
+            "lexical": 2
+          },
+          "noise985": {
+            "lexical": 3
+          },
+          "noise980": {
+            "lexical": 4
+          },
+          "noise975": {
+            "lexical": 5
+          }
+        }
+      },
+      {
+        "query": "海风区金桂观察周是哪里、哪几天",
+        "required": ["area", "week"],
+        "mode": "hybrid",
+        "ranked": ["week", "noise990", "noise940", "noise590", "noise985"],
+        "ms": 38.68,
+        "channels": {
+          "week": {
+            "lexical": 1,
+            "vector": 1
+          },
+          "noise990": {
+            "lexical": 2,
+            "vector": 26
+          },
+          "noise940": {
+            "lexical": 12,
+            "vector": 23
+          },
+          "noise590": {
+            "vector": 2
+          },
+          "noise985": {
+            "lexical": 3
+          }
+        }
+      },
+      {
+        "query": "西南月净收入预警线当前用哪版",
+        "required": ["now"],
+        "mode": "lexical",
+        "ranked": ["noise971", "noise936", "noise901", "noise866", "noise831"],
+        "ms": 29.9,
+        "channels": {
+          "noise971": {
+            "lexical": 1,
+            "tag": 5
+          },
+          "noise936": {
+            "lexical": 2,
+            "tag": 10
+          },
+          "noise901": {
+            "lexical": 3,
+            "tag": 15
+          },
+          "noise866": {
+            "lexical": 4,
+            "tag": 20
+          },
+          "noise831": {
+            "lexical": 5,
+            "tag": 25
+          }
+        }
+      },
+      {
+        "query": "西南月净收入预警线当前用哪版",
+        "required": ["now"],
+        "mode": "hybrid",
+        "ranked": ["noise796", "noise866", "noise831", "noise971", "noise726"],
+        "ms": 38.97,
+        "channels": {
+          "noise796": {
+            "lexical": 6,
+            "tag": 30,
+            "vector": 4
+          },
+          "noise866": {
+            "lexical": 4,
+            "tag": 20,
+            "vector": 19
+          },
+          "noise831": {
+            "lexical": 5,
+            "tag": 25,
+            "vector": 22
+          },
+          "noise971": {
+            "lexical": 1,
+            "tag": 5
+          },
+          "noise726": {
+            "lexical": 8,
+            "vector": 2
+          }
+        }
+      },
+      {
+        "query": "2025年11月华北个人演练目标",
+        "required": ["target"],
+        "mode": "lexical",
+        "ranked": [],
+        "ms": 23.19,
+        "channels": {}
+      },
+      {
+        "query": "2025年11月华北个人演练目标",
+        "required": ["target"],
+        "mode": "hybrid",
+        "ranked": ["target", "related", "other", "noise364", "noise784"],
+        "ms": 33.44,
+        "channels": {
+          "target": {
+            "vector": 1
+          },
+          "related": {
+            "vector": 2
+          },
+          "other": {
+            "vector": 3
+          },
+          "noise364": {
+            "vector": 4
+          },
+          "noise784": {
+            "vector": 5
+          }
+        }
+      },
+      {
+        "query": "我的区域单月速报格式",
+        "required": ["format"],
+        "mode": "lexical",
+        "ranked": ["format"],
+        "ms": 24.62,
+        "channels": {
+          "format": {
+            "lexical": 1
+          }
+        }
+      },
+      {
+        "query": "我的区域单月速报格式",
+        "required": ["format"],
+        "mode": "hybrid",
+        "ranked": ["format", "noise861", "noise863", "noise748", "noise758"],
+        "ms": 34.01,
+        "channels": {
+          "format": {
+            "lexical": 1,
+            "vector": 1
+          },
+          "noise861": {
+            "vector": 2
+          },
+          "noise863": {
+            "vector": 3
+          },
+          "noise748": {
+            "vector": 4
+          },
+          "noise758": {
+            "vector": 5
+          }
+        }
+      },
+      {
+        "query": "十月华北净收入演练标准",
+        "required": ["related"],
+        "mode": "lexical",
+        "ranked": ["noise959", "noise924", "noise889", "noise854", "related"],
+        "ms": 34.09,
+        "channels": {
+          "noise959": {
+            "lexical": 2,
+            "tag": 3
+          },
+          "noise924": {
+            "lexical": 3,
+            "tag": 8
+          },
+          "noise889": {
+            "lexical": 4,
+            "tag": 13
+          },
+          "noise854": {
+            "lexical": 5,
+            "tag": 18
+          },
+          "related": {
+            "lexical": 30,
+            "tag": 1
+          }
+        }
+      },
+      {
+        "query": "十月华北净收入演练标准",
+        "required": ["related"],
+        "mode": "hybrid",
+        "ranked": ["noise959", "related", "noise784", "noise924", "noise819"],
+        "ms": 44.84,
+        "channels": {
+          "noise959": {
+            "lexical": 2,
+            "tag": 3,
+            "vector": 21
+          },
+          "related": {
+            "lexical": 30,
+            "tag": 1,
+            "vector": 1
+          },
+          "noise784": {
+            "lexical": 7,
+            "tag": 28,
+            "vector": 3
+          },
+          "noise924": {
+            "lexical": 3,
+            "tag": 8,
+            "vector": 29
+          },
+          "noise819": {
+            "lexical": 6,
+            "tag": 23,
+            "vector": 9
+          }
+        }
+      },
+      {
+        "query": "华东业绩走低，以前先排查哪条销售途径",
+        "required": ["hypothesis"],
+        "mode": "lexical",
+        "ranked": ["noise985", "noise984", "noise983", "noise982", "noise981"],
+        "ms": 29.85,
+        "channels": {
+          "noise985": {
+            "lexical": 2,
+            "tag": 1
+          },
+          "noise984": {
+            "lexical": 3,
+            "tag": 2
+          },
+          "noise983": {
+            "lexical": 4,
+            "tag": 3
+          },
+          "noise982": {
+            "lexical": 5,
+            "tag": 4
+          },
+          "noise981": {
+            "lexical": 6,
+            "tag": 5
+          }
+        }
+      },
+      {
+        "query": "华东业绩走低，以前先排查哪条销售途径",
+        "required": ["hypothesis"],
+        "mode": "hybrid",
+        "ranked": ["noise983", "noise948", "noise913", "noise878", "noise843"],
+        "ms": 53.82,
+        "channels": {
+          "noise983": {
+            "lexical": 4,
+            "tag": 3,
+            "vector": 6
+          },
+          "noise948": {
+            "lexical": 9,
+            "tag": 8,
+            "vector": 4
+          },
+          "noise913": {
+            "lexical": 14,
+            "tag": 13,
+            "vector": 7
+          },
+          "noise878": {
+            "lexical": 19,
+            "tag": 18,
+            "vector": 3
+          },
+          "noise843": {
+            "lexical": 24,
+            "tag": 23,
+            "vector": 9
+          }
+        }
+      },
+      {
+        "query": "金桂观察周的起止时间",
+        "required": ["week"],
+        "mode": "lexical",
+        "ranked": ["week", "noise990", "noise985", "noise980", "noise975"],
+        "ms": 23.48,
+        "channels": {
+          "week": {
+            "lexical": 1
+          },
+          "noise990": {
+            "lexical": 2
+          },
+          "noise985": {
+            "lexical": 3
+          },
+          "noise980": {
+            "lexical": 4
+          },
+          "noise975": {
+            "lexical": 5
+          }
+        }
+      },
+      {
+        "query": "金桂观察周的起止时间",
+        "required": ["week"],
+        "mode": "hybrid",
+        "ranked": ["week", "noise990", "noise345", "noise985", "noise340"],
+        "ms": 28.53,
+        "channels": {
+          "week": {
+            "lexical": 1,
+            "vector": 1
+          },
+          "noise990": {
+            "lexical": 2
+          },
+          "noise345": {
+            "vector": 2
+          },
+          "noise985": {
+            "lexical": 3
+          },
+          "noise340": {
+            "vector": 3
+          }
+        }
+      },
+      {
+        "query": "海风区对应的实际大区",
+        "required": ["area"],
+        "mode": "lexical",
+        "ranked": ["area"],
+        "ms": 20.09,
+        "channels": {
+          "area": {
+            "lexical": 1
+          }
+        }
+      },
+      {
+        "query": "海风区对应的实际大区",
+        "required": ["area"],
+        "mode": "hybrid",
+        "ranked": ["area", "format", "noise153", "noise573", "noise958"],
+        "ms": 28.07,
+        "channels": {
+          "area": {
+            "lexical": 1,
+            "vector": 1
+          },
+          "format": {
+            "vector": 2
+          },
+          "noise153": {
+            "vector": 3
+          },
+          "noise573": {
+            "vector": 4
+          },
+          "noise958": {
+            "vector": 5
+          }
+        }
+      },
+      {
+        "query": "华南十一月团队净收入演练目标",
+        "required": ["other"],
+        "mode": "lexical",
+        "ranked": ["noise989", "noise954", "noise919", "noise884", "noise849"],
+        "ms": 31.29,
+        "channels": {
+          "noise989": {
+            "lexical": 2,
+            "tag": 2
+          },
+          "noise954": {
+            "lexical": 3,
+            "tag": 7
+          },
+          "noise919": {
+            "lexical": 4,
+            "tag": 12
+          },
+          "noise884": {
+            "lexical": 5,
+            "tag": 17
+          },
+          "noise849": {
+            "lexical": 6,
+            "tag": 22
+          }
+        }
+      },
+      {
+        "query": "华南十一月团队净收入演练目标",
+        "required": ["other"],
+        "mode": "hybrid",
+        "ranked": ["noise954", "noise989", "noise849", "noise814", "noise919"],
+        "ms": 31.35,
+        "channels": {
+          "noise954": {
+            "lexical": 3,
+            "tag": 7,
+            "vector": 17
+          },
+          "noise989": {
+            "lexical": 2,
+            "tag": 2,
+            "vector": 27
+          },
+          "noise849": {
+            "lexical": 6,
+            "tag": 22,
+            "vector": 9
+          },
+          "noise814": {
+            "lexical": 7,
+            "tag": 27,
+            "vector": 6
+          },
+          "noise919": {
+            "lexical": 4,
+            "tag": 12,
+            "vector": 28
+          }
+        }
+      }
+    ]
+  }
+}

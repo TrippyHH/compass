@@ -47,7 +47,7 @@ export default defineConfig([
         {
           patterns: [
             {
-              group: ["**/web/**", "**/agent/**", "**/memory/**", "**/home/**", "**/worker/**"],
+              group: ["**/web/**", "**/agent/**", "**/memory/**", "**/home/**"],
               message: "Apps communicate through HTTP and MCP contracts.",
             },
           ],

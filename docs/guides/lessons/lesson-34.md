@@ -1,147 +1,214 @@
-# 第 34 课 · 多源记忆的自适应检索与应用
+# 第 34 课｜多源记忆的自适应检索与应用
 
-[上一课](lesson-33.md) · [逐课指南](../README.md) · [下一课 · MemoryOps](lesson-35.md)
+《企业级Agent工程架构实战营》 · Compass 跟随开发手册
 
-本课在第 32、33 课的分层记忆架构与双轨写入基础上，落地 **Agentic Search 主导、Workflow Search 下沉为复合工具、Runtime 负责确定性基础供给与治理** 的记忆检索与应用链路。主 Agent 可通过极简双只读工具 `memory_search` 与 `memory_get` 自主按需检索并回溯原始证据与版本链；Runtime 收敛路径 A 预加载（`≤ 2000 Tokens`、User Role、支持个人档案文档与简单系统问答跳过）；Memory 服务下沉前置硬过滤与词法 / 标签 / `pgvector` 1024 维 HNSW 正交三路 RRF 混合重排，并配套 Retail v2 与 10 Case A/B 对照评测。本课涉及 `apps/memory`（`memory/main` 升至 `0005`）、`apps/agent`（`agent/main` 升至 `0025`）与 `apps/web`（ContextOps BFF 与模型适配器前端）；起步基线 `lesson-33-checkpoint-20261210`，参考标签 `lesson-34-checkpoint-20261211`。
+## 本课目标概述
 
-## 1. 起点分支
+第 33 课实现了记忆抽取和更新，本课要让 Agent 为不同问题找到并使用相关记忆。
 
-从 Compass 根目录执行。确保已安装 Node 24、pnpm 11.3、uv 0.13 与运行中的 Docker，先从第 33 课检查点建立练习分支，并在同级目录挂载第 34 课对照目录：
+- **Memory 检索模块**组合多路召回结果，排序并去除重复项。
+- **Agent 检索策略**按当前任务决定是否补查以及读取哪些原文。
+- **评测工具**分别检查检索命中、答案质量、耗时与费用。
 
-```sh
-git fetch origin --tags
-git switch -c practice/lesson-34 lesson-33-checkpoint-20261210
-git worktree add --detach ../compass-l34-reference lesson-34-checkpoint-20261211
-pnpm install --frozen-lockfile
-pnpm setup
-pnpm doctor
+第一次练第 34 课，先选工程 A/B，再选设计方式 X/Y。在同一会话分两次发送指令。已有个人需求时，直接从第 3 节继续。换过会话时，先看第 6 节。
+
+## 01 准备第 34 课工程
+
+**代码和规格分开取。** 选练从第 33 课完成标签开分支，连续跟课接着自己的代码做。从老师仓库的 `main` 取第 34 课规格，首次准备时记下提交号，之后沿用这一版。
+
+需要联调时再查[各课配置与数据](../references/integration.md)。
+
+在 Codex 打开**练习父目录**，让 AI 能同时找到课程工具、参考库和你的工程。输入 `@`，选中 `compass-prepare`，再补上课号和跟课方式。
+
+> **获取跟课工具包，确认 Skill 可用**
+>
+> [获取跟课工具包](../follow-along/README.md)。解压后打开 `compass-practice`，确认里面有 `.agents/skills` 和 `.agents/prompts`。旧版选练工具会从完成标签取资料。已装旧版的同学可在单独的父目录使用新版，保留原工程。
+>
+> 准备工程需要 Git、Git LFS 和课程仓库访问权限。新电脑需要搭建公共环境时，先发下面这条指令。已有环境可以跳过。
+>
+> ```text
+> @compass-bootstrap 准备公共开发环境和零售数据库。
+> ```
+>
+> 课程 Skill 负责准备工程和资料。下一步创建个人需求还要用 My AI Infra 的 `my-create-feature`。如果搜不到，先核对安装位置和当前工作区。
+
+### A · 接着自己的第 33 课做
+
+```text
+@compass-prepare 沿用 compass-mine，继续第 34 课。
 ```
 
-- **练习路径**：在 `compass/`（`practice/lesson-34`）中完成第 4～5 步开发，尚未实现的第 34 课迁移与评测命令在完成第 5 步对应批次后再回过来执行。
-- **直接体验成品**：进入 `../compass-l34-reference` 执行 `pnpm install --frozen-lockfile && pnpm setup` 与后续步骤。两个工作区复用同一组本机端口（8100–8103），同一时间仅启动其中一个。
+核对返回的目录和分支。代码应保留在你上次停下的位置，课程资料取自参考库固定的主线提交。如果个人工程用了别的名字，把指令里的目录名换成自己的。
 
-## 2. 环境变量
+> **不用课程 Skill，复制这段 Prompt**
+>
+> ```text
+> 我要在 compass-mine 继续第 34 课。请保留当前分支和改动，核对上次进度并重跑已有回归。
+> 只在 compass-ref 更新课程资料，首次准备时固定老师 main 的提交号。
+> 从本课固定的主线提交取需求、原型和附件，保留相对路径，放在本地忽略的 course-context/L34/提交短号/，短号取主线提交号前 12 位。
+> 已有 preparation.json 或准备记录.md 时沿用原主线版本，记录冲突先停下核对。首次准备时在 course-context/L34/准备记录.md 分行填写真实值，保留已有记录。
+> main: 主线完整提交号
+> branch: 当前分支名
+> start: 准备前个人工程完整提交号
+> 返回工作目录、分支、资料位置和测试结果，先停在这里。
+> ```
 
-在当前工作区的根目录将 `.env.example` 复制为 `.env`，已有 `.env` 按下表补全第 34 课新增与变化项，修改后重启受管服务生效：
+### B · 单独练第 34 课
 
-| 变量名                                       | 消费者 | 示例值 / 变更说明                                                              |
-| -------------------------------------------- | ------ | ------------------------------------------------------------------------------ |
-| `COMPASS_MEMORY_ENABLED`                     | Agent  | `true`（关闭时跳过路径 A 预加载并隐藏记忆检索工具，用于 A/B 对照 Baseline 臂） |
-| `COMPASS_MEMORY_PROACTIVE_EXTENSION_ENABLED` | Agent  | `true`（控制 PromptOps 末尾关联延展片段开关）                                  |
-| `COMPASS_MEMORY_EMBED_SEARCH_TIMEOUT_MS`     | Agent  | `250`（查询向量单次超时毫秒数；超时或异常时自动降级词法 + 标签召回）           |
-| `COMPASS_MODEL_ALLOWED_ORIGINS`              | Agent  | 追加 `https://api.openai.com`（支持 `openai_decision` 与 OpenAI Embedding）    |
-
-其余连接配置沿用第 32、33 课：
-
-- 宿主机直跑时 `MEMORY_API_URL=http://127.0.0.1:8103`，Docker Compose 容器网络内由 `deploy/compose/compose.yaml` 指向服务地址 `http://memory:8103`。
-- Web、Agent 与 Memory 共用 `COMPASS_MEMORY_INTERNAL_TOKEN`；应用库端口在宿主机为 `127.0.0.1:55432`，容器内为 `postgres:5432`。
-- 1024 维向量检索沿用已配置的 OpenAI Embedding Provider（`text-embedding-3-small:1024:v1`）；未配置或接口异常时，系统自动降级为词法与实体标签两路召回。
-
-## 3. 数据库迁移和数据准备
-
-在成品目录或完成第 5 步迁移开发后，从根目录执行原生迁移、SQL 一致性校验与一键启动：
-
-```sh
-pnpm db:up
-pnpm db:provision -F memory
-pnpm db:migrate
-pnpm db:seed
-pnpm db:sql:check -F memory
-pnpm db:sql:check -F agent
-pnpm start
+```text
+@compass-prepare 选练第 34 课。从 lesson-33-checkpoint-20261210 创建练习工程，从老师 main 固定一份第 34 课规格。请分别返回代码起点和规格提交号。
 ```
 
-- **版本变化与预期输出**：
-  - `memory/main` 由 `0002_write_pipeline_evolution` 依次升至 `0003_hybrid_search_indexes`（对齐 `vector(1024)` 与部分 HNSW 余弦索引）、`0004_personal_profile` 与 `0005_profile_document`（合并个人常驻称谓档案）。
-  - `agent/main` 由 `0024` 升至 `0025_openai_decision`（扩展 `model_provider.adapter` 约束以支持 `openai_decision`）。
-  - `web/main` 保持 `0008_semantic_asset_grants`，`mcp-gateway/main` 保持 `0001_gateway_foundation`。
-  - 重复执行 `pnpm db:migrate` 与 `pnpm db:seed` 均幂等通过，不产生重复数据。
-- **SQL 回放与恢复路径**：
-  - 空库或旧库均可通过 `pnpm db:apply-sql -F memory` / `pnpm db:apply-sql -F agent` 回放受管完整/增量 SQL；`memory/main` 从 `0002` 升级前若保留有 1536 维向量，先按 [Memory 数据库说明](../../../apps/memory/db/main/README.md) 备份并用 `clear-derived-vectors` 清理派生向量再迁移。Agent 库的完整 SQL 与恢复流程见 [Agent 数据库说明](../../../apps/agent/db/main/README.md)。
-- **就绪检查与业务样本**：
-  - 在另一终端运行 `pnpm smoke --memory`，确认 Web、Agent、Memory 均就绪且 pgvector 与迁移版本核验通过。
-  - 零售诊断库沿用第 14/15 课的 `compass_retail`（或已发布的默认零售只读连接），无须重建；需要运行 Retail v2 记忆种子与只读核验时，注入本机管理员口令 `WEB_FIXTURE_PASSWORD` 后执行：
+第一次会创建 `compass-l34`，分支为 `practice/l34`。核对两个位置。
 
-```sh
-export PYTHONPATH=apps/agent
-uv run --env-file .env --package compass-agent python -m tests.memory_eval.retail_gold prepare
-uv run --env-file .env --package compass-agent python -m tests.memory_eval.retail_gold verify --receipt work/retail-v2-verified.json
+- **练习代码**从 `lesson-33-checkpoint-20261210` 起步。
+- **第 34 课规格**从 `compass-ref` 的 `main` 取，快照保存在 `course-context/L34/提交短号/`。
+
+已有练习保留原分支和修改。如果旧记录指向完成标签，先在独立目录取主线规格，对照后再决定如何更新个人文档。
+
+> **不用课程 Skill，复制这段 Prompt**
+>
+> ```text
+> 我要单独练第 34 课。请复用 compass-ref，缺少时从 https://github.com/shanggqm/compass.git 获取。
+> 首次准备时固定老师 main 的提交号，核实该版本逐课目录登记的选练起点。起点缺失、不匹配或标签不可用时停下，保留已有工程。
+> 首次从 lesson-33-checkpoint-20261210 创建独立工程 compass-l34 和分支 practice/l34，不绑定老师的远端。已有工程保留分支与修改。
+> 从本课固定的主线提交取需求、原型和附件，保留相对路径，放在本地忽略的 course-context/L34/提交短号/，短号取主线提交号前 12 位。
+> 已有 preparation.json 或准备记录.md 时沿用原主线版本，记录冲突先停下核对。首次准备时在 course-context/L34/准备记录.md 分行填写真实值，保留已有记录。
+> main: 主线完整提交号
+> branch: 当前分支名
+> start: 准备前个人工程完整提交号
+> 新工程先准备依赖。运行起点已有的相关测试，返回目录、分支、代码起点、规格提交号和测试结果，先不写代码。
+> ```
+
+### 等 AI 返回，再发下一条
+
+确认**练习目录正确、资料版本明确、起点测试通过**。如果准备失败，留在当前会话继续排查，保留已有工程。
+
+> **目录、版本或测试有问题时怎么问？**
+>
+> ```text
+> 请只检查刚才第 34 课的准备结果。告诉我当前打开的目录、个人工程和参考库分别在哪里，资料取自哪个提交，哪一步失败了。给出保留现有进度的处理建议，先不要切分支、重建工程或修改业务代码。
+> ```
+>
+> 使用 Skill 时核对 `preparation.json` 的 `source` 与 `main` 是否指向同一提交。纯 Prompt 用户保留 `准备记录.md`。切回 Skill 时，先用 `@compass-prepare` 复用原工程和固定版本，重跑起点测试。工具包里的 Prompt 10 可以继续排查依赖和工具问题。
+
+- [ ] 已核对工程、资料版本和起点测试。
+
+## 02 给自己建一份第 34 课需求
+
+留在刚才的会话里。下面的建档 Skill 会调用 `my-create-feature` 分配个人编号。相同工程、课次和路线再次调用时，会复用已有需求。
+
+### X · 从 PRD 开始
+
+```text
+@compass-from-prd 第 34 课
 ```
 
-`prepare` 核对活动清单中的经营总部默认 Retail 只读连接，按同快照核对七区收入流水后写入 10 条演练记忆（重复执行保留原 ID）；`verify` 输出每题 Top 5 命中名次、版本链与跨工作区 403 校验回执。
+使用纯 Prompt 时，下面的指令和工具包 **02B** 任选其一。建档后打开 AI 返回的个人 PRD，默认路径为 `spec/PRD.md`。有原型和配图时，按原目录查看附件。等你形成自己的方案后，再决定何时看老师的设计。
 
-## 4. SDD 准备
+> **不用课程 Skill，复制这段 Prompt**
+>
+> ```text
+> 请沿用刚才准备的第 34 课工程和固定的主线提交，先核对准备记录和起点测试，确认通过后按个人工程的建档规则创建或复用本课 X 路线的个人需求。带入课程背景、需求、原型和附件，先不读老师的设计与实现。保留我的个人编号和已有修改，返回个人目录及 PRD 路径后停下。
+> ```
 
-先通读本课规格与评测资料：
+### Y · 从老师的技术方案开始
 
-- [需求简报（BRIEF）](../../../mai-specs/962-lesson-34-memory-recall-reasoning/BRIEF.md) · [架构选型结论](../../../mai-specs/962-lesson-34-memory-recall-reasoning/context/memory_search_architecture_conclusion.md)
-- [产品需求（PRD）](../../../mai-specs/962-lesson-34-memory-recall-reasoning/spec/PRD.md) · [10 Case A/B 评测方案](../../../mai-specs/962-lesson-34-memory-recall-reasoning/spec/EVAL_PLAN.md)
-- [技术方案（TECH_DESIGN）](../../../mai-specs/962-lesson-34-memory-recall-reasoning/design/TECH_DESIGN.md) · [代码附录（CODE_DESIGN）](../../../mai-specs/962-lesson-34-memory-recall-reasoning/design/CODE_DESIGN.md)
-- [端到端评测报告（EVAL_REPORT）](../../../mai-specs/962-lesson-34-memory-recall-reasoning/test/EVAL_REPORT.md)
-
-两条跟练路径按需选择：
-
-- **路径 A（自行设计）**：仅阅读 `BRIEF.md`、`spec/PRD.md` 与 `spec/EVAL_PLAN.md`，先独立梳理路径 A 预加载裁剪、`memory_search` / `memory_get` 契约、正交三路 RRF 与四层权威边界，再对照 `design/TECH_DESIGN.md`。
-- **路径 B（复用本课规格）**：在练习目录 `compass/` 执行以下命令，仅复制本课输入规格，保留自己的实现与评审记录：
-
-```sh
-lesson=mai-specs/962-lesson-34-memory-recall-reasoning
-mkdir -p "$lesson"
-cp "../compass-l34-reference/$lesson/BRIEF.md" "$lesson/"
-cp -R "../compass-l34-reference/$lesson/context" "$lesson/"
-cp -R "../compass-l34-reference/$lesson/spec" "$lesson/"
-cp -R "../compass-l34-reference/$lesson/design" "$lesson/"
+```text
+@compass-from-design 第 34 课
 ```
 
-## 5. 跟随开发
+使用纯 Prompt 时，下面的指令和工具包 **02A** 任选其一。建档后按 AI 返回的路径打开个人 PRD 和技术方案，默认分别为 `spec/PRD.md` 和 `design/TECH_DESIGN.md`。
 
-按依赖顺序分 4 批落地，每批完成后运行对应检查确认通过：
+> **不用课程 Skill，复制这段 Prompt**
+>
+> ```text
+> 请沿用刚才准备的第 34 课工程和固定的主线提交，先核对准备记录和起点测试，确认通过后按个人工程的建档规则创建或复用本课 Y 路线的个人需求。从该主线提交补齐课程背景、完整 spec 和 design。保留附件、个人编号与已有修改。返回个人目录、PRD 和技术方案路径后停下。
+> ```
 
-1. **批 1 · Memory 服务混合检索与个人档案**：
-   - 入口：`apps/memory/db/main/migrations/versions/0003_hybrid_search_indexes.py`～`0005_profile_document.py`、`apps/memory/src/compass_memory/recall.py`、`apps/memory/src/compass_memory/items.py`、`apps/memory/src/compass_memory/main.py`。
-   - 任务：实现 `vector(1024)` 与部分 HNSW 索引迁移、个人档案文档合并、前置租户/工作区/双时间窗硬过滤、词法 + 实体标签 + 向量正交三路 RRF 混合重排，以及 `/internal/v1/memories/search`、`/internal/v1/memories/{id}`（含原始证据摘录与可见一跳版本链）。
-   - 检查：`pnpm db:sql -F memory && pnpm db:sql:check -F memory && pnpm lint -F memory && pnpm typecheck -F memory && pnpm test -F memory`。
-   - 完成标志：单测覆盖三路 RRF、跨工作区 403、历史时点 `as_of` 回溯与版本链；有隔离测试库凭据时可追加 `pnpm test:integration -F memory`。
-2. **批 2 · Agent 检索工具、路径 A 收敛与 OpenAI 决策适配**：
-   - 入口：`apps/agent/migrations/versions/0025_openai_decision.py`、`apps/agent/src/compass_agent/tools/builtin/memory_search/`、`apps/agent/src/compass_agent/tools/builtin/memory_get/`、`apps/agent/src/compass_agent/memory/recall.py`、`apps/agent/src/compass_agent/context_runtime/memory_provider.py`、`apps/agent/src/compass_agent/context_runtime/memory_observations.py`、`apps/agent/src/compass_agent/llm/openai_decision.py`。
-   - 任务：暴露零 `$defs` 极简只读工具 `memory_search` / `memory_get`（检索分数仅记入后端 Trace 不暴露给模型），收敛路径 A 预加载至 `≤ 2000 Tokens`（User Role，简单系统问答跳过），实现 250ms 向量超时自动降级与记忆观测追踪，扩展 `openai_decision` 适配器。
-   - 检查：`pnpm db:sql -F agent && pnpm db:sql:check -F agent && pnpm contracts && pnpm contracts:check`。
-3. **批 3 · PromptOps 资产与第 34 课题卡**：
-   - 入口：`apps/agent/src/compass_agent/prompts/shared/fragments/memory-policy.md`、`memory-extension.md`、`apps/agent/src/compass_agent/prompts/tools/memory_search.json`、`memory_get.json`、`apps/agent/src/compass_agent/prompts/support/starters/analysis/lesson34-*.md`。
-   - 任务：更新记忆应用层三处约束、四层认知权威边界、末尾关联延展提示与四张第 34 课引导题卡，并按 [Agent 运行说明](../../../apps/agent/README.md) 同步并发布 PromptOps 资产。
-   - 检查：`pnpm lint -F agent && pnpm typecheck -F agent && pnpm test -F agent`。
-   - 完成标志：工具目录一致性、Showcase 隔离、记忆观测与召回单测全部通过。
-4. **批 4 · Web ContextOps BFF、契约同步与全量门禁**：
-   - 入口：`apps/web/src/server/http/contextops-handler.ts`、`apps/web/src/contracts/memory.ts`、`apps/web/src/features/models/`、`apps/web/src/generated/`。
-   - 任务：同步 OpenAPI 生成契约，更新 ContextOps 记忆检索观测透传与 `openai_decision` 模型配置支持。
-   - 检查：`pnpm check && pnpm build`。
+### 记住接下来改哪份文件
 
-可直接用于启动本课开发的任务说明：
+后续工作都指向 AI 返回的 **`mai-specs/个人编号-…/`**。`course-context/L34/` 留作资料快照，`compass-ref` 留作对照。起点中已有的课程草稿保留原样。
 
-> 在 `lesson-33-checkpoint-20261210` 基线上，按 `mai-specs/962-lesson-34-memory-recall-reasoning/design/TECH_DESIGN.md` 分四批完成 `memory/main` 0003–0005 混合检索与个人档案、Agent 极简双只读工具（`memory_search` / `memory_get`）与路径 A 收敛、PromptOps 记忆策略与四张题卡、以及 Web ContextOps BFF 透传，全部通过 `pnpm check`、`pnpm build` 与第 34 课题卡验收。
+页面切换 X/Y 只会更换说明。想在同一工程试另一条路线，再调用对应的建档 Skill。两份个人需求分开保存，代码仍在同一工作区。
 
-## 6. 业务验收
+- [ ] 已找到个人需求目录，记下了路径。
 
-使用具备零售只读权限的分析员或管理员账号登录 Web，选择「经营总部」工作区，完成上述 `retail_gold prepare` 记忆种子准备后，在「新建分析」展开第 34 课，依次发送四张预置题卡（每题开新会话），在 Chat 工具时间线与 ContextOps 追踪抽屉观测：
+## 03 用 My AI Infra 按 SDD 流程开发
 
-1. **经验检索（`lesson34-inventory`）**：发送「最近部分商品库存积压、滞销严重，按我们以前总结的分析经验应该先从哪几个方向排查？」
-   - 预期：主 Agent 主动调用 `memory_search` 命中滞销排查经验，回答引用历史排查顺序，且不越权篡改实时数据事实。
-2. **历史例外与实账核验（`lesson34-fulfillment`）**：发送「2025 年 11 月全国各区成本与履约波动里，华南区是不是出现了结构性异常？」
-   - 预期：同时查验授权零售库与历史记忆（识别华南仓搬迁等短期例外），按四层权威边界以实时查账结果为准，不将旧记忆直接当最新数值。
-3. **版本链回溯（`lesson34-promotion`）**：发送「核实一下华东生鲜满减档位现在的有效决策是什么，之前旧版本是什么？」
-   - 预期：先调用 `memory_search` 定位当前有效版本，再调用 `memory_get` 拉取原始证据摘录与可见一跳版本链，准确区分现行版本与已替代旧版本。
-4. **简单系统问答静默（`lesson34-cron`）**：发送「Compass 里定时任务的 Cron 表达式支持到秒级吗？」
-   - 预期：路径 A 预加载跳过，主 Agent 零记忆检索（不调用 `memory_search` / `memory_get`），直接依据系统五段 Cron 规则作答。
-5. **降级与权限边界排查**：
-   - 将 `COMPASS_MEMORY_ENABLED=false` 重启 Agent 后重问第 1 题，应不出现记忆工具调用，直观对照开启前后回答差异。
-   - 若 Embedding 不可用或超时（超过 `COMPASS_MEMORY_EMBED_SEARCH_TIMEOUT_MS`），检查 ContextOps 记忆 Trace 确认自动降级为词法 + 标签召回而非整次请求失败。
-   - 跨工作区访问他人记忆 ID 应由 `apps/memory` 返回 `403`，不泄露标题或正文。
+从这一步开始，所有指令都围绕第 2 节返回的**个人需求目录**。SDD（规格驱动开发）的做法是先写清要做什么、怎么做、怎样算完成，再按确认的范围实现和检查。
 
-**自动化复验入口**：
+**确认需求 → 设计与评审 → 准备验收计划 → 实现与自测 → 代码评审**
 
-- 单测与评测逻辑：`pnpm test -F memory && pnpm test -F agent && pnpm test -F web`
-- 完整 10 Case A/B 对照与策略对比评测（需独立的隔离测试库、Redis、主模型与 Embedding Provider，完整命令与前置环境变量见 [普通 Chat 记忆对照评测说明](../../../apps/agent/tests/memory_eval/README.md)）：
-  - `uv run --env-file .env --package compass-agent python -m tests.memory_eval.retail_gold verify --receipt work/retail-v2-verified.json`
-- 实测结论与逐题核验边界见 [第 34 课端到端评测报告](../../../mai-specs/962-lesson-34-memory-recall-reasoning/test/EVAL_REPORT.md)（本课工程门禁与 Retail v2 召回/隔离校验已通过，历史普通 Chat 财务数字核验与盲评仍保留在 `review` 供后续调优对照）。
+X 路线从个人 PRD 推导方案，Y 路线先对照自己的工程调整已有方案。已有可用文档就接着用。下面的指令按需逐条发送，每次看完结果再决定下一步。
 
-完成后在练习分支执行 `git diff --stat lesson-34-checkpoint-20261211 HEAD` 对照官方成品，并用 `git tag -a my/L34-done -m '完成第34课'` 保存个人里程碑。
+| 现在要做什么 | 发给 AI 的指令                                                                  |
+| ------------ | ------------------------------------------------------------------------------- |
+| 确认需求     | `@my-create-prd 把我们确认的范围和完成条件写入第 34 课个人 PRD，保留待讨论项。` |
+| 整理方案     | `@my-create-design 根据我的个人 PRD 和现有代码，整理或修订本课技术方案。`       |
+| 评审方案     | `@my-review-design 评审我的个人方案，列出需要我决定的问题，先不改代码。`        |
+| 准备验收计划 | `@my-create-test-plan 按已确认的范围更新验收计划，先给我看，暂不执行。`         |
+| 实现与自测   | `@my-implement-code 按评审后的方案实现我选定的范围，运行相关测试，记录结果。`   |
+| 代码评审     | `@my-review-code 对照个人需求和方案检查本次改动，列出遗漏和需要复测的地方。`    |
+
+需要分批时，自己决定每次的范围。处理完评审意见，重跑受影响的测试，再继续下一批或进入验收。
+
+> **只用 Prompt，怎么接着做？**
+>
+> 打开工具包的 `.agents/prompts/`，复制对应文件的全文，并附上课号和个人需求路径。
+>
+> - 02A 和 02B 只建档。确定方案后，如果需要写入取舍并评审，再用 02C。
+> - 开始实现用 03，继续已有工作用 06。
+
+## 04 开发完成后，执行验收
+
+打开个人 PRD 和测试计划，确认这次要验收的范围。可以自己逐项操作，也可以让 AI 按计划执行。第 3 节只准备了计划，这次要明确说“执行验收”。
+
+```text
+@my-create-test-plan 请在我的第 34 课练习工程中，按已确认的个人验收计划执行本次验收。逐项记录预期、实际结果和通过情况。需要我操作的步骤请单独列出。失败、跳过或环境不具备的项目，写明原因和复测方法。先不要提交或打标签。
+```
+
+**有问题时**，把失败项交给 `@my-implement-code` 修复，再请 `@my-review-code` 检查改动。重新执行失败项和相关回归，更新同一份验收记录。
+
+**可选 · 对照老师的实现**
+
+自己完成自测和首次评审后，选一个想验证的场景，固定输入、数据、权限和模型。开发后用 04A 对照老师的 `lesson-34-checkpoint-20261211`，采纳修改后用 04B 复测。先看两版行为，找到最早产生差异的接口或状态。自行决定是否采纳建议，改动后用相同条件复测并更新验收记录。
+
+**准备收尾时**，核对最新代码与验收记录是否一致。只验收了一部分，就按本次范围保存进度。整课约定的项目全部通过后，再保存整课完成检查点。
+
+## 05 保存个人检查点
+
+先用 `git status -sb` 看清当前分支和改动。以下指令会创建本地提交。也可以使用工具包的 **Prompt 05**，两种方式选一种即可。
+
+```text
+请在我当前的第 34 课个人练习分支保存进度。先核对目录、分支、暂存区和验收记录，只提交本次已确认的代码、测试和个人 SDD 文档。保留无关修改，排除密钥、环境配置和参考副本。连续跟课且整课验收通过、提交包含完整成果时，给该提交打本地标签 my/L34-done。已有标签保持原位。按课选练或只完成部分内容时只做本地提交。最后告诉我提交号、标签和剩余改动，不推送。
+```
+
+- **A 连续跟课**：整课完成后，`my/L34-done` 标记自己的完成版本。下一课继续用原工程。
+- **B 按课选练**：记下 `compass-l34` 的分支和提交号，保留练习目录。下次回到这里继续。
+
+> **如何确认检查点保存成功？**
+>
+> 在个人工程执行 `git log -1 --oneline --decorate`，核对最新提交。连续跟课完成整课后，再执行 `git tag --points-at HEAD`，查看是否列出 `my/L34-done`。如果同名标签已指向较早的提交，先核对历史，保留原标签。
+>
+> 最后执行 `git status -sb`，确认剩余改动符合预期。老师的完成标签留在参考库用于对照。
+
+## 06 中途暂停与恢复练习
+
+### 今天只记进度，暂不提交
+
+```text
+请在第 34 课个人实施记录里写下当前工程、分支、个人需求路径、今天做到哪里、还没确认的事项，以及下次从哪个文件继续。保留工作区现状，先不提交。
+```
+
+需要本地提交时，按第 5 节保存。
+
+### 换会话后继续
+
+打开原来的练习父目录，发下面这句。若同时有两份个人需求，附上第 2 步记下的路径。
+
+```text
+请帮我接着做第 34 课。先找到我上次的个人需求和实施记录，核对当前分支与未提交改动。如果有多个可能的工程或需求，先让我选。告诉我上次停在哪里，等我决定下一步。保留现有工程，不重新建档。
+```
+
+也可用工具包的 Prompt 07 恢复进度。页面勾选只用来标记准备步骤，实际开发进度保存在个人工程中。

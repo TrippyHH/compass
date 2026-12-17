@@ -15,6 +15,7 @@ from compass_agent.tools.sandbox.shared import SandboxBackend
 from sqlalchemy import create_engine, select
 from sqlalchemy.orm import Session
 
+from .test_database_tools_integration import targets as targets
 from .test_tool_dispatcher import context
 
 
@@ -31,6 +32,139 @@ def engine():
     value = create_engine(target)
     yield value
     value.dispose()
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize("fenced", [False, True])
+async def test_reservation_and_cleanup_survive_worker_loss(targets, fenced):
+    from compass_agent.execution_context import current_execution
+    from compass_agent.models.errors import ModelError
+    from compass_agent.runtime.entities import AgentAttempt
+    from compass_agent.runtime.journal import ExecutionJournal
+    from compass_agent.runtime.run_scheduler import ConsumerSlot
+    from compass_agent.tools.sandbox.shared_allocations import SharedAllocations
+
+    from .test_durable_runtime_integration import prepare
+    from .test_run_scheduler_integration import claim, runtime_service, scheduler, submit
+
+    database = prepare(targets)
+    try:
+        async with runtime_service(database) as runtime:
+            run_id = await submit(runtime)
+            worker = ConsumerSlot("sandbox-owner", uuid4())
+            grant = await claim(runtime, worker, run_id)
+            journal = ExecutionJournal(runtime.store, runtime.publisher, run_id, grant.epoch)
+            shared = SharedAllocations(Allocations(database, "sandbox-receipt-test"))
+            owner = uuid4(), uuid4(), uuid4()
+
+            async def execute():
+                reserved = await asyncio.to_thread(
+                    shared.acquire, owner, run_id, uuid4(), "call", "digest"
+                )
+                assert reserved is not None
+                allocation, command, _ = reserved
+                with Session(database) as tx:
+                    attempt = tx.get(AgentAttempt, journal.active_attempt.get())
+                    assert attempt and attempt.receipt["sandboxExecutionId"] == str(command.id)
+                if fenced:
+                    scheduler(runtime).revoke(run_id, "lease_expired", force=True)
+                shared.allocations.unknown(allocation)
+                shared.finish(command, confirmed=False)
+                return {
+                    "status": "unknown",
+                    "execution_id": str(command.id),
+                    "cleanup": "unconfirmed",
+                    "reason_code": "sandbox_command_unconfirmed",
+                }
+
+            token = current_execution.set(journal)
+            try:
+                operation = journal.call(
+                    "tool",
+                    "root/physical:call",
+                    {},
+                    execute,
+                    dict,
+                    definition={"environment": "sandbox"},
+                    yield_boundary=False,
+                )
+                if fenced:
+                    with pytest.raises(ModelError, match="execution_fenced"):
+                        await operation
+                else:
+                    await operation
+            finally:
+                current_execution.reset(token)
+            with Session(database) as tx:
+                attempt = tx.scalar(select(AgentAttempt).where(AgentAttempt.run_id == run_id))
+                command_id = tx.scalar(
+                    select(SandboxExecution.id).where(SandboxExecution.run_id == run_id)
+                )
+                assert attempt and command_id
+                assert attempt.receipt == {
+                    "sandboxExecutionId": str(command_id),
+                    "cleanup": "unconfirmed",
+                }
+                assert (attempt.status == "completed") == (not fenced)
+    finally:
+        database.dispose()
+
+
+def test_cleanup_targets_only_the_expired_command_in_a_busy_workspace(targets):
+    from compass_agent.tools.sandbox.shared_allocations import SharedAllocations
+
+    from .test_durable_runtime_integration import prepare
+
+    database = prepare(targets)
+    try:
+        shared = SharedAllocations(Allocations(database, "sandbox-timeout-test"))
+        owner = uuid4(), uuid4(), uuid4()
+        first = shared.acquire(owner, uuid4(), uuid4(), "expired", "digest-a")
+        assert first is not None
+        allocation, command, _ = first
+        shared.allocations.attach(allocation, "remote")
+        second = shared.acquire(owner, uuid4(), uuid4(), "healthy", "digest-b")
+        assert second is not None
+        with Session(database) as tx, tx.begin():
+            row = tx.get(SandboxExecution, command.id)
+            assert row
+            row.deadline = datetime.now(UTC) - timedelta(seconds=1)
+        shared.launched(command, "remote-expired")
+        shared.launched(second[1], "remote-healthy")
+        assert [c.command_id for _, c in shared.due_commands()] == ["remote-expired"]
+        shared.finish(command, confirmed=False)
+        assert not shared.claim_due()
+        shared.finish(command, confirmed=True)
+        assert not shared.due_commands()
+        assert not shared.claim_due()
+    finally:
+        database.dispose()
+
+
+def test_expired_create_is_probed_without_treating_timeout_as_absence(targets):
+    from compass_agent.tools.sandbox.shared_allocations import SharedAllocations
+
+    from .test_durable_runtime_integration import prepare
+
+    database = prepare(targets)
+    try:
+        shared = SharedAllocations(Allocations(database, "sandbox-create-test"))
+        reserved = shared.acquire((uuid4(), uuid4(), uuid4()), uuid4(), uuid4(), "call", "digest")
+        assert reserved is not None
+        allocation, command, _ = reserved
+        assert not shared.claim_due()
+        with Session(database) as tx, tx.begin():
+            row = tx.get(SandboxExecution, command.id)
+            assert row
+            row.deadline = datetime.now(UTC) - timedelta(seconds=1)
+        (claimed,) = shared.claim_due()
+        assert claimed.id == allocation.id and claimed.state == "stopping"
+        assert not shared.allocations.observe_absent(claimed)
+        assert not shared.confirmed_executions({str(command.id)})
+        with pytest.raises(ToolRejected, match="sandbox_phase_stale"):
+            shared.allocations.attach(allocation, "late-worker")
+    finally:
+        database.dispose()
 
 
 def backend(engine, idle=1):

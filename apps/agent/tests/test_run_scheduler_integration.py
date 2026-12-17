@@ -46,7 +46,7 @@ from compass_agent.runtime.hitl import HumanDecisions
 from compass_agent.runtime.journal import BoundaryYield, ExecutionJournal, RecoveryStop
 from compass_agent.runtime.legacy import start_legacy
 from compass_agent.runtime.resources import RuntimeResources
-from compass_agent.runtime.run_scheduler import AdvanceCommand, ConsumerSlot
+from compass_agent.runtime.run_scheduler import AdvanceCommand, ConsumerSlot, StopReview
 from compass_agent.runtime.store import RuntimeStore
 from compass_agent.schemas import (
     AnalysisFileNone,
@@ -988,7 +988,7 @@ def test_cancel_reclaims_fenced_model_with_confirmed_cleanup(engine, receipt_sta
             journal.unknown(attempt_id)
             if receipt_state == "late":
                 await runtime.recover_scheduled()
-                assert job(engine, run_id).status == "parked"
+                assert job(engine, run_id).status == "reclaiming"
                 await runtime.publisher.flush(run_id)
                 view = runtime.store.read_run(run_id).public_view["run"]
                 assert (view["status"], view["recoveryStatus"]) == ("cancelling", "blocked")
@@ -2299,3 +2299,287 @@ def test_refresh_retry_keeps_original_board_and_receipt_after_schedule_edit(engi
         asyncio.run(scenario())
     finally:
         scans_engine.dispose()
+
+
+def test_uncertain_sandbox_receipt_releases_100_consecutive_runs(engine):
+    """Exercise the accepted tool output -> Run cleanup latch -> delayed exit path."""
+    from compass_agent.tools.sandbox.entities import SandboxExecution
+    from compass_agent.tools.sandbox.shared_allocations import SharedAllocations
+
+    async def scenario():
+        async with runtime_service(
+            engine, compass_runtime_tenant_backlog=1, compass_runtime_reclaim_stop_seconds=1
+        ) as runtime:
+            worker = ConsumerSlot("reused", uuid4())
+            scope = owner().scope
+            assert isinstance(scope, TenantScope)
+            identity = (scope.tenant_id, scope.workspace_id, owner().actor_user_id)
+            allocations = Allocations(engine, "cleanup-loop")
+            shared = SharedAllocations(allocations)
+            for index in range(100):
+                run_id = await submit(runtime)
+                grant = await claim(runtime, worker, run_id)
+                journal = ExecutionJournal(runtime.store, runtime.publisher, run_id, grant.epoch)
+                step_id, attempt, _ = journal.prepare("tool", "root/physical", {}, None)
+                journal.dispatched(attempt)
+                acquired = shared.acquire(identity, run_id, step_id, "test", "digest")
+                assert acquired
+                allocation, execution, creator = acquired
+                if creator:
+                    allocations.attach(allocation, str(uuid4()))
+                journal.accept(
+                    step_id,
+                    attempt,
+                    {
+                        "result": {
+                            "status": "unknown",
+                            "cleanup": "unconfirmed",
+                            "reason_code": "sandbox_command_unconfirmed",
+                            "execution_id": str(execution.id),
+                        }
+                    },
+                )
+                runtime.store.finish(
+                    run_id,
+                    grant.epoch,
+                    "cancelling",
+                    reason="cleanup_unconfirmed",
+                    cleanup="unconfirmed",
+                )
+                await runtime.recover_scheduled()
+                assert job(engine, run_id).status == "reclaiming"
+                if index == 0:
+                    with Session(engine) as tx:
+                        row = tx.get(SandboxExecution, execution.id)
+                        assert row and row.deadline < execution.deadline
+                    with pytest.raises(ModelError, match="runtime_backpressure"):
+                        runtime.store.submit(command(), owner())
+                shared.finish(execution, confirmed=True)
+                await runtime.recover_scheduled()
+                assert job(engine, run_id).status == "done"
+                run = runtime.store.read_run(run_id)
+                assert (run.status, run.cleanup_status) == ("canceled", "confirmed")
+                scheduler(runtime).settle_reclaimed(run_id)
+                assert runtime.store.read_run(run_id).version == run.version
+                await runtime.publisher.flush(run_id)
+            usage = RuntimeDiagnostics(runtime.store).usage(TENANT_A)
+            assert usage.backlog == usage.occupied == 0
+
+    asyncio.run(scenario())
+
+
+def test_confirmed_resource_unknown_outcome_is_parked_once_across_replicas(engine):
+    async def scenario():
+        async with runtime_service(
+            engine, distributed=True, compass_runtime_tenant_backlog=1
+        ) as runtime:
+            worker = ConsumerSlot("repeat", uuid4())
+            run_id = await submit(runtime)
+            grant = await claim(runtime, worker, run_id)
+            journal = ExecutionJournal(runtime.store, runtime.publisher, run_id, grant.epoch)
+            _, attempt, _ = journal.prepare("tool", "root/physical", {}, None)
+            journal.dispatched(attempt)
+            journal.unknown(attempt, cleanup="confirmed")
+            expire_lease(engine, run_id)
+            queue = scheduler(runtime)
+            tokens = await asyncio.gather(
+                *(asyncio.to_thread(queue.claim_recovery, run_id) for _ in range(4))
+            )
+            (token,) = [item for item in tokens if item]
+            queue.settle_reclaimed(run_id, recovery_token=uuid4())
+            assert job(engine, run_id).status == "reclaiming"
+            await asyncio.gather(
+                *(
+                    asyncio.to_thread(queue.settle_reclaimed, run_id, recovery_token=token)
+                    for _ in range(4)
+                )
+            )
+            run = runtime.store.read_run(run_id)
+            assert (run.status, run.recovery_status, run.cleanup_status) == (
+                "paused",
+                "blocked",
+                "confirmed",
+            )
+            assert job(engine, run_id).status == "parked"
+            assert run_id not in queue.reclaim_candidates()
+            assert RuntimeDiagnostics(runtime.store).usage(TENANT_A).backlog == 0
+            with pytest.raises(ModelError, match="resume_blocked"):
+                control(runtime.store, run_id, "resume", control_command(runtime, run_id), owner())
+            await claim(runtime, worker, await submit(runtime))
+            with Session(engine) as tx:
+                assert (
+                    tx.scalar(
+                        select(func.count())
+                        .select_from(AgentAttempt)
+                        .where(AgentAttempt.run_id == run_id)
+                    )
+                    == 1
+                )
+
+    asyncio.run(scenario())
+
+
+def test_offline_stop_review_requires_overdue_tenant_version_and_preserves_unknown(engine, caplog):
+    async def scenario():
+        async with runtime_service(engine) as runtime:
+            run_id = await submit(runtime)
+            grant = await claim(runtime, ConsumerSlot("missing-receipt", uuid4()), run_id)
+            journal = ExecutionJournal(runtime.store, runtime.publisher, run_id, grant.epoch)
+            _, attempt, _ = journal.prepare("tool", "root/test", {}, None)
+            journal.dispatched(attempt)
+            journal.unknown(attempt)
+            runtime.store.finish(
+                run_id,
+                grant.epoch,
+                "cancelling",
+                reason="cleanup_unconfirmed",
+                cleanup="unconfirmed",
+            )
+            await runtime.recover_scheduled()
+            queue = scheduler(runtime)
+            run = runtime.store.read_run(run_id)
+            review = StopReview(TENANT_A, run.version)
+            with pytest.raises(ModelError, match="state_conflict"):
+                queue.settle_reclaimed(run_id, review=review)
+            with Session(engine) as tx, tx.begin():
+                held = tx.get(AgentRunJob, run_id)
+                assert held and held.lease_expires_at
+                held.lease_expires_at -= timedelta(hours=1)
+            await runtime.recover_scheduled()
+            assert "runtime.cleanup_overdue" in caplog.text
+            for invalid in (
+                StopReview(TENANT_B, run.version),
+                StopReview(TENANT_A, run.version - 1),
+            ):
+                with pytest.raises(ModelError, match="state_conflict"):
+                    queue.settle_reclaimed(run_id, review=invalid)
+            queue.settle_reclaimed(run_id, review=review)
+            assert job(engine, run_id).status == "parked"
+            assert runtime.store.read_run(run_id).reason_code == "execution_unknown"
+            assert run_id not in queue.reclaim_candidates()
+            with pytest.raises(ModelError, match="state_conflict"):
+                queue.settle_reclaimed(run_id, review=review)
+
+    asyncio.run(scenario())
+
+
+@pytest.mark.parametrize("late", ["confirmed", "unknown"])
+def test_only_the_fenced_attempt_can_clear_a_run_cleanup_latch(engine, late):
+    async def scenario():
+        async with runtime_service(engine) as runtime:
+            run_id = await submit(runtime)
+            grant = await claim(runtime, ConsumerSlot("late-result", uuid4()), run_id)
+            journal = ExecutionJournal(runtime.store, runtime.publisher, run_id, grant.epoch)
+            step, first, _ = journal.prepare("tool", "root/old", {}, None)
+            journal.dispatched(first)
+            journal.accept(step, first, {"result": {"status": "ok", "cleanup": "confirmed"}})
+            _, second, _ = journal.prepare("tool", "root/current", {}, None)
+            journal.dispatched(second)
+            runtime.store.finish(
+                run_id,
+                grant.epoch,
+                "cancelling",
+                reason="cleanup_unconfirmed",
+                cleanup="unconfirmed",
+            )
+            await runtime.recover_scheduled()
+            assert job(engine, run_id).status == "reclaiming"
+            if late == "confirmed":
+                journal.confirm_canceled_attempt(second)
+            else:
+                journal.unknown(second, cleanup="confirmed")
+            await runtime.recover_scheduled()
+            run = runtime.store.read_run(run_id)
+            assert run.cleanup_status == "confirmed"
+            assert job(engine, run_id).status == ("done" if late == "confirmed" else "parked")
+            assert RuntimeDiagnostics(runtime.store).usage(TENANT_A).backlog == 0
+
+    asyncio.run(scenario())
+
+
+def test_cleanup_after_stream_loss_keeps_terminal_status_and_does_not_republish(engine):
+    async def scenario():
+        async with runtime_service(engine, distributed=True) as runtime:
+            run_id = await submit(runtime)
+            grant = await claim(runtime, ConsumerSlot("lost-stream", uuid4()), run_id)
+            before = runtime.store.read_run(run_id)
+            await runtime.streams.writer.delete(runtime.streams.key(run_id))
+            runtime.store.finish(
+                run_id,
+                grant.epoch,
+                "cancelling",
+                reason="cleanup_unconfirmed",
+                cleanup="unconfirmed",
+            )
+            await runtime.recover_distributed()
+            with Session(engine) as tx, tx.begin():
+                held = tx.get(AgentRunJob, run_id)
+                assert held and held.lease_expires_at
+                held.lease_expires_at -= timedelta(hours=1)
+            queue = scheduler(runtime)
+            queue.settle_reclaimed(
+                run_id, review=StopReview(TENANT_A, runtime.store.read_run(run_id).version)
+            )
+            follow_up = command(sessionId=str(before.session_id))
+            with pytest.raises(ModelError, match="session_busy"):
+                runtime.store.submit(follow_up, owner())
+            await runtime.publisher.tick()
+            run = runtime.store.read_run(run_id)
+            assert run.status == run.public_view["run"]["status"] == "canceled"
+            assert run.projected_seq == before.projected_seq
+            assert run_id not in runtime.store.pending_runs()
+            assert job(engine, run_id).status == "done"
+            assert not await runtime.streams.reader.exists(runtime.streams.key(run_id))
+            next_id = UUID(runtime.store.submit(follow_up, owner())["runId"])
+            assert next_id != run_id
+            await runtime.publisher.flush(next_id)
+            await claim(runtime, ConsumerSlot("follow-up", uuid4()), next_id)
+            assert not await runtime.streams.reader.exists(runtime.streams.key(run_id))
+
+    asyncio.run(scenario())
+
+
+def test_lost_model_needs_scoped_review_preserving_unknown_transport_and_budget(engine):
+    async def scenario():
+        async with runtime_service(engine, distributed=True) as runtime:
+            repo = ModelRepository(
+                engine, SecretStore(os.environ["COMPASS_MODEL_ENCRYPTION_KEY"]), ORIGINS
+            )
+            _, provider = create_provider(repo, alias="Lost model")
+            run_id = await submit(runtime)
+            grant = await claim(runtime, ConsumerSlot("crashed", uuid4()), run_id)
+            journal = ExecutionJournal(runtime.store, runtime.publisher, run_id, grant.epoch)
+            _, attempt_id, _ = journal.prepare("model", "root/model", {}, None)
+            journal.dispatched(attempt_id)
+            _, physical_id = ledger_attempt(
+                runtime,
+                repo,
+                provider.provider_id,
+                owner(),
+                usage={},
+                actual_cost=None,
+                status="dispatched",
+                reserved_tokens=120,
+                run_id=run_id,
+                agent_attempt_id=attempt_id,
+            )
+            expire_lease(engine, run_id)
+            await runtime.recover_distributed()
+            with Session(engine) as tx, tx.begin():
+                held = tx.get(AgentRunJob, run_id)
+                assert held and held.lease_expires_at
+                held.lease_expires_at -= timedelta(hours=1)
+            queue = scheduler(runtime)
+            version = runtime.store.read_run(run_id).version
+            for wrong in (frozenset(), frozenset({uuid4()})):
+                with pytest.raises(ModelError, match="cleanup_unconfirmed"):
+                    queue.settle_reclaimed(run_id, review=StopReview(TENANT_A, version, wrong))
+            queue.settle_reclaimed(
+                run_id, review=StopReview(TENANT_A, version, frozenset({physical_id}))
+            )
+            assert job(engine, run_id).status == "parked"
+            usage = RuntimeDiagnostics(runtime.store).usage(TENANT_A)
+            assert usage.unknown_attempts == 1 and usage.reserved_tokens == 120
+            assert usage.backlog == usage.occupied == 0
+
+    asyncio.run(scenario())

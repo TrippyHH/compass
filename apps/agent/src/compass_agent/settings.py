@@ -126,13 +126,13 @@ class Settings(BaseSettings):
     compass_langfuse_base_url: str = ""
     compass_langfuse_public_key: str = ""
     compass_langfuse_secret_key: SecretStr = SecretStr("")
-    compass_memory_enabled: bool = True
-    compass_memory_proactive_extension_enabled: bool = True
-    compass_memory_async_extract_enabled: bool = True
     compass_memory_poison_block_enabled: bool = True
     compass_memory_jev_enabled: bool = True
     compass_memory_jev_timeout_ms: int = Field(default=600, ge=1, le=5000)
-    compass_memory_embed_search_timeout_ms: int = Field(default=250, gt=0, le=250)
+    compass_memory_enabled: bool = True
+    compass_memory_proactive_extension_enabled: bool = True
+    compass_memory_async_extract_enabled: bool = True
+    compass_memory_embed_search_timeout_ms: int = Field(default=250, gt=0, le=1500)
     compass_memory_extract_min_confidence: float = Field(default=0.85, ge=0.85, le=1)
     compass_memory_extract_max_items: int = Field(default=2, ge=0, le=2)
     memory_api_url: str = "http://127.0.0.1:8103"
@@ -153,6 +153,8 @@ class Settings(BaseSettings):
     compass_runtime_tenant_backlog: int = Field(default=20, ge=1, le=20)
     compass_runtime_tenant_overrides: str = "{}"
     compass_runtime_lease_seconds: int = Field(default=15, ge=3, le=300)
+    compass_runtime_reclaim_stop_seconds: int = Field(default=60, ge=1, le=3600)
+    compass_runtime_reclaim_alert_seconds: int = Field(default=300, ge=1, le=86400)
     compass_semantic_workspaces: str = ""
     compass_embedding_provider_id: str = ""
     compass_web_authz_url: str = "http://127.0.0.1:8100/api/internal/analysis/authorize"

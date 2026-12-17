@@ -294,6 +294,7 @@ class ToolGovernance:
     subagent_allowed: bool = False
     scheduler_allowed: bool = True
     summary: str = ""
+    requires_explicit_intent: bool = False
 
 
 @dataclass(frozen=True, slots=True)

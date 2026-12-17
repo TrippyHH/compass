@@ -1762,63 +1762,6 @@ main[data-page-scroll] > .closing-section {
   color: var(--muted-foreground);
   font-size: 12px;
 }
-.code-explorer {
-  display: grid;
-  grid-template-columns: 1.05fr 1fr;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  overflow: hidden;
-}
-.file-tree {
-  padding: 18px 12px;
-  background: #edf1e8;
-  border-right: 1px solid var(--border);
-}
-.file-tree-title {
-  font: 11px var(--font-mono);
-  color: var(--muted-foreground);
-  margin: 7px 12px 20px;
-}
-.file-tree button {
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  padding: 12px;
-  width: 100%;
-  border-radius: 5px;
-  color: #617659;
-}
-.file-tree code {
-  font-size: 10px;
-  text-align: left;
-  flex: 1;
-}
-.file-detail {
-  padding: 30px;
-  align-self: center;
-}
-.file-detail h3 {
-  font-size: 22px;
-  font-weight: 550;
-  margin: 25px 0 13px;
-}
-.file-detail > code {
-  font-size: 11px;
-  color: var(--primary);
-}
-.file-detail p {
-  font-size: 13px;
-  color: var(--muted-foreground);
-  margin: 23px 0;
-}
-.file-detail > span {
-  font-size: 11px;
-  line-height: 1.8;
-  color: #829176;
-  display: block;
-  border-top: 1px solid var(--border);
-  padding-top: 22px;
-}
 .seed-panel {
   display: grid;
   grid-template-columns: 1fr 1.15fr;
@@ -3027,16 +2970,6 @@ main[data-page-scroll] > .closing-section {
   }
   .delivery-grid article {
     padding: 22px;
-  }
-  .code-explorer {
-    grid-template-columns: 1fr;
-  }
-  .file-tree {
-    border-right: 0;
-    border-bottom: 1px solid var(--border);
-  }
-  .file-detail {
-    padding: 25px;
   }
   .seed-panel {
     grid-template-columns: 1fr;

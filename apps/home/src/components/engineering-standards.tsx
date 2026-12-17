@@ -48,24 +48,22 @@ const groups = [
           "pyproject.toml",
           "apps/agent/package.json",
           "apps/memory/package.json",
-          "apps/worker/package.json",
           "tools/data-seed/package.json",
         ],
         checks: ["pnpm lint", "pnpm lint:tooling", "pnpm format:python"],
         mechanism:
-          "三个 Python App 与 data-seed 工具分别检查源码与测试；agent 管理应用迁移，data-seed 管理零售候选迁移；lint:tooling 检查根 Python 脚本，format:check 执行全工程 Python 格式检查。",
+          "两个 Python App 与 data-seed 工具分别检查源码与测试；agent 管理应用迁移，data-seed 管理零售候选迁移；lint:tooling 检查根 Python 脚本，format:check 执行全工程 Python 格式检查。",
       },
       {
         name: "Python 类型",
-        rule: "Pyright 使用 standard 模式，检查 agent / memory / worker 及 data-seed 源码与测试；运行时版本按 Python 3.13。",
+        rule: "Pyright 使用 standard 模式，检查 agent / memory 及 data-seed 源码与测试；运行时版本按 Python 3.13。",
         files: [
           "pyproject.toml",
           "apps/agent/package.json",
           "apps/memory/package.json",
-          "apps/worker/package.json",
           "tools/data-seed/package.json",
         ],
-        checks: ["pnpm typecheck -F agent -F memory -F worker -F data-seed"],
+        checks: ["pnpm typecheck -F agent -F memory -F data-seed"],
         mechanism:
           "各 Python workspace 执行 pyright --project ../../pyproject.toml src tests，共用根配置并限定自身范围。",
       },
@@ -88,7 +86,7 @@ const groups = [
           "scripts/contracts.mjs",
           "apps/web/src/lib/overview.ts",
         ],
-        checks: ["pnpm contracts:check", "pnpm test -F @compass/web"],
+        checks: ["pnpm contracts:check", "pnpm test -F web"],
         mechanism:
           "生成到临时目录后逐字节比对；Web 用 Ajv 校验响应，测试拒绝错误版本、类型、金额和额外字段。",
       },
@@ -103,7 +101,7 @@ const groups = [
         ],
         checks: ["pnpm check"],
         mechanism:
-          "脚本比对依赖图并扫描 Python import；Web 的 no-restricted-imports 禁止 agent、memory、worker 的 app 路径。",
+          "脚本比对依赖图并扫描 Python import；Web 的 no-restricted-imports 禁止 agent、memory、home、mcp-gateway 的 app 路径。",
       },
     ],
     scope:
@@ -113,7 +111,7 @@ const groups = [
     id: "environment",
     label: "环境与数据",
     icon: Settings2,
-    command: "pnpm test:tooling\npnpm test -F @compass/agent",
+    command: "pnpm test:tooling\npnpm test -F agent",
     rows: [
       {
         name: "工具链与锁文件",
@@ -124,7 +122,7 @@ const groups = [
           "package.json",
           "pnpm-lock.yaml",
           "uv.lock",
-          "../../../.github/workflows/compass.yml",
+          ".github/workflows/compass.yml",
         ],
         checks: ["pnpm install --frozen-lockfile", "uv sync --locked --all-packages"],
         mechanism:
@@ -138,13 +136,13 @@ const groups = [
           "turbo.json",
           "apps/agent/turbo.json",
           "apps/memory/turbo.json",
-          "apps/worker/turbo.json",
+          "apps/mcp-gateway/turbo.json",
           ".gitignore",
           "scripts/tasks.test.mjs",
         ],
         checks: ["pnpm test:tooling"],
         mechanism:
-          "测试五个 App 的短名筛选、环境隔离和任务依赖；Python 工具链指纹覆盖 agent / memory / worker，Web 构建依赖契约，home 独立于 Python。",
+          "测试五个 App 的短名筛选、环境隔离和任务依赖；Python 工具链指纹覆盖 agent / memory，Web 构建依赖契约，home 独立于 Python。",
       },
       {
         name: "迁移顺序与幂等 seed",
@@ -157,7 +155,7 @@ const groups = [
           "deploy/compose/compose.yaml",
           "apps/agent/tests/test_api.py",
         ],
-        checks: ["pnpm test -F @compass/agent", "pnpm db:migrate", "pnpm db:seed"],
+        checks: ["pnpm test -F agent", "pnpm db:migrate", "pnpm db:seed"],
         mechanism:
           "单测重复 seed 两次，检查金额、订单量和天数；PostgreSQL 迁移链路由 CI 容器启动及 smoke 验证。",
       },
@@ -174,7 +172,7 @@ const groups = [
     rows: [
       {
         name: "单测与检查总入口",
-        rule: "Web 用 Vitest，agent / memory / worker 和 data-seed 用 pytest，home 和任务脚本用 Node test；根 check 串联五个 App 与离线工具的工程检查。",
+        rule: "Web 和 MCP Gateway 用 Vitest，agent / memory 和 data-seed 用 pytest，home 和任务脚本用 Node test；根 check 串联五个 App 与离线工具的工程检查。",
         files: [
           "package.json",
           "apps/web/vitest.config.ts",
@@ -188,9 +186,9 @@ const groups = [
       },
       {
         name: "CI 构建与运行链路",
-        rule: "课程仓库 workflow 在匹配路径的 push / PR 及手动触发时运行；包含检查、构建和容器验收。",
+        rule: "Compass workflow 在 push / PR 及手动触发时运行；包含检查、构建和容器验收。",
         files: [
-          "../../../.github/workflows/compass.yml",
+          ".github/workflows/compass.yml",
           "deploy/compose/compose.yaml",
           "scripts/smoke.mjs",
         ],
@@ -210,7 +208,7 @@ const groups = [
         ],
         checks: ["pnpm run deploy", "pnpm run deploy web", "pnpm test:tooling"],
         mechanism:
-          "预检端口与数据库 → 检查 Web 契约 / 准备 home 素材 → 构建镜像 → 停止所选应用 → 执行所属迁移 → 启动并等待健康检查 → smoke。Worker 另检查进程存活；任一步失败退出非零。",
+          "预检端口与数据库 → 检查 Web 契约 / 准备 home 素材 → 构建镜像 → 停止所选应用 → 执行所属迁移 → 启动并等待健康检查 → smoke。Scheduler 另检查进程存活；任一步失败退出非零。",
       },
       {
         name: "部署状态与失败恢复",
@@ -227,7 +225,7 @@ const groups = [
       },
     ],
     scope:
-      "CI 文件位于课程仓库根目录，包含 Web PostgreSQL 与浏览器 E2E 验收。CD 当前覆盖本机 Docker，尚未配置远程环境自动发布；pnpm 自带 deploy 命令，项目部署必须使用 pnpm run deploy。部署会执行迁移并短暂停止所选应用，不提供自动数据库回滚。覆盖率阈值与 PR 分支保护按仓库策略另行配置。",
+      "CI 文件位于 Compass 的 .github/workflows，包含 Web PostgreSQL 与浏览器 E2E 验收。CD 当前覆盖本机 Docker，尚未配置远程环境自动发布；pnpm 自带 deploy 命令，项目部署必须使用 pnpm run deploy。部署会执行迁移并短暂停止所选应用，不提供自动数据库回滚。覆盖率阈值与 PR 分支保护按仓库策略另行配置。",
   },
 ];
 

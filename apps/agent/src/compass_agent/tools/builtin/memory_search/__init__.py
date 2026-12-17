@@ -1,6 +1,5 @@
 """Retrieve memories within the current Run's trusted scope."""
 
-from time import perf_counter
 from typing import get_args
 
 from pydantic import Field
@@ -40,7 +39,12 @@ LEGACY_SPEC: ToolSpec = memory_tool("memory_search", LegacySearch, legacy_search
 
 class Search(Arguments):
     query: str = Field(
-        min_length=1, max_length=200, description="要查找的历史事项或业务实体，至多 200 字。"
+        min_length=1,
+        max_length=200,
+        description=(
+            "要核查的一项约定、历史事项或业务实体，至多 200 字。"
+            "补查时只描述缺少的条件，保留区分对象或时间所需的限定。"
+        ),
     )
     memory_types: list[MemoryType] | None = Field(
         None, max_length=6, description="可选，限定一种或多种记忆类型，省略时查询所有类型。"
@@ -52,32 +56,33 @@ class Search(Arguments):
 
 
 async def search(client, args, execution):
+    from compass_agent.memory.client import SearchDiagnostics, timed_hybrid_search
     from compass_agent.memory.recall import history_instant, render_search
 
     date = args.get("as_of")
     instant = history_instant(date)
-    started = perf_counter()
-    vector = await client.vector(
-        args["query"], min(client.search_timeout_seconds, execution.control.remaining)
-    )
-    execution.require_running()
-    requested = perf_counter()
-    response = await client.hybrid_search(
+
+    diagnostics = SearchDiagnostics()
+    response, embedding_ms, search_ms, tool_ms = await timed_hybrid_search(
+        client,
         query=args["query"],
         memory_types=args.get("memory_types"),
         as_of=instant,
-        embedding=vector,
         limit=args.get("limit", 5),
+        budget=client.search_timeout_seconds,
+        remaining=execution.control.remaining,
+        check=execution.require_running,
+        diagnostics=diagnostics,
     )
-    received = perf_counter()
     if client.trace_sink is not None:
         client.trace_sink.submit_memory_search(
             execution,
             response["trace"],
             degraded_reason=response["degraded_reason"],
-            embedding_ms=round(1000 * (requested - started)),
-            search_ms=round(1000 * (received - requested)),
-            tool_ms=round(1000 * (received - started)),
+            embedding_ms=embedding_ms,
+            search_ms=search_ms,
+            tool_ms=tool_ms,
+            diagnostics=diagnostics,
         )
     return {"memory_xml": render_search(response["items"], date, bool(response["degraded_reason"]))}
 

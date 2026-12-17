@@ -1,163 +1,214 @@
-# 第 31 课跟随开发指南：企业级 MCP 工具网关、默认数据场景接入与 MCP App 实战
+# 第 31 课｜企业级 MCP 工具网关、默认数据场景接入与 MCP App 实战
 
-> [← 上一课：第 30 课](./lesson-30.md) · [返回总指南](../README.md) · [下一课：第 32 课 →](./lesson-32.md)
+《企业级Agent工程架构实战营》 · Compass 跟随开发手册
 
-| 项                | 内容                                                                                                                                                                                                                                                                                                                   |
-| ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **本课目标**      | 新增独立应用 `apps/mcp-gateway` 作为企业级 MCP 工具能力统一出口（RBAC + 参数级 ABAC、Credential Broker、防投毒 / SSRF / Rug Pull 熔断、动态语义检索、L3 写操作持久 HITL 审批、Append-Only 审计账本），内置三个默认数据场景 MCP Server，在 Compass 接入网关工具，并在 Web Chat 实现标准 MCP Apps 沙箱 iframe 内嵌微应用 |
-| **唯一 SDD 目录** | `mai-specs/965-lesson-31-enterprise-mcp-gateway`                                                                                                                                                                                                                                                                       |
-| **在线图解方案**  | https://shanggqm.github.io/compass/resources （左侧选第 31 课）或本地打开 `../compass-ref/mai-specs/965-lesson-31-enterprise-mcp-gateway/design/TECH_DESIGN.html` 与 `CODE_DESIGN.html`                                                                                                                                |
-| **涉及子系统**    | `apps/mcp-gateway`（独立 TypeScript/Node 网关与 3 个内置默认数据场景 MCP Server）、`apps/agent`（网关只读/执行桥接、`tool_search` 与运行前权限复核）、`apps/web`（网关控制台 5-Tab UI、Chat MCP Apps 沙箱宿主容器）、`contracts`、`deploy`                                                                             |
-| **数据库变更**    | Web 保持 `0010_knowledge_library`；Agent 保持 `0024_dashboard_assets_and_skill_evolution`；**新增独立库 `mcp-gateway/main`（`empty → 0001_gateway_foundation`）**（`apps/mcp-gateway/db/main/migrations/0001_gateway_foundation.sql`）                                                                                 |
-| **前置基线**      | 连贯流：个人 `my/L30-done` ｜ **直切流：`lesson-30-checkpoint-20261205`**                                                                                                                                                                                                                                              |
-| **参考检查点**    | **`lesson-31-checkpoint-20261206`**（已包含企业级 MCP 网关、三套默认数据场景 MCP Server、Compass Chat 双 MCP Apps 宿主容器，以及实测修复的网关虚拟连接权限复核与同 Run 多次 `tool_search` 持久化更新）                                                                                                                 |
+## 本课目标概述
 
----
+第 30 课接通了脚本与报告交付，本课要为多个 Agent 提供统一的企业工具入口。
 
-## Step 1：确定起点与代码分支
+- **MCP Gateway**集中管理工具发现、身份凭据、授权和调用审计。
+- **Agent 工具接入**从网关搜索工具，在执行前复核当前权限。
+- **Web 网关管理**展示服务与审批状态，在对话中承载交互式 MCP 应用。
 
-- **方式 A（连贯演进流）**：继续在个人开发分支 `my-practice`（基于 `my/L30-done`）开发。
-- **方式 B（单课直切流｜基于第 30 课最新官方检查点起步）**：
-  ```bash
-  git fetch --all --tags
-  git checkout -b practice/lesson-31 lesson-30-checkpoint-20261205
-  pnpm install --frozen-lockfile
-  pnpm setup
-  mai sync
-  ```
+第一次练第 31 课，先选工程 A/B，再选设计方式 X/Y。在同一会话分两次发送指令。已有个人需求时，直接从第 3 节继续。换过会话时，先看第 6 节。
 
----
+## 01 准备第 31 课工程
 
-## Step 2：本课环境变量（`.env`）与独立网关端口 `8105`
+**代码和规格分开取。** 选练从第 30 课完成标签开分支，连续跟课接着自己的代码做。从老师仓库的 `main` 取第 31 课规格，首次准备时记下提交号，之后沿用这一版。
 
-本课新增独立应用 `apps/mcp-gateway`（默认监听 `127.0.0.1:8105`）。确认根 `.env` 已包含以下变量（可从 `.env.example` 复制补齐）：
+需要联调时再查[各课配置与数据](../references/integration.md)。
 
-```dotenv
-MCP_GATEWAY_PORT=8105
-MCP_GATEWAY_URL=http://127.0.0.1:8105
-MCP_GATEWAY_PUBLIC_URL=http://127.0.0.1:8105
-MCP_GATEWAY_DATABASE_URL=postgresql://compass_gateway_runtime:compass_gateway_runtime_local_only@127.0.0.1:55432/compass_mcp_gateway
-MCP_GATEWAY_MIGRATION_DATABASE_URL=postgresql://compass_gateway_migrator:compass_gateway_migration_local_only@127.0.0.1:55432/compass_mcp_gateway
-MCP_GATEWAY_PROVISION_DATABASE_URL=postgresql://compass:compass_local_only@127.0.0.1:55432/compass
-MCP_GATEWAY_SERVICE_SECRET=compass_mcp_gateway_service_local_only
-MCP_GATEWAY_ENCRYPTION_KEY=0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
-MCP_GATEWAY_ALLOWED_ORIGINS=
-MCP_GATEWAY_LOCAL_FIXTURE_ORIGINS=http://127.0.0.1:8105
-MCP_GATEWAY_REDTEAM_SIMULATION_ENABLED=true
-```
+在 Codex 打开**练习父目录**，让 AI 能同时找到课程工具、参考库和你的工程。输入 `@`，选中 `compass-prepare`，再补上课号和跟课方式。
 
-- **基础设施核对**：`pnpm start` 会自动联动启动 `web`（`8100`）、`home`（`8101`）、双副本 `agent`（`8102`）、`memory`（`8103`）、**`mcp-gateway`（`8105`）**、Scheduler 与 PG / Redis / OpenSandbox。
-- 如需单独调试网关，可使用 `pnpm dev -F mcp-gateway`。
+> **获取跟课工具包，确认 Skill 可用**
+>
+> [获取跟课工具包](../follow-along/README.md)。解压后打开 `compass-practice`，确认里面有 `.agents/skills` 和 `.agents/prompts`。旧版选练工具会从完成标签取资料。已装旧版的同学可在单独的父目录使用新版，保留原工程。
+>
+> 准备工程需要 Git、Git LFS 和课程仓库访问权限。新电脑需要搭建公共环境时，先发下面这条指令。已有环境可以跳过。
+>
+> ```text
+> @compass-bootstrap 准备公共开发环境和零售数据库。
+> ```
+>
+> 课程 Skill 负责准备工程和资料。下一步创建个人需求还要用 My AI Infra 的 `my-create-feature`。如果搜不到，先核对安装位置和当前工作区。
 
----
-
-## Step 3：本课数据库结构、迁移 SQL 与前置数据
-
-- **Web 主库（`web/main`）**：保持 `0010_knowledge_library`。
-- **Agent 主库（`agent/main`）**：保持 `0024_dashboard_assets_and_skill_evolution`。
-- **新增网关主库（`mcp-gateway/main`：`empty → 0001_gateway_foundation`）**：
-  - 迁移真源：`apps/mcp-gateway/db/main/migrations/0001_gateway_foundation.sql`（独立 Schema 与账号，托管网关服务目录、工具快照指纹、RBAC/ABAC 策略、Credential Broker 密文凭据、外部 Harness PAT Token、L3 HITL 审批提案、安全告警与 Append-Only 审计账本）。
-  - 派生 SQL：`apps/mcp-gateway/db/main/sql/bootstrap.sql` 与 `apps/mcp-gateway/db/main/sql/upgrades/empty__0001_gateway_foundation.sql`。
-- **直切流（基于 `lesson-30-checkpoint-20261205`）**：若使用按 Tag 分库，在 `.env` 将库名改为 `compass_web_l31` / `compass_agent_l31` / `compass_mcp_gateway_l31`。
-- **实现完 `0001_gateway_foundation` 迁移后执行**：
-  ```bash
-  pnpm db:provision -F mcp-gateway
-  pnpm db:sql -F mcp-gateway && pnpm db:sql:check -F mcp-gateway
-  pnpm db:migrate -F mcp-gateway
-  pnpm db:seed -F mcp-gateway
-  ```
-  > `pnpm db:seed -F mcp-gateway` 幂等初始化三个默认数据场景 MCP Server（`compass-dynamic-dashboard-mcp`、`data-profiling-bi-mcp`、`omni-marketing-ops-mcp`）与基础授权策略。
-
----
-
-## Step 4：读懂本课设计并准备 SDD 规格上下文
-
-### 4.1 必读文档
-
-从 `../compass-ref/mai-specs/965-lesson-31-enterprise-mcp-gateway/` 阅读：
-
-1. `BRIEF.md`
-2. `design/TECH_DESIGN.html` 与 `design/CODE_DESIGN.html`（离线图解版与代码设计附录）
-3. `spec/PRD.md`（`AC-01` ～ `AC-08`）
-4. 两份高保真原型：`spec/mcp-gateway-console-prototype.html`（网关 5-Tab 控制台）与 `spec/chat-mcp-apps-prototype.html`（Chat 内嵌双 MCP Apps 交互卡片）
-5. `design/TECH_DESIGN.md`、`review/design_review.md`、`test/TEST_PLAN.md`
-
-### 4.2 复制当课 SDD（路径 B 使用）
-
-```bash
-mkdir -p mai-specs/965-lesson-31-enterprise-mcp-gateway/review
-cp ../compass-ref/mai-specs/965-lesson-31-enterprise-mcp-gateway/BRIEF.md \
-   mai-specs/965-lesson-31-enterprise-mcp-gateway/
-cp -R ../compass-ref/mai-specs/965-lesson-31-enterprise-mcp-gateway/spec \
-      ../compass-ref/mai-specs/965-lesson-31-enterprise-mcp-gateway/design \
-      ../compass-ref/mai-specs/965-lesson-31-enterprise-mcp-gateway/test \
-      mai-specs/965-lesson-31-enterprise-mcp-gateway/
-cp ../compass-ref/mai-specs/965-lesson-31-enterprise-mcp-gateway/review/design_review.md \
-   mai-specs/965-lesson-31-enterprise-mcp-gateway/review/
-# 不要复制 review/code_review.md 或 IMPLEMENTATION.md；将 BRIEF.md Phase 改为 dev
-```
-
----
-
-## Step 5：动手实现（路径 A / 路径 B）
-
-### 推荐分批实施顺序（6 批）
-
-1. **批次 1（`apps/mcp-gateway` 应用骨架与 `0001_gateway_foundation` 数据层）**：按应用准入规范创建 `@compass/mcp-gateway`，落地独立数据库连接、受管迁移、完整/增量 SQL 派生与幂等 seed；接入根 `pnpm start` / `pnpm check` / `pnpm build` / Docker 部署编排。
-2. **批次 2（六大网关治理内核）**：实现标准 Streamable HTTP MCP 路由与 JSON-RPC 转发、RBAC + 参数级 ABAC 鉴权、Credential Broker（凭据不出网关）、SSRF 校验与 Rug Pull / Tool Poisoning 哈希基线熔断、BM25 工具语义检索、L3 高危写操作持久 HITL 审批与幂等键保护、Append-Only 审计账本及 CSV 导出。
-3. **批次 3（三个内置默认数据场景 MCP Server）**：在网关内置并注册 `compass-dynamic-dashboard-mcp`（封装动态看板规格读写与 `ui://` MCP App 视图）、`data-profiling-bi-mcp`（多维指标下钻探查与 `ui://` 交互式探索视图）、`omni-marketing-ops-mcp`（投放查询与高风险预算/工单 L3 写操作）。
-4. **批次 4（Agent 网关桥接、动态发现与权限复核）**：在 `apps/agent` 通过服务端签名头桥接网关工具目录、`tool_search` 按需激活与工具调用代理；确保运行时权限复核识别企业网关虚拟连接（`GATEWAY_CONNECTION_ID`）且同一 Run 内多次 `tool_search` 采用幂等 upsert 持久化，避免误报 `context_access_changed` 或 `delivery_conflict`。
-5. **批次 5（契约同步与 Web 网关控制台 UI）**：运行 `pnpm contracts`，对照 `spec/mcp-gateway-console-prototype.html` 与 `docs/ui-style-guide.md` 交付网关 5-Tab 控制台（服务目录与生命周期、权限与凭据/PAT、质量安全与红队模拟、L3 待审批队列、全链路审计与导出）。
-6. **批次 6（Compass Web Chat 标准 MCP Apps 宿主容器）**：对照 `spec/chat-mcp-apps-prototype.html` 实现沙箱 `iframe` 宿主容器（Strict CSP、`ui://` 资源受控代理、JSON-RPC `postMessage` 双向通信），在 Chat 内嵌渲染动态经营看板与数据探索微应用，支持交互下钻与「同步结论回对话」。
-
-### 可直接复制的启动 Prompt（路径 B）
+### A · 接着自己的第 30 课做
 
 ```text
-请先阅读根 AGENTS.md、docs/database-migrations.md、docs/ui-style-guide.md、apps/agent/AGENTS.md 与 mai-specs/965-lesson-31-enterprise-mcp-gateway/（BRIEF.md、spec/PRD.md、design/TECH_DESIGN.md、design/CODE_DESIGN.md、review/design_review.md、test/TEST_PLAN.md），并对照 spec/mcp-gateway-console-prototype.html 与 spec/chat-mcp-apps-prototype.html 的界面设计。
-请先做现状对齐并拆出 6 个可验证实施批次供我确认；确认后调用 /my-implement-code 逐批落地并同步派生 SQL 与契约，最后调用 /my-review-code 审查。
+@compass-prepare 沿用 compass-mine，继续第 31 课。
 ```
 
----
+核对返回的目录和分支。代码应保留在你上次停下的位置，课程资料取自参考库固定的主线提交。如果个人工程用了别的名字，把指令里的目录名换成自己的。
 
-## Step 6：启动、验收、调优与打 Tag
-
-### 6.1 工程门禁与启动
-
-```bash
-pnpm contracts
-pnpm contracts:check
-pnpm db:provision -F mcp-gateway
-pnpm db:migrate
-pnpm db:seed -F mcp-gateway
-pnpm format
-pnpm lint -F mcp-gateway && pnpm typecheck -F mcp-gateway && pnpm test -F mcp-gateway
-pnpm check
-pnpm build
-
-pnpm start --langfuse
-pnpm smoke --memory
-```
-
-### 6.2 本课业务验收与红队实测（E2E 参考：`apps/web/tests/e2e/mcp-gateway-and-apps.spec.ts`）
-
-1. **5-Tab 网关控制台与服务生命周期**：以管理员登录 Web，进入「MCP 网关控制台」验证 3 个默认数据场景 MCP Server 均在线且带版本指纹；测试新增/停用/灰度恢复状态机流转，以及为外部 IDE（如 Claude Code / Cursor）签发与吊销 PAT Token。
-2. **SSRF 与 Rug Pull 安全熔断**：尝试注册指向内网元数据地址的非法 MCP URL 验证被 SSRF 策略拒绝；在安全演练/红队模拟中触发工具描述静默篡改（Rug Pull），验证网关自动熔断该工具并写入不可篡改告警与审计账本。
-3. **L3 高风险写操作 HITL 审批与幂等保护**：在 Chat 或网关控制台触发 `omni-marketing-ops-mcp` 的高危写操作（如调整投放预算），验证请求进入「L3 待审批」队列而未直接放行；批准后验证上游仅执行一次且带幂等保护，拒绝后确认拦截记录完整入账。
-4. **Compass Chat 双 MCP Apps 沙箱交互闭环**：
-   - 在 Chat 提问「请打开华东区域经营总览的交互式动态看板视图」，验证 `tool_search` 召回 `compass-dynamic-dashboard-mcp` 并渲染内嵌动态看板微应用（切换视图/指标卡片并点击「同步摘要到对话」）。
-   - 在 Chat 提问「打开华东区毛利异动的数据探索交互视图并按渠道下钻」，验证 `data-profiling-bi-mcp` 渲染交互式数据探索微应用，切换大区/渠道/时间窗下钻经网关重新鉴权与审计，并支持一键回传分析结论。
-5. **Append-Only 全链路审计导出**：在审计页按租户、工具名与结果状态筛选刚才的看板渲染、下钻调用与 L3 审批记录，验证导出 CSV 内容与账本一致。
-
-### 6.3 复盘对照与保存个人检查点
-
-对比远端检查点 **`lesson-31-checkpoint-20261206`**，重点复盘：**为什么企业级 MCP 治理必须抽成独立 `apps/mcp-gateway` 而不是塞进单个 Agent 应用内部、Credential Broker 与参数级 ABAC 怎样消除密钥泄露和越权风险，以及 MCP Apps 的沙箱 `iframe` + JSON-RPC `postMessage` 桥接如何兼顾富交互体验与前端安全边界**。完成后打标签：
-
-```bash
-git add -A
-git commit -m "feat(practice): 完成第 31 课企业级 MCP 工具网关、默认数据场景接入与 Chat MCP Apps"
-git tag my/L31-done
-```
-
-> 恭喜！到这里你已经完整跟随并亲手复现了 Compass 从第 14 课到第 31 课（第四篇至第七篇全部完结）的企业级 DataAgent 架构演进。
+> **不用课程 Skill，复制这段 Prompt**
 >
-> [← 上一课：第 30 课](./lesson-30.md) · [返回总指南](../README.md)
+> ```text
+> 我要在 compass-mine 继续第 31 课。请保留当前分支和改动，核对上次进度并重跑已有回归。
+> 只在 compass-ref 更新课程资料，首次准备时固定老师 main 的提交号。
+> 从本课固定的主线提交取需求、原型和附件，保留相对路径，放在本地忽略的 course-context/L31/提交短号/，短号取主线提交号前 12 位。
+> 已有 preparation.json 或准备记录.md 时沿用原主线版本，记录冲突先停下核对。首次准备时在 course-context/L31/准备记录.md 分行填写真实值，保留已有记录。
+> main: 主线完整提交号
+> branch: 当前分支名
+> start: 准备前个人工程完整提交号
+> 返回工作目录、分支、资料位置和测试结果，先停在这里。
+> ```
+
+### B · 单独练第 31 课
+
+```text
+@compass-prepare 选练第 31 课。从 lesson-30-checkpoint-20261205 创建练习工程，从老师 main 固定一份第 31 课规格。请分别返回代码起点和规格提交号。
+```
+
+第一次会创建 `compass-l31`，分支为 `practice/l31`。核对两个位置。
+
+- **练习代码**从 `lesson-30-checkpoint-20261205` 起步。
+- **第 31 课规格**从 `compass-ref` 的 `main` 取，快照保存在 `course-context/L31/提交短号/`。
+
+已有练习保留原分支和修改。如果旧记录指向完成标签，先在独立目录取主线规格，对照后再决定如何更新个人文档。
+
+> **不用课程 Skill，复制这段 Prompt**
+>
+> ```text
+> 我要单独练第 31 课。请复用 compass-ref，缺少时从 https://github.com/shanggqm/compass.git 获取。
+> 首次准备时固定老师 main 的提交号，核实该版本逐课目录登记的选练起点。起点缺失、不匹配或标签不可用时停下，保留已有工程。
+> 首次从 lesson-30-checkpoint-20261205 创建独立工程 compass-l31 和分支 practice/l31，不绑定老师的远端。已有工程保留分支与修改。
+> 从本课固定的主线提交取需求、原型和附件，保留相对路径，放在本地忽略的 course-context/L31/提交短号/，短号取主线提交号前 12 位。
+> 已有 preparation.json 或准备记录.md 时沿用原主线版本，记录冲突先停下核对。首次准备时在 course-context/L31/准备记录.md 分行填写真实值，保留已有记录。
+> main: 主线完整提交号
+> branch: 当前分支名
+> start: 准备前个人工程完整提交号
+> 新工程先准备依赖。运行起点已有的相关测试，返回目录、分支、代码起点、规格提交号和测试结果，先不写代码。
+> ```
+
+### 等 AI 返回，再发下一条
+
+确认**练习目录正确、资料版本明确、起点测试通过**。如果准备失败，留在当前会话继续排查，保留已有工程。
+
+> **目录、版本或测试有问题时怎么问？**
+>
+> ```text
+> 请只检查刚才第 31 课的准备结果。告诉我当前打开的目录、个人工程和参考库分别在哪里，资料取自哪个提交，哪一步失败了。给出保留现有进度的处理建议，先不要切分支、重建工程或修改业务代码。
+> ```
+>
+> 使用 Skill 时核对 `preparation.json` 的 `source` 与 `main` 是否指向同一提交。纯 Prompt 用户保留 `准备记录.md`。切回 Skill 时，先用 `@compass-prepare` 复用原工程和固定版本，重跑起点测试。工具包里的 Prompt 10 可以继续排查依赖和工具问题。
+
+- [ ] 已核对工程、资料版本和起点测试。
+
+## 02 给自己建一份第 31 课需求
+
+留在刚才的会话里。下面的建档 Skill 会调用 `my-create-feature` 分配个人编号。相同工程、课次和路线再次调用时，会复用已有需求。
+
+### X · 从 PRD 开始
+
+```text
+@compass-from-prd 第 31 课
+```
+
+使用纯 Prompt 时，下面的指令和工具包 **02B** 任选其一。建档后打开 AI 返回的个人 PRD，默认路径为 `spec/PRD.md`。有原型和配图时，按原目录查看附件。等你形成自己的方案后，再决定何时看老师的设计。
+
+> **不用课程 Skill，复制这段 Prompt**
+>
+> ```text
+> 请沿用刚才准备的第 31 课工程和固定的主线提交，先核对准备记录和起点测试，确认通过后按个人工程的建档规则创建或复用本课 X 路线的个人需求。带入课程背景、需求、原型和附件，先不读老师的设计与实现。保留我的个人编号和已有修改，返回个人目录及 PRD 路径后停下。
+> ```
+
+### Y · 从老师的技术方案开始
+
+```text
+@compass-from-design 第 31 课
+```
+
+使用纯 Prompt 时，下面的指令和工具包 **02A** 任选其一。建档后按 AI 返回的路径打开个人 PRD 和技术方案，默认分别为 `spec/PRD.md` 和 `design/TECH_DESIGN.md`。
+
+> **不用课程 Skill，复制这段 Prompt**
+>
+> ```text
+> 请沿用刚才准备的第 31 课工程和固定的主线提交，先核对准备记录和起点测试，确认通过后按个人工程的建档规则创建或复用本课 Y 路线的个人需求。从该主线提交补齐课程背景、完整 spec 和 design。保留附件、个人编号与已有修改。返回个人目录、PRD 和技术方案路径后停下。
+> ```
+
+### 记住接下来改哪份文件
+
+后续工作都指向 AI 返回的 **`mai-specs/个人编号-…/`**。`course-context/L31/` 留作资料快照，`compass-ref` 留作对照。起点中已有的课程草稿保留原样。
+
+页面切换 X/Y 只会更换说明。想在同一工程试另一条路线，再调用对应的建档 Skill。两份个人需求分开保存，代码仍在同一工作区。
+
+- [ ] 已找到个人需求目录，记下了路径。
+
+## 03 用 My AI Infra 按 SDD 流程开发
+
+从这一步开始，所有指令都围绕第 2 节返回的**个人需求目录**。SDD（规格驱动开发）的做法是先写清要做什么、怎么做、怎样算完成，再按确认的范围实现和检查。
+
+**确认需求 → 设计与评审 → 准备验收计划 → 实现与自测 → 代码评审**
+
+X 路线从个人 PRD 推导方案，Y 路线先对照自己的工程调整已有方案。已有可用文档就接着用。下面的指令按需逐条发送，每次看完结果再决定下一步。
+
+| 现在要做什么 | 发给 AI 的指令                                                                  |
+| ------------ | ------------------------------------------------------------------------------- |
+| 确认需求     | `@my-create-prd 把我们确认的范围和完成条件写入第 31 课个人 PRD，保留待讨论项。` |
+| 整理方案     | `@my-create-design 根据我的个人 PRD 和现有代码，整理或修订本课技术方案。`       |
+| 评审方案     | `@my-review-design 评审我的个人方案，列出需要我决定的问题，先不改代码。`        |
+| 准备验收计划 | `@my-create-test-plan 按已确认的范围更新验收计划，先给我看，暂不执行。`         |
+| 实现与自测   | `@my-implement-code 按评审后的方案实现我选定的范围，运行相关测试，记录结果。`   |
+| 代码评审     | `@my-review-code 对照个人需求和方案检查本次改动，列出遗漏和需要复测的地方。`    |
+
+需要分批时，自己决定每次的范围。处理完评审意见，重跑受影响的测试，再继续下一批或进入验收。
+
+> **只用 Prompt，怎么接着做？**
+>
+> 打开工具包的 `.agents/prompts/`，复制对应文件的全文，并附上课号和个人需求路径。
+>
+> - 02A 和 02B 只建档。确定方案后，如果需要写入取舍并评审，再用 02C。
+> - 开始实现用 03，继续已有工作用 06。
+
+## 04 开发完成后，执行验收
+
+打开个人 PRD 和测试计划，确认这次要验收的范围。可以自己逐项操作，也可以让 AI 按计划执行。第 3 节只准备了计划，这次要明确说“执行验收”。
+
+```text
+@my-create-test-plan 请在我的第 31 课练习工程中，按已确认的个人验收计划执行本次验收。逐项记录预期、实际结果和通过情况。需要我操作的步骤请单独列出。失败、跳过或环境不具备的项目，写明原因和复测方法。先不要提交或打标签。
+```
+
+**有问题时**，把失败项交给 `@my-implement-code` 修复，再请 `@my-review-code` 检查改动。重新执行失败项和相关回归，更新同一份验收记录。
+
+**可选 · 对照老师的实现**
+
+自己完成自测和首次评审后，选一个想验证的场景，固定输入、数据、权限和模型。开发后用 04A 对照老师的 `lesson-31-checkpoint-20261206`，采纳修改后用 04B 复测。先看两版行为，找到最早产生差异的接口或状态。自行决定是否采纳建议，改动后用相同条件复测并更新验收记录。
+
+**准备收尾时**，核对最新代码与验收记录是否一致。只验收了一部分，就按本次范围保存进度。整课约定的项目全部通过后，再保存整课完成检查点。
+
+## 05 保存个人检查点
+
+先用 `git status -sb` 看清当前分支和改动。以下指令会创建本地提交。也可以使用工具包的 **Prompt 05**，两种方式选一种即可。
+
+```text
+请在我当前的第 31 课个人练习分支保存进度。先核对目录、分支、暂存区和验收记录，只提交本次已确认的代码、测试和个人 SDD 文档。保留无关修改，排除密钥、环境配置和参考副本。连续跟课且整课验收通过、提交包含完整成果时，给该提交打本地标签 my/L31-done。已有标签保持原位。按课选练或只完成部分内容时只做本地提交。最后告诉我提交号、标签和剩余改动，不推送。
+```
+
+- **A 连续跟课**：整课完成后，`my/L31-done` 标记自己的完成版本。下一课继续用原工程。
+- **B 按课选练**：记下 `compass-l31` 的分支和提交号，保留练习目录。下次回到这里继续。
+
+> **如何确认检查点保存成功？**
+>
+> 在个人工程执行 `git log -1 --oneline --decorate`，核对最新提交。连续跟课完成整课后，再执行 `git tag --points-at HEAD`，查看是否列出 `my/L31-done`。如果同名标签已指向较早的提交，先核对历史，保留原标签。
+>
+> 最后执行 `git status -sb`，确认剩余改动符合预期。老师的完成标签留在参考库用于对照。
+
+## 06 中途暂停与恢复练习
+
+### 今天只记进度，暂不提交
+
+```text
+请在第 31 课个人实施记录里写下当前工程、分支、个人需求路径、今天做到哪里、还没确认的事项，以及下次从哪个文件继续。保留工作区现状，先不提交。
+```
+
+需要本地提交时，按第 5 节保存。
+
+### 换会话后继续
+
+打开原来的练习父目录，发下面这句。若同时有两份个人需求，附上第 2 步记下的路径。
+
+```text
+请帮我接着做第 31 课。先找到我上次的个人需求和实施记录，核对当前分支与未提交改动。如果有多个可能的工程或需求，先让我选。告诉我上次停在哪里，等我决定下一步。保留现有工程，不重新建档。
+```
+
+也可用工具包的 Prompt 07 恢复进度。页面勾选只用来标记准备步骤，实际开发进度保存在个人工程中。

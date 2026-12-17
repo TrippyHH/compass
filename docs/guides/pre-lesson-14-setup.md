@@ -1,27 +1,17 @@
-# Compass 第 14 课前完整环境搭建与系统跑通指南
+# 第 14 课完成版 · 环境与观测参考
 
-本文面向《企业级Agent工程架构实战营》学员，提供从空白本机环境起步，完成软件环境安装、环境变量配置、应用库与零售业务库初始化、模型接入、本地可观测联调，直至完整跑通 **`compass/L14-complete`** 基线的端到端操作指南。
-
-完成本文全部验收后，可直接衔接下篇：[学员逐课跟随开发总指南](./README.md) 与 [第 15 课独立跟随手册](./lessons/lesson-15.md) 开始逐课开发；模型对接与路由配方详见 [模型供应商接入指南](./model-providers.md)。
-
----
+本文供已经完成第 14 课或希望体验该版本的学员查阅。首次搭建用[公共环境搭建](setup/software.md)。准备开发第 14 课时，请按[第 14 课手册](lessons/lesson-14.md)沿用个人工程或从第 13 课检查点选练。
 
 ## 全景目标：跑通后的本地系统长什么样
 
-在 `compass/L14-complete` 节点，Compass 已具备 Web 工程基座（本地登录、租户/工作区、权限、审计）、统一 LLM Runtime（第 11 课）、两级意图分流与多模型路由（第 12 课）、高并发可靠执行与 11 场景模拟测试（第 13 课）、以及基于 OTel + 本地 Langfuse 的调用观测能力（第 14 课）。
+在 `compass/L14-complete-r2` 节点，Compass 已具备 Web 工程基座（本地登录、租户/工作区、权限、审计）、统一 LLM Runtime（第 11 课）、两级意图分流与多模型路由（第 12 课）、高并发可靠执行与 11 场景模拟测试（第 13 课）、以及基于 OTel + 本地 Langfuse 的调用观测能力（第 14 课）。
 
-```mermaid
-flowchart LR
-  U["浏览器 / DBeaver"] --> H["Home 官网\n127.0.0.1:8101"]
-  U --> W["Web 工作台 / BFF\n127.0.0.1:8100"]
-  W -->|HTTP + Service Token| A["Agent API\n127.0.0.1:8102"]
-  W -.->|Web 数据库| PGW[("PostgreSQL 17\n127.0.0.1:55432\ncompass_web")]
-  A -.->|Agent 数据库| PGA[("PostgreSQL 17\n127.0.0.1:55432\ncompass_agent")]
-  U -.->|DBeaver 查询 / L15+ 业务库| PGR[("PostgreSQL 17\n127.0.0.1:55432\ncompass_retail")]
-  A -->|LiteLLM SDK| LLM["外部模型 Provider\n(DeepSeek / OpenAI / 阿里云等)"]
-  A -.->|OTLP 可选开启| LF["本地 Langfuse 观测栈\n127.0.0.1:8104"]
-  M["Memory 脚手架\n127.0.0.1:8103"]
-```
+| 本机入口       | 默认端口    | 检查内容                                        |
+| -------------- | ----------- | ----------------------------------------------- |
+| Home / Web     | 8101 / 8100 | 打开官网或在工作台发起请求                      |
+| Agent / Memory | 8102 / 8103 | Web 通过内部 HTTP 调用 Agent，Memory 暂为脚手架 |
+| PostgreSQL     | 55432       | Web 与 Agent 独立用库，DBeaver 可连接零售教学库 |
+| Langfuse       | 8104        | 启用采集后，检查 Agent 调用模型产生的追踪记录   |
 
 ---
 
@@ -92,24 +82,9 @@ npm install --global @easyuseai/my-ai-infra
 
 ## 二、克隆仓库、安装依赖与接入 `my-ai-infra`
 
-### 2.1 拉取代码并切到 `compass/L14-complete`
+### 2.1 确认演示版本
 
-> 仓库 `https://github.com/shanggqm/compass` 为课程私有仓库，克隆前请确认 GitHub 账号已具备访问权限（SSH 或 HTTPS Token 均可）。
-
-```bash
-# 1. 克隆仓库并拉取全部标签
-git clone https://github.com/shanggqm/compass.git
-cd compass
-git fetch --all --tags
-
-# 2. 核对远端检查点标签
-git tag -l
-
-# 3. 基于第 14 课完成节点创建个人开发分支
-git checkout -b my-practice compass/L14-complete
-```
-
-> 如仅想提前体验最基础的 M0 空脚手架，可查看标签 `v0.0.1`。正式跟练第 14 课及后续课程，统一从 **`compass/L14-complete`** 起步。
+本页对应 `compass/L14-complete-r2` 的环境。请在独立体验目录核对版本，保留个人练习分支。
 
 ### 2.2 安装依赖并执行环境体检
 
@@ -120,7 +95,7 @@ git checkout -b my-practice compass/L14-complete
 pnpm install --frozen-lockfile
 
 # 2. 按 uv.lock 安装全部 Python 包并生成前后端契约
-pnpm setup
+pnpm run setup
 
 # 3. 执行工具链与 Docker 体检（确认所有项显示 OK）
 pnpm doctor
@@ -173,7 +148,7 @@ uv run python -c "from cryptography.fernet import Fernet; print(Fernet.generate_
 
 > **妥善备份 `COMPASS_MODEL_ENCRYPTION_KEY`**：你在 Web 后台录入的所有模型 API Key 与连接参数，都由 Agent 用这把密钥加密存进 `compass_agent` 数据库。更换这把密钥会导致库里已有 Provider 密文无法解密。
 
-### 3.3 `compass/L14-complete` 全量环境变量逐项说明
+### 3.3 `compass/L14-complete-r2` 全量环境变量逐项说明
 
 #### A. 数据库连接配置（本地开发默认即可，无需修改）
 
@@ -350,7 +325,7 @@ docker compose -f deploy/compose/compose.yaml exec -T postgres \
   "SELECT tenant_id, count(*) AS orders FROM retail_course.order_header GROUP BY tenant_id ORDER BY tenant_id;"
 ```
 
-> **数据形态边界**：上述 `compass-retail.sql.gz` 是方便 DBeaver 探查和 SQL 练习的**扁平单文件版**（schema 为 `retail_course`，不含 `core` schema、RLS 与 `*_a_east` 受限只读角色）。到**第 15 课**接入 Agent 受限只读查询时，按 [第 15 课跟随指南](./lessons/lesson-15.md#22-准备受限-retail-发布库与前置模型) 使用仓库自带的 `pnpm data:seed publish`（`compass-retail-3`）在本机发布一套带 `core` + RLS + `*_a_east` 的独立受限库即可。更多时间字段、`available_at` 与课程参考 SQL（`retail_course.course_asset`）说明见 [零售数据导入说明](../../data/retail/README.md) 与 [业务数据操作说明](../data-seeding.md)。
+> **数据形态边界**：上述 `compass-retail.sql.gz` 是方便 DBeaver 探查和 SQL 练习的**扁平单文件版**（schema 为 `retail_course`，不含 `core` schema、RLS 与 `*_a_east` 受限只读角色）。到**第 15 课**接入 Agent 受限只读查询时，按 [零售教学数据准备](references/retail-data.md) 使用仓库自带的 `pnpm data:seed publish`（`compass-retail-3`）在本机发布一套带 `core` + RLS + `*_a_east` 的独立受限库即可。更多时间字段、`available_at` 与课程参考 SQL（`retail_course.course_asset`）说明见 [零售数据导入说明](../../data/retail/README.md) 与 [业务数据操作说明](../data-seeding.md)。
 
 ### 4.4 使用 DBeaver 连接查看本地数据库
 
@@ -369,7 +344,7 @@ docker compose -f deploy/compose/compose.yaml exec -T postgres \
 
 ### 5.1 启动服务并执行全链路 Smoke 验收
 
-> **节点命令说明**：在 `compass/L14-complete` 节点，启动全部应用使用 **`pnpm dev`**（`pnpm start` / `pnpm restart` 是第 20 课引入多副本与 Scheduler 后新增的命令）。
+> **节点命令说明**：在 `compass/L14-complete-r2` 节点，启动全部应用使用 **`pnpm dev`**（`pnpm start` / `pnpm restart` 是第 20 课引入多副本与 Scheduler 后新增的命令）。
 
 ```bash
 # 在 Compass 根目录启动全部五个应用（Home / Web / Agent / Memory / Worker）
@@ -455,106 +430,6 @@ pnpm observability status
 
 ---
 
-## 六、第 14 课基线终检验收清单
+## 继续学习
 
-逐项打勾确认后，即表示你的本地 Compass 已完整就绪：
-
-- [ ] `pnpm doctor` 全部项输出 `OK`（Node 24 / pnpm 11.3.0 / uv 0.13.0 / Docker Compose 可用）
-- [ ] `mai doctor` 通过，`.my-ai-infra.json` 中的 SDD Skill 已成功接入你的 AI Coding 工具
-- [ ] `pnpm db:up`、`pnpm db:provision`、`pnpm db:migrate`、`pnpm db:seed` 全部执行成功
-- [ ] 已创建管理员账号（及可选教学租户与 6 个演示账号）
-- [ ] 已拉取 Git LFS 零售数据包，完成 `pnpm data:prepare`，并将 `compass-retail.sql` 导入独立库 `compass_retail`，DBeaver 可正常查表
-- [ ] 根 `.env` 已配置好 `COMPASS_AGENT_SERVICE_TOKEN`、`COMPASS_MODEL_ENCRYPTION_KEY`（已备份）与 `COMPASS_MODEL_ALLOWED_ORIGINS`
-- [ ] `pnpm dev` 启动正常，另一终端 `pnpm smoke --memory` 通过
-- [ ] 在 `/platform/models` 成功添加并测通至少 1 个支持 Tool Calling 的模型，分析 Chat 能完成真实问答与意图结构展示
-- [ ] 第 13 课「可靠性模拟测试」可正常运行
-- [ ] （可选）第 14 课 Langfuse 在 `http://127.0.0.1:8104` 可见真实调用 Trace
-
-最后，为这个干净可运行的基线打一个个人起点标签，即可前往 [学员逐课跟随开发总指南](./README.md) 或直接进入 [第 15 课独立跟随手册](./lessons/lesson-15.md) 开始第 15 课实战：
-
-```bash
-git tag my/L14-baseline
-```
-
----
-
-## 七、高频环境与启动排障（FAQ）
-
-### Q1：打开「Agent 与模型」或在 Chat 发送消息提示「模型入口不可用」？
-
-99% 是因为根 `.env` 中 `COMPASS_AGENT_SERVICE_TOKEN` 或 `COMPASS_MODEL_ENCRYPTION_KEY` 留空，或者填写后没有重启 `pnpm dev`。按第三节 3.2 生成两项并保存 `.env`，重启 `pnpm dev` 即可恢复。
-
-### Q2：添加自定义 Base URL 时保存或测试被安全校验拒绝？
-
-Compass 拒绝未登记的外部出站域名。确认该 Base URL 对应的精确 HTTPS Origin（例如 `https://dashscope.aliyuncs.com`，不含 `/compatible-mode/v1` 路径和尾斜杠）已经加到根 `.env` 的 `COMPASS_MODEL_ALLOWED_ORIGINS`（逗号分隔），然后重启 Agent。
-
-### Q3：使用 `pnpm db:manage -F web -- create-user` 或教学 fixture 报错密码不合法？
-
-Web 身份模块强制要求密码长度为 **12～128 位字符**，登录名为 3～64 位小写字母、数字或 `._-`。请使用至少 12 位密码重试。
-
-### Q4：Chat 选择「系统优化」自动路由时报错找不到分类或推理模型？
-
-默认路由模式 `COMPASS_ROUTING_MODE=jev_with_flash` 会优先寻找决策模型，并按默认名称查找 `deepseek-flash` / `deepseek-v4-pro`。如果你没有申请 JEV/阿里云决策模型，或者接入了其他厂商模型：
-
-1. 将 `.env` 中的 `COMPASS_ROUTING_MODE` 改为 `flash_only`。
-2. 在 `/platform/models` 确认目标模型已**启用**且开启**平台可见性**，复制其 Provider UUID 填入 `COMPASS_ROUTING_FLASH_PROVIDER_ID` 与 `COMPASS_ROUTING_PRO_PROVIDER_ID`。
-3. 重启 `pnpm dev`。
-
-### Q5：执行 `pnpm data:prepare` 报错提示 SHA-256 不匹配或读到 LFS 指针？
-
-说明克隆仓库时未启用 Git LFS，`data/retail/compass-retail.sql.gz` 只有几百字节的指针文本。确认安装 Git LFS 后在 Compass 根目录执行：
-
-```bash
-git lfs install
-git lfs pull --include="$(git rev-parse --show-prefix)data/retail/compass-retail.sql.gz" --exclude=""
-pnpm data:prepare
-```
-
-### Q6：单独启动 Web 或 Agent 时执行 `pnpm -F web dev` 报错缺少 `WEB_DATABASE_URL`？
-
-根 `.env` 只由 Compass 根目录的任务编排脚本加载。正确写法是将 `-F` 放在任务名之后：
-
-```bash
-pnpm dev -F web
-pnpm dev -F agent
-```
-
-### Q7：启动服务时提示 `8100`～`8104` 或 `55432` 端口被占用怎么办？
-
-先检查残留进程并停止：
-
-```bash
-# 查看端口占用（macOS / Linux / WSL2，将 8100 替换为冲突端口）
-lsof -i :8100
-
-# 停止 Compass 数据库容器（保留数据卷）
-pnpm db:down
-
-# 如已启动观测栈，可单独停止观测容器（保留数据卷）
-pnpm observability down
-```
-
-### Q8：本地数据库搞乱了，怎么干净重置 `compass_web` 和 `compass_agent`？
-
-- **方案 1（推荐，完整保留已导入的 973 MiB `compass_retail` 零售业务库）**：先停止 Compass 应用，只删除并重建两个应用库：
-  ```bash
-  docker compose -f deploy/compose/compose.yaml exec -T postgres \
-    psql -U compass -d compass -c "DROP DATABASE IF EXISTS compass_web WITH (FORCE);"
-  docker compose -f deploy/compose/compose.yaml exec -T postgres \
-    psql -U compass -d compass -c "DROP DATABASE IF EXISTS compass_agent WITH (FORCE);"
-  pnpm db:provision -F web
-  pnpm db:provision -F agent
-  pnpm db:migrate
-  pnpm db:seed
-  ```
-- **方案 2（彻底清空全部本地 PostgreSQL 数据卷，含 `compass_retail`）**：仅在明确需要从零重来时使用：
-  ```bash
-  pnpm db:down
-  docker compose -f deploy/compose/compose.yaml down -v
-  pnpm db:up
-  pnpm db:provision -F web
-  pnpm db:provision -F agent
-  pnpm db:migrate
-  pnpm db:seed
-  ```
-- 如果你需要在同一台机器上并行体验多个课程 Tag（例如同时保留 L14 与 L27 的数据），更推荐在 `.env` 给 `compass_web` / `compass_agent` 加上不同后缀分库，详见 [总指南 · 跨 Tag 数据库对齐原则](./README.md#四起点选择与跨-tag-数据库对齐原则3-条铁律)。
+[排查常见问题](references/troubleshooting.md) · [第 15 课手册](lessons/lesson-15.md)

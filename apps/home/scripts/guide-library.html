@@ -1,0 +1,224 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>{{title}} · Compass</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        font:
+          16px/1.8 -apple-system,
+          BlinkMacSystemFont,
+          "PingFang SC",
+          sans-serif;
+        color: #202b27;
+        background: #f8f9f6;
+        margin: auto;
+        max-width: 920px;
+        padding: 0 22px 80px;
+        overflow-wrap: anywhere;
+      }
+      nav {
+        display: flex;
+        gap: 16px;
+        align-items: center;
+        flex-wrap: wrap;
+        padding: 10px 0;
+        border-bottom: 1px solid #dce2da;
+        font-size: 14px;
+      }
+      nav a {
+        display: inline-block;
+        padding: 10px 0;
+      }
+      nav a:first-child {
+        margin-right: auto;
+        font-weight: bold;
+      }
+      a {
+        color: #1c5145;
+        text-underline-offset: 4px;
+      }
+      h1 {
+        font-size: clamp(25px, 5vw, 36px);
+        margin: 28px 0 14px;
+      }
+      h2 {
+        margin: 34px 0 14px;
+        font-size: 22px;
+      }
+      code {
+        font:
+          14px/1.75 ui-monospace,
+          monospace;
+        background: #e5eee7;
+        border-radius: 5px;
+        padding: 2px 4px;
+      }
+      pre {
+        background: #182620;
+        color: #e1eee5;
+        overflow: auto;
+        max-height: 20rem;
+        border-radius: 0 0 10px 10px;
+        padding: 16px;
+        margin-top: 0;
+      }
+      pre code {
+        background: none;
+      }
+      pre.wrap {
+        white-space: pre-wrap;
+      }
+      button {
+        min-height: 44px;
+        background: none;
+        color: white;
+        cursor: pointer;
+        border: 0;
+        padding: 0 14px;
+      }
+      .tools {
+        background: #22352b;
+        text-align: right;
+        border-radius: 10px 10px 0 0;
+      }
+      table {
+        display: block;
+        overflow: auto;
+        background: white;
+        border-collapse: collapse;
+        font-size: 14px;
+      }
+      td,
+      th {
+        padding: 10px;
+        border: 1px solid #dce2da;
+        min-width: 128px;
+        text-align: left;
+      }
+      th {
+        background: #e5eee7;
+      }
+      img {
+        max-width: 100%;
+      }
+      h2 span {
+        color: #487461;
+        font:
+          16px ui-monospace,
+          monospace;
+        margin-right: 14px;
+      }
+      .directory {
+        list-style: none;
+        padding: 0;
+        margin: 0;
+        background: white;
+        border: 1px solid #dce2da;
+        border-radius: 12px;
+      }
+      .back {
+        display: block;
+        text-align: right;
+        font-size: 14px;
+        padding: 8px 0;
+      }
+      .directory li:first-child a {
+        border-radius: 12px 12px 0 0;
+      }
+      .directory li:last-child a {
+        border-bottom-left-radius: 12px;
+        border-bottom-right-radius: 12px;
+      }
+      .directory li + li {
+        border-top: 1px solid #e6ebe4;
+      }
+      .directory a {
+        display: grid;
+        grid-template-columns: 14rem 1fr auto;
+        align-items: center;
+        gap: 10px;
+        padding: 14px 20px;
+        text-decoration: none;
+      }
+      .directory a::after {
+        content: "→";
+      }
+      .directory small {
+        font-size: 14px;
+        color: #52635b;
+      }
+      .directory a:hover,
+      .directory a:focus-visible {
+        background: #e5eee7;
+      }
+      @media (max-width: 700px) {
+        body {
+          padding-inline: 16px;
+        }
+        nav {
+          gap: 4px 12px;
+        }
+        nav a:first-child {
+          width: 100%;
+          padding-bottom: 0;
+        }
+        .directory a {
+          grid-template-columns: 1fr auto;
+          gap: 2px 10px;
+          padding: 12px 14px;
+        }
+        .directory small {
+          grid-column: 1;
+        }
+        .directory a::after {
+          grid-area: 1/2/3/3;
+        }
+      }
+      :focus-visible {
+        outline: 3px solid #379b81;
+      }
+    </style>
+  </head>
+  <body>
+    <nav>
+      <a href="../index.html">Compass · 跟随开发</a><a href="../lessons/index.html">逐课目录</a
+      ><a href="index.html">开发环境与常见问题</a>
+    </nav>
+    <main>{{content}}</main>
+    <script>
+      for (const p of document.querySelectorAll("pre")) {
+        const t = document.createElement("div"),
+          w = document.createElement("button"),
+          c = document.createElement("button");
+        p.tabIndex = 0;
+        t.className = "tools";
+        w.textContent = "自动换行";
+        w.onclick = () => (w.textContent = p.classList.toggle("wrap") ? "取消换行" : "自动换行");
+        if (p.querySelector(".language-text")) w.click();
+        c.textContent = "复制";
+        c.setAttribute("aria-live", "polite");
+        c.onclick = async () => {
+          try {
+            await navigator.clipboard.writeText(p.textContent.trimEnd());
+            c.textContent = "已复制";
+          } catch {
+            const r = document.createRange();
+            r.selectNodeContents(p);
+            const s = getSelection();
+            s.removeAllRanges();
+            s.addRange(r);
+            c.textContent = "已选中，请手动复制";
+          }
+          setTimeout(() => (c.textContent = "复制"), 2000);
+        };
+        t.append(w, c);
+        p.before(t);
+      }
+    </script>
+  </body>
+</html>

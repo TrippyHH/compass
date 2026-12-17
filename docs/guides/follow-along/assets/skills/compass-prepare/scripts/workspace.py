@@ -75,9 +75,7 @@ def personal_progress(path, lesson, head):
         if not isinstance(start, str) or not re.fullmatch(r"[a-f0-9]{40,64}", start):
             raise ValueError(f"请核对上一课起点 {record}")
         check_base(path, start)
-        if head != start or git(
-            path, "status", "--porcelain", "--", "apps", "mai-specs"
-        ):
+        if head != start or git(path, "status", "--porcelain", "--", "apps", "mai-specs"):
             return "previous-lesson"
     if START in git(path, "tag", "--merged", "HEAD", "--list", START).splitlines():
         if head != commit(path, "refs/tags/" + START) or git(
@@ -104,9 +102,7 @@ def inspect(root, lesson):
                 head=commit(path),
                 dirty=bool(git(path, "status", "--porcelain")),
             )
-            item["prepared"] = (
-                path / f"course-context/L{lesson}/preparation.json"
-            ).is_file()
+            item["prepared"] = (path / f"course-context/L{lesson}/preparation.json").is_file()
             if item["prepared"]:
                 item["reason"] = "current-lesson"
             elif item["mode"] == "selective":
@@ -149,22 +145,16 @@ def check_origin(path):
         r"(?:https://github\.com/|git@github\.com:|ssh://git@github\.com/)shanggqm/compass(?:\.git)?/?",
         origin,
     ):
-        raise ValueError(
-            "compass-ref 的 origin 与课程仓库不同，请确认来源后使用离线模式"
-        )
+        raise ValueError("compass-ref 的 origin 与课程仓库不同，请确认来源后使用离线模式")
 
 
 def fetch_lfs(repo, revision, scope):
     """Only online preparation requests objects. No checkout or branch change."""
     check_origin(repo)
     try:
-        git(
-            repo, "lfs", "fetch", f"--include={scope}", "--exclude=", "origin", revision
-        )
+        git(repo, "lfs", "fetch", f"--include={scope}", "--exclude=", "origin", revision)
     except ValueError as exc:
-        raise ValueError(
-            f"无法补齐 {scope}，请检查 Git LFS、网络和课程仓库权限"
-        ) from exc
+        raise ValueError(f"无法补齐 {scope}，请检查 Git LFS、网络和课程仓库权限") from exc
 
 
 def reference(root, offline):
@@ -186,9 +176,7 @@ def reference(root, offline):
     if offline:
         return path, commit(path, "refs/heads/main")
     check_origin(path)
-    git(
-        path, "fetch", "--no-tags", "origin", "refs/heads/main:refs/remotes/origin/main"
-    )
+    git(path, "fetch", "--no-tags", "origin", "refs/heads/main:refs/remotes/origin/main")
     source = commit(path, "refs/remotes/origin/main")
     if (
         branch(path) == "main"
@@ -207,46 +195,28 @@ def tag_commit(repo, tag, offline):
 
 
 def lesson_tag(repo, main, number, requested=None):
-    if number == 10:
-        candidates = [START]
-    elif number == 14:
-        candidates = ["compass/L14-complete"]
-    else:
-        # Destination versions can appear in the next lesson's guide only.
-        candidates = []
-        for page in (
-            f"lessons/lesson-{number + 1}.md",
-            f"lessons/lesson-{number}.md",
-            "README.md",
-        ):
-            try:
-                text = git(repo, "show", f"{main}:docs/guides/{page}")
-            except ValueError:
-                continue
-            pattern = rf"lesson-{number}-checkpoint-\d{{8}}(?:-r\d+)?(?![\w-])"
-            found = set(re.findall(pattern, text))
-            # Guides name the preferred tag first, followed by superseded versions.
-            preferred = {
-                match[0]
-                for line in text.splitlines()
-                if "替代早期" in line and (match := re.search(pattern, line))
-            }
-            if len(preferred) == 1:
-                found = preferred
-            if found:
-                candidates = sorted(found)
-                break
-    if requested:
-        if requested not in candidates and not re.fullmatch(
-            rf"lesson-{number}-checkpoint-\d{{8}}(?:-r\d+)?", requested
-        ):
-            raise ValueError(f"标签与第 {number} 课不匹配")
-        return requested
-    if len(candidates) != 1:
-        raise ValueError(
-            f"第 {number} 课未找到唯一公开标签，核对逐课手册和前置能力。候选 {candidates}"
-        )
-    return candidates[0]
+    """Resolve only the starting code. Course documents always come from main."""
+    relative = "docs/guides/lessons/lessons.json"
+    try:
+        raw = git(repo, "show", f"{main}:{relative}")
+    except ValueError:
+        skill = Path(__file__).resolve().parents[1]
+        catalog = skill / "references/lessons.json"
+        if not catalog.is_file():
+            catalog = skill.parents[3] / "lessons/lessons.json"
+        raw = catalog.read_text(encoding="utf-8")
+    rows = [row for row in json.loads(raw) if row["number"] == number]
+    if len(rows) != 1 or not rows[0]["baseTag"]:
+        raise ValueError(f"第 {number} 课暂无独立选练起点，请沿用个人工程或选择其他课")
+    base = rows[0]["baseTag"]
+    valid = (
+        re.escape(START)
+        if number == 11
+        else rf"(?:compass/L{number - 1}-complete|lesson-{number - 1}-checkpoint-\d{{8}})(?:-r\d+)?"
+    )
+    if not re.fullmatch(valid, base) or (requested and requested != base):
+        raise ValueError(f"请核对第 {number} 课登记的前置标签 {base}")
+    return base
 
 
 def create(repo, project, tag, new_branch):

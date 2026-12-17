@@ -322,3 +322,99 @@ def test_recovered_tool_observation_fails_closed_and_keeps_tool_call_id():
     messages, hits = asyncio.run(refresh_observations([message], MemoryObservationRefresh(None)))
     assert hits == [] and messages[0].tool_call_id == message.tool_call_id
     assert "内部简称" not in messages[0].content and record["id"] not in messages[0].content
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize("enabled", [True, False])
+async def test_preload_only_filters_explicit_scope_against_current_question(monkeypatch, enabled):
+    from datetime import date
+
+    from compass_agent.context_runtime.memory_provider import prepare_recall_frame, record_preload
+    from compass_agent.schemas import ChatMessage
+
+    def row(kind, text, *tags):
+        return {
+            "id": str(uuid4()),
+            "scope_level": "user",
+            "memory_type": kind,
+            "content": text,
+            "entity_tags": list(tags),
+        }
+
+    preferences = [
+        row("user_preference", "限定格式", "scene:年度复盘", "topic:格式"),
+        row("user_preference", "全局格式", "topic:偏好", "tag:简短", "unknown:其他"),
+    ]
+    business = [
+        row("business_exception", "受限场景", "region:南区", "channel:合作渠道"),
+        row("business_exception", "适用背景", "region:北区", "channel:其他"),
+    ]
+
+    async def preload():
+        return {
+            "personal_profile": [row("personal_profile", "全局称呼", "region:南区")],
+            "user_preferences": preferences,
+            "active_business_context": business,
+        }
+
+    def recent(*args, **kwargs):
+        return [("2026-01-01", "南区年度复盘")]
+
+    monkeypatch.setattr(
+        MemoryServiceClient, "from_settings", lambda *_: SimpleNamespace(preload=preload)
+    )
+    question = "核对北区的本月表现"
+    journal = SimpleNamespace(
+        store=SimpleNamespace(source_settings=None, recent_prompts=SimpleNamespace(read=recent)),
+        run_id=uuid4(),
+        context_date=date.today(),
+        context_binding={"memoryReadPolicy": 1} if enabled else {},
+    )
+    draft = SimpleNamespace(messages=[ChatMessage(role="user", content=question)])
+    _, result, *_ = await prepare_recall_frame(
+        journal, CHAT, draft, SimpleNamespace(preload_memory=True), "generate", question, root=True
+    )
+    assert result.xml and "南区年度复盘" in result.xml and "全局称呼" in result.xml
+    assert "适用背景" in result.xml and "全局格式" in result.xml
+    assert ("受限场景" in result.xml) != enabled
+    assert ("限定格式" in result.xml) != enabled
+    if enabled:
+        assert result.trace["candidateCounts"] == {
+            "user_preferences": 2,
+            "active_business_context": 2,
+        }
+        assert result.trace["scopeFiltered"] == {
+            "user_preferences": 1,
+            "active_business_context": 1,
+        }
+        assert result.trace["sections"]["user_preferences"]["ids"] == [preferences[1]["id"]]
+        assert business[0]["id"] not in str(result.trace)
+        frame = {"receipt": {}, "input": {"request": {"messages": []}}}
+        record_preload(frame, result.trace)
+        final = frame["receipt"]["memoryPreload"]
+        assert final["sections"]["user_preferences"]["count"] == 0
+        assert final["candidateCounts"]["user_preferences"] == 2
+    else:
+        assert "candidateCounts" not in result.trace
+
+
+@pytest.mark.parametrize(
+    "tags,question,expected",
+    [
+        ([], "无匹配", True),
+        (["region:  "], "无匹配", True),
+        (["scene:周报"], "请列日报", False),
+        (["channel:新渠道"], "新渠", False),
+        (["channel:新渠道"], "对新渠道做复盘", True),
+        (["region:其他", "entity:ＡＢ　 Ｃ"], "复核ab c情况", True),
+        (["entity:AB+"], "复核 AB+ 情况", True),
+        (["entity:AB"], "ABCD", False),
+        (["entity:A1"], "XA1", False),
+        (["entity:A1"], "A10", False),
+    ],
+)
+def test_preload_requires_a_complete_scope_value(tags, question, expected):
+    from compass_agent.context_runtime.memory_provider import _applies
+    from compass_agent.memory.labels import normalized
+
+    assert _applies({"entity_tags": tags}, normalized(question)) is expected

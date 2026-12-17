@@ -1,5 +1,7 @@
 """Lesson 27 supply boundaries, independent of handlers or a running provider."""
 
+import subprocess
+import sys
 from dataclasses import replace
 from hashlib import sha256
 from time import perf_counter
@@ -111,6 +113,38 @@ def test_required_capabilities_are_independent_of_scene_but_obey_permissions():
 
 def names(result):
     return {d.function.name for d in result.definitions}
+
+
+def test_worker_loads_assembly_with_catalog_before_first_run():
+    # A fresh interpreter avoids imports from other tests masking lazy loading.
+    subprocess.run(
+        [
+            sys.executable,
+            "-c",
+            "import sys, compass_agent.main; "
+            "assert 'compass_agent.tools.catalog' in sys.modules; "
+            "assert 'compass_agent.context_runtime.tool_assembly' in sys.modules; "
+            "assert 'compass_agent.tools.assembler' in sys.modules",
+        ],
+        check=True,
+    )
+
+
+def test_legacy_governance_does_not_relax_current_intent_gate():
+    pool = entries()
+    legacy = replace(pool["database_query"].governance)
+    # Reproduce an object created before the optional intent flag existed.
+    object.__delattr__(legacy, "requires_explicit_intent")
+    pool["database_query"] = replace(pool["database_query"], governance=legacy)
+    write = pool["memory_save"]
+    pool[write.name] = replace(
+        write, governance=replace(write.governance, requires_explicit_intent=True)
+    )
+    result = assemble_step(pool, context())
+    assert names(result) == CORE - {write.name}
+    assert write.name not in result.deferred_pool
+    explicit = context(required_tools=frozenset({write.name}))
+    assert names(assemble_step(pool, explicit)) == CORE
 
 
 @pytest.mark.parametrize(

@@ -1,160 +1,214 @@
-# 第 18 课跟随开发指南：统一工具执行、MCP 与 Sandbox
+# 第 18 课｜统一工具执行与 Sandbox
 
-> [← 上一课：第 17 课](./lesson-17.md) · [返回总指南](../README.md) · [下一课：第 19 课 →](./lesson-19.md)
+《企业级Agent工程架构实战营》 · Compass 跟随开发手册
 
-| 项                | 内容                                                                                                                                                       |
-| ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **本课目标**      | 构建统一 Tool Executor，收口内置工具（`in_process`）、个人远端 MCP 与本地 OpenSandbox/NFS 隔离 Python 计算，支持串并行批次策略、租约核对与 PNG 产物发布    |
-| **唯一 SDD 目录** | `mai-specs/986-lesson-18-tool-execution-sandbox`（架构收敛参考 `979-tool-catalog`、`978-showcase-isolation`）                                              |
-| **在线图解方案**  | https://shanggqm.github.io/compass/resources （左侧选第 18 课）                                                                                            |
-| **课堂运行文档**  | [docs/lesson-18-tool-runtime.md](../../lesson-18-tool-runtime.md) · [ADR 0003](../../adr/0003-tool-sandbox.md)                                             |
-| **涉及子系统**    | `apps/agent`（`tools/` 统一注册/调度/MCP/Sandbox）、`deploy/sandbox`（OpenSandbox + NFS-Ganesha）、`apps/web`（个人 MCP 配置与 PNG 产物展示）、`contracts` |
-| **数据库变更**    | Web 保持 `0003`；Agent `0007 → 0008`（`0008_tool_runtime.py`：个人 MCP 连接与 Sandbox 分配/卷租约表）                                                      |
-| **前置基线**      | 个人 `my/L17-done`                                                                                                                                         |
+## 本课目标概述
 
----
+第 17 课接入了工作流和子任务，本课要用同一套方式管理多种工具的执行。
 
-## Step 1：确认起点与代码分支
+- **Agent 工具调度**统一内置工具、MCP 工具和沙箱调用的生命周期。
+- **沙箱运行环境**隔离执行分析代码并管理文件和产物。
+- **Agent 执行控制**按权限和依赖安排串并行调用，处理取消与失败。
 
-```bash
-git status -sb
-git tag -l "my/L*"
-```
+第一次练第 18 课，先选工程 A/B，再选设计方式 X/Y。在同一会话分两次发送指令。已有个人需求时，直接从第 3 节继续。换过会话时，先看第 6 节。
 
-> 必读局部规则：开始改动 Agent 工具体系前，先阅读 `apps/agent/AGENTS.md`（或参考目录 `../compass-ref/apps/agent/AGENTS.md`）与 `../compass-ref/apps/agent/src/compass_agent/tools/README.md`，遵守工具目录独立存放与 `runtime/` 解耦约束。
+## 01 准备第 18 课工程
 
----
+**代码和规格分开取。** 选练从第 17 课完成标签开分支，连续跟课接着自己的代码做。从老师仓库的 `main` 取第 18 课规格，首次准备时记下提交号，之后沿用这一版。
 
-## Step 2：本课环境变量（`.env`）与 OpenSandbox / NFS 基础设施
+需要联调时再查[各课配置与数据](../references/integration.md)。
 
-### 2.1 本课新增 `.env` 变量
+在 Codex 打开**练习父目录**，让 AI 能同时找到课程工具、参考库和你的工程。输入 `@`，选中 `compass-prepare`，再补上课号和跟课方式。
 
-```dotenv
-# Sandbox 基础配置（执行 pnpm sandbox init 后会生成私有 work/sandbox/local.env 覆盖启用）
-COMPASS_SANDBOX_ENABLED=false
-COMPASS_SANDBOX_DOMAIN=127.0.0.1:8112
-COMPASS_SANDBOX_IMAGE=compass-sandbox-python:lesson18
-COMPASS_SANDBOX_HOST_ID=lesson18-local
-COMPASS_SANDBOX_SLOTS=16
-COMPASS_SANDBOX_VOLUME_PREFIX=compass-sandbox-slot
+> **获取跟课工具包，确认 Skill 可用**
+>
+> [获取跟课工具包](../follow-along/README.md)。解压后打开 `compass-practice`，确认里面有 `.agents/skills` 和 `.agents/prompts`。旧版选练工具会从完成标签取资料。已装旧版的同学可在单独的父目录使用新版，保留原工程。
+>
+> 准备工程需要 Git、Git LFS 和课程仓库访问权限。新电脑需要搭建公共环境时，先发下面这条指令。已有环境可以跳过。
+>
+> ```text
+> @compass-bootstrap 准备公共开发环境和零售数据库。
+> ```
+>
+> 课程 Skill 负责准备工程和资料。下一步创建个人需求还要用 My AI Infra 的 `my-create-feature`。如果搜不到，先核对安装位置和当前工作区。
 
-# 个人远端 MCP 接入 HTTPS Origin 白名单（逗号分隔；本地测试夹具另配 LOCAL_FIXTURE）
-COMPASS_MCP_ALLOWED_ORIGINS=
-COMPASS_MCP_LOCAL_FIXTURE_ORIGINS=
-
-# 工具批次策略：serial（默认）/ parallel；失败策略：stop（默认）/ continue
-COMPASS_TOOL_BATCH_MODE=serial
-COMPASS_TOOL_FAILURE_MODE=stop
-```
-
-### 2.2 端口与本地隔离沙箱初始化（实现 `deploy/sandbox` 与 `scripts/sandbox.mjs` 后执行）
-
-- 确认宿主机 `127.0.0.1:8112`（控制面）与 `20000～29999`（数据端口段）未被占用；默认 Docker 网络为 `172.29.18.0/24`（NAS `172.29.18.2`）。
-- 初始化并启动 OpenSandbox + NFS-Ganesha（计算容器非 root UID 1000、1 CPU / 512 MiB、`dns+nft` 默认拒绝出网）：
-
-```bash
-# 1. 生成权限为 0600 的私有配置 work/sandbox/local.env（已有则保留）
-pnpm sandbox init
-
-# 2. 构建 Python / NAS 镜像、供应 16 个带标签 NFS 卷并启动控制面
-pnpm sandbox up
-pnpm sandbox status
-
-# 3. 使用 pnpm dev 调试 Agent 时，加载沙箱配置后再启动
-set -a && source work/sandbox/local.env && set +a
-pnpm dev -F agent
-```
-
-> 停止沙箱用 `pnpm sandbox down`（保留卷）；查看沙箱日志用 `pnpm sandbox logs`。
-
----
-
-## Step 3：本课数据库结构与迁移 SQL
-
-- **Web 主库（`web/main`）**：无新增迁移（保持 `0003`）。
-- **Agent 主库（`agent/main`）**：
-  - 新增迁移：`0008_tool_runtime.py`（个人 MCP 连接加密凭据表、Sandbox 分配租约与卷归属表）。
-  - 派生 SQL 校验与执行：
-    ```bash
-    pnpm db:sql -F agent
-    pnpm db:sql:check -F agent
-    pnpm db:migrate -F agent
-    ```
-
----
-
-## Step 4：读懂本课设计并准备 SDD 规格上下文
-
-### 4.1 必读文档
-
-1. `../compass-ref/mai-specs/986-lesson-18-tool-execution-sandbox/`：`BRIEF.md`、`design/TECH_DESIGN.html`、`spec/PRD.md`（13 项 AC）、`design/TECH_DESIGN.md`。
-2. [docs/lesson-18-tool-runtime.md](../../lesson-18-tool-runtime.md)（包含完整的模块职责、Sandbox 生命周期超时上限、租约回收与 Python 绘图入参示例）。
-3. 推荐延伸阅读 `../compass-ref/mai-specs/979-tool-catalog/design/TECH_DESIGN.html`（学习统一 `tools/builtin/<tool_name>/` 目录规范，一步写干净）。
-
-### 4.2 复制当课 SDD（路径 B 使用）
-
-```bash
-mkdir -p mai-specs/986-lesson-18-tool-execution-sandbox
-cp ../compass-ref/mai-specs/986-lesson-18-tool-execution-sandbox/BRIEF.md \
-   mai-specs/986-lesson-18-tool-execution-sandbox/
-cp -R ../compass-ref/mai-specs/986-lesson-18-tool-execution-sandbox/spec \
-      ../compass-ref/mai-specs/986-lesson-18-tool-execution-sandbox/design \
-      mai-specs/986-lesson-18-tool-execution-sandbox/
-```
-
----
-
-## Step 5：动手实现（路径 A / 路径 B）
-
-### 推荐分批实施顺序（5 批）
-
-1. **批次 1（`tools/` 分层与不可变 Run Registry）**：拆出独立 `tools/` 目录（不依赖 `runtime/`/`harness/`），实现 `ToolBatchPolicy`（16 工具 / 64 KiB 上限、先全批校验参数与审批、结果按模型原序回填）。
-2. **批次 2（数据库迁移与个人 MCP 连接）**：落地 `0008_tool_runtime.py`、Fernet 加密凭据保存、分页发现与单连接并发配额。
-3. **批次 3（本地 OpenSandbox / NFS 编排）**：落地 `deploy/sandbox` 与 `scripts/sandbox.mjs`（`init/up/status/logs/down`），启动验证 16 个 NFS 槽位与断网策略。
-4. **批次 4（`python_analysis` 工具与 PNG 产物发布）**：基于 `source_query_id` 读取服务端授权快照，执行独立计算容器 + 只读取件容器，校验 PNG 尺寸与体积（≤512 KiB / 单 Run ≤2 MiB）后发布引用。
-5. **批次 5（契约同步与 Web UI 接入）**：运行 `pnpm contracts`，接入个人 MCP 管理页、工具执行环境徽标与 Chat 内 PNG 图表渲染。
-
-### 可直接复制的启动 Prompt（路径 B）
+### A · 接着自己的第 17 课做
 
 ```text
-请先阅读根 AGENTS.md、docs/database-migrations.md、docs/lesson-18-tool-runtime.md 与 mai-specs/986-lesson-18-tool-execution-sandbox/（BRIEF.md、spec/PRD.md、design/TECH_DESIGN.md）。
-当前工作区已完成第 17 课。请先做现状对齐并拆分为 5 个可独立验证的实施批次；经我确认后调用 /my-implement-code 逐批实现，确保 tools/ 层与 runtime/、harness/ 保持单向依赖，并同步生成派生 SQL 与前后端契约，最后调用 /my-review-code 审查。
+@compass-prepare 沿用 compass-mine，继续第 18 课。
 ```
 
----
+核对返回的目录和分支。代码应保留在你上次停下的位置，课程资料取自参考库固定的主线提交。如果个人工程用了别的名字，把指令里的目录名换成自己的。
 
-## Step 6：启动、验收、调优与打 Tag
+> **不用课程 Skill，复制这段 Prompt**
+>
+> ```text
+> 我要在 compass-mine 继续第 18 课。请保留当前分支和改动，核对上次进度并重跑已有回归。
+> 只在 compass-ref 更新课程资料，首次准备时固定老师 main 的提交号。
+> 从本课固定的主线提交取需求、原型和附件，保留相对路径，放在本地忽略的 course-context/L18/提交短号/，短号取主线提交号前 12 位。
+> 已有 preparation.json 或准备记录.md 时沿用原主线版本，记录冲突先停下核对。首次准备时在 course-context/L18/准备记录.md 分行填写真实值，保留已有记录。
+> main: 主线完整提交号
+> branch: 当前分支名
+> start: 准备前个人工程完整提交号
+> 返回工作目录、分支、资料位置和测试结果，先停在这里。
+> ```
 
-### 6.1 工程门禁与启动
+### B · 单独练第 18 课
 
-```bash
-pnpm contracts
-pnpm contracts:check
-pnpm db:migrate -F agent
-pnpm format
-pnpm check
-pnpm build
-
-# 启动 Sandbox + 应用
-pnpm sandbox up
-set -a && source work/sandbox/local.env && set +a
-pnpm dev
+```text
+@compass-prepare 选练第 18 课。从 compass/L17-complete 创建练习工程，从老师 main 固定一份第 18 课规格。请分别返回代码起点和规格提交号。
 ```
 
-### 6.2 本课业务验收要点（E2E 参考：`apps/web/tests/e2e/tool-runtime.spec.ts`）
+第一次会创建 `compass-l18`，分支为 `practice/l18`。核对两个位置。
 
-1. **Python 隔离绘图主链**：在 Chat 要求先用 `database_query` 取某月各渠道销售额，再用 `python_analysis` 画柱状图输出 `/workspace/chart.png`，确认页面内正确渲染 PNG 图表且无残留计算容器。
-2. **串并行批次对照**：将 `COMPASS_TOOL_BATCH_MODE` 改为 `parallel` 重启 Agent，发起需同时查多个维度的问题，验证独立查询并行完成且结果按模型调用原序回填。
-3. **个人 MCP 工具**：在 Web 配置一条合规的远端 MCP 连接，新开会话触发发现并调用；验证未登记 Origin 被拦截、沙箱内 Python 访问外网被 `dns+nft` 拒绝。
+- **练习代码**从 `compass/L17-complete` 起步。
+- **第 18 课规格**从 `compass-ref` 的 `main` 取，快照保存在 `course-context/L18/提交短号/`。
 
-### 6.3 复盘对照与保存个人检查点
+已有练习保留原分支和修改。如果旧记录指向完成标签，先在独立目录取主线规格，对照后再决定如何更新个人文档。
 
-对照 `../compass-ref/apps/agent/src/compass_agent/tools/`，重点复盘：**为什么取件要单独起只读取件容器而不直接复用计算容器、创建回包丢失时租约核对怎样避免泄漏、为什么 Agent 进程绝不能直接持有 Docker socket**。完成后打标签：
+> **不用课程 Skill，复制这段 Prompt**
+>
+> ```text
+> 我要单独练第 18 课。请复用 compass-ref，缺少时从 https://github.com/shanggqm/compass.git 获取。
+> 首次准备时固定老师 main 的提交号，核实该版本逐课目录登记的选练起点。起点缺失、不匹配或标签不可用时停下，保留已有工程。
+> 首次从 compass/L17-complete 创建独立工程 compass-l18 和分支 practice/l18，不绑定老师的远端。已有工程保留分支与修改。
+> 从本课固定的主线提交取需求、原型和附件，保留相对路径，放在本地忽略的 course-context/L18/提交短号/，短号取主线提交号前 12 位。
+> 已有 preparation.json 或准备记录.md 时沿用原主线版本，记录冲突先停下核对。首次准备时在 course-context/L18/准备记录.md 分行填写真实值，保留已有记录。
+> main: 主线完整提交号
+> branch: 当前分支名
+> start: 准备前个人工程完整提交号
+> 新工程先准备依赖。运行起点已有的相关测试，返回目录、分支、代码起点、规格提交号和测试结果，先不写代码。
+> ```
 
-```bash
-git add -A
-git commit -m "feat(practice): 完成第 18 课统一 Tool Executor、个人 MCP 与 OpenSandbox"
-git tag my/L18-done
+### 等 AI 返回，再发下一条
+
+确认**练习目录正确、资料版本明确、起点测试通过**。如果准备失败，留在当前会话继续排查，保留已有工程。
+
+> **目录、版本或测试有问题时怎么问？**
+>
+> ```text
+> 请只检查刚才第 18 课的准备结果。告诉我当前打开的目录、个人工程和参考库分别在哪里，资料取自哪个提交，哪一步失败了。给出保留现有进度的处理建议，先不要切分支、重建工程或修改业务代码。
+> ```
+>
+> 使用 Skill 时核对 `preparation.json` 的 `source` 与 `main` 是否指向同一提交。纯 Prompt 用户保留 `准备记录.md`。切回 Skill 时，先用 `@compass-prepare` 复用原工程和固定版本，重跑起点测试。工具包里的 Prompt 10 可以继续排查依赖和工具问题。
+
+- [ ] 已核对工程、资料版本和起点测试。
+
+## 02 给自己建一份第 18 课需求
+
+留在刚才的会话里。下面的建档 Skill 会调用 `my-create-feature` 分配个人编号。相同工程、课次和路线再次调用时，会复用已有需求。
+
+### X · 从 PRD 开始
+
+```text
+@compass-from-prd 第 18 课
 ```
 
-> [← 上一课：第 17 课](./lesson-17.md) · [返回总指南](../README.md) · [下一课：第 19 课｜持久运行与 HITL →](./lesson-19.md)
+使用纯 Prompt 时，下面的指令和工具包 **02B** 任选其一。建档后打开 AI 返回的个人 PRD，默认路径为 `spec/PRD.md`。有原型和配图时，按原目录查看附件。等你形成自己的方案后，再决定何时看老师的设计。
+
+> **不用课程 Skill，复制这段 Prompt**
+>
+> ```text
+> 请沿用刚才准备的第 18 课工程和固定的主线提交，先核对准备记录和起点测试，确认通过后按个人工程的建档规则创建或复用本课 X 路线的个人需求。带入课程背景、需求、原型和附件，先不读老师的设计与实现。保留我的个人编号和已有修改，返回个人目录及 PRD 路径后停下。
+> ```
+
+### Y · 从老师的技术方案开始
+
+```text
+@compass-from-design 第 18 课
+```
+
+使用纯 Prompt 时，下面的指令和工具包 **02A** 任选其一。建档后按 AI 返回的路径打开个人 PRD 和技术方案，默认分别为 `spec/PRD.md` 和 `design/TECH_DESIGN.md`。
+
+> **不用课程 Skill，复制这段 Prompt**
+>
+> ```text
+> 请沿用刚才准备的第 18 课工程和固定的主线提交，先核对准备记录和起点测试，确认通过后按个人工程的建档规则创建或复用本课 Y 路线的个人需求。从该主线提交补齐课程背景、完整 spec 和 design。保留附件、个人编号与已有修改。返回个人目录、PRD 和技术方案路径后停下。
+> ```
+
+### 记住接下来改哪份文件
+
+后续工作都指向 AI 返回的 **`mai-specs/个人编号-…/`**。`course-context/L18/` 留作资料快照，`compass-ref` 留作对照。起点中已有的课程草稿保留原样。
+
+页面切换 X/Y 只会更换说明。想在同一工程试另一条路线，再调用对应的建档 Skill。两份个人需求分开保存，代码仍在同一工作区。
+
+- [ ] 已找到个人需求目录，记下了路径。
+
+## 03 用 My AI Infra 按 SDD 流程开发
+
+从这一步开始，所有指令都围绕第 2 节返回的**个人需求目录**。SDD（规格驱动开发）的做法是先写清要做什么、怎么做、怎样算完成，再按确认的范围实现和检查。
+
+**确认需求 → 设计与评审 → 准备验收计划 → 实现与自测 → 代码评审**
+
+X 路线从个人 PRD 推导方案，Y 路线先对照自己的工程调整已有方案。已有可用文档就接着用。下面的指令按需逐条发送，每次看完结果再决定下一步。
+
+| 现在要做什么 | 发给 AI 的指令                                                                  |
+| ------------ | ------------------------------------------------------------------------------- |
+| 确认需求     | `@my-create-prd 把我们确认的范围和完成条件写入第 18 课个人 PRD，保留待讨论项。` |
+| 整理方案     | `@my-create-design 根据我的个人 PRD 和现有代码，整理或修订本课技术方案。`       |
+| 评审方案     | `@my-review-design 评审我的个人方案，列出需要我决定的问题，先不改代码。`        |
+| 准备验收计划 | `@my-create-test-plan 按已确认的范围更新验收计划，先给我看，暂不执行。`         |
+| 实现与自测   | `@my-implement-code 按评审后的方案实现我选定的范围，运行相关测试，记录结果。`   |
+| 代码评审     | `@my-review-code 对照个人需求和方案检查本次改动，列出遗漏和需要复测的地方。`    |
+
+需要分批时，自己决定每次的范围。处理完评审意见，重跑受影响的测试，再继续下一批或进入验收。
+
+> **只用 Prompt，怎么接着做？**
+>
+> 打开工具包的 `.agents/prompts/`，复制对应文件的全文，并附上课号和个人需求路径。
+>
+> - 02A 和 02B 只建档。确定方案后，如果需要写入取舍并评审，再用 02C。
+> - 开始实现用 03，继续已有工作用 06。
+
+## 04 开发完成后，执行验收
+
+打开个人 PRD 和测试计划，确认这次要验收的范围。可以自己逐项操作，也可以让 AI 按计划执行。第 3 节只准备了计划，这次要明确说“执行验收”。
+
+```text
+@my-create-test-plan 请在我的第 18 课练习工程中，按已确认的个人验收计划执行本次验收。逐项记录预期、实际结果和通过情况。需要我操作的步骤请单独列出。失败、跳过或环境不具备的项目，写明原因和复测方法。先不要提交或打标签。
+```
+
+**有问题时**，把失败项交给 `@my-implement-code` 修复，再请 `@my-review-code` 检查改动。重新执行失败项和相关回归，更新同一份验收记录。
+
+**可选 · 对照老师的实现**
+
+自己完成自测和首次评审后，选一个想验证的场景，固定输入、数据、权限和模型。开发后用 04A 对照老师的 `compass/L18-complete`，采纳修改后用 04B 复测。先看两版行为，找到最早产生差异的接口或状态。自行决定是否采纳建议，改动后用相同条件复测并更新验收记录。
+
+**准备收尾时**，核对最新代码与验收记录是否一致。只验收了一部分，就按本次范围保存进度。整课约定的项目全部通过后，再保存整课完成检查点。
+
+## 05 保存个人检查点
+
+先用 `git status -sb` 看清当前分支和改动。以下指令会创建本地提交。也可以使用工具包的 **Prompt 05**，两种方式选一种即可。
+
+```text
+请在我当前的第 18 课个人练习分支保存进度。先核对目录、分支、暂存区和验收记录，只提交本次已确认的代码、测试和个人 SDD 文档。保留无关修改，排除密钥、环境配置和参考副本。连续跟课且整课验收通过、提交包含完整成果时，给该提交打本地标签 my/L18-done。已有标签保持原位。按课选练或只完成部分内容时只做本地提交。最后告诉我提交号、标签和剩余改动，不推送。
+```
+
+- **A 连续跟课**：整课完成后，`my/L18-done` 标记自己的完成版本。下一课继续用原工程。
+- **B 按课选练**：记下 `compass-l18` 的分支和提交号，保留练习目录。下次回到这里继续。
+
+> **如何确认检查点保存成功？**
+>
+> 在个人工程执行 `git log -1 --oneline --decorate`，核对最新提交。连续跟课完成整课后，再执行 `git tag --points-at HEAD`，查看是否列出 `my/L18-done`。如果同名标签已指向较早的提交，先核对历史，保留原标签。
+>
+> 最后执行 `git status -sb`，确认剩余改动符合预期。老师的完成标签留在参考库用于对照。
+
+## 06 中途暂停与恢复练习
+
+### 今天只记进度，暂不提交
+
+```text
+请在第 18 课个人实施记录里写下当前工程、分支、个人需求路径、今天做到哪里、还没确认的事项，以及下次从哪个文件继续。保留工作区现状，先不提交。
+```
+
+需要本地提交时，按第 5 节保存。
+
+### 换会话后继续
+
+打开原来的练习父目录，发下面这句。若同时有两份个人需求，附上第 2 步记下的路径。
+
+```text
+请帮我接着做第 18 课。先找到我上次的个人需求和实施记录，核对当前分支与未提交改动。如果有多个可能的工程或需求，先让我选。告诉我上次停在哪里，等我决定下一步。保留现有工程，不重新建档。
+```
+
+也可用工具包的 Prompt 07 恢复进度。页面勾选只用来标记准备步骤，实际开发进度保存在个人工程中。

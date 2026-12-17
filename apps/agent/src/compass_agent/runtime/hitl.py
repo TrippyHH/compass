@@ -13,7 +13,7 @@ from compass_agent.runtime.entities import (
     AgentWait,
 )
 from compass_agent.runtime.private_state import digest
-from compass_agent.runtime.store import now, settled_nodes
+from compass_agent.runtime.store import TERMINAL, now, settled_nodes
 from compass_agent.schemas import PublicApproval, WaitView
 
 
@@ -416,6 +416,8 @@ class HumanDecisions:
     def require_reconciliation(self, run_id):
         with self.store.transaction() as tx:
             session, run = self.store.lock(tx, run_id)
+            if run.status in TERMINAL or run.execution_epoch is not None:
+                return
             action = tx.scalar(
                 select(AgentAction)
                 .where(AgentAction.run_id == run_id, AgentAction.state.in_(["pending", "unknown"]))
@@ -450,13 +452,12 @@ class HumanDecisions:
                 expires_at=None,
             )
             tx.add(wait)
-            if run.status != "cancelling":
-                run.status = "waiting"
-            run.recovery_status, run.cleanup_status, run.reason_code = (
-                "required",
-                "unconfirmed",
-                "execution_unknown",
-            )
+            # Recovery may already have parked this Run between finish and this call.
+            # Recording a pending effect must not reacquire its quota or undo cleanup.
+            if run.recovery_status != "blocked":
+                if run.status != "cancelling":
+                    run.status = "waiting"
+                run.recovery_status, run.reason_code = "required", "execution_unknown"
             self.store.outbox(tx, session, run, [approval_event(wait)])
 
     def await_external(self, run_id, epoch, step_id, event_type, correlation_key, payload_schema):
@@ -568,6 +569,8 @@ class HumanDecisions:
             return self.store.private.open(run_id, "proposal", wait.private_proposal)["event"]
 
     def reconcile(self, run_id, command, context):
+        from compass_agent.runtime.commands import control_run, has_unresolved_execution
+
         payload = {
             "kind": "reconcile",
             "runId": str(run_id),
@@ -587,28 +590,42 @@ class HumanDecisions:
                 or action is None
                 or wait.run_id != run_id
                 or action.run_id != run_id
+                or wait.kind != "reconciliation"
+                or wait.expectation.get("actionId") != str(action.id)
+                or wait.step_id != action.step_id
                 or wait.proposal_sha256 != action.proposal_sha256
             ):
                 raise ModelError("not_found", 404)
             if run.version != command.expected_version:
                 raise ModelError("version_conflict", 409)
-            if run.status not in {"waiting", "paused", "cancelling"}:
+            if wait.status != "pending" or run.status not in {"waiting", "paused", "cancelling"}:
                 raise ModelError("state_conflict", 409)
             code = "effect_unconfirmed"
-            if action.receipt is not None and action.state == "applied":
-                action.state, action.updated_at = "applied", now()
-                if run.status != "cancelling":
+            events = []
+            job = self.store.scheduler.job(tx, run_id) if self.store.scheduler else None
+            if (
+                action.receipt is not None
+                and action.state == "applied"
+                and (job is None or job.status == "parked")
+                and run.execution_epoch is None
+                and run.cleanup_status not in {"pending", "unconfirmed"}
+                and run.reason_code == "execution_unknown"
+                and not has_unresolved_execution(tx, run.id, settling_wait=wait.id)
+            ):
+                wait.status, wait.decided_at = "canceled", now()
+                events.append(approval_event(wait))
+                if run.status == "cancelling":
+                    events.extend(control_run(self.store, tx, session, run, "cancel"))
+                elif self.store.scheduler:
+                    # enqueue checks capacity while the parked Run is still blocked.
+                    events.append(self.store.scheduler.enqueue(tx, session, run))
+                else:
                     run.status, run.reason_code, run.recovery_status = (
                         "paused",
                         "effect_confirmed",
                         "ready",
                     )
                 code = "effect_confirmed"
-                if wait.kind == "reconciliation" and wait.status == "pending":
-                    wait.status, wait.decided_at = "canceled", now()
-            events = []
-            if self.store.scheduler and code == "effect_confirmed" and run.status != "cancelling":
-                events.append(self.store.scheduler.enqueue(tx, session, run))
             self.store.outbox(tx, session, run, events)
             result = {
                 "runId": str(run.id),

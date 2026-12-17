@@ -3,6 +3,7 @@ import { existsSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
+const GUIDE_SOURCE = "apps/home/public/follow-along/index.html";
 const EXTERNAL_HREF = /^(?:[a-z][a-z0-9+.-]*:|\/|#)/i;
 
 // Bundle only the local dependencies explicitly declared for a single-file download.
@@ -88,9 +89,10 @@ export async function prepareLessonResources(app, lessonNumber) {
     const artifactFiles = lesson.artifacts.flatMap((artifact) => {
       const editions = artifact.markdown ? [artifact, artifact.markdown] : [artifact];
       return editions.map((edition) => ({
-        source: useReference
-          ? path.join(reference, "lessons", String(lesson.number), path.basename(edition.href))
-          : path.resolve(app, "../..", edition.source),
+        source:
+          useReference && edition.source !== GUIDE_SOURCE
+            ? path.join(reference, "lessons", String(lesson.number), path.basename(edition.href))
+            : path.resolve(app, "../..", edition.source),
         sourceRel: edition.source ? path.posix.normalize(edition.source) : undefined,
         inlineAssets: useReference
           ? undefined
@@ -128,6 +130,28 @@ export async function prepareLessonResources(app, lessonNumber) {
       continue;
     }
     const rawHtml = await readFile(source, "utf8");
+    // The interactive manual owns its chapter bar and links to the shared guide assets.
+    if (sourceRel === GUIDE_SOURCE) {
+      const root = path
+        .relative(path.dirname(destination), path.join(app, "public/follow-along"))
+        .split(path.sep)
+        .join("/");
+      const manual = rawHtml.replace(/href=(["'])([^"']+)\1/g, (match, quote, href) =>
+        EXTERNAL_HREF.test(href) ? match : `href=${quote}${root}/${href}${quote}`,
+      );
+      // The downloaded HTML travels without the adjacent lesson pages and ZIP.
+      const offlineLinks = `<script>
+        if (location.protocol === "file:") {
+          const site = "https://shanggqm.github.io/compass/";
+          for (const a of document.querySelectorAll('a[href^="${root}/"]')) {
+            const file = a.getAttribute("href").slice("${root}/".length);
+            a.href = site + (a.hasAttribute("download") ? "follow-along/" + file : "practice/?page=" + encodeURIComponent(file));
+          }
+        }
+      </script>`;
+      await writeFile(destination, manual.replace("</body>", offlineLinks + "</body>"));
+      continue;
+    }
     if (rawHtml.includes("../../_design/")) needsReviewDesignAssets = true;
     let html = rawHtml
       .replace(

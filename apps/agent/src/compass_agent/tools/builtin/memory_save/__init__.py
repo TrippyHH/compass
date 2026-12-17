@@ -17,7 +17,12 @@ class Save(Arguments):
         max_length=500,
         description="精炼的一条偏好、例外或经验，保留用户给出的时间范围，至多 500 字。",
     )
-    memory_type: MemoryType = Field(description="记忆类型，分开保存偏好与有期限的业务背景。")
+    memory_type: MemoryType = Field(
+        description=(
+            "个人档案统一选 personal_profile。"
+            "其他事项按偏好、约定、经验或有期限的业务背景分别选择类型。"
+        )
+    )
     scope_level: Literal["user", "workspace"] = Field(
         json_schema_extra={"enum": ["user"]},
         description="选择 user，记忆保存在当前用户的个人列表。",
@@ -32,12 +37,17 @@ class Save(Arguments):
         None,
         max_length=8,
         description=(
-            "关联主题或实体，使用 prefix:value 格式，至多八个。"
-            "偏好使用 topic:具体偏好事项；修订时沿用。"
+            "使用 prefix:value 格式，至多八个。偏好使用 topic:具体偏好事项，修订时沿用。"
+            "仅在用户明确限定适用范围时，按需标注 region:地区、channel:渠道、"
+            "entity:实体或 scene:场景。"
         ),
     )
     replaces_id: str | None = Field(
-        None, max_length=36, description="明确替代一条已有记忆时，填写从个人记忆读取的原记录 UUID。"
+        None,
+        max_length=36,
+        description=(
+            "修订已有记忆时填写已读取的原记录 UUID。更新个人档案时填当前档案 ID，首次建立时省略。"
+        ),
     )
 
 

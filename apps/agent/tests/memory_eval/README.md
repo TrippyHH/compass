@@ -1,6 +1,10 @@
 # 普通 Chat 记忆对照评测
 
-## 当前 Retail 评测集
+## 第 34 课独立四层对照
+
+[960 配对实验](../../../../mai-specs/960-memory-search-application/test/README.md)按业务意图比较新旧版本，每版四组，另含背景应用变体。固定查询的排序回放使用本目录的 `rank_replay.py`，生产进程不导入评测代码。
+
+## Retail v2 工具
 
 [Retail v2 题库](../../../../mai-specs/962-lesson-34-memory-recall-reasoning/test/retail-gold-v2.json) 包含普通问题、逐字段参考答案、记忆种子及每题应使用的条目。从仓库根目录运行。将本机教学平台管理员口令通过环境变量 `WEB_FIXTURE_PASSWORD` 注入。Web、Agent 和 Memory 指向同一套本机服务，向量使用 Agent 配置的 1,024 维 Provider。
 

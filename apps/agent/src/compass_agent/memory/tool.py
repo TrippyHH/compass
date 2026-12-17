@@ -36,6 +36,7 @@ def memory_tool(
     prepare_approval=None,
 ) -> ToolSpec:
     schema = compact_json_schema(arguments.model_json_schema())
+    policy = ToolPolicy("local_artifact" if writes else "read_only")
 
     def definition(_catalog):
         parameters = schema
@@ -92,8 +93,17 @@ def memory_tool(
                 )
 
         async def execute(raw, execution):
+            journal = current_execution.get()
+            binding = getattr(journal, "context_binding", None) or {}
+            # recorded() enters a per-call scope. All calls on this branch share a limit.
+            path = execution_path.get()
+
             async def invoke():
                 try:
+                    if name == "memory_search" and binding.get("memoryReadPolicy") == 1:
+                        from compass_agent.memory.search_rounds import claim_search
+
+                        await claim_search(journal, path, execution, raw)
                     result = await operation(client, raw, execution)
                 except MemoryServiceError as exc:
                     if exc.status == 404 and name == "memory_get":
@@ -136,9 +146,12 @@ def memory_tool(
                         "payload": error.payload(),
                     }
                 except ActionableToolRejected as exc:
+                    # These are settled read-only decisions. A batch-level rejection
+                    # would cancel the original query racing its duplicate.
+                    settled = exc.code in {"duplicate_search", "search_rounds_exhausted"}
                     return {
-                        "status": "rejected",
-                        "cleanup": "not_started",
+                        "status": "error" if settled else "rejected",
+                        "cleanup": "confirmed" if settled else "not_started",
                         "reason_code": exc.code,
                         "payload": exc.error.payload(),
                     }
@@ -158,7 +171,7 @@ def memory_tool(
         return RegisteredTool(
             name,
             definition(catalog),
-            ToolPolicy("local_artifact" if writes else "read_only"),
+            policy,
             InProcessBinding(execute),
             parse_arguments,
             authorize,
@@ -174,6 +187,7 @@ def memory_tool(
         definition,
         lambda catalog: catalog.memory is not None,
         context_factory=register,
+        bound_policy=policy,
         public_projection="status_only",
         classify_intent=writes,
         governance=ToolGovernance(

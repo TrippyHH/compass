@@ -59,9 +59,7 @@ def ignore_context(project):
 
 
 def source_files(repo, record, part, fetch=None):
-    feature, blobs = collect(
-        repo, record["source"], record["lesson"], part, fetch=fetch
-    )
+    feature, blobs = collect(repo, record["source"], record["lesson"], part, fetch=fetch)
     if feature != record["feature"]:
         raise ValueError("参考资料与准备记录的 Feature 不一致")
     return blobs
@@ -130,9 +128,7 @@ def references(project, record, route=None, *, fetch=None):
                 "design/TECH_DESIGN.v2.md" if n == 11 else "design/TECH_DESIGN.md"
             )
         info["missing_files"] = []
-        files = sync_files(
-            project, record, product | design, False, info["missing_files"]
-        )
+        files = sync_files(project, record, product | design, False, info["missing_files"])
         return files, info
     sync_files(project, record, product | design, True)
     return list(product), info
@@ -140,9 +136,7 @@ def references(project, record, route=None, *, fetch=None):
 
 def save(path, state):
     path.parent.mkdir(parents=True, exist_ok=True)
-    with NamedTemporaryFile(
-        "w", encoding="utf-8", dir=path.parent, delete=False
-    ) as out:
+    with NamedTemporaryFile("w", encoding="utf-8", dir=path.parent, delete=False) as out:
         json.dump(state, out, ensure_ascii=False, indent=2)
         out.write("\n")
     os.replace(out.name, path)
@@ -165,12 +159,37 @@ def read(path, project, n, mode):
     if data.get("context") != f"course-context/L{n}/{data['source'][:12]}":
         raise ValueError("准备记录中的资料目录不符")
     check_base(project, data["start"])
-    if (
-        mode == "selective"
-        and data["source"] in git(project, "rev-list", "HEAD").splitlines()
-    ):
+    if mode == "selective" and data["source"] in git(project, "rev-list", "HEAD").splitlines():
         raise ValueError("当前练习已经包含本课交付代码，请核对练习目录")
+    if data["source"] != data["main"]:
+        raise ValueError("旧记录使用完成标签。请保留个人工程，在独立父目录准备主线规格后核对差异。")
     return data
+
+
+def prompt_source(project, n, repo, main):
+    """Reuse a verified Prompt snapshot. Never infer the version from today's main."""
+    note = local(project, f"course-context/L{n}/准备记录.md")
+    if not note.exists():
+        return main
+    text = note.read_text(encoding="utf-8")
+
+    def field(name):
+        values = re.findall(rf"^{name}:[ \t]*(.+)$", text, re.M)
+        if len(values) != 1:
+            raise ValueError(f"请核对准备记录.md 中唯一的 {name} 行，保留原版本")
+        return values[0].strip()
+
+    source, start = field("main"), field("start")
+    if field("branch") != branch(project):
+        raise ValueError("准备记录.md 与当前分支不符，请核对练习工程")
+    if not all(re.fullmatch(r"[0-9a-f]{40}|[0-9a-f]{64}", sha) for sha in (source, start)):
+        raise ValueError("请核对准备记录.md 的 main 和 start 完整提交号")
+    check_base(project, start)
+    if git(repo, "merge-base", main, source) != source:
+        raise ValueError("准备记录.md 中的资料提交不在参考库主线，请核对原版本")
+    if not local(project, f"course-context/L{n}/{source[:12]}").is_dir():
+        raise ValueError("准备记录.md 与本课资料快照目录不符，请核对原版本")
+    return source
 
 
 def prepare(project, mode, args):
@@ -179,26 +198,20 @@ def prepare(project, mode, args):
         repository(project)
         check_base(project, None)
     elif mode == "continuous" and n != 11:
-        raise ValueError(
-            "找不到个人工程，请指定已有进度，从第 11 课开始，或选择按课选练"
-        )
+        raise ValueError("找不到个人工程，请指定已有进度，从第 11 课开始，或选择按课选练")
     repo, main = reference(project.parent, args.offline)
+    if project.exists():
+        main = prompt_source(project, n, repo, main)
     label, source, base, base_sha = "main", main, None, None
     if mode == "selective":
-        base = lesson_tag(repo, main, n - 1, args.base_tag)
+        base = lesson_tag(repo, main, n, args.base_tag)
         base_sha = tag_commit(repo, base, args.offline)
-        # L11 and L15 have a starting scaffold but no published lesson-end tag.
-        if n not in (11, 15) or args.ref_tag:
-            label = lesson_tag(repo, main, n, args.ref_tag)
-            source = tag_commit(repo, label, args.offline)
         if source == base_sha:
-            raise ValueError("练习起点与交付版本相同，请复核标签")
+            raise ValueError("练习起点与规格主线提交相同，请复核标签")
     elif not project.exists():
         base = START
         base_sha = tag_commit(repo, base, args.offline)
-    feature, _ = collect(
-        repo, source, n, "spec", fetch=None if args.offline else fetch_lfs
-    )
+    feature, _ = collect(repo, source, n, "spec", fetch=None if args.offline else fetch_lfs)
     if not project.exists():
         create(
             repo,
@@ -254,12 +267,8 @@ def verification_inputs(project, test):
         "conftest.py",
         f":(literal){test}",
     )
-    changed = git(
-        project, "diff", "--name-only", "-z", "--no-renames", "HEAD", "--", *scope
-    )
-    added = git(
-        project, "ls-files", "--others", "--exclude-standard", "-z", "--", *scope
-    )
+    changed = git(project, "diff", "--name-only", "-z", "--no-renames", "HEAD", "--", *scope)
+    added = git(project, "ls-files", "--others", "--exclude-standard", "-z", "--", *scope)
     names = set((changed + added).split("\0")) - {""}
     # The selected test may be a personal, ignored file outside the standard tree.
     if not git(project, "ls-files", "--", f":(literal){test}"):
@@ -340,16 +349,13 @@ def verify(project, path, data, args):
     # Vitest prints separate totals for test files and individual tests.
     output = re.sub(r"\x1b\[[0-9;]*m", "", result.stdout)
     summary_pattern = (
-        r"^\s*(?:=+\s*)?\d+ (?:failed|passed|skipped|deselected|xfailed|xpassed|errors?|warnings?)\b"
+        r"^\s*(?:=+\s*)?\d+ (?:failed|passed|skipped|"
+        r"deselected|xfailed|xpassed|errors?|warnings?)\b"
         if name.endswith(".py")
         else r"^\s*Tests\s+"
     )
     summary = next(
-        (
-            line
-            for line in reversed(output.splitlines())
-            if re.match(summary_pattern, line)
-        ),
+        (line for line in reversed(output.splitlines()) if re.match(summary_pattern, line)),
         "",
     )
     passed = re.search(r"\b([1-9]\d*) passed\b", summary)
@@ -401,9 +407,9 @@ def run(args):
     if project.is_symlink():
         raise ValueError("请使用实际工程目录")
     path = local(project, f"course-context/L{n}/preparation.json")
-    if (args.base_tag or args.ref_tag) and (
-        mode != "selective" or path.exists() or args.action != "prepare"
-    ):
+    if args.ref_tag:
+        raise ValueError("规格统一取首次准备时的 main 提交，请省略 --ref-tag")
+    if args.base_tag and (mode != "selective" or path.exists() or args.action != "prepare"):
         raise ValueError("手选标签只适用于首次按课选练，已准备的课程沿用原资料版本")
     existing = project.exists()
     if args.action == "prepare" and not path.exists():
@@ -416,9 +422,7 @@ def run(args):
     handoff = {}
     if args.action == "prepare":
         ignore_context(project)
-        files, handoff = references(
-            project, data, fetch=None if args.offline else fetch_lfs
-        )
+        files, handoff = references(project, data, fetch=None if args.offline else fetch_lfs)
         if not path.exists():
             save(path, data)
     elif args.route:

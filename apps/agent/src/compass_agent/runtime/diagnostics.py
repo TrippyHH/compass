@@ -155,7 +155,9 @@ class RuntimeDiagnostics:
                 tenantId=tenant_id,
                 limits=scheduler.limits(tenant_id),
                 jobs=jobs,
-                backlog=sum(v for k, v in jobs.items() if k != "done"),
+                backlog=scheduler.count(
+                    tx, ("ready", "leased", "reclaiming", "parked"), tenant_id, exclude_blocked=True
+                ),
                 occupied=jobs["leased"] + jobs["reclaiming"],
                 settledTokens=settled_tokens,
                 settledCostMicrousd=None if unpriced else settled_cost,

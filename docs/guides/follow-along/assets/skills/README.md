@@ -4,28 +4,27 @@
 
 在 Codex 桌面端打开练习父目录。输入 `@`，搜索并选中下面的 Skill，再补充任务。第一次使用新电脑时，可先用 `@compass-bootstrap` 完成第 10 课的公共软件、应用库与零售库准备。已有环境直接从第一步开始。
 
-## 第一步　准备当课工程
+## 第一步　选 A 或 B，准备当课工程
 
-```text
-@compass-prepare 准备第 24 课
-```
-
-[当课准备](compass-prepare/SKILL.md) 自动识别练习工程，核对起点，按固定版本把课程背景、原始输入、需求目录和可用的设计目录复制到 `course-context/L24/提交短号/`。已有代码与个人规格保持原样。只有工程归属不清时才需要指明目标。
+第 11 课首次开工，A 和 B 都从 `v0.0.1` 脚手架开始。根据你以后想怎样接着练，选择一条指令。
 
 | 你的情况 | 操作示例 |
 | --- | --- |
-| 从初始脚手架连续跟课 | `@compass-prepare 第 11 课` |
-| 接着个人进度 | `@compass-prepare 继续第 12 课` |
-| 只挑一节练习 | `@compass-prepare 选练第 24 课` |
+| A 连续跟课，后续各课接着 `compass-mine` 里的个人实现做 | `@compass-prepare 从第 11 课开始连续跟课` |
+| B 单独选练，把这一课的练习保存在 `compass-l11` | `@compass-prepare 选练第 11 课` |
 
-连续跟课沿用 `compass-mine` 或已有的 `compass-mind`。选练第 24 课在 `compass-l24` 从指定的第 23 课检查点开始。参考仓库 `compass-ref` 与练习工程分开。
+[当课准备](compass-prepare/SKILL.md) 会核对起点，把课程背景、原始输入、需求目录和可用的设计目录按固定版本复制到练习工程的 `course-context/L11/提交短号/`。已有代码与个人规格保持原样。A 也能沿用已有的 `compass-mind`。老师的 `compass-ref` 单独保留作对照。
 
-## 第二步　任选一种方式创建个人需求
+已有明确进度时，也可以只发送 `@compass-prepare 准备第 11 课`。如有多个可用工程，请说明要沿用哪个目录。
+
+## 第二步　选 X 或 Y，创建个人需求
+
+核对练习目录和起点测试结果。测试通过后，在同一会话发下面两条指令中的一条。A 和 B 都能搭配 X 或 Y。
 
 | 选一种 | 发给 AI | 自动完成 |
 | --- | --- | --- |
-| [自主设计](compass-from-prd/SKILL.md) | `@compass-from-prd 第 24 课` | 建立个人 Feature，带入课程 BRIEF、上下文和完整的 `spec/`，保留原型与配图。 |
-| [适配老师的方案](compass-from-design/SKILL.md) | `@compass-from-design 第 24 课` | 带入相同的前期资料与 `spec/`，再复制整个 `design/`，包括专项设计、阅读页和嵌套附件。 |
+| [X 从产品需求文档（PRD）自己设计](compass-from-prd/SKILL.md) | `@compass-from-prd 第 11 课` | 建立个人需求目录（Feature），带入课程简报、上下文和完整的 `spec/`，保留原型与配图。 |
+| [Y 适配老师的方案](compass-from-design/SKILL.md) | `@compass-from-design 第 11 课` | 带入相同的前期资料与 `spec/`，再复制整个 `design/`，包括专项设计、阅读页和嵌套附件。 |
 
 同一会话能确定课次时，直接输入 Skill 名即可。两个入口都在内部调用 My AI Infra 的 `my-create-feature`，完成编号和登记，再由跟课脚本按阶段同步目录。重复调用会沿用同课同路线的个人需求，保留已编辑的副本。换路线使用独立的个人 Feature。资料就绪后，课程 Skill 到此结束。
 
@@ -49,6 +48,12 @@
 | 代码评审 | `@my-review-code 评审本批改动。` |
 
 想先看阅读方法，可参考[从课程 PRD 到个人 PRD](compass-prepare/references/requirements.md)。
+
+## 继续练习
+
+- **继续第 11 课时**，回到原有工程和个人需求。换过会话可以说「我在 compass-mine 里按 X 路线练第 11 课，请查看上次改动和测试记录，告诉我下一步从哪里接。」按自己的选择替换工程和路线。
+- **连续跟课进入第 12 课时**，保存当前进度，发送 `@compass-prepare 沿用 compass-mine，继续第 12 课`。
+- **按课选练换课时**，用 `@compass-prepare` 指明新课号和选练意图。工具会保留 `compass-l11`，按目标课指定的前置检查点准备独立工程。
 
 ## 使用条件
 

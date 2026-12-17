@@ -43,6 +43,24 @@ class RecoveryStop(BaseException):
         self.reason = reason
 
 
+def _cleanup_fields(receipt):
+    """Persist resource evidence independently of the protected tool output."""
+    if not isinstance(receipt, dict) or receipt.get("cleanup") not in (
+        "confirmed",
+        "not_started",
+        "remote_managed",
+        "unconfirmed",
+    ):
+        return {}
+    fields = {"cleanup": receipt["cleanup"]}
+    if receipt.get("reason_code") in (
+        "sandbox_cleanup_unconfirmed",
+        "sandbox_command_unconfirmed",
+    ) and receipt.get("execution_id"):
+        fields["sandboxExecutionId"] = receipt["execution_id"]
+    return fields
+
+
 def checkpoint_digest(value):
     return digest(
         {
@@ -950,6 +968,25 @@ class ExecutionJournal:
                     raise RecoveryStop("action_conflict")
                 action.state, action.updated_at = "unknown", now()
 
+    def bind_sandbox(self, tx, run_id, execution_id):
+        """Fence a new reservation and save the command ID before remote dispatch."""
+        _, run = self.store.lock(tx, self.run_id)
+        self.store.require_epoch(run, self.epoch)
+        if run.id != run_id or run.status != "running":
+            raise ModelError("execution_fenced", 409)
+        attempt_id = self.active_attempt.get()
+        if attempt_id is None:
+            return
+        attempt = tx.get(AgentAttempt, attempt_id)
+        if attempt is None or attempt.run_id != run.id or attempt.execution_epoch != self.epoch:
+            raise ModelError("execution_fenced", 409)
+        step = tx.get(AgentStep, attempt.step_id)
+        # An enclosing workflow or batch can dispatch several independent tools.
+        if step.kind == "tool" and step.definition_snapshot.get("environment") == "sandbox":
+            if attempt.status != "dispatched" or attempt.receipt.get("sandboxExecutionId"):
+                raise ModelError("attempt_conflict", 409)
+            attempt.receipt = {**attempt.receipt, "sandboxExecutionId": str(execution_id)}
+
     def accept(
         self,
         step_id,
@@ -1013,6 +1050,8 @@ class ExecutionJournal:
             continuations[str(attempt.id)] = value["continuation"]
             value = {**value, "continuation": None}
         attach_queries(attempt)
+        if step.kind == "tool":
+            attempt.receipt = {**_cleanup_fields(value.get("result")), **attempt.receipt}
         attempt.output_content = self.store.private.seal(run.id, "attempt-output", value)
         attempt.output_sha256 = digest(value)
         attempt.status, attempt.finished_at = "completed", now()
@@ -1127,14 +1166,19 @@ class ExecutionJournal:
             return self.store.scheduler.accepted_boundary(tx, run, step)
         return False
 
-    def unknown(self, attempt_id, *, sandbox_execution_id=None):
+    def unknown(self, attempt_id, *, sandbox_execution_id=None, cleanup=None):
         with self.store.transaction() as tx:
             _, run = self.store.lock(tx, self.run_id)
             attempt = tx.get(AgentAttempt, attempt_id)
             if attempt is None or attempt.run_id != run.id or attempt.execution_epoch != self.epoch:
                 return
             attach_queries(attempt)
-            if run.status == "cancelling" and sandbox_execution_id:
+            # A late callback cannot undo confirmation by the recovery worker.
+            if attempt.status not in {"dispatched", "unknown", "incomplete"}:
+                return
+            if cleanup and attempt.receipt.get("cleanup") != "confirmed":
+                attempt.receipt = {**attempt.receipt, "cleanup": cleanup}
+            if sandbox_execution_id and not attempt.receipt.get("sandboxExecutionId"):
                 attempt.receipt = {**attempt.receipt, "sandboxExecutionId": sandbox_execution_id}
             if run.execution_epoch == self.epoch and attempt.status == "dispatched":
                 attempt.status, attempt.error_code = "unknown", "execution_unknown"
@@ -1162,6 +1206,10 @@ class ExecutionJournal:
                     action.state, action.updated_at = "denied", now()
             attempt.status, attempt.finished_at = "canceled", now()
             attempt.error_code = "user_canceled"
+            attempt.receipt = {
+                **attempt.receipt,
+                "cleanup": "not_started" if before_dispatch else "confirmed",
+            }
 
     async def local_read(self, key, inputs, operation, *, kind="tool", yield_boundary=True):
         step, attempt, saved = await asyncio.to_thread(
@@ -1279,7 +1327,7 @@ class ExecutionJournal:
         capture_token = query_facts.set((attempt_id, []) if kind == "tool" else None)
         tool_finished = False
         model_finished = False
-        sandbox_execution_id = None
+        cleanup_fields = {}
         accepted = False
         try:
             with execution_scope(key, absolute=True):
@@ -1301,11 +1349,7 @@ class ExecutionJournal:
                     and receipt.get("cleanup") in {"confirmed", "not_started", "remote_managed"}
                     for receipt in receipts
                 )
-                if (
-                    isinstance(encoded, dict)
-                    and encoded.get("reason_code") == "sandbox_cleanup_unconfirmed"
-                ):
-                    sandbox_execution_id = encoded.get("execution_id")
+                cleanup_fields = _cleanup_fields(encoded)
             continuation = None
             if (
                 isinstance(encoded, dict)
@@ -1361,7 +1405,10 @@ class ExecutionJournal:
             if not accepted:
                 await asyncio.shield(
                     asyncio.to_thread(
-                        self.unknown, attempt_id, sandbox_execution_id=sandbox_execution_id
+                        self.unknown,
+                        attempt_id,
+                        sandbox_execution_id=cleanup_fields.get("sandboxExecutionId"),
+                        cleanup=cleanup_fields.get("cleanup"),
                     )
                 )
             if type(error) is asyncio.CancelledError and (model_finished or tool_finished):

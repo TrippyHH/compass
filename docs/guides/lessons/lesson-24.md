@@ -1,136 +1,215 @@
-# 第 24 课跟随开发指南：动态上下文选择与压缩
+# 第 24 课｜动态上下文选择与压缩
 
-> [← 上一课：第 23 课](./lesson-23.md) · [返回总指南](../README.md) · [下一课：第 25 课 →](./lesson-25.md)
+《企业级Agent工程架构实战营》 · Compass 跟随开发手册
 
-| 项                | 内容                                                                                                                                                           |
-| ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **本课目标**      | 实现大工具结果落盘外置与按需回读、按当前问题动态选择相关历史轮次，以及在上下文窗口接近水位时执行结构化摘要压缩并接回最近完整轮，保证关键事实不丢、任务质量不降 |
-| **唯一 SDD 目录** | `mai-specs/972-lesson-24-context-selection-compression`                                                                                                        |
-| **在线图解方案**  | https://shanggqm.github.io/compass/resources （左侧选第 24 课）                                                                                                |
-| **涉及子系统**    | `apps/agent`（上下文水位计算、大工具结果外置与回读工具、历史选择器与摘要压缩器）、`apps/web`（长对话展示与提示）                                               |
-| **数据库变更**    | 本课无新表迁移（沿用 Web `0010_knowledge_library`、Agent `0018_semantic_cleanup`）                                                                             |
-| **前置基线**      | 连贯流：个人 `my/L23-done` ｜ **直切流：`lesson-23-checkpoint-20261122`**                                                                                      |
+## 本课目标概述
 
----
+第 23 课已经实现了企业知识库和多轮检索，本课要让 Agent 在检索结果越来越多、对话越来越长时，仍能找到回答当前问题所需的信息。
 
-## Step 1：确定起点与代码分支
+- **Agent 工具执行模块**保存大体量的工具结果，只向模型发送预览和引用，支持按需回读原文。
+- **Agent 上下文模块**根据当前问题筛选历史对话，保留最近几轮的完整内容。
+- **Agent 上下文模块**按模型窗口计算可用预算，接近上限时裁剪工具预览，将较早的对话压缩成摘要。
+- **Web 分析页面**在执行时间线中展示“整理上下文”步骤，在查询摘要中标明结果是完整保存、部分保存还是已截断。
 
-- **方式 A（连贯演进流）**：继续在个人开发分支 `my-practice`（基于 `my/L23-done`）开发。
-- **方式 B（单课直切流｜基于第 23 课官方检查点起步）**：
-  ```bash
-  git fetch --all --tags
-  git checkout -b practice/lesson-24 lesson-23-checkpoint-20261122
-  pnpm install --frozen-lockfile
-  pnpm setup
-  mai sync
-  ```
+第一次练第 24 课，先选工程 A/B，再选设计方式 X/Y。在同一会话分两次发送指令。已有个人需求时，直接从第 3 节继续。换过会话时，先看第 6 节。
 
----
+## 01 准备第 24 课工程
 
-## Step 2：本课环境变量（`.env`）与前置依赖
+**代码和规格分开取。** 选练从第 23 课完成标签开分支，连续跟课接着自己的代码做。从老师仓库的 `main` 取第 24 课规格，首次准备时记下提交号，之后沿用这一版。
 
-- **连贯流（从 `my/L23-done` 继续）**：本课无新增环境变量，确认根 `.env` 中以下两项保持开启且目录可写：
-  ```dotenv
-  COMPASS_CONTEXT_RUNTIME_ENABLED=true
-  COMPASS_CONTEXT_OPTIMIZATION_ENABLED=true
-  COMPASS_CONTEXT_RESULTS_ROOT=work/runtime/tool-results
-  ```
-- **直切流（刚从 `lesson-23-checkpoint-20261122` 切入）**：用 `diff -u .env.example .env` 核对并补齐 `COMPASS_RUNTIME_STATE_KEY`（独立 Fernet 密钥）、Redis、Scheduler、`COMPASS_WEB_AUTHZ_URL`、`COMPASS_SEMANTIC_WORKSPACES`，如尚未初始化沙箱先运行 `pnpm sandbox init`。
+需要联调时再查[各课配置与数据](../references/integration.md)。
 
----
+在 Codex 打开**练习父目录**，让 AI 能同时找到课程工具、参考库和你的工程。输入 `@`，选中 `compass-prepare`，再补上课号和跟课方式。
 
-## Step 3：本课数据库结构、迁移 SQL 与前置数据
+> **获取跟课工具包，确认 Skill 可用**
+>
+> [获取跟课工具包](../follow-along/README.md)。解压后打开 `compass-practice`，确认里面有 `.agents/skills` 和 `.agents/prompts`。旧版选练工具会从完成标签取资料。已装旧版的同学可在单独的父目录使用新版，保留原工程。
+>
+> 准备工程需要 Git、Git LFS 和课程仓库访问权限。新电脑需要搭建公共环境时，先发下面这条指令。已有环境可以跳过。
+>
+> ```text
+> @compass-bootstrap 准备公共开发环境和零售数据库。
+> ```
+>
+> 课程 Skill 负责准备工程和资料。下一步创建个人需求还要用 My AI Infra 的 `my-create-feature`。如果搜不到，先核对安装位置和当前工作区。
 
-- **本课迁移变化**：Web 保持 `0010_knowledge_library`，Agent 保持 `0018_semantic_cleanup`（无新迁移）。
-- **连贯流注意**：本课依赖各模型的上下文窗口上限元数据，若你在 L20 期间未补做 `976-runtime-model-metadata`（`0013_model_generation_profile.py`），请先确认模型配置具备输入/输出 Token 上限字段。
-- **直切流数据库对齐（基于 `lesson-23-checkpoint-20261122`）**：
-  - 如为新分库（推荐，避免与旧分支冲突），在 `.env` 将库名改为 `compass_web_l24` 与 `compass_agent_l24`（`PROVISION_DATABASE_URL` 仍指 `/compass`，`COMPASS_REDIS_URL` 可换 `/1`），然后执行：
-    ```bash
-    pnpm db:up
-    pnpm db:provision -F web
-    pnpm db:provision -F agent
-    pnpm db:migrate
-    pnpm db:seed
-    # 新库按需导入教学账号与三版语义包：
-    pnpm db:seed -F web -- --fixture teaching
-    pnpm db:seed -F web -- --fixture retail-semantics
-    pnpm db:seed -F web -- --fixture retail-semantics-v2
-    pnpm db:seed -F web -- --fixture retail-semantics-v3
-    ```
-  - 首次启动后别忘到 Web「平台管理 → PromptOps」导入随包提示词并发布快照 `S001`。
-
----
-
-## Step 4：读懂本课设计并准备 SDD 规格上下文
-
-### 4.1 必读文档
-
-从 `../compass-ref/mai-specs/972-lesson-24-context-selection-compression/` 阅读：
-
-1. `BRIEF.md`
-2. `design/TECH_DESIGN.html`（离线图解版，重点看「大结果外置 → 历史选择 → 阈值摘要压缩」三层漏斗）
-3. `spec/PRD.md`（`AC-01` ～ `AC-06`）
-4. `design/TECH_DESIGN.md`、`review/design_review.md`
-
-### 4.2 复制当课 SDD（路径 B 使用）
-
-```bash
-mkdir -p mai-specs/972-lesson-24-context-selection-compression/review
-cp ../compass-ref/mai-specs/972-lesson-24-context-selection-compression/BRIEF.md \
-   mai-specs/972-lesson-24-context-selection-compression/
-cp -R ../compass-ref/mai-specs/972-lesson-24-context-selection-compression/spec \
-      ../compass-ref/mai-specs/972-lesson-24-context-selection-compression/design \
-      mai-specs/972-lesson-24-context-selection-compression/
-cp ../compass-ref/mai-specs/972-lesson-24-context-selection-compression/review/design_review.md \
-   mai-specs/972-lesson-24-context-selection-compression/review/
-# 不要复制 IMPLEMENTATION.md 与 review/code_review.md；确保 BRIEF.md Phase 为 dev
-```
-
----
-
-## Step 5：动手实现（路径 A / 路径 B）
-
-### 推荐分批实施顺序（3 批）
-
-1. **批次 1（大工具结果外置与按需回读）**：超大工具返回写入 `COMPASS_CONTEXT_RESULTS_ROOT` 私有目录，向模型仅返回结构化预览与结果句柄，并提供按切片/关键词回读原件的工具。
-2. **批次 2（按问题动态选择历史轮次）**：多轮长会话中结合当前问题与 JEV / 轻量策略筛选真正相关的历史轮次，剔除无关噪音。
-3. **批次 3（高水位结构化摘要与热尾保留）**：基于模型真实上下文窗口计算预算水位，触及阈值时压缩远端历史为带关键数值/结论的结构化摘要，完整保留最近若干热尾轮次，并验证回退开关 `COMPASS_CONTEXT_OPTIMIZATION_ENABLED=false`。
-
-### 可直接复制的启动 Prompt（路径 B）
+### A · 接着自己的第 23 课做
 
 ```text
-请先阅读根 AGENTS.md 与 mai-specs/972-lesson-24-context-selection-compression/（BRIEF.md、spec/PRD.md、design/TECH_DESIGN.md、review/design_review.md）。
-当前分支尚未实现第 24 课。请先核对当前上下文组装与工具结果回传代码，给出 3 个分批实施计划供我确认；确认后调用 /my-implement-code 逐批落地并补齐单测，完成后调用 /my-review-code 审查。
+@compass-prepare 沿用 compass-mine，继续第 24 课。
 ```
 
----
+核对返回的目录和分支。代码应保留在你上次停下的位置，课程资料取自参考库固定的主线提交。如果个人工程用了别的名字，把指令里的目录名换成自己的。
 
-## Step 6：启动、验收、调优与打 Tag
+> **不用课程 Skill，复制这段 Prompt**
+>
+> ```text
+> 我要在 compass-mine 继续第 24 课。请保留当前分支和改动，核对上次进度并重跑已有回归。
+> 只在 compass-ref 更新课程资料，首次准备时固定老师 main 的提交号。
+> 从本课固定的主线提交取需求、原型和附件，保留相对路径，放在本地忽略的 course-context/L24/提交短号/，短号取主线提交号前 12 位。
+> 已有 preparation.json 或准备记录.md 时沿用原主线版本，记录冲突先停下核对。首次准备时在 course-context/L24/准备记录.md 分行填写真实值，保留已有记录。
+> main: 主线完整提交号
+> branch: 当前分支名
+> start: 准备前个人工程完整提交号
+> 返回工作目录、分支、资料位置和测试结果，先停在这里。
+> ```
 
-### 6.1 工程门禁与启动
+### B · 单独练第 24 课
 
-```bash
-pnpm format
-pnpm check
-pnpm build
-pnpm start --langfuse
-pnpm smoke --memory
+```text
+@compass-prepare 选练第 24 课。从 compass/L23-complete 创建练习工程，从老师 main 固定一份第 24 课规格。请分别返回代码起点和规格提交号。
 ```
 
-### 6.2 本课业务验收与调优要点
+第一次会创建 `compass-l24`，分支为 `practice/l24`。核对两个位置。
 
-1. **大结果外置按需回读**：让 Agent 查询一次返回上百行明细的 SQL 或大段文档，确认模型上下文中只注入精简预览与结果 ID，且在需要具体某行数据时能主动调用回读工具精准取出。
-2. **长会话动态选历史与压缩保真**：在同一会话连续追问 6～8 轮不同主题的经营问题（或在测试配置中调低触发水位），验证历史选择命中相关轮次、触发摘要压缩后仍能准确复述前面几轮的关键指标金额、日期与口径，不发生数值篡改。
-3. **对比优化前后 Token 消耗**：在 Langfuse 中对比开启与关闭 `COMPASS_CONTEXT_OPTIMIZATION_ENABLED` 时同题的输入 Token 增长曲线，按需微调预览阈值与压缩触发水位。
+- **练习代码**从 `compass/L23-complete` 起步。
+- **第 24 课规格**从 `compass-ref` 的 `main` 取，快照保存在 `course-context/L24/提交短号/`。
 
-### 6.3 复盘对照与保存个人检查点
+已有练习保留原分支和修改。如果旧记录指向完成标签，先在独立目录取主线规格，对照后再决定如何更新个人文档。
 
-对比 `lesson-24-checkpoint-20261123`，重点复盘：**为什么先做大结果外置和历史选择、最后才触发摘要压缩，以及摘要模板怎样防止关键业务数字在压缩中失真**。完成后打标签：
+> **不用课程 Skill，复制这段 Prompt**
+>
+> ```text
+> 我要单独练第 24 课。请复用 compass-ref，缺少时从 https://github.com/shanggqm/compass.git 获取。
+> 首次准备时固定老师 main 的提交号，核实该版本逐课目录登记的选练起点。起点缺失、不匹配或标签不可用时停下，保留已有工程。
+> 首次从 compass/L23-complete 创建独立工程 compass-l24 和分支 practice/l24，不绑定老师的远端。已有工程保留分支与修改。
+> 从本课固定的主线提交取需求、原型和附件，保留相对路径，放在本地忽略的 course-context/L24/提交短号/，短号取主线提交号前 12 位。
+> 已有 preparation.json 或准备记录.md 时沿用原主线版本，记录冲突先停下核对。首次准备时在 course-context/L24/准备记录.md 分行填写真实值，保留已有记录。
+> main: 主线完整提交号
+> branch: 当前分支名
+> start: 准备前个人工程完整提交号
+> 新工程先准备依赖。运行起点已有的相关测试，返回目录、分支、代码起点、规格提交号和测试结果，先不写代码。
+> ```
 
-```bash
-git add -A
-git commit -m "feat(practice): 完成第 24 课动态上下文选择与压缩"
-git tag my/L24-done
+### 等 AI 返回，再发下一条
+
+确认**练习目录正确、资料版本明确、起点测试通过**。如果准备失败，留在当前会话继续排查，保留已有工程。
+
+> **目录、版本或测试有问题时怎么问？**
+>
+> ```text
+> 请只检查刚才第 24 课的准备结果。告诉我当前打开的目录、个人工程和参考库分别在哪里，资料取自哪个提交，哪一步失败了。给出保留现有进度的处理建议，先不要切分支、重建工程或修改业务代码。
+> ```
+>
+> 使用 Skill 时核对 `preparation.json` 的 `source` 与 `main` 是否指向同一提交。纯 Prompt 用户保留 `准备记录.md`。切回 Skill 时，先用 `@compass-prepare` 复用原工程和固定版本，重跑起点测试。工具包里的 Prompt 10 可以继续排查依赖和工具问题。
+
+- [ ] 已核对工程、资料版本和起点测试。
+
+## 02 给自己建一份第 24 课需求
+
+留在刚才的会话里。下面的建档 Skill 会调用 `my-create-feature` 分配个人编号。相同工程、课次和路线再次调用时，会复用已有需求。
+
+### X · 从 PRD 开始
+
+```text
+@compass-from-prd 第 24 课
 ```
 
-> [← 上一课：第 23 课](./lesson-23.md) · [返回总指南](../README.md) · [下一课：第 25 课｜长任务上下文治理 →](./lesson-25.md)
+使用纯 Prompt 时，下面的指令和工具包 **02B** 任选其一。建档后打开 AI 返回的个人 PRD，默认路径为 `spec/PRD.md`。有原型和配图时，按原目录查看附件。等你形成自己的方案后，再决定何时看老师的设计。
+
+> **不用课程 Skill，复制这段 Prompt**
+>
+> ```text
+> 请沿用刚才准备的第 24 课工程和固定的主线提交，先核对准备记录和起点测试，确认通过后按个人工程的建档规则创建或复用本课 X 路线的个人需求。带入课程背景、需求、原型和附件，先不读老师的设计与实现。保留我的个人编号和已有修改，返回个人目录及 PRD 路径后停下。
+> ```
+
+### Y · 从老师的技术方案开始
+
+```text
+@compass-from-design 第 24 课
+```
+
+使用纯 Prompt 时，下面的指令和工具包 **02A** 任选其一。建档后按 AI 返回的路径打开个人 PRD 和技术方案，默认分别为 `spec/PRD.md` 和 `design/TECH_DESIGN.md`。
+
+> **不用课程 Skill，复制这段 Prompt**
+>
+> ```text
+> 请沿用刚才准备的第 24 课工程和固定的主线提交，先核对准备记录和起点测试，确认通过后按个人工程的建档规则创建或复用本课 Y 路线的个人需求。从该主线提交补齐课程背景、完整 spec 和 design。保留附件、个人编号与已有修改。返回个人目录、PRD 和技术方案路径后停下。
+> ```
+
+### 记住接下来改哪份文件
+
+后续工作都指向 AI 返回的 **`mai-specs/个人编号-…/`**。`course-context/L24/` 留作资料快照，`compass-ref` 留作对照。起点中已有的课程草稿保留原样。
+
+页面切换 X/Y 只会更换说明。想在同一工程试另一条路线，再调用对应的建档 Skill。两份个人需求分开保存，代码仍在同一工作区。
+
+- [ ] 已找到个人需求目录，记下了路径。
+
+## 03 用 My AI Infra 按 SDD 流程开发
+
+从这一步开始，所有指令都围绕第 2 节返回的**个人需求目录**。SDD（规格驱动开发）的做法是先写清要做什么、怎么做、怎样算完成，再按确认的范围实现和检查。
+
+**确认需求 → 设计与评审 → 准备验收计划 → 实现与自测 → 代码评审**
+
+X 路线从个人 PRD 推导方案，Y 路线先对照自己的工程调整已有方案。已有可用文档就接着用。下面的指令按需逐条发送，每次看完结果再决定下一步。
+
+| 现在要做什么 | 发给 AI 的指令                                                                  |
+| ------------ | ------------------------------------------------------------------------------- |
+| 确认需求     | `@my-create-prd 把我们确认的范围和完成条件写入第 24 课个人 PRD，保留待讨论项。` |
+| 整理方案     | `@my-create-design 根据我的个人 PRD 和现有代码，整理或修订本课技术方案。`       |
+| 评审方案     | `@my-review-design 评审我的个人方案，列出需要我决定的问题，先不改代码。`        |
+| 准备验收计划 | `@my-create-test-plan 按已确认的范围更新验收计划，先给我看，暂不执行。`         |
+| 实现与自测   | `@my-implement-code 按评审后的方案实现我选定的范围，运行相关测试，记录结果。`   |
+| 代码评审     | `@my-review-code 对照个人需求和方案检查本次改动，列出遗漏和需要复测的地方。`    |
+
+需要分批时，自己决定每次的范围。处理完评审意见，重跑受影响的测试，再继续下一批或进入验收。
+
+> **只用 Prompt，怎么接着做？**
+>
+> 打开工具包的 `.agents/prompts/`，复制对应文件的全文，并附上课号和个人需求路径。
+>
+> - 02A 和 02B 只建档。确定方案后，如果需要写入取舍并评审，再用 02C。
+> - 开始实现用 03，继续已有工作用 06。
+
+## 04 开发完成后，执行验收
+
+打开个人 PRD 和测试计划，确认这次要验收的范围。可以自己逐项操作，也可以让 AI 按计划执行。第 3 节只准备了计划，这次要明确说“执行验收”。
+
+```text
+@my-create-test-plan 请在我的第 24 课练习工程中，按已确认的个人验收计划执行本次验收。逐项记录预期、实际结果和通过情况。需要我操作的步骤请单独列出。失败、跳过或环境不具备的项目，写明原因和复测方法。先不要提交或打标签。
+```
+
+**有问题时**，把失败项交给 `@my-implement-code` 修复，再请 `@my-review-code` 检查改动。重新执行失败项和相关回归，更新同一份验收记录。
+
+**可选 · 对照老师的实现**
+
+自己完成自测和首次评审后，选一个想验证的场景，固定输入、数据、权限和模型。开发后用 04A 对照老师的 `compass/L24-complete`，采纳修改后用 04B 复测。先看两版行为，找到最早产生差异的接口或状态。自行决定是否采纳建议，改动后用相同条件复测并更新验收记录。
+
+**准备收尾时**，核对最新代码与验收记录是否一致。只验收了一部分，就按本次范围保存进度。整课约定的项目全部通过后，再保存整课完成检查点。
+
+## 05 保存个人检查点
+
+先用 `git status -sb` 看清当前分支和改动。以下指令会创建本地提交。也可以使用工具包的 **Prompt 05**，两种方式选一种即可。
+
+```text
+请在我当前的第 24 课个人练习分支保存进度。先核对目录、分支、暂存区和验收记录，只提交本次已确认的代码、测试和个人 SDD 文档。保留无关修改，排除密钥、环境配置和参考副本。连续跟课且整课验收通过、提交包含完整成果时，给该提交打本地标签 my/L24-done。已有标签保持原位。按课选练或只完成部分内容时只做本地提交。最后告诉我提交号、标签和剩余改动，不推送。
+```
+
+- **A 连续跟课**：整课完成后，`my/L24-done` 标记自己的完成版本。下一课继续用原工程。
+- **B 按课选练**：记下 `compass-l24` 的分支和提交号，保留练习目录。下次回到这里继续。
+
+> **如何确认检查点保存成功？**
+>
+> 在个人工程执行 `git log -1 --oneline --decorate`，核对最新提交。连续跟课完成整课后，再执行 `git tag --points-at HEAD`，查看是否列出 `my/L24-done`。如果同名标签已指向较早的提交，先核对历史，保留原标签。
+>
+> 最后执行 `git status -sb`，确认剩余改动符合预期。老师的完成标签留在参考库用于对照。
+
+## 06 中途暂停与恢复练习
+
+### 今天只记进度，暂不提交
+
+```text
+请在第 24 课个人实施记录里写下当前工程、分支、个人需求路径、今天做到哪里、还没确认的事项，以及下次从哪个文件继续。保留工作区现状，先不提交。
+```
+
+需要本地提交时，按第 5 节保存。
+
+### 换会话后继续
+
+打开原来的练习父目录，发下面这句。若同时有两份个人需求，附上第 2 步记下的路径。
+
+```text
+请帮我接着做第 24 课。先找到我上次的个人需求和实施记录，核对当前分支与未提交改动。如果有多个可能的工程或需求，先让我选。告诉我上次停在哪里，等我决定下一步。保留现有工程，不重新建档。
+```
+
+也可用工具包的 Prompt 07 恢复进度。页面勾选只用来标记准备步骤，实际开发进度保存在个人工程中。

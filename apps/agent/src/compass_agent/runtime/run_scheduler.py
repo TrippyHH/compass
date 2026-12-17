@@ -1,8 +1,10 @@
 """Agent-owned queue, short quota transactions and database-clock execution leases."""
 
 import json
+import logging
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
+from functools import lru_cache
 from typing import Annotated, Literal
 from uuid import NAMESPACE_URL, UUID, uuid4, uuid5
 
@@ -21,7 +23,27 @@ from compass_agent.runtime.entities import (
     AgentTenantSchedule,
 )
 from compass_agent.runtime.private_state import digest
+from compass_agent.runtime.reclamation import pending_models, sandbox_pending, tools_stopped
 from compass_agent.schemas import RunContractModel, SchedulingPublic
+
+
+@lru_cache(maxsize=4096)
+def _alert_overdue(run_id, claim_count):
+    logging.getLogger(__name__).error(
+        "runtime.cleanup_overdue run_id=%s claim=%s requires_resource_review=true",
+        run_id,
+        claim_count,
+    )
+
+
+@dataclass(frozen=True, slots=True)
+class StopReview:
+    """Offline operator attestation for a specific fenced version, never a Run request."""
+
+    tenant_id: UUID
+    version: int
+    stopped_model_attempts: frozenset[UUID] = frozenset()
+
 
 ACTIVE_JOBS = ("leased", "reclaiming")
 TERMINAL = {"completed", "failed", "canceled"}
@@ -174,6 +196,8 @@ class RunScheduler:
             "parked": "任务已保存，等待下一步操作。",
             "done": "本次执行已结束。",
             "cleanup_unconfirmed": "正在核对执行结果和资源状态。",
+            "stop_reviewed": "已人工核实执行资源停止。",
+            "execution_unknown": "执行资源已释放，结果待核对，任务已隔离。",
         }
         value = SchedulingPublic(
             status=job.status,
@@ -508,7 +532,7 @@ class RunScheduler:
         if (
             run.status in TERMINAL
             or run.status in {"waiting", "paused"}
-            or (self.store.distributed and run.cleanup_status == "unconfirmed")
+            or (run.execution_epoch is None and run.cleanup_status == "unconfirmed")
         ):
             if self.store.distributed:
                 self.settle_active(tx, run, job)
@@ -575,7 +599,7 @@ class RunScheduler:
                             AgentRunJob.status == "parked",
                             AgentRun.status == "cancelling",
                             AgentRun.execution_epoch.is_(None),
-                            AgentRun.cleanup_status != "unconfirmed",
+                            AgentRun.cleanup_status.not_in(("unconfirmed", "confirmed")),
                             AgentRun.reason_code.in_(("execution_unknown", "cleanup_unconfirmed")),
                         ),
                     )
@@ -624,6 +648,7 @@ class RunScheduler:
         from compass_agent.models.entities import ModelCall
         from compass_agent.runtime.entities import AgentStep, ModelAttempt
 
+        confirmed = False
         # Model dispatch requires a physical receipt written under the live epoch.
         # Cleanup may arrive after fencing, when logical output can no longer commit.
         for attempt in tx.scalars(
@@ -657,6 +682,7 @@ class RunScheduler:
                 if receipt not in undispatched
             ):
                 continue
+            confirmed |= bool(receipts)
             finished = self.clock(tx)
             for receipt in undispatched:
                 receipt.status, receipt.finished_at = "canceled", finished
@@ -666,52 +692,44 @@ class RunScheduler:
             attempt.error_code = "user_canceled"
         tx.flush()
 
-    def settle_canceled_sandbox_attempts(self, tx, run_id, unresolved):
-        from compass_agent.runtime.entities import AgentAttempt
-        from compass_agent.tools.sandbox.entities import SandboxAllocation, SandboxExecution
+        return confirmed
 
-        for attempt in tx.scalars(
-            unresolved.where(AgentAttempt.receipt["sandboxExecutionId"].as_string().is_not(None))
-        ):
-            identifier = attempt.receipt["sandboxExecutionId"]
-            try:
-                execution_id = UUID(identifier)
-            except (ValueError, TypeError):
-                continue
-            if attempt.receipt.get("actionId"):
-                continue
-            command = tx.get(SandboxExecution, execution_id)
-            if command is not None:
-                confirmed = command.run_id == run_id and command.state == "finished"
-            else:
-                allocation = tx.get(SandboxAllocation, execution_id)
-                confirmed = (
-                    allocation
-                    and not allocation.shared
-                    and allocation.run_id == run_id
-                    and allocation.state in {"retained", "released"}
-                )
-            if confirmed:
-                attempt.status, attempt.finished_at = "canceled", self.clock(tx)
-                attempt.error_code = "user_canceled"
-        tx.flush()
-
-    def settle_reclaimed(self, run_id, *, recovery_error=None, recovery_token=None):
+    def settle_reclaimed(
+        self, run_id, *, recovery_error=None, recovery_token=None, review: StopReview | None = None
+    ):
+        from compass_agent.runtime.commands import has_unresolved_execution
         from compass_agent.runtime.entities import (
-            AgentAction,
             AgentAttempt,
             AgentStep,
             AgentWait,
         )
         from compass_agent.runtime.store import canceled_execution
-        from compass_agent.tools.sandbox.entities import SandboxAllocation, SandboxExecution
 
         with self.store.transaction() as tx:
             session, run = self.store.lock(tx, run_id)
             job = self.job(tx, run_id)
             if job is None or run.execution_epoch is not None:
+                if review:
+                    raise ModelError("state_conflict", 409)
                 return
-            if self.store.distributed and (
+            now = self.clock(tx)
+            overdue = job.lease_expires_at and now >= job.lease_expires_at + timedelta(
+                seconds=self.settings.compass_runtime_reclaim_alert_seconds
+            )
+            if review:
+                # A local review is serialized by the same session/run/job locks.
+                # Clearing the job lease fences any in-flight automatic reviewer.
+                if (
+                    job.status != "reclaiming"
+                    or run.status not in {"running", "waiting", "paused", "cancelling"}
+                    or run.recovery_status != "blocked"
+                    or run.reason_code != "cleanup_unconfirmed"
+                    or not overdue
+                    or session.tenant_id != review.tenant_id
+                    or run.version != review.version
+                ):
+                    raise ModelError("state_conflict", 409)
+            elif self.store.distributed and (
                 recovery_token is None
                 or job.recovery_token != recovery_token
                 or job.recovery_expires_at <= self.clock(tx)
@@ -729,21 +747,13 @@ class RunScheduler:
             # mismatch. Preserve the execution failure and park it for intervention.
             if run.reason_code in NON_RETRYABLE_RECOVERY:
                 recovery_error = recovery_error or run.reason_code
-            exclusive_allocation = tx.scalar(
-                select(SandboxAllocation.id)
-                .where(
-                    SandboxAllocation.run_id == run_id,
-                    SandboxAllocation.shared.is_(False),
-                    SandboxAllocation.state.not_in(("released", "retained")),
-                )
-                .limit(1)
-            )
-            # A shared container survives many Runs. Only this Run's own command can block reclaim.
-            resource_pending = exclusive_allocation or tx.scalar(
-                select(SandboxExecution.id)
-                .where(SandboxExecution.run_id == run_id, SandboxExecution.state != "finished")
-                .limit(1)
-            )
+            stop_at = now + timedelta(seconds=self.settings.compass_runtime_reclaim_stop_seconds)
+            # A missing model receipt can only be reviewed by naming that specific
+            # transport attempt. Preserve its unknown outcome and budget reservation.
+            missing_models = pending_models(tx, run_id)
+            if review and review.stopped_model_attempts != missing_models:
+                raise ModelError("cleanup_unconfirmed", 409)
+            pending = sandbox_pending(tx, run_id, stop_at) or (missing_models and not review)
             unresolved = (
                 select(AgentAttempt)
                 .join(AgentStep, AgentStep.id == AgentAttempt.step_id)
@@ -753,31 +763,27 @@ class RunScheduler:
                     AgentStep.kind != "workflow_host",
                 )
             )
-            effect = tx.scalar(
-                select(AgentAction.id)
-                .where(AgentAction.run_id == run_id, AgentAction.state == "unknown")
-                .limit(1)
-            )
-            if run.status == "cancelling":
-                self.settle_canceled_model_attempts(tx, run_id, unresolved)
-                if not resource_pending:
-                    self.settle_canceled_sandbox_attempts(tx, run_id, unresolved)
-            unknown_tool = tx.scalar(
-                unresolved.where(AgentStep.kind.in_(("tool", "mcp", "sandbox"))).limit(1)
-            )
-            if resource_pending or effect or unknown_tool or run.cleanup_status == "unconfirmed":
+            model_settled = False
+            if not pending and run.status == "cancelling":
+                model_settled = self.settle_canceled_model_attempts(tx, run_id, unresolved)
+            if pending or not tools_stopped(
+                tx, run, reviewed=review is not None, model_settled=model_settled, now=now
+            ):
+                if review:
+                    raise ModelError("cleanup_unconfirmed", 409)
+                if overdue:
+                    _alert_overdue(run.id, job.claim_count)
                 if run.recovery_status != "blocked" or run.reason_code != "cleanup_unconfirmed":
                     run.recovery_status, run.reason_code = "blocked", "cleanup_unconfirmed"
                     self.store.outbox(
                         tx, session, run, [self.event(run, job, "cleanup_unconfirmed")]
                     )
                 return
+            run.cleanup_status = "confirmed"
             if run.reason_code == "cleanup_unconfirmed" and run.recovery_status == "blocked":
                 run.recovery_status = "required"
-            unknown = tx.scalar(unresolved.limit(1))
-            if parked_cancel and unknown:
-                return
-            events = []
+            unknown = bool(missing_models) or has_unresolved_execution(tx, run_id)
+            events = [self.event(run, job, "stop_reviewed")] if review else []
             wait = tx.scalar(
                 select(AgentWait.id)
                 .where(AgentWait.run_id == run_id, AgentWait.status == "pending")
@@ -789,10 +795,13 @@ class RunScheduler:
                     self.clock(tx),
                     "confirmed",
                 )
-                run.reason_code, run.recovery_status = "user_canceled", "ready"
+                run.reason_code, run.recovery_status = (
+                    "cleanup_confirmed" if review else "user_canceled",
+                    "ready",
+                )
                 events.extend(canceled_execution(self.store, tx, run))
                 job.status = "done"
-            elif unknown or recovery_error or run.recovery_status == "blocked":
+            elif unknown or recovery_error or run.recovery_status == "blocked" or review:
                 run.status = "paused" if run.status != "cancelling" else "cancelling"
                 run.recovery_status, run.reason_code = (
                     "blocked",
@@ -813,4 +822,6 @@ class RunScheduler:
             self.clear_lease(job)
             self.acknowledge(tx, run, "interrupted", "lease_lost")
             reason = "recovered" if job.status == "ready" else job.status
+            if unknown and job.status == "parked":
+                reason = "execution_unknown"
             self.store.outbox(tx, session, run, [*events, self.event(run, job, reason)])

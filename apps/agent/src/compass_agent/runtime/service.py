@@ -12,6 +12,8 @@ from uuid import uuid5
 
 from sqlalchemy.exc import DBAPIError
 
+# Load the assembler with the catalog, before a long-lived worker accepts its first Run.
+from compass_agent.context_runtime.tool_assembly import execute_tool_search
 from compass_agent.harness.autonomy import (
     AutonomyBudget,
     AutonomyLimits,
@@ -511,11 +513,12 @@ class RunService(RuntimeTurn):
         return await control.perform(lambda: self.tool_loader.discover(context, control, **options))
 
     async def tool_catalog(self, context, journal, entries, discovered, snapshot):
+        from compass_agent.execution_context import execution_path
+
         capabilities = self.definition.builtin_tools
-        answer_protocol = (getattr(journal, "context_binding", None) or {}).get(
-            "answerProtocol"
-        ) in {2, 3}
-        modern = (getattr(journal, "context_binding", None) or {}).get("answerProtocol", 1) >= 3
+        binding = getattr(journal, "context_binding", None) or {}
+        answer_protocol = binding.get("answerProtocol") in {2, 3}
+        modern = binding.get("answerProtocol", 1) >= 3
         if answer_protocol:
             capabilities |= {"completion", "documents"}
         schedules = self.schedules if journal and journal.schedule_tools else None
@@ -550,7 +553,6 @@ class RunService(RuntimeTurn):
         skill_loader = None
         skill_script = None
         if modern:
-            from compass_agent.context_runtime.tool_assembly import execute_tool_search
             from compass_agent.skills.runtime import execute_load_skill
 
             search_memory: dict[str, list[str]] = {}
@@ -578,7 +580,7 @@ class RunService(RuntimeTurn):
             skill_loader = _load_skill
             capabilities = capabilities | {"tool_search", "skill_loader"}
         memory = None
-        memory_version = (getattr(journal, "context_binding", None) or {}).get("memoryVersion", 0)
+        memory_version = binding.get("memoryVersion", 0)
         if modern and memory_version in {1, 2}:
             from compass_agent.memory.client import MemoryServiceClient
 
@@ -589,6 +591,12 @@ class RunService(RuntimeTurn):
                 getattr(journal.store, "contextops", None),
             )
             capabilities |= {"memory"}
+        chat_root = (
+            memory is not None
+            and context.purpose == "chat"
+            and execution_path.get() == "root"
+            and not getattr(journal, "scheduled", False)
+        )
         goals = None
         if (
             answer_protocol
@@ -604,6 +612,8 @@ class RunService(RuntimeTurn):
             goals=goals,
             memory=memory,
             memory_version=memory_version,
+            memory_read_policy=binding.get("memoryReadPolicy", 0) if chat_root else 0,
+            memory_write_policy=binding.get("memoryWritePolicy", 0) if chat_root else 0,
             result_reader=result_reader.read if result_reader else None,
             tool_searcher=tool_searcher,
             skill_loader=skill_loader,

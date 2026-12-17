@@ -1,0 +1,222 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>逐课开发 · Compass</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: #f8f9f6;
+        color: #202b27;
+        font:
+          16px/1.65 -apple-system,
+          BlinkMacSystemFont,
+          "PingFang SC",
+          sans-serif;
+      }
+      a {
+        color: #1c5145;
+        text-decoration: none;
+      }
+      main,
+      header {
+        max-width: 936px;
+        margin: auto;
+        padding: 0 24px;
+      }
+      header,
+      .lesson,
+      .tools {
+        display: flex;
+        align-items: center;
+        gap: 18px;
+      }
+      header {
+        height: 72px;
+        border-bottom: 1px solid #dce2da;
+        justify-content: space-between;
+        font-weight: 600;
+      }
+      h1 {
+        font-size: 36px;
+        letter-spacing: -1px;
+        margin: 36px 0 4px;
+      }
+      p,
+      small {
+        color: #52655b;
+      }
+      p {
+        margin: 6px 0 24px;
+      }
+      .tools {
+        position: sticky;
+        top: 0;
+        background: #f8f9f6;
+        padding: 12px 0;
+        flex-wrap: wrap;
+        gap: 10px;
+      }
+      input,
+      button {
+        font: inherit;
+        min-height: 46px;
+        border-radius: 9px;
+        border: 1px solid #c9d6cb;
+        color: #204c41;
+        padding: 8px 14px;
+        background: white;
+      }
+      input {
+        flex: 1;
+        min-width: 140px;
+      }
+      button {
+        cursor: pointer;
+      }
+      button[aria-pressed="true"] {
+        color: white;
+        background: #1c5145;
+      }
+      h2 {
+        font-size: 17px;
+        margin: 30px 0 10px;
+      }
+      .lesson {
+        padding: 16px 20px;
+        background: #fff;
+        border: 1px solid #dce2da;
+        border-radius: 12px;
+        margin-bottom: 8px;
+        font-weight: 550;
+        color: #202b27;
+      }
+      .lesson:hover,
+      .lesson:focus-visible {
+        background: #eaf1ea;
+        border-color: #729886;
+      }
+      b {
+        font: 16px monospace;
+        color: #49715e;
+      }
+      small {
+        margin-left: auto;
+        white-space: nowrap;
+        font-weight: 400;
+      }
+      i {
+        font-style: normal;
+        color: #35634e;
+      }
+      [hidden] {
+        display: none;
+      }
+      main {
+        padding-bottom: 64px;
+      }
+      :focus-visible {
+        outline: 3px solid #28725e;
+      }
+      header a {
+        display: flex;
+        align-items: center;
+        min-height: 44px;
+      }
+      @media (max-width: 620px) {
+        header,
+        main {
+          padding-inline: 16px;
+        }
+        h1 {
+          font-size: 28px;
+          margin-top: 24px;
+        }
+        header,
+        .tools {
+          font-size: 14px;
+          gap: 6px;
+        }
+        input,
+        button {
+          padding: 8px;
+        }
+        button {
+          font-size: 13px;
+        }
+        .tools input {
+          width: 100%;
+          flex-basis: 100%;
+        }
+        .lesson {
+          padding: 14px;
+          gap: 12px;
+          align-items: baseline;
+        }
+        .lesson i {
+          display: none;
+        }
+        .lesson small {
+          font-size: 12px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <a href="../index.html">← 跟随开发手册</a
+      ><a download href="../compass-follow-along.zip">下载跟课工具包 ↓</a>
+    </header>
+    <main>
+      <h1>逐课开发</h1>
+      <p>
+        从第 11 课开始连续开发，或选择有前置检查点的课程单独练习。每一课的规格都从老师的主线获取。
+      </p>
+      <div class="tools">
+        <input type="search" aria-label="搜索课号或标题" placeholder="输入课号或标题" /><button
+          aria-pressed="true"
+        >
+          全部 {{count}} 课</button
+        ><button aria-pressed="false">可单独选练 {{selectable}} 课</button>
+      </div>
+      <div id="list">{{cards}}</div>
+      <p id="empty" role="status" hidden>
+        当前条件下没有匹配的课程。试试切换到全部课程或更换关键词。
+      </p>
+    </main>
+    <script>
+      const buttons = [...document.querySelectorAll("button")],
+        search = document.querySelector("input"),
+        items = [...document.querySelectorAll(".lesson")];
+      function filter() {
+        const query = search.value.toLowerCase().replace(/\s|第|课/g, "");
+        for (const a of items)
+          a.hidden =
+            (buttons[1].ariaPressed === "true" && a.dataset.selective === "false") ||
+            !a.textContent
+              .toLowerCase()
+              .replace(/\s|第|课/g, "")
+              .includes(query);
+        for (const h of document.querySelectorAll("h2")) {
+          let a = h.nextElementSibling;
+          while (a?.hidden && a.tagName === "A") a = a.nextElementSibling;
+          h.hidden = a?.tagName !== "A";
+        }
+        document.querySelector("#empty").hidden = items.some((a) => !a.hidden);
+      }
+      buttons.forEach(
+        (button) =>
+          (button.onclick = () => {
+            buttons.forEach((b) => (b.ariaPressed = String(b === button)));
+            filter();
+          }),
+      );
+      search.oninput = filter;
+      window.onpageshow = filter;
+    </script>
+  </body>
+</html>

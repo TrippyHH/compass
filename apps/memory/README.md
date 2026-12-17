@@ -47,4 +47,4 @@ pnpm build -F memory
 
 离线评测写入 `POST /internal/v1/memory/ops/evals`，使用内部令牌和 `evaluation_writer` 角色。固定基准、近 30 天抽样与三组对照分别指定批次类型并登记实际分母。经人工标注的必要别名漏召可随批次传入 `missed_alias_ids`，服务校验每项归属后生成修复提案。历史删除回执可在总览的资产明细中重新打开。
 
-[第 35 课跟练与验收](../../docs/guides/lessons/lesson-35.md)包含 0005 → 0006 迁移、独立测试库对账、资产回放和删除回执检查。
+[第 35 课跟练与验收](../../docs/guides/references/memoryops.md)包含 0005 → 0006 迁移、独立测试库对账、资产回放和删除回执检查。

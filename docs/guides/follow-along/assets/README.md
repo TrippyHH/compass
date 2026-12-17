@@ -2,28 +2,31 @@
 
 《企业级Agent工程架构实战营》
 
-解压后把整个 `compass-practice` 文件夹放到你平时写代码的位置，用 Codex 打开它。新建会话，在输入框键入 `@`，接着输入 `compass-prepare`，从候选列表选中这个 Skill，再输入课号和任务。无需运行安装脚本。
+解压后把整个 `compass-practice` 文件夹放到你平时写代码的位置，用 Codex 打开它。新建会话，在输入框键入 `@`，从候选列表选中要用的 Skill，再输入任务。无需运行安装脚本。
 
-已有练习工程时，把包里的 `.agents` 复制到 `compass-mine` 所在的父目录。已有 `.agents` 时，只补齐 `skills/` 和 `prompts/` 下缺少的内容，保留已有配置。macOS 在 Finder 中按 `Command + Shift + .` 可显示隐藏目录。
+已有工程时，先备份练习父目录下的 `.agents`。将新版的四个 Compass Skill 目录和配套 Prompt 作为一组更新，确认 `skills/compass-prepare/references/lessons.json` 与脚本来自同一个包。遇到个人修改先比较差异，保留其他工具、练习工程和准备记录。macOS 在 Finder 中按 `Command + Shift + .` 可显示隐藏目录。
 
 新电脑先用 `@compass-bootstrap` 准备公共环境和数据库。以后打开原练习父目录，沿用已有环境。
 
-## 第一次跟课
+## 第一次跟课，先选两件事
 
-A 接着自己的工程开发，B 单独选练一课。X 从需求自己设计，Y 沿用老师的技术方案。选择一行，在同一会话分两次发送。等工程就绪、核对起点测试后再建档。建档需要 My AI Infra 的 `my-create-feature`。
+1. **代码写在哪里？** 第 11 课首次开工，A 和 B 都从 `v0.0.1` 脚手架开始。想以后接着自己的代码做，选 A，在 `compass-mine` 连续开发。只想单练一课，选 B，在 `compass-l11` 单独练习。
+2. **技术方案怎么来？** 想根据产品需求文档（PRD）自己推导方案，选 X。想先读老师的方案，再结合自己的代码调整，选 Y。每一课都能重新选。
+
+从下面选一行，在同一会话分两次发送。先核对工程目录和起点测试结果，通过后再创建个人需求。这一步需要 My AI Infra 的 `my-create-feature`。
 
 | 组合 | 先准备工程 | 再创建个人需求 |
 | --- | --- | --- |
 | AX 连续跟课，自己设计 | `@compass-prepare 从第 11 课开始连续跟课` | `@compass-from-prd 第 11 课` |
 | AY 连续跟课，沿用方案 | `@compass-prepare 从第 11 课开始连续跟课` | `@compass-from-design 第 11 课` |
-| BX 单独选练，自己设计 | `@compass-prepare 选练第 24 课` | `@compass-from-prd 第 24 课` |
-| BY 单独选练，沿用方案 | `@compass-prepare 选练第 24 课` | `@compass-from-design 第 24 课` |
+| BX 单独选练，自己设计 | `@compass-prepare 选练第 11 课` | `@compass-from-prd 第 11 课` |
+| BY 单独选练，沿用方案 | `@compass-prepare 选练第 11 课` | `@compass-from-design 第 11 课` |
 
 ## 下次继续
 
-- **同一课**。原会话直接说「继续下一批」。换会话后说「请检查上次的个人需求、代码和测试记录，告诉我接着做什么」，注明工程目录、课号和 X 或 Y。已有个人需求时无需重新建档。
-- **A 接着学下一课**。保存当前进度，发送 `@compass-prepare 沿用 compass-mine，继续第 12 课`。准备好后重新选 X 或 Y，把建档指令里的课号改成 12。
-- **B 换一课练习**。发送 `@compass-prepare 保留 compass-l24，选练第 33 课`。确认新工程为 `compass-l33`，再用 X 或 Y 建立第 33 课的个人需求。
+- **继续同一课时**，原会话可以直接说「继续下一批」。换会话后，按上次选择说明工程和路线。例如「我选了 BX，请只读检查 compass-l11 里第 11 课的个人需求、代码和测试记录，告诉我下一批先做什么。」已有个人需求时无需重新建档。
+- **选 A 接着学下一课时**，保存第 11 课的进度，发送 `@compass-prepare 沿用 compass-mine，继续第 12 课`。准备好后重新选 X 或 Y，把建档指令里的课号改成 12。
+- **选 B 换课时**，打开原练习父目录，输入 `@compass-prepare`，说明要保留 `compass-l11` 并提供新课号。核对目标课指定的前置检查点和独立练习目录，再选 X 或 Y。
 
 ## 其他入口
 

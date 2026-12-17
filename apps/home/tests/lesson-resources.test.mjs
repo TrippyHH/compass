@@ -9,14 +9,34 @@ import { prepareLessonResources } from "../scripts/lesson-resources.mjs";
 const app = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const lessons = JSON.parse(await readFile(path.join(app, "src/lib/lesson-resources.json"), "utf8"));
 
-test("course resources list lessons 7–9 and 11–36 in order", () => {
+test("course resources list lessons 7–36 in order", () => {
   assert.deepEqual(
     lessons.map((lesson) => lesson.number),
-    [
-      7, 8, 9, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31,
-      32, 33, 34, 35, 36,
-    ],
+    Array.from({ length: 30 }, (_, index) => index + 7),
   );
+});
+
+test("lesson 10 preserves the interactive manual and its shared downloads", async (t) => {
+  const lesson = lessons.find(({ number }) => number === 10);
+  assert.deepEqual(
+    lesson.artifacts.map(({ id }) => id),
+    ["follow-along"],
+  );
+  const [manual] = lesson.artifacts;
+  const root = await mkdtemp(path.join(tmpdir(), "compass-manual-"));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const fixture = path.join(root, "apps/home");
+  await mkdir(path.join(fixture, "src/lib"), { recursive: true });
+  await mkdir(path.join(fixture, "public/follow-along"), { recursive: true });
+  await writeFile(path.join(fixture, "src/lib/lesson-resources.json"), JSON.stringify([lesson]));
+  await copyFile(path.join(app, "public/follow-along/index.html"), path.join(root, manual.source));
+  await prepareLessonResources(fixture, 10);
+  const html = await readFile(path.join(fixture, "public", manual.href), "utf8");
+  assert.match(html, /href="#setup"/);
+  assert.doesNotMatch(html, /home-reader-overrides/);
+  for (const target of ["lessons/index.html", "library/index.html", "compass-follow-along.zip"]) {
+    assert.ok(html.includes(`href="../../../follow-along/${target}"`), target);
+  }
 });
 
 test("lesson 33 supplies offline designs, prototype styling and both original diagrams", async () => {

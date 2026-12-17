@@ -36,11 +36,11 @@
 
 ## 跨会话记忆
 
-主对话常驻 `memory_save`、`memory_forget`。新写入保存在个人作用域，中期例外缺省有效期为 60 天。修订时向保存工具传入原条目的 `replaces_id`，遗忘使用条目 ID 或唯一精确匹配的关键词。显式保存与异步抽取由 Agent 计算 1024 维向量，凭据查询与网络调用共用 2 秒期限，失败时继续保存正文。
+普通主对话在 `memoryWritePolicy=1` 时，根据本轮显式意图和冻结的 `required_tools` 提供 `memory_save` 或 `memory_forget`。技能建议和运行中激活均无法补开写入口。新写入保存在个人作用域，中期例外缺省有效期为 60 天。修订时向保存工具传入原条目的 `replaces_id`，遗忘使用条目 ID 或唯一精确匹配的关键词。显式保存与异步抽取由 Agent 计算 1024 维向量，凭据查询与网络调用共用 2 秒期限，失败时继续保存正文。
 
-分析、归因、复盘及显式翻查按场景装配两项只读工具。`memory_search` 支持类型筛选和历史业务日期，查询向量默认限时 250ms，向量不可用时由 Memory 以词法和标签召回。`memory_get` 返回当前身份可读的条目、来源摘录和可见一跳版本。结果以 XML 和按类型生成的使用提示交给模型。排名、分数和分段耗时保存在按调用去重的受限 ContextOps 加密快照，通过原 Run 与调用身份复核后读取。工具使用 `MEMORY_API_URL` 和 `COMPASS_MEMORY_INTERNAL_TOKEN`，每次 Memory HTTP 请求总时限 1.5 秒。
+普通主对话在 `memoryReadPolicy=1` 时，工作步常驻两项只读工具，按需调用。核心声明超出单步预算时返回 `tool_catalog_limit`。`memory_search` 支持类型筛选和历史业务日期，查询向量默认等 250 毫秒，最多配置为 1,500 毫秒，优先为 Memory 读取预留时间。向量不可用或预算不足时由 Memory 以词法和标签召回。`memory_get` 返回当前身份可读的条目、来源摘录和可见一跳版本。结果以 XML 和按类型生成的使用提示交给模型。排名、分数和分段耗时保存在按调用去重的受限 ContextOps 加密快照，通过原 Run 与调用身份复核后读取。工具使用 `MEMORY_API_URL` 和 `COMPASS_MEMORY_INTERNAL_TOKEN`，每次 Memory HTTP 请求总时限 1.5 秒。
 
-完整发布第 34 课资产后，新 Run 冻结 `memoryVersion=2`。v1 Run 沿用其 PromptOps 代次的三个声明、原关键词搜索和回执。
+完整发布包含 `memory-application.md` 的提示词代次后，启用记忆的普通主对话在受理时校验同代资产并冻结 `memoryVersion=2` 和读写策略。子任务沿用父级授权与只读范围。定时运行和未绑定新策略的 v2 Run 沿用原场景路由与身份限制，旧主对话保留常驻写工具。v1 Run 沿用其 PromptOps 代次的三个声明、原关键词搜索和回执。
 
 首次升级已有 PromptOps 发布库时，从根目录加载根环境，执行 `uv run --env-file .env --package compass-agent python -m compass_agent.promptops.sync` 预览，再加 `--apply` 发布。已开始的 Run 继续使用其冻结清单。
 
@@ -86,11 +86,15 @@ ToolSpec / RegisteredTool 的 evidence_adapter 负责把已授权回执适配为
 
 ## 第 27 课装配与恢复
 
+Agent Worker 启动时一起加载工具目录、治理契约和装配逻辑。变更这些模块后需重启所有 Agent Worker。旧治理对象缺少 `requires_explicit_intent` 时沿用原有加载策略。显式标记该字段的工具仍须通过本轮意图检查。
+
 `ToolSpec` 分离模型声明、Runtime 适配与 `ToolGovernance`。`assembler.py` 先做权限交集，再按 `always_on`、`user_selected`、`scene_routed` 合流。底座工具常驻；深度分析补充 Todo、Python 与子任务；长任务、工作流、语义治理与个人扩展按选择和场景启用。治理能力要求 `semantic_maintainer`，子任务仅继承只读且无审批的父级可见工具，定时 Run 剔除 `schedule_write`。子任务保留可选 `maxSteps`（3–8）供模型按调查与汇报所需步骤分配，仍受父级总预算约束。工作流子任务参数错误返回具体字段和修正方式。缺少指标执行绑定时返回使用获准明细即时计算的指引，权限拒绝维持原行为。
 
 `RunConstraints.toolSelection` 持久保存并由 Goal 后续轮次继承。意图识别独立输出所需静态工具，装配仍受权限、角色与声明预算约束；工作入口冻结该需求以及计划、目标及草稿标志；工作步骤保持工具序列不变，预算收口只保留 `final_answer`，回答阶段清空工具。阶段转换决定随 Run 保存，换 Worker 后沿原决定恢复。旧 Run 从冻结声明恢复并继续原输入和答案协议。上下文编译改变已封存的消息前缀时，先核对原输入仍匹配续接摘要，再移除续接令牌、使用安全处理后的完整历史；原输入不匹配时仍由模型协议拒绝。
 
 SQL 预检拒绝通过 `ActionableToolRejected` 返回 `invalid_parameters / fix_arguments`，保留 `not_started` 状态，不进入资源状态未知的回收流程。外部后端的明确准入拒绝也先形成同类回执，再进入 Journal 接受与重放，避免已知拒绝占住 Worker。
+
+沙箱派发前将本次命令 ID 或独占分配 ID 绑定到对应工具尝试。清理回执晚到时，调度器只核对同一 Run 的执行记录。共享容器按命令确认退出，保留其他任务的命令。资源停止后，结果仍不确定的操作保留在[隔离任务](../../../../../docs/lesson-20-production-runtime.md#回收阻塞任务)中，禁止自动重放。
 
 同步输入适配统一在线程中执行，保留当前执行上下文；适配内的来源复核和事务完成后才进入工具准入，取消时等待读取收尾。模型直调和工作流子任务使用相同边界。用户已确认的指标含义随每轮固定 Registry 上下文进入模型输入，原始问题保持不变，避免历史优化覆盖新确认。确认摘要变化时重建一次模型上下文；回执保存摘要，后续步骤及跨 Worker 恢复可继续原生续接。
 

@@ -18,6 +18,7 @@ from compass_agent.schemas import ToolCall
 from compass_agent.tools.artifacts import ArtifactStore
 from compass_agent.tools.contracts import (
     ArtifactRef,
+    CleanupState,
     ExecutionReceipt,
     InProcessBinding,
     McpBinding,
@@ -119,6 +120,7 @@ class CallControl:
         self.deadline_at = deadline
         self.phase_deadline = deadline
         self.cleanup_confirmed = True
+        self.physical_cleanup: tuple[str, CleanupState] | None = None
 
     @property
     def stop_reason(self):
@@ -370,6 +372,11 @@ class ToolDispatcher:
                     receipt = ExecutionReceipt(
                         prepared.call_id, "error", "unconfirmed", reason_code="tool_failed"
                     )
+                if receipt.cleanup == "unconfirmed" and control.physical_cleanup is not None:
+                    # Fencing or cancellation can interrupt the journal after the backend
+                    # returned. Keep the physical identity and cleanup only, never late output.
+                    identifier, cleanup = control.physical_cleanup
+                    receipt = replace(receipt, execution_id=identifier, cleanup=cleanup)
                 if receipt.cleanup == "unconfirmed":
                     if slot is not None:
                         self.slots.quarantine(
@@ -464,6 +471,7 @@ class ToolDispatcher:
                         if isinstance(error, ActionableToolRejected)
                         else None,
                     )
+                context.control.physical_cleanup = receipt.execution_id, receipt.cleanup
                 value = asdict(receipt)
                 value["file"] = base64.b64encode(receipt.file).decode() if receipt.file else None
                 return value

@@ -11,8 +11,8 @@ from pathlib import Path
 CLI = Path(__file__).resolve().parents[1] / "scripts" / "lesson.py"
 API = "apps/agent/tests/test_api.py"
 DISPATCH = "apps/agent/tests/test_tool_dispatcher.py"
-PREVIOUS = "lesson-23-checkpoint-20261122"
-TARGET = "lesson-24-checkpoint-20261123"
+PREVIOUS = "compass/L23-complete"
+TARGET = "compass/L24-complete"
 
 
 def put(path, text):
@@ -129,9 +129,7 @@ esac
         return project / f"course-context/L{lesson}"
 
     def state(self, lesson):
-        return json.loads((self.context(lesson) / "preparation.json").read_text())[
-            "state"
-        ]
+        return json.loads((self.context(lesson) / "preparation.json").read_text())["state"]
 
     def test_continuous_prepares_both_references_without_a_personal_feature(self):
         self.assertIsNone(self.cli("inspect", 11)["suggested"])
@@ -149,9 +147,7 @@ esac
         self.assertEqual((context / "spec/PRD.md").read_text(), "requirements 11")
         for stage in ("design", "review"):
             self.cli(stage, 11, ok=False)
-        self.assertEqual(
-            (context / "design/TECH_DESIGN.v2.md").read_text(), "design 11"
-        )
+        self.assertEqual((context / "design/TECH_DESIGN.v2.md").read_text(), "design 11")
         self.assertFalse((context / "IMPLEMENTATION.md").exists())
         self.assertFalse(self.log.exists())
         self.cli("verify", 11)
@@ -161,12 +157,71 @@ esac
         self.assertEqual(status["layer"], "spec")
         self.assertIn("spec/PRD.md", status["files"])
         self.cli("design", 11)
-        self.assertEqual(
-            (context / "design/TECH_DESIGN.v2.md").read_text(), "design 11"
-        )
+        self.assertEqual((context / "design/TECH_DESIGN.v2.md").read_text(), "design 11")
         self.assertFalse((context / "IMPLEMENTATION.md").exists())
         self.cli("review", 11)
         self.assertEqual((context / "IMPLEMENTATION.md").read_text(), "review 11")
+
+    def test_prompt_handoff_pins_source_and_rechecks_baseline(self):
+        self.cli("prepare", 24)
+        record = self.context(24) / "preparation.json"
+        record.unlink()
+        note = put(self.context(24) / "准备记录.md",
+                   f"main: {self.source}\nbranch: practice/l24\nstart: {self.previous}\n")
+        put(self.ref / "note.txt", "new main")
+        self.commit(self.ref, "later")
+        self.assertEqual(self.cli("prepare", 24)["source"], self.source)
+        self.assertEqual(self.state(24), "pending")
+        self.cli("design", 24, ok=False)
+        self.cli("verify", 24)
+        self.assertTrue(note.exists())
+        self.assertEqual(self.state(24), "ready")
+
+    def test_prompt_handoff_keeps_ambiguous_or_wrong_branch_notes(self):
+        self.cli("prepare", 11)
+        record = self.context(11) / "preparation.json"
+        record.unlink()
+        for body in ["旧版说明", f"main: {self.source}\nbranch: other\nstart: {self.start}"]:
+            note = put(self.context(11) / "准备记录.md", body)
+            self.cli("prepare", 11, ok=False)
+            self.assertEqual(note.read_text(), body)
+            self.assertFalse(record.exists())
+
+    def test_catalog_controls_independent_starts(self):
+        sys.path.insert(0, str(CLI.parent))
+        from workspace import lesson_tag
+
+        for n, tag in [
+            (11, "v0.0.1"),
+            (12, "compass/L11-complete"),
+            (15, "compass/L14-complete-r2"),
+            (19, "compass/L18-complete"),
+            (21, "compass/L20-complete-r2"),
+            (23, "compass/L22-complete"),
+            (25, TARGET),
+            (24, PREVIOUS),
+            (33, "lesson-32-checkpoint-20261209-r2"),
+            (36, "lesson-35-checkpoint-20261213"),
+        ]:
+            self.assertEqual(lesson_tag(self.ref, "main", n), tag)
+        for n in (10, 999):
+            with self.assertRaises(ValueError):
+                lesson_tag(self.ref, "main", n)
+        self.cli("prepare", 24, "--ref-tag", TARGET, ok=False)
+        self.cli("prepare", 24, "--base-tag", TARGET, ok=False)
+        self.assertFalse(self.single.exists())
+
+    def test_l24_pins_main_without_completion_tag(self):
+        self.git(self.ref, "tag", "-d", TARGET)
+        put(self.ref / "mai-specs/900-lesson-24-fixture/spec/PRD.md", "main spec")
+        main = self.commit(self.ref, "fixed-main")
+        first = self.cli("prepare", 24)
+        self.assertEqual(first["source"], main)
+        self.assertEqual(first["start"], self.previous)
+        self.assertFalse((self.single / "apps/answer.py").exists())
+        put(self.ref / "mai-specs/900-lesson-24-fixture/spec/PRD.md", "later")
+        self.commit(self.ref, "moved-main")
+        self.assertEqual(self.cli("prepare", 24)["source"], main)
 
     def test_selective_keeps_personal_progress_and_reuses_lesson_branch(self):
         self.cli("prepare", 11)
@@ -177,8 +232,8 @@ esac
         self.assertEqual(first["code_action"], "checkpoint")
         self.assertEqual(first["branch"], "practice/l24")
         self.assertFalse(self.git(self.single, "remote"))
-        self.assertEqual(first["label"], TARGET)
-        self.assertEqual(first["source"], self.source)
+        self.assertEqual(first["label"], "main")
+        self.assertEqual(first["source"], self.git(self.ref, "rev-parse", "main"))
         self.assertEqual(first["base_tag"], PREVIOUS)
         self.assertEqual(self.git(self.single, "rev-parse", "HEAD"), self.previous)
         self.assertFalse((self.single / "apps/answer.py").exists())
@@ -228,9 +283,7 @@ esac
         self.assertIsNone(state["base_tag"])
         self.assertFalse((self.mine / "apps/answer.py").exists())
         self.assertTrue((self.mine / state["context"] / "spec/PRD.md").exists())
-        self.assertTrue(
-            (self.mine / state["context"] / "design/TECH_DESIGN.md").is_file()
-        )
+        self.assertTrue((self.mine / state["context"] / "design/TECH_DESIGN.md").is_file())
         self.assertFalse((self.mine / state["feature"]).exists())
         self.assertEqual(self.git(self.mine, "status", "--porcelain"), "")
         self.assertFalse(self.git(self.mine, "remote"))
@@ -296,7 +349,7 @@ esac
         self.cli("status", 24, "--auto", "--route", "prd", ok=False)
         for project, start, source, test, expected in [
             (self.mine, personal, main, API, "main requirements"),
-            (self.single, self.previous, self.source, DISPATCH, "requirements 24"),
+            (self.single, self.previous, main, DISPATCH, "main requirements"),
         ]:
             args = ("--auto", "--project", project.name)
             self.cli("verify", 24, *args, "--test", test)
@@ -479,6 +532,12 @@ echo '      Tests  2 todo (2)'
                 self.assertIn("交付代码", result["error"])
         self.assertEqual(receipt.read_bytes(), original)
         self.assertEqual(self.git(self.single, "rev-parse", "HEAD"), latest)
+
+    def test_unregistered_base_never_uses_an_available_tag(self):
+        put(self.ref / "docs/guides/lessons/lessons.json", '[{"number":24,"baseTag":null}]')
+        self.commit(self.ref, "missing-base")
+        self.cli("prepare", 24, ok=False)
+        self.assertFalse((self.root / "compass-l24").exists())
 
     def test_missing_checkpoint_does_not_create_an_exercise(self):
         self.cli("prepare", 23, ok=False)

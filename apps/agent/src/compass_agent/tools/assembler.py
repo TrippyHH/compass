@@ -9,7 +9,7 @@ from typing import Literal
 from uuid import UUID
 
 from compass_agent.schemas import TOOL_CATALOG_LIMIT, ToolDefinition
-from compass_agent.tools.contracts import RegisteredTool, json_bytes
+from compass_agent.tools.contracts import RegisteredTool, ToolRejected, json_bytes
 from compass_agent.tools.registry import TOOL_DECLARATION_BYTES_LIMIT
 
 USER_SELECTED_EXTENSION_LIMIT = 12
@@ -54,6 +54,7 @@ class AssemblyInput:
     has_eligible_skills: bool = False
     has_script_skills: bool = False
     required_tools: frozenset[str] = frozenset()
+    strict_core_budget: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -236,6 +237,13 @@ def assemble_step(
         if ctx.caller_role == "scheduler" and not entry.governance.scheduler_allowed:
             excluded.append((name, "role"))
             continue
+        # Older workers built governance objects before this opt-in flag existed.
+        # Skills and deferred-tool activation cannot grant user intent.
+        if getattr(entry.governance, "requires_explicit_intent", False) and (
+            name not in ctx.required_tools
+        ):
+            excluded.append((name, "intent"))
+            continue
         authorized[name] = entry
 
     # Step 2: Phase convergence gate (identify / verify / answer_stream / delivery_only)
@@ -402,6 +410,8 @@ def assemble_step(
             exposed_trace.append(
                 ExposedToolTrace(entry.name, channel_source, entry.governance.pack)
             )
+        elif ctx.strict_core_budget and channel_source == "always_on":
+            raise ToolRejected("tool_catalog_limit")
         else:
             deferred_candidates[entry.name] = entry
             excluded.append((entry.name, "budget"))

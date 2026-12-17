@@ -2,19 +2,24 @@ id: compass
 title: Compass 电商经营分析 Agent
 status: active
 version: 0.0.1
-updated: 2026-12-13
+updated: 2026-12-17
 scope: cross-course-learner-project
-implementation_stage: lesson-35-memoryops-self-evolution
+implementation_stage: lesson-36-agent-eval-design
 repository_url: https://github.com/shanggqm/compass
 scaffold_release: v0.0.1
 course_submodule_path: learner-kit/code/compass
 canonical:
   control_page: README.md
-  follow_along: docs/guides/follow-along/README.md
+  follow_along: docs/guides/README.md
+  follow_along_kit: docs/guides/follow-along/README.md
+  follow_along_catalog: docs/guides/lessons/lessons.json
+  follow_along_lessons: docs/guides/lessons/README.md
   follow_along_manual: apps/home/public/follow-along/index.html
   source: .
   verification: docs/verification.md
   database_migrations: docs/database-migrations.md
+  evalops_guide: docs/guides/lessons/lesson-36.md
+  evalops_integration: docs/guides/references/evalops.md
   memory_ops_guide: docs/guides/lessons/lesson-35.md
   memory_ops_materials: mai-specs/961-lesson-35-memoryops-self-evolution/learning-materials/README.md
   memory_ops: mai-specs/961-lesson-35-memoryops-self-evolution/BRIEF.md
@@ -73,6 +78,11 @@ deliverables:
     status: review
 
 related_apps:
+  mcp-gateway:
+    path: apps/mcp-gateway
+    responsibility: enterprise-mcp-tool-gateway
+    port: 8105
+    status: review
   home:
     path: apps/home
     responsibility: product-and-course-website

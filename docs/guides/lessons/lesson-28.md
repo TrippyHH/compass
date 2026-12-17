@@ -1,141 +1,214 @@
-# 第 28 课跟随开发指南：轻量插件市场、云端 MCP 与 Tool Search
+# 第 28 课｜轻量插件市场、云端 MCP 接入与 Tool Search
 
-> [← 上一课：第 27 课](./lesson-27.md) · [返回总指南](../README.md) · [下一课：第 29 课 →](./lesson-29.md)
+《企业级Agent工程架构实战营》 · Compass 跟随开发手册
 
-| 项                | 内容                                                                                                                                                                                                                     |
-| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| **本课目标**      | 点亮 Web「插件 → 全部插件」，交付面向云端/内网 Streamable HTTP MCP 的轻量插件市场（预置目录 + 个人接入 + 双轨自动化机审质检门禁）、默认延迟发现与尾部激活的 `tool_search` 机制，并补齐 ContextOps 与执行时间线全链路观测 |
-| **唯一 SDD 目录** | `mai-specs/969-lesson-28-custom-plugins-marketplace`                                                                                                                                                                     |
-| **在线图解方案**  | https://shanggqm.github.io/compass/resources （左侧选第 28 课）                                                                                                                                                          |
-| **涉及子系统**    | `apps/agent`（插件目录服务、双轨机审质检、Streamable HTTP MCP、`tool_search` 延迟发现与尾部激活、ContextOps 埋点）、`apps/web`（「插件 → 全部插件」与安装管理页）、`contracts`                                           |
-| **数据库变更**    | Web 保持 `0010_knowledge_library`；**Agent `0021 → 0022`**（`0022_plugin_marketplace_lite.py`：插件市场目录与个人 MCP 质检门禁列）                                                                                       |
-| **前置基线**      | 连贯流：个人 `my/L27-done` ｜ **直切流：`lesson-27-checkpoint-20261128`**                                                                                                                                                |
+## 本课目标概述
 
----
+第 27 课实现了工具动态装配，本课要让用户接入并按需发现外部工具。
 
-## Step 1：确定起点与代码分支
+- **Web 插件管理**浏览和配置 MCP 服务，查看可用状态。
+- **Agent MCP 客户端**连接远程服务，检查工具描述和调用权限。
+- **Agent 工具搜索**按任务发现并加载所需工具，记录发现和调用过程。
 
-- **方式 A（连贯演进流）**：继续在个人开发分支 `my-practice`（基于 `my/L27-done`）开发。
-- **方式 B（单课直切流｜基于第 27 课官方检查点起步）**：
-  ```bash
-  git fetch --all --tags
-  git checkout -b practice/lesson-28 lesson-27-checkpoint-20261128
-  pnpm install --frozen-lockfile
-  pnpm setup
-  mai sync
-  ```
+第一次练第 28 课，先选工程 A/B，再选设计方式 X/Y。在同一会话分两次发送指令。已有个人需求时，直接从第 3 节继续。换过会话时，先看第 6 节。
 
----
+## 01 准备第 28 课工程
 
-## Step 2：本课环境变量（`.env`）与外部依赖
+**代码和规格分开取。** 选练从第 27 课完成标签开分支，连续跟课接着自己的代码做。从老师仓库的 `main` 取第 28 课规格，首次准备时记下提交号，之后沿用这一版。
 
-- **外部依赖**：无新增 Docker 容器。
-- **本课新增可调 `.env` 参数**（代码中均有安全默认值，按需在根 `.env` 覆写）：
+需要联调时再查[各课配置与数据](../references/integration.md)。
 
-```dotenv
-# 设为 true 时强制要求所有 MCP 端点命中 COMPASS_MCP_ALLOWED_ORIGINS 白名单
-COMPASS_MCP_ENFORCE_ALLOWLIST=false
+在 Codex 打开**练习父目录**，让 AI 能同时找到课程工具、参考库和你的工程。输入 `@`，选中 `compass-prepare`，再补上课号和跟课方式。
 
-# 本地开发允许接入内网 / 本机 Streamable HTTP MCP；共享部署请设为 false
-COMPASS_MCP_ALLOW_PRIVATE_NETWORK=true
+> **获取跟课工具包，确认 Skill 可用**
+>
+> [获取跟课工具包](../follow-along/README.md)。解压后打开 `compass-practice`，确认里面有 `.agents/skills` 和 `.agents/prompts`。旧版选练工具会从完成标签取资料。已装旧版的同学可在单独的父目录使用新版，保留原工程。
+>
+> 准备工程需要 Git、Git LFS 和课程仓库访问权限。新电脑需要搭建公共环境时，先发下面这条指令。已有环境可以跳过。
+>
+> ```text
+> @compass-bootstrap 准备公共开发环境和零售数据库。
+> ```
+>
+> 课程 Skill 负责准备工程和资料。下一步创建个人需求还要用 My AI Infra 的 `my-create-feature`。如果搜不到，先核对安装位置和当前工作区。
 
-# Tool Search 延迟发现模式：auto（默认按工具数/声明字节触发）、always 或 off
-COMPASS_TOOL_SEARCH_MODE=auto
-COMPASS_TOOL_SEARCH_EAGER_LIMIT=6
-COMPASS_TOOL_SEARCH_EAGER_BYTES=16384
-```
-
----
-
-## Step 3：本课数据库结构、迁移 SQL 与前置数据
-
-- **Web 主库（`web/main`）**：保持 `0010_knowledge_library`。
-- **Agent 主库（`agent/main`：`0021 → 0022`）**：
-  - 新增迁移：`0022_plugin_marketplace_lite.py`（新增插件市场目录表及个人 MCP 连接质检状态/评分/审计列）。
-  - 派生增量 SQL：`apps/agent/db/main/sql/upgrades/0021__0022.sql`。
-- **直切流（基于 `lesson-27-checkpoint-20261128`）**：若使用按 Tag 分库，在 `.env` 将库名改为 `compass_web_l28` / `compass_agent_l28` 并先跑 `pnpm db:up && pnpm db:provision -F web && pnpm db:provision -F agent && pnpm db:migrate && pnpm db:seed` 及教学/语义包，并在 PromptOps 导入发布最新快照。
-- **实现完 `0022` 迁移后执行**：
-  ```bash
-  pnpm db:sql -F agent && pnpm db:sql:check -F agent
-  pnpm db:migrate -F agent
-  ```
-
----
-
-## Step 4：读懂本课设计并准备 SDD 规格上下文
-
-### 4.1 必读文档
-
-从 `../compass-ref/mai-specs/969-lesson-28-custom-plugins-marketplace/` 阅读：
-
-1. `BRIEF.md`
-2. `design/TECH_DESIGN.html`（离线图解版）
-3. `spec/PRD.md`（`AC-01` ～ `AC-06`）与 `spec/plugins-prototype.html`（高保真插件市场原型，浏览器打开对照）
-4. `design/TECH_DESIGN.md`、`design/CODE_DESIGN.md`、`review/design_review.md`
-
-### 4.2 复制当课 SDD（路径 B 使用）
-
-```bash
-mkdir -p mai-specs/969-lesson-28-custom-plugins-marketplace/review
-cp ../compass-ref/mai-specs/969-lesson-28-custom-plugins-marketplace/BRIEF.md \
-   mai-specs/969-lesson-28-custom-plugins-marketplace/
-cp -R ../compass-ref/mai-specs/969-lesson-28-custom-plugins-marketplace/spec \
-      ../compass-ref/mai-specs/969-lesson-28-custom-plugins-marketplace/design \
-      mai-specs/969-lesson-28-custom-plugins-marketplace/
-cp ../compass-ref/mai-specs/969-lesson-28-custom-plugins-marketplace/review/design_review.md \
-   mai-specs/969-lesson-28-custom-plugins-marketplace/review/
-```
-
----
-
-## Step 5：动手实现（路径 A / 路径 B）
-
-### 推荐分批实施顺序（4 批）
-
-1. **批次 1（0022 数据层与双轨机审质检门禁）**：落地 `0022_plugin_marketplace_lite.py`、插件目录 CRUD 与针对工具描述注入/Schema 违规/高危参数的统一自动化机审引擎。
-2. **批次 2（`tool_search` 延迟发现与尾部激活）**：实现超阈值或默认延迟装载的外部 MCP 工具仅暴露轻量索引、模型按需调用 `tool_search` 命中后再在工具数组尾部激活完整 Schema（保持前缀稳定保护 Prompt Cache）。
-3. **批次 3（契约同步与全链路观测）**：运行 `pnpm contracts`，补齐 `tool_search` 在执行时间线、ContextOps 与 OTel/Langfuse 中的观测事件。
-4. **批次 4（Web「插件 → 全部插件」市场 UI）**：对照 `spec/plugins-prototype.html` 与 `docs/ui-style-guide.md`，点亮插件市场浏览、一键安装、自定义 Streamable HTTP MCP 接入、机审结果报告展示与启停管理。
-
-### 可直接复制的启动 Prompt（路径 B）
+### A · 接着自己的第 27 课做
 
 ```text
-请先阅读根 AGENTS.md、apps/agent/AGENTS.md、docs/database-migrations.md、docs/ui-style-guide.md 与 mai-specs/969-lesson-28-custom-plugins-marketplace/（BRIEF.md、spec/PRD.md、design/TECH_DESIGN.md、design/CODE_DESIGN.md、review/design_review.md），并对照 spec/plugins-prototype.html 的界面设计。
-请先做现状对齐并拆出 4 个可验证实施批次供我确认；确认后调用 /my-implement-code 逐批落地并同步派生 SQL 与契约，最后调用 /my-review-code 审查。
+@compass-prepare 沿用 compass-mine，继续第 28 课。
 ```
 
----
+核对返回的目录和分支。代码应保留在你上次停下的位置，课程资料取自参考库固定的主线提交。如果个人工程用了别的名字，把指令里的目录名换成自己的。
 
-## Step 6：启动、验收、调优与打 Tag
+> **不用课程 Skill，复制这段 Prompt**
+>
+> ```text
+> 我要在 compass-mine 继续第 28 课。请保留当前分支和改动，核对上次进度并重跑已有回归。
+> 只在 compass-ref 更新课程资料，首次准备时固定老师 main 的提交号。
+> 从本课固定的主线提交取需求、原型和附件，保留相对路径，放在本地忽略的 course-context/L28/提交短号/，短号取主线提交号前 12 位。
+> 已有 preparation.json 或准备记录.md 时沿用原主线版本，记录冲突先停下核对。首次准备时在 course-context/L28/准备记录.md 分行填写真实值，保留已有记录。
+> main: 主线完整提交号
+> branch: 当前分支名
+> start: 准备前个人工程完整提交号
+> 返回工作目录、分支、资料位置和测试结果，先停在这里。
+> ```
 
-### 6.1 工程门禁与启动
+### B · 单独练第 28 课
 
-```bash
-pnpm contracts
-pnpm contracts:check
-pnpm db:migrate -F agent
-pnpm format
-pnpm check
-pnpm build
-
-pnpm start --langfuse
-pnpm smoke --memory
+```text
+@compass-prepare 选练第 28 课。从 lesson-27-checkpoint-20261128 创建练习工程，从老师 main 固定一份第 28 课规格。请分别返回代码起点和规格提交号。
 ```
 
-### 6.2 本课业务验收要点（E2E 参考：`apps/web/tests/e2e/plugins.spec.ts`）
+第一次会创建 `compass-l28`，分支为 `practice/l28`。核对两个位置。
 
-1. **插件市场接入与机审报告**：打开 Web「插件 → 全部插件」，分别体验安装预置 MCP 插件与自定义添加一条本地/云端 Streamable HTTP MCP，查看自动化机审门禁输出；构造一个含可疑描述或非法 Schema 的测试 MCP，验证被机审拦截拒绝上架。
-2. **Tool Search 延迟发现与尾部激活**：在 Chat 中挂载较多 MCP 工具（或临时设 `COMPASS_TOOL_SEARCH_MODE=always`），发送命中某外部工具的问题，在执行时间线与 ContextOps 中确认首轮未全量注入外部工具 Schema，模型先调用 `tool_search` 检索命中，下一轮再激活并调用目标工具。
-3. **缓存与 Token 对比**：在 Langfuse 中对比 `COMPASS_TOOL_SEARCH_MODE=off` 与 `auto/always` 时的首轮工具声明字节数与输入 Token 节省效果。
+- **练习代码**从 `lesson-27-checkpoint-20261128` 起步。
+- **第 28 课规格**从 `compass-ref` 的 `main` 取，快照保存在 `course-context/L28/提交短号/`。
 
-### 6.3 复盘对照与保存个人检查点
+已有练习保留原分支和修改。如果旧记录指向完成标签，先在独立目录取主线规格，对照后再决定如何更新个人文档。
 
-对比 `lesson-28-checkpoint-20261129`，重点复盘：**为什么新激活的工具必须追加到声明数组尾部（Prefix-Stable）、工具数量膨胀后如何平衡召回率与上下文开销、双轨机审怎样防御 MCP Tool Poisoning**。完成后打标签：
+> **不用课程 Skill，复制这段 Prompt**
+>
+> ```text
+> 我要单独练第 28 课。请复用 compass-ref，缺少时从 https://github.com/shanggqm/compass.git 获取。
+> 首次准备时固定老师 main 的提交号，核实该版本逐课目录登记的选练起点。起点缺失、不匹配或标签不可用时停下，保留已有工程。
+> 首次从 lesson-27-checkpoint-20261128 创建独立工程 compass-l28 和分支 practice/l28，不绑定老师的远端。已有工程保留分支与修改。
+> 从本课固定的主线提交取需求、原型和附件，保留相对路径，放在本地忽略的 course-context/L28/提交短号/，短号取主线提交号前 12 位。
+> 已有 preparation.json 或准备记录.md 时沿用原主线版本，记录冲突先停下核对。首次准备时在 course-context/L28/准备记录.md 分行填写真实值，保留已有记录。
+> main: 主线完整提交号
+> branch: 当前分支名
+> start: 准备前个人工程完整提交号
+> 新工程先准备依赖。运行起点已有的相关测试，返回目录、分支、代码起点、规格提交号和测试结果，先不写代码。
+> ```
 
-```bash
-git add -A
-git commit -m "feat(practice): 完成第 28 课轻量插件市场、云端 MCP 与 Tool Search"
-git tag my/L28-done
+### 等 AI 返回，再发下一条
+
+确认**练习目录正确、资料版本明确、起点测试通过**。如果准备失败，留在当前会话继续排查，保留已有工程。
+
+> **目录、版本或测试有问题时怎么问？**
+>
+> ```text
+> 请只检查刚才第 28 课的准备结果。告诉我当前打开的目录、个人工程和参考库分别在哪里，资料取自哪个提交，哪一步失败了。给出保留现有进度的处理建议，先不要切分支、重建工程或修改业务代码。
+> ```
+>
+> 使用 Skill 时核对 `preparation.json` 的 `source` 与 `main` 是否指向同一提交。纯 Prompt 用户保留 `准备记录.md`。切回 Skill 时，先用 `@compass-prepare` 复用原工程和固定版本，重跑起点测试。工具包里的 Prompt 10 可以继续排查依赖和工具问题。
+
+- [ ] 已核对工程、资料版本和起点测试。
+
+## 02 给自己建一份第 28 课需求
+
+留在刚才的会话里。下面的建档 Skill 会调用 `my-create-feature` 分配个人编号。相同工程、课次和路线再次调用时，会复用已有需求。
+
+### X · 从 PRD 开始
+
+```text
+@compass-from-prd 第 28 课
 ```
 
-> [← 上一课：第 27 课](./lesson-27.md) · [返回总指南](../README.md) · [下一课：第 29 课｜场景 Skill 渐进加载与归因调优 →](./lesson-29.md)
+使用纯 Prompt 时，下面的指令和工具包 **02B** 任选其一。建档后打开 AI 返回的个人 PRD，默认路径为 `spec/PRD.md`。有原型和配图时，按原目录查看附件。等你形成自己的方案后，再决定何时看老师的设计。
+
+> **不用课程 Skill，复制这段 Prompt**
+>
+> ```text
+> 请沿用刚才准备的第 28 课工程和固定的主线提交，先核对准备记录和起点测试，确认通过后按个人工程的建档规则创建或复用本课 X 路线的个人需求。带入课程背景、需求、原型和附件，先不读老师的设计与实现。保留我的个人编号和已有修改，返回个人目录及 PRD 路径后停下。
+> ```
+
+### Y · 从老师的技术方案开始
+
+```text
+@compass-from-design 第 28 课
+```
+
+使用纯 Prompt 时，下面的指令和工具包 **02A** 任选其一。建档后按 AI 返回的路径打开个人 PRD 和技术方案，默认分别为 `spec/PRD.md` 和 `design/TECH_DESIGN.md`。
+
+> **不用课程 Skill，复制这段 Prompt**
+>
+> ```text
+> 请沿用刚才准备的第 28 课工程和固定的主线提交，先核对准备记录和起点测试，确认通过后按个人工程的建档规则创建或复用本课 Y 路线的个人需求。从该主线提交补齐课程背景、完整 spec 和 design。保留附件、个人编号与已有修改。返回个人目录、PRD 和技术方案路径后停下。
+> ```
+
+### 记住接下来改哪份文件
+
+后续工作都指向 AI 返回的 **`mai-specs/个人编号-…/`**。`course-context/L28/` 留作资料快照，`compass-ref` 留作对照。起点中已有的课程草稿保留原样。
+
+页面切换 X/Y 只会更换说明。想在同一工程试另一条路线，再调用对应的建档 Skill。两份个人需求分开保存，代码仍在同一工作区。
+
+- [ ] 已找到个人需求目录，记下了路径。
+
+## 03 用 My AI Infra 按 SDD 流程开发
+
+从这一步开始，所有指令都围绕第 2 节返回的**个人需求目录**。SDD（规格驱动开发）的做法是先写清要做什么、怎么做、怎样算完成，再按确认的范围实现和检查。
+
+**确认需求 → 设计与评审 → 准备验收计划 → 实现与自测 → 代码评审**
+
+X 路线从个人 PRD 推导方案，Y 路线先对照自己的工程调整已有方案。已有可用文档就接着用。下面的指令按需逐条发送，每次看完结果再决定下一步。
+
+| 现在要做什么 | 发给 AI 的指令                                                                  |
+| ------------ | ------------------------------------------------------------------------------- |
+| 确认需求     | `@my-create-prd 把我们确认的范围和完成条件写入第 28 课个人 PRD，保留待讨论项。` |
+| 整理方案     | `@my-create-design 根据我的个人 PRD 和现有代码，整理或修订本课技术方案。`       |
+| 评审方案     | `@my-review-design 评审我的个人方案，列出需要我决定的问题，先不改代码。`        |
+| 准备验收计划 | `@my-create-test-plan 按已确认的范围更新验收计划，先给我看，暂不执行。`         |
+| 实现与自测   | `@my-implement-code 按评审后的方案实现我选定的范围，运行相关测试，记录结果。`   |
+| 代码评审     | `@my-review-code 对照个人需求和方案检查本次改动，列出遗漏和需要复测的地方。`    |
+
+需要分批时，自己决定每次的范围。处理完评审意见，重跑受影响的测试，再继续下一批或进入验收。
+
+> **只用 Prompt，怎么接着做？**
+>
+> 打开工具包的 `.agents/prompts/`，复制对应文件的全文，并附上课号和个人需求路径。
+>
+> - 02A 和 02B 只建档。确定方案后，如果需要写入取舍并评审，再用 02C。
+> - 开始实现用 03，继续已有工作用 06。
+
+## 04 开发完成后，执行验收
+
+打开个人 PRD 和测试计划，确认这次要验收的范围。可以自己逐项操作，也可以让 AI 按计划执行。第 3 节只准备了计划，这次要明确说“执行验收”。
+
+```text
+@my-create-test-plan 请在我的第 28 课练习工程中，按已确认的个人验收计划执行本次验收。逐项记录预期、实际结果和通过情况。需要我操作的步骤请单独列出。失败、跳过或环境不具备的项目，写明原因和复测方法。先不要提交或打标签。
+```
+
+**有问题时**，把失败项交给 `@my-implement-code` 修复，再请 `@my-review-code` 检查改动。重新执行失败项和相关回归，更新同一份验收记录。
+
+**可选 · 对照老师的实现**
+
+自己完成自测和首次评审后，选一个想验证的场景，固定输入、数据、权限和模型。开发后用 04A 对照老师的 `lesson-28-checkpoint-20261129`，采纳修改后用 04B 复测。先看两版行为，找到最早产生差异的接口或状态。自行决定是否采纳建议，改动后用相同条件复测并更新验收记录。
+
+**准备收尾时**，核对最新代码与验收记录是否一致。只验收了一部分，就按本次范围保存进度。整课约定的项目全部通过后，再保存整课完成检查点。
+
+## 05 保存个人检查点
+
+先用 `git status -sb` 看清当前分支和改动。以下指令会创建本地提交。也可以使用工具包的 **Prompt 05**，两种方式选一种即可。
+
+```text
+请在我当前的第 28 课个人练习分支保存进度。先核对目录、分支、暂存区和验收记录，只提交本次已确认的代码、测试和个人 SDD 文档。保留无关修改，排除密钥、环境配置和参考副本。连续跟课且整课验收通过、提交包含完整成果时，给该提交打本地标签 my/L28-done。已有标签保持原位。按课选练或只完成部分内容时只做本地提交。最后告诉我提交号、标签和剩余改动，不推送。
+```
+
+- **A 连续跟课**：整课完成后，`my/L28-done` 标记自己的完成版本。下一课继续用原工程。
+- **B 按课选练**：记下 `compass-l28` 的分支和提交号，保留练习目录。下次回到这里继续。
+
+> **如何确认检查点保存成功？**
+>
+> 在个人工程执行 `git log -1 --oneline --decorate`，核对最新提交。连续跟课完成整课后，再执行 `git tag --points-at HEAD`，查看是否列出 `my/L28-done`。如果同名标签已指向较早的提交，先核对历史，保留原标签。
+>
+> 最后执行 `git status -sb`，确认剩余改动符合预期。老师的完成标签留在参考库用于对照。
+
+## 06 中途暂停与恢复练习
+
+### 今天只记进度，暂不提交
+
+```text
+请在第 28 课个人实施记录里写下当前工程、分支、个人需求路径、今天做到哪里、还没确认的事项，以及下次从哪个文件继续。保留工作区现状，先不提交。
+```
+
+需要本地提交时，按第 5 节保存。
+
+### 换会话后继续
+
+打开原来的练习父目录，发下面这句。若同时有两份个人需求，附上第 2 步记下的路径。
+
+```text
+请帮我接着做第 28 课。先找到我上次的个人需求和实施记录，核对当前分支与未提交改动。如果有多个可能的工程或需求，先让我选。告诉我上次停在哪里，等我决定下一步。保留现有工程，不重新建档。
+```
+
+也可用工具包的 Prompt 07 恢复进度。页面勾选只用来标记准备步骤，实际开发进度保存在个人工程中。

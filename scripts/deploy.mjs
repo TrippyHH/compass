@@ -102,7 +102,7 @@ export async function deploy(
   const options = parseArgs(args);
   if (options.help) {
     console.log(
-      "pnpm run deploy [home|web|agent|memory]\npnpm deploy:status [app]\npnpm deploy:logs [app]\npnpm deploy:down\nNo app selects all four apps. down preserves volumes and images.",
+      "pnpm run deploy [home|web|agent|memory|mcp-gateway]\npnpm deploy:status [app]\npnpm deploy:logs [app]\npnpm deploy:down\nOmit the app name to deploy all registered apps. down preserves volumes and images.",
     );
     return;
   }

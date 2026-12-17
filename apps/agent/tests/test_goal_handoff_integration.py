@@ -489,9 +489,14 @@ def test_effect_keeps_original_file_and_imports_complete_evidence_without_reexec
                 yield_boundary=False,
             )
 
+        def chart_fingerprint(args, child_context):
+            # Only this fixture renders a deterministic file from the supplied rows.
+            # Real Python executions can also depend on mutable workspace files.
+            source = child_context.sources[args["source_query_id"]].data
+            assert isinstance(source, dict)
+            return digest([args["code"], source["rows"]]), "effect"
+
         async def write_chart(args, child_context):
-            # The sandbox adapter is controlled; file write, production policy, fingerprint,
-            # dispatcher, persisted artifact and ledger are exercised for real.
             async def run():
                 physical_writes.append(suffix)
                 artifact_file.write_bytes(png())
@@ -510,7 +515,11 @@ def test_effect_keeps_original_file_and_imports_complete_evidence_without_reexec
                 child_context.call_id, "ok", "confirmed", payload, file=artifact_file.read_bytes()
             )
 
-        python = replace(python_analysis_tool(), binding=InProcessBinding(write_chart))
+        python = replace(
+            python_analysis_tool(),
+            binding=InProcessBinding(write_chart),
+            fingerprint=chart_fingerprint,
+        )
         registry = ToolRegistry([database_registration((binding,), query=sql_read), python])
         dispatcher = ToolDispatcher(registry, ExecutionSlots(), ArtifactStore())
         token = current_execution.set(journal)
@@ -547,7 +556,10 @@ def test_effect_keeps_original_file_and_imports_complete_evidence_without_reexec
                     }
                 ),
             )
-            result = await dispatcher.execute(await dispatcher.prepare(request, py_ctx), py_ctx)
+            prepared = await dispatcher.prepare(request, py_ctx)
+            live_fingerprint = python_analysis_tool().fingerprint
+            assert live_fingerprint is None or live_fingerprint(prepared.args, py_ctx) is None
+            result = await dispatcher.execute(prepared, py_ctx)
             assert result.status == "ok" and isinstance(result.payload, dict)
             observed = after_tool_batch(
                 journal,

@@ -195,12 +195,6 @@ pnpm check
 
 当前实现与验收进度见 [998 实施记录](../mai-specs/998-business-data-seeding-tool/IMPLEMENTATION.md)。
 
-## 本次本地交付
-
-2026-10-22，release `retail-semantic-20261022` 已在 `127.0.0.1:55432` 的 `compass_retail_local_e0b65e1ddb84` 数据库发布，schema 为 `retail_v2`。DBeaver 连接后刷新 Schemas；原 `core/ops/sec` 与旧活动清单保留。不要使用截图中的默认 5432 端口。
-
-新版有 100,000 单、160 SPU、1,280 SKU；[新旧对照 SQL](../work/data-seed/semantic-upgrade/compare-in-dbeaver.sql)、[商品册](../work/data-seed/semantic-upgrade/catalog-preview.md)和[业务分析](../work/data-seed/semantic-upgrade/course-analysis.md)可直接阅读。完整门禁、重放与旧数据保护证据见[实施记录](../mai-specs/998-business-data-seeding-tool/IMPLEMENTATION.md#语义版本正式交付2026-10-22)。
-
 ## 诊断版交付（2026-10-23）
 
 同一数据库已新增 **retail_v3**，release `diagnostic-v3-20261019`，111,055单、71表；原retail_v2/core/ops/sec保留，127张旧表内容指纹一致。DBeaver使用原连接 `127.0.0.1:55432`，刷新Schemas后选择retail_v3。

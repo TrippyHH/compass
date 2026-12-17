@@ -27,7 +27,7 @@ pnpm typecheck          # TypeScript strict + Pyright standard
 pnpm check              # 格式、脚本 lint、契约、边界、应用 lint、类型和测试
 ```
 
-`lint` / `typecheck` 沿用 `-F home`、`-F web`、`-F agent`、`-F memory`、`-F worker` 应用筛选。离线数据工具使用 `-F data-seed`，同样纳入根 `pnpm check`。`format*` 是根工作区命令，不接受应用筛选；只处理单文件时使用以下入口：
+`lint` / `typecheck` 沿用 `-F home`、`-F web`、`-F agent`、`-F memory`、`-F mcp-gateway` 应用筛选。离线数据工具使用 `-F data-seed`，同样纳入根 `pnpm check`。`format*` 是根工作区命令，不接受应用筛选；只处理单文件时使用以下入口：
 
 ```bash
 pnpm exec prettier --write apps/web/src/app/page.tsx
@@ -44,7 +44,7 @@ uv run --locked ruff check apps/agent --fix
 
 - Prettier 扫描自身支持的前端源码、配置与文档，排除项集中在 [`.prettierignore`](../.prettierignore)。依赖、构建输出、生成契约、外部输入、原型副本、数据目录和上游 React Bits 源文件保持原有格式；生成文件由生成器和 `contracts:check` 管理。
 - Ruff 格式检查扫描工程内的 Python；应用 lint 覆盖 API 源码、测试和两套迁移目录，`lint:tooling` 补充根脚本。根 `pyproject.toml` 是共享规则源；新 Python 子项目若新增 `[tool.ruff]`，须通过 `extend` 显式继承根配置。
-- Prettier、ESLint 集成包通过 `pnpm-lock.yaml` 固定，Ruff 通过 `uv.lock` 固定。编辑器使用工程本地版本；完整安装见 [根 README](../README.md#本地启动)。
+- Prettier、ESLint 集成包通过 `pnpm-lock.yaml` 固定，Ruff 通过 `uv.lock` 固定。编辑器使用工程本地版本；完整安装见 [主干开发与运行指南](local-development.md#首次安装初始化)。
 - 新 TypeScript / React 应用应沿用上述 ESLint 预设、Prettier 冲突处理及 `strict` 检查，并提供 `lint` / `typecheck` / `test` 入口。修改风格配置后运行 `pnpm format`、`pnpm check`。
 - 格式检查直接运行，始终检查当前文件；Turbo 的全局依赖包含共享风格配置，配置变化会使应用任务缓存失效。
 

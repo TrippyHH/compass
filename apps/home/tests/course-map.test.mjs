@@ -63,6 +63,14 @@ test("search combines chapter and lane filters, including asset and evidence tex
   assert.equal(filterCourseTasks().length, courseTasks.length);
 });
 
+test("EvalOps covers collecting candidates in lesson 36", () => {
+  assert.deepEqual(
+    filterCourseTasks("候选样本库", "eval", "工程产出").map((t) => t.id),
+    ["L36-ENG"],
+  );
+  assert.ok(filterCourseTasks("重复保存", "eval").some((t) => t.id === "L36-ENG"));
+});
+
 test("CSV exports only filtered results with quoting and spreadsheet-safe cells", () => {
   const selected = filterCourseTasks("llm-router", "model", "工程产出");
   const csv = courseTasksCsv(selected);

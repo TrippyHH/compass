@@ -7,11 +7,12 @@
 根目录使用以下统一入口，镜像构建上下文始终为 Compass 根目录：
 
 ```bash
-pnpm run deploy          # 全部 home / web / agent / memory
+pnpm run deploy          # 全部 home / web / agent / memory / mcp-gateway
 pnpm run deploy web      # 仅 Web；所需数据库与迁移自动执行
 pnpm run deploy home     # 仅官网，无 Python / 数据库依赖
 pnpm run deploy agent    # 仅 Agent，包含所属迁移和三天 seed
 pnpm run deploy memory
+pnpm run deploy mcp-gateway
 pnpm deploy:status       # 可追加 app 名称
 pnpm deploy:logs web     # 最近 100 行日志，不持续占用终端
 pnpm deploy:down         # 整个项目停止，保留数据卷和镜像
@@ -29,7 +30,7 @@ pnpm deploy:down         # 整个项目停止，保留数据卷和镜像
 
 任一步失败即退出非零，不启动后续阶段，不自动清卷或回滚数据库；迁移失败后所选应用保持停止，修复原因后重跑。跨应用迁移不具备原子性，恢复遵循各所有者数据库规范。部署脚本只创建部署锁等临时文件，不记录凭据；异常终止遗留锁时先核对 `owner.json` 的 PID，再删除过期锁。
 
-不主动读取根 `.env`，smoke 使用 `--local` 固定 127.0.0.1 地址；Compose 使用已登记的本地凭据。`COMPASS_NPM_REGISTRY` 可显式传入。Node / pnpm 与 Docker 必需；Web 的契约检查还需要 uv 和已安装 Python workspace。端口分别为 home 8101、Web 8100、Agent 8102、Memory 8103、PostgreSQL 55432。
+不主动读取根 `.env`，smoke 使用 `--local` 固定 127.0.0.1 地址；Compose 使用已登记的本地凭据。`COMPASS_NPM_REGISTRY` 可显式传入。Node / pnpm 与 Docker 必需；Web 的契约检查还需要 uv 和已安装 Python workspace。端口分别为 home 8101、Web 8100、Agent 8102、Memory 8103、MCP Gateway 8105、PostgreSQL 55432。
 
 CI 复用同一 `pnpm run deploy` 入口，之前执行 `pnpm check` 和 `pnpm build`。本机部署默认复用已完成的开发检查，部署仍强制执行契约检查、素材准备、容器健康检查与 smoke；完整发布前可手动先执行项目检查。
 

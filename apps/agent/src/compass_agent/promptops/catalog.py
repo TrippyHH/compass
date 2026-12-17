@@ -161,7 +161,11 @@ def member_usages(version=None):
         ("shared/fragments", "长任务", ("long-task", "delegation")),
         ("support/context", "上下文优化", ("selection", "compaction")),
         ("shared/fragments", "上下文优化", ("context-results",)),
-        ("shared/fragments", "分层记忆", ("memory-policy", "memory-extension")),
+        (
+            "shared/fragments",
+            "分层记忆",
+            ("memory-policy", "memory-extension", "memory-application"),
+        ),
         ("support/diagnostics", "运行诊断", ("reliability-request",)),
         ("support/delivery", "最终交付格式修正", ("repair",)),
         ("answer", "交付完成度复核", ("review",)),

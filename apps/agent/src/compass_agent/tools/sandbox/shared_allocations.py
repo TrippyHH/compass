@@ -7,6 +7,7 @@ from uuid import UUID, uuid4
 from sqlalchemy import func, or_, select, text
 from sqlalchemy.orm import Session
 
+from compass_agent.execution_context import current_execution
 from compass_agent.tools.contracts import ToolRejected
 from compass_agent.tools.sandbox.allocations import ACTIVE, Allocation, Allocations
 from compass_agent.tools.sandbox.entities import SandboxAllocation, SandboxExecution
@@ -143,6 +144,8 @@ class SharedAllocations:
                 created_at=now,
                 deadline=now + timedelta(seconds=CREATE_GRACE_SECONDS + COMMAND_SECONDS),
             )
+            if journal := current_execution.get():
+                journal.bind_sandbox(tx, run_id, call.id)
             tx.add(call)
             tx.flush()
             return self.allocations.value(row), command_value(call), creator
@@ -153,7 +156,10 @@ class SharedAllocations:
             if row is None or row.state != "preparing":
                 raise ToolRejected("sandbox_execution_stale")
             row.command_id, row.state = remote_id, "running"
-            row.deadline = datetime.now(UTC) + timedelta(seconds=COMMAND_SECONDS + 10)
+            # A racing Run recovery may already have shortened this deadline.
+            row.deadline = min(
+                row.deadline, datetime.now(UTC) + timedelta(seconds=COMMAND_SECONDS + 10)
+            )
             return command_value(row)
 
     def finish(self, command: Command, *, confirmed: bool):
@@ -193,9 +199,13 @@ class SharedAllocations:
                     .join(SandboxExecution, SandboxExecution.allocation_id == SandboxAllocation.id)
                     .where(
                         SandboxAllocation.host == self.allocations.host,
-                        SandboxAllocation.state == "running",
+                        SandboxAllocation.shared.is_(True),
+                        SandboxAllocation.state.in_(("running", "stopping")),
                         SandboxExecution.state != "finished",
-                        SandboxExecution.deadline < datetime.now(UTC),
+                        or_(
+                            SandboxExecution.deadline < datetime.now(UTC),
+                            SandboxExecution.state == "unknown",
+                        ),
                     )
                 ).all()
             ]
@@ -217,6 +227,14 @@ class SharedAllocations:
                         or_(
                             SandboxAllocation.state.in_(("unknown", "stopping")),
                             SandboxAllocation.resource_deadline < now,
+                            # A creator can die before storing the remote ID. Probe by
+                            # metadata even if the environment has a long TTL left.
+                            SandboxAllocation.id.in_(
+                                select(SandboxExecution.allocation_id).where(
+                                    SandboxExecution.state != "finished",
+                                    SandboxExecution.deadline < now,
+                                )
+                            ),
                             (SandboxAllocation.state == "running")
                             & (SandboxAllocation.resource_phase == "compute")
                             & (SandboxAllocation.idle_until < now),
@@ -243,7 +261,7 @@ class SharedAllocations:
                     continue
                 row.reconcile_token = uuid4()
                 row.reconcile_until = now + timedelta(seconds=60)
-                if row.state == "running":
+                if row.state in ("creating", "running"):
                     row.state = "stopping"
                 claimed.append(self.allocations.value(row))
             return claimed

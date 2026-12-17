@@ -211,9 +211,11 @@ ContextOps 节点详情的「工具装配」可折叠查看授权池、常驻/�
 
 持有 `module.admin.memory` 权限的成员从「管理与治理 → MemoryOps」进入总览与资产、全链路观测、异常与改进。原记忆候选页自动转到总览。个人设置继续提供用户自己的记忆管理。治理 BFF 从当前会话取得范围和权限，资产与回放的写操作使用同源与 CSRF 校验。
 
-[第 35 课操作路径](../../docs/guides/lessons/lesson-35.md)覆盖角色权限、维护、双回放和删除回执。浏览器用例见 [memoryops.spec.ts](tests/e2e/memoryops.spec.ts)。
+[第 35 课操作路径](../../docs/guides/references/memoryops.md)覆盖角色权限、维护、双回放和删除回执。浏览器用例见 [memoryops.spec.ts](tests/e2e/memoryops.spec.ts)。
 
 ## 第 36 课 EvalOps
+
+[第 36 课跟随开发](../../docs/guides/lessons/lesson-36.md) · [取样与权限复验](../../docs/guides/references/evalops.md)
 
 在当前工作区的「管理与治理」侧栏点击「EvalOps」，直接打开候选样本库。地址为 `/t/<租户>/w/<工作区>/admin/evalops`。原 `admin/quality/evalops` 书签会跳转到同一工作区的新地址。可切换到只读特征字典。评测集、评估标准和评测任务保留占位入口。
 

@@ -10,3 +10,6 @@ reference/
 public/follow-along/*.zip
 public/follow-along/*.md
 public/follow-along/assets/
+
+public/follow-along/lessons/
+public/follow-along/library/

@@ -2,7 +2,7 @@
   "type": "function",
   "function": {
     "name": "memory_save",
-    "description": "- 用户在当前消息要求记住或更新信息时调用，包括口语化提出的公司或业务背景保存要求。询问为何未保存时只解释历史。个人基本信息、工作背景、与助手的关系、称谓和长期回答风格统一写入 personal_profile。将本次变化合入预载档案后一次提交完整正文，并传当前档案 ID 为 replaces_id。首次建立时省略 ID。其他业务偏好、例外或经验按事项保存。",
+    "description": "- 用户本轮明确要求记住或更新信息时调用，包括口语化提出的公司或业务背景保存要求。仅询问为何未保存或只给出本次条件时跳过。\n- 个人基本信息、工作背景、与助手的关系、称谓和长期回答风格归入个人档案。修订或移除其中一项时，先核对当前档案，保留其他事实，合并后一次提交完整正文。\n- 其他偏好、约定、例外或经验按事项保存。更新前确认被替换的记录，目标不唯一时先澄清。按实际回执说明结果。",
     "parameters": {
       "additionalProperties": false,
       "properties": {
@@ -13,7 +13,7 @@
           "type": "string"
         },
         "memory_type": {
-          "description": "记忆类型，分开保存偏好与有期限的业务背景。",
+          "description": "个人档案统一选 personal_profile。其他事项按偏好、约定、经验或有期限的业务背景分别选择类型。",
           "enum": [
             "user_preference",
             "personal_profile",
@@ -42,12 +42,12 @@
           },
           "maxItems": 8,
           "type": "array",
-          "description": "关联主题或实体，使用 prefix:value 格式，至多八个。偏好使用 topic:具体偏好事项；修订时沿用。"
+          "description": "使用 prefix:value 格式，至多八个。偏好使用 topic:具体偏好事项，修订时沿用。仅在用户明确限定适用范围时，按需标注 region:地区、channel:渠道、entity:实体或 scene:场景。"
         },
         "replaces_id": {
           "maxLength": 36,
           "type": "string",
-          "description": "明确替代一条已有记忆时，填写从个人记忆读取的原记录 UUID。"
+          "description": "修订已有记忆时填写已读取的原记录 UUID。更新个人档案时填当前档案 ID，首次建立时省略。"
         }
       },
       "required": ["content", "memory_type", "scope_level"],

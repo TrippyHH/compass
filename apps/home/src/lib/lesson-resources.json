@@ -105,6 +105,19 @@
     ]
   },
   {
+    "number": 10,
+    "title": "开发环境与跟随开发",
+    "description": "准备开发环境，选择跟课路线，下载 Skill 和 Prompt 工具包，从逐课目录开始练习。",
+    "artifacts": [
+      {
+        "id": "follow-along",
+        "title": "Compass 跟随开发总手册",
+        "source": "apps/home/public/follow-along/index.html",
+        "href": "/resources/lessons/10/follow-along.html"
+      }
+    ]
+  },
+  {
     "number": 11,
     "title": "统一模型调用与 Runtime",
     "description": "模型接入、调用协议与 Runtime 的核心设计。",
@@ -169,6 +182,12 @@
   },
   {
     "number": 14,
+    "guide": {
+      "id": "practice-guide",
+      "title": "完成版环境与 Langfuse 观测",
+      "source": "docs/guides/pre-lesson-14-setup.md",
+      "href": "/follow-along/library/pre-lesson-14-setup.html"
+    },
     "title": "模型调用可观测与运营治理",
     "description": "调用关联、安全采集、Token 统计与模型对比。",
     "artifacts": [
@@ -748,7 +767,7 @@
   {
     "number": 34,
     "title": "多源记忆的自适应检索与应用",
-    "description": "Agentic Search 主导检索决策、Workflow Search 下沉为复合工具、Runtime 负责确定性基础供给与治理：收敛路径 A 预加载，开放极简双只读工具（memory_search / memory_get）与词法/标签/1024 维 HNSW 正交三路 RRF 混合重排，建立记忆应用层三处约束与四层权威边界，配套 10 Case A/B 对比评测。",
+    "description": "用 21 道零售任务逐层检查何时搜索、能否找齐、如何使用和是否答对，再对照优化前后的得分、时延与费用。",
     "artifacts": [
       {
         "id": "technical-design",
@@ -762,11 +781,11 @@
       },
       {
         "id": "evaluation-report",
-        "title": "记忆检索 · 端到端评测结论",
-        "source": "mai-specs/962-lesson-34-memory-recall-reasoning/test/EVAL_REPORT.html",
+        "title": "记忆搜索优化，能多答对几道题？ · 四层评测",
+        "source": "mai-specs/960-memory-search-application/test/EVAL_REPORT.html",
         "href": "/resources/lessons/34/evaluation-report.html",
         "markdown": {
-          "source": "mai-specs/962-lesson-34-memory-recall-reasoning/test/EVAL_REPORT.md",
+          "source": "mai-specs/960-memory-search-application/test/EVAL_REPORT.md",
           "href": "/resources/lessons/34/evaluation-report.md"
         }
       },
@@ -787,32 +806,16 @@
         "href": "/resources/lessons/34/architecture-complete.svg"
       },
       {
-        "source": "mai-specs/962-lesson-34-memory-recall-reasoning/test/retail-gpt-6.1-sol-results.json",
-        "href": "/resources/lessons/34/retail-gpt-6.1-sol-results.json"
+        "source": "mai-specs/960-memory-search-application/test/retail-960-paired.json",
+        "href": "/resources/lessons/34/retail-960-paired.json"
       },
       {
-        "source": "mai-specs/962-lesson-34-memory-recall-reasoning/test/retail-gold-v2.json",
-        "href": "/resources/lessons/34/retail-gold-v2.json"
+        "source": "mai-specs/962-lesson-34-memory-recall-reasoning/test/retail-four-layer.json",
+        "href": "/resources/lessons/34/retail-four-layer.json"
       },
       {
-        "source": "mai-specs/962-lesson-34-memory-recall-reasoning/test/blind-pairs.json",
-        "href": "/resources/lessons/34/blind-pairs.json"
-      },
-      {
-        "source": "mai-specs/962-lesson-34-memory-recall-reasoning/test/blind-reference.json",
-        "href": "/resources/lessons/34/blind-reference.json"
-      },
-      {
-        "source": "mai-specs/962-lesson-34-memory-recall-reasoning/test/human-score-template.json",
-        "href": "/resources/lessons/34/human-score-template.json"
-      },
-      {
-        "source": "mai-specs/962-lesson-34-memory-recall-reasoning/test/optimization-blind-pairs.json",
-        "href": "/resources/lessons/34/optimization-blind-pairs.json"
-      },
-      {
-        "source": "mai-specs/962-lesson-34-memory-recall-reasoning/test/optimization-human-score-template.json",
-        "href": "/resources/lessons/34/optimization-human-score-template.json"
+        "source": "mai-specs/962-lesson-34-memory-recall-reasoning/test/retail-gold-v3.json",
+        "href": "/resources/lessons/34/retail-gold-v3.json"
       },
       {
         "source": "mai-specs/962-lesson-34-memory-recall-reasoning/test/echarts-6.1.0.min.js",
@@ -822,6 +825,12 @@
   },
   {
     "number": 35,
+    "guide": {
+      "id": "practice-guide",
+      "title": "MemoryOps 联调与复验",
+      "source": "docs/guides/references/memoryops.md",
+      "href": "/follow-along/library/references-memoryops.html"
+    },
     "title": "MemoryOps：记忆可观测管理、评测调优、演化与遗忘",
     "description": "沿六个环节追踪记忆上报，拆解 JEV 在回答后和写入前的决策，学习记忆如何演化与遗忘，并用三组对照评测业务价值。",
     "artifacts": [
@@ -857,6 +866,12 @@
   },
   {
     "number": 36,
+    "guide": {
+      "id": "practice-guide",
+      "title": "EvalOps 取样与复验",
+      "source": "docs/guides/references/evalops.md",
+      "href": "/follow-along/library/references-evalops.html"
+    },
     "title": "Agent 评测体系设计——从行业基准到全应用评测选点",
     "description": "从一次提问的埋点和特征出发，了解评测基准、执行与判分，再用交互原型体验选题、样本入库和特征查询。",
     "artifacts": [

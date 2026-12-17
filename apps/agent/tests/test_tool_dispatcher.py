@@ -8,6 +8,7 @@ from dataclasses import replace
 from uuid import uuid4
 
 import pytest
+from compass_agent.models.errors import ModelError
 from compass_agent.runtime.control import OwnerKey, RunRegistry
 from compass_agent.schemas import (
     ToolApprovalProposal,
@@ -22,6 +23,7 @@ from compass_agent.tools.contracts import (
     ExecutionReceipt,
     InProcessBinding,
     RegisteredTool,
+    SandboxBinding,
     ToolBatchPolicy,
     ToolExecutionContext,
     ToolPolicy,
@@ -242,6 +244,32 @@ async def test_unknown_execution_quarantines_capacity_even_with_continue():
     assert d.slots.active == d.slots.quarantined == 1
     await d.slots.confirm_cleanup("resource-1")
     assert d.slots.active == d.slots.quarantined == 0
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize("cleanup", ["confirmed", "unconfirmed"])
+async def test_fenced_sandbox_discards_output_but_keeps_command_cleanup(monkeypatch, cleanup):
+    command = str(uuid4())
+
+    class Backend:
+        async def execute(self, binding, args, context):
+            return ExecutionReceipt(command, "ok", cleanup, {"value": "late"})
+
+    async def fenced(kind, key, inputs, operation, result_type, **options):
+        await operation()
+        raise ModelError("execution_fenced", 409)
+
+    monkeypatch.setattr("compass_agent.tools.dispatcher.recorded", fenced)
+    tool = replace(registration("compute", ok), binding=SandboxBinding(), parallel_safe=False)
+    d = ToolDispatcher(ToolRegistry([tool]), ExecutionSlots(), ArtifactStore(), sandbox=Backend())
+    c = context("compute")
+    result = await d.execute(await d.prepare(call("compute"), c), c)
+    assert result.cleanup == cleanup and result.payload is None
+    assert result.status == ("error" if cleanup == "confirmed" else "unknown")
+    assert d.slots.active == d.slots.quarantined == int(cleanup == "unconfirmed")
+    if cleanup == "unconfirmed":
+        await d.slots.confirm_cleanup(command, environment="sandbox")
+        assert d.slots.active == d.slots.quarantined == 0
 
 
 @pytest.mark.anyio

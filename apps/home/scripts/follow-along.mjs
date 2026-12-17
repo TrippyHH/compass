@@ -1,14 +1,20 @@
-import { mkdir, readFile, readdir, writeFile } from "node:fs/promises";
+import { prepareLibrary } from "./guide-library.mjs";
+import { readFile, readdir, writeFile } from "node:fs/promises";
 import path from "node:path";
+import { catalog, generateGuides } from "./lesson-guides.mjs";
 import { zipSync } from "fflate";
 
 const source = path.resolve(import.meta.dirname, "../../../docs/guides/follow-along");
 const output = path.resolve(import.meta.dirname, "../public/follow-along");
 
-export async function prepareFollowAlong(dest = output) {
-  const files = {};
+export async function prepareFollowAlong(dest = output, sync = false) {
+  const { rows, data } = await catalog();
+  await prepareLibrary(dest, sync);
+  await generateGuides(dest, rows, sync);
+  const files = {
+    "compass-practice/.agents/skills/compass-prepare/references/lessons.json": Buffer.from(data),
+  };
   const assets = path.join(source, "assets");
-  const docs = ["连续跟课手册.md", "按课选练手册.md", "AI跟课手册（纯Prompt版）.md"];
   for (const entry of await readdir(assets, { recursive: true, withFileTypes: true })) {
     if (!entry.isFile()) continue;
     const name = path
@@ -17,7 +23,9 @@ export async function prepareFollowAlong(dest = output) {
       .join("/");
     if (
       !/^(README\.md|(?:skills|prompts)\/.+\.(?:md|py|yaml|mjs))$/u.test(name) ||
-      name.split("/").some((part) => part.startsWith(".") || part === "__pycache__")
+      name
+        .split("/")
+        .some((part) => part.startsWith(".") || part === "__pycache__" || part === "evals")
     )
       continue;
     const data = await readFile(path.join(assets, name));
@@ -28,12 +36,6 @@ export async function prepareFollowAlong(dest = output) {
     } else {
       files["compass-practice/.agents/" + name] = data;
     }
-    if (name.endsWith(".md")) docs.push("assets/" + name);
-  }
-  for (const doc of docs) {
-    const target = path.join(dest, doc);
-    await mkdir(path.dirname(target), { recursive: true });
-    await writeFile(target, await readFile(path.join(source, doc)));
   }
   const sorted = Object.fromEntries(Object.entries(files).sort(([a], [b]) => (a < b ? -1 : 1)));
   await writeFile(
@@ -42,4 +44,4 @@ export async function prepareFollowAlong(dest = output) {
   );
 }
 
-if (import.meta.main) await prepareFollowAlong();
+if (import.meta.main) await prepareFollowAlong(output, process.argv.includes("--sync"));

@@ -8,7 +8,7 @@
 | -------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
 | 项目     | Compass 电商经营分析 Agent，《企业级Agent工程架构实战营》的贯穿项目；工程名 `compass`，已交付 Web 工程基座与完整界面框架，保留 M0 工程链路。 |
 | 技术栈   | Node.js 24、Next.js 16.4.1、React 19.3、TypeScript；Python 3.13、FastAPI、SQLAlchemy、psycopg、Alembic；PostgreSQL 17。                      |
-| 架构     | pnpm + uv 双语言 workspace，Turborepo 编排；`home`、`web`、`agent`、`memory` 四个应用按部署职责分离。                                        |
+| 架构     | pnpm + uv 双语言 workspace，Turborepo 编排；`home`、`web`、`agent`、`memory`、`mcp-gateway` 五个应用按部署职责分离。                         |
 | 工程取舍 | 按实际需求逐步建设，先验证 HTTP 契约与工程链路；共享包须有至少两个独立 app 的真实消费者。                                                    |
 
 Compass 的开发源码维护在 `https://github.com/shanggqm/compass`。课程仓库以 `learner-kit/code/compass` 子模块固定提交。先在 Compass 提交并推送，再回到课程仓库更新子模块指针。首个脚手架标签为 `v0.0.1`。
@@ -17,10 +17,11 @@ Compass 的开发源码维护在 `https://github.com/shanggqm/compass`。课程�
 
 | 目录                  | 职责与关键入口                                                                                                         |
 | --------------------- | ---------------------------------------------------------------------------------------------------------------------- |
-| `apps/`               | 四个应用，准入规则见 [应用说明](../../apps/README.md)。                                                                |
+| `apps/`               | 五个应用，准入规则见 [应用说明](../../apps/README.md)。                                                                |
 | `apps/home/`          | 独立官网与课程指南；`src/app/` 页面，`src/components/` 交互，`scripts/prepare-assets.mjs` 派生分发素材。               |
 | `apps/web/`           | 产品 Web / BFF；`src/server/modules/` 身份/权限/审计/通知，`db/main/` 独立迁移；`src/generated/` 保留 Agent 演示契约。 |
 | `apps/agent/`         | 推理与 Runtime 后台；`src/compass_agent/` 演示 API 与运行状态，`migrations/` 管理应用库，`seed.py` 初始化三天样本。    |
+| `apps/mcp-gateway/`   | 企业 MCP 工具网关，独立数据库与迁移，默认端口 8105。                                                                   |
 | `apps/memory/`        | `src/compass_memory/` 独立记忆库、内部保存/加载/检索/遗忘端点和数据库就绪检查。                                        |
 | `packages/`           | 共享包准入说明；达到复用条件后再提取代码。                                                                             |
 | `contracts/`          | 从 Agent DTO 和路由生成的 OpenAPI / JSON Schema。                                                                      |
@@ -41,20 +42,20 @@ Compass 的开发源码维护在 `https://github.com/shanggqm/compass`。课程�
 
 | 操作           | 命令                                                                                        | 说明                                                                                                                   |
 | -------------- | ------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
-| 安装依赖       | `pnpm install --frozen-lockfile`；`pnpm setup`                                              | 后者执行 uv 锁定安装全部 Python 包并生成契约；仅开发 home 可省略。                                                     |
+| 安装依赖       | `pnpm install --frozen-lockfile`；`pnpm run setup`                                          | 后者安装 Python workspace 和工作流运行器依赖并生成契约；仅开发 home 可省略。                                           |
 | 环境诊断       | `pnpm doctor`                                                                               | 检查 Node、pnpm、uv、Docker Compose 与 daemon。                                                                        |
 | 启动数据库     | `pnpm db:up`                                                                                | 启动本地 PostgreSQL，宿主机端口 55432。                                                                                |
 | 初始化应用数据 | `pnpm db:migrate`；`pnpm db:seed`                                                           | 首次供应所选应用的独立库；迁移 Web/Agent/Memory，默认 seed 只写 Agent 三天样本；按 `-F` 选择应用。                     |
-| 停止与重启     | `pnpm stop`；`pnpm restart [-- --langfuse]`                                                 | 停止受管应用和依赖容器，保留数据卷；重启自动清理 8100–8103 占用及同仓库启动器，默认不启 Langfuse。                     |
+| 停止与重启     | `pnpm stop`；`pnpm restart [-- --langfuse]`                                                 | 停止受管应用和依赖容器，保留数据卷；重启自动清理 8100–8103 和 8105 占用及同仓库启动器，默认不启 Langfuse。             |
 | 一键启动       | `pnpm start`；`pnpm start --langfuse`                                                       | 前者启动应用与所需本地依赖，后者追加 Langfuse；要求已完成首次初始化。                                                  |
-| 开发           | `pnpm dev`；`pnpm dev -F home`                                                              | 前者启动全部四个应用；`-F` 可选 `home`、`web`、`agent`、`memory`，支持重复筛选。                                       |
+| 开发           | `pnpm dev`；`pnpm dev -F home`                                                              | 前者启动全部五个应用；`-F` 可选 `home`、`web`、`agent`、`memory`、`mcp-gateway`，支持重复筛选。                        |
 | 应用检查       | `pnpm lint -F <短名>`；`pnpm typecheck -F <短名>`；`pnpm test -F <短名>`                    | 使用对应 app 的 ESLint / Ruff、TypeScript / Pyright、Node test / Vitest / pytest。                                     |
 | 综合检查       | `pnpm check`                                                                                | 工具测试、格式、脚本 lint、契约漂移、依赖边界及应用 lint / 类型 / 测试。                                               |
 | 工具入口测试   | `pnpm test:tooling`                                                                         | 验证短名、参数透传、环境隔离与 Turbo 依赖图。                                                                          |
 | 格式检查与修复 | `pnpm format:check`；`pnpm format`                                                          | 前者只检查，后者修改文件；仅前端可用 `pnpm format:frontend`。                                                          |
 | 契约生成与检查 | `pnpm contracts`；`pnpm contracts:check`                                                    | 前者更新生成文件，后者在临时目录重新生成并比对，无需数据库或运行中的 API。                                             |
 | 构建           | `pnpm build`；`pnpm build -F <短名>`                                                        | 构建 Next.js 与 Python 分发包；Web build / typecheck 自动先生成契约。                                                  |
-| 本机部署       | `pnpm run deploy [app]`；`pnpm deploy:status`；`pnpm deploy:logs [app]`；`pnpm deploy:down` | 省略 app 部署全部四个应用；仅本机 Docker，按序构建、迁移和验收，停止保留数据卷。                                       |
+| 本机部署       | `pnpm run deploy [app]`；`pnpm deploy:status`；`pnpm deploy:logs [app]`；`pnpm deploy:down` | 省略 app 部署全部五个应用；仅本机 Docker，按序构建、迁移和验收，停止保留数据卷。                                       |
 | 链路检查       | `pnpm smoke`；`pnpm smoke --memory`                                                         | 需要已启动的 Web、Agent 与已迁移且已 seed 的数据库；后者另验证 Memory 数据库、pgvector 和迁移版本就绪。                |
 | 业务数据工具   | `pnpm data:seed <子命令>`                                                                   | 生成、校验、发布、回切和 SQL 导出参数见 [数据操作说明](../../docs/data-seeding.md)；发布会创建数据库 / schema 和账号。 |
 | 停止数据库     | `pnpm db:down`                                                                              | 保留数据卷；完整 app profile 的启停见 [部署说明](../../deploy/README.md)。                                             |
@@ -62,7 +63,7 @@ Compass 的开发源码维护在 `https://github.com/shanggqm/compass`。课程�
 - 所有命令从 Compass 根目录执行。工具版本以 `.node-version`、`.python-version`、`package.json` 和两份锁文件为准；当前 pnpm 为 11.3.0，uv 在 README 与 CI 中固定为 0.13.0。macOS / Linux 可直接运行，Windows 使用 WSL2。
 - 完整本地开发先从 `.env.example` 创建根 `.env`。根运行入口加载它；缓存构建与静态检查不加载它。绕过根入口执行子应用脚本时需显式注入所需环境。
 - 使用 `pnpm <任务> -F <短名>`；`pnpm -F <短名> <任务>` 会绕过根环境加载与 Turbo 编排。`--` 后的参数直接传给子应用；复合 Turbo 选择器中的包名写完整。
-- 默认端口：home 8101、Web 8100、agent 8102、memory 8103；Scheduler 不监听 HTTP。home 仅需 Node / pnpm，Web 的 build / typecheck 需要 Python 契约生成环境。
+- 默认端口：home 8101、Web 8100、agent 8102、memory 8103、MCP Gateway 8105；Scheduler 不监听 HTTP。home 仅需 Node / pnpm，Web 的 build / typecheck 需要 Python 契约生成环境。
 
 ## 4. 规则与约束
 
@@ -71,7 +72,7 @@ Compass 的开发源码维护在 `https://github.com/shanggqm/compass`。课程�
 - 演示接口只返回固定合成数据，需显式设置 `COMPASS_DEMO_ENABLED=true`；关闭时返回 404，不接收租户、SQL 或自由代码输入。
 - `db:seed` 必须保持幂等；空数据、数据库不可用或缺少迁移时不得报告查询成功。`/healthz` 只检查进程，Agent `/readyz` 检查数据库与初始表。
 - BFF 对上游数据做 JSON Schema 运行时校验；成功和失败响应均 `no-store`，上游失败或契约不兼容统一返回 503，隐藏内部错误详情。
-- 本地登录、数据库会话、租户与个人权限、设置、Web 通知/审计、模型 Provider 管理、能力测试和 LiteLLM 生成调用已接入；生成模型的接入与 Chat 按 SDK 协议能力、平台配置和权限开放；持久 Session / Run / SSE、恢复与人工确认、统一工具调度、个人 MCP 和 OpenSandbox + NFS 本地环境已接入；OIDC、云端隔离部署与 EvalOps 尚未交付；Memory 就绪探针校验独立数据库、pgvector 和迁移版本；Agent 多副本消费持久队列并支持跨实例接管，同镜像 Scheduler 负责定时交付。消费验收检查实际领取与推进。
+- 本地登录、数据库会话、租户与个人权限、设置、Web 通知/审计、模型 Provider 管理、能力测试和 LiteLLM 生成调用已接入；生成模型的接入与 Chat 按 SDK 协议能力、平台配置和权限开放；持久 Session / Run / SSE、恢复与人工确认、统一工具调度、个人 MCP 和 OpenSandbox + NFS 本地环境已接入；第 36 课已交付 EvalOps 运行取样、候选样本库和特征字典，OIDC 与云端隔离部署尚未交付；Memory 就绪探针校验独立数据库、pgvector 和迁移版本；Agent 多副本消费持久队列并支持跨实例接管，同镜像 Scheduler 负责定时交付。消费验收检查实际领取与推进。
 - 涉及零售数据时遵守 [数据操作说明](../../docs/data-seeding.md)：保持可复现摘要与私有运行记录分离，保留旧库和旧活动清单；合成结果不用于宣称真实市场因果关系。
 
 ### 架构边界
@@ -119,7 +120,7 @@ Compass 的开发源码维护在 `https://github.com/shanggqm/compass`。课程�
 | 零售数据生成、发布或权限                  | `pnpm test -F data-seed` 与 `pnpm check`；发布 / 权限变更另设置专用 `COMPASS_RETAIL_TEST_ADMIN_URL` 后执行 `pnpm test:integration -F data-seed`，该测试会创建候选库与账号。                                                                                                               |
 | 容器与部署                                | 按部署说明构建并启动对应 profiles，运行 `pnpm smoke`；涉及 Memory 时使用 `pnpm smoke --memory`，另验证 Agent 持租接管和 Scheduler 独立重启。                                                                                                                                              |
 
-CI 依次执行冻结安装、`pnpm check`、`pnpm build`、`pnpm run deploy` 四应用容器部署及内置 smoke。零售 PostgreSQL 集成测试在缺少专用凭据时跳过，跳过不能计作通过；报告实际执行结果与未验证项，不用历史验证记录代替本次证据。
+CI 依次执行冻结安装、`pnpm check`、`pnpm build`、`pnpm run deploy` 五应用容器部署及内置 smoke。零售 PostgreSQL 集成测试在缺少专用凭据时跳过，跳过不能计作通过；报告实际执行结果与未验证项，不用历史验证记录代替本次证据。
 
 ## 6. 知识与参考
 
@@ -134,7 +135,7 @@ CI 依次执行冻结安装、`pnpm check`、`pnpm build`、`pnpm run deploy` �
 | 数据发布、权限与回切  | [业务数据操作说明](../../docs/data-seeding.md)                             |
 | 容器与验证证据        | [部署说明](../../deploy/README.md)、[验证记录](../../docs/verification.md) |
 
-ADR 的日期条目保留当时的实施背景；当前四应用结构见应用 README 与 `manifest.yml`。目标设计、历史验收与当前实现分别核对，发现契约冲突时记录差异。
+ADR 的日期条目保留当时的实施背景；当前五应用结构见应用 README 与 `manifest.yml`。目标设计、历史验收与当前实现分别核对，发现契约冲突时记录差异。
 
 ## 7. 维护约定
 

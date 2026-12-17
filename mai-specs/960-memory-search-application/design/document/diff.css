@@ -1,0 +1,59 @@
+/* The shared reader uses horizontal scrolling for source code. The diff lines here are paragraphs. */
+.document .code-block:has(.hljs-addition) {
+  border-color: #cfdcd3;
+  background: #f6f8f7;
+  color: #344f42;
+}
+.document .code-block:has(.hljs-addition) pre {
+  max-height: none;
+  padding: 0;
+}
+.document .code-block:has(.hljs-addition) pre > code {
+  min-width: 0;
+}
+.document .code-block:has(.hljs-addition) .code-line {
+  display: grid;
+  grid-template-columns: 3.2em minmax(0, 1fr);
+  padding: 9px 16px 9px 0;
+  font-family: system-ui, sans-serif;
+  line-height: 1.8;
+  break-inside: avoid;
+}
+.document .code-block:has(.hljs-addition) .line-num {
+  width: auto;
+  margin: 0;
+  text-align: center;
+  font-size: 12px;
+  color: #55685e;
+}
+.document .code-block:has(.hljs-addition) .line-content {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.document .code-block:has(.hljs-addition) .code-line:has(.hljs-meta) {
+  font: 12px/1.75 var(--mono);
+  color: #465c51;
+  padding-block: 10px;
+}
+.document .code-block:has(.hljs-addition) .hljs-meta {
+  color: inherit;
+}
+.document .code-line:has(.hljs-deletion) {
+  color: #842f2d;
+  background: #fff1ef;
+  box-shadow: inset 3px 0 #c8776a;
+}
+.document .code-line:has(.hljs-addition) {
+  color: #145038;
+  background: #e9f6eb;
+  box-shadow: inset 3px 0 #56a37a;
+}
+.document .code-block:has(.hljs-addition) .code-bar > span {
+  overflow-wrap: anywhere;
+}
+@media (max-width: 560px) {
+  .document .code-block:has(.hljs-addition) .code-line {
+    grid-template-columns: 2.3em minmax(0, 1fr);
+    padding-right: 10px;
+  }
+}

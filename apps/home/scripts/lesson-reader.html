@@ -1,0 +1,956 @@
+<!doctype html>
+<html lang="zh-CN">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width, initial-scale=1"
+  /><title>第 {{n}} 课 · {{title}} | Compass 跟随开发手册</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    html {
+      scroll-padding-top: 16px;
+    }
+    body {
+      margin: 0;
+      color: #202b27;
+      background: #f8f9f6;
+      font:
+        16px/1.76 -apple-system,
+        BlinkMacSystemFont,
+        "PingFang SC",
+        "Microsoft YaHei",
+        sans-serif;
+      overflow-wrap: anywhere;
+    }
+    a {
+      color: #185d49;
+      text-underline-offset: 4px;
+    }
+    .layout {
+      max-width: 1140px;
+      margin: auto;
+      padding: 0 24px;
+    }
+    .flex,
+    .tools {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    small,
+    .muted {
+      font-size: 13px;
+      color: #54695f;
+    }
+    .push {
+      margin-left: auto;
+    }
+    .layout {
+      display: grid;
+      grid-template-columns: 212px minmax(0, 1fr);
+      gap: 56px;
+    }
+    aside {
+      position: sticky;
+      top: 38px;
+      align-self: start;
+      max-height: calc(100vh - 54px);
+      overflow: auto;
+    }
+    nav a {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      min-height: 46px;
+      text-decoration: none;
+      color: #44554e;
+      font-size: 15px;
+      padding: 0 14px;
+      border-radius: 8px;
+    }
+    nav a.active,
+    nav a:hover {
+      background: #e5eee7;
+      color: #174739;
+      font-weight: 600;
+    }
+    nav small,
+    h2 small {
+      font:
+        13px ui-monospace,
+        monospace;
+      color: #54796a;
+    }
+    aside > small {
+      display: block;
+      margin: 10px 14px 14px;
+    }
+    .status {
+      border-top: 1px solid #dce2da;
+      margin: 18px 10px;
+      padding: 18px 4px;
+    }
+    .status a {
+      display: block;
+      font-size: 14px;
+      padding: 10px 0;
+    }
+    .hero {
+      padding: 38px 0 12px;
+    }
+    .eyebrow {
+      color: #28614f;
+      font-weight: 600;
+      letter-spacing: 1.5px;
+      font-size: 13px;
+    }
+    h1,
+    h2,
+    h3 {
+      line-height: 1.4;
+      letter-spacing: -0.02em;
+      text-wrap: balance;
+    }
+    h1 {
+      font-size: clamp(27px, 4vw, 40px);
+      margin: 9px 0;
+    }
+    h2 {
+      font-size: 25px;
+      margin: 0 0 18px;
+    }
+    h2 small {
+      font-size: 18px;
+      margin-right: 7px;
+    }
+    h3 {
+      margin: 29px 0 11px;
+      font-size: 19px;
+    }
+    p {
+      margin: 12px 0 16px;
+    }
+    section {
+      padding: 32px 0;
+      border-bottom: 1px solid #dce2da;
+    }
+    main {
+      min-width: 0;
+      padding-bottom: 90px;
+    }
+    .panel {
+      border: 1px solid #dce2da;
+      border-radius: 14px;
+      padding: 19px 22px;
+      background: #fff;
+      margin-top: 20px;
+    }
+    .choice {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 18px;
+    }
+    fieldset {
+      padding: 0;
+      margin: 0;
+      border: 0;
+      min-width: 0;
+    }
+    legend {
+      font-size: 14px;
+      margin-bottom: 8px;
+      font-weight: 600;
+    }
+    fieldset div {
+      display: flex;
+      gap: 5px;
+    }
+    fieldset label {
+      flex: 1;
+      position: relative;
+    }
+    fieldset input {
+      position: absolute;
+      opacity: 0;
+    }
+    fieldset span {
+      display: grid;
+      place-items: center;
+      min-height: 46px;
+      font-size: 14px;
+      background: #f3f6f2;
+      border-radius: 8px;
+      cursor: pointer;
+      border: 1px solid transparent;
+    }
+    fieldset input:checked + span,
+    .primary {
+      color: white;
+      background: #1c5145;
+    }
+    fieldset input:focus-visible + span,
+    :focus-visible {
+      outline: 3px solid #388566;
+      outline-offset: 3px;
+    }
+    .summary {
+      margin-top: 16px;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      font-size: 14px;
+    }
+    .primary {
+      padding: 10px 18px;
+      border-radius: 8px;
+      text-decoration: none;
+      font-weight: 600;
+    }
+    .primary:hover {
+      background: #153e35;
+    }
+    blockquote {
+      margin: 18px 0;
+      padding: 16px;
+      background: #fff;
+      border: 1px solid #dce2da;
+      border-radius: 12px;
+      font-size: 15px;
+    }
+    blockquote > :first-child {
+      margin-top: 0;
+      color: #1c5145;
+    }
+    blockquote > :last-child {
+      margin-bottom: 0;
+    }
+    table {
+      border-collapse: collapse;
+      min-width: 580px;
+      width: 100%;
+      font-size: 14px;
+      background: white;
+    }
+    th,
+    td {
+      text-align: left;
+      vertical-align: top;
+      padding: 12px 14px;
+      border-bottom: 1px solid #e2e9e3;
+    }
+    th {
+      background: #eef2ec;
+      color: #385047;
+    }
+    tr:last-child td {
+      border-bottom: 0;
+    }
+    .scroll {
+      overflow: auto;
+      border: 1px solid #dce2da;
+      border-radius: 12px;
+      margin: 18px 0;
+    }
+    ul,
+    ol {
+      padding-left: 24px;
+    }
+    li {
+      margin: 8px 0;
+    }
+    code {
+      font:
+        0.88em/1.65 ui-monospace,
+        Menlo,
+        monospace;
+      background: #e8efe9;
+      padding: 2px 4px;
+      border-radius: 4px;
+    }
+    .snippet {
+      margin: 15px 0 19px;
+      border-radius: 12px;
+      background: #182620;
+      color: #e1eee5;
+      overflow: hidden;
+    }
+    .tools {
+      background: #22352b;
+      padding: 2px 9px 2px 16px;
+      font-size: 13px;
+      color: #c6dcd0;
+      gap: 4px;
+    }
+    .tools button,
+    button {
+      font: inherit;
+      cursor: pointer;
+      min-height: 44px;
+      border: 0;
+      color: inherit;
+      background: transparent;
+      padding: 0 10px;
+      border-radius: 7px;
+    }
+    .tools button {
+      flex: none;
+    }
+    .tools button:hover {
+      background: #385144;
+    }
+    pre {
+      padding: 14px 18px;
+      margin: 0;
+      overflow: auto;
+      font-size: 15px;
+    }
+    pre code {
+      background: none;
+      padding: 0;
+    }
+    .wrap {
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+    }
+    ul:has(.done) {
+      padding: 0;
+    }
+    .done {
+      list-style: none;
+    }
+    .done label {
+      display: flex;
+      gap: 10px;
+      align-items: flex-start;
+      background: #fff;
+      border: 1px solid #cad7ce;
+      border-radius: 10px;
+      padding: 13px;
+      cursor: pointer;
+      font-size: 15px;
+    }
+    .done input {
+      accent-color: #1c5145;
+      width: 19px;
+      height: 19px;
+      flex-shrink: 0;
+    }
+    .done label:has(:checked) {
+      background: #e5eee7;
+      border-color: #96b5a3;
+    }
+    progress {
+      display: block;
+      accent-color: #1c5145;
+      width: 100%;
+      height: 8px;
+      margin: 10px 0;
+    }
+    #mobile {
+      display: none;
+    }
+    #count {
+      font-size: 14px;
+      color: #1c5145;
+    }
+    footer {
+      font-size: 13px;
+      color: #52685e;
+      margin-top: 20px;
+    }
+    @media (max-width: 920px) {
+      .layout {
+        display: block;
+        max-width: 800px;
+      }
+      aside {
+        display: none;
+      }
+      #mobile {
+        display: block;
+        font: inherit;
+        font-size: 14px;
+        border: 1px solid #dce2da;
+        background: white;
+        color: #1c5145;
+        max-width: 120px;
+        min-height: 44px;
+        border-radius: 8px;
+      }
+      .layout {
+        padding: 0 16px;
+      }
+      .choice {
+        grid-template-columns: 1fr;
+        gap: 12px;
+      }
+      .hero {
+        padding-top: 23px;
+      }
+      .panel {
+        padding: 15px;
+      }
+      .summary {
+        gap: 10px;
+      }
+      .primary {
+        width: 100%;
+        text-align: center;
+      }
+      h2 {
+        font-size: 21px;
+      }
+      blockquote {
+        padding: 12px;
+      }
+      .tools {
+        padding-left: 10px;
+        gap: 2px;
+      }
+      .tools button {
+        padding: 0 7px;
+      }
+      section {
+        padding: 24px 0;
+      }
+      fieldset span {
+        font-size: 13px;
+      }
+    }
+    @media (max-width: 620px) {
+      .scroll {
+        border: 0;
+        background: transparent;
+      }
+      .scroll table,
+      .scroll tbody,
+      .scroll tr,
+      .scroll td {
+        display: block;
+        min-width: 0;
+        width: 100%;
+      }
+      .scroll table {
+        background: transparent;
+      }
+      .scroll tr {
+        background: white;
+        margin-bottom: 10px;
+        border-radius: 12px;
+        border: 1px solid #dce2da;
+        overflow: hidden;
+      }
+      .scroll thead {
+        display: none;
+      }
+      .scroll td {
+        display: grid;
+        grid-template-columns: 30% minmax(0, 1fr);
+        gap: 8px;
+        padding: 10px 12px;
+        border: 0;
+      }
+      .scroll td:first-child {
+        background: #eaf1ea;
+        font-weight: 600;
+      }
+      .scroll td:before {
+        content: attr(data-title);
+        font-size: 13px;
+        color: #466357;
+      }
+      .scroll td code {
+        grid-column: 2;
+      }
+      .scroll td > div {
+        min-width: 0;
+      }
+    }
+    @media print {
+      aside,
+      .panel,
+      .tools button,
+      .layout {
+        display: block;
+      }
+      .scroll,
+      pre {
+        max-height: none;
+        overflow: visible;
+      }
+      table {
+        min-width: 0;
+      }
+      pre {
+        white-space: pre-wrap;
+      }
+      .snippet,
+      .tools {
+        color: black;
+        background: white;
+      }
+      h2,
+      h3 {
+        break-after: avoid;
+      }
+    }
+    .shortcuts {
+      display: flex;
+      gap: 22px;
+      font-size: 14px;
+      flex-wrap: wrap;
+    }
+    .shortcuts a {
+      padding: 10px 0;
+    }
+    .inlineCopy {
+      flex: none;
+      white-space: nowrap;
+      font-size: 13px;
+      color: #1c5145;
+      text-decoration: underline;
+      text-underline-offset: 3px;
+      min-width: 50px;
+    }
+    #s3 td:last-child div {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+    #s3 td:last-child code {
+      background: none;
+    }
+    #s3 td {
+      vertical-align: middle;
+    }
+    @media (max-width: 620px) {
+      #s3 td:last-child {
+        display: block;
+      }
+      #s3 td:last-child:before {
+        display: none;
+      }
+      #s3 td:first-child {
+        display: block;
+      }
+      #s3 td:first-child:before {
+        display: none;
+      }
+      .shortcuts {
+        gap: 14px;
+        font-size: 13px;
+      }
+    }
+    .banner {
+      display: block;
+      width: 100%;
+      height: 100px;
+      color: hsl(var(--hue) 35% 37%);
+      background:
+        radial-gradient(ellipse 40% 140% at 70% 110%, #faf9ed, transparent),
+        linear-gradient(
+          108deg,
+          hsl(var(--hue) 35% 90%),
+          #f3f7f2 46%,
+          hsl(calc(var(--hue) + 24) 35% 89%)
+        );
+    }
+    .goals h2 {
+      font-size: 24px;
+      margin: 24px 0 14px;
+      border-left: 4px solid #26745c;
+      padding-left: 12px;
+    }
+    .goals p {
+      color: #41584e;
+      margin: 8px 0 12px;
+    }
+    .goals ul {
+      padding-left: 20px;
+      display: grid;
+      gap: 7px;
+      margin: 0 0 16px;
+    }
+    .goals li {
+      margin: 0;
+    }
+    .goals li::marker {
+      color: #28725e;
+    }
+    @media (max-width: 760px) {
+      .goals ul {
+        gap: 8px;
+      }
+    }
+    fieldset input:disabled + span {
+      color: #68736c;
+      background: #eee;
+      cursor: not-allowed;
+    }
+    .notice {
+      font-size: 14px;
+      color: #745018;
+      margin: 0 0 12px;
+    }
+    footer a {
+      padding: 12px 4px;
+      display: inline-block;
+    }
+    .prototype {
+      margin: 24px 0;
+      border: 1px solid #d6e1da;
+      background: white;
+      border-radius: 14px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+    .prototype-tools {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 6px 12px;
+      background: #eff5ef;
+      color: #174739;
+      font-size: 15px;
+      border-bottom: 1px solid #d6e1da;
+    }
+    .prototype select {
+      min-width: 0;
+      font: inherit;
+      color: inherit;
+      height: 44px;
+      background: transparent;
+      border: 0;
+      font-weight: 600;
+    }
+    .expand {
+      margin-left: auto;
+      flex: none;
+      font-size: 14px;
+      font-weight: 600;
+    }
+    .expand::before {
+      content: "⛶";
+      margin-right: 6px;
+    }
+    .expand:hover {
+      background: #deebe1;
+    }
+    .prototype-stage {
+      min-height: 0;
+      aspect-ratio: 16 / 10;
+      overflow: hidden;
+    }
+    .prototype iframe {
+      display: block;
+      width: 1280px;
+      height: 800px;
+      border: 0;
+      transform-origin: top left;
+      transform: scale(var(--preview-scale, 1));
+    }
+    .prototype:fullscreen,
+    .prototype.expanded {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      margin: 0;
+      border: 0;
+      border-radius: 0;
+      z-index: 10;
+    }
+    .prototype:is(:fullscreen, .expanded) .prototype-stage {
+      flex: 1;
+      aspect-ratio: auto;
+      overflow: auto;
+    }
+    .prototype:is(:fullscreen, .expanded) iframe {
+      width: 100%;
+      min-width: 680px;
+      height: 100%;
+      transform: none;
+    }
+    html:has(.prototype.expanded) {
+      overflow: hidden;
+    }
+    @media (max-width: 760px) {
+      .prototype-tools {
+        font-size: 14px;
+      }
+    }
+    @media print {
+      .prototype {
+        display: none;
+      }
+    }
+  </style>
+  {{banner}}
+  <div class="layout">
+    <aside>
+      <small>第 {{n}} 课　/　阅读目录</small>
+      <nav>{{nav}}</nav>
+      <div class="status">
+        <small>准备进度</small><progress value="0" max="2"></progress><small id="saved"></small
+        ><a href="#top">更换学习路线 ↑</a>
+      </div>
+    </aside>
+    <main id="top">
+      <div class="hero">
+        <div class="eyebrow">第 {{n}} 课　 /　{{group}}</div>
+        <h1>{{title}}</h1>
+        <div class="goals">{{objectives}} {{prototype}}</div>
+        <div class="muted">
+          先准备工程，确认结果后在同一会话创建个人需求。每一步的 Skill 指令和替代 Prompt
+          只需发送其中一个。
+        </div>
+        <div class="panel">
+          {{notice}}
+          <div class="choice">
+            <fieldset>
+              <legend>在哪个工程里练？</legend>
+              <div>
+                <label><input type="radio" name="mode" value="A" /><span>A　连续跟课</span></label
+                ><label
+                  ><input type="radio" name="mode" value="B" {{availability}} /><span
+                    >{{selectText}}</span
+                  ></label
+                >
+              </div>
+            </fieldset>
+            <fieldset>
+              <legend>技术方案怎么来？</legend>
+              <div>
+                <label
+                  ><input type="radio" name="design" value="X" checked /><span
+                    >X　自己设计</span
+                  ></label
+                ><label
+                  ><input type="radio" name="design" value="Y" /><span>Y　参考方案</span></label
+                >
+              </div>
+            </fieldset>
+          </div>
+          <div class="flex summary">
+            <div aria-live="polite">
+              <div id="route"></div>
+              <div id="count"></div>
+            </div>
+            <a class="primary" href="#s1">准备工程 →</a>
+          </div>
+        </div>
+      </div>
+      <select id="mobile" aria-label="跳到章节">
+        <option value="">跳到章节</option>
+      </select>
+      <div class="shortcuts">
+        <a href="#s3">已建档，继续开发</a><a href="#s4">开发完，去验收</a
+        ><a href="#s6">换会话，找回进度</a>
+      </div>
+      {{article}}
+      <footer>
+        <a href="index.html">返回逐课目录</a>　{{neighbors}}<br />《企业级Agent工程架构实战营》 · 第
+        {{n}} 课　/　进度仅保存在当前浏览器。<a href="#top">回到顶部 ↑</a>
+      </footer>
+    </main>
+  </div>
+  <script>
+    const all = (s) => [...document.querySelectorAll(s)],
+      one = (s) => document.querySelector(s);
+    const viewer = one(".prototype");
+    if (viewer) {
+      const frame = viewer.querySelector("iframe");
+      const stage = viewer.querySelector(".prototype-stage");
+      new ResizeObserver(([entry]) => {
+        // Keep the desktop prototype layout intact in a narrow reader.
+        stage.style.setProperty("--preview-scale", entry.contentRect.width / 1280);
+      }).observe(stage);
+      const toggle = viewer.querySelector(".expand");
+      const picker = viewer.querySelector("select");
+      picker?.addEventListener("change", () => {
+        frame.title = picker.selectedOptions[0].text + "交互原型";
+        frame.src = picker.value;
+      });
+      function updateLabel() {
+        toggle.textContent =
+          document.fullscreenElement === viewer || viewer.classList.contains("expanded")
+            ? "退出全屏"
+            : "全屏查看";
+      }
+      document.addEventListener("fullscreenchange", updateLabel);
+      toggle.addEventListener("click", async () => {
+        if (document.fullscreenElement === viewer) {
+          await document.exitFullscreen();
+        } else if (viewer.classList.contains("expanded")) {
+          viewer.classList.remove("expanded");
+        } else {
+          try {
+            await viewer.requestFullscreen();
+          } catch {
+            viewer.classList.add("expanded");
+          }
+        }
+        updateLabel();
+      });
+      document.addEventListener("keydown", (event) => {
+        if (event.key === "Escape" && viewer.classList.contains("expanded")) {
+          viewer.classList.remove("expanded");
+          updateLabel();
+          toggle.focus();
+        }
+      });
+    }
+    let route = "BX",
+      available = true;
+    function get(k) {
+      try {
+        return localStorage.getItem("compass-guide-L{{n}}-" + k);
+      } catch {
+        available = false;
+      }
+    }
+    function put(k, v) {
+      try {
+        localStorage.setItem("compass-guide-L{{n}}-" + k, v);
+      } catch {
+        available = false;
+      }
+    }
+    const checks = all(".done input"),
+      radios = all("fieldset input");
+    function progress() {
+      const n = checks.filter((c) => c.checked).length;
+      one("#count").textContent = "准备进度 " + n + "/" + checks.length;
+      one("progress").max = checks.length;
+      one("progress").value = n;
+      one("#saved").textContent = available ? "按路线保存在本机" : "仅本页临时记录";
+    }
+    function choose() {
+      route = radios
+        .filter((i) => i.checked)
+        .map((i) => i.value)
+        .join("");
+      put("route", route);
+      for (const div of all(".route")) div.hidden = !route.includes(div.dataset.route);
+      one("#route").textContent =
+        route +
+        "　" +
+        (route[0] === "A" ? "compass-mine · {{mineLabel}}" : "compass-l{{n}} · {{baseLabel}}") +
+        " → " +
+        (route[1] === "X" ? "读 PRD" : "读老师方案");
+      const old = get(route) || "";
+      checks.forEach((c, i) => (c.checked = old[i] === "1"));
+      progress();
+    }
+
+    const savedRoute = get("route");
+    const old = /^[AB][XY]$/.test(savedRoute) ? savedRoute : "{{defaultRoute}}";
+    radios.forEach((r) => {
+      r.checked = (one('input[value="B"]').disabled ? old.replace("B", "A") : old).includes(
+        r.value,
+      );
+      r.onchange = choose;
+    });
+    checks.forEach(
+      (c) =>
+        (c.onchange = () => {
+          put(route, checks.map((x) => +x.checked).join(""));
+          progress();
+        }),
+    );
+    choose();
+    function button(label, fn) {
+      let b = document.createElement("button");
+      b.textContent = label;
+      b.onclick = fn;
+      return b;
+    }
+    function copy(target, value, label = "复制") {
+      const b = button(label, async () => {
+        try {
+          await navigator.clipboard.writeText(value);
+          b.textContent = "已复制";
+        } catch {
+          const tmp = document.createElement("textarea");
+          tmp.value = value;
+          tmp.style.cssText = "position:fixed;left:0;top:0;opacity:0";
+          document.body.append(tmp);
+          tmp.select();
+          let ok = false;
+          try {
+            ok = document.execCommand("copy");
+          } catch {}
+          tmp.remove();
+          b.focus({ preventScroll: true });
+          if (ok) b.textContent = "已复制";
+          else {
+            const s = getSelection(),
+              r = document.createRange();
+            r.selectNodeContents(target);
+            s.removeAllRanges();
+            s.addRange(r);
+            b.textContent = "已选中，请手动复制";
+          }
+        }
+        setTimeout(() => (b.textContent = label), 2200);
+      });
+      b.setAttribute("aria-live", "polite");
+      return b;
+    }
+    all("pre").forEach((p) => {
+      let v = p.textContent.trimEnd(),
+        isText = p.firstChild.classList.contains("language-text");
+      const box = document.createElement("div"),
+        t = document.createElement("div");
+      box.className = "snippet";
+      t.className = "tools";
+      t.textContent = v.startsWith("@") ? "Skill · 在会话中选中对应工具" : "Prompt · 直接发送";
+      const w = button("自动换行", () => {
+        const wrap = p.classList.toggle("wrap");
+        w.textContent = wrap ? "取消换行" : "自动换行";
+      });
+      w.className = "push";
+      if (isText) w.click();
+      t.append(w, copy(p, v));
+      p.before(box);
+      box.append(t, p);
+      p.tabIndex = 0;
+    });
+    all("table").forEach((table) => {
+      const cols = Array.from(table.querySelectorAll("th"), (x) => x.textContent);
+      table.querySelectorAll("tr").forEach((tr) =>
+        Array.from(tr.querySelectorAll("td")).forEach((td, i) => {
+          td.dataset.title = cols[i];
+          const cell = document.createElement("div");
+          cell.append(...td.childNodes);
+          td.append(cell);
+        }),
+      );
+    });
+    all("#s3 td code").forEach((c) => {
+      const b = copy(c, c.textContent);
+      b.className = "inlineCopy";
+      c.after(b);
+    });
+    all(".scroll").forEach((x) => (x.tabIndex = 0));
+    const links = all("nav a"),
+      sections = all("section");
+    for (const a of links) one("#mobile").add(new Option(a.innerText || a.textContent, a.hash));
+    one("#mobile").onchange = (e) => {
+      if (e.target.value) location.hash = e.target.value;
+      e.target.value = "";
+    };
+    function highlight() {
+      const atEnd =
+        window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 2;
+      const i = atEnd
+        ? sections.length - 1
+        : sections.filter((s) => s.getBoundingClientRect().top < 80).length - 1;
+      links.forEach((a, j) => a.classList.toggle("active", j === Math.max(i, 0)));
+    }
+    window.addEventListener("scroll", highlight, { passive: true });
+    highlight();
+  </script>
+</html>

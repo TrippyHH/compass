@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>第 34 课 · 记忆搜索优化，能多答对几道题？</title>
+<style>/*REPORT_CSS*/</style>
+</head>
+<body>
+<nav aria-label="阅读导航"><div class="rail">
+<b>COMPASS　/　34</b><a href="#goals">评什么</a><a href="#cases">题库</a><a href="#method">评测方法</a><a href="#overall">总分</a><a href="#analysis">分层诊断</a><a href="#cost">耗时与费用</a><a href="#answers">逐题对照</a>
+</div></nav>
+<main>
+<header id="goals">
+<div class="kicker">第 34 课　/　多源记忆的自适应检索与应用</div>
+<h1>记忆搜索优化，能多答对几道题？</h1>
+<p>首先看助手能否在需要时找到约定，再看它能否把约定用对。最终用同一批任务，比较新旧版本交付了多少完整答案，花了多长时间、多少钱。</p>
+<aside class="example"><b>“按现行预警线，西南 11 月要预警吗？”</b><p>查账得到 69,544.80 元。前一版阈值是 72,000 元，现行是 68,000 元。两版只差 4,000 元，判断却刚好相反。要答对这道题，助手得找对版本，还得查实当月收入。</p></aside>
+<div class="grid">
+<article><em>01</em><h3>该查时查了吗？</h3><p>先看模型有没有搜索工具，再看它有没有在合适的时候用。</p></article>
+<article><em>02</em><h3>查得全吗？</h3><p>固定搜索词和记忆库，逐项核对前五条是否涵盖全部必要约定。</p></article>
+<article><em>03</em><h3>找到后会用吗？</h3><p>直接给齐背景，换目标、加干扰、放入冲突，看答案如何变化。</p></article>
+<article><em>04</em><h3>用户得到了什么？</h3><p>只看首次交付。核对实际查账、判断、格式、关键条件和费用。</p></article>
+</div>
+<div class="sub">2026 年 12 月 12 日　 ·　gpt-6.1-sol　 ·　验收后独立批次　 ·　每题每组一次</div>
+</header>
+<section class="step" id="cases">
+<div class="kicker">01　/　评测集</div><h2>既有必须查的约定，也有应当直接回答的问题</h2>
+<p class="lead">21 道主任务中，12 道沿用既有业务意图，9 道在方案确定后新增。另用 9 个变体检查应用能力，变体不参与总分。</p>
+<div class="duo">
+<article><h3>数字怎么定</h3><p>只用本机当前的 Retail 合成业务库。先按区域和期间核对 9,446 笔分录，再用分渠道汇总交叉复算。签收收入与退货冲减按原账正负号相加，金额按分核对。</p></article>
+<article><h3>记忆怎么建</h3><p>平台管理员预置 100 条当前可见记录，含 15 条业务约定和 85 条历史干扰。另有两条已替换的旧版和两条跨工作区记录。它们分别用来检查版本关系和权限隔离。</p></article>
+</div>
+<figure><h3>这批题目覆盖了哪些情况？</h3><div id="distribution" class="chart" role="img" aria-label="按是否需要搜索和是否查账显示任务分布"></div><figcaption id="distText"></figcaption></figure>
+<h3>翻开题目，先看怎样才算答对</h3>
+<p class="sub">可以叠加筛选。每道题列出用户原话、参考答案、必要背景和实际操作要求。</p>
+<div id="bank"></div>
+</section>
+<section class="step" id="method">
+<div class="kicker">02　/　评测方法</div><h2>把“有记忆”和“会搜索”分开测</h2>
+<p class="lead">如果一道题必需私人约定，关掉记忆自然吃亏。因此核心比较有两组。<strong>同版本 C 减 B</strong> 看搜索带来的增量，<strong>新版 C 减旧版 C</strong> 看整套优化带来的变化。</p>
+<div id="arms"></div>
+<p>每版各跑 21 × 4 道主任务和 9 道 D 组变体，共 186 次独立提交。同一组的不同题不共享最近提问，不自动写回记忆。新旧版本使用同一模型、业务库和记忆快照，分别在 B/C、A/D 两批中交错提交。</p>
+<div class="example"><strong>总分 = 100 × 首轮完整通过题数 ÷ 21</strong><p>每题等权。所有明示要求都满足才得分。查账题需有成功取数，明确核查空记录的题需实际搜索。合理追问、缺项和未交付都保留在分母中。若任务本身要求辨别冲突，准确指出歧义并请用户确认可得分。</p></div>
+<details><summary>四层指标、分母和打分细则</summary><div id="rules"></div></details>
+<details><summary>这次改了什么，哪些条件保持一致？</summary><p>旧版按场景提供读工具，向量最多等 250 毫秒。新版把搜索和详情放进合格的主对话工作步，保存和遗忘按明确意图提供。向量等待配置为 1,500 毫秒，仍受工具剩余时间限制。应用默认值保留 250 毫秒。</p><p>新版还会按明确范围标签筛选预加载内容，允许同一步查多个条件，只留一次补查机会。提示词要求核对适用对象、时间、版本及冲突。两个版本共用原排序。完整版本对照中同时改变了多项策略，各策略的个别贡献需要分开验证。</p><p>同版本 B、C 使用同一份预加载源和筛选策略。两版 B、D 均移除读取工具，旧版还从评测环境的通用提示中移除查找与详情操作段。D 只提供该题指定背景，变体按设计注入干扰或替代目标。正式运行前通过独立验收会话，所有主任务从空历史开始。</p></details>
+</section>
+<section class="step" id="overall">
+<div class="kicker">03　/　总体结果</div><h2 id="headline"></h2>
+<div id="totals"></div>
+<figure><h3>同一批题，四组的总分各是多少？</h3><div id="scores" class="chart" role="img" aria-label="四组新旧百分制总分对照"></div><figcaption>满分 100 分。每多完成 1 道主任务，总分上升约 4.76 分。A 与 D 帮助定位问题，直接比较新旧表现请看 C 组。</figcaption></figure>
+<div id="pairs"></div>
+<h3>哪些任务变好了，哪些退步了？</h3>
+<div id="cross"></div>
+</section>
+<section class="step" id="analysis">
+<div class="kicker">04　/　分层诊断</div><h2>从入口到回答，逐层找出得失</h2>
+<h3>第一层　给了工具，模型就会用吗？</h3><div id="trigger"></div>
+<h3>第二层　搜索前五条能找齐多少必要信息？</h3>
+<p>把模型临时想出的搜索词换成同一组固定查询，就能单独看检索。词法组用字词和标签，在线组现场生成向量，预计算组直接给好向量。</p>
+<div id="retrieval"></div>
+<figure><h3>记忆库变大后，还能找到全部约定吗？</h3><div class="chart" id="recallPlot" role="img" aria-label="固定查询前五找齐率"></div><figcaption id="recallCaption"></figcaption></figure>
+<div id="probes"></div>
+<h3>第三层　给足必要信息后，还会出错吗？</h3>
+<div id="usage"></div>
+<h3>第四层　哪一步影响了用户拿到的答案？</h3>
+<div id="delivery"></div>
+</section>
+<section class="step" id="cost">
+<div class="kicker">05　/　效率与代价</div><h2>答完同样一批题，快了多少，花了多少？</h2>
+<div id="economy"></div>
+<div class="duo"><figure><h3>执行时间中位数 · 秒</h3><div class="chart" id="speedPlot" role="img" aria-label="各组执行时间中位数"></div></figure><figure><h3>生成费用 · 美元</h3><div class="chart" id="costPlot" role="img" aria-label="各组生成费用"></div></figure></div>
+<div id="bill"></div>
+</section>
+<section class="step" id="answers">
+<div class="kicker">06　/　逐题复核</div><h2>并排读两份回答</h2>
+<p>选一组对照，展开任意问题，核对参考答案、搜索命中、答题依据和实际交付。个人标识与内部链接已隐去。</p>
+<div id="compare"></div>
+</section>
+<section class="step" id="limits">
+<div class="kicker">07　/　如何使用结论</div><h2>哪些结论值得带走？</h2>
+<div id="boundary"></div>
+<details><summary>历史批次单列 · 不进入本轮对照</summary><p>上一次使用 12 道题，A、B、C、D 分别通过 5、6、8、11 道。本次重新执行两版的全部四组，题库规模、记忆范围和核查要求都有变化，历史成绩只供回顾。</p><a href="retail-four-layer.json">上次四层结果</a>　<a href="retail-gold-v3.json">上次题库</a></details>
+</section>
+<footer>Compass　/　第 34 课　 ·　<a href="retail-960-paired.json" download>下载本轮数据</a>　<a href="evaluation-report.md" download>阅读 Markdown</a>　<button id="print">打印报告</button></footer>
+</main>
+<script id="dataset" type="application/json">/*REPORT_DATA*/</script>
+<script src="./echarts-6.1.0.min.js"></script>
+<script>/*REPORT_JS*/</script>
+</body></html>

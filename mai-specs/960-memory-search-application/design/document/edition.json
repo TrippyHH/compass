@@ -1,0 +1,111 @@
+{
+  "title": "记忆搜索与应用优化",
+  "subtitle": "让 Agent 在缺少背景时查到相关约定，再核对这些约定是否适用于当前任务。",
+  "brand": "Compass",
+  "label": "需求 960 · 设计草案",
+  "source": "../TECH_DESIGN.md",
+  "guide": "guide.md",
+  "output": "../TECH_DESIGN.html",
+  "code": {
+    "flow": {
+      "file": "../TECH_DESIGN.md",
+      "language": "mermaid",
+      "contains": "flowchart TD"
+    },
+    "timing": {
+      "file": "../TECH_DESIGN.md",
+      "language": "mermaid",
+      "contains": "sequenceDiagram"
+    },
+    "policy": {
+      "file": "../TECH_DESIGN.md",
+      "language": "python",
+      "contains": "def effective_spec"
+    },
+    "window": {
+      "file": "../TECH_DESIGN.md",
+      "language": "python",
+      "contains": "def search_window"
+    },
+    "rounds": {
+      "file": "../TECH_DESIGN.md",
+      "language": "python",
+      "contains": "def admit_search"
+    },
+    "rank": {
+      "file": "../TECH_DESIGN.md",
+      "language": "python",
+      "contains": "def adjusted_score"
+    },
+    "searchText": {
+      "file": "../TECH_DESIGN.md",
+      "language": "diff",
+      "contains": "当前 → 第一批 · tools/memory_search.json#function.description"
+    },
+    "getText": {
+      "file": "../TECH_DESIGN.md",
+      "language": "diff",
+      "contains": "当前 → 第一批 · tools/memory_get.json#function.description"
+    },
+    "saveText": {
+      "file": "../TECH_DESIGN.md",
+      "language": "diff",
+      "contains": "当前 → 第一批 · tools/memory_save.json#function.description"
+    },
+    "forgetText": {
+      "file": "../TECH_DESIGN.md",
+      "language": "diff",
+      "contains": "当前 → 第一批 · tools/memory_forget.json#function.description"
+    },
+    "memory_typeText": {
+      "file": "../TECH_DESIGN.md",
+      "language": "diff",
+      "contains": "当前 → 第一批 · tools/memory_save.json#function.parameters.properties.memory_type.description"
+    },
+    "replaces_idText": {
+      "file": "../TECH_DESIGN.md",
+      "language": "diff",
+      "contains": "当前 → 第一批 · tools/memory_save.json#function.parameters.properties.replaces_id.description"
+    },
+    "searchMore": {
+      "file": "../TECH_DESIGN.md",
+      "language": "diff",
+      "contains": "第一批 → 第二批 · tools/memory_search.json#function.description"
+    },
+    "searchQuery": {
+      "file": "../TECH_DESIGN.md",
+      "language": "diff",
+      "contains": "第一批 → 第二批 · tools/memory_search.json#function.parameters.properties.query.description"
+    },
+    "saveTags": {
+      "file": "../TECH_DESIGN.md",
+      "language": "diff",
+      "contains": "第一批 → 第二批 · tools/memory_save.json#function.parameters.properties.entity_tags.description"
+    },
+    "policyText": {
+      "file": "../TECH_DESIGN.md",
+      "language": "diff",
+      "contains": "当前 → 第一批 · shared/fragments/memory-policy.md"
+    },
+    "applyText": {
+      "file": "../TECH_DESIGN.md",
+      "language": "diff",
+      "contains": "当前 → 第一批 · shared/fragments/memory-application.md"
+    },
+    "reviewText": {
+      "file": "../TECH_DESIGN.md",
+      "language": "diff",
+      "contains": "第一批 → 第二批 · shared/fragments/memory-application.md"
+    },
+    "managedText": {
+      "file": "../TECH_DESIGN.md",
+      "language": "diff",
+      "contains": "当前 → 第一批 · support/routing/instructions.json#instructions.classify-flash-managed"
+    },
+    "jevText": {
+      "file": "../TECH_DESIGN.md",
+      "language": "diff",
+      "contains": "当前 → 第一批 · support/routing/instructions.json#instructions.classify-jev"
+    }
+  }
+}

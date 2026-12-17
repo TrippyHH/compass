@@ -222,6 +222,11 @@ def assemble(journal, tx, ctx, draft, grants, *, requires_plan=False):
         has_semantic_draft=bool(frozen.get("has_semantic_draft")),
         requires_plan=bool(frozen.get("requires_plan", requires_plan)),
         required_tools=frozenset(frozen.get("required_tools", ())),
+        strict_core_budget=(
+            path == "root"
+            and not journal.scheduled
+            and (getattr(journal, "context_binding", None) or {}).get("memoryReadPolicy") == 1
+        ),
     )
     available = {t.function.name: t for t in draft.tools}
     entries = {

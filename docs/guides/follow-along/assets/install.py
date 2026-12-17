@@ -23,17 +23,12 @@ def install(destination, dry_run=False):
         if (
             target.is_symlink()
             or (target.exists() and not target.is_dir())
-            or any(
-                target.resolve().is_relative_to(SOURCE / name)
-                for name in ("skills", "prompts")
-            )
+            or any(target.resolve().is_relative_to(SOURCE / name) for name in ("skills", "prompts"))
         ):
             raise ValueError(f"请核对目标位置 {target}")
         for item in sorted(folder.rglob("*")):
             relative = item.relative_to(folder)
-            if any(
-                part.startswith(".") or part == "__pycache__" for part in relative.parts
-            ):
+            if "evals" in relative.parts or any(part.startswith(".") or part == "__pycache__" for part in relative.parts):
                 continue
             if item.is_symlink() or item.suffix == ".pyc":
                 continue
@@ -48,10 +43,23 @@ def install(destination, dry_run=False):
                     conflicts.append(path)
             elif item.is_file():
                 pending.append((item, path))
+    registry = SOURCE.parents[1] / "lessons/lessons.json"
+    catalog = destination / "skills/compass-prepare/references/lessons.json"
+    if not registry.is_file():
+        raise ValueError(f"缺少课程登记表 {registry}")
+    if catalog.resolve() != registry.resolve():
+        if (
+            catalog.resolve()
+            != destination.resolve() / "skills/compass-prepare/references/lessons.json"
+            or catalog.is_symlink()
+        ):
+            conflicts.append(catalog)
+        elif not catalog.exists():
+            pending.append((registry, catalog))
+        elif not catalog.is_file() or registry.read_bytes() != catalog.read_bytes():
+            conflicts.append(catalog)
     if conflicts:
-        raise ValueError(
-            "发现不同内容或链接，未覆盖文件\n" + "\n".join(map(str, conflicts))
-        )
+        raise ValueError("发现不同内容或链接，未覆盖文件\n" + "\n".join(map(str, conflicts)))
     if not dry_run:
         for item, path in pending:
             path.parent.mkdir(parents=True, exist_ok=True)

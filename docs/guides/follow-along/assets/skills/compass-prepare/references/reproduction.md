@@ -9,6 +9,8 @@
 - `preparation.json` 的 `feature` 指向老师的资料来源，不能当个人建档目标。连续跟课沿用个人代码，选练沿用前置检查点之上的当前进度。两种模式都保留当前分支、暂存及未提交修改，不重新检出或更新代码。
 - 使用发起方给定的 `ROUTE`。只要求说明、检查或预览时，只运行 [lesson.py](../scripts/lesson.py) 的 `status --root "$ROOT" --lesson "$N" --project "$PROJECT" --route "$ROUTE"`，查看 `files` 和 `missing_files`，说明固定版本应复制哪些资料、哪些快照文件待补齐，再停止。若 `design_available=false`，先说明缺项。不要打开教师设计正文或递归读取整个参考目录。
 
+若工程只有纯 Prompt 的 `准备记录.md`，先用 `compass-prepare` 复用原工程、原分支和本课固定版本并重新验证。起点测试通过后再用原路线继续。旧记录缺少 main、branch、start 时先核对原版本，禁止按最新 main 猜测。只读请求只报告缺项。
+
 ## 2. 选择个人 Feature
 
 优先复用 `course-context/LNN/feature-路线.json` 记录的目录，或脚本创建的同课同路线 `NNN-practice-l课号-prd`、`NNN-practice-l课号-design`。同一工程换路线时使用独立 Feature，防止两份设计互相覆盖。其他课次或路线已绑定此目录、已登记的工作路径出现变化时，保留现状，先核对绑定记录和项目配置。脚手架和前置检查点中已有的老师稿件（如第 11 课的 993、第 24 课的 972）保留原样。

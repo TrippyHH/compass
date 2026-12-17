@@ -1,17 +1,16 @@
 # 工程文档
 
-[第 35 课 · MemoryOps](guides/lessons/lesson-35.md) · 起点 `lesson-34-checkpoint-20261211` · 目标 `lesson-35-checkpoint-20261213`。
+## 学员跟随开发
 
-[第 34 课 · 多源记忆的自适应检索与应用](guides/lessons/lesson-34.md) · 起点 `lesson-33-checkpoint-20261210` · 目标 `lesson-34-checkpoint-20261211`。
+[总入口](guides/README.md) · [公共环境](guides/setup/README.md) · [逐课目录](guides/lessons/README.md) · [工具包](guides/follow-along/README.md)
 
-## 学员实践与逐课跟随指南（总—分结构）
+连续跟课沿用个人代码，独立选练从该课指定的前置标签创建工程。两种方式都从老师 main 固定本课规格，开发后再用完成标签对照。
 
-- **[学员逐课跟随开发总指南](guides/README.md)**（总入口）：厘清三个信息源分工、两种跟随方案、跨 Tag 数据库分库铁律，以及**第 15～35 课逐课独立跟随手册总索引**（每课一页：`guides/lessons/lesson-15.md` ～ `lesson-35.md`）。
-- **[第 14 课前完整环境搭建与系统跑通指南](guides/pre-lesson-14-setup.md)**（前置 1）：软件环境、`.env` 安全密钥、PostgreSQL 应用库与 111,055 单零售业务库、模型接入与第 14 课本地 Langfuse 观测，跑通 `compass/L14-complete` 基线。
-- **[模型供应商接入、路由与成本控制实战指南](guides/model-providers.md)**（前置 2）：主流国内外模型与兼容网关配置配方、自动路由、`text-embedding-3-small` 向量检索配置与省钱选模策略。
+[模型接入](guides/references/model-providers.md) · [按课联调](guides/references/integration.md) · [第 36 课取样与复验](guides/references/evalops.md) · [故障排查](guides/references/troubleshooting.md)
 
 ## 工程规范与架构文档
 
+- [主干开发与运行指南](local-development.md)，涵盖首次安装、日常启停、端口、测试和部署。
 - [0001：M0 workspace 与工程边界](adr/0001-workspace.md)
 - [数据所有权与 SQL 迁移管理规范](database-migrations.md)：跨 app 数据归属、完整/增量 SQL、版本、SDD 交付与验收。
 - [项目协作规则](../AGENTS.md)

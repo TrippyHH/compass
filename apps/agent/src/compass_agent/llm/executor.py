@@ -230,9 +230,10 @@ class ReliableExecutor:
                             **({"observation": active_observation} if active_observation else {}),
                         )
                     except RuntimeCancelled as exc:
+                        # The transport owns the local slot even if recording its receipt fails.
+                        cleanup_confirmed = exc.result.cleanup_confirmed
                         if recorder is not None:
                             await recorder.finish(attempt_id, exc.result)
-                        cleanup_confirmed = exc.result.cleanup_confirmed
                         if attempt_budget is not None:
                             attempt_budget.settle(attempt_id, exc.result)
                         run.observe(attempt_id, exc.result, started_at)
@@ -245,9 +246,9 @@ class ReliableExecutor:
                         if attempt_budget is not None:
                             attempt_budget.settle(attempt_id, None)
                         raise
+                    cleanup_confirmed = result.cleanup_confirmed
                     if recorder is not None:
                         await recorder.finish(attempt_id, result)
-                    cleanup_confirmed = result.cleanup_confirmed
                     if attempt_budget is not None:
                         attempt_budget.settle(attempt_id, result)
                     run.observe(attempt_id, result, started_at)

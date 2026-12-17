@@ -1,6 +1,7 @@
 """Logical recovery, capacity ownership and deadlines as observable behaviors."""
 
 import asyncio
+from unittest.mock import AsyncMock
 
 import pytest
 from compass_agent.llm.admission import ExecutionGate
@@ -11,7 +12,7 @@ from compass_agent.llm.policy import LogicalPolicy
 from compass_agent.llm.runtime import Runtime
 from compass_agent.schemas import ModelUsage
 
-from .test_runtime import Adapter, request, success
+from .test_runtime import Adapter, Resource, request, success
 
 
 def executor(action, gate=None, **options):
@@ -98,6 +99,39 @@ def test_shared_capacity_rejects_excess_without_dispatch_and_returns_all_slots()
         )
         assert sum(r.status == "completed" for r in results) == 5
         assert gate.snapshot()["available"] == 2 and gate.inflight == 0
+
+    asyncio.run(run())
+
+
+@pytest.mark.parametrize("canceled", [False, True])
+@pytest.mark.parametrize("close_failed", [False, True])
+def test_recorder_failure_preserves_transport_cleanup_for_local_slot(canceled, close_failed):
+    async def run():
+        gate = ExecutionGate(1, 1)
+        recorder = AsyncMock()
+        recorder.finish.side_effect = RuntimeError("receipt write failed")
+
+        async def fail_close():
+            raise OSError("close failed")
+
+        resource = Resource(fail_close if close_failed else None)
+
+        async def action(req, session):
+            session.resources.clients.append(resource)
+            if canceled:
+                raise asyncio.CancelledError()
+            return await success(req, session)
+
+        with pytest.raises(RuntimeError, match="receipt write failed"):
+            await executor(action, gate).execute(request(), LogicalPolicy(), recorder=recorder)
+        recorder.finish.assert_awaited_once()
+        assert recorder.finish.await_args.args[1].status == (
+            "canceled" if canceled else "completed"
+        )
+        assert resource.closed == (not close_failed)
+        assert gate.inflight == gate.active == 0
+        assert gate.quarantined == int(close_failed)
+        assert gate.slots.locked() == close_failed
 
     asyncio.run(run())
 

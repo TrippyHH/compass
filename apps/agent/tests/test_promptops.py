@@ -315,3 +315,67 @@ def test_strict_admin_boundary_and_conflicting_import(system, monkeypatch):
         client.get("file", params={"path": new_path}).headers["cache-control"]
         == "private, no-store"
     )
+
+
+def test_memory_governance_switches_only_on_full_publication_and_rolls_back(system, monkeypatch):
+    from compass_agent.memory.binding import APPLICATION_PATH, pin_memory
+    from compass_agent.promptops.sync import synchronize
+
+    client, engine = system
+    previous = {p: b for p, b in catalog.bundled().items() if p != APPLICATION_PATH}
+    policy_path = "shared/fragments/memory-policy.md"
+    previous[policy_path] = "旧版记忆说明"
+    refs, allowed = catalog.usages()
+    refs.pop(APPLICATION_PATH)
+    with monkeypatch.context() as prior:
+        prior.setattr(catalog, "bundled", lambda: previous)
+        prior.setattr(catalog, "usages", lambda: (refs, allowed))
+        original = first_release(client)
+
+    def governance(name):
+        response = client.get("file", params={"path": f"tools/{name}.json"})
+        assert response.status_code == 200
+        return response.json()["governance"]
+
+    assert governance("memory_search")["channel"] == "scene_routed"
+    assert governance("memory_save")["channel"] == "always_on"
+    import_bundled(client)
+    preview = post(client, "release-preview", action="file", path=APPLICATION_PATH)
+    assert preview["errors"]
+    save(client, policy_path, previous[policy_path])
+    mixed = post(client, "release-preview", action="all")
+    assert any(policy_path in issue for issue in mixed["errors"])
+    save(client, policy_path, catalog.bundled()[policy_path] + "\n保留在线修订。")
+    current = publish(client, "all")
+    for name in ("memory_search", "memory_get"):
+        assert governance(name) == {
+            "channel": "always_on",
+            "pack": "core_base",
+            "effect": "read_only",
+            "approval": "none",
+        }
+    for name in ("memory_save", "memory_forget"):
+        assert governance(name)["channel"] == "scene_routed"
+        assert governance(name)["effect"] == "local_artifact"
+    restored = publish(client, "restore", snapshot_no=1)
+    assert governance("memory_search")["channel"] == "scene_routed"
+    assert governance("memory_forget")["channel"] == "always_on"
+
+    with Session(engine) as tx, pytest.raises(PromptError, match="source_conflict"):
+        synchronize(tx)
+
+    with Session(engine) as tx:
+        for receipt, enabled in ((original, False), (current, True), (restored, False)):
+            number = receipt["generation"]
+            info = PromptReader.describe(tx, number)
+            binding = {
+                "generation": number,
+                "manifestDigest": info.manifest_digest,
+                "policyVersion": info.policy_version,
+                "policyDigest": info.policy_digest,
+            }
+            paths = PromptReader.published_paths(tx, number)
+            pin_memory(tx, binding, paths, ordinary_chat=True, extension=True)
+            assert binding["memoryVersion"] == 2
+            assert (binding.get("memoryReadPolicy") == 1) is enabled
+            assert (binding.get("memoryWritePolicy") == 1) is enabled

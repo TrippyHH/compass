@@ -265,7 +265,7 @@ pnpm data:seed publish work/data-seed/local-dev \\
               title="① 准备环境并初始化应用数据"
               code={`cp -n .env.example .env
 pnpm install --frozen-lockfile
-pnpm setup
+pnpm run setup
 pnpm db:up
 pnpm db:migrate
 pnpm db:seed`}

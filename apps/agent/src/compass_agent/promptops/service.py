@@ -144,7 +144,7 @@ def file_detail(tx, path, version=None):
         if path.endswith(".json")
         else "markdown",
         contract_sha256=contract_digest(path),
-        governance=tool_governance(path),
+        governance=tool_governance(path, tx=tx, generation=gen),
         retired=catalog.retired(path),
     )
 
@@ -551,9 +551,22 @@ def release_plan(tx, pointer, data):
             manifest[p] = row.max_version + 1
             updates[p] = row.draft_body
     required = set(refs)
+    verify_transition = set()
     if previous:
+        from compass_agent.memory.binding import APPLICATION_PATH, POLICY_CHANGES
         from compass_agent.promptops.layout import asset_path
         from compass_agent.promptops.starter_catalog import starter_usages
+
+        # Preserve legacy generations, including explicit rollback. Introduce the
+        # policy marker only alongside the full set of reviewed release assets.
+        if APPLICATION_PATH not in manifest:
+            required.discard(APPLICATION_PATH)
+        elif data.action == "file" and APPLICATION_PATH not in before:
+            errors.append("首次启用记忆应用策略时，请核对记忆与路由提示词并整体发布。")
+        elif data.action == "all" and APPLICATION_PATH not in before:
+            # Preserve reviewed local edits. Unchanged companion assets must already
+            # be on the compatible package revision before the marker can activate.
+            verify_transition.update(POLICY_CHANGES - updates.keys())
 
         optional = optional_showcase_paths()
         required_starters = {asset_path(p) for p in starter_usages() if p not in optional}
@@ -575,6 +588,8 @@ def release_plan(tx, pointer, data):
                 body = row.body
                 if catalog.digest_text(body) != row.sha256:
                     raise PromptError("invalid_digest", "正文摘要不匹配。")
+            if p in verify_transition and body != catalog.bundled().get(p):
+                errors.append(f"{p} 仍沿用旧稿，请核对新版内容并合并在线修订后整体发布。")
             validate_template(
                 p, body, catalog.member_usages()[1] if not p.endswith(".json") else allowed
             )
@@ -749,15 +764,36 @@ def bootstrap(tx, actor_id=None):
     return receipt["generation"]
 
 
-def tool_governance(path):
-    from compass_agent.tools.catalog import TOOLS
+def tool_governance(path, *, tx=None, generation=None):
+    from compass_agent.tools.catalog import TOOLS, effective_spec
+    from compass_agent.tools.catalog_contracts import CatalogContext
     from compass_agent.tools.contracts import ToolPolicy
 
     name = path.removeprefix("tools/").removesuffix(".json")
     spec = next((s for s in TOOLS if s.name == name), None)
     if spec is None:
         return None
-    policy = spec.factory().policy if spec.factory else ToolPolicy()
+    if spec.capability == "memory" and generation is not None:
+        from compass_agent.memory.binding import pin_memory
+
+        # The detail view describes new ordinary Chat Runs on the active release.
+        binding = {
+            "generation": generation.id,
+            "manifestDigest": generation.manifest_digest,
+            "policyVersion": generation.policy_version,
+            "policyDigest": generation.policy_digest,
+        }
+        pin_memory(tx, binding, generation.manifest.keys(), ordinary_chat=True, extension=False)
+        spec = effective_spec(
+            spec,
+            CatalogContext(
+                frozenset({"memory"}),
+                memory_version=binding.get("memoryVersion", 0),
+                memory_read_policy=binding.get("memoryReadPolicy", 0),
+                memory_write_policy=binding.get("memoryWritePolicy", 0),
+            ),
+        )
+    policy = spec.bound_policy or (spec.factory().policy if spec.factory else ToolPolicy())
     if name == "schedule_write":
         from compass_agent.tools.builtin.schedule_write import WRITE_POLICY
 

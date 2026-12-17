@@ -4,8 +4,9 @@ import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "
 import type { MouseEvent as ReactMouseEvent } from "react";
 import { ChevronRight, FileText, PanelLeftClose, PanelLeftOpen } from "lucide-react";
 import { useSearchParams } from "next/navigation";
+import { GuideFrame } from "@/components/guide-frame";
 import { assetUrl } from "@/lib/asset-url";
-import lessons from "@/lib/lesson-resources.json";
+import catalog from "@/lib/lesson-resources.json";
 import styles from "./resources.module.css";
 
 type LessonArtifact = {
@@ -14,6 +15,11 @@ type LessonArtifact = {
   href: string;
   markdown?: { href: string };
 };
+
+const lessons = catalog.map((lesson) => ({
+  ...lesson,
+  artifacts: lesson.guide ? [...lesson.artifacts, lesson.guide] : lesson.artifacts,
+}));
 
 const narrowViewport = "(max-width: 700px)";
 
@@ -47,9 +53,17 @@ export function ResourceReader() {
   const selectedArtifact = selectedLesson?.artifacts.find((item) => item.id === params.get("doc"));
   const activeDocument: LessonArtifact = selectedArtifact ?? lesson.artifacts[0];
   const { markdown } = activeDocument;
+  const isGuide = activeDocument.id === "follow-along" || activeDocument.id === "practice-guide";
   const section = selectedArtifact ? params.get("section") : null;
   const documentUrl = assetUrl(activeDocument.href);
   const frameSrc = section ? `${documentUrl}#${section}` : documentUrl;
+  const guideParams = new URLSearchParams();
+  if (activeDocument.id === "practice-guide")
+    guideParams.set("page", activeDocument.href.slice("/follow-along/".length));
+  if (section) guideParams.set("section", section);
+  const windowUrl = isGuide
+    ? assetUrl(guideParams.size ? `/practice?${guideParams}` : "/practice")
+    : frameSrc;
   const title = `第 ${lesson.number} 课 · ${lesson.title}`;
   const narrow = useSyncExternalStore(
     subscribeViewport,
@@ -161,7 +175,7 @@ export function ResourceReader() {
             {navigationOpen ? <PanelLeftClose size={18} /> : <PanelLeftOpen size={18} />}
           </button>
           <span className={styles.currentTitle}>{title}</span>
-          <a href={frameSrc} target="_blank" rel="noreferrer">
+          <a href={windowUrl} target="_blank" rel="noreferrer">
             新窗口
           </a>
           <a href={documentUrl} download={`Compass-L${lesson.number}-${activeDocument.id}.html`}>
@@ -176,13 +190,17 @@ export function ResourceReader() {
             </a>
           )}
         </div>
-        <iframe
-          key={frameSrc}
-          src={frameSrc}
-          title={`${title} · ${activeDocument.title}`}
-          className={styles.frame}
-          ref={followDocumentLinks}
-        />
+        {isGuide ? (
+          <GuideFrame src={frameSrc} title={activeDocument.title} className={styles.frame} />
+        ) : (
+          <iframe
+            key={frameSrc}
+            src={frameSrc}
+            title={`${title} · ${activeDocument.title}`}
+            className={styles.frame}
+            ref={followDocumentLinks}
+          />
+        )}
       </section>
     </main>
   );
