@@ -25,6 +25,8 @@ uv.lock
 # Inputs, copied assets, and separately managed AI infrastructure.
 /mai-specs/
 /docs/assets/ai-coding/
+/docs/assets/lesson-02/
+/docs/assets/live-02/
 /.agents/
 /.cursor/
 /.codex/

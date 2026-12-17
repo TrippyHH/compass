@@ -1,0 +1,25 @@
+id: chapter-07-compass-custom-skill-assignment
+title: 第七篇作业：为 Compass 独立开发一个业务 Skill 并完成评测
+course_name: 企业级Agent工程架构实战营
+curriculum_version: v5
+course_track: formal
+scope: chapter-07
+lesson_numbers: [27, 28, 29, 30, 31]
+status: review
+owner: guomeiqing
+updated: 2026-12-03
+path_base: repository-root
+canonical:
+  assignment: docs/assignments/chapter-07-tools-and-skills/README.md
+content:
+  baseline_tag: lesson-30-checkpoint-20261202
+  recommended_eval_cases: 5-8
+  required_workflow: my-ai-infra-sdd
+depends_on:
+  chapter_index: docs/assignments/README.md
+  compass: https://github.com/shanggqm/compass
+  my_ai_infra: https://github.com/shanggqm/my-ai-infra
+submission:
+  type: github-pages-url
+  review_focus:
+    [sdd-process-artifacts, skill-design-and-execution, static-html-design-and-eval-report]

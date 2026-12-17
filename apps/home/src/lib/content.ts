@@ -7,6 +7,7 @@ export const navigation = [
   { href: "/resources", label: "课程资料" },
   { href: "/learning", label: "学习指南" },
   { href: "/practice", label: "跟随开发" },
+  { href: "/assignments", label: "课程作业" },
 ] as const;
 
 export const courseName = "企业级Agent工程架构实战营";

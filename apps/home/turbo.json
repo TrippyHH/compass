@@ -5,6 +5,9 @@
       "inputs": [
         "$TURBO_DEFAULT$",
         "$TURBO_ROOT$/docs/guides/**",
+        "$TURBO_ROOT$/docs/assignments/**",
+        "$TURBO_ROOT$/docs/assets/lesson-02/**",
+        "$TURBO_ROOT$/docs/assets/live-02/**",
         "$TURBO_ROOT$/apps/home/public/follow-along/index.html",
         "$TURBO_ROOT$/mai-specs/998-business-data-seeding-tool/design/TECH_DESIGN.md",
         "$TURBO_ROOT$/mai-specs/998-business-data-seeding-tool/design/business-schema.sql",
@@ -167,6 +170,10 @@
       "inputs": [
         "$TURBO_DEFAULT$",
         "$TURBO_ROOT$/docs/guides/**",
+        "$TURBO_ROOT$/docs/assignments/**",
+        "$TURBO_ROOT$/docs/assets/lesson-02/**",
+        "$TURBO_ROOT$/docs/assets/live-02/**",
+        "$TURBO_ROOT$/README.md",
         "$TURBO_ROOT$/apps/home/public/follow-along/index.html",
         "$TURBO_ROOT$/mai-specs/998-business-data-seeding-tool/design/TECH_DESIGN.md",
         "$TURBO_ROOT$/mai-specs/998-business-data-seeding-tool/design/business-schema.sql",

@@ -1,0 +1,122 @@
+{
+  "application-0": {
+    "title": "评分成本",
+    "unit": "美元 / 1,000 次 · 越低越好",
+    "caption": "线性轴 0–0.80 美元；降幅 87.8%，按来源取整为 88%。",
+    "rows": [
+      {
+        "name": "Gemini 3.1 Flash Lite",
+        "label": "$0.755"
+      },
+      {
+        "name": "Jev",
+        "label": "$0.092"
+      }
+    ]
+  },
+  "application-1": {
+    "title": "整批耗时",
+    "unit": "秒 / 岗位 · 中位数 · 越低越好",
+    "caption": "线性轴 0–24 秒；降幅 49.3%。不能当作单次请求延迟。",
+    "rows": [
+      {
+        "name": "Gemini 3.1 Flash Lite",
+        "label": "20.3 s"
+      },
+      {
+        "name": "Jev",
+        "label": "10.3 s"
+      }
+    ]
+  },
+  "application-2": {
+    "title": "历史人选召回率",
+    "unit": "百分比 · 越高越好",
+    "caption": "完整轴 0–100%；增量置信区间跨过 0，未证明质量提高。",
+    "rows": [
+      {
+        "name": "Gemini 3.1 Flash Lite",
+        "label": "93.9%"
+      },
+      {
+        "name": "Jev",
+        "label": "94.6%"
+      }
+    ]
+  },
+  "application-3": {
+    "title": "单份草稿评价成本",
+    "unit": "美元 / 草稿 · 越低越好",
+    "caption": "线性轴 0–0.012 美元；斜线为原文所报区间。",
+    "rows": [
+      {
+        "name": "Sonnet 5 Judge",
+        "label": "$0.006–0.012"
+      },
+      {
+        "name": "Jev",
+        "label": "$0.00019"
+      }
+    ]
+  },
+  "application-4": {
+    "title": "响应时间",
+    "unit": "秒 / 草稿 · 统计口径不同",
+    "caption": "线性轴 0–10 秒；仅展示报告值，不计算严格加速比。",
+    "rows": [
+      {
+        "name": "旧 Judge · 报告区间",
+        "label": "5–10 s"
+      },
+      {
+        "name": "Jev · 中位数",
+        "label": "0.53 s"
+      }
+    ]
+  },
+  "application-5": {
+    "title": "与旧 Judge 的排序一致性",
+    "unit": "百分比 · 两组统计对象不同",
+    "caption": "完整轴 0–100%；高差距子集样本量未披露，无人工金标。",
+    "rows": [
+      {
+        "name": "全部 180 对",
+        "label": "62%"
+      },
+      {
+        "name": "高差距子集 ≥ 0.9",
+        "label": "92%"
+      }
+    ]
+  },
+  "application-6": {
+    "title": "相对调用成本",
+    "unit": "指数 · 旧方案 = 100",
+    "caption": "由降低 90% 换算。未披露绝对美元成本。",
+    "rows": [
+      {
+        "name": "旧方案",
+        "label": "100"
+      },
+      {
+        "name": "Decisions API",
+        "label": "10"
+      }
+    ]
+  },
+  "application-7": {
+    "title": "相对耗时",
+    "unit": "指数 · 旧方案 = 100",
+    "caption": "按约 3 倍速度换算，仅作比例示意。实际披露 p95 <280ms，旧 p95 未知。",
+    "rows": [
+      {
+        "name": "旧方案",
+        "label": "100"
+      },
+      {
+        "name": "Decisions API",
+        "label": "约 33"
+      }
+    ]
+  }
+}

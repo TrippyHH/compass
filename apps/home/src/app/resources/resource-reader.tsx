@@ -6,6 +6,7 @@ import { ChevronRight, FileText, PanelLeftClose, PanelLeftOpen } from "lucide-re
 import { useSearchParams } from "next/navigation";
 import { GuideFrame } from "@/components/guide-frame";
 import { assetUrl } from "@/lib/asset-url";
+import { interactiveResources } from "@/lib/interactive-resources";
 import catalog from "@/lib/lesson-resources.json";
 import styles from "./resources.module.css";
 
@@ -16,10 +17,17 @@ type LessonArtifact = {
   markdown?: { href: string };
 };
 
-const lessons = catalog.map((lesson) => ({
-  ...lesson,
-  artifacts: lesson.guide ? [...lesson.artifacts, lesson.guide] : lesson.artifacts,
-}));
+const lessons = [
+  ...interactiveResources,
+  ...catalog.map((lesson) => ({
+    ...lesson,
+    artifacts: lesson.guide ? [...lesson.artifacts, lesson.guide] : lesson.artifacts,
+  })),
+];
+
+function lessonLabel(number: number | string) {
+  return number === "live-2" ? "直播第 2 课" : `第 ${number} 课`;
+}
 
 const narrowViewport = "(max-width: 700px)";
 
@@ -29,7 +37,7 @@ function subscribeViewport(onChange: () => void) {
   return () => media.removeEventListener("change", onChange);
 }
 
-function resourceHref(lesson: number, doc: string, section?: string) {
+function resourceHref(lesson: number | string, doc: string, section?: string) {
   const params = new URLSearchParams({ lesson: String(lesson), doc });
   if (section) params.set("section", section);
   return `?${params}`;
@@ -64,7 +72,7 @@ export function ResourceReader() {
   const windowUrl = isGuide
     ? assetUrl(guideParams.size ? `/practice?${guideParams}` : "/practice")
     : frameSrc;
-  const title = `第 ${lesson.number} 课 · ${lesson.title}`;
+  const title = `${lessonLabel(lesson.number)} · ${lesson.title}`;
   const narrow = useSyncExternalStore(
     subscribeViewport,
     () => window.matchMedia(narrowViewport).matches,
@@ -137,7 +145,7 @@ export function ResourceReader() {
             >
               <summary>
                 <ChevronRight size={15} className={styles.chevron} />
-                <span className={styles.lessonNumber}>第 {lesson.number} 课</span>
+                <span className={styles.lessonNumber}>{lessonLabel(lesson.number)}</span>
                 <span className={styles.lessonTitle} title={lesson.title}>
                   {lesson.title}
                 </span>
@@ -178,9 +186,26 @@ export function ResourceReader() {
           <a href={windowUrl} target="_blank" rel="noreferrer">
             新窗口
           </a>
-          <a href={documentUrl} download={`Compass-L${lesson.number}-${activeDocument.id}.html`}>
-            {markdown ? "下载 HTML" : "下载"}
-          </a>
+          {lesson.number === "live-2" ? (
+            <a
+              href="https://github.com/shanggqm/compass/tree/main/docs/assets/live-02/jev-playground"
+              target="_blank"
+              rel="noreferrer"
+            >
+              实验源码
+            </a>
+          ) : lesson.number === 2 ? (
+            <a
+              href={assetUrl("/resources/lesson-02/agent-architecture-composer-skill.zip")}
+              download
+            >
+              下载 Skill
+            </a>
+          ) : (
+            <a href={documentUrl} download={`Compass-L${lesson.number}-${activeDocument.id}.html`}>
+              {markdown ? "下载 HTML" : "下载"}
+            </a>
+          )}
           {markdown && (
             <a
               href={assetUrl(markdown.href)}

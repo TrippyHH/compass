@@ -1,0 +1,37 @@
+import {readFileSync,writeFileSync,mkdirSync,cpSync,rmSync} from 'node:fs';
+import {fileURLToPath} from 'node:url';
+import {join} from 'node:path';
+import {createHash} from 'node:crypto';
+const project=fileURLToPath(new URL('../',import.meta.url));
+export function buildComposer(pack) {
+const out=join(project,'dist');
+const skillSource=join(project,'skill');
+const skillDir=join(out,'skill/agent-architecture-composer');
+mkdirSync(out,{recursive:true});
+rmSync(join(out,'skill'),{recursive:true,force:true});
+cpSync(skillSource,skillDir,{recursive:true});
+mkdirSync(join(skillDir,'lib'),{recursive:true});
+const names=['knowledge.mjs','answers.mjs','context.mjs','core.mjs','report.mjs'];
+for(const name of names)cpSync(join(project,'src',name),join(skillDir,'lib',name));
+const digest=createHash('sha256').update(names.map(n=>readFileSync(join(project,'src',n),'utf8')).join('\n')).digest('hex');
+writeFileSync(join(skillDir,'build-manifest.json'),JSON.stringify({edition:'2026-09-22-preview',shared_core_sha256:digest,node:'>=20',license:'Course preview; no open-source license granted'},null,2)+'\n');
+const instructions='# 架构选型 Skill · 首版预览\n\n把 agent-architecture-composer 文件夹复制到宿主支持的 Skill 目录。不要只复制 SKILL.md。\n\n示例：Codex 的 ~/.codex/skills/；Claude Code 的 ~/.claude/skills/。请以宿主当前配置为准。\n\n打开自己的项目，输入：使用 agent-architecture-composer 分析这个项目的 Agent 架构选型，先读取现有实现，询问必要问题，再给出完整方案。\n\n脚本需要 Node.js 20+，无需 npm install。Skill 使用宿主模型与工具；项目数据处理方式以宿主配置为准。\n\n也可以运行：\nnode agent-architecture-composer/scripts/composer.mjs help\n\n本包为课程开发预览，供本次试用；正式分发许可尚未单独发布。\n';
+writeFileSync(join(out,'skill/INSTALL.md'),instructions);
+const zipPath=join(out,'agent-architecture-composer-skill.zip');
+pack(join(out,'skill'),zipPath);
+const scripts=[...names,'visuals.mjs','pattern-visuals.mjs','app.js'].map(n=>readFileSync(join(project,'src',n),'utf8').replace(/^import .*;\s*$/gm,'').replace(/^export /gm,'')).join('\n');
+const iconMap=JSON.parse(readFileSync(join(project,'design-system/assets/icons/icon-map.json'),'utf8'));
+const logo='data:image/png;base64,'+readFileSync(join(project,'design-system/assets/brand/composer-mark.png')).toString('base64');
+const bundle='(()=>{\nconst COMPOSER_LOGO='+JSON.stringify(logo)+';\nconst UI_ICONS='+JSON.stringify(iconMap)+';\nconst BUNDLED_SKILL='+JSON.stringify(readFileSync(zipPath).toString('base64'))+';\n'+scripts+'\n})();';
+const tokenData=JSON.parse(readFileSync(join(project,'design-system/bxy-design-tokens.json'),'utf8'));
+const projectTokens=':root{'+Object.entries(tokenData.project).map(([k,v])=>'--bxy-'+k+':'+v+';').join('')+'}';
+const mobileTokens='@media(max-width:767px){[data-bxy-profile="adaptive"]{'+Object.entries(tokenData.projectMobile).map(([k,v])=>'--bxy-'+k+':'+v+';').join('')+'}}';
+const iconFont=readFileSync(join(project,'design-system/assets/icons/material-symbols-rounded.woff2')).toString('base64');
+const iconCss='@font-face{font-family:"Material Symbols Rounded";font-style:normal;font-weight:400;font-display:block;src:url(data:font/woff2;base64,'+iconFont+') format("woff2");}';
+const themeCss=readFileSync(join(project,'design-system/bxy-design-tokens.css'),'utf8')+'\n'+projectTokens+'\n'+mobileTokens+'\n'+iconCss+'\n'+readFileSync(join(project,'src/styles.css'),'utf8')+'\n'+readFileSync(join(project,'src/presentation.css'),'utf8');
+const html=readFileSync(join(project,'src/index.html'),'utf8').replace('<!-- BRAND_ICON -->',()=>'<link rel="icon" type="image/png" href="'+logo+'">').replace('/* APP_STYLES */',()=>themeCss).replace('/* APP_SCRIPT */',()=>bundle.replace(/<\/script/gi,'<\\/script'));
+cpSync(join(project,'design-system/assets/icons/APACHE-2.0.txt'),join(out,'ICON-LICENSE.txt'));
+writeFileSync(join(out,'index.html'),html.replace('</head>',()=>'<'+ '!'+ '-- Material Symbols Rounded subset; Apache-2.0.\n'+readFileSync(join(project,'design-system/assets/icons/APACHE-2.0.txt'),'utf8').replaceAll('--','—')+'\n--'+'>\n</head>'));
+writeFileSync(join(out,'README.md'),'# Architecture Composer 开发预览\n\n双击 index.html 打开网页，断网可用。页面右上角可下载 Skill。\n\nSkill 安装说明在 agent-architecture-composer-skill.zip 内。此目录为可重建派生产物。\n');
+console.log('Web: '+join(out,'index.html')+'\nSkill: '+zipPath+'\nShared core: '+digest.slice(0,16));
+}

@@ -12,6 +12,7 @@ export default defineConfig([
     "reference/**",
     "out/**",
     "public/prototype/**",
+    "public/resources/live-02/**",
     "public/resources/lessons/**/*.min.js",
     "next-env.d.ts",
   ]),

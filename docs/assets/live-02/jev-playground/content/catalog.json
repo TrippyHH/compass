@@ -1,0 +1,138 @@
+[
+  {
+    "slug": "api-comparison",
+    "title": "决策 API 对照",
+    "description": "用同一张工单，比较 Jev、OpenAI、Microsoft 与 Perplexity 的请求、响应和数值含义。按厂商查字段，也可以直接查看图片输入、缓存、拒答和错误处理。",
+    "sections": [
+      {
+        "id": "scope",
+        "title": "范围与示例约定"
+      },
+      {
+        "id": "overview",
+        "title": "四家接口对照"
+      },
+      {
+        "id": "scenario",
+        "title": "同一张工单，三项判断"
+      },
+      {
+        "id": "jev",
+        "title": "Jev：请求与响应"
+      },
+      {
+        "id": "openai",
+        "title": "OpenAI：消息、问题与答案"
+      },
+      {
+        "id": "microsoft",
+        "title": "Microsoft：部署与接口"
+      },
+      {
+        "id": "perplexity",
+        "title": "Perplexity：请求与执行语义"
+      },
+      {
+        "id": "multimodal",
+        "title": "图片输入与定位"
+      },
+      {
+        "id": "agent-input",
+        "title": "Agent 轨迹、缓存与拒答"
+      },
+      {
+        "id": "semantics",
+        "title": "概率、分数与置信度"
+      },
+      {
+        "id": "batching",
+        "title": "合批、计费与模型版本"
+      },
+      {
+        "id": "errors",
+        "title": "错误与重试"
+      },
+      {
+        "id": "mapping",
+        "title": "字段映射与适配器"
+      },
+      {
+        "id": "runnable",
+        "title": "对比脚本与运行方式"
+      },
+      {
+        "id": "verification",
+        "title": "接入检查与未知项"
+      },
+      {
+        "id": "sources",
+        "title": "来源与示例下载"
+      }
+    ],
+    "date": "2026-10-26"
+  },
+  {
+    "slug": "applications",
+    "title": "决策模型的企业应用场景",
+    "description": "招聘初筛、视频草稿质检、客服动作选择：三家公司的接入方式、前后数据，以及公开测试中表现较差的任务。",
+    "sections": [
+      {
+        "id": "map",
+        "title": "哪些行业已经在用"
+      },
+      {
+        "id": "jack-jill",
+        "title": "Jack & Jill：候选人匹配评分"
+      },
+      {
+        "id": "instant-studio",
+        "title": "Instant Studio：视频草稿质检"
+      },
+      {
+        "id": "sierra",
+        "title": "Sierra：客服下一步动作选择"
+      },
+      {
+        "id": "weak-spots",
+        "title": "哪些任务还做得不够好"
+      },
+      {
+        "id": "sources",
+        "title": "原文与接口文档"
+      }
+    ],
+    "date": "2026-10-27"
+  },
+  {
+    "slug": "tuning",
+    "title": "决策模型怎么调优",
+    "description": "从一道判断题到一条可用的业务流程，开发者要调整哪些地方？这里把十类工作分为三个阶段，用具体场景与 TypeScript 对照，展开每一次改动的原因和后果。",
+    "sections": [
+      {
+        "id": "method-title",
+        "title": "先定义，再运行，再学习"
+      },
+      {
+        "id": "api-title",
+        "title": "代码中的 Jev 调用约定"
+      },
+      {
+        "id": "stage-1",
+        "title": "把判断题定义清楚"
+      },
+      {
+        "id": "stage-2",
+        "title": "把答案接进业务流程"
+      },
+      {
+        "id": "stage-3",
+        "title": "用业务数据持续改进"
+      },
+      {
+        "id": "sources",
+        "title": "依据与进一步阅读"
+      }
+    ],
+    "date": "2026-10-27"
+  }
+]

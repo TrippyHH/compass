@@ -12,6 +12,7 @@ import {
   MessageSquareText,
   Terminal,
 } from "lucide-react";
+import { assignments } from "@/lib/assignments";
 import { StoryPage } from "@/components/story-page";
 import { Disclosure } from "@/components/ui/disclosure";
 import { CopyBlock, FAQ, ReadinessChecklist } from "@/components/learning-tools";
@@ -21,7 +22,7 @@ import l from "./learning.module.css";
 export const metadata: Metadata = {
   title: "学习指南",
   description:
-    "从第四篇开始，基于 Compass 脚手架逐步完成 Agent。了解授课模式、课前准备、SDD 练习、随课资料和四次作业检查点。",
+    "从第四篇开始，基于 Compass 脚手架逐步完成 Agent。了解授课模式、课前准备、SDD 练习、随课资料和篇章作业。",
 };
 const chapters = [
   ["rhythm", "授课模式"],
@@ -383,19 +384,21 @@ export default function LearningPage() {
               用阶段作业，<em>检验系统的成长。</em>
             </h2>
             <p className={s.lead}>
-              整个课程设置四次作业与检查点。从第四章开始，原则上每章结束安排一次作业，让本章新增能力在自己的系统里运行起来。
+              第二篇练习插件开发，第五至第七篇在 Compass 上完成诊断、优化和评测。
             </p>
           </header>
           <div className={l.checkpoints}>
             <div className={l.checkpointCount}>
-              <strong>4</strong>
-              <span>次作业与检查点</span>
+              <strong>{assignments.length}</strong>
+              <span>份篇章作业</span>
             </div>
-            <ol aria-label="四次作业检查点">
-              {["01", "02", "03", "04"].map((n) => (
-                <li key={n}>
-                  <span>{n}</span>
-                  <strong>检查点 {n}</strong>
+            <ol aria-label="篇章作业">
+              {assignments.map(({ chapter, topic, slug }) => (
+                <li key={chapter}>
+                  <span>{chapter.slice(1, -1)}</span>
+                  <strong>
+                    <Link href={`/assignments/${slug}`}>{topic}</Link>
+                  </strong>
                 </li>
               ))}
             </ol>
@@ -403,10 +406,8 @@ export default function LearningPage() {
           <div className={l.deliverables}>
             <article>
               <Code2 aria-hidden="true" />
-              <h3>提交自己的可运行系统</h3>
-              <p>
-                把本章能力集成到 Compass，保留启动说明、代码版本和运行结果，演示实际完成的功能。
-              </p>
+              <h3>保留可运行的版本</h3>
+              <p>记录作业分支、启动步骤和运行结果，让评审者能复现你的插件或 Compass 改动。</p>
             </article>
             <article>
               <FolderGit2 aria-hidden="true" />
@@ -415,7 +416,9 @@ export default function LearningPage() {
             </article>
           </div>
           <p className={s.footnote}>
-            四次检查点的具体章节对应、任务要求与时间安排，将随课程进一步说明。
+            <Link className="ghost-control" href="/assignments">
+              查看课程作业目录 <ArrowRight size={16} aria-hidden="true" />
+            </Link>
           </p>
         </div>
       </section>
@@ -427,21 +430,22 @@ export default function LearningPage() {
       >
         <div className={s.inner}>
           <header className={s.heading}>
-            <p className={s.kicker}>提交方案 · 待定</p>
+            <p className={s.kicker}>作业提交</p>
             <h2 id="submission-title">
-              先保留成果，<em>提交方式后续公布。</em>
+              提交前，<em>检查访问权限。</em>
             </h2>
             <p className={s.lead}>
-              提交渠道、材料组织方式、截止时间与反馈安排，将在方案确定后统一说明。
+              第二篇提交个人 DSH 仓库地址。第五、六、七篇提交个人 Compass 仓库发布的 GitHub Pages
+              报告地址。
             </p>
           </header>
           <div className={l.submissionNote}>
             <FileText aria-hidden="true" />
             <div>
-              <h3>现在可以先做好这些事</h3>
+              <h3>用未登录的浏览器打开提交链接</h3>
               <p>
-                保存可运行的代码版本、环境与启动说明，以及对应的 SDD
-                资产和验收结果。收到正式提交说明后，再按要求整理交付。
+                确认评审者能找到代码和 SDD 文档。提交 Compass
+                报告时，检查图表、配图和评测结果能否正常打开。
               </p>
             </div>
           </div>
@@ -456,7 +460,7 @@ export default function LearningPage() {
                 {
                   question: "遇到问题时，怎样让老师更容易定位？",
                   answer:
-                    "保留课次、代码版本、环境信息、复现步骤、预期与实际结果，以及必要的报错日志。先缩小到一个可复现的问题，分享前移除密钥与个人信息。具体反馈渠道随提交方案公布。",
+                    "保留课次、代码版本、环境信息、复现步骤、预期与实际结果，以及必要的报错日志。先缩小到一个可复现的问题，分享前移除密钥与个人信息。",
                 },
               ]}
             />

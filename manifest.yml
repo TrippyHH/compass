@@ -10,6 +10,9 @@ scaffold_release: v0.0.1
 course_submodule_path: learner-kit/code/compass
 canonical:
   control_page: README.md
+  assignments: docs/assignments/README.md
+  architecture_composer: docs/assets/lesson-02/agent-architecture-composer/manifest.yml
+  live_02: docs/assets/live-02/jev-playground/manifest.yml
   follow_along: docs/guides/README.md
   follow_along_kit: docs/guides/follow-along/README.md
   follow_along_catalog: docs/guides/lessons/lessons.json

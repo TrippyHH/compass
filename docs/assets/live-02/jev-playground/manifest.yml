@@ -1,0 +1,36 @@
+id: live-02-jev-playground
+title: JEV Playground 与决策 AI 配套站点
+course_name: 企业级Agent工程架构实战营
+curriculum_version: v5
+course_track: live
+lesson_number: 2
+status: review
+owner: guomeiqing
+updated: 2026-11-29
+path_base: repository-root
+
+source:
+  repository: https://github.com/shanggqm/geektime-course
+  path: lessons/v5/live/lesson_02_systemone_decision_ai/production/site
+
+canonical:
+  readme: docs/assets/live-02/jev-playground/README.md
+  playground_readme: docs/assets/live-02/jev-playground/playground/README.md
+  playground_ui: docs/assets/live-02/jev-playground/src/Playground.jsx
+  playground_server: docs/assets/live-02/jev-playground/playground/server.mjs
+  playground_scenarios: docs/assets/live-02/jev-playground/playground/scenarios.mjs
+  decision_output_lab: docs/assets/live-02/jev-playground/src/Lab.jsx
+
+runtime:
+  node: ">=22.12.0"
+  install: npm ci
+  build: npm run build
+  test: npm test
+  start: npm start
+  default_url: http://127.0.0.1:8787/playground/
+  credentials_storage: "~/.config/geektime-course/jev-playground/credentials.json (external to repository)"
+  history_storage: "~/.config/geektime-course/jev-playground/history.jsonl (external to repository)"
+  generated_directories:
+    - dist
+    - .ssr
+    - node_modules

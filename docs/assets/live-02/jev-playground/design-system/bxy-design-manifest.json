@@ -1,0 +1,25 @@
+{
+  "skill": "bxy-core-design-system",
+  "version": "0.2.4",
+  "profile": "adaptive",
+  "motionStrategy": "restrained",
+  "motionSourcePriority": [
+    "ReactBits reveal mechanism",
+    "local content interaction"
+  ],
+  "installedAt": "2026-10-28T16:33:09.720Z",
+  "tokenSource": "bxy-design-tokens.json",
+  "cssAdapter": "bxy-design-tokens.css",
+  "iconSystem": {
+    "default": "Google Material Symbols Rounded",
+    "library": "https://fonts.google.com/icons",
+    "loading": "google-fonts-css-api",
+    "cssApiTemplate": "https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded&icon_names=<alphabetically-sorted-icon-names>&display=block",
+    "optimization": "Use alphabetically sorted icon_names in production and keep display=block.",
+    "selfHosted": null,
+    "morph": "Morphicons"
+  },
+  "projectTheme": "light",
+  "themeEntry": "../src/theme.css",
+  "projectCssAdapter": "project-tokens.css"
+}

@@ -1,0 +1,24 @@
+id: chapter-05-compass-runtime-stability-assignment
+title: 第五篇作业：诊断并改进 Compass Agent Runtime 稳定性
+course_name: 企业级Agent工程架构实战营
+curriculum_version: v5
+course_track: formal
+scope: chapter-05
+lesson_numbers: [15, 16, 17, 18, 19, 20]
+status: review
+owner: guomeiqing
+updated: 2026-12-03
+path_base: repository-root
+canonical:
+  assignment: docs/assignments/chapter-05-agent-runtime/README.md
+content:
+  baseline_tag: lesson-23-checkpoint-20261122
+  recommended_eval_cases: 6-10
+  required_workflow: my-ai-infra-sdd
+depends_on:
+  chapter_index: docs/assignments/README.md
+  compass: https://github.com/shanggqm/compass
+  my_ai_infra: https://github.com/shanggqm/my-ai-infra
+submission:
+  type: github-pages-url
+  review_focus: [sdd-process-artifacts, root-cause-analysis, static-html-design-and-eval-report]

@@ -1,0 +1,38 @@
+{
+  "model": "jev-1.14.0",
+  "answers": {
+    "billing_related": {
+      "type": "noul",
+      "noul": 0.98
+    },
+    "team": {
+      "type": "choice",
+      "choice": "billing",
+      "confidence": 0.91,
+      "probabilities": {
+        "billing": 0.94,
+        "technical": 0.02,
+        "support": 0.04
+      }
+    },
+    "urgency": {
+      "type": "score",
+      "score": 1.1,
+      "confidence": 0.7,
+      "legend": {
+        "0": "一般咨询，可按正常队列处理。",
+        "1": "重复联系或已造成经济影响，需要优先处理。",
+        "2": "服务全面中断或存在明确安全风险，需要立即处理。"
+      },
+      "probabilities": {
+        "0": 0.05,
+        "1": 0.8,
+        "2": 0.15
+      }
+    }
+  },
+  "usage": {
+    "input_tokens": 320,
+    "output_tokens": 3
+  }
+}

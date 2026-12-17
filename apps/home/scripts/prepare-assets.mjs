@@ -51,6 +51,7 @@ await writeFile(
 await writeFile(path.join(resources, "system-data-model.md"), systemDesign);
 await prepareFollowAlong();
 await prepareLessonResources(app);
+await import("./interactive-resources.mjs");
 console.log(
   "Prepared prototype, architecture image and canonical business/system schema distribution copies.",
 );

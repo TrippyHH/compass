@@ -1,0 +1,110 @@
+id: agent-architecture-composer
+title: Agent Architecture Composer
+course_name: 企业级Agent工程架构实战营
+scope: cross-course-learner-tool
+status: review
+owner: guomeiqing
+updated: 2026-11-04
+path_base: repository-root
+
+depends_on:
+  curriculum: https://github.com/shanggqm/geektime-course/blob/main/course/curriculum/v5/course_outline.md
+  lesson_outline: https://github.com/shanggqm/geektime-course/blob/main/lessons/v5/formal/lesson_02_agent_architecture_selection/brief/lesson_outline.md
+  research_synthesis: https://github.com/shanggqm/geektime-course/blob/main/lessons/v5/formal/lesson_02_agent_architecture_selection/research/synthesis.md
+  slide_blueprint: https://github.com/shanggqm/geektime-course/blob/main/lessons/v5/formal/lesson_02_agent_architecture_selection/design/slide_blueprint.md
+
+canonical:
+  control_page: docs/assets/lesson-02/agent-architecture-composer/README.md
+  prd: docs/assets/lesson-02/agent-architecture-composer/docs/prd.md
+  methodology: docs/assets/lesson-02/agent-architecture-composer/docs/methodology.md
+  technical_design: docs/assets/lesson-02/agent-architecture-composer/docs/technical-design.md
+  delivery_management: docs/assets/lesson-02/agent-architecture-composer/docs/delivery-management.md
+  ui_contract: docs/assets/lesson-02/agent-architecture-composer/design-system/BXY_DESIGN_SYSTEM.md
+  ui_tokens: docs/assets/lesson-02/agent-architecture-composer/design-system/bxy-design-tokens.json
+  reliability_review: docs/assets/lesson-02/agent-architecture-composer/docs/reliability-review.md
+
+reliability_review:
+  outcome: needs_revision
+  open_findings: {P1: 3, P2: 4}
+  evidence_kind: document-review-and-manual-scenarios
+  runtime_validated: true
+  disposition: 原设计评审保留；首版按用户要求简化，未宣称全部发现已关闭。
+
+implementation:
+  status: review
+  edition: 2026-09-22-preview
+  web: docs/assets/lesson-02/agent-architecture-composer/src/index.html
+  ui_profile: bxy-adaptive-light
+  landing_motion: expressive
+  brand_asset: docs/assets/lesson-02/agent-architecture-composer/design-system/assets/brand/composer-mark.png
+  presentation: docs/assets/lesson-02/agent-architecture-composer/src/presentation.css
+  pattern_diagrams: docs/assets/lesson-02/agent-architecture-composer/src/pattern-visuals.mjs
+  pattern_diagram_count: 20
+  architecture_visuals: docs/assets/lesson-02/agent-architecture-composer/src/visuals.mjs
+  ui_manifest: docs/assets/lesson-02/agent-architecture-composer/design-system/bxy-design-manifest.json
+  assessment_model: task-properties-and-project-constraints
+  question_count: 32
+  multi_select_question_count: 14
+  session_schema_version: 2
+  accepted_session_versions: [1, 2]
+  questionnaire_groups: 5
+  context_rules: docs/assets/lesson-02/agent-architecture-composer/src/context.mjs
+  shared_core: docs/assets/lesson-02/agent-architecture-composer/src/core.mjs
+  skill: docs/assets/lesson-02/agent-architecture-composer/skill/SKILL.md
+  build_command: npm run build --prefix docs/assets/lesson-02/agent-architecture-composer
+  generated_directory: docs/assets/lesson-02/agent-architecture-composer/dist
+  note: 独立公开仓库中的开发预览；生成物不入 Git，产品仍为 review。
+
+consumers:
+  current:
+    - https://github.com/shanggqm/geektime-course/blob/main/lessons/v5/formal/lesson_02_agent_architecture_selection
+  planned_curriculum_lesson_numbers: [10, 15, 19, 41]
+
+deliverables:
+  - type: offline-web-source
+    path: docs/assets/lesson-02/agent-architecture-composer/src/index.html
+    status: review
+  - type: skill-source
+    path: docs/assets/lesson-02/agent-architecture-composer/skill/SKILL.md
+    status: review
+  - type: product-requirements
+    path: docs/assets/lesson-02/agent-architecture-composer/docs/prd.md
+    status: review
+  - type: methodology-design
+    path: docs/assets/lesson-02/agent-architecture-composer/docs/methodology.md
+    status: review
+  - type: technical-design
+    path: docs/assets/lesson-02/agent-architecture-composer/docs/technical-design.md
+    status: review
+  - type: delivery-management
+    path: docs/assets/lesson-02/agent-architecture-composer/docs/delivery-management.md
+    status: review
+  - type: design-review
+    path: docs/assets/lesson-02/agent-architecture-composer/docs/reliability-review.md
+    status: review
+
+release:
+  version: null
+  commit: null
+  released_at: null
+  license: UNLICENSED
+  download_url: null
+
+source_repository: https://github.com/shanggqm/compass
+
+github_pages:
+  url: https://shanggqm.github.io/compass/resources/lesson-02/
+  audience: public
+  deployment: github-actions
+  workflow: .github/workflows/home-pages.yml
+  source_branch: main
+  skill_download: https://shanggqm.github.io/compass/resources/lesson-02/agent-architecture-composer-skill.zip
+
+chatgpt_site:
+  project_id: appgprj_6acae82c3a0c819185e28afa1ba70512
+  url: https://agent-architecture-composer.guomeiqing1984.chatgpt.site
+  audience: owner-private
+  deployed_at: 2026-10-11
+  source_commit: 129955e8522872948e5bebfd36fd13a79b0d7529
+  deployment_id: appgdep_6acae84f4ea88191a569d8b65c9622cc
+  checkout: work/sites/architecture-composer

@@ -1,0 +1,18 @@
+{
+  "model": "jev-1.14.0",
+  "state": {
+    "photo": "asset_demo_01"
+  },
+  "assets": {
+    "asset_demo_01": {
+      "type": "image",
+      "part": "photo_part"
+    }
+  },
+  "questions": {
+    "red_region": {
+      "type": "box",
+      "instructions": "找到并圈出图中最大的红色实心色块。"
+    }
+  }
+}

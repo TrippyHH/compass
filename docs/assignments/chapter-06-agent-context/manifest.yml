@@ -1,0 +1,24 @@
+id: chapter-06-compass-context-optimization-assignment
+title: 第六篇作业：诊断并优化 Compass Context Engineering 效果
+course_name: 企业级Agent工程架构实战营
+curriculum_version: v5
+course_track: formal
+scope: chapter-06
+lesson_numbers: [21, 22, 23, 24, 25, 26]
+status: review
+owner: guomeiqing
+updated: 2026-12-03
+path_base: repository-root
+canonical:
+  assignment: docs/assignments/chapter-06-agent-context/README.md
+content:
+  baseline_tag: lesson-26-checkpoint-20261126
+  recommended_eval_cases: 6-10
+  required_workflow: my-ai-infra-sdd
+depends_on:
+  chapter_index: docs/assignments/README.md
+  compass: https://github.com/shanggqm/compass
+  my_ai_infra: https://github.com/shanggqm/my-ai-infra
+submission:
+  type: github-pages-url
+  review_focus: [sdd-process-artifacts, context-diagnosis, static-html-design-and-eval-report]

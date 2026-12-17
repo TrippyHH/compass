@@ -1,0 +1,64 @@
+{
+  "model": "gpt-6-luna",
+  "input": [
+    {
+      "role": "developer",
+      "content": [
+        {
+          "type": "input_text",
+          "text": "评估给定工单及只读查询结果。不要执行操作；仅判断已有证据。",
+          "prompt_cache_breakpoint": {
+            "mode": "explicit"
+          }
+        }
+      ]
+    },
+    {
+      "role": "user",
+      "content": "请核对这笔订单是否可能重复扣款，并选择应负责的团队。"
+    },
+    {
+      "type": "function_call",
+      "call_id": "call_payment_001",
+      "name": "lookup_payments",
+      "arguments": "{\"order_id\": \"O-10086\"}"
+    },
+    {
+      "type": "function_call_output",
+      "call_id": "call_payment_001",
+      "output": "{\"id\": \"O-10086\", \"currency\": \"CNY\", \"amount\": 299, \"payment_records\": [{\"transaction_id\": \"TX-1\", \"status\": \"captured\", \"amount\": 299}, {\"transaction_id\": \"TX-2\", \"status\": \"captured\", \"amount\": 299}]}"
+    }
+  ],
+  "questions": [
+    {
+      "type": "predicate",
+      "name": "billing_related",
+      "instructions": "这张工单是否涉及支付、扣款、账单或退款问题？ 是：涉及支付、扣款、账单或退款。 否：仅涉及产品功能、使用方法或账号登录，不涉及资金。"
+    },
+    {
+      "type": "choice",
+      "name": "team",
+      "instructions": "根据主要问题，选择最应该负责处理的团队。",
+      "choices": [
+        {
+          "value": "billing",
+          "description": "支付、重复扣款、账单和退款问题。"
+        },
+        {
+          "value": "technical",
+          "description": "软件缺陷、系统报错和服务中断。"
+        },
+        {
+          "value": "support",
+          "description": "产品使用方法、一般咨询和账号协助。"
+        }
+      ]
+    }
+  ],
+  "prompt_cache_key": "support-review-v1",
+  "prompt_cache_options": {
+    "mode": "explicit",
+    "ttl": "30m"
+  },
+  "safety_identifier": "demo-user-7f2c"
+}

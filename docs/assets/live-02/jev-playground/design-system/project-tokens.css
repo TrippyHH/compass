@@ -1,0 +1,38 @@
+/* Generated from bxy-design-tokens.json project.web. Do not edit. */
+:root {
+  --background: #fcfcfb;
+  --foreground: var(--bxy-color-text);
+  --card: #ffffff;
+  --card-foreground: var(--foreground);
+  --popover: var(--card);
+  --popover-foreground: var(--foreground);
+  --primary: var(--bxy-color-brand);
+  --primary-foreground: #291507;
+  --secondary: #f2f1ed;
+  --secondary-foreground: var(--foreground);
+  --muted: #f4f3f0;
+  --muted-foreground: #62615b;
+  --accent: var(--bxy-color-brand-bg);
+  --accent-foreground: #873c0a;
+  --destructive: #b42318;
+  --success: #216445;
+  --border: #e2e0da;
+  --input: #a5a39c;
+  --ring: #a84705;
+  --chart-1: #d9660e;
+  --chart-2: #377a88;
+  --radius: .625rem;
+  --font-sans: 'MiSans','PingFang SC','Microsoft YaHei',system-ui,sans-serif;
+  --font-mono: 'SFMono-Regular',Consolas,'Liberation Mono',monospace;
+  --font-reading: var(--font-sans);
+  --code-key: #8d431a;
+  --code-string: #24664b;
+  --code-keyword: #7152a3;
+  --code-number: #246d8a;
+  --shadow-dialog: 0 24px 80px rgb(30 24 10 / .16);
+  --duration: 160ms;
+  --neural-node: #7e8d9c;
+  --neural-line: #748394;
+  --neural-signal: #ff7918;
+  --hero-title-size: clamp(36px, 4.4vw, 60px);
+}

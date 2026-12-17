@@ -9,6 +9,7 @@ RUN --mount=type=cache,id=compass-pnpm,target=/pnpm/store \
     pnpm install --frozen-lockfile --store-dir=/pnpm/store --fetch-timeout=300000 --network-concurrency=8 --registry=${COMPASS_NPM_REGISTRY}
 # The deployment entry point prepares public assets from canonical sources before building.
 COPY apps/home apps/home
+COPY docs/assignments docs/assignments
 RUN test -f apps/home/public/resources/system-schema.json && \
     test -f apps/home/public/prototype/index.html && \
     pnpm --filter @compass/home exec next build

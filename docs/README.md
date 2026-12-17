@@ -2,6 +2,8 @@
 
 ## 学员跟随开发
 
+[课程作业目录](assignments/README.md)按篇章列出任务、起点和提交方式。
+
 [总入口](guides/README.md) · [公共环境](guides/setup/README.md) · [逐课目录](guides/lessons/README.md) · [工具包](guides/follow-along/README.md)
 
 连续跟课沿用个人代码，独立选练从该课指定的前置标签创建工程。两种方式都从老师 main 固定本课规格，开发后再用完成标签对照。

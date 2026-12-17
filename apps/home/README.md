@@ -20,7 +20,7 @@ pnpm run deploy home # 本机 Docker 部署，需先停止占用 8101 的开发�
 pnpm --filter @compass/home start
 ```
 
-运行 `start` 前停止占用 8101 的开发服务。官网只需 Node.js 和 pnpm，无需 uv、Python 虚拟环境或 `pnpm run setup`，不依赖数据库、API 服务、模型密钥或用户登录；根 `pnpm dev` 也会通过 Turborepo 启动它。`pnpm dev:home` / `pnpm build:home` 是上述 Turbo 命令的快捷入口。
+运行 `start` 前停止占用 8101 的开发服务。官网只需 Node.js、npm 和 pnpm，无需 uv、Python 虚拟环境或 `pnpm run setup`，不依赖数据库、API 服务、模型密钥或用户登录；根 `pnpm dev` 也会通过 Turborepo 启动它。`pnpm dev:home` / `pnpm build:home` 是上述 Turbo 命令的快捷入口。
 
 ## 页面与交互
 
@@ -28,6 +28,7 @@ Docker 入口先从规范源准备 public 素材，再在镜像内以 `HOME_STAN
 
 | 地址                    | 内容与交互                                                                                                                                                                                          |
 | ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `/assignments`          | [课程作业目录](../../docs/assignments/README.md)，按篇章列出课次、起点和提交方式，详情页从 `docs/assignments/<篇章>/README.md` 生成，与仓库共用正文。                                               |
 | `/practice`             | 跟随开发总手册、逐课目录和开发环境与常见问题共用 Home 导航，解压即用的练习目录含 4 个 Skill 和 17 份 Prompt                                                                                         |
 | `/resources`            | 课程资料；按课号分组，支持每课多个 HTML 产物，提供在线阅读与 HTML / Markdown 下载                                                                                                                   |
 | `/`                     | 产品营销首页；绿色 GhostFibers 首屏、五步经营调查、口径与证据、决策方法、成果复用与持续跟进、企业管控及体验入口                                                                                     |
@@ -35,7 +36,7 @@ Docker 入口先从规范源准备 public 素材，再在镜像内以 `HOME_STAN
 | `/architecture`         | 六屏纵向介绍：架构挑战、业务数据结构、Runtime / Harness 与核心目标、架构选型、指定架构原图、Compass DataAgent 系统数据结构；业务九域与系统十二域均支持完整 Mermaid ER、表字段、缩放、拖动与按表定位 |
 | `/scaffold`             | 七屏纵向介绍：技术栈、Monorepo、工程规范、研发流程、my-ai-infra、数据文件与初始化、软件环境；可展开选型 / 完整启动步骤、复制命令与排障 FAQ                                                          |
 | `/course`               | V5 七篇独立 Landing 模块（11–43 课）：工程 / 算法产出地图、逐课任务、演示验收、工程补齐；搜索与 CSV 导出                                                                                            |
-| `/learning`             | 五屏学习指南：授课模式、课前准备、随课资料、四次作业检查点、待定提交方案；准备清单本地保存                                                                                                          |
+| `/learning`             | 六屏学习指南：授课模式、跟练手册、课前准备、随课资料、篇章作业和提交方式；准备清单本地保存                                                                                                          |
 | `/prototype/index.html` | Feature 999 HTML 原型的生成分发副本                                                                                                                                                                 |
 
 课程任务依据 V5 正式大纲第 11–43 课与课程负责人确认的工程 / 算法产出地图整理；工程补齐和可选算法单独标注，任务清单不表示后台功能已实现。产品原型使用本地合成状态，真实 Agent 能力按课程后续建设。
@@ -128,7 +129,9 @@ Agent 决策权标签页使用 `public/resources/agent-authority-architecture.pn
 
 ## 课程资料维护
 
-“课程资料”栏目位于 `/resources`，左侧按课号（当前包含第 07–36 课）呈现可折叠的课程树，点击子项后右侧 iframe 加载对应 HTML。阅读地址使用课号和文档 ID，例如 `/resources?lesson=15&doc=technical-design`，支持直接打开、刷新和浏览器前进后退。无课号时默认打开首个已登记课次，已知课号下省略或填错文档 ID 时打开该课首份文档。索引真源为 [lesson-resources.json](src/lib/lesson-resources.json)，每课的 `artifacts` 数组可登记多个 HTML 产物；每项记录稳定 ID、展示标题、Compass 根目录下的源路径和访问地址，需要附带静态图片等依赖时可通过 `assets` 数组同步分发。
+“课程资料”栏目位于 `/resources`，左侧按课号（第 2 课、直播第 2 课及第 07–36 课）呈现可折叠的课程树，点击子项后右侧 iframe 加载对应 HTML。阅读地址使用课号和文档 ID，例如 `/resources?lesson=15&doc=technical-design`，支持直接打开、刷新和浏览器前进后退。无课号时默认打开首个已登记课次，已知课号下省略或填错文档 ID 时打开该课首份文档。常规阅读资料的索引真源为 [lesson-resources.json](src/lib/lesson-resources.json)，每课的 `artifacts` 数组可登记多个 HTML 产物；每项记录稳定 ID、展示标题、Compass 根目录下的源路径和访问地址，需要附带静态图片等依赖时可通过 `assets` 数组同步分发。
+
+交互资料在 [interactive-resources.ts](src/lib/interactive-resources.ts) 登记，由 [分发脚本](scripts/interactive-resources.mjs) 构建。第 2 课 [架构选型工具与 Skill](../../docs/assets/lesson-02/agent-architecture-composer/README.md) 由 Home 使用 Node.js 打包。直播第 2 课 [Jev 与决策 AI](../../docs/assets/live-02/jev-playground/README.md) 使用独立的 npm 锁文件，首次构建或依赖变化时自动安装。Home 提供站点、原理实验、代码附件和浏览器直连模式，本地代理运行方式见 [Playground 说明](../../docs/assets/live-02/jev-playground/playground/README.md)。两个入口分别为 `/resources?lesson=2&doc=composer` 和 `/resources?lesson=live-2&doc=overview`。
 
 第二篇 AI Coding 篇的 HTML 资产统一保存在 `docs/assets/ai-coding/`，包括第 07 课「企业级 AI Coding 之法」（方法论导航、SDD、CE、Verify、Skill）、第 08 课「企业级 AI Coding 之术」（实战经验导航与 6 个专题及主题配图）和第 09 课「企业级 AI Coding 之器」（五种 SDD 脚手架日常开发流程对比）；分发脚本按源路径解析嵌套相对链接（如 `../index.html`、`../ce/method.html`），并移除未发布的相对 Markdown 链接。
 
