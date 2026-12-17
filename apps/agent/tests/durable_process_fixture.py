@@ -14,13 +14,14 @@ else:
 
 original_lifespan = app.router.lifespan_context
 
-# Keep the M5 fault suite on its original single-owner execution path. M6 has a
-# separate fixture with two real HTTP Workers and explicit lease fault barriers.
+# Keep the pre-queue model crash and partial-text coverage on the original execution path.
+# Replica fault tests exercise the separate post-queue protocol.
 
 
 class LegacyFixtureRuntime(DurableRuntime):
     def __init__(self, *args, **kwargs):
         kwargs["schedule_jobs"] = False
+        kwargs["distributed"] = False
         super().__init__(*args, **kwargs)
 
 
@@ -40,17 +41,17 @@ def audit(kind, **fields):
 
 if os.environ.get("COMPASS_TEST_CALL_AUDIT") and not os.environ.get("COMPASS_TEST_REAL_MODEL"):
     from compass_agent.execution_context import current_execution
-    from compass_agent.tools.builtin.retail import handler
+    from compass_agent.tools.builtin.database_query import handler
 
     from .workflow_fixture import WorkflowModels
 
     original_model_run = WorkflowModels.run
-    original_retail_query = handler._query_retail_live
+    original_retail_query = handler.query_database
 
     async def audited_model(self, prepared, value, **kwargs):
         phase = (
             "child"
-            if any(tool.function.name == "finish_workflow_child" for tool in value.tools)
+            if {tool.function.name for tool in value.tools} == {"retail_sales"}
             else "parent"
         )
         audit("model", callId=str(prepared.call_id), phase=phase, state="started")
@@ -63,7 +64,7 @@ if os.environ.get("COMPASS_TEST_CALL_AUDIT") and not os.environ.get("COMPASS_TES
         fields = {
             "runId": str(journal.run_id) if journal else None,
             "attemptId": str(journal.active_attempt.get()) if journal else None,
-            "callId": prepared.tool_call_id,
+            "callId": prepared.id,
         }
         audit("retail", **fields, state="started")
         result = await original_retail_query(prepared, control, **kwargs)
@@ -71,7 +72,7 @@ if os.environ.get("COMPASS_TEST_CALL_AUDIT") and not os.environ.get("COMPASS_TES
         return result
 
     WorkflowModels.run = audited_model
-    handler._query_retail_live = audited_retail
+    handler.query_database = audited_retail
 
 
 async def allowed(self, context, **kwargs):

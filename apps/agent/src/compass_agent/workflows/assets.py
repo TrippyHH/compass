@@ -1,25 +1,27 @@
 """Owner-scoped immutable scripts with versioned metadata."""
 
+from __future__ import annotations
+
 from datetime import datetime
 from hashlib import sha256
 from typing import Literal, cast
 from uuid import UUID, uuid4
 
 from sqlalchemy import (
+    JSON,
     CheckConstraint,
     DateTime,
     Index,
     LargeBinary,
     String,
     Text,
-    UniqueConstraint,
     func,
     select,
     text,
     tuple_,
     update,
 )
-from sqlalchemy.dialects.postgresql import insert
+from sqlalchemy.dialects.postgresql import JSONB, insert
 from sqlalchemy.engine import Engine
 from sqlalchemy.orm import Mapped, Session, mapped_column
 
@@ -31,9 +33,12 @@ from compass_agent.schemas import (
     WorkflowAssetList,
     WorkflowAssetPatch,
     WorkflowAssetView,
+    WorkflowEntryContract,
 )
 
-type EntryContract = Literal["channel_attribution@1", "channel_overview@1"]
+type EntryContract = WorkflowEntryContract
+DYNAMIC_CONTRACT = "agent_workflow@1"
+
 MAX_SCRIPT_BYTES = 16384
 UNIQUE_SCRIPT = "uq_workflow_asset_scope_script"
 
@@ -60,15 +65,13 @@ class WorkflowAsset(Base):
             dialect="postgresql"
         ),
         CheckConstraint("metadata_revision >= 1", name="ck_workflow_asset_metadata_revision"),
-        UniqueConstraint(
-            "tenant_id",
-            "workspace_id",
-            "owner_user_id",
-            "runner_api_version",
-            "entry_contract",
-            "script_sha256",
-            name=UNIQUE_SCRIPT,
-        ),
+        CheckConstraint(
+            "(entry_contract = 'agent_workflow@1' AND description IS NOT NULL "
+            "AND length(btrim(description)) > 0 AND parameters IS NOT NULL "
+            "AND jsonb_typeof(parameters) = 'object') OR "
+            "(entry_contract <> 'agent_workflow@1' AND description IS NULL AND parameters IS NULL)",
+            name="ck_workflow_asset_tool_definition",
+        ).ddl_if(dialect="postgresql"),
     )
 
     asset_id: Mapped[UUID] = mapped_column(primary_key=True)
@@ -81,10 +84,27 @@ class WorkflowAsset(Base):
     runner_api_version: Mapped[int] = mapped_column(server_default=text("1"))
     entry_contract: Mapped[str] = mapped_column(String(64))
     script_source: Mapped[str] = mapped_column(Text)
+    description: Mapped[str | None] = mapped_column(String(500))
+    parameters: Mapped[dict | None] = mapped_column(
+        JSON(none_as_null=True).with_variant(JSONB(none_as_null=True), "postgresql")
+    )
     script_sha256: Mapped[bytes] = mapped_column(LargeBinary)
     metadata_revision: Mapped[int] = mapped_column(server_default=text("1"))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+SCRIPT_IDENTITY = (
+    WorkflowAsset.tenant_id,
+    WorkflowAsset.workspace_id,
+    WorkflowAsset.owner_user_id,
+    WorkflowAsset.runner_api_version,
+    WorkflowAsset.entry_contract,
+    WorkflowAsset.script_sha256,
+)
+NOT_DELETED = WorkflowAsset.deleted_at.is_(None)
+Index(UNIQUE_SCRIPT, *SCRIPT_IDENTITY, unique=True, postgresql_where=NOT_DELETED)
 
 
 Index(
@@ -126,7 +146,9 @@ def valid_name(name: str) -> str:
     return value
 
 
-def view(row: WorkflowAsset, *, include_source: bool = False) -> WorkflowAssetView:
+def view(
+    row: WorkflowAsset, *, include_source: bool = False, include_parameters: bool = False
+) -> WorkflowAssetView:
     return WorkflowAssetView(
         assetId=row.asset_id,
         name=row.name,
@@ -135,6 +157,8 @@ def view(row: WorkflowAsset, *, include_source: bool = False) -> WorkflowAssetVi
         entryContract=cast(EntryContract, row.entry_contract),
         metadataRevision=row.metadata_revision,
         scriptSource=row.script_source if include_source else None,
+        description=row.description,
+        parameters=row.parameters if include_source or include_parameters else None,
     )
 
 
@@ -150,7 +174,7 @@ class WorkflowAssets:
         active: bool = False,
         name: str | None = None,
     ) -> WorkflowAssetList:
-        stmt = select(WorkflowAsset).where(*filters(context))
+        stmt = select(WorkflowAsset).where(*filters(context), NOT_DELETED)
         if cursor:
             try:
                 updated, asset_id = cursor.split("|")
@@ -185,7 +209,9 @@ class WorkflowAssets:
     def get(
         self, context: TrustedContext, asset_id: UUID, *, active: bool = False
     ) -> WorkflowAssetView:
-        stmt = select(WorkflowAsset).where(*filters(context), WorkflowAsset.asset_id == asset_id)
+        stmt = select(WorkflowAsset).where(
+            *filters(context), WorkflowAsset.asset_id == asset_id, NOT_DELETED
+        )
         if active:
             stmt = stmt.where(WorkflowAsset.status == "active")
         with Session(self.engine) as session:
@@ -196,44 +222,41 @@ class WorkflowAssets:
                 raise ModelError("unavailable", 503)
             return view(row, include_source=True)
 
-    def save(
-        self, context: TrustedContext, name: str, source: str, contract: EntryContract
-    ) -> WorkflowAssetView:
-        tenant, workspace, owner = scope_of(context)
-        digest = sha256(source.encode()).digest()
+    def active_tools(self, context: TrustedContext, *, limit: int) -> list[WorkflowAssetView]:
         stmt = (
-            insert(WorkflowAsset)
-            .values(
-                asset_id=uuid4(),
-                tenant_id=tenant,
-                workspace_id=workspace,
-                owner_user_id=owner,
-                name=valid_name(name),
-                script_source=source,
-                entry_contract=contract,
-                script_sha256=digest,
+            select(WorkflowAsset)
+            .where(
+                *filters(context),
+                NOT_DELETED,
+                WorkflowAsset.status == "active",
+                WorkflowAsset.entry_contract == DYNAMIC_CONTRACT,
             )
-            .on_conflict_do_nothing(constraint=UNIQUE_SCRIPT)
-            .returning(WorkflowAsset)
+            .order_by(WorkflowAsset.created_at.desc(), WorkflowAsset.asset_id.desc())
+            .limit(limit)
         )
+        with Session(self.engine) as session:
+            return [view(row, include_parameters=True) for row in session.scalars(stmt)]
+
+    def save(
+        self,
+        context: TrustedContext,
+        name: str,
+        source: str,
+        contract: EntryContract,
+        *,
+        description: str | None = None,
+        parameters: dict | None = None,
+    ) -> WorkflowAssetView:
         with Session(self.engine) as session, session.begin():
-            row = session.scalar(stmt)
-            if row is None:
-                row = session.scalars(
-                    select(WorkflowAsset).where(
-                        *filters(context),
-                        WorkflowAsset.script_sha256 == digest,
-                        WorkflowAsset.runner_api_version == 1,
-                        WorkflowAsset.entry_contract == contract,
-                    )
-                ).one()
-            return view(row)
+            return view(
+                save_asset(session, context, name, source, contract, description, parameters)
+            )
 
     def patch(
         self, context: TrustedContext, asset_id: UUID, command: WorkflowAssetPatch
     ) -> WorkflowAssetView:
         with Session(self.engine) as session, session.begin():
-            scope = (*filters(context), WorkflowAsset.asset_id == asset_id)
+            scope = (*filters(context), WorkflowAsset.asset_id == asset_id, NOT_DELETED)
             row = session.scalar(
                 update(WorkflowAsset)
                 .where(
@@ -252,4 +275,70 @@ class WorkflowAssets:
                 if session.scalar(select(WorkflowAsset.asset_id).where(*scope)) is None:
                     raise ModelError("not_found", 404)
                 raise ModelError("version_conflict", 409)
-            return view(row)
+            return view(row, include_parameters=True)
+
+    def delete(self, context: TrustedContext, asset_id: UUID, metadata_revision: int) -> None:
+        with Session(self.engine) as session, session.begin():
+            row = session.scalar(
+                select(WorkflowAsset)
+                .where(*filters(context), WorkflowAsset.asset_id == asset_id)
+                .with_for_update()
+            )
+            if row is None:
+                raise ModelError("not_found", 404)
+            if row.deleted_at is not None:
+                return
+            if row.metadata_revision != metadata_revision:
+                raise ModelError("version_conflict", 409)
+            row.status = "disabled"
+            row.deleted_at = row.updated_at = session.execute(select(func.now())).scalar_one()
+            row.metadata_revision += 1
+
+
+def save_asset(
+    session: Session,
+    context: TrustedContext,
+    name: str,
+    source: str,
+    contract: EntryContract,
+    description: str | None,
+    parameters: dict | None,
+) -> WorkflowAsset:
+    tenant, workspace, owner = scope_of(context)
+    digest = sha256(source.encode()).digest()
+    stmt = (
+        insert(WorkflowAsset)
+        .values(
+            asset_id=uuid4(),
+            tenant_id=tenant,
+            workspace_id=workspace,
+            owner_user_id=owner,
+            name=valid_name(name),
+            script_source=source,
+            entry_contract=contract,
+            script_sha256=digest,
+            description=description,
+            parameters=parameters,
+        )
+        .on_conflict_do_nothing(index_elements=SCRIPT_IDENTITY, index_where=NOT_DELETED)
+        .returning(WorkflowAsset)
+    )
+    existing = (
+        select(WorkflowAsset)
+        .where(
+            *filters(context),
+            NOT_DELETED,
+            WorkflowAsset.script_sha256 == digest,
+            WorkflowAsset.runner_api_version == 1,
+            WorkflowAsset.entry_contract == contract,
+        )
+        .with_for_update()
+    )
+    while True:
+        row = session.scalar(stmt) or session.scalar(existing)
+        # A concurrent delete can remove the conflicting asset before the lookup.
+        if row is None:
+            continue
+        if row.parameters != parameters:
+            raise ModelError("workflow_parameters_conflict", 409)
+        return row

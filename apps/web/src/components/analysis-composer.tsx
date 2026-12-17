@@ -12,56 +12,46 @@ import {
 import {
   type AnalysisFileView,
   type AnalysisRunEntry,
-  type AnalysisRunConstraints,
+  type RunConstraints,
+  type WorkflowAssetRef,
 } from "@/client/analysis-run";
+import { notifySessionsChanged } from "@/client/analysis-sessions";
 import { requestDurableControl, useDurableConversation } from "@/client/durable-analysis";
-import { DurableRunActions } from "./durable-run-actions";
 import type { components } from "@/generated/api";
 import type { PagePayload } from "@/contracts/page";
+import { RUN_STREAM_LIMITS } from "@/generated/run-stream-limits";
 import type { AvailableModels } from "@/features/models/types";
 import { AnalysisAttachments, type ComposerAttachment } from "./analysis-attachments";
-import { AnalysisWorkflows } from "./analysis-workflows";
 import { AnalysisRunTurn } from "./analysis-run-turn";
 import { AnalysisTodoPanel, planResolved } from "./analysis-todo-panel";
-import { NavigationIcon } from "./shell/navigation-icons";
 import { useDocumentSession } from "./shell/session-boundary";
 
 type PromptSuggestion = {
   label: string;
   question: string;
-  showcase?: AnalysisRunEntry["showcase"];
-  constraints?: AnalysisRunConstraints;
+  constraints?: RunConstraints;
 };
 
 type PromptCard = {
   title: string;
   suggestions: readonly PromptSuggestion[];
-  requiresWorkflow?: boolean;
 };
 
 const workflowSuggestions = [
   {
-    label: "渠道异动诊断",
+    label: "对比渠道实付并保存",
     question:
-      "对比 2025-11-17 至 2025-11-23 和 2025-11-24 至 2025-11-30，找出实付额变化最大的渠道，再并行拆解前三项商品贡献并独立复核。",
-    showcase: "dynamic_workflow",
+      "请比较 Retail 两周的渠道实付额，找出差额绝对值最大的渠道。直接用 database_query 执行下面这一条只读 SQL，返回渠道 ID、两期金额和差额（金额单位为分）。仅使用渠道商品日报，无需查表目录、维表或拆商品。\n\nWITH latest AS ( SELECT DISTINCT ON (tenant_id, report_date, channel_id, sku_id, region_id) report_date, channel_id, paid_amount_cent FROM core.channel_product_daily WHERE report_date BETWEEN DATE '2025-11-17' AND DATE '2025-11-23' OR report_date BETWEEN DATE '2025-11-24' AND DATE '2025-11-30' ORDER BY tenant_id, report_date, channel_id, sku_id, region_id, report_version DESC ) SELECT channel_id, COALESCE(SUM(paid_amount_cent) FILTER (WHERE report_date BETWEEN DATE '2025-11-17' AND DATE '2025-11-23'), 0) AS baseline_cent, COALESCE(SUM(paid_amount_cent) FILTER (WHERE report_date BETWEEN DATE '2025-11-24' AND DATE '2025-11-30'), 0) AS current_cent FROM latest GROUP BY channel_id ORDER BY ABS(COALESCE(SUM(paid_amount_cent) FILTER (WHERE report_date BETWEEN DATE '2025-11-24' AND DATE '2025-11-30'), 0) - COALESCE(SUM(paid_amount_cent) FILTER (WHERE report_date BETWEEN DATE '2025-11-17' AND DATE '2025-11-23'), 0)) DESC, channel_id LIMIT 1\n\n查到结果后，请立即调用 create_workflow 创建并试跑「两周渠道实付对比」。将两期各自的起止日期设为四个 YYYY-MM-DD 字符串入参，脚本用本次入参填入同一条 SQL，只调度一个 sub_agent，prompt 明确要求直接执行这条 SQL 并返回查询结果。试跑成功后简要汇报结果并提示我确认保存。",
   },
   {
-    label: "广告预算提案",
+    label: "换两周对比渠道实付",
     question:
-      "请按固定的预算提案流程，查询 Retail 在 2025-11-17 至 2025-11-23 和 2025-11-24 至 2025-11-30 的渠道实付，生成待人工审批的预算调整提案。",
-    showcase: "budget_proposal",
-  },
-  {
-    label: "每周经营复盘",
-    question:
-      "请用每周经营复盘 Skill，分别查询 Retail 在 2025-11-17 至 2025-11-23 和 2025-11-24 至 2025-11-30 的渠道实付，再运行复盘脚本生成例会周报。",
-    showcase: "weekly_review",
+      "用 Retail 渠道商品日报比较 2025-11-03 至 2025-11-09 和 2025-11-10 至 2025-11-16。每个租户、日期、渠道、SKU 和区域取最新报表版本。找出实付额差额绝对值最大的渠道，只报告渠道 ID、两期金额和差额（单位为分）。",
   },
 ] as const;
 
-const diagnosisPrompt =
-  "比较 2025-11-17 至 11-23 和 11-24 至 11-30 两周的渠道实付金额，找到变化最大的渠道，再查询这个渠道的商品贡献并核对前三项。";
+const diagnoseRetail =
+  "比较 2025-11-17 至 11-23 和 11-24 至 11-30 两周的渠道实付金额，找出变化最大的渠道，再分析主要商品的贡献。";
 
 const promptCards: readonly PromptCard[] = [
   {
@@ -79,17 +69,17 @@ const promptCards: readonly PromptCard[] = [
     suggestions: [
       {
         label: "先列计划 · 渠道与商品诊断",
-        question: diagnosisPrompt,
+        question: diagnoseRetail,
         constraints: { plan: "required" },
       },
       {
         label: "最多两轮 · 渠道与商品诊断",
-        question: diagnosisPrompt,
+        question: diagnoseRetail,
         constraints: { plan: "required", maxSteps: 2 },
       },
       {
         label: "5 秒超时 · 渠道与商品诊断",
-        question: diagnosisPrompt,
+        question: diagnoseRetail,
         constraints: { timeoutSeconds: 5 },
       },
     ],
@@ -97,25 +87,19 @@ const promptCards: readonly PromptCard[] = [
   {
     title: "第 17 课 · 混合工作流",
     suggestions: workflowSuggestions,
-    requiresWorkflow: true,
   },
   {
     title: "第 18 课 · 工具执行与 Sandbox",
     suggestions: [
       {
-        label: "Python 分析绘图",
+        label: "在 Sandbox 中执行 Python",
         question:
-          "查询 Retail 中 POS 渠道在 2025-11-17 至 2025-11-23 和 2025-11-24 至 2025-11-30 的商品实付金额。使用 Python 计算每个商品两周的金额差额，生成可下载的柱状图，并结合计算结果解释主要变化；缺少数据时说明缺口。",
+          "使用当前工作区已授权的 Retail 数据连接。先用 database_query 执行 SELECT COUNT(*) AS row_count, COALESCE(SUM(paid_amount_cent), 0) AS paid_cent FROM core.channel_product_daily WHERE report_date = DATE '2025-11-24'。拿到 resultId 后，调用 python_analysis，把 resultId 填到 source_query_id。请在 Sandbox 中运行 Python，读取 data 的第一行，把实付金额从分换算成元，将行数和换算结果写入 result。工具返回后报告结果。",
       },
       {
-        label: "同轮多工具查询",
+        label: "并行查询两个日期",
         question:
-          "同一轮发起两项互不依赖的 Retail 查询：分别读取 POS 渠道在 2025-11-17 至 2025-11-23 和 2025-11-24 至 2025-11-30 的商品实付金额。拿到两份结果后再汇总差额，列出主要商品的金额变化，并标明所用时段。",
-      },
-      {
-        label: "使用我的 MCP 工具",
-        question:
-          "请使用本次任务已加载的 MCP 只读工具，查询 2025-11-24 至 2025-11-30 的销售汇总，说明实付金额、订单量和工具来源。缺少合适的工具或必需参数时先告诉我；需要审批的调用先生成待审批提案。",
+          "请在同一次模型响应中发出两个互不依赖的 database_query 调用，使用当前工作区已授权的 Retail 数据连接。第一个执行 SELECT COUNT(*) AS row_count FROM core.channel_product_daily WHERE report_date = DATE '2025-11-24'，第二个执行 SELECT COUNT(*) AS row_count FROM core.channel_product_daily WHERE report_date = DATE '2025-11-25'。拿到两份结果后按日期分别汇报。",
       },
     ],
   },
@@ -125,12 +109,27 @@ const promptCards: readonly PromptCard[] = [
       {
         label: "暂停、刷新与继续",
         question:
-          "对比 Retail 门店渠道最近两个有数据周的商品实付金额，再用 Python 绘制变化最大的三项。标明使用的时段，并说明缺失数据。",
+          "比较 Retail 在 2025-11-17 至 11-23 和 11-24 至 11-30 两周的渠道实付额，找出变化最大的渠道，分析主要商品的贡献，并生成一张可下载的差额图。请标明对比口径和数据缺口。",
       },
       {
         label: "人工确认后查一个数",
         question:
-          "用本次任务中需要人工确认的只读 MCP 工具，查询 2025-11-24 的实付总额。保留待确认提案，获批后返回金额与来源。",
+          "查一下 Retail 在 2025-11-24 的实付总额，只返回这一个数和金额单位。请使用已配置为需要审批的 MCP 只读查询工具，先提交查询请求供我在审批卡片上确认，批准后再执行查询。如果当前没有合适的审批工具，请告诉我并结束本次任务。",
+      },
+    ],
+  },
+  {
+    title: "第 20 课 · 异步队列与 Worker",
+    suggestions: [
+      {
+        label: "任务 A · 先提交渠道诊断",
+        question:
+          "比较 Retail 在 2025-11-17 至 11-23 和 11-24 至 11-30 两周的渠道实付额。列出变化最大的三个渠道，分析其中变化最大渠道的商品贡献，并给出差额图。",
+      },
+      {
+        label: "任务 B · 另开会话观察排队",
+        question:
+          "汇总 Retail 在 2025-11-24 至 11-30 的每日实付额，找出实付额最高的一天，报告日期和金额。",
       },
     ],
   },
@@ -143,7 +142,26 @@ const promptCards: readonly PromptCard[] = [
   },
 ];
 
-export function AnalysisComposer({ payload }: { payload: PagePayload }) {
+function AnalysisErrorToast({ message }: { message: string }) {
+  const [visible, setVisible] = useState(true);
+  useEffect(() => {
+    const timer = window.setTimeout(() => setVisible(false), 5000);
+    return () => window.clearTimeout(timer);
+  }, []);
+  return visible ? (
+    <p role="alert" className="toast analysis-error-toast">
+      {message}
+    </p>
+  ) : null;
+}
+
+export function AnalysisComposer({
+  payload,
+  workflow,
+}: {
+  payload: PagePayload;
+  workflow?: { name: string; ref: WorkflowAssetRef };
+}) {
   const api = useDocumentSession();
   const input = useRef<HTMLTextAreaElement>(null);
   const form = useRef<HTMLFormElement>(null);
@@ -154,6 +172,8 @@ export function AnalysisComposer({ payload }: { payload: PagePayload }) {
   }, []);
   const fileInput = useRef<HTMLInputElement>(null);
   const history = useRef<HTMLDivElement>(null);
+  const chat = useRef<HTMLElement>(null);
+  const composerDock = useRef<HTMLDivElement>(null);
   const followOutput = useRef(true);
   const pendingSubmit = useRef<Record<string, unknown> | null>(null);
   const [accepting, setAccepting] = useState(false);
@@ -161,11 +181,13 @@ export function AnalysisComposer({ payload }: { payload: PagePayload }) {
   const [navigating, setNavigating] = useState(false);
   const [attachments, setAttachments] = useState<ComposerAttachment[]>([]);
   const [attachmentError, setAttachmentError] = useState("");
-  const [question, setQuestion] = useState("");
-  const [constraints, setConstraints] = useState<AnalysisRunConstraints>();
-  const [entry, setEntry] = useState<AnalysisRunEntry>({});
-  const [workflowsAvailable, setWorkflowsAvailable] = useState(false);
-  const [workflowRefresh, setWorkflowRefresh] = useState<string>();
+  const [question, setQuestion] = useState(
+    workflow ? `使用已保存的工作流「${workflow.name}」分析所选时段。` : "",
+  );
+  const [entry, setEntry] = useState<AnalysisRunEntry>(
+    workflow ? { workflowAssetRef: workflow.ref } : {},
+  );
+  const constraints = entry.constraints;
   const [models, setModels] = useState<AvailableModels | null>(null);
   const [providerId, setProviderId] = useState("auto");
 
@@ -177,6 +199,10 @@ export function AnalysisComposer({ payload }: { payload: PagePayload }) {
   const workflowScope = tenantId && workspaceId ? { tenantId, workspaceId } : undefined;
   const sessionId = new URL(payload.viewKey, "https://compass.local").searchParams.get("session");
   const conversation = useDurableConversation(api, sessionId, workflowScope);
+  const notification =
+    formError ||
+    attachmentError ||
+    (conversation.missing ? "原会话已找不到，发送消息将开启新会话。" : conversation.error);
   const { turns } = conversation;
   const busy = accepting || navigating || conversation.loading || Boolean(conversation.active);
   const workflowPluginHref = payload.session.navigation.find(
@@ -185,7 +211,11 @@ export function AnalysisComposer({ payload }: { payload: PagePayload }) {
   const automatic = providerId === "auto";
   const selected = models?.items.find((model) => model.id === providerId);
   const canSelectModel = allowed && !busy && Boolean(models?.items.length);
-  const canSend = canSelectModel && (automatic || Boolean(selected)) && Boolean(question.trim());
+  const canSend =
+    canSelectModel &&
+    (automatic || Boolean(selected)) &&
+    Boolean(question.trim()) &&
+    !entry.workflowAssetRef;
   const started = turns.length > 0;
   const latestTurn = turns.at(-1);
   const activeTurn = busy ? latestTurn : undefined;
@@ -208,6 +238,30 @@ export function AnalysisComposer({ payload }: { payload: PagePayload }) {
   );
 
   useLayoutEffect(() => revealOutput(), [turns, revealOutput]);
+
+  useLayoutEffect(() => {
+    const dock = composerDock.current;
+    const section = chat.current;
+    if (!started || !dock || !section) return;
+    const measure = () => {
+      section.style.setProperty("--composer-overlap", `${dock.offsetHeight}px`);
+      revealOutput();
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(dock);
+    return () => {
+      observer.disconnect();
+      section.style.removeProperty("--composer-overlap");
+    };
+  }, [revealOutput, started]);
+
+  useEffect(() => {
+    if (workflow) {
+      api.setDirty(true);
+      input.current?.focus({ preventScroll: true });
+    }
+  }, [api, workflow]);
 
   useEffect(() => {
     let live = true;
@@ -233,7 +287,6 @@ export function AnalysisComposer({ payload }: { payload: PagePayload }) {
   useEffect(() => {
     const remove = api.onClear(() => {
       setQuestion("");
-      setConstraints(undefined);
       setEntry({});
       setModels(null);
       setProviderId("auto");
@@ -288,6 +341,7 @@ export function AnalysisComposer({ payload }: { payload: PagePayload }) {
   async function send(event: React.FormEvent) {
     event.preventDefault();
     if (!canSend || !workflowScope) return;
+    if (!form.current?.reportValidity()) return;
     if (attachments.length) {
       setFormError("附件暂不支持发送给模型，请移除附件后发送文字。");
       return;
@@ -295,12 +349,11 @@ export function AnalysisComposer({ payload }: { payload: PagePayload }) {
     const text = question.trim();
     const input = {
       question: text,
-      sessionId,
+      sessionId: conversation.missing ? null : sessionId,
       selection: automatic
         ? { mode: "auto", provider_id: null }
         : { mode: "fixed", provider_id: selected!.id },
       ...entry,
-      ...(constraints && { constraints }),
     };
     if (
       !pendingSubmit.current ||
@@ -328,11 +381,17 @@ export function AnalysisComposer({ payload }: { payload: PagePayload }) {
       );
       pendingSubmit.current = null;
       setQuestion("");
-      setConstraints(undefined);
       setEntry({});
       api.setDirty(false);
       followOutput.current = true;
-      window.dispatchEvent(new Event("compass-sessions-changed"));
+      notifySessionsChanged(
+        result.session?.titleStatus === "pending"
+          ? {
+              ...result.session,
+              title: Array.from(text.trim().replace(/\s+/gu, " ")).slice(0, 40).join(""),
+            }
+          : result.session,
+      );
       if (result.sessionId === sessionId) conversation.reload();
       else if (api.navigate(`${payload.viewKey.split("?")[0]}?session=${result.sessionId}`))
         setNavigating(true);
@@ -343,10 +402,14 @@ export function AnalysisComposer({ payload }: { payload: PagePayload }) {
     }
   }
 
+  function changeConstraints(update: Partial<RunConstraints>) {
+    setEntry({ constraints: { ...constraints, ...update } });
+    api.setDirty(true);
+  }
+
   function reset() {
     if (!sessionId) {
       setQuestion("");
-      setConstraints(undefined);
       setEntry({});
       setAttachments([]);
       api.setDirty(false);
@@ -396,9 +459,11 @@ export function AnalysisComposer({ payload }: { payload: PagePayload }) {
       : activeTurn?.stopState === "already_terminal"
         ? "等待结果流"
         : "停止任务";
+  const stoppingLabel = activeTurn?.cancellationBlocked ? "终止待核对" : "正在终止";
 
   return (
     <section
+      ref={chat}
       className={`analysis-welcome ${started ? "model-chat-started" : ""}`}
       data-chat-state={started ? "started" : "empty"}
       aria-label="新建分析对话"
@@ -435,8 +500,9 @@ export function AnalysisComposer({ payload }: { payload: PagePayload }) {
                 加载更早记录
               </button>
             )}
-            {turns.map((turn) => (
-              <div key={turn.id}>
+            {turns.map((turn) => {
+              const run = conversation.runs.find((view) => view.runId === turn.id);
+              return (
                 <AnalysisRunTurn
                   key={turn.id}
                   turn={turn}
@@ -444,41 +510,79 @@ export function AnalysisComposer({ payload }: { payload: PagePayload }) {
                   onReveal={revealOutput}
                   scope={workflowScope}
                   pluginHref={workflowPluginHref}
-                  onWorkflowSaved={setWorkflowRefresh}
                   saved
+                  durable={
+                    run && sessionId ? { run, sessionId, reload: conversation.reload } : undefined
+                  }
                   partialText={
-                    Object.values(
-                      conversation.runs.find((r) => r.runId === turn.id)?.messages ?? {},
-                    ).find((m) => m.role === "assistant")?.content.text
+                    Object.values(run?.messages ?? {}).find((m) => m.role === "assistant")?.content
+                      .text
                   }
                 />
-                {workflowScope && (
-                  <DurableRunActions
-                    sessionId={sessionId!}
-                    run={conversation.runs.find((run) => run.runId === turn.id)!}
-                    scope={workflowScope}
-                    reload={conversation.reload}
-                  />
-                )}
-              </div>
-            ))}
+              );
+            })}
           </div>
         </>
       )}
       {conversation.loading && <p role="status">正在读取会话…</p>}
-      {conversation.error && (
-        <p role="alert">
-          {conversation.error}
-          <button className="secondary" onClick={conversation.reload}>
-            重新加载会话
-          </button>
-        </p>
-      )}
+      {notification && <AnalysisErrorToast key={notification} message={notification} />}
       {dockTurn?.plan && (
         <AnalysisTodoPanel key={dockTurn.id} plan={dockTurn.plan} onFocusReturn={focusInput} />
       )}
-      <div className="analysis-composer-dock">
+      <div className="analysis-composer-dock" ref={composerDock}>
         <form ref={form} className="analysis-composer" data-editor onSubmit={send}>
+          {constraints && (
+            <fieldset className="analysis-run-constraints" disabled={busy}>
+              <legend>本次运行约束</legend>
+              <label>
+                <input
+                  type="checkbox"
+                  checked={constraints.plan === "required"}
+                  onChange={(event) =>
+                    changeConstraints({ plan: event.target.checked ? "required" : undefined })
+                  }
+                />
+                先列计划
+              </label>
+              <div className="ui-field">
+                <label htmlFor="analysis-max-steps">最多轮次</label>
+                <input
+                  id="analysis-max-steps"
+                  className="ui-input"
+                  type="number"
+                  min={1}
+                  max={RUN_STREAM_LIMITS.steps}
+                  placeholder={String(RUN_STREAM_LIMITS.steps)}
+                  value={constraints.maxSteps ?? ""}
+                  onChange={(event) =>
+                    changeConstraints({
+                      maxSteps: event.target.value ? event.target.valueAsNumber : undefined,
+                    })
+                  }
+                />
+              </div>
+              <div className="ui-field">
+                <label htmlFor="analysis-timeout">时限（秒）</label>
+                <input
+                  id="analysis-timeout"
+                  className="ui-input"
+                  type="number"
+                  min={1}
+                  max={RUN_STREAM_LIMITS.timeoutSeconds}
+                  placeholder={String(RUN_STREAM_LIMITS.timeoutSeconds)}
+                  value={constraints.timeoutSeconds ?? ""}
+                  onChange={(event) =>
+                    changeConstraints({
+                      timeoutSeconds: event.target.value ? event.target.valueAsNumber : undefined,
+                    })
+                  }
+                />
+              </div>
+              <button type="button" className="secondary compact" onClick={() => setEntry({})}>
+                清除约束
+              </button>
+            </fieldset>
+          )}
           <input
             ref={fileInput}
             type="file"
@@ -488,61 +592,11 @@ export function AnalysisComposer({ payload }: { payload: PagePayload }) {
             onChange={(event) => addAttachments(event.target.files)}
             disabled={!allowed || busy}
           />
-          {constraints && (
-            <fieldset disabled={busy} className="analysis-constraints">
-              <legend>本次运行约束</legend>
-              <label>
-                <input
-                  type="checkbox"
-                  checked={constraints.plan === "required"}
-                  onChange={(event) =>
-                    setConstraints({
-                      ...constraints,
-                      plan: event.target.checked ? "required" : "auto",
-                    })
-                  }
-                />
-                先列计划
-              </label>
-              <label>
-                最多轮次
-                <input
-                  type="number"
-                  min={1}
-                  max={20}
-                  value={constraints.maxSteps ?? ""}
-                  onChange={(event) =>
-                    setConstraints({
-                      ...constraints,
-                      maxSteps: event.target.valueAsNumber || undefined,
-                    })
-                  }
-                />
-              </label>
-              <label>
-                时限（秒）
-                <input
-                  type="number"
-                  min={1}
-                  max={180}
-                  value={constraints.timeoutSeconds ?? ""}
-                  onChange={(event) =>
-                    setConstraints({
-                      ...constraints,
-                      timeoutSeconds: event.target.valueAsNumber || undefined,
-                    })
-                  }
-                />
-              </label>
-              <button type="button" onClick={() => setConstraints(undefined)}>
-                清除约束
-              </button>
-            </fieldset>
-          )}
           <AnalysisAttachments items={attachments} disabled={busy} onRemove={removeAttachment} />
           <textarea
             ref={input}
             aria-label="分析问题"
+            aria-keyshortcuts="Enter"
             aria-describedby={attachments.length ? "analysis-attachment-notice" : undefined}
             placeholder={busy ? "Compass 正在分析…" : "给 Compass 发送消息"}
             value={question}
@@ -603,7 +657,9 @@ export function AnalysisComposer({ payload }: { payload: PagePayload }) {
                     activeTurn?.stopState === "already_terminal"
                       ? "任务已结束，正在等待原结果流"
                       : stopWaiting
-                        ? "正在终止任务"
+                        ? activeTurn?.cancellationBlocked
+                          ? stoppingLabel
+                          : "正在终止任务"
                         : stopLabel
                   }
                   onClick={async () => {
@@ -629,7 +685,7 @@ export function AnalysisComposer({ payload }: { payload: PagePayload }) {
                   {activeTurn?.stopState === "already_terminal"
                     ? "等待结果流"
                     : stopWaiting
-                      ? "正在终止"
+                      ? stoppingLabel
                       : stopLabel}
                 </button>
               ) : (
@@ -651,11 +707,6 @@ export function AnalysisComposer({ payload }: { payload: PagePayload }) {
             附件仅供预览，暂不支持发送给模型。
           </p>
         )}
-        {(formError || attachmentError) && (
-          <p className="form-error" role="alert">
-            {formError || attachmentError}
-          </p>
-        )}
         {!allowed ? (
           <p className="model-notice">当前账户尚未获得模型调用权限，请联系工作区管理员。</p>
         ) : loadError ? (
@@ -668,67 +719,40 @@ export function AnalysisComposer({ payload }: { payload: PagePayload }) {
         ) : models && models.items.length === 0 ? (
           <p className="model-notice">暂无可用主模型，请联系平台管理员开放模型。</p>
         ) : null}
-        <AnalysisWorkflows
-          scope={workflowScope}
-          allowed={allowed}
-          busy={busy}
-          refreshKey={workflowRefresh}
-          onAvailable={setWorkflowsAvailable}
-          onUse={(name, workflowAssetRef) => {
-            setEntry({ workflowAssetRef });
-            setConstraints(undefined);
-            setQuestion(`使用已保存的工作流「${name}」分析所选时段。`);
-            api.setDirty(true);
-            input.current?.focus();
-          }}
-        />
-        {(entry.showcase || entry.workflowAssetRef) && (
+        {entry.workflowAssetRef && (
           <button type="button" className="secondary compact" onClick={() => setEntry({})}>
-            {workflowSuggestions.find((item) => item.showcase === entry.showcase)?.label ??
-              "已选工作流"}{" "}
-            · 清除选择
+            旧版工作流执行已停止 · 清除选择后继续分析
           </button>
         )}
         {!started && (
           <div className="analysis-suggestions" role="group" aria-label="候选提示词">
-            {promptCards
-              .filter((card) => !card.requiresWorkflow || workflowsAvailable)
-              .map((card) => (
-                <section className="analysis-prompt-card" key={card.title} aria-label={card.title}>
-                  <h3>{card.title}</h3>
-                  <ul>
-                    {card.suggestions.map(({ label, question, showcase, constraints }) => (
-                      <li key={label}>
-                        <button
-                          type="button"
-                          className="secondary"
-                          disabled={busy}
-                          onClick={() => {
-                            setQuestion(question);
-                            setConstraints(constraints);
-                            setEntry(showcase ? { showcase } : {});
-                            api.setDirty(true);
-                            input.current?.focus();
-                          }}
-                        >
-                          {showcase ? (
-                            <NavigationIcon name="workflow" size={16} />
-                          ) : (
-                            <ChartNoAxesColumn size={16} aria-hidden="true" />
-                          )}
-                          <span>{label}</span>
-                        </button>
-                      </li>
-                    ))}
-                  </ul>
-                </section>
-              ))}
+            {promptCards.map((card) => (
+              <section className="analysis-prompt-card" key={card.title} aria-label={card.title}>
+                <h3>{card.title}</h3>
+                <ul>
+                  {card.suggestions.map(({ label, question, constraints }) => (
+                    <li key={label}>
+                      <button
+                        type="button"
+                        className="secondary"
+                        disabled={busy}
+                        onClick={() => {
+                          setQuestion(question);
+                          setEntry(constraints ? { constraints } : {});
+                          api.setDirty(true);
+                          input.current?.focus();
+                        }}
+                      >
+                        <ChartNoAxesColumn size={16} aria-hidden="true" />
+                        <span>{label}</span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            ))}
           </div>
         )}
-        <p className="analysis-availability">
-          <span className="composer-shortcut">Enter 发送，Shift + Enter 换行 · </span>
-          <span>对话和执行进度自动保存，可随时返回继续</span>
-        </p>
       </div>
     </section>
   );

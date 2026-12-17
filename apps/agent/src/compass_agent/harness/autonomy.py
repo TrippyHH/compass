@@ -10,7 +10,6 @@ from compass_agent.settings import AutonomyModelProfile
 from compass_agent.tools.contracts import ToolBusinessStopped
 
 BUDGET_REASONS = {"max_steps", "max_tool_calls", "token_budget", "cost_budget"}
-HUMAN_REASONS = {"evidence_conflict", "usage_bound_violation"}
 
 
 class AutonomyStopped(ToolBusinessStopped):
@@ -22,9 +21,9 @@ class AutonomyStopped(ToolBusinessStopped):
 @dataclass(frozen=True, slots=True)
 class AutonomyLimits:
     steps: int = RUN_STREAM_LIMITS["steps"]
-    tools: int = 40
-    tokens: int = 160_000
-    cost_microusd: int = 500_000
+    tools: int = RUN_STREAM_LIMITS["steps"] * RUN_STREAM_LIMITS["toolsPerStep"]
+    tokens: int = 10_000_000
+    cost_microusd: int = 10_000_000
 
     def __post_init__(self) -> None:
         if not (
@@ -91,7 +90,7 @@ class AutonomyBudget:
             len(matches) != 1
             or spec.adapter != "litellm_chat"
             or value.kind != "generate"
-            or value.thinking
+            or (value.thinking and spec.vendor != "deepseek")
             or request.access.connection_params
             or value.max_tokens > matches[0].output_tokens
         ):

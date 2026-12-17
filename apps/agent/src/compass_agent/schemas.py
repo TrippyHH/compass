@@ -11,6 +11,7 @@ from pydantic import (
     RootModel,
     SecretStr,
     StringConstraints,
+    field_serializer,
     model_validator,
 )
 
@@ -62,6 +63,9 @@ class TrustedContext(StrictModel):
         "mcp_manage",
         "runtime_diagnostics",
         "runtime_usage",
+        "schedule_manage",
+        "schedule_owner",
+        "schedule_run",
     ]
 
 
@@ -134,6 +138,65 @@ class ModelCapabilities(StrictModel):
     reasoning_efforts: list[str]
 
 
+class ModelTokenLimits(StrictModel):
+    model_config = ConfigDict(frozen=True)
+
+    context_window_tokens: int | None = Field(default=None, gt=0, le=9007199254740991)
+    max_input_tokens: int | None = Field(default=None, gt=0, le=9007199254740991)
+    max_output_tokens: int | None = Field(default=None, gt=0, le=9007199254740991)
+
+
+class CatalogTokenLimits(StrictModel):
+    model_config = ConfigDict(frozen=True)
+
+    catalog_key: str
+    sdk_version: str
+    limits: ModelTokenLimits
+
+
+class GenerationDefaults(StrictModel):
+    model_config = ConfigDict(frozen=True)
+
+    max_tokens: int | None = Field(default=None, ge=1, le=32768)
+    temperature: float | None = Field(default=None, ge=0, le=2, allow_inf_nan=False)
+    top_p: float | None = Field(default=None, ge=0, le=1, allow_inf_nan=False)
+
+
+class GenerationProfileInput(StrictModel):
+    limits: ModelTokenLimits = Field(default_factory=ModelTokenLimits)
+    defaults: GenerationDefaults = Field(default_factory=GenerationDefaults)
+    import_catalog: bool = False
+
+
+class GenerationProfile(StrictModel):
+    model_config = ConfigDict(frozen=True)
+
+    limits: ModelTokenLimits = Field(default_factory=ModelTokenLimits)
+    defaults: GenerationDefaults = Field(default_factory=GenerationDefaults)
+    catalog_snapshot: CatalogTokenLimits | None = None
+
+    def resolve_limits(self) -> ModelTokenLimits:
+        base = self.catalog_snapshot.limits if self.catalog_snapshot else ModelTokenLimits()
+        return base.model_copy(update=self.limits.model_dump(exclude_unset=True))
+
+
+class GenerationProfileView(GenerationProfile):
+    effective_limits: ModelTokenLimits
+    limit_sources: dict[str, Literal["override", "litellm", "unknown"]]
+
+    @field_serializer("limits")
+    def serialize_overrides(self, limits: ModelTokenLimits) -> dict:
+        return limits.model_dump(exclude_unset=True)
+
+
+class AvailableGeneration(StrictModel):
+    binding_version: int
+    limits: ModelTokenLimits
+    default_max_tokens: int
+    application_max_output_tokens: int = 32768
+    supported_parameters: list[str] | None = None
+
+
 class CatalogItem(StrictModel):
     id: str
     vendor: str
@@ -144,6 +207,7 @@ class CatalogItem(StrictModel):
     source: Literal["litellm", "project_verified", "systemone"]
     base_url: str | None = None
     capabilities: ModelCapabilities
+    token_limits: CatalogTokenLimits | None = None
 
 
 class CatalogPage(StrictModel):
@@ -162,6 +226,7 @@ class ProviderCreate(StrictModel):
     base_url: str = Field(default="", max_length=2048)
     api_key: str = Field(default="", max_length=4096, repr=False)
     connection_params: dict | None = Field(default=None, repr=False)
+    generation_profile: GenerationProfileInput | None = None
     enabled: bool = False
     chat_visible: bool = False
 
@@ -175,6 +240,7 @@ class ProviderPatch(StrictModel):
     base_url: str | None = Field(default=None, max_length=2048)
     api_key: str | None = Field(default=None, min_length=1, max_length=4096, repr=False)
     connection_params: dict | None = Field(default=None, repr=False)
+    generation_profile: GenerationProfileInput | None = None
     enabled: bool | None = None
     chat_visible: bool | None = None
 
@@ -210,6 +276,7 @@ class ProviderView(StrictModel):
     version: int
     binding_version: int
     capabilities: ModelCapabilities
+    generation_profile: GenerationProfileView | None = None
     latest_test: TestSummary | None = None
     created_at: datetime
     updated_at: datetime
@@ -228,6 +295,7 @@ class AvailableModel(StrictModel):
     api_model: str
     kind: Literal["llm"]
     capabilities: ModelCapabilities
+    generation: AvailableGeneration | None = None
 
 
 class AvailableModels(StrictModel):
@@ -292,9 +360,12 @@ class ChatMessage(StrictModel):
         return self
 
 
+RUN_CONTEXT_MESSAGES = 512
+
+
 class GenerateInput(StrictModel):
     kind: Literal["generate"] = "generate"
-    messages: list[ChatMessage] = Field(min_length=1, max_length=128)
+    messages: list[ChatMessage] = Field(min_length=1, max_length=RUN_CONTEXT_MESSAGES)
     stream: bool = False
     thinking: bool = False
     reasoning_effort: Literal["low", "medium", "high", "max"] | None = None
@@ -302,6 +373,8 @@ class GenerateInput(StrictModel):
     output_format: Literal["text", "json", "schema"] = "text"
     output_schema: dict | None = None
     max_tokens: int = Field(default=8192, ge=1, le=32768)
+    temperature: float | None = Field(default=None, ge=0, le=2, allow_inf_nan=False)
+    top_p: float | None = Field(default=None, ge=0, le=1, allow_inf_nan=False)
     continuation_token: str | None = Field(default=None, max_length=1048576, repr=False)
 
     @model_validator(mode="after")
@@ -365,10 +438,11 @@ class MainModelSelection(StrictModel):
 
 RUN_STREAM_PROTOCOL: Literal["compass.run"] = "compass.run"
 RUN_STREAM_VERSION: Literal[1] = 1
+DEFAULT_RUN_TIMEOUT_SECONDS = 600
 RUN_STREAM_LIMITS = {
     "frameBytes": 256 * 1024,
     "streamBytes": 4 * 1024 * 1024,
-    "events": 1024,
+    "events": 4096,
     "batchItems": 16,
     "batchBytes": 32 * 1024,
     "batchWaitMs": 24,
@@ -380,9 +454,10 @@ RUN_STREAM_LIMITS = {
     "answerBytes": 32 * 1024,
     "fileBytes": 128 * 1024,
     "fileRows": 200,
-    "steps": 20,
+    "steps": 100,
+    "timeoutSeconds": DEFAULT_RUN_TIMEOUT_SECONDS,
     "toolsPerStep": 4,
-    "executionNodes": 256,
+    "executionNodes": 768,
     "executionDepth": 12,
 }
 
@@ -398,10 +473,19 @@ RunToolError = Literal[
     "retail_query_failed",
     "retail_query_timeout",
     "database_query_failed",
+    "database_unavailable",
+    "database_query_timeout",
     "result_limit",
 ]
+type ModelInputError = Literal[
+    "input_token_limit_exceeded", "output_token_limit_exceeded", "invalid_model_input"
+]
 RunError = Literal[
+    ModelInputError,
     "model_failed",
+    "model_rate_limited",
+    "runtime_overloaded",
+    "run_budget_exhausted",
     "model_incomplete",
     "model_unavailable",
     "run_timeout",
@@ -442,16 +526,21 @@ class WorkflowAssetRef(WorkflowPeriods):
     definition_version: Literal[1] = Field(alias="definitionVersion")
 
 
+type WorkflowEntryContract = Literal[
+    "channel_attribution@1", "channel_overview@1", "agent_workflow@1"
+]
+
+
 class WorkflowAssetView(RunContractModel):
     asset_id: UUID = Field(alias="assetId", strict=False)
     name: str = Field(min_length=1, max_length=80)
     status: Literal["active", "disabled"]
     definition_version: Literal[1] = Field(alias="definitionVersion")
-    entry_contract: Literal["channel_attribution@1", "channel_overview@1"] = Field(
-        alias="entryContract"
-    )
+    entry_contract: WorkflowEntryContract = Field(alias="entryContract")
     metadata_revision: int = Field(alias="metadataRevision", ge=1)
     script_source: str | None = Field(default=None, alias="scriptSource", max_length=16384)
+    description: str | None = Field(default=None, max_length=500)
+    parameters: dict | None = None
 
 
 class WorkflowAssetList(RunContractModel):
@@ -465,26 +554,32 @@ class WorkflowAssetPatch(RunContractModel):
     status: Literal["active", "disabled"]
 
 
+class WorkflowAssetDelete(RunContractModel):
+    metadata_revision: int = Field(alias="metadataRevision", ge=1, lt=2147483647)
+
+
 class WorkflowDraftConfirm(RunContractModel):
     name: str = Field(min_length=1, max_length=80)
 
 
 class WorkflowDraftView(RunContractModel):
     name: str = Field(min_length=1, max_length=80)
-    entry_contract: Literal["channel_attribution@1", "channel_overview@1"] = Field(
-        alias="entryContract"
-    )
+    entry_contract: WorkflowEntryContract = Field(alias="entryContract")
     script_source: str = Field(alias="scriptSource", max_length=16384)
-    args: WorkflowPeriods
+    args: WorkflowPeriods | dict
     summary: str
+    description: str | None = Field(default=None, max_length=500)
+    parameters: dict | None = None
 
 
 class RunConstraints(RunContractModel):
-    plan: Literal["auto", "required"] = "auto"
-    max_steps: int = Field(
-        default=RUN_STREAM_LIMITS["steps"], alias="maxSteps", ge=1, le=RUN_STREAM_LIMITS["steps"]
+    plan: Literal["required"] | None = None
+    max_steps: int | None = Field(
+        default=None, alias="maxSteps", ge=1, le=RUN_STREAM_LIMITS["steps"]
     )
-    timeout_seconds: int = Field(default=180, alias="timeoutSeconds", ge=1, le=180)
+    timeout_seconds: int | None = Field(
+        default=None, alias="timeoutSeconds", ge=1, le=DEFAULT_RUN_TIMEOUT_SECONDS
+    )
 
 
 class AnalysisRunInput(RunContractModel):
@@ -493,14 +588,13 @@ class AnalysisRunInput(RunContractModel):
     question: str = Field(min_length=1, max_length=8000)
     history: list[AnalysisHistoryTurn] = Field(default_factory=list, max_length=12)
     selection: MainModelSelection
-    showcase: Literal["dynamic_workflow", "budget_proposal", "weekly_review"] | None = None
     workflow_asset_ref: WorkflowAssetRef | None = Field(default=None, alias="workflowAssetRef")
-    constraints: RunConstraints = Field(default_factory=RunConstraints)
+    constraints: RunConstraints | None = None
 
     @model_validator(mode="after")
     def validate_visible_context_bytes(self):
-        if self.showcase and self.workflow_asset_ref:
-            raise ValueError("workflow entries are mutually exclusive")
+        if self.constraints and self.workflow_asset_ref:
+            raise ValueError("analysis constraints require a direct task")
         # Match the BFF's newline-separated byte accounting before any Run can
         # route, invoke a model, or open a tool connection.
         visible = [
@@ -684,22 +778,9 @@ class RunWaiting(RunContractModel):
     status: Literal["waiting"]
     run_id: RunUUID = Field(alias="runId")
     wait_id: RunUUID = Field(alias="waitId")
-    node_key: Literal["budget_decision", "tool_approval"] = Field(
-        default="budget_decision", alias="nodeKey"
-    )
-    continuation: Literal["apply_budget", "execute_tool"] = "apply_budget"
-    proposal: BudgetProposal | ToolApprovalProposal
-
-    @model_validator(mode="after")
-    def proposal_matches_continuation(self):
-        expected = (
-            ("budget_decision", "apply_budget")
-            if isinstance(self.proposal, BudgetProposal)
-            else ("tool_approval", "execute_tool")
-        )
-        if (self.node_key, self.continuation) != expected:
-            raise ValueError("proposal and continuation do not match")
-        return self
+    node_key: Literal["tool_approval"] = Field(default="tool_approval", alias="nodeKey")
+    continuation: Literal["execute_tool"] = "execute_tool"
+    proposal: ToolApprovalProposal
 
 
 class RunFailed(RunContractModel):
@@ -732,12 +813,12 @@ RunMoney = Annotated[str, Field(pattern=r"^(?:0|-?[1-9][0-9]{0,19})$")]
 
 class RunTodoItem(RunContractModel):
     id: RunTodoId
-    goal: Literal["channel_summary", "product_breakdown"]
+    goal: str = Field(min_length=1, max_length=200)
     status: Literal["pending", "failed", "verified", "skipped"]
     depends_on: list[RunTodoId] = Field(alias="dependsOn", max_length=5)
     optional: bool
-    period: RunPeriod
-    compare_to: RunPeriod = Field(alias="compareTo")
+    period: RunPeriod | None = None
+    compare_to: RunPeriod | None = Field(default=None, alias="compareTo")
     channel_code: str | None = Field(
         default=None, alias="channelCode", pattern=r"^[A-Z0-9_]{1,24}$"
     )
@@ -876,8 +957,15 @@ class ExecutionDisplay(RunContractModel):
     )
 
 
+class ExecutionDetail(RunContractModel):
+    thinking: str | None = Field(default_factory=lambda: None, max_length=32 * 1024)
+    narration: str | None = Field(default_factory=lambda: None, max_length=32 * 1024)
+    input: str | None = Field(default_factory=lambda: None, max_length=32 * 1024)
+    output: str | None = Field(default_factory=lambda: None, max_length=32 * 1024)
+
+
 class RunExecutionNode(RunContractModel):
-    """Public execution snapshot. Raw prompts, credentials and model reasoning stay private."""
+    """Execution snapshot with optional detail for currently authorized viewers."""
 
     id: RunUUID
     parent_id: RunUUID | None = Field(default_factory=lambda: None, alias="parentId")
@@ -901,6 +989,7 @@ class RunExecutionNode(RunContractModel):
     scheduling: Literal["sequential", "parallel"] | None = Field(default_factory=lambda: None)
     depends_on: list[RunUUID] = Field(default_factory=list, alias="dependsOn", max_length=16)
     display: ExecutionDisplay = Field(default_factory=ExecutionDisplay)
+    detail: ExecutionDetail | None = Field(default_factory=lambda: None)
 
     @model_validator(mode="after")
     def validate_node(self):
@@ -1205,6 +1294,7 @@ class ModelErrorDetail(StrictModel):
     message: str
     requestId: str
     currentVersion: int | None = None
+    reasonCode: str | None = None
 
 
 class ModelErrorResponse(StrictModel):
@@ -1496,22 +1586,16 @@ class SessionSubmit(RunContractModel):
     session_id: UUID | None = Field(default=None, alias="sessionId", strict=False)
     question: str = Field(min_length=1, max_length=8000)
     selection: MainModelSelection
-    showcase: Literal["dynamic_workflow", "budget_proposal", "weekly_review"] | None = None
     workflow_asset_ref: WorkflowAssetRef | None = Field(default=None, alias="workflowAssetRef")
-
-    constraints: RunConstraints = Field(default_factory=RunConstraints)
+    constraints: RunConstraints | None = None
 
     @model_validator(mode="after")
     def valid_submission(self):
-        if not self.question.strip() or (self.showcase and self.workflow_asset_ref):
+        if not self.question.strip():
             raise ValueError("invalid submission")
+        if self.constraints and self.workflow_asset_ref:
+            raise ValueError("analysis constraints require a direct task")
         return self
-
-
-class SessionAccepted(RunContractModel):
-    session_id: RunUUID = Field(alias="sessionId")
-    run_id: RunUUID = Field(alias="runId")
-    stream_url: str = Field(alias="streamUrl")
 
 
 class ControlCommand(RunContractModel):
@@ -1755,6 +1839,9 @@ class AgentResponse(RunContractModel):
 class SessionListItem(RunContractModel):
     session_id: RunUUID = Field(alias="sessionId")
     title: str
+    title_status: Literal["fallback", "pending", "generated", "manual"] = Field(
+        default="fallback", alias="titleStatus"
+    )
     session_type: Literal["chat", "workflow"] = Field(alias="sessionType")
     icon_key: Literal["chat", "workflow"] = Field(alias="iconKey")
     version: int = Field(ge=1)
@@ -1768,32 +1855,23 @@ class SessionList(RunContractModel):
     next_cursor: str | None = Field(alias="nextCursor")
 
 
-class WorkerBoot(RunContractModel):
-    boot_id: Annotated[UUID, Field(strict=False)] = Field(alias="bootId")
+class SessionAccepted(RunContractModel):
+    session_id: RunUUID = Field(alias="sessionId")
+    run_id: RunUUID = Field(alias="runId")
+    stream_url: str = Field(alias="streamUrl")
+    session: SessionListItem | None = None
 
 
-class ExecutionGrant(RunContractModel):
-    run_id: Annotated[UUID, Field(strict=False)] = Field(alias="runId")
-    worker_id: str = Field(alias="workerId", min_length=1, max_length=64)
-    boot_id: Annotated[UUID, Field(strict=False)] = Field(alias="bootId")
-    epoch: Annotated[UUID, Field(strict=False)]
-    expires_at: Annotated[datetime, Field(strict=False)] = Field(alias="expiresAt")
-    checkpoint_no: int = Field(alias="checkpointNo", ge=0)
+class SessionMutation(RunContractModel):
+    request_id: UUID = Field(alias="requestId", strict=False)
 
 
-class WorkerLeaseCommand(RunContractModel):
-    grant: ExecutionGrant
+class SessionRename(SessionMutation):
+    title: str = Field(min_length=1, max_length=80)
 
 
-class WorkerAdvanceCommand(WorkerLeaseCommand):
-    expected_checkpoint: int = Field(alias="expectedCheckpoint", ge=0)
-
-
-class WorkerAdvanceAck(RunContractModel):
-    command_id: Annotated[UUID, Field(strict=False)] = Field(alias="commandId")
-    status: Literal["running", "continue", "parked", "done", "interrupted"]
-    checkpoint_no: int = Field(alias="checkpointNo", ge=0)
-    reason_code: str | None = Field(alias="reasonCode", max_length=80)
+class SessionDeleted(RunContractModel):
+    session_id: RunUUID = Field(alias="sessionId")
 
 
 class SchedulingPublic(RunContractModel):
@@ -1835,4 +1913,139 @@ class RuntimeTimelineEntry(RunContractModel):
 
 class RuntimeTimeline(RunContractModel):
     run_id: Annotated[UUID, Field(strict=False)] = Field(alias="runId")
+    schedule_id: Annotated[UUID, Field(strict=False)] | None = Field(
+        default=None, alias="scheduleId"
+    )
+    trigger_id: Annotated[UUID, Field(strict=False)] | None = Field(default=None, alias="triggerId")
     entries: list[RuntimeTimelineEntry] = Field(max_length=4096)
+
+
+ScheduleStatus = Literal["enabled", "disabled", "deleted"]
+DeliveryStatus = Literal[
+    "pending",
+    "dispatching",
+    "retry_wait",
+    "reconcile_pending",
+    "submitted",
+    "delivery_failed",
+    "skipped",
+]
+
+
+class ScheduleInput(RunContractModel):
+    question: str = Field(min_length=1, max_length=8000)
+    selection: MainModelSelection
+    workflow_asset_ref: WorkflowAssetRef | None = Field(default=None, alias="workflowAssetRef")
+    constraints: RunConstraints | None = None
+
+
+class ScheduleFields(ScheduleInput):
+    name: str = Field(min_length=1, max_length=120)
+    cron: str = Field(min_length=1, max_length=120)
+    timezone: str = Field(min_length=1, max_length=128)
+    enabled: bool = True
+
+
+class ScheduleCreate(ScheduleFields):
+    request_id: UUID = Field(alias="requestId", strict=False)
+
+
+class SchedulePatch(RunContractModel):
+    name: str | None = Field(default=None, min_length=1, max_length=120)
+    question: str | None = Field(default=None, min_length=1, max_length=8000)
+    selection: MainModelSelection | None = None
+    cron: str | None = Field(default=None, min_length=1, max_length=120)
+    timezone: str | None = Field(default=None, min_length=1, max_length=128)
+    enabled: bool | None = None
+    workflow_asset_ref: WorkflowAssetRef | None = Field(default=None, alias="workflowAssetRef")
+    constraints: RunConstraints | None = None
+
+    @model_validator(mode="after")
+    def validate_patch(self):
+        if not self.model_fields_set or any(
+            getattr(self, field) is None
+            for field in self.model_fields_set - {"workflow_asset_ref", "constraints"}
+        ):
+            raise ValueError("Provide at least one valid editable field")
+        return self
+
+
+class ScheduleDelete(RunContractModel):
+    request_id: UUID = Field(alias="requestId", strict=False)
+    expected_revision: int = Field(alias="expectedRevision", ge=1)
+
+
+class ScheduleUpdate(ScheduleDelete):
+    patch: SchedulePatch
+
+
+class SchedulePreview(RunContractModel):
+    selection: MainModelSelection | None = None
+    cron: str = Field(min_length=1, max_length=120)
+    timezone: str = Field(min_length=1, max_length=128)
+
+
+class ScheduleAutoRouting(RunContractModel):
+    flash: bool
+    pro: bool
+
+
+class SchedulePreviewResult(RunContractModel):
+    times: list[datetime]
+    warning_code: Literal["capability_not_supported"] | None = Field(
+        default=None, alias="warningCode"
+    )
+    auto_routing: ScheduleAutoRouting | None = Field(default=None, alias="autoRouting")
+
+
+class ScheduleWriteReceipt(RunContractModel):
+    id: UUID
+    revision: int
+    status: ScheduleStatus
+    next_fire_at: datetime | None = Field(alias="nextFireAt")
+
+
+class TriggerView(RunContractModel):
+    id: UUID
+    schedule_id: UUID = Field(alias="scheduleId")
+    schedule_revision: int = Field(alias="scheduleRevision")
+    scheduled_at: datetime = Field(alias="scheduledAt")
+    detected_at: datetime = Field(alias="detectedAt")
+    coalesced_from_at: datetime | None = Field(alias="coalescedFromAt")
+    delivery_status: DeliveryStatus = Field(alias="deliveryStatus")
+    reason_code: str | None = Field(alias="reasonCode")
+    delivery_attempts: int = Field(alias="deliveryAttempts")
+    next_attempt_at: datetime | None = Field(alias="nextAttemptAt")
+    run_id: UUID | None = Field(alias="runId")
+    session_id: UUID | None = Field(alias="sessionId")
+    run_status: DurableStatus | None = Field(alias="runStatus")
+    run_reason_code: str | None = Field(alias="runReasonCode")
+    observed_at: datetime | None = Field(alias="observedAt")
+    finished_at: datetime | None = Field(alias="finishedAt")
+
+
+class ScheduleView(ScheduleWriteReceipt, ScheduleInput):
+    name: str
+    cron: str
+    timezone: str
+    updated_at: datetime = Field(alias="updatedAt")
+    latest_trigger: TriggerView | None = Field(alias="latestTrigger")
+
+
+class SchedulePage(RunContractModel):
+    items: list[ScheduleView]
+    next_cursor: str | None = Field(alias="nextCursor")
+
+
+class TriggerPage(RunContractModel):
+    items: list[TriggerView]
+    next_cursor: str | None = Field(alias="nextCursor")
+
+
+class TriggerDelivery(RunContractModel):
+    delivery_token: UUID = Field(alias="deliveryToken", strict=False)
+
+
+class TriggerAdmission(RunContractModel):
+    outcome: Literal["accepted", "closed", "ready"]
+    run_id: UUID | None = Field(default=None, alias="runId")

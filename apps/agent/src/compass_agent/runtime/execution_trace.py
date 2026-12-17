@@ -1,22 +1,24 @@
 """Run-local public execution tree; independent from messages and tool observations."""
 
+import re
 from collections.abc import Callable, Iterator, Sequence
 from contextlib import contextmanager
 from contextvars import ContextVar
 from time import time
 
 from compass_agent.execution_context import uuid4
+from compass_agent.llm.contracts import AgentCallResponse
+from compass_agent.runtime.execution_detail import detail_json, detail_text
 from compass_agent.schemas import (
     RUN_STREAM_LIMITS,
+    CallResponse,
+    ExecutionDetail,
     ExecutionDisplay,
     ExecutionEnvironment,
     ExecutionOrigin,
-    ExecutionSkill,
-    ExecutionWorkflow,
     RunExecutionNode,
     RunExtensionPayload,
     RunProgressEvent,
-    RunToolPreparation,
     StepFinished,
     StepStarted,
     StreamExtension,
@@ -28,19 +30,9 @@ from compass_agent.tools.contracts import preview
 
 ACTIVE = {"preparing", "running"}
 TITLES = {
-    "retail_sales": "查询零售经营数据",
-    "database_query": "查询业务数据库",
-    "find_workflows": "查找可复用工作流",
-    "run_dynamic_workflow": "生成并运行工作流",
-    "reuse_workflow": "复用已保存的工作流",
-    "prepare_budget_proposal": "准备预算调整提案",
-    "load_weekly_review": "加载每周经营复盘 Skill",
-    "build_weekly_review": "执行每周经营复盘脚本",
-    "submit_weekly_review": "提交经营复盘",
-    "submit_workflow_report": "提交工作流分析结果",
-    "todo_write": "更新分析计划",
-    "submit_analysis": "核验并提交分析结果",
-    "submit_database_result": "提交数据库查询结果",
+    "database_query": "查询数据库",
+    "todo_write": "更新任务计划",
+    "python_analysis": "执行 Python 分析",
 }
 
 
@@ -51,7 +43,6 @@ class ExecutionTrace:
         self._scope: ContextVar[str | None] = ContextVar("execution_parent", default=None)
         self.steps: dict[str, str] = {}
         self.calls: dict[tuple[str, str], str] = {}
-        self.preparations: dict[tuple[str, int], str] = {}
         self.active_step: str | None = None
 
     @property
@@ -124,56 +115,60 @@ class ExecutionTrace:
         )
 
     def bind_calls(self, step_id: str, calls: Sequence[ToolCall], registered=()) -> None:
-        for index, call in enumerate(calls, 1):
+        for call in calls:
             name = call.function.name
-            identifier = self.preparations.get((step_id, index))
-            if identifier is None:
-                identifier = self.start(
-                    "tool",
-                    "准备工具调用",
-                    parentId=self.steps[step_id],
-                    status="preparing",
-                    stepId=step_id,
-                )
-                self.preparations[step_id, index] = identifier
+            visible_name = (
+                name
+                if (re.fullmatch(r"[A-Za-z0-9_.:-]{1,100}", name) and not name.startswith("mcp_"))
+                else None
+            )
             fields: dict = {
                 "toolCallId": call.id,
-                "title": TITLES.get(name, "调用工具"),
-                "origin": ExecutionOrigin(kind="builtin", toolName=name),
+                "title": TITLES.get(name) or visible_name or "调用工具",
+                "origin": ExecutionOrigin(kind="builtin", toolName=visible_name),
                 "executor": ExecutionEnvironment(kind="service"),
             }
-            if (
-                name in {"run_dynamic_workflow", "reuse_workflow", "prepare_budget_proposal"}
-                or name in registered
-            ):
-                mode = (
-                    "generated"
-                    if name == "run_dynamic_workflow"
-                    else "fixed"
-                    if name == "prepare_budget_proposal"
-                    else "reused"
-                )
-                fields.update(kind="workflow", workflow=ExecutionWorkflow(mode=mode))
-                fields["executor"] = ExecutionEnvironment(
-                    kind="service" if mode == "fixed" else "quickjs",
-                    runtime="Python" if mode == "fixed" else "JavaScript",
-                )
-            elif name in {"load_weekly_review", "build_weekly_review"}:
-                fields.update(
-                    kind="skill",
-                    skill=ExecutionSkill(
-                        name="weekly-retail-review",
-                        version="1",
-                        stage="load" if name == "load_weekly_review" else "script",
-                    ),
-                )
-            self.update(identifier, **fields)
+            identifier = self.start(
+                fields.pop("kind", "tool"),
+                fields.pop("title"),
+                parentId=self.steps[step_id],
+                status="preparing",
+                stepId=step_id,
+                **fields,
+            )
             self.calls[step_id, call.id] = identifier
 
-    def begin_call(self, step_id: str, call_id: str) -> str | None:
+    def model_content(
+        self, step_id: str, response: CallResponse, *, node_id: str | None = None
+    ) -> None:
+        identifier = node_id or self.steps.get(step_id)
+        thinking = response.analysis_thinking if isinstance(response, AgentCallResponse) else ""
+        narration = response.text if response.tool_calls else ""
+        if identifier and (thinking.strip() or narration.strip()):
+            self.update(
+                identifier,
+                detail=ExecutionDetail(
+                    thinking=detail_text(thinking) if thinking.strip() else None,
+                    narration=detail_text(narration) if narration.strip() else None,
+                ),
+            )
+
+    def tool_detail(
+        self, identifier: str, *, input_json: str | None = None, output_json: str | None = None
+    ) -> ExecutionDetail | None:
+        current = self.nodes[identifier].detail or ExecutionDetail()
+        input_text = detail_json(input_json) or current.input
+        output_text = detail_json(output_json) or current.output
+        return (
+            ExecutionDetail(input=input_text, output=output_text)
+            if input_text or output_text
+            else None
+        )
+
+    def begin_call(self, step_id: str, call_id: str, **fields) -> str | None:
         identifier = self.calls.get((step_id, call_id))
         if identifier and self.nodes[identifier].status == "preparing":
-            self.update(identifier, status="running")
+            self.update(identifier, status="running", **fields)
         return identifier
 
     def current_call(self, kind: str) -> str | None:
@@ -190,24 +185,25 @@ class ExecutionTrace:
 
     def emit(self, event: RunProgressEvent) -> None:
         """Keep v1 execution/file checks; project their approved data into the new tree."""
+        # Partial model tool arguments are internal progress, not public execution nodes.
+        if isinstance(event, StreamExtension) and event.payload.name == "compass.tool.preparation":
+            return
         self._emit(event)
         if isinstance(event, StepStarted):
             info = event.payload
             self.active_step = info.step_id
             self.steps[info.step_id] = self.start(
                 "model",
-                f"分析 · 第 {info.step_index} 轮",
+                "分析请求",
                 parentId=None,
                 stepId=info.step_id,
                 modelCallId=info.model_call_id,
-                summary="正在分析任务",
                 executor=ExecutionEnvironment(kind="service"),
             )
         elif isinstance(event, StepFinished):
             self.finish(
                 self.steps[event.payload.step_id],
                 event.payload.status,
-                summary="本轮分析完成" if event.payload.status == "completed" else "本轮分析已停止",
             )
             self.active_step = None
         elif isinstance(event, ToolStarted):
@@ -238,6 +234,7 @@ class ExecutionTrace:
                 display=ExecutionDisplay(
                     policy="preview", inputPreview=preview(info.input_preview), language="json"
                 ),
+                detail=self.tool_detail(identifier, input_json=info.input_preview),
             )
         elif isinstance(event, ToolFinished):
             info = event.payload
@@ -248,23 +245,6 @@ class ExecutionTrace:
             self.finish(
                 identifier,
                 {"ok": "completed", "empty": "empty", "error": "failed"}[info.status],
-                summary=f"返回 {info.row_count} 条记录"
-                if info.status != "error"
-                else "工具调用未完成",
                 display=display,
+                detail=self.tool_detail(identifier, output_json=info.result_preview),
             )
-        elif isinstance(event, StreamExtension):
-            if event.payload.name == "compass.tool.preparation":
-                info = RunToolPreparation.model_validate(event.payload.data)
-                if (
-                    info.status == "preparing"
-                    and (info.step_id, info.tool_index) not in self.preparations
-                ):
-                    self.preparations[info.step_id, info.tool_index] = self.start(
-                        "tool",
-                        f"准备工具调用 {info.tool_index}",
-                        parentId=self.steps[info.step_id],
-                        status="preparing",
-                        stepId=info.step_id,
-                        summary="正在生成调用参数",
-                    )

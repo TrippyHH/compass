@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session
 
 from compass_agent.models.errors import ModelError
 from compass_agent.runtime.entities import AgentMessage, AgentRun, AgentSession
-from compass_agent.runtime.store import message_snapshot, owner_filter
+from compass_agent.runtime.store import TERMINAL, message_snapshot, owner_filter, session_item
 from compass_agent.schemas import AgentResponse, SessionList
 
 
@@ -37,6 +37,21 @@ class MessageReader:
     def __init__(self, store):
         self.store = store
 
+    def session(self, session_id, context):
+        with Session(self.store.engine) as tx:
+            session = tx.scalar(
+                select(AgentSession).where(AgentSession.id == session_id, *owner_filter(context))
+            )
+            if session is None:
+                raise ModelError("not_found", 404)
+            run = tx.scalar(
+                select(AgentRun)
+                .where(AgentRun.session_id == session.id)
+                .order_by(AgentRun.ordinal.desc())
+                .limit(1)
+            )
+            return session_item(session, run)
+
     def sessions(self, context, *, limit=20, cursor=None):
         with Session(self.store.engine) as tx:
             query = select(AgentSession).where(*owner_filter(context))
@@ -62,18 +77,7 @@ class MessageReader:
                     .order_by(AgentRun.ordinal.desc())
                     .limit(1)
                 )
-                items.append(
-                    {
-                        "sessionId": str(session.id),
-                        "title": session.title,
-                        "sessionType": session.session_type,
-                        "iconKey": session.session_type,
-                        "version": session.version,
-                        "updatedAt": session.updated_at.isoformat(),
-                        "latestRunId": str(run.id) if run else None,
-                        "executionStatus": run.public_view["run"]["status"] if run else None,
-                    }
-                )
+                items.append(session_item(session, run))
             last = sessions[min(len(sessions), limit) - 1] if sessions else None
             return SessionList.model_validate(
                 {
@@ -148,13 +152,20 @@ class MessageReader:
                 ]
                 batch = []
                 for index, event in enumerate(events):
+                    occurred_at = run.created_at
+                    if (
+                        event["type"] == "run.upsert"
+                        and event["payload"]["status"] in TERMINAL
+                        and run.finished_at is not None
+                    ):
+                        occurred_at = run.finished_at
                     batch.append(
                         {
                             "packetId": f"snapshot:{run.id}:{run.projected_seq}:{index}",
                             "runId": str(run.id),
                             "seq": None,
                             "requestId": str(run.request_id),
-                            "occurredAt": run.created_at.isoformat(),
+                            "occurredAt": occurred_at.isoformat(),
                             "event": event,
                         }
                     )

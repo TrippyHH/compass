@@ -4,10 +4,10 @@ import { Check, Circle, CircleAlert, CircleDot, CircleMinus } from "lucide-react
 import { useEffect, useId, useRef, useState } from "react";
 import type { RunAutonomyAction } from "@/contracts/analysis-run";
 
-const labels: Record<RunAutonomyAction["items"][number]["goal"], string> = {
-  channel_summary: "比较渠道实付金额",
-  product_breakdown: "分析商品贡献",
-};
+const labels = new Map([
+  ["channel_summary", "比较渠道实付金额"],
+  ["product_breakdown", "分析商品贡献"],
+]);
 const statusLabels = {
   pending: "待处理",
   failed: "查询未通过",
@@ -24,9 +24,9 @@ const statusIcons = {
 };
 
 function todoLabel(item: RunAutonomyAction["items"][number], showScope: boolean) {
-  const label = labels[item.goal];
-  if (!showScope) return label;
+  const label = labels.get(item.goal) ?? item.goal;
   const { period, compareTo, channelCode } = item;
+  if (!showScope || !period || !compareTo) return label;
   return `${label}${channelCode ? ` · ${channelCode}` : ""} · ${period.start} / ${compareTo.start}`;
 }
 

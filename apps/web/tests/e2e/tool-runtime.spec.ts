@@ -82,7 +82,13 @@ test("真实 Retail 查询 → 独立 Python → 图表下载，执行树保留�
   const restored = await context.request.get((await chart.getAttribute("src"))!);
   expect(await restored.body()).toEqual(originalPng);
   await page.locator(".analysis-process-toggle").click();
-  await expect(page.getByText("执行 Python 分析", { exact: true })).toBeVisible();
+  const python = page
+    .getByRole("list", { name: "执行过程" })
+    .getByRole("button", {
+      name: /运行脚本 · (执行 Python 分析|生成分析图表)/,
+    })
+    .first();
+  await python.click();
   await expect(page.getByText("Sandbox · Python", { exact: true })).toBeVisible();
   const download = page.waitForEvent("download");
   await page.getByRole("link", { name: "下载图表" }).click();
@@ -130,7 +136,14 @@ test("本人 MCP 配置随任务加载，写操作待审，取消远端调用报
   await ask(page, "调用 MCP 求 2 加 3");
   await expect(page.getByRole("region", { name: "最终回答" })).toContainText("MCP 计算结果是 5");
   await page.locator(".analysis-process-toggle").click();
-  await expect(page.getByText("调用 MCP 工具", { exact: true })).toBeVisible();
+  await expect(
+    page
+      .getByRole("list", { name: "执行过程" })
+      .getByRole("button", {
+        name: /调用 MCP · add/,
+      })
+      .first(),
+  ).toBeVisible();
   const clear = async () => {
     page.once("dialog", (dialog) => void dialog.accept());
     await page.getByRole("button", { name: "新建对话" }).click();
@@ -159,7 +172,14 @@ test("本人 MCP 配置随任务加载，写操作待审，取消远端调用报
   await ask(page, "调用 MCP 慢工具，然后取消");
   const toggle = page.locator(".analysis-process-toggle");
   if ((await toggle.getAttribute("aria-expanded")) === "false") await toggle.click();
-  await expect(page.getByText("调用工具", { exact: true }).last()).toBeVisible();
+  await expect(
+    page
+      .getByRole("list", { name: "执行过程" })
+      .getByRole("button", {
+        name: /调用 MCP · slow/,
+      })
+      .last(),
+  ).toBeVisible();
   await page.getByRole("button", { name: "停止任务" }).click();
   await expect(
     page.getByText("执行资源正在核对，确认完成前无法继续。", { exact: true }),

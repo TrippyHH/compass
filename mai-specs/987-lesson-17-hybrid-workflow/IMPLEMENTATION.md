@@ -57,9 +57,3 @@ pnpm test:integration -F web
 - 本次生产数据库无迁移。隔离端到端使用专用测试库和真实 Retail PostgreSQL 查询，模型响应使用受控夹具；已有用户的工作流资产保持原样。
 
 本轮验证：Agent 287 项、Web 105 项单测通过，工作流 PostgreSQL 集成 7 项通过，执行过程组件与完整混合工作流端到端 2 项通过。`pnpm check` 全部 19 项任务、全 workspace 构建、契约生成一致性通过。HTML 17～20 的离线交互、搜索、复制、图表缩放与导出、打印及四档宽度检查均通过。临时日志、测试环境和截图保存在 `work/execution-nodes-*`。原有格式 Hook 中按环境跳过的测试仍按跳过记录。
-
-## 第 17 课独立工程节点
-
-基线为 `compass/L16-complete`。交付动态编排、固定提案、周报 Skill、工作流资产管理与统一执行节点。Agent 主库迁移截止 0007，0005 和 0006 为 Retail 数据绑定的前置迁移。保留第 16 课单次 Run 的计划、轮次和时限约束。固定提案在本课生成待审合同，持久化审批与恢复由后续课次实现。
-
-隔离工作树通过 `pnpm check`、`pnpm build`、`pnpm db:sql:check -F agent`、7 项 PostgreSQL 混合 Workflow 集成、2 项浏览器测试和 HTML 离线验收。浏览器使用真实本地数据库和受控模型夹具。本节点的线上模型和生产部署待验收。

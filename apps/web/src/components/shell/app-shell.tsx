@@ -333,7 +333,7 @@ export function AppShell({
             {pinError}
           </p>
         )}
-        <div className="secondary-content">
+        <div className="secondary-content" data-section={section}>
           {section === "automations" && entries.some((entry) => entry.id === "automations-new") && (
             <AppLink
               className="sidebar-create-button"
@@ -415,7 +415,7 @@ export function AppShell({
               <small>暂无已生成的报告。</small>
             </p>
           )}
-          <div className="sidebar-spacer" />
+          {section !== "analysis" && <div className="sidebar-spacer" />}
           <AppLink className="nav-item" href="/workspaces">
             <NavigationIcon name="grid" />
             <span>切换工作空间</span>

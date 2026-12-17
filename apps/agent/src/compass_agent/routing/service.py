@@ -117,9 +117,7 @@ class RoutingService:
         check=None,
         metrics=None,
         attempt_budget=None,
-        retail_plan_preset=False,
-        retail_diagnosis=False,
-        database_query_request=False,
+        intent_hint: Intent | None = None,
     ) -> SelectedRoute:
         loop = asyncio.get_running_loop()
         started = loop.time()
@@ -131,12 +129,10 @@ class RoutingService:
         routing_mode = (
             "flash_only" if attempt_budget is not None else self.settings.compass_routing_mode
         )
-        if retail_plan_preset:
-            intent = Intent(category_id="input_boundary", scene_id="SC-40")
-        elif retail_diagnosis:
-            intent = Intent(category_id="business_channel", scene_id="SC-03")
-        elif database_query_request:
-            intent = Intent(category_id="business_channel", scene_id="SC-02")
+        if intent_hint is not None:
+            # Deterministic task routing provides an already validated intent.
+            features_for(intent_hint)
+            intent = intent_hint
         elif routing_mode == "jev_with_flash":
             metrics.fallback_reason = "jev_unavailable"
             try:
@@ -189,7 +185,7 @@ class RoutingService:
             )
             intent = from_flash(prediction)
             metrics.classifier_source = "flash"
-        elif not (retail_plan_preset or retail_diagnosis or database_query_request):
+        elif intent_hint is None:
             metrics.classifier_source = "jev"
             metrics.fallback_reason = None
         features = features_for(intent)
@@ -212,13 +208,7 @@ class RoutingService:
                 role = "pro" if features.difficulty in {"L2", "L3"} else "flash"
                 provider_id, _ = await self.provider(role)
                 reason = (
-                    "retail_plan_preset"
-                    if retail_plan_preset
-                    else "retail_diagnosis"
-                    if retail_diagnosis
-                    else "database_query_request"
-                    if database_query_request
-                    else "difficulty_" + features.difficulty
+                    "task_route" if intent_hint is not None else "difficulty_" + features.difficulty
                 )
             if check:
                 check()

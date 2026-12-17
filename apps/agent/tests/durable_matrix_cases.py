@@ -9,6 +9,7 @@ from uuid import UUID, uuid4
 
 import psycopg
 from compass_agent.runtime.commands import control
+from compass_agent.runtime.context import compass_definition
 from compass_agent.runtime.entities import AgentArtifact
 from compass_agent.runtime.service import RunService
 from compass_agent.schemas import ControlCommand
@@ -18,6 +19,7 @@ from compass_agent.tools.sandbox.client import SandboxBackend
 from sqlalchemy import create_engine, func, select
 from sqlalchemy.orm import Session
 
+from .query_fixtures import provider_for
 from .test_agent_run import CHAT, FakeModels, FakeRouting, model_result, selected_route
 from .test_agent_run_integration import (
     _required_target,
@@ -59,7 +61,10 @@ async def failed_sql(runtime):
     )
     binding = _required_target().binding
     worker = RunService(
-        cast(Any, models), cast(Any, FakeRouting(selected_route())), lambda _: binding
+        cast(Any, models),
+        cast(Any, FakeRouting(selected_route())),
+        tools_provider=provider_for(lambda _: binding),
+        definition=compass_definition(),
     )
     run = await execute(runtime, command(question="执行只读 SQL，查询商品数据"), worker)
     assert len(models.requests) == 2
@@ -73,7 +78,10 @@ async def canceled_sql(runtime):
     target = _required_target()
     models = MatrixModels([output(product())])
     worker = RunService(
-        cast(Any, models), cast(Any, FakeRouting(selected_route())), lambda _: target.binding
+        cast(Any, models),
+        cast(Any, FakeRouting(selected_route())),
+        tools_provider=provider_for(lambda _: target.binding),
+        definition=compass_definition(),
     )
     blocker = await psycopg.AsyncConnection.connect(
         target.admin_dsn.get_secret_value(), autocommit=False, connect_timeout=5
@@ -168,8 +176,9 @@ async def failed_python(runtime, *, missing_nas_file=False):
     worker = RunService(
         cast(Any, models),
         cast(Any, FakeRouting(selected_route())),
-        lambda _: _required_target().binding,
+        tools_provider=provider_for(lambda _: _required_target().binding),
         tool_loader=ToolLoader(sandbox=backend),
+        definition=compass_definition(),
     )
     try:
         run = await execute(runtime, command(question="查询商品并用 Python 分析"), worker)

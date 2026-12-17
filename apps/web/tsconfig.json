@@ -32,7 +32,15 @@
     ".next-e2e/types/**/*.ts",
     ".next-e2e/dev/types/**/*.ts",
     ".next-e2e-*/types/**/*.ts",
-    ".next-e2e-*/dev/types/**/*.ts"
+    ".next-e2e-*/dev/types/**/*.ts",
+    ".next-e2e-8110/types/**/*.ts",
+    ".next-e2e-8110/dev/types/**/*.ts",
+    ".next-e2e-8139/types/**/*.ts",
+    ".next-e2e-8139/dev/types/**/*.ts",
+    ".next-e2e-8117/types/**/*.ts",
+    ".next-e2e-8117/dev/types/**/*.ts",
+    ".next-e2e-8197/types/**/*.ts",
+    ".next-e2e-8197/dev/types/**/*.ts"
   ],
   "exclude": ["node_modules"]
 }

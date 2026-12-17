@@ -1,24 +1,22 @@
-"""Deterministic model responses and an isolated Retail PostgreSQL fixture."""
+"""Shared isolated data setup and generic Agent fixtures."""
 
-import json
-from dataclasses import replace
 from pathlib import Path
 from typing import Any, LiteralString, cast
 from urllib.parse import urlsplit, urlunsplit
 from uuid import uuid4
 
 import psycopg
+from compass_agent.data_connections.transport import AuthorizedDatabaseBinding
+from compass_agent.runtime.context import compass_definition
 from compass_agent.runtime.service import RunService
-from compass_agent.schemas import GenerateInput, TenantScope, ToolCall, ToolCallFunction
-from compass_agent.tools.builtin.retail.handler import RetailBinding
-from compass_agent.workflows.assets import WorkflowAssets
-from compass_agent.workflows.service import DEFAULT_PERIODS, periods_from_question
+from compass_agent.schemas import GenerateInput
+from compass_agent.tools.builtin.database_query.handler import registration
 from psycopg import sql
 from pydantic import SecretStr
 
-from .test_agent_run import FakeModels, FakeRouting, model_result, selected_route
-from .test_run_autonomy import profile
-from .test_runtime import request
+from .retail_fixtures import DEFAULT_PERIODS
+from .test_agent_run import FakeRouting, model_result, selected_route
+from .test_run_autonomy import ScriptedModels
 
 PERIODS = DEFAULT_PERIODS.model_dump()
 SOURCE = """
@@ -36,222 +34,51 @@ return {status: "ok", evidenceRefs: [lead.evidenceRef, product.evidenceRef, revi
 """
 
 
-class WorkflowModels(FakeModels):
-    def __init__(self, exercise_script_retry: bool = False):
+class WorkflowModels(ScriptedModels):
+    def __init__(self, exercise_script_retry=False):
         super().__init__([])
         self.generated = 0
         self.child_requests = []
         self.parent_requests: list[GenerateInput] = []
-        self.asset_calls: list[str] = []
-        self.exercise_script_retry = exercise_script_retry
-        self.skipped_repair = False
+        self.asset_calls = []
 
-    async def run(self, prepared, value: GenerateInput, **kwargs):
-        ledger = kwargs["attempt_budget"]
-        req = request()
-        ledger.profiles = (profile(req),)
-        req = replace(req, input=value, context=replace(req.context, call_id=prepared.call_id))
-        assert ledger.reserve(req, prepared.call_id)
-        ledger.settle(prepared.call_id, None)
-        request_messages = value.messages
-        tools = {item.function.name for item in value.tools}
-        observations = {
-            message.tool_call_id: json.loads(message.content or "{}")
-            for message in request_messages
-            if message.role == "tool"
-        }
-        question = next(
-            message.content or "" for message in request_messages if message.role == "user"
-        )
-        if "finish_workflow_child" not in tools:
-            self.parent_requests.append(value)
-        registered = [
-            item.function.name
-            for item in value.tools
-            if item.function.name.startswith("workflow_")
-            and "前三项商品贡献" in item.function.description
-        ]
-        if "finish_workflow_child" in tools:
-            assert len([message for message in request_messages if message.role == "user"]) == 1
-            self.child_requests.append(json.loads(question))
-            if "query" in observations:
-                name, call_id, args = (
-                    "finish_workflow_child",
-                    "finish",
-                    {"queryId": observations["query"]["queryId"]},
-                )
-            else:
-                name, call_id, args = "retail_sales", "query", json.loads(question)
-        elif any(
-            "工作流已执行。" in (message.content or "")
-            for message in request_messages
-            if message.role == "user"
-        ):
-            handoff = next(
-                (message.content or "")
-                for message in request_messages
-                if (message.content or "").startswith("工作流已执行。")
-            )
-            receipt = json.loads(handoff[handoff.index("{") :])
-            name, call_id, args = (
-                "submit_workflow_report",
-                "report",
-                {"executionId": receipt["executionId"]},
-            )
-        elif "复盘" in question or "周报" in question:
-            review_periods = periods_from_question(question).model_dump()
-            if "skill" not in observations:
-                name, call_id, args = "load_weekly_review", "skill", {}
-            elif "base" not in observations:
-                name, call_id, args = (
-                    "retail_sales",
-                    "base",
-                    {
-                        "dimension": "channel",
-                        "period": review_periods["baseline"],
-                        "compareTo": None,
-                    },
-                )
-            elif "current" not in observations:
-                name, call_id, args = (
-                    "retail_sales",
-                    "current",
-                    {
-                        "dimension": "channel",
-                        "period": review_periods["current"],
-                        "compareTo": None,
-                    },
-                )
-            elif "weekly" not in observations:
-                name, call_id, args = "build_weekly_review", "weekly", review_periods
-            else:
-                name, call_id, args = (
-                    "submit_weekly_review",
-                    "report",
-                    {"executionId": observations["weekly"]["executionId"]},
-                )
-        elif "达到" in question and "预算" in question:
-            if "query" not in observations:
-                name, call_id, args = (
-                    "retail_sales",
-                    "query",
-                    {
-                        "dimension": "channel",
-                        "period": PERIODS["baseline"],
-                        "compareTo": PERIODS["current"],
-                    },
-                )
-            else:
-                name, call_id, args = (
-                    "prepare_budget_proposal",
-                    "prepare",
-                    {
-                        "evidenceRefs": [observations["query"]["queryId"]],
-                    },
-                )
-        elif "每周" in question or "工作流" in question or "独立复核" in question:
-            if registered and "生成并执行" not in question and "executed" not in observations:
-                name, call_id, args = (
-                    registered[0],
-                    "executed",
-                    periods_from_question(question).model_dump(),
-                )
-                self.asset_calls.append(name)
-            elif (
-                "find_workflows" in tools
-                and "found" not in observations
-                and "executed" not in observations
-            ):
-                name, call_id, args = "find_workflows", "found", {}
-            elif "executed" not in observations:
-                items = observations.get("found", {}).get("items", [])
-                if items and "生成并执行" not in question:
-                    asset = items[0]
-                    name, call_id, args = (
-                        "reuse_workflow",
-                        "executed",
-                        {
-                            "assetId": asset["assetId"],
-                            "definitionVersion": 1,
-                            "args": periods_from_question(question).model_dump(),
-                        },
-                    )
-                else:
-                    self.generated += 1
-                    name, call_id, args = (
-                        "run_dynamic_workflow",
-                        "executed",
-                        {
-                            "scriptSource": "return }" if self.exercise_script_retry else SOURCE,
-                            "entryContract": "channel_attribution@1",
-                            "args": periods_from_question(question).model_dump(),
-                        },
-                    )
-            elif (
-                observations["executed"].get("code") == "script_failed"
-                and "repaired" not in observations
-            ):
-                assert "重新调用 run_dynamic_workflow" in observations["executed"]["nextAction"]
-                if not self.skipped_repair:
-                    self.skipped_repair = True
-                    return model_result(text="暂未完成", finish="stop")
-                self.generated += 1
-                name, call_id, args = (
-                    "run_dynamic_workflow",
-                    "repaired",
-                    {
-                        "scriptSource": f"```javascript\n{SOURCE}\n```",
-                        "entryContract": "channel_attribution@1",
-                        "args": PERIODS,
-                    },
-                )
-            else:
-                report = observations.get("repaired") or observations["executed"]
-                name, call_id, args = (
-                    "submit_workflow_report",
-                    "report",
-                    {
-                        "executionId": report["executionId"],
-                    },
-                )
-        else:
-            return model_result(text="NEED_PERIOD")
-        assert name in tools, tools
-        return model_result(
-            tool_calls=[
-                ToolCall(
-                    id=call_id, function=ToolCallFunction(name=name, arguments=json.dumps(args))
-                )
-            ],
-            token="fixture",
-            finish="tool_calls",
-        )
+    async def run(self, prepared, value, **kwargs):
+        self.parent_requests.append(value)
+        if not self.results:
+            self.results.append(model_result(text="查询与分析完成。"))
+        return await super().run(prepared, value, **kwargs)
 
 
 def make_executor(
-    assets: WorkflowAssets,
-    retail_dsn: str,
-    scope: TenantScope,
-    *,
-    exercise_script_retry=False,
-    **overrides,
+    assets, retail_dsn, scope, *, exercise_script_retry=False, legacy_approval=False, **overrides
 ):
     models = WorkflowModels(exercise_script_retry)
-    binding = RetailBinding(
-        tenant_id=scope.tenant_id,
-        workspace_id=scope.workspace_id,
-        retail_tenant_id=101,
-        role=urlsplit(retail_dsn).username or "compass_workflow_retail",
-        dsn=SecretStr(retail_dsn),
-    )
+    bindings = ()
+    if retail_dsn:
+        bindings = (
+            AuthorizedDatabaseBinding(
+                scope.tenant_id,
+                scope.workspace_id,
+                urlsplit(retail_dsn).username or "test_reader",
+                SecretStr(retail_dsn),
+            ),
+        )
+
+    async def provider(trusted, control, emit):
+        return (registration(bindings, emit=emit),) if bindings else ()
+
+    options = {
+        key: value
+        for key, value in overrides.items()
+        if key in {"verifiers", "task_verifiers", "autonomy_limits", "tool_loader"}
+    }
     return RunService(
         cast(Any, models),
         cast(Any, FakeRouting(selected_route())),
-        lambda requested: binding if requested == scope else None,
-        autonomy_profiles=(profile(request()),),
-        workflow_assets=assets,
-        budget_campaign_scope=(scope.tenant_id, scope.workspace_id),
-        **overrides,
+        definition=compass_definition(),
+        tools_provider=provider,
+        autonomy_profiles=(),
+        **options,
     ), models
 
 
@@ -293,3 +120,24 @@ def new_retail(admin_url: str) -> str:
             path=f"/compass_retail_test_{suffix}",
         )
     )
+
+
+def setup_legacy_readonly_retail(admin_url: str, dsn: str) -> None:
+    """Extend the small course dataset for legacy read-only scope and pagination tests."""
+    setup_retail(admin_url, dsn)
+    target = urlsplit(dsn)
+    assert target.username and target.username.endswith("_a_east")
+    with psycopg.connect(urlunsplit(urlsplit(admin_url)._replace(path=target.path))) as db:
+        db.execute("UPDATE core.spu SET spu_name = '户外露营101-3' WHERE spu_code = 'SPU3'")
+        db.execute(
+            "INSERT INTO core.sku SELECT 101, series, 2 FROM generate_series(4, 54) AS series"
+        )
+        db.execute("INSERT INTO core.spu VALUES (102, 4, 'SPU4', '外租户样品')")
+        for number in range(47):
+            relation = sql.Identifier("core", f"fixture_{number:02d}")
+            db.execute(sql.SQL("CREATE TABLE {} (sample int)").format(relation))
+            db.execute(
+                sql.SQL("GRANT SELECT ON {} TO {}").format(
+                    relation, sql.Identifier(target.username)
+                )
+            )

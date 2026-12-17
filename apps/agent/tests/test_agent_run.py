@@ -2,12 +2,9 @@
 
 import asyncio
 import base64
-import csv
 import inspect
-import io
 import json
 from collections.abc import AsyncIterator
-from dataclasses import replace
 from types import SimpleNamespace
 from typing import Any, cast
 from unittest.mock import patch
@@ -24,9 +21,9 @@ from compass_agent.api.runs import (
 from compass_agent.llm.contracts import GenerationOutput, ProviderProgress
 from compass_agent.llm.errors import RuntimeFailure
 from compass_agent.llm.litellm_chat import complete_output
-from compass_agent.models.errors import ModelError
 from compass_agent.models.lifecycle import ExecutionTasks
 from compass_agent.routing.service import SelectedRoute
+from compass_agent.runtime.context import compass_definition
 from compass_agent.runtime.control import OwnerKey, RunRegistry
 from compass_agent.runtime.service import RunService
 from compass_agent.runtime.stream import RunWriter
@@ -44,26 +41,21 @@ from compass_agent.schemas import (
     MainModelSelection,
     ModelCapabilities,
     ModelRoute,
-    ProductRunParams,
     RoutingFeatures,
     RoutingMetrics,
     RunCompleted,
     RunEmpty,
     RunFailed,
     RunFinished,
-    RunPeriod,
-    RunProgressEvent,
     RunStarted,
     StepFinished,
     StepFinishedPayload,
     StepStarted,
     StepStartedPayload,
-    StreamExtension,
     TenantScope,
     ToolCall,
     ToolCallFunction,
     ToolDefinition,
-    ToolDeltaEvent,
     ToolFailedPayload,
     ToolFinished,
     ToolFunction,
@@ -71,24 +63,15 @@ from compass_agent.schemas import (
     ToolStartedPayload,
     TrustedContext,
 )
-from compass_agent.settings import RetailRunScopeConfig, Settings
-from compass_agent.tools.builtin.export import ExportCandidate, build_analysis_file
-from compass_agent.tools.builtin.retail.connections import RetailConnections
-from compass_agent.tools.builtin.retail.handler import (
-    RetailBinding,
-    RetailQueryResult,
-    RetailRow,
-    prepare_retail_call,
-    query_retail,
-)
-from compass_agent.tools.contracts import PhaseCanceled, StopRequested, ToolBatchPolicy
-from compass_agent.tools.loader import ToolLoader
+from compass_agent.settings import Settings
+from compass_agent.tools.contracts import PhaseCanceled, StopRequested
 from fastapi import Response
 from fastapi.testclient import TestClient
 from psycopg.pq import TransactionStatus
 from pydantic import SecretStr, ValidationError
-from sqlalchemy import create_engine
 from starlette.requests import Request
+
+from .query_fixtures import provider_for
 
 TENANT_ID = UUID("10000000-0000-0000-0000-000000000001")
 WORKSPACE_ID = UUID("20000000-0000-0000-0000-000000000002")
@@ -120,74 +103,6 @@ def auth_headers(context: TrustedContext, token: str = "run-service-token") -> d
         "Authorization": "Bearer " + token,
         "X-Compass-Context": encoded,
     }
-
-
-def retail_settings() -> Settings:
-    scope = {
-        "tenantId": str(TENANT_ID),
-        "workspaceId": str(WORKSPACE_ID),
-        "release": "retail-dev-20261022b",
-        "contentHash": "7ae26405a71589c98ca8379bec1e1ec1ff77e16232ff2e1bf26b6d4501b8183e",
-        "role": "unit_a_east",
-        "retailTenantId": 101,
-        "schema": "core",
-    }
-    return Settings(
-        compass_retail_run_scope=json.dumps(scope),
-        compass_retail_run_readonly_dsn=SecretStr("postgresql://unused"),
-    )
-
-
-@pytest.mark.parametrize(
-    "role",
-    ["a_east", "Unit_a_east", "unit-a_east", "x" * 57 + "_a_east"],
-)
-def test_retail_scope_rejects_non_manifest_role_identifiers(role: str) -> None:
-    value = json.loads(retail_settings().compass_retail_run_scope)
-    value["role"] = role
-    with pytest.raises(ValidationError):
-        RetailRunScopeConfig.model_validate(value)
-
-
-def binding() -> RetailBinding:
-    return RetailBinding(
-        tenant_id=TENANT_ID,
-        workspace_id=WORKSPACE_ID,
-        role="unit_a_east",
-        retail_tenant_id=101,
-        dsn=SecretStr("postgresql://unused"),
-    )
-
-
-def product_call(call_id: str = "call_product", channel_code: str = "TMALL") -> ToolCall:
-    return ToolCall(
-        id=call_id,
-        function=ToolCallFunction(
-            name="retail_sales",
-            arguments=json.dumps(
-                {
-                    "dimension": "product",
-                    "period": {"start": "2025-10-01", "end": "2025-10-08"},
-                    "compareTo": {"start": "2025-09-01", "end": "2025-09-08"},
-                    "channelCode": channel_code,
-                }
-            ),
-        ),
-    )
-
-
-def product_result() -> RetailQueryResult:
-    return RetailQueryResult(
-        status="ok",
-        dimension="product",
-        params=ProductRunParams(
-            dimension="product",
-            period=RunPeriod(start="2025-10-01", end="2025-10-08"),
-            compareTo=RunPeriod(start="2025-09-01", end="2025-09-08"),
-            channelCode="TMALL",
-        ),
-        rows=(RetailRow("SPU-1", "=危险公式", 1200, 800, -400),),
-    )
 
 
 def test_run_writer_enforces_start_sequence_and_terminal() -> None:
@@ -235,7 +150,7 @@ def test_agent_dispatch_preserves_unknown_tool_for_safe_executor_observation() -
         tools=[
             ToolDefinition(
                 function=ToolFunction(
-                    name="retail_sales",
+                    name="custom_query",
                     parameters={
                         "type": "object",
                         "properties": {"dimension": {"const": "channel"}},
@@ -259,64 +174,6 @@ def test_agent_dispatch_preserves_unknown_tool_for_safe_executor_observation() -
     strict = ProviderProgress(output=output, finish_reason="tool_calls")
     with pytest.raises(RuntimeFailure, match="invalid_tool_arguments"):
         complete_output(request, strict, True)
-
-
-def test_retail_rejects_unknown_invalid_and_unavailable_before_dispatch() -> None:
-    unknown = prepare_retail_call(
-        ToolCall(
-            id="unknown",
-            function=ToolCallFunction(name="shell", arguments='{"x":1}'),
-        ),
-        binding(),
-    )
-    duplicate = prepare_retail_call(
-        ToolCall(
-            id="duplicate",
-            function=ToolCallFunction(
-                name="retail_sales",
-                arguments=(
-                    '{"dimension":"channel","dimension":"channel",'
-                    '"period":{"start":"2025-01-01","end":"2025-01-02"},'
-                    '"compareTo":null}'
-                ),
-            ),
-        ),
-        binding(),
-    )
-    unavailable = prepare_retail_call(product_call(), None)
-    assert unknown.safe_error == "unknown_tool" and unknown.params is None
-    assert duplicate.safe_error == "invalid_parameters" and duplicate.params is None
-    assert unavailable.safe_error == "retail_unavailable"
-    assert isinstance(unavailable.params, ProductRunParams)
-    assert unknown.tool_kind == duplicate.tool_kind == "unavailable"
-    assert unavailable.tool_kind == "retail_sales"
-
-
-def test_legacy_retail_import_failure_never_exposes_scope_or_dsn() -> None:
-    sentinel = "credential-sentinel-never-log"
-    settings = Settings(
-        compass_retail_run_scope='{"unexpected":"' + sentinel + '"}',
-        compass_retail_run_readonly_dsn=SecretStr("postgresql://" + sentinel),
-    )
-    connections = RetailConnections(create_engine("sqlite://"), settings)
-    with pytest.raises(ModelError, match="validation_failed") as error:
-        connections.seed_default(settings)
-    assert sentinel not in str(error.value)
-
-
-def test_csv_is_bom_crlf_formula_safe_and_standard_base64() -> None:
-    step_id = uuid4()
-    run_id = uuid4()
-    result = build_analysis_file(
-        ExportCandidate(step_id, "call_product", product_result()),
-        run_id,
-    )
-    assert result.status == "ready"
-    content = base64.b64decode(result.content_base64, validate=True)
-    assert content.startswith(b"\xef\xbb\xbf") and b"\r\n" in content
-    assert b"'=\xe5\x8d\xb1\xe9\x99\xa9\xe5\x85\xac\xe5\xbc\x8f" in content
-    rows = list(csv.reader(io.StringIO(content.decode("utf-8-sig"))))
-    assert rows[1][-3:] == ["1200", "800", "-400"]
 
 
 def test_final_answer_budget_uses_serialized_json_bytes() -> None:
@@ -438,7 +295,8 @@ def test_agent_generation_observation_stage_resets_after_routing() -> None:
         executor = RunService(
             cast(Any, models),
             cast(Any, FakeRouting(selected_route())),
-            lambda _scope: binding(),
+            tools_provider=provider_for(lambda _scope: binding()),
+            definition=compass_definition(),
         )
         registry = RunRegistry()
         control = registry.register(OwnerKey.from_context(CHAT))
@@ -447,176 +305,6 @@ def test_agent_generation_observation_stage_resets_after_routing() -> None:
 
         assert result.status == "completed"
         assert models.logical_observation_stages == ["inference"]
-
-    asyncio.run(scenario())
-
-
-def test_executor_runs_tools_with_original_ids_continuation_and_csv() -> None:
-    async def scenario():
-        events: list[RunProgressEvent] = []
-
-        class StreamingToolModels(FakeModels):
-            async def run(self, prepared, request, **kwargs):
-                if len(self.results) == 2:
-                    send_delta = kwargs["emit"]
-                    await send_delta(
-                        ToolDeltaEvent(call_id=prepared.call_id, index=0, arguments="{")
-                    )
-                    await send_delta(
-                        ToolDeltaEvent(call_id=prepared.call_id, index=0, arguments="}")
-                    )
-                    preparations = [
-                        event
-                        for event in events
-                        if isinstance(event, StreamExtension)
-                        and event.payload.name == "compass.tool.preparation"
-                    ]
-                    preparing = preparations[-1]
-                    assert isinstance(preparing, StreamExtension)
-                    assert preparing.payload.data["status"] == "preparing"
-                    assert len(preparations) == 1
-                return await super().run(prepared, request, **kwargs)
-
-        models = StreamingToolModels(
-            [
-                model_result(
-                    tool_calls=(
-                        product_call(),
-                        product_call("call_product_other", "POS"),
-                        ToolCall(
-                            id="call_unknown",
-                            function=ToolCallFunction(name="other", arguments="{}"),
-                        ),
-                    ),
-                    token="sealed-continuation",
-                    finish="tool_calls",
-                ),
-                model_result(text="商品 SPU-1 变化最大。", finish="stop"),
-            ]
-        )
-        queried = []
-
-        async def retail(prepared, _control):
-            assert isinstance(prepared.params, ProductRunParams)
-            queried.append((prepared.tool_call_id, prepared.params.channel_code))
-            return replace(product_result(), params=prepared.params)
-
-        executor = RunService(
-            cast(Any, models),
-            cast(Any, FakeRouting(selected_route())),
-            lambda _scope: binding(),
-            retail_query=retail,
-            tool_loader=ToolLoader(policy=ToolBatchPolicy(failure_mode="continue")),
-        )
-        registry = RunRegistry()
-        control = registry.register(OwnerKey.from_context(CHAT))
-        result = await executor.run(run_command(), CHAT, control, events.append)
-        assert result.status == "completed" and result.file.status == "ready"
-        public_nodes = [
-            event
-            for event in events
-            if isinstance(event, StreamExtension)
-            and event.payload.name
-            in {"compass.execution.node", "compass.tool.catalog", "compass.tool.execution"}
-        ]
-        assert any(event.payload.data.get("status") == "preparing" for event in public_nodes)
-        events = [event for event in events if event not in public_nodes]
-        assert result.file.tool_call_id == "call_product_other"
-        assert queried == [("call_product", "TMALL"), ("call_product_other", "POS")]
-        preparing, prepared = events[2:4]
-        assert isinstance(preparing, StreamExtension) and isinstance(prepared, StreamExtension)
-        first_step = events[1]
-        assert isinstance(first_step, StepStarted)
-        assert preparing.payload.name == prepared.payload.name == "compass.tool.preparation"
-        assert preparing.payload.data == {
-            "stepId": first_step.payload.step_id,
-            "toolIndex": 1,
-            "status": "preparing",
-        }
-        assert prepared.payload.data == {**preparing.payload.data, "status": "prepared"}
-        first_start, first_result = events[4:6]
-        assert isinstance(first_start, ToolStarted) and first_start.payload.input_preview
-        assert json.loads(first_start.payload.input_preview)["channelCode"] == "TMALL"
-        assert isinstance(first_result, ToolFinished) and first_result.payload.result_preview
-        assert json.loads(first_result.payload.result_preview)["rows"][0]["code"] == "SPU-1"
-        assert [event.type for event in events] == [
-            "run.routed",
-            "step.started",
-            "stream.extension",
-            "stream.extension",
-            "tool.started",
-            "tool.finished",
-            "tool.started",
-            "tool.finished",
-            "step.finished",
-            "step.started",
-            "step.finished",
-        ]
-        second = models.requests[1][1]
-        assert second.continuation_token == "sealed-continuation"
-        assert [message.role for message in second.messages[-4:]] == [
-            "assistant",
-            "tool",
-            "tool",
-            "tool",
-        ]
-        assert second.messages[-4].model_dump(exclude_none=True)["content"] == ""
-        assert [message.tool_call_id for message in second.messages[-3:]] == [
-            "call_product",
-            "call_product_other",
-            "call_unknown",
-        ]
-        assert json.loads(second.messages[-1].content or "") == {
-            "status": "rejected",
-            "code": "unknown_tool",
-        }
-        assert models.requests[0][2]["expected_binding_version"] == 7
-        assert models.requests[0][2]["deadline"] == control.deadline_at
-
-    asyncio.run(scenario())
-
-
-def test_executor_and_writer_complete_twenty_analysis_rounds() -> None:
-    async def scenario():
-        models = FakeModels(
-            [
-                *(
-                    model_result(
-                        tool_calls=tuple(product_call(f"round-{index}-tool-{n}") for n in range(4)),
-                        token="sealed-continuation",
-                        finish="tool_calls",
-                    )
-                    for index in range(19)
-                ),
-                model_result(text="完成二十轮分析。"),
-            ]
-        )
-
-        async def retail(prepared, _control):
-            return replace(product_result(), params=prepared.params)
-
-        executor = RunService(
-            cast(Any, models),
-            cast(Any, FakeRouting(selected_route())),
-            lambda _scope: binding(),
-            retail_query=retail,
-        )
-        control = RunRegistry().register(OwnerKey.from_context(CHAT))
-        command = run_command()
-        writer = RunWriter(command.request_id, control.id)
-        writer.write(RunStarted(type="run.started", payload=RunEmpty()))
-
-        def emit(event: RunProgressEvent) -> None:
-            writer.write(event)
-
-        result = await executor.run(command, CHAT, control, emit)
-        assert result.status == "completed"
-        assert len(models.requests) == 20 and len(models.requests[-1][1].messages) > 64
-        assert writer.events > 96
-        writer.write(
-            RunFinished(type="run.finished", payload=result, durationMs=control.duration_ms)
-        )
-        assert writer.finished
 
     asyncio.run(scenario())
 
@@ -669,71 +357,6 @@ class FakeConnection:
         self.closed = True
 
 
-def test_retail_cancel_waits_for_query_then_rolls_back_and_closes() -> None:
-    async def scenario():
-        registry = RunRegistry()
-        control = registry.register(OwnerKey.from_context(CHAT))
-        started = asyncio.Event()
-        release = asyncio.Event()
-        connection = FakeConnection(started, release)
-        prepared = prepare_retail_call(product_call(), binding())
-
-        async def connect(_binding, _run_id):
-            return connection
-
-        task = asyncio.create_task(
-            control.perform(lambda: query_retail(prepared, control, connect=connect))
-        )
-        await started.wait()
-        control.request_stop("user")
-        with pytest.raises(StopRequested):
-            await task
-        result = control.commit(
-            RunCompleted(
-                status="completed",
-                finalAnswer="late",
-                file=AnalysisFileNone(status="none"),
-            )
-        )
-        assert result.status == "canceled" and result.cleanup == "confirmed"
-        assert connection.canceled and connection.rolled_back and connection.closed
-        assert connection.cursor_value.closed
-
-    asyncio.run(scenario())
-
-
-def test_retail_failed_cancel_is_confirmed_when_query_then_settles() -> None:
-    class FailedCancelConnection(FakeConnection):
-        async def cancel_safe(self, timeout):
-            assert timeout == 1
-            asyncio.get_running_loop().call_soon(self.release.set)
-            raise RuntimeError("cancel request failed")
-
-    async def scenario():
-        registry = RunRegistry()
-        control = registry.register(OwnerKey.from_context(CHAT))
-        started = asyncio.Event()
-        release = asyncio.Event()
-        connection = FailedCancelConnection(started, release)
-        prepared = prepare_retail_call(product_call(), binding())
-
-        async def connect(_binding, _run_id):
-            return connection
-
-        task = asyncio.create_task(
-            control.perform(lambda: query_retail(prepared, control, connect=connect))
-        )
-        await started.wait()
-        control.request_stop("user")
-        with pytest.raises(StopRequested):
-            await task
-        result = control.commit(RunFailed(status="failed", errorCode="internal_error"))
-        assert result.status == "canceled" and result.cleanup == "confirmed"
-        assert connection.rolled_back and connection.closed
-
-    asyncio.run(scenario())
-
-
 def test_deadline_preserves_unconfirmed_phase_cleanup_receipt() -> None:
     async def scenario():
         registry = RunRegistry()
@@ -750,23 +373,6 @@ def test_deadline_preserves_unconfirmed_phase_cleanup_receipt() -> None:
         result = control.commit(RunFailed(status="failed", errorCode="internal_error"))
         assert result.status == "cleanup_unconfirmed"
         assert result.reason == "deadline"
-
-    asyncio.run(scenario())
-
-
-def test_retail_connect_timeout_is_a_typed_tool_failure() -> None:
-    async def scenario():
-        registry = RunRegistry()
-        control = registry.register(OwnerKey.from_context(CHAT))
-        prepared = prepare_retail_call(product_call(), binding())
-
-        async def connect(_binding, _run_id):
-            raise TimeoutError()
-
-        result = await query_retail(prepared, control, connect=connect)
-        assert result.status == "error"
-        assert result.error_code == "retail_query_timeout"
-        assert control.cleanup_confirmed
 
     asyncio.run(scenario())
 
@@ -1109,7 +715,9 @@ def test_analysis_http_auth_owner_headers_and_body_limit(caplog) -> None:
     executor = ImmediateExecutor()
     caplog.set_level("INFO", logger="compass_agent.api.runs")
     sentinel = "private-question-sentinel"
-    settings = Settings(compass_agent_service_token="run-service-token")
+    settings = Settings(
+        compass_agent_service_token="run-service-token", compass_runtime_state_key=SecretStr("")
+    )
     app.dependency_overrides[get_agent_executor] = lambda: executor
     wrong_purpose = CHAT.model_copy(update={"purpose": "module_read"})
     try:
@@ -1180,3 +788,27 @@ def test_cleanup_unconfirmed_terminal_log_is_code_and_id_only(caplog) -> None:
     )
     assert cancel_record.terminal_status == "cleanup_unconfirmed"
     assert cancel_record.cleanup == "unconfirmed"
+
+
+# Shared authorized-connection fixture; no business tool is loaded by the Runtime.
+def binding():
+    from compass_agent.data_connections.transport import AuthorizedDatabaseBinding
+
+    return AuthorizedDatabaseBinding(
+        TENANT_ID, WORKSPACE_ID, "unit_a_east", SecretStr("postgresql://unused")
+    )
+
+
+def product_call(call_id="call_query", channel_code="POS"):
+    return ToolCall(
+        id=call_id,
+        function=ToolCallFunction(
+            name="database_query",
+            arguments=json.dumps(
+                {
+                    "op": "query",
+                    "sql": "SELECT 1 AS value",
+                }
+            ),
+        ),
+    )

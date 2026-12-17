@@ -1,7 +1,7 @@
 import asyncio
 
 import pytest
-from compass_agent.tools.contracts import PhaseCanceled
+from compass_agent.tools.contracts import PhaseCanceled, ToolRejected
 from compass_agent.workflows.script import WorkflowError, execute_script
 
 from .workflow_fixture import PERIODS, SOURCE
@@ -86,12 +86,17 @@ def test_runner_cancellation_waits_for_child_cleanup():
     asyncio.run(run())
 
 
-def test_direct_budget_intent_and_date_windows():
-    from compass_agent.workflows.service import direct_budget_intent, periods_from_question
+def test_runner_reports_syntax_rejection_before_child_dispatch():
+    async def run():
+        async def dispatch(_profile, _value):
+            pytest.fail("Invalid script dispatched a child")
 
-    assert direct_budget_intent("帮我为课堂活动起草一份广告预算调整提案")
-    assert not direct_budget_intent("先分析渠道，如果达到条件再生成预算调整提案")
-    assert not direct_budget_intent("针对课堂活动先诊断再生成广告预算调整提案")
-    periods = periods_from_question("用 2025-11-17 至 11-23 对比 11-24 至 11-30")
-    assert periods.baseline.end == "2025-11-24"
-    assert periods.current.end == "2025-12-01"
+        with pytest.raises(ToolRejected, match="^invalid_workflow_script$"):
+            await execute_script(
+                'await agent("sub_agent", args); const value = ;',
+                PERIODS,
+                dispatch,
+                remaining=3,
+            )
+
+    asyncio.run(run())

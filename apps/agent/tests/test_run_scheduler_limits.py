@@ -6,6 +6,7 @@ import os
 from pathlib import Path
 from uuid import UUID, uuid4
 
+import compass_agent.tools.builtin.database_query as database_query
 from compass_agent.execution_context import current_execution
 from compass_agent.harness.autonomy import AutonomyBudget, AutonomyLimits
 from compass_agent.llm.admission import ExecutionGate
@@ -16,16 +17,15 @@ from compass_agent.models.secrets import SecretStore
 from compass_agent.models.service import ModelService, create_runtime
 from compass_agent.runtime.diagnostics import RuntimeDiagnostics
 from compass_agent.runtime.entities import AgentAttempt, AgentCheckpoint, AgentStep, ModelAttempt
-from compass_agent.runtime.run_scheduler import WorkerIdentity
+from compass_agent.runtime.run_scheduler import ConsumerSlot
 from compass_agent.schemas import CallResponse, RunAutonomyResult, RunFailed, TenantScope
 from compass_agent.settings import AutonomyModelProfile
-from compass_agent.tools.builtin.retail import handler as retail_handler
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from .provider_fixture import ProviderFixture
 from .test_database_tools_integration import targets as targets
-from .test_durable_case_matrix import retail_case
+from .test_durable_case_matrix import generic_case
 from .test_durable_runtime_integration import command
 from .test_models import ORIGINS, create, generate
 from .test_run_scheduler_integration import (
@@ -62,22 +62,22 @@ async def complete_successor(runtime, worker, context):
 
 def test_m6_tool_budget_stops_after_one_real_sql_and_releases_slot(engine, monkeypatch):
     physical_reads = []
-    actual_query = retail_handler._query_retail_live
+    actual_query = database_query._query_database_live
 
-    async def audited_query(prepared, control, **kwargs):
-        physical_reads.append(prepared.tool_call_id)
-        return await actual_query(prepared, control, **kwargs)
+    async def audited_query(prepared, binding, control, **kwargs):
+        physical_reads.append(prepared.id)
+        return await actual_query(prepared, binding, control, **kwargs)
 
-    monkeypatch.setattr(retail_handler, "_query_retail_live", audited_query)
+    monkeypatch.setattr(database_query, "_query_database_live", audited_query)
 
     async def scenario():
         context = owner()
         assert isinstance(context.scope, TenantScope)
         async with runtime_service(engine, compass_runtime_max_active=1) as runtime:
-            executor, models, request = retail_case("tool-budget")
+            executor, models, request = generic_case("tool-budget", trusted=context)
             run_id = UUID(runtime.store.submit(request, context)["runId"])
             await runtime.publisher.flush(run_id)
-            worker = WorkerIdentity("budget-worker", uuid4())
+            worker = ConsumerSlot("budget-worker", uuid4())
             grant = await claim(runtime, worker, run_id)
             result, checkpoints = await advance_to_boundary_stop(
                 runtime, worker, grant, executor, context
@@ -100,7 +100,14 @@ def test_m6_tool_budget_stops_after_one_real_sql_and_releases_slot(engine, monke
             outcome = results[0]
             assert outcome.outcome == "budget_exhausted" and outcome.reason == "max_tool_calls"
             assert outcome.budget.tools.used == outcome.budget.tools.limit == 1
-            assert len(outcome.partial) == 1 and outcome.partial[0].tool_call_id == "c"
+            observed = [
+                packet.event.payload.value.event
+                for packet in snapshot.packets
+                if packet.event.type == "view.upsert"
+                and packet.event.payload.kind == "timeline"
+                and packet.event.payload.value.event.type == "tool.finished"
+            ]
+            assert len(observed) == 1 and observed[0].payload.tool_call_id == "c"
             with Session(engine) as tx:
                 attempts = tx.scalars(
                     select(AgentAttempt).where(AgentAttempt.run_id == run_id)
@@ -209,7 +216,7 @@ def test_m6_model_timeout_retains_unknown_usage_without_retry_and_releases_clean
         async with runtime_service(engine, compass_runtime_max_active=1) as runtime:
             run_id = UUID(runtime.store.submit(command(), context)["runId"])
             await runtime.publisher.flush(run_id)
-            worker = WorkerIdentity("timeout-worker", uuid4())
+            worker = ConsumerSlot("timeout-worker", uuid4())
             grant = await claim(runtime, worker, run_id)
             result, checkpoints = await advance_to_boundary_stop(
                 runtime, worker, grant, TimeoutRunner(), context

@@ -65,11 +65,3 @@
 后续首页补充：分析首页新增第 18 课提示词卡片，包含 Python 分析绘图、同轮多工具查询、本人 MCP 销售查询。Web lint、typecheck、111 项单测通过；浏览器检查覆盖三个问题的预填、键盘聚焦、工作流选择清除，以及桌面和 390 px 窄屏。临时验证服务已停止。
 
 本次未提交或推送代码，未更新 BRIEF Phase 和 ROADMAP 阶段。
-
-## 2026-11-15 独立课程节点复验
-
-基线为 `compass/L17-complete`，数据库迁移到 `0008_tool_runtime.py`。保留课程已有的计划开关、模型轮次与时限约束。Home 登记独立技术阅读页，Feature 根目录保存离线学习包。
-
-- `pnpm check`、`pnpm build`、Agent SQL 一致性检查、Home 课次资源测试与生成均通过。
-- 专用 PostgreSQL 与 Docker OpenSandbox/NFS 集成共 53 项通过，覆盖数据库权限、Workflow、MCP、计算与取件、取消和超时、控制面重启、NAS 故障及回收。发布版 Retail `a_east` 的 5 项专用测试沿用历史实施记录。
-- Chromium 复验先列计划预设与 Todo 面板。解压后的技术页通过 375～1440 px 离线检查，目录、搜索、代码复制、图表缩放及 SVG 导出可操作。

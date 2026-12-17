@@ -1,6 +1,7 @@
 """Accepted execution results and explicit recovery boundaries, independent of HTTP."""
 
 import asyncio
+import logging
 from collections.abc import Awaitable, Callable
 from contextvars import ContextVar
 from hashlib import sha256
@@ -25,6 +26,9 @@ from compass_agent.runtime.entities import (
 )
 from compass_agent.runtime.private_state import digest
 from compass_agent.runtime.store import now
+from compass_agent.tools.contracts import PhaseCanceled
+
+logger = logging.getLogger(__name__)
 
 
 class BoundaryYield(BaseException):
@@ -75,15 +79,20 @@ class ExecutionJournal:
         self.model_secrets = None
         self.flush_progress: Callable[[], Awaitable[None]] | None = None
         self.pending_proposal = None
-        self.approved_proposal = None
-        self.approved_proposals = []
+        self.approved_proposal: dict | None = None
+        self.approved_proposals: list[dict] = []
         self.completed_deliveries: dict[str, int] = {}
         self.fault: Callable[[str, UUID], Awaitable[None]] | None = None
         self.text_message = None
         self.text_lock = asyncio.Lock()
         self.pending_drafts = []
         self.active_started = monotonic()
-        self.active_base = store.read_run(run_id).active_ms
+        run = store.read_run(run_id)
+        self.scheduled = bool(run.config_snapshot.get("schedule"))
+        self.schedule_tools = store.distributed and "budget" in run.config_snapshot
+        self.active_base = run.active_ms
+        # Preserve the original model request fingerprint when an older Run resumes.
+        self.deepseek_thinking = run.config_snapshot.get("deepseekThinking", False)
         self.state_providers = {}
 
     def business_state(self):
@@ -118,9 +127,23 @@ class ExecutionJournal:
         )
         return TypeAdapter(dict).dump_python(value, mode="json")
 
-    def freeze_catalog(self, registry):
+    def catalog_declarations(self):
+        with Session(self.store.engine) as tx:
+            rows = tx.scalars(
+                select(AgentToolBinding)
+                .where(AgentToolBinding.run_id == self.run_id)
+                .order_by(AgentToolBinding.created_at, AgentToolBinding.id)
+            ).all()
+            if not rows:
+                return None
+            # Preserve model-visible ordering via the original catalog traversal order.
+            rows = sorted(rows, key=lambda row: int(row.binding.get("catalogOrdinal", 0)))
+            return {row.alias: (row.declaration, row.binding) for row in rows}
+
+    def freeze_catalog(self, registry, *, asset_names=None):
         from dataclasses import asdict
 
+        asset_names = asset_names or {}
         with self.store.transaction() as tx:
             _, run = self.store.lock(tx, self.run_id)
             self.store.require_epoch(run, self.epoch)
@@ -132,12 +155,17 @@ class ExecutionJournal:
             }
             if existing and set(existing) != set(registry.entries):
                 raise RecoveryStop("tool_catalog_changed")
-            for name, tool in registry.entries.items():
+            for ordinal, (name, tool) in enumerate(registry.entries.items()):
                 declaration = tool.definition.model_dump(mode="json") if tool.definition else {}
                 binding, policy = self.binding_snapshot(tool), asdict(tool.policy)
+                if name in asset_names:
+                    binding["workflowName"] = asset_names[name]
                 if name in existing:
                     row = existing[name]
-                    if (row.declaration, row.binding, row.policy) != (declaration, binding, policy):
+                    previous = {
+                        key: value for key, value in row.binding.items() if key != "catalogOrdinal"
+                    }
+                    if (row.declaration, previous, row.policy) != (declaration, binding, policy):
                         raise RecoveryStop("tool_catalog_changed")
                     continue
                 tx.add(
@@ -152,7 +180,7 @@ class ExecutionJournal:
                         config_revision=binding.get("revision"),
                         declaration=declaration,
                         schema_sha256=digest(declaration),
-                        binding=binding,
+                        binding={**binding, "catalogOrdinal": ordinal},
                         policy=policy,
                         created_at=now(),
                     )
@@ -182,10 +210,10 @@ class ExecutionJournal:
 
         RuntimeResources(self.store).artifact(self, ref, content)
 
-    def draft(self, detail):
+    def draft(self, detail, *, step_id=None):
         from compass_agent.runtime.resources import RuntimeResources
 
-        return RuntimeResources(self.store).offer(self, detail)
+        return RuntimeResources(self.store).offer(self, detail, step_id=step_id)
 
     async def text_delta(self, value):
         if self.store.scheduler or not value:
@@ -234,13 +262,18 @@ class ExecutionJournal:
                     },
                 )
 
-    def workflow(self, source, args):
+    def workflow(self, source, args, *, parent_model_step=None):
         from compass_agent.execution_context import execution_path
 
         key = str(self.identifier(execution_path.get() + "/workflow"))
         with self.store.transaction() as tx:
             _, run = self.store.lock(tx, self.run_id)
             self.store.require_epoch(run, self.epoch)
+            parent = self.parent.get() or (
+                uuid5(run.id, "step:root/model:" + str(parent_model_step))
+                if parent_model_step is not None
+                else None
+            )
             snapshot = {
                 "source": source,
                 "args": args,
@@ -252,9 +285,19 @@ class ExecutionJournal:
             }
             identifier = uuid5(run.id, "workflow:" + key)
             step = tx.get(AgentStep, identifier)
+            saved = None
             if step:
                 if step.definition_snapshot != snapshot:
                     raise RecoveryStop("workflow_replay_mismatch")
+                if step.accepted_attempt_id:
+                    attempt = tx.get(AgentAttempt, step.accepted_attempt_id)
+                    if attempt is None or attempt.output_content is None:
+                        raise RecoveryStop("checkpoint_corrupt")
+                    saved = self.store.private.open(
+                        run.id, "attempt-output", attempt.output_content
+                    )
+                    if digest(saved) != attempt.output_sha256:
+                        raise RecoveryStop("checkpoint_corrupt")
             else:
                 ordinal = (
                     tx.scalar(select(func.max(AgentStep.ordinal)).where(AgentStep.run_id == run.id))
@@ -264,6 +307,7 @@ class ExecutionJournal:
                     AgentStep(
                         id=identifier,
                         run_id=run.id,
+                        parent_step_id=parent,
                         node_key="workflow:" + key,
                         kind="workflow",
                         ordinal=ordinal + 1,
@@ -282,9 +326,32 @@ class ExecutionJournal:
             ).all()
             return {
                 "key": key,
+                "stepId": identifier,
+                "snapshot": snapshot,
                 "clock": snapshot["clock"],
                 "deliveryOrder": [int(row[0].rsplit(":", 1)[1]) for row in calls],
+                "saved": saved,
             }
+
+    async def workflow_result(self, workflow, args, result, *, rejection=None):
+        prepared = await asyncio.to_thread(
+            self.prepare,
+            "workflow",
+            "workflow:" + workflow["key"],
+            args,
+            workflow["snapshot"],
+        )
+        await self.host_result(prepared, result, notify=False, rejection=rejection)
+
+    async def subagent_begin(self, key, prompt, model_step):
+        token = None
+        if self.parent.get() is None:
+            token = self.parent.set(uuid5(self.run_id, "step:root/model:" + str(model_step)))
+        try:
+            return await asyncio.to_thread(self.prepare, "subagent", key, {"prompt": prompt}, None)
+        finally:
+            if token is not None:
+                self.parent.reset(token)
 
     async def host_begin(self, workflow, number, inputs):
         return await asyncio.to_thread(
@@ -333,16 +400,18 @@ class ExecutionJournal:
         await self.publisher.flush(self.run_id)
         return accepted["payload"]
 
-    async def host_result(self, prepared, value):
+    async def host_result(self, prepared, value, *, notify=True, rejection=None):
         step_id, attempt_id, saved = prepared
         wrapped = {"result": value, "budget": {}, "continuation": None}
+        if rejection is not None:
+            wrapped["rejection"] = rejection
         if saved is not None:
             if digest(saved) != digest(wrapped):
                 raise RecoveryStop("workflow_replay_mismatch")
             return
         await asyncio.to_thread(self.dispatched, attempt_id)
         await asyncio.to_thread(self.accept, step_id, attempt_id, wrapped, self.business_state())
-        if self.fault:
+        if self.fault and notify:
             await self.fault("host_result_committed", self.run_id)
 
     async def gate(self):
@@ -379,6 +448,31 @@ class ExecutionJournal:
                 if step.input_sha256 != request_digest or step.definition_snapshot != (
                     definition or {}
                 ):
+                    changes = []
+                    if kind == "model" and step.accepted_attempt_id:
+                        attempt = tx.get(AgentAttempt, step.accepted_attempt_id)
+                        if attempt:
+                            refs = attempt.receipt.get("inputMessageRefs", [])
+                            messages = inputs.get("request", {}).get("messages", [])
+                            changes = [
+                                str(index + 1)
+                                for index, (ref, message) in enumerate(
+                                    zip(refs, messages, strict=False)
+                                )
+                                if ref != str(uuid5(run.id, "context:" + digest(message)))
+                            ]
+                            if len(refs) != len(messages):
+                                changes.append("count")
+                    logger.warning(
+                        "analysis.checkpoint.mismatch run_id=%s step_id=%s kind=%s "
+                        "input_changed=%s definition_changed=%s message_positions=%s",
+                        run.id,
+                        step.id,
+                        kind,
+                        step.input_sha256 != request_digest,
+                        step.definition_snapshot != (definition or {}),
+                        changes,
+                    )
                     raise ModelError("workflow_replay_mismatch", 409)
                 if step.accepted_attempt_id:
                     attempt = tx.get(AgentAttempt, step.accepted_attempt_id)
@@ -437,7 +531,9 @@ class ExecutionJournal:
                 execution_epoch=self.epoch,
                 status="prepared",
                 input_content=self.store.private.seal(run.id, "attempt-input", inputs),
-                receipt={"actionId": inputs["actionId"]} if inputs.get("actionId") else {},
+                receipt={"actionId": inputs["actionId"]}
+                if kind == "tool" and inputs.get("actionId")
+                else {},
                 budget_receipt={},
                 created_at=now(),
             )
@@ -504,142 +600,227 @@ class ExecutionJournal:
 
     def accept(self, step_id, attempt_id, value, business_state=None, *, boundary=False):
         self.publisher.require_owner()
-        states = business_state or {}
         with self.store.transaction() as tx:
             session, run = self.store.lock(tx, self.run_id)
-            self.store.require_epoch(run, self.epoch)
+            return self.accept_in_transaction(
+                tx,
+                session,
+                run,
+                step_id,
+                attempt_id,
+                value,
+                business_state=business_state,
+                boundary=boundary,
+            )
+
+    def accept_in_transaction(
+        self,
+        tx,
+        session,
+        run,
+        step_id,
+        attempt_id,
+        value,
+        *,
+        business_state=None,
+        boundary=False,
+        expected_attempt_status="dispatched",
+    ):
+        states = business_state or {}
+        self.store.require_epoch(run, self.epoch)
+        step, attempt = tx.get(AgentStep, step_id), tx.get(AgentAttempt, attempt_id)
+        if self.store.distributed and self.store.scheduler:
+            active_ms = self.store.scheduler.active_at_boundary(
+                tx, run, boundary and step.parent_step_id is None
+            )
+        else:
             run.active_ms = max(
                 run.active_ms, self.active_base + int((monotonic() - self.active_started) * 1000)
             )
-            step, attempt = tx.get(AgentStep, step_id), tx.get(AgentAttempt, attempt_id)
-            if attempt.status != "dispatched":
-                raise ModelError("attempt_conflict", 409)
-            continuations = {}
-            if run.checkpoint_no:
-                previous = tx.get(AgentCheckpoint, (run.id, run.checkpoint_no))
-                if previous and previous.continuation_state:
-                    continuations = self.store.private.open(
-                        run.id, "continuations", previous.continuation_state
-                    )
-            if value.get("continuation") is not None:
-                continuations[str(attempt.id)] = value["continuation"]
-                value = {**value, "continuation": None}
-            attempt.output_content = self.store.private.seal(run.id, "attempt-output", value)
-            attempt.output_sha256 = digest(value)
-            attempt.status, attempt.finished_at = "completed", now()
-            if attempt.receipt.get("actionId"):
-                action = tx.get(AgentAction, UUID(attempt.receipt["actionId"]))
-                if action is None or action.run_id != run.id:
-                    raise RecoveryStop("action_conflict")
-                result = value["result"]
-                action.state = (
-                    "unknown"
-                    if result.get("cleanup") == "unconfirmed"
-                    else "applied"
-                    if result.get("status") in {"ok", "empty"}
-                    else "denied"
+            active_ms = run.active_ms
+        if attempt.status != expected_attempt_status:
+            raise ModelError("attempt_conflict", 409)
+        continuations = {}
+        if run.checkpoint_no:
+            previous = tx.get(AgentCheckpoint, (run.id, run.checkpoint_no))
+            if previous and previous.continuation_state:
+                continuations = self.store.private.open(
+                    run.id, "continuations", previous.continuation_state
                 )
-                action.receipt = {
-                    "attemptId": str(attempt.id),
-                    "status": result.get("status"),
-                    "cleanup": result.get("cleanup"),
-                    "outputDigest": digest(result),
-                }
-                action.updated_at = now()
-            attempt.budget_receipt = value.get("budget", {})
-            attempt.delivery_no = (
-                tx.scalar(
-                    select(func.max(AgentAttempt.delivery_no)).where(AgentAttempt.run_id == run.id)
-                )
-                or 0
-            ) + 1
-            step.accepted_attempt_id, step.status, step.finished_at = attempt.id, "completed", now()
-            step.revision += 1
-            box = self.store.outbox(tx, session, run, [])
-            tx.flush()
-            accepted = tx.scalars(
-                select(AgentAttempt).where(
-                    AgentAttempt.run_id == run.id, AgentAttempt.status == "completed"
-                )
-            ).all()
-            refs = [
-                {"stepId": str(a.step_id), "attemptId": str(a.id), "outputDigest": a.output_sha256}
-                for a in accepted
-            ]
-            position = {
-                "schemaVersion": 1,
-                "nextNode": "journal-replay",
-                "lastStepId": str(step.id),
-            }
-            number = (run.checkpoint_no or 0) + 1
-            private = {
-                "schemaVersion": 1,
-                "accepted": refs,
-                "states": {path: state["verifier"] for path, state in states.items()},
-            }
-            checkpoint = AgentCheckpoint(
-                run_id=run.id,
-                number=number,
-                schema_version=1,
-                boundary_outbox_id=box.id,
-                position=position,
-                completed_refs=refs,
-                message_refs=[
-                    str(v)
-                    for v in tx.scalars(
-                        select(AgentMessage.id).where(AgentMessage.run_id == run.id)
-                    )
-                ],
-                tool_binding_refs=[
-                    str(v)
-                    for v in tx.scalars(
-                        select(AgentToolBinding.id).where(AgentToolBinding.run_id == run.id)
-                    )
-                ],
-                artifact_refs=[
-                    {"id": str(v.id), "sha256": v.sha256}
-                    for v in tx.scalars(select(AgentArtifact).where(AgentArtifact.run_id == run.id))
-                ],
-                plan_state={
-                    "schemaVersion": 1,
-                    "states": {path: state["plan"] for path, state in states.items()},
-                },
-                verifier_state=self.store.private.seal(run.id, "verifier", private),
-                continuation_state=self.store.private.seal(run.id, "continuations", continuations),
-                budget_state={
-                    "schemaVersion": 1,
-                    "activeMs": run.active_ms,
-                    "receipts": [{"attemptId": str(v.id), **v.budget_receipt} for v in accepted],
-                    "states": {path: state["budget"] for path, state in states.items()},
-                },
-                pending_calls=[
-                    str(v)
-                    for v in tx.scalars(
-                        select(AgentAttempt.id).where(
-                            AgentAttempt.run_id == run.id,
-                            AgentAttempt.status.in_(["prepared", "dispatched", "unknown"]),
-                        )
-                    )
-                ],
-                state_sha256="",
-                created_at=now(),
+        if value.get("continuation") is not None:
+            continuations[str(attempt.id)] = value["continuation"]
+            value = {**value, "continuation": None}
+        attempt.output_content = self.store.private.seal(run.id, "attempt-output", value)
+        attempt.output_sha256 = digest(value)
+        attempt.status, attempt.finished_at = "completed", now()
+        if attempt.receipt.get("actionId"):
+            action = tx.get(AgentAction, UUID(attempt.receipt["actionId"]))
+            if action is None or action.run_id != run.id:
+                raise RecoveryStop("action_conflict")
+            result = value["result"]
+            action.state = (
+                "unknown"
+                if result.get("cleanup") == "unconfirmed"
+                else "applied"
+                if result.get("status") in {"ok", "empty"}
+                else "denied"
             )
-            checkpoint.state_sha256 = checkpoint_digest(checkpoint)
-            tx.add(checkpoint)
-            run.checkpoint_no = number
-            self.last_attempt = attempt.id
-            if boundary and self.store.scheduler:
-                return self.store.scheduler.accepted_boundary(tx, run, step)
-            return False
+            action.receipt = {
+                "attemptId": str(attempt.id),
+                "status": result.get("status"),
+                "cleanup": result.get("cleanup"),
+                "outputDigest": digest(result),
+            }
+            action.updated_at = now()
+        attempt.budget_receipt = value.get("budget", {})
+        attempt.delivery_no = (
+            tx.scalar(
+                select(func.max(AgentAttempt.delivery_no)).where(AgentAttempt.run_id == run.id)
+            )
+            or 0
+        ) + 1
+        step.accepted_attempt_id = attempt.id
+        step.status = "failed" if value.get("rejection") else "completed"
+        step.finished_at = now()
+        step.revision += 1
+        box = self.store.outbox(tx, session, run, [])
+        tx.flush()
+        accepted = tx.scalars(
+            select(AgentAttempt).where(
+                AgentAttempt.run_id == run.id, AgentAttempt.status == "completed"
+            )
+        ).all()
+        refs = [
+            {"stepId": str(a.step_id), "attemptId": str(a.id), "outputDigest": a.output_sha256}
+            for a in accepted
+        ]
+        position = {
+            "schemaVersion": 1,
+            "nextNode": "journal-replay",
+            "lastStepId": str(step.id),
+        }
+        number = (run.checkpoint_no or 0) + 1
+        private = {
+            "schemaVersion": 1,
+            "accepted": refs,
+            "states": {path: state["verifier"] for path, state in states.items()},
+        }
+        checkpoint = AgentCheckpoint(
+            run_id=run.id,
+            number=number,
+            schema_version=1,
+            boundary_outbox_id=box.id,
+            position=position,
+            completed_refs=refs,
+            message_refs=[
+                str(v)
+                for v in tx.scalars(select(AgentMessage.id).where(AgentMessage.run_id == run.id))
+            ],
+            tool_binding_refs=[
+                str(v)
+                for v in tx.scalars(
+                    select(AgentToolBinding.id).where(AgentToolBinding.run_id == run.id)
+                )
+            ],
+            artifact_refs=[
+                {"id": str(v.id), "sha256": v.sha256}
+                for v in tx.scalars(select(AgentArtifact).where(AgentArtifact.run_id == run.id))
+            ],
+            plan_state={
+                "schemaVersion": 1,
+                "states": {path: state["plan"] for path, state in states.items()},
+            },
+            verifier_state=self.store.private.seal(run.id, "verifier", private),
+            continuation_state=self.store.private.seal(run.id, "continuations", continuations),
+            budget_state={
+                "schemaVersion": 1,
+                "activeMs": active_ms,
+                "receipts": [{"attemptId": str(v.id), **v.budget_receipt} for v in accepted],
+                "states": {path: state["budget"] for path, state in states.items()},
+            },
+            pending_calls=[
+                str(v)
+                for v in tx.scalars(
+                    select(AgentAttempt.id).where(
+                        AgentAttempt.run_id == run.id,
+                        AgentAttempt.status.in_(["prepared", "dispatched", "unknown"]),
+                    )
+                )
+            ],
+            state_sha256="",
+            created_at=now(),
+        )
+        checkpoint.state_sha256 = checkpoint_digest(checkpoint)
+        tx.add(checkpoint)
+        run.checkpoint_no = number
+        self.last_attempt = attempt.id
+        if boundary and self.store.scheduler:
+            return self.store.scheduler.accepted_boundary(tx, run, step)
+        return False
 
-    def unknown(self, attempt_id):
+    def unknown(self, attempt_id, *, sandbox_execution_id=None):
         with self.store.transaction() as tx:
             _, run = self.store.lock(tx, self.run_id)
-            if run.execution_epoch != self.epoch:
+            attempt = tx.get(AgentAttempt, attempt_id)
+            if attempt is None or attempt.run_id != run.id or attempt.execution_epoch != self.epoch:
+                return
+            if run.status == "cancelling" and sandbox_execution_id:
+                attempt.receipt = {**attempt.receipt, "sandboxExecutionId": sandbox_execution_id}
+            if run.execution_epoch == self.epoch and attempt.status == "dispatched":
+                attempt.status, attempt.error_code = "unknown", "execution_unknown"
+
+    def confirm_canceled_attempt(self, attempt_id, *, before_dispatch=False):
+        # A fenced callback may confirm cleanup, but cannot commit output or a checkpoint.
+        with self.store.transaction() as tx:
+            _, run = self.store.lock(tx, self.run_id)
+            if run.status != "cancelling":
                 return
             attempt = tx.get(AgentAttempt, attempt_id)
-            if attempt and attempt.status == "dispatched":
-                attempt.status, attempt.error_code = "unknown", "execution_unknown"
+            if (
+                attempt is None
+                or attempt.run_id != run.id
+                or attempt.execution_epoch != self.epoch
+                or attempt.status not in {"prepared", "dispatched", "unknown", "incomplete"}
+            ):
+                return
+            action_id = attempt.receipt.get("actionId")
+            if action_id:
+                if not before_dispatch:
+                    return
+                action = tx.get(AgentAction, UUID(action_id))
+                if action and action.run_id == run.id and action.state in {"pending", "unknown"}:
+                    action.state, action.updated_at = "denied", now()
+            attempt.status, attempt.finished_at = "canceled", now()
+            attempt.error_code = "user_canceled"
+
+    async def local_read(self, key, inputs, operation):
+        step, attempt, saved = await asyncio.to_thread(
+            self.prepare, "tool", key, inputs, {"environment": "in_process"}
+        )
+        if saved is not None:
+            return saved["result"]
+        await self.gate()
+        result = await operation()
+        state = self.business_state()
+
+        def accept():
+            with self.store.transaction() as tx:
+                session, run = self.store.lock(tx, self.run_id)
+                return self.accept_in_transaction(
+                    tx,
+                    session,
+                    run,
+                    step,
+                    attempt,
+                    {"result": result, "continuation": None, "budget": {}},
+                    business_state=state,
+                    boundary=True,
+                    expected_attempt_status="prepared",
+                )
+
+        if await asyncio.to_thread(accept):
+            raise BoundaryYield()
+        return result
 
     async def call(
         self, kind, key, inputs, operation, result_type, *, definition=None, budget=None
@@ -661,17 +842,39 @@ class ExecutionJournal:
             before = {name: getattr(budget, name) for name in budget_fields} if budget else {}
             await self.gate()
         except asyncio.CancelledError:
-            from compass_agent.tools.contracts import PhaseCanceled
-
             # Only local admission and replay ran; the physical dispatch intent has
             # not been committed and operation() has never been invoked.
             raise PhaseCanceled(cleanup_confirmed=True) from None
-        await asyncio.to_thread(self.dispatched, attempt_id)
+        dispatch = asyncio.create_task(asyncio.to_thread(self.dispatched, attempt_id))
+        try:
+            await asyncio.shield(dispatch)
+        except asyncio.CancelledError:
+            try:
+                await dispatch
+            except ModelError as error:
+                if error.code not in {"execution_fenced", "lease_lost", "run_stopped"}:
+                    raise
+            await asyncio.to_thread(self.confirm_canceled_attempt, attempt_id, before_dispatch=True)
+            raise PhaseCanceled(cleanup_confirmed=True) from None
         parent_token, attempt_token = self.parent.set(step_id), self.active_attempt.set(attempt_id)
+        tool_finished = False
+        sandbox_execution_id = None
         try:
             with execution_scope(key, absolute=True):
                 result = await operation()
             encoded = adapter.dump_python(result, mode="json")
+            if kind == "tool":
+                receipts = encoded if isinstance(encoded, list) else [encoded]
+                tool_finished = all(
+                    isinstance(receipt, dict)
+                    and receipt.get("cleanup") in {"confirmed", "not_started", "remote_managed"}
+                    for receipt in receipts
+                )
+                if (
+                    isinstance(encoded, dict)
+                    and encoded.get("reason_code") == "sandbox_cleanup_unconfirmed"
+                ):
+                    sandbox_execution_id = encoded.get("execution_id")
             continuation = None
             if (
                 isinstance(encoded, dict)
@@ -697,8 +900,16 @@ class ExecutionJournal:
                     await self.flush_progress()
                 raise BoundaryYield()
             return result
-        except BaseException:
-            await asyncio.shield(asyncio.to_thread(self.unknown, attempt_id))
+        except BaseException as error:
+            if tool_finished or (
+                kind == "tool" and isinstance(error, PhaseCanceled) and error.cleanup_confirmed
+            ):
+                await asyncio.to_thread(self.confirm_canceled_attempt, attempt_id)
+            await asyncio.shield(
+                asyncio.to_thread(
+                    self.unknown, attempt_id, sandbox_execution_id=sandbox_execution_id
+                )
+            )
             raise
         finally:
             self.parent.reset(parent_token)

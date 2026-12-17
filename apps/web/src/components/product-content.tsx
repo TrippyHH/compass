@@ -7,13 +7,37 @@ import { AnalysisWorkflows } from "./analysis-workflows";
 import { UiGuide } from "./ui/guide";
 import { Blocks, CircleAlert } from "lucide-react";
 import { RetailConnectionPage } from "@/features/data/retail-connection-page";
+import { AutomationsPage } from "@/features/automations/page";
 import { ModelsPages } from "@/features/models/pages";
+import type { WorkflowAssetRef } from "@/client/analysis-run";
+import { isModelContract } from "@/contracts/model-contract";
+
+function workflowSelection(viewKey: string) {
+  const query = new URL(viewKey, "https://compass.local").searchParams;
+  const value = query.get("workflow");
+  if (query.has("session") || !value || value.length > 1024) return undefined;
+  try {
+    const selected = JSON.parse(value) as { name?: unknown; ref?: unknown } | null;
+    if (
+      typeof selected?.name === "string" &&
+      selected.name.trim().length > 0 &&
+      selected.name.length <= 80 &&
+      isModelContract("WorkflowAssetRef", selected.ref)
+    )
+      return { name: selected.name, ref: selected.ref as WorkflowAssetRef };
+  } catch {
+    return undefined;
+  }
+}
+
 export function ProductContent({ payload }: { payload: PagePayload }) {
   const { page, session } = payload;
   const { tenantId, workspaceId } = session.scope;
   const content =
     page.section === "analysis" ? (
-      <AnalysisComposer payload={payload} />
+      <AnalysisComposer payload={payload} workflow={workflowSelection(payload.viewKey)} />
+    ) : page.section === "automations" && tenantId && workspaceId ? (
+      <AutomationsPage payload={payload} scope={{ tenantId, workspaceId }} />
     ) : page.id === "plugins-workflows" ? (
       <section className="workflow-library" aria-label="Workflow">
         {tenantId &&
@@ -22,7 +46,6 @@ export function ProductContent({ payload }: { payload: PagePayload }) {
         session.capabilities.includes("module.analysis") ? (
           <AnalysisWorkflows
             scope={{ tenantId, workspaceId }}
-            allowed
             analysisHref={session.navigation.find((entry) => entry.id === "analysis-new")?.href}
           />
         ) : (

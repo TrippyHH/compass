@@ -3,7 +3,12 @@
   "extends": ["//"],
   "tasks": {
     "test:e2e": {
-      "passThroughEnv": ["$TURBO_EXTENDS$", "WEB_TEST_WORKFLOW", "WEB_TEST_TOOL_RUNTIME"]
+      "passThroughEnv": [
+        "$TURBO_EXTENDS$",
+        "WEB_TEST_WORKFLOW",
+        "WEB_TEST_TOOL_RUNTIME",
+        "DURABLE_MATRIX_FILE"
+      ]
     },
     "build": {
       "dependsOn": ["^build", "//#contracts"]

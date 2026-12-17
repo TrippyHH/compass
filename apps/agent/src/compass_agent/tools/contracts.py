@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import json
-from collections.abc import Awaitable, Callable, Mapping
+from collections.abc import Awaitable, Callable, MutableMapping
 from dataclasses import dataclass, field
 from typing import Any, Literal, Protocol
 from uuid import UUID
@@ -164,7 +164,7 @@ class ToolExecutionEvent:
     elapsed_ms: int
     reason_code: str | None = None
     environment_id: str | None = None
-    output_preview: str | None = None
+    output_json: str | None = field(default=None, repr=False)
 
 
 @dataclass(frozen=True, slots=True)
@@ -184,10 +184,10 @@ class ToolExecutionContext:
     budget: ToolBudget
     visible_names: frozenset[str]
     caller: Literal["model", "workflow"] = "model"
-    sources: Mapping[str, AuthorizedInput] = field(default_factory=dict, repr=False)
+    sources: MutableMapping[str, AuthorizedInput] = field(default_factory=dict, repr=False)
     emit: Callable[[ToolExecutionEvent], None] = field(default=lambda _: None, repr=False)
     call_id: str = ""
-    on_start: Callable[[str], None] = field(default=lambda _: None, repr=False)
+    on_start: Callable[[PreparedToolCall], None] = field(default=lambda _: None, repr=False)
 
     @property
     def owner(self) -> tuple[UUID, UUID, UUID]:
@@ -236,6 +236,12 @@ class ToolBackend(Protocol):
 
 
 @dataclass(frozen=True, slots=True)
+class PreparedApproval:
+    proposal: ToolApprovalProposal
+    private: dict
+
+
+@dataclass(frozen=True, slots=True)
 class RegisteredTool:
     name: str
     definition: ToolDefinition | None
@@ -250,6 +256,10 @@ class RegisteredTool:
     parallel_safe: bool = False
     timeout_s: float = 20
     revalidate: Callable[[ToolExecutionContext], Awaitable[None]] | None = None
+    prepare_approval: (
+        Callable[[object, ToolExecutionContext], Awaitable[PreparedApproval]] | None
+    ) = None
+    local_effect: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -257,3 +267,4 @@ class PreparedToolCall:
     call_id: str
     tool: RegisteredTool
     args: object = field(repr=False)
+    approval: PreparedApproval | None = None

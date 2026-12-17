@@ -1,4 +1,4 @@
-"""Versioned human decisions and independently committed, idempotent classroom effects."""
+"""Versioned human decisions and generic execution receipts."""
 
 from datetime import timedelta
 from uuid import UUID, uuid4, uuid5
@@ -9,14 +9,12 @@ from sqlalchemy.orm import Session
 from compass_agent.models.errors import ModelError
 from compass_agent.runtime.entities import (
     AgentAction,
-    AgentAttempt,
-    AgentDemoEffect,
     AgentStep,
     AgentWait,
 )
 from compass_agent.runtime.private_state import digest
 from compass_agent.runtime.store import now, settled_nodes
-from compass_agent.schemas import BudgetProposal, PublicApproval, WaitView
+from compass_agent.schemas import PublicApproval, WaitView
 
 
 def action_id(wait):
@@ -62,11 +60,7 @@ class HumanDecisions:
             if run.status == "cancelling":
                 raise ModelError("run_stopped", 409)
             proposal = result.proposal.model_dump(mode="json", by_alias=True)
-            node_key = (
-                result.node_key
-                if result.continuation == "apply_budget"
-                else f"{result.node_key}:{result.proposal.proposal_id}"
-            )
+            node_key = f"{result.node_key}:{result.proposal.proposal_id}"
             step = tx.scalar(
                 select(AgentStep).where(AgentStep.run_id == run.id, AgentStep.node_key == node_key)
             )
@@ -75,7 +69,7 @@ class HumanDecisions:
                     id=uuid5(run.id, node_key),
                     run_id=run.id,
                     node_key=node_key,
-                    kind="tool" if result.continuation == "apply_budget" else "control",
+                    kind="control",
                     ordinal=(
                         tx.scalar(
                             select(func.max(AgentStep.ordinal)).where(AgentStep.run_id == run.id)
@@ -106,9 +100,7 @@ class HumanDecisions:
                 private_proposal=self.store.private.seal(
                     run.id,
                     "proposal",
-                    proposal
-                    if result.continuation == "apply_budget"
-                    else private_proposal or proposal,
+                    private_proposal or proposal,
                 ),
                 expectation={
                     "continuation": result.continuation,
@@ -122,6 +114,32 @@ class HumanDecisions:
             run.status, run.execution_epoch, run.cleanup_status = "waiting", None, "confirmed"
             self.store.outbox(tx, session, run, [approval_event(wait)])
 
+    def is_schedule_approval(self, wait):
+        if wait.kind != "approval" or not wait.private_proposal:
+            return False
+        snapshot = self.store.private.open(wait.run_id, "proposal", wait.private_proposal)
+        return snapshot.get("kind") == "schedule_owner"
+
+    def assert_confirmation_scope(self, session, wait, context):
+        if self.is_schedule_approval(wait):
+            if session.owner_user_id != context.actor_user_id or session.deleted_at:
+                raise ModelError("not_found", 404)
+            return True
+        return False
+
+    def authorization_kind(self, run_id, wait_id, context):
+        with self.store.transaction() as tx:
+            session, run = self.store.lock(tx, run_id)
+            if context.scope.kind != "tenant" or (session.tenant_id, session.workspace_id) != (
+                context.scope.tenant_id,
+                context.scope.workspace_id,
+            ):
+                raise ModelError("not_found", 404)
+            wait = tx.get(AgentWait, wait_id)
+            if wait is None or wait.run_id != run.id:
+                raise ModelError("not_found", 404)
+            return self.assert_confirmation_scope(session, wait, context)
+
     def get(self, run_id, wait_id, context, *, may_approve=False):
         with self.store.transaction() as tx:
             session, run = self.store.lock(tx, run_id, None if may_approve else context)
@@ -133,6 +151,7 @@ class HumanDecisions:
             wait = tx.get(AgentWait, wait_id)
             if wait is None or wait.run_id != run_id:
                 raise ModelError("not_found", 404)
+            self.assert_confirmation_scope(session, wait, context)
             actions = []
             if wait.status == "pending" and (
                 wait.expires_at is None
@@ -215,6 +234,7 @@ class HumanDecisions:
             )
             if wait is None:
                 raise ModelError("not_found", 404)
+            self.assert_confirmation_scope(session, wait, context)
             if (wait.proposal_id, wait.proposal_revision, wait.proposal_sha256) != (
                 command.proposal_id,
                 command.proposal_revision,
@@ -251,10 +271,9 @@ class HumanDecisions:
                     context.actor_user_id,
                     now(),
                 )
-                if wait.expectation.get("continuation") != "apply_budget":
-                    gate = tx.get(AgentStep, wait.step_id)
-                    gate.status, gate.finished_at = "completed", now()
-                    gate.revision += 1
+                gate = tx.get(AgentStep, wait.step_id)
+                gate.status, gate.finished_at = "completed", now()
+                gate.revision += 1
                 tx.add(
                     AgentAction(
                         id=action_id(wait),
@@ -384,96 +403,6 @@ class HumanDecisions:
                 "execution_unknown",
             )
             self.store.outbox(tx, session, run, [approval_event(wait)])
-
-    def apply_demo(self, run_id, epoch, action_identifier):
-        # This transaction deliberately commits separately from the Run receipt.
-        with self.store.transaction() as tx:
-            _, run = self.store.lock(tx, run_id)
-            action = tx.get(AgentAction, action_identifier)
-            wait = tx.get(AgentWait, action.wait_id)
-            existing = tx.get(AgentDemoEffect, action.id)
-            if existing:
-                if existing.proposal_sha256 != action.proposal_sha256:
-                    raise ModelError("effect_conflict", 409)
-                return {
-                    "actionId": str(action.id),
-                    "state": "applied",
-                    "deltaCent": str(existing.delta_cent),
-                }
-            self.store.require_epoch(run, epoch)
-            if run.status != "running" or wait.status != "approved":
-                raise ModelError("run_stopped", 409)
-            proposal = BudgetProposal.model_validate(
-                self.store.private.open(run.id, "proposal", wait.private_proposal)
-            )
-            if digest(proposal.model_dump(mode="json", by_alias=True)) != action.proposal_sha256:
-                raise ModelError("proposal_conflict", 409)
-            tx.add(
-                AgentDemoEffect(
-                    action_id=action.id,
-                    campaign_key=proposal.campaign_key,
-                    delta_cent=int(proposal.delta_cent),
-                    proposal_sha256=action.proposal_sha256,
-                    committed_at=now(),
-                )
-            )
-            return {
-                "actionId": str(action.id),
-                "state": "applied",
-                "deltaCent": proposal.delta_cent,
-            }
-
-    def lookup_demo(self, run_id):
-        approved = self.approved(run_id)
-        if not approved or approved[1].expectation["continuation"] != "apply_budget":
-            return None
-        with Session(self.store.engine) as tx:
-            effect = tx.get(AgentDemoEffect, approved[0].id)
-            if effect is None:
-                return None
-            if effect.proposal_sha256 != approved[0].proposal_sha256:
-                raise ModelError("effect_conflict", 409)
-            return {
-                "actionId": str(effect.action_id),
-                "state": "applied",
-                "deltaCent": str(effect.delta_cent),
-            }
-
-    def record_effect(self, run_id, epoch, receipt):
-        with self.store.transaction() as tx:
-            session, run = self.store.lock(tx, run_id)
-            self.store.require_epoch(run, epoch)
-            action = tx.get(AgentAction, UUID(receipt["actionId"]))
-            if action is None or action.run_id != run_id:
-                raise ModelError("not_found", 404)
-            action.state, action.receipt, action.updated_at = "applied", receipt, now()
-            wait, step = tx.get(AgentWait, action.wait_id), tx.get(AgentStep, action.step_id)
-            attempt = AgentAttempt(
-                id=uuid4(),
-                run_id=run_id,
-                step_id=step.id,
-                number=1,
-                execution_epoch=epoch,
-                status="completed",
-                input_content=wait.private_proposal,
-                output_content=self.store.private.seal(run_id, "attempt-output", receipt),
-                output_sha256=digest(receipt),
-                receipt=receipt,
-                budget_receipt={},
-                created_at=now(),
-                dispatched_at=now(),
-                finished_at=now(),
-            )
-            if step.accepted_attempt_id is None:
-                tx.add(attempt)
-                tx.flush()
-                step.accepted_attempt_id, step.status, step.finished_at = (
-                    attempt.id,
-                    "completed",
-                    now(),
-                )
-            self.store.outbox(tx, session, run, [])
-            return wait.public_proposal["summary"] + "\n\n已批准并完成本次预算调整。"
 
     def await_external(self, run_id, epoch, step_id, event_type, correlation_key, payload_schema):
         """Trusted workflow port: the expected event and schema are frozen by server code."""
@@ -610,16 +539,8 @@ class HumanDecisions:
                 raise ModelError("version_conflict", 409)
             if run.status not in {"waiting", "paused", "cancelling"}:
                 raise ModelError("state_conflict", 409)
-            effect = tx.get(AgentDemoEffect, action.id)
             code = "effect_unconfirmed"
-            if effect is not None:
-                if effect.proposal_sha256 != action.proposal_sha256:
-                    raise ModelError("effect_conflict", 409)
-                action.receipt = {
-                    "actionId": str(action.id),
-                    "state": "applied",
-                    "deltaCent": str(effect.delta_cent),
-                }
+            if action.receipt is not None and action.state == "applied":
                 action.state, action.updated_at = "applied", now()
                 if run.status != "cancelling":
                     run.status, run.reason_code, run.recovery_status = (

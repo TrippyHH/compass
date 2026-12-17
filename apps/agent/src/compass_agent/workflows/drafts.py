@@ -28,9 +28,9 @@ class WorkflowDrafts:
         self._drafts: OrderedDict[UUID, WorkflowDraft] = OrderedDict()
         self._lock = Lock()
 
-    def offer(self, context: TrustedContext, detail: WorkflowDraftView) -> UUID:
+    def offer(self, context: TrustedContext, detail: WorkflowDraftView, *, step_id=None) -> UUID:
         if journal := current_execution.get():
-            return journal.draft(detail)
+            return journal.draft(detail, step_id=step_id)
         draft_id = uuid4()
         with self._lock:
             now = monotonic()
@@ -65,4 +65,11 @@ class WorkflowDrafts:
             if value is not None:
                 return value
         detail = self.get(context, draft_id)
-        return assets.save(context, name, detail.script_source, detail.entry_contract)
+        return assets.save(
+            context,
+            name,
+            detail.script_source,
+            detail.entry_contract,
+            description=detail.description,
+            parameters=detail.parameters,
+        )

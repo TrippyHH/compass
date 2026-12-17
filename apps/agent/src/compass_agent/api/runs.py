@@ -14,11 +14,14 @@ from fastapi.responses import StreamingResponse
 from starlette.requests import ClientDisconnect
 
 from compass_agent.api.models import get_model_service, require, trusted_context
+from compass_agent.data_connections.connections import DataConnections
+from compass_agent.data_connections.tools import provider
 from compass_agent.database import get_engine
 from compass_agent.harness.autonomy import AutonomyLimits
 from compass_agent.models.errors import ModelError
 from compass_agent.models.service import ModelService
 from compass_agent.routing.service import RoutingService
+from compass_agent.runtime.context import compass_definition
 from compass_agent.runtime.control import (
     OwnerKey,
     RunCapacityExceeded,
@@ -27,6 +30,7 @@ from compass_agent.runtime.control import (
     RunRegistryClosed,
     TerminalRunSummary,
 )
+from compass_agent.runtime.execution_detail import legacy_node
 from compass_agent.runtime.observation import (
     _log_cancel as _log_cancel,
 )
@@ -42,6 +46,7 @@ from compass_agent.runtime.observation import (
 from compass_agent.runtime.service import RunService
 from compass_agent.runtime.stream import RunWriter
 from compass_agent.schemas import (
+    DEFAULT_RUN_TIMEOUT_SECONDS,
     RUN_STREAM_LIMITS,
     AnalysisCancelAck,
     AnalysisCancelAlreadyTerminal,
@@ -58,7 +63,6 @@ from compass_agent.schemas import (
     TrustedContext,
 )
 from compass_agent.settings import get_settings
-from compass_agent.tools.builtin.retail.connections import RetailConnections
 from compass_agent.tools.contracts import ToolRejected
 from compass_agent.tools.mcp.repository import owner_key
 from compass_agent.workflows.assets import WorkflowAssets
@@ -150,29 +154,36 @@ def get_agent_executor(
     _context: RunContext,
     service: Annotated[ModelService, Depends(get_model_service)],
 ) -> RunService:
-    settings = get_settings()
-    connections = RetailConnections(get_engine(), settings)
-    return RunService(
-        service,
-        RoutingService(service),
-        connections.binding_for_run,
-        tool_loader=request.app.state.tool_loader,
-        budget_campaign_scope=(
-            settings.compass_workflow_budget_tenant_id,
-            settings.compass_workflow_budget_workspace_id,
-        ),
-        workflow_assets=WorkflowAssets(get_engine())
-        if settings.compass_hybrid_workflow_enabled and settings.compass_controlled_autonomy_enabled
-        else None,
-        workflow_drafts=request.app.state.workflow_drafts,
-        autonomy_profiles=tuple(settings.compass_autonomy_model_profiles)
-        if settings.compass_controlled_autonomy_enabled
+    return build_agent_executor(get_settings(), get_engine(), request.app.state, service)
+
+
+def build_agent_executor(settings, engine, app_state, model_service, *, budget=None):
+    from compass_agent.runtime.deployment import budget_snapshot
+    from compass_agent.scheduler.service import ScheduleService
+    from compass_agent.settings import AutonomyModelProfile
+
+    config = budget if budget is not None else budget_snapshot(settings)
+    connections = DataConnections(engine, settings)
+    executor = RunService(
+        model_service,
+        RoutingService(model_service, settings),
+        tools_provider=provider(connections),
+        tool_loader=app_state.tool_loader,
+        autonomy_profiles=tuple(AutonomyModelProfile.model_validate(p) for p in config["profiles"])
+        if config["controlled"]
         else None,
         autonomy_limits=AutonomyLimits(
-            tokens=settings.compass_autonomy_token_budget,
-            cost_microusd=settings.compass_autonomy_cost_budget_microusd,
+            tokens=config["tokens"],
+            cost_microusd=config["costMicrousd"],
         ),
+        definition=compass_definition(),
+        workflow_assets=WorkflowAssets(engine),
+        workflow_drafts=app_state.workflow_drafts,
     )
+    runtime = getattr(app_state, "durable_runtime", None)
+    if runtime and runtime.store.distributed:
+        executor.schedules = ScheduleService(runtime.store, runtime.access, model_service, settings)
+    return executor
 
 
 Executor = Annotated[RunService, Depends(get_agent_executor)]
@@ -241,7 +252,8 @@ async def start_run(
         return await start_legacy(service, body, context, executor, request.headers)
     owner = _owner(context)
     try:
-        control = registry.register(owner, lifetime_s=body.constraints.timeout_seconds)
+        timeout = body.constraints.timeout_seconds if body.constraints else None
+        control = registry.register(owner, lifetime_s=timeout or DEFAULT_RUN_TIMEOUT_SECONDS)
     except RunCapacityExceeded:
         raise ModelError("runtime_overloaded", 429) from None
     except RunRegistryClosed:
@@ -283,6 +295,11 @@ async def start_run(
 
         def emit(event: RunProgressEvent) -> None:
             _log_progress(control, event)
+            if event.type == "stream.extension" and event.payload.name == "compass.execution.node":
+                data = legacy_node(event.payload.data)
+                event = event.model_copy(
+                    update={"payload": event.payload.model_copy(update={"data": data})}
+                )
             progress.put_nowait(event)
 
         try:

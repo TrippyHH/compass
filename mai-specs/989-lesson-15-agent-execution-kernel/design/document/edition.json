@@ -1,89 +1,128 @@
 {
   "title": "Agent 执行内核",
-  "subtitle": "在分析 Chat 中跟踪和停止 Retail 多轮分析，获取回答与查询文件。",
+  "subtitle": "从一次 Chat 请求到 ReAct、只读查询和流式回答。",
   "brand": "Compass",
   "label": "《企业级Agent工程架构实战营》 · 第 15 课 · 架构设计与代码导读",
-  "topics": ["Agent Run", "ReAct", "SSE", "Retail"],
+  "topics": [
+    "Agent Run",
+    "ReAct",
+    "database_query",
+    "SSE"
+  ],
   "source": "../TECH_DESIGN.md",
   "guide": "guide.md",
   "output": "../TECH_DESIGN.html",
   "metrics": [
     {
-      "value": "6",
+      "value": "20",
       "label": "个模型 Step / Run",
-      "detail": "每批最多 4 条工具调用"
+      "detail": "每步最多 4 条工具调用"
     },
     {
       "value": "8",
       "label": "个活动 Run / 进程",
-      "detail": "超量在开流前返回 429"
+      "detail": "请求内执行模式"
     },
     {
       "value": "180",
       "label": "秒 / Run",
-      "detail": "从注册起计算的总期限"
+      "detail": "从注册起计算"
     },
     {
-      "value": "200",
-      "label": "行 / CSV",
-      "detail": "单份文件最多 128 KiB"
+      "value": "50",
+      "label": "行 / 次查询",
+      "detail": "结果最多 4 KiB"
     }
   ],
   "code": {
-    "m1-runtime-overview": {
+    "architecture": {
       "file": "../TECH_DESIGN.md",
-      "contains": "accTitle: M1 Agent Runtime 完整类图",
+      "contains": "accTitle: 分析 Chat 到 Agent Runtime",
       "language": "mermaid"
     },
-    "m1-runtime-execution": {
+    "runtime-uml": {
       "file": "../TECH_DESIGN.md",
-      "contains": "accTitle: M1 执行组件与生命周期",
+      "contains": "accTitle: Agent Runtime 总体 UML",
       "language": "mermaid"
     },
-    "m1-runtime-state": {
+    "components": {
       "file": "../TECH_DESIGN.md",
-      "contains": "accTitle: M1 Run 状态、工具观察与交付",
+      "contains": "accTitle: Agent Runtime 执行组件",
       "language": "mermaid"
     },
-    "runtime-types-code": {
+    "state": {
+      "file": "../TECH_DESIGN.md",
+      "contains": "accTitle: 一次 Run 的数据关系",
+      "language": "mermaid"
+    },
+    "database": {
+      "file": "../TECH_DESIGN.md",
+      "contains": "accTitle: 从查表到提交数据库结果",
+      "language": "mermaid"
+    },
+    "cancel": {
+      "file": "../TECH_DESIGN.md",
+      "contains": "accTitle: 派发前检查与提交终态前检查",
+      "language": "mermaid"
+    },
+    "sequence": {
+      "file": "../TECH_DESIGN.md",
+      "contains": "accTitle: Agent、BFF 与 Chat 流式时序",
+      "language": "mermaid"
+    },
+    "loop": {
       "file": "../CODE_DESIGN.md",
-      "contains": "# 拟议 · runtime/context.py 与 runtime/executor.py",
+      "contains": "for index in range(1, RUN_STREAM_LIMITS",
       "language": "python"
     },
-    "run-control-code": {
+    "dispatch": {
       "file": "../CODE_DESIGN.md",
-      "contains": "# 拟议 · runtime/control.py",
+      "contains": "query, relations = parse_read_sql(action.sql)",
       "language": "python"
     },
-    "tool-batch-adapter": {
+    "commit": {
       "file": "../CODE_DESIGN.md",
-      "contains": "# 拟议 · llm/contracts.py 与 llm/litellm_chat.py",
+      "contains": "def commit(self, candidate: RunResult)",
       "language": "python"
     },
-    "react-loop-code": {
-      "file": "../CODE_DESIGN.md",
-      "contains": "# 拟议 · runtime/executor.py",
-      "language": "python"
+    "wire": {
+      "file": "../STREAM_PROTOCOL.md",
+      "contains": "data: {\"protocol\":\"compass.run\"",
+      "language": "text"
     },
-    "retail-query": {
-      "file": "../CODE_DESIGN.md",
-      "contains": "WITH latest AS (",
-      "language": "sql"
+    "files-runtime": {
+      "file": "../TECH_DESIGN.md",
+      "contains": "AgentState、Step、ToolResult 与注入接口",
+      "language": "text"
     },
-    "retail-cleanup": {
-      "file": "../CODE_DESIGN.md",
-      "contains": "# 拟议 · runtime/retail.py",
-      "language": "python"
+    "files-model": {
+      "file": "../TECH_DESIGN.md",
+      "contains": "选择模型配置，将分类与生成分开",
+      "language": "text"
     },
-    "stream-integration-code": {
-      "file": "../CODE_DESIGN.md",
-      "contains": "// 拟议 · server/analysis-agent-client.ts 和 client/analysis-run.ts",
-      "language": "ts"
+    "files-query": {
+      "file": "../TECH_DESIGN.md",
+      "contains": "工具共用运行控制接口 ToolControl",
+      "language": "text"
     },
-    "chat-stop-code": {
-      "file": "../CODE_DESIGN.md",
-      "contains": "// 拟议 · client/analysis-run.ts",
-      "language": "ts"
+    "files-web": {
+      "file": "../TECH_DESIGN.md",
+      "contains": "请求 Agent，合批并转发 SSE",
+      "language": "text"
+    },
+    "files-contracts": {
+      "file": "../TECH_DESIGN.md",
+      "contains": "从 Agent 导出 Schema 与流限制",
+      "language": "text"
+    },
+    "files-tests": {
+      "file": "../TECH_DESIGN.md",
+      "contains": "Run、SSE、取消与资源清理",
+      "language": "text"
     }
+  },
+  "cover": {
+    "file": "cover.png",
+    "alt": "第 15 课 · Agent Runtime：执行生命周期、ReAct 循环、模型接入与工具编排。"
   }
 }

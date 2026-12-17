@@ -28,7 +28,6 @@ from compass_agent.tools.contracts import (
     ToolExecutionResult,
     ToolRejected,
     json_bytes,
-    preview,
 )
 from compass_agent.tools.registry import ToolRegistry
 
@@ -116,7 +115,8 @@ class CallControl:
 
     async def perform(self, operation, *, timeout_s=None):
         self.require_running()
-        async with asyncio.timeout(min(self.remaining, timeout_s or self.remaining)):
+        timeout = timeout_s if timeout_s is not None and timeout_s < self.remaining else None
+        async with asyncio.timeout(timeout):
             return await operation()
 
 
@@ -161,25 +161,38 @@ class ToolDispatcher:
         tool = prepared.tool
         tool.authorize(prepared.args, context)
         if tool.policy.approval == "required":
-            assert tool.prepare_proposal is not None
             journal = current_execution.get()
+            if journal and journal.approves(prepared, context.step_id):
+                return None
+            if prepared.approval:
+                proposal, private = prepared.approval.proposal, prepared.approval.private
+            elif tool.prepare_proposal:
+                proposal, private = tool.prepare_proposal(prepared.args, context), {}
+            else:
+                raise ToolRejected("tool_approval_unavailable")
             if journal:
-                proposal = tool.prepare_proposal(prepared.args, context)
                 journal.pending_proposal = {
+                    **private,
                     "toolName": tool.name,
                     "callId": prepared.call_id,
                     "stepId": str(context.step_id),
                     "args": prepared.args,
                     "proposal": proposal.model_dump(mode="json", by_alias=True),
                 }
-                if journal.approves(prepared, context.step_id):
-                    return None
-            return ToolExecutionResult(
-                prepared.call_id, "waiting", proposal=tool.prepare_proposal(prepared.args, context)
-            )
+            return ToolExecutionResult(prepared.call_id, "waiting", proposal=proposal)
         if tool.binding is None:
             return ToolExecutionResult(prepared.call_id, "rejected", reason_code="tool_unavailable")
         return None
+
+    async def prepare_approval(self, prepared, context):
+        prepare = prepared.tool.prepare_approval
+        if prepare is None or prepared.approval is not None:
+            return prepared
+        journal = current_execution.get()
+        if journal and journal.approves(prepared, context.step_id):
+            return prepared
+        approval = await prepare(prepared.args, replace(context, call_id=prepared.call_id))
+        return replace(prepared, approval=approval)
 
     async def revalidate(self, prepared, context):
         context.require_running()
@@ -197,6 +210,7 @@ class ToolDispatcher:
         result: ToolExecutionResult | None = None
         try:
             await self.revalidate(prepared, context)
+            prepared = await self.prepare_approval(prepared, context)
             result = self.admission(prepared, context)
             if result is not None:
                 return result
@@ -210,7 +224,7 @@ class ToolDispatcher:
                 if result is not None:
                     return result
                 context.budget.start_tool()
-                context.on_start(prepared.call_id)
+                context.on_start(prepared)
                 control = CallControl(
                     context.control,
                     min(
@@ -227,7 +241,12 @@ class ToolDispatcher:
                 )
                 call_context = replace(context, control=control)
                 try:
-                    async with asyncio.timeout(control.remaining):
+                    tool_deadline = (
+                        control.deadline_at
+                        if control.deadline_at < context.control.deadline_at
+                        else None
+                    )
+                    async with asyncio.timeout_at(tool_deadline):
                         receipt = await self._invoke(prepared, call_context)
                 except PhaseCanceled as error:
                     receipt = ExecutionReceipt(
@@ -313,14 +332,20 @@ class ToolDispatcher:
                         int((monotonic() - start) * 1000),
                         result.reason_code,
                         receipt.environment_id if receipt else None,
-                        preview(json_bytes(result.payload).decode())
-                        if result.payload is not None
-                        else None,
+                        json_bytes(
+                            result.payload
+                            if result.payload is not None
+                            else {"status": result.status, "code": result.reason_code}
+                        ).decode(),
                     )
                 )
 
     async def _invoke(self, prepared, context):
-        if not isinstance(prepared.tool.binding, InProcessBinding):
+        if prepared.tool.local_effect:
+            return await self._invoke_live(prepared, context)
+        if not isinstance(
+            prepared.tool.binding, InProcessBinding
+        ) or prepared.tool.policy.effect in {"external_write", "unknown"}:
             import base64
             from dataclasses import asdict
 

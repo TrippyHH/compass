@@ -3,7 +3,6 @@
 import asyncio
 import os
 from contextlib import asynccontextmanager
-from datetime import timedelta
 from uuid import UUID, uuid4
 
 import pytest
@@ -11,20 +10,27 @@ from compass_agent.models.errors import ModelError
 from compass_agent.runtime.commands import context_reset, control
 from compass_agent.runtime.control import RunRegistry
 from compass_agent.runtime.durable_service import DurableRuntime
-from compass_agent.runtime.entities import AgentCommand, AgentDemoEffect, AgentRun, AgentWait
+from compass_agent.runtime.entities import AgentCommand, AgentRun, AgentStep, AgentWait
 from compass_agent.runtime.journal import RecoveryStop
 from compass_agent.runtime.resources import RuntimeResources
-from compass_agent.runtime.store import now
-from compass_agent.schemas import ControlCommand, DecisionCommand, SessionSubmit, TenantScope
+from compass_agent.schemas import (
+    ControlCommand,
+    DecisionCommand,
+    SessionSubmit,
+    TenantScope,
+    WorkflowAssetPatch,
+)
 from compass_agent.settings import Settings
 from compass_agent.workflows.assets import WorkflowAssets
+from compass_agent.workflows.catalog import tool_name
 from compass_agent.workflows.drafts import WorkflowDrafts
 from sqlalchemy import create_engine, func, select, update
 from sqlalchemy.orm import Session
 
-from .test_agent_run import CHAT
+from .test_agent_run import CHAT, model_result
 from .test_database_tools_integration import db
 from .test_database_tools_integration import targets as targets
+from .test_dynamic_workflow import ParentAndChildModels, create_call, response, service_for
 from .workflow_fixture import make_executor
 
 QUESTION = (
@@ -77,9 +83,10 @@ def executor(service):
     assert isinstance(CHAT.scope, TenantScope)
     return make_executor(
         WorkflowAssets(service.store.engine),
-        os.environ["COMPASS_WORKFLOW_E2E_RETAIL_DSN"],
+        os.environ.get("COMPASS_WORKFLOW_E2E_RETAIL_DSN", ""),
         CHAT.scope,
         workflow_drafts=WorkflowDrafts(RuntimeResources(service.store)),
+        legacy_approval=True,
     )
 
 
@@ -128,292 +135,10 @@ def test_atomic_first_submit_idempotency_scope_and_busy(targets):
             with pytest.raises(ModelError, match="request_conflict"):
                 runtime.store.submit(value.model_copy(update={"question": "different"}), CHAT)
             run = runtime.store.read_run(UUID(accepted[0]["runId"]))
-            assert "constraints" not in run.config_snapshot["command"]
-            assert runtime.store.history_command(run.id).constraints.timeout_seconds == 180
-            bounded = command(constraints={"plan": "required", "maxSteps": 2, "timeoutSeconds": 5})
-            bounded_receipt = runtime.store.submit(bounded, CHAT)
-            bounded_run = UUID(bounded_receipt["runId"])
-            assert runtime.store.history_command(bounded_run).constraints == bounded.constraints
-            assert runtime.store.submit(bounded, CHAT) == bounded_receipt
-            with pytest.raises(ModelError, match="request_conflict"):
-                runtime.store.submit(
-                    bounded.model_copy(update={"constraints": value.constraints}), CHAT
-                )
             with pytest.raises(ModelError, match="session_busy"):
                 runtime.store.submit(command(sessionId=str(run.session_id)), CHAT)
             with pytest.raises(ModelError, match="not_found"):
                 runtime.store.read_run(run.id, CHAT.model_copy(update={"actor_user_id": uuid4()}))
-
-    try:
-        asyncio.run(scenario())
-    finally:
-        engine.dispose()
-
-
-def test_budget_wait_survives_restart_and_effect_commit_crash_is_at_most_once(targets):
-    engine = prepare(targets)
-
-    async def scenario():
-        async with service(engine) as runtime:
-            worker, models = executor(runtime)
-            run = await execute(runtime, command(showcase="budget_proposal"), worker)
-            assert run.status == "waiting"
-            original_calls = len(models.child_requests)
-            approval = decision(runtime, run)
-            receipt = runtime.hitl.decide(
-                run.id, approval, CHAT, may_approve=True, boot_id=runtime.boot_id
-            )
-            assert runtime.hitl.decide(run.id, approval, CHAT, may_approve=True) == receipt
-
-            async def fault(name, identifier):
-                if name == "effect_committed":
-                    raise RecoveryStop("injected_process_exit")
-
-            runtime.fault = fault
-            runtime.schedule(run.id, worker, CHAT)
-            await runtime.tasks[run.id]
-            assert runtime.store.read_run(run.id).status == "paused"
-            assert len(models.child_requests) == original_calls
-            with Session(engine) as tx:
-                assert tx.scalar(select(func.count()).select_from(AgentDemoEffect)) == 1
-        async with service(engine) as restarted:
-            worker, models = executor(restarted)
-            restarted.schedule(run.id, worker, CHAT)
-            await restarted.tasks[run.id]
-            result = restarted.store.read_run(run.id)
-            assert result.status == "completed"
-            assert not models.child_requests
-            with Session(engine) as tx:
-                assert tx.scalar(select(func.count()).select_from(AgentDemoEffect)) == 1
-            snapshot = restarted.reader.messages(result.session_id, CHAT)
-            assert any(
-                p.event.type == "message.upsert" and "已批准" in p.event.payload.content.text
-                for p in snapshot.packets
-            )
-
-    try:
-        asyncio.run(scenario())
-    finally:
-        engine.dispose()
-
-
-@pytest.mark.parametrize("choice", ["reject", "expire"])
-def test_reject_or_expire_preserves_analysis_without_new_model_calls(targets, choice):
-    engine = prepare(targets)
-
-    async def scenario():
-        async with service(engine) as runtime:
-            worker, models = executor(runtime)
-            run = await execute(runtime, command(showcase="budget_proposal"), worker)
-            assert run.status == "waiting"
-            calls = len(models.child_requests)
-            value = decision(runtime, run, "reject" if choice == "reject" else "approve")
-            if choice == "expire":
-                with engine.begin() as conn:
-                    conn.execute(
-                        update(AgentWait)
-                        .where(AgentWait.id == value.wait_id)
-                        .values(
-                            created_at=now() - timedelta(hours=1),
-                            expires_at=now() - timedelta(seconds=1),
-                        )
-                    )
-            receipt = runtime.hitl.decide(run.id, value, CHAT, may_approve=choice == "expire")
-            assert receipt["status"] == "completed"
-            await runtime.publisher.flush(run.id)
-            assert runtime.store.read_run(run.id).public_view["run"]["status"] == "completed"
-            assert len(models.child_requests) == calls
-            with Session(engine) as tx:
-                assert tx.scalar(select(func.count()).select_from(AgentDemoEffect)) == 0
-
-    try:
-        asyncio.run(scenario())
-    finally:
-        engine.dispose()
-
-
-def test_quickjs_host_receipt_replay_and_draft_survive_restart(targets):
-    engine = prepare(targets)
-
-    async def scenario():
-        async with service(engine) as runtime:
-            worker, models = executor(runtime)
-            seen = False
-
-            async def fault(name, identifier):
-                nonlocal seen
-                if name == "host_result_committed" and not seen:
-                    seen = True
-                    raise RecoveryStop("injected_host_delivery_exit")
-
-            runtime.fault = fault
-            run = await execute(
-                runtime, command(question=DYNAMIC, showcase="dynamic_workflow"), worker
-            )
-            assert seen and run.status == "paused"
-            before = len(models.child_requests) + len(models.parent_requests)
-        async with service(engine) as restarted:
-            worker, models = executor(restarted)
-            run = restarted.store.read_run(run.id)
-            receipt = control(
-                restarted.store,
-                run.id,
-                "resume",
-                ControlCommand(requestId=uuid4(), expectedVersion=run.version),
-                CHAT,
-            )
-            assert receipt["status"] == "paused"
-            restarted.schedule(run.id, worker, CHAT)
-            await restarted.tasks[run.id]
-            run = restarted.store.read_run(run.id)
-            assert run.status == "completed", run.reason_code
-            assert before + len(models.child_requests) + len(models.parent_requests) <= 10
-            snapshot = restarted.reader.messages(run.session_id, CHAT)
-            draft = next(
-                p.event.payload.value
-                for p in snapshot.packets
-                if p.event.type == "view.upsert" and p.event.payload.kind == "workflow"
-            )
-            resources = RuntimeResources(restarted.store)
-            saved = resources.confirm(CHAT, UUID(draft.draft_id), "恢复后的工作流")
-            repeated = resources.confirm(CHAT, UUID(draft.draft_id), "重复确认")
-            assert saved is not None and repeated is not None
-            assert repeated.asset_id == saved.asset_id
-
-    try:
-        asyncio.run(scenario())
-    finally:
-        engine.dispose()
-
-
-def test_control_versions_pause_resume_and_wait_cancel_preserve_terminal_state(targets):
-    from compass_agent.runtime.entities import AgentStep
-    from compass_agent.runtime.journal import ExecutionJournal
-
-    engine = prepare(targets)
-
-    async def scenario():
-        async with service(engine) as runtime:
-            accepted = runtime.store.submit(command(), CHAT)
-            identifier = UUID(accepted["runId"])
-            await runtime.publisher.flush(identifier)
-            epoch = runtime.store.claim(identifier, runtime.boot_id)
-            await runtime.publisher.flush(identifier)
-            journal = ExecutionJournal(runtime.store, runtime.publisher, identifier, epoch)
-            step, attempt, _ = journal.prepare("database", "query:1", {"query": "fixture"}, None)
-            journal.dispatched(attempt)
-            journal.accept(step, attempt, {"result": 7, "budget": {}, "continuation": None})
-            run = runtime.store.read_run(identifier)
-            commands = [
-                ControlCommand(requestId=uuid4(), expectedVersion=run.version) for _ in range(2)
-            ]
-            outcomes = await asyncio.gather(
-                *(
-                    asyncio.to_thread(control, runtime.store, identifier, "pause", value, CHAT)
-                    for value in commands
-                ),
-                return_exceptions=True,
-            )
-            assert sum(isinstance(value, dict) for value in outcomes) == 1
-            assert [value.code for value in outcomes if isinstance(value, ModelError)] == [
-                "version_conflict"
-            ]
-            with pytest.raises(RecoveryStop) as stopped:
-                await journal.gate()
-            assert stopped.value.reason == "user_paused"
-            await runtime.pause_interrupted(identifier, epoch, stopped.value.reason)
-            paused = runtime.store.read_run(identifier)
-            assert paused.status == "paused" and paused.checkpoint_no == 1
-            control(
-                runtime.store,
-                identifier,
-                "resume",
-                ControlCommand(requestId=uuid4(), expectedVersion=paused.version),
-                CHAT,
-            )
-            epoch = runtime.store.claim(identifier, runtime.boot_id)
-            recovered = ExecutionJournal(runtime.store, runtime.publisher, identifier, epoch)
-            recovered.validate_checkpoint()
-            assert recovered.prepare("database", "query:1", {"query": "fixture"}, None) == (
-                step,
-                attempt,
-                {"result": 7, "budget": {}, "continuation": None},
-            )
-            runtime.store.finish(identifier, epoch, "completed", answer="7")
-            with pytest.raises(ModelError, match="run_terminal"):
-                control(
-                    runtime.store,
-                    identifier,
-                    "resume",
-                    ControlCommand(
-                        requestId=uuid4(),
-                        expectedVersion=runtime.store.read_run(identifier).version,
-                    ),
-                    CHAT,
-                )
-            worker, _ = executor(runtime)
-            waiting = await execute(runtime, command(showcase="budget_proposal"), worker)
-            cancel = ControlCommand(requestId=uuid4(), expectedVersion=waiting.version)
-            result = control(runtime.store, waiting.id, "cancel", cancel, CHAT)
-            assert result["status"] == "canceled"
-            assert control(runtime.store, waiting.id, "cancel", cancel, CHAT) == result
-            await runtime.publisher.flush(waiting.id)
-            with Session(engine) as tx:
-                assert (
-                    tx.scalar(
-                        select(func.count())
-                        .select_from(AgentStep)
-                        .where(AgentStep.run_id == waiting.id, AgentStep.status == "waiting")
-                    )
-                    == 0
-                )
-                assert tx.scalar(select(func.count()).select_from(AgentDemoEffect)) == 0
-            assert not any(
-                value["value"].get("status") in {"waiting", "running"}
-                for value in runtime.store.read_run(waiting.id).public_view["objects"].values()
-                if value["kind"] == "execution.node"
-            )
-
-    try:
-        asyncio.run(scenario())
-    finally:
-        engine.dispose()
-
-
-def test_approval_rejects_wrong_proposal_scope_and_revoked_approver_before_effect(targets):
-    engine = prepare(targets)
-
-    async def scenario():
-        async with service(engine) as runtime:
-            worker, _ = executor(runtime)
-            run = await execute(runtime, command(showcase="budget_proposal"), worker)
-            approval = decision(runtime, run)
-            for update_fields in ({"proposal_revision": 2}, {"proposal_digest": "0" * 64}):
-                with pytest.raises(ModelError, match="proposal_conflict"):
-                    runtime.hitl.decide(
-                        run.id, approval.model_copy(update=update_fields), CHAT, may_approve=True
-                    )
-            with pytest.raises(ModelError, match="forbidden"):
-                runtime.hitl.decide(run.id, approval, CHAT, may_approve=False)
-            assert isinstance(CHAT.scope, TenantScope)
-            stranger = CHAT.model_copy(
-                update={"scope": CHAT.scope.model_copy(update={"workspace_id": uuid4()})}
-            )
-            with pytest.raises(ModelError, match="not_found"):
-                runtime.hitl.decide(run.id, approval, stranger, may_approve=True)
-            runtime.hitl.decide(run.id, approval, CHAT, may_approve=True, boot_id=runtime.boot_id)
-
-            async def revoked(context, *, approval=False):
-                if approval:
-                    raise ModelError("forbidden", 403)
-
-            runtime.access.check = revoked
-            runtime.schedule(run.id, worker, CHAT)
-            await runtime.tasks[run.id]
-            paused = runtime.store.read_run(run.id)
-            assert paused.status == "paused" and paused.reason_code == "forbidden"
-            with Session(engine) as tx:
-                assert tx.scalar(select(func.count()).select_from(AgentDemoEffect)) == 0
 
     try:
         asyncio.run(scenario())
@@ -613,11 +338,20 @@ def test_terminal_ttl_and_checkpoint_unknown_or_corrupt_never_dispatch(targets):
                 journal.validate_checkpoint()
             runtime.store.finish(identifier, epoch, "completed", answer="committed")
             await runtime.publisher.flush(identifier)
+            rows = await runtime.streams.rows(identifier)
+            assert rows[-1][1]["packet"]["event"]["type"] == "run.upsert"
             assert 3500 <= await runtime.streams.reader.ttl(runtime.streams.key(identifier)) <= 3600
             await runtime.streams.writer.delete(runtime.streams.key(identifier))
             with pytest.raises(ModelError, match="history_reload_required"):
                 await runtime.streams.validate(runtime.store.read_run(identifier))
             snapshot = runtime.reader.messages(UUID(accepted["sessionId"]), CHAT)
+            terminal_packet = next(p for p in snapshot.packets if p.event.type == "run.upsert")
+            assert terminal_packet.occurred_at == rows[-1][1]["packet"]["occurredAt"]
+            assert terminal_packet.occurred_at > next(
+                p.occurred_at
+                for p in snapshot.packets
+                if p.event.type == "message.upsert" and p.event.payload.role == "user"
+            )
             assert any(
                 p.event.type == "message.upsert" and p.event.payload.content.text == "committed"
                 for p in snapshot.packets
@@ -841,112 +575,6 @@ def test_sql_artifact_projection_failures_are_atomic_and_text_is_batched(targets
         engine.dispose()
 
 
-def test_legacy_http_uses_durable_storage_and_cancel_after_restart(targets, monkeypatch, caplog):
-    import logging
-
-    from compass_agent.api.runs import get_agent_executor
-    from compass_agent.main import app
-    from compass_agent.runtime.durable_service import CurrentAccess
-    from fastapi.testclient import TestClient
-
-    from .test_agent_run import auth_headers, run_command
-
-    engine = prepare(targets)
-    monkeypatch.setattr("compass_agent.main.get_engine", lambda: engine)
-    settings = Settings(compass_agent_service_token="run-service-token")
-    monkeypatch.setattr("compass_agent.api.models.get_settings", lambda: settings)
-    monkeypatch.setattr("compass_agent.main.get_settings", lambda: settings)
-
-    async def allowed(self, context, **kwargs):
-        return None
-
-    monkeypatch.setattr(CurrentAccess, "check", allowed)
-    caplog.set_level(logging.INFO, logger="compass_agent.api.runs")
-    try:
-        with TestClient(app) as client:
-            runtime = app.state.durable_runtime
-
-            async def http_executor():
-                return executor(app.state.durable_runtime)[0]
-
-            app.dependency_overrides[get_agent_executor] = http_executor
-
-            # The production app now accepts into the M6 queue. Drive its real
-            # scheduler while TestClient consumes the finite legacy response.
-            async def consume_queued_run():
-                from compass_agent.runtime.run_scheduler import WorkerIdentity
-                from compass_agent.schemas import WorkerAdvanceCommand
-
-                queue = runtime.store.scheduler
-                assert queue is not None
-                identity = WorkerIdentity("legacy-http-test", uuid4())
-                async with asyncio.timeout(40):
-                    while True:
-                        grant = await asyncio.to_thread(queue.claim, identity)
-                        if grant is not None:
-                            break
-                        await asyncio.sleep(0.05)
-                    runner = await http_executor()
-                    checkpoint = grant.checkpoint_no
-                    while True:
-                        grant = await asyncio.to_thread(queue.heartbeat, identity, grant)
-                        request = WorkerAdvanceCommand(grant=grant, expectedCheckpoint=checkpoint)
-                        _, start = await asyncio.to_thread(queue.prepare_advance, identity, request)
-                        assert start
-                        runtime.start_boundary(grant.run_id, runner, CHAT, grant.epoch)
-                        await runtime.tasks[grant.run_id]
-                        ack, start = await asyncio.to_thread(
-                            queue.prepare_advance, identity, request
-                        )
-                        assert not start
-                        if ack.status in {"parked", "done"}:
-                            return
-                        assert ack.status == "continue"
-                        checkpoint = ack.checkpoint_no
-
-            assert client.portal is not None
-            consumer = client.portal.start_task_soon(consume_queued_run)
-            response = client.post(
-                "/v1/analysis/runs",
-                headers=auth_headers(CHAT),
-                json=run_command()
-                .model_copy(update={"question": QUESTION, "showcase": "budget_proposal"})
-                .model_dump(mode="json", by_alias=True),
-            )
-            consumer.result(timeout=45)
-            assert response.status_code == 200, response.text
-            import json
-
-            packets = [
-                json.loads(line[6:])
-                for line in response.text.splitlines()
-                if line.startswith("data: ")
-            ]
-            run_id = packets[0]["runId"]
-            assert packets[-1]["event"]["payload"]["status"] == "waiting"
-            run = runtime.store.read_run(UUID(run_id), CHAT)
-            assert run.status == "waiting" and run.checkpoint_no
-            assert "no-store" in response.headers["cache-control"]
-            assert {"analysis.run.started", "analysis.run.finished", "analysis.run.routed"} <= {
-                getattr(record, "event_name", "") for record in caplog.records
-            }
-        with TestClient(app) as client:
-            response = client.post(
-                f"/v1/analysis/runs/{run_id}/cancel", headers=auth_headers(CHAT), json={}
-            )
-            assert response.status_code == 202
-            assert app.state.durable_runtime.store.read_run(UUID(run_id)).status == "canceled"
-            hidden = client.post(
-                f"/v1/analysis/runs/{run_id}/cancel",
-                headers=auth_headers(CHAT.model_copy(update={"actor_user_id": uuid4()})),
-                json={},
-            )
-            assert hidden.status_code == 404
-    finally:
-        app.dependency_overrides.clear()
-        engine.dispose()
-
-
 def test_prepared_boundary_external_event_validation_dedupe_and_replay(targets):
     from compass_agent.runtime.entities import AgentAttempt, AgentStep
     from compass_agent.runtime.journal import ExecutionJournal
@@ -1074,59 +702,6 @@ def test_prepared_boundary_external_event_validation_dedupe_and_replay(targets):
         engine.dispose()
 
 
-def test_durable_observation_retains_trace_across_restart_and_terminal_replay(targets):
-    from .test_observability import observer, spans
-
-    engine = prepare(targets)
-    owner, export = observer()
-
-    async def scenario():
-        async with service(engine) as runtime:
-            runtime.observer = owner
-            worker, _ = executor(runtime)
-            value = command(showcase="budget_proposal")
-            receipt = runtime.store.submit(value, CHAT)
-            identifier = UUID(receipt["runId"])
-            headers = runtime.begin_observation(identifier, CHAT, worker)
-            assert len(headers["X-Compass-Trace-Id"]) == 32
-            assert headers["X-Compass-Trace-Sampled"] == "1"
-            assert runtime.begin_observation(identifier, CHAT, worker) == headers
-            runtime.schedule(identifier, worker, CHAT)
-            await runtime.tasks[identifier]
-            run = runtime.store.read_run(identifier)
-            assert run.status == "waiting"
-            assert runtime.begin_observation(identifier, CHAT, worker) == headers
-            assert not runtime.observations
-        async with service(engine) as restarted:
-            restarted.observer = owner
-            worker, _ = executor(restarted)
-            run = restarted.store.read_run(identifier)
-            restarted.hitl.decide(
-                identifier,
-                decision(restarted, run),
-                CHAT,
-                may_approve=True,
-                boot_id=restarted.boot_id,
-            )
-            restarted.schedule(identifier, worker, CHAT)
-            await restarted.tasks[identifier]
-            assert restarted.store.read_run(identifier).status == "completed"
-            assert restarted.begin_observation(identifier, CHAT, worker) == headers
-            assert not restarted.observations
-        roots = [span for span in spans(owner, export) if span.name == "compass.request"]
-        assert len(roots) == 2
-        assert {f"{span.context.trace_id:032x}" for span in roots} == {
-            headers["X-Compass-Trace-Id"]
-        }
-        assert roots[1].parent.span_id == roots[0].context.span_id
-
-    try:
-        asyncio.run(scenario())
-    finally:
-        owner.shutdown()
-        engine.dispose()
-
-
 def test_cancel_during_admission_confirms_no_physical_dispatch(targets):
     from compass_agent.runtime.entities import AgentAttempt, ModelAttempt
 
@@ -1174,3 +749,79 @@ def test_cancel_during_admission_confirms_no_physical_dispatch(targets):
         asyncio.run(scenario())
     finally:
         engine.dispose()
+
+
+def test_dynamic_workflow_confirm_and_reuse_across_sessions(targets):
+    engine = prepare(targets)
+    assets = WorkflowAssets(engine)
+
+    async def scenario():
+        async with service(engine) as runtime:
+            drafts = WorkflowDrafts(RuntimeResources(runtime.store))
+            first = ParentAndChildModels([create_call(), model_result(text="试跑已完成。")])
+            created = await execute(
+                runtime, command(question="分析后创建工作流"), service_for(first, assets, drafts)
+            )
+            assert created.status == "completed", created.reason_code
+            assert not assets.list(CHAT).items
+            snapshot = runtime.reader.messages(created.session_id, CHAT)
+            draft_id = next(
+                UUID(packet.event.payload.value.draft_id)
+                for packet in snapshot.packets
+                if packet.event.type == "view.upsert" and packet.event.payload.kind == "workflow"
+            )
+            asset = drafts.confirm(CHAT, draft_id, "跨期复盘", assets)
+            assert drafts.confirm(CHAT, draft_id, "跨期复盘", assets).asset_id == asset.asset_id
+            name = tool_name(asset.asset_id)
+            with Session(engine) as tx:
+                children = tx.scalars(
+                    select(AgentStep).where(
+                        AgentStep.run_id == created.id, AgentStep.kind == "subagent"
+                    )
+                ).all()
+                assert len(children) == 3
+                assert all(
+                    child.parent_step_id
+                    and child.accepted_attempt_id
+                    and child.status == "completed"
+                    for child in children
+                )
+
+        async with service(engine) as runtime:
+            fresh_assets = WorkflowAssets(engine)
+            second = ParentAndChildModels(
+                [response(name, {"window": "December"}), model_result(text="新时段复盘完成。")]
+            )
+            reused = await execute(
+                runtime,
+                command(question="查询另一个月的同类数据"),
+                service_for(second, fresh_assets, WorkflowDrafts(RuntimeResources(runtime.store))),
+            )
+            assert reused.status == "completed", reused.reason_code
+            assert reused.session_id != created.session_id
+            assert any(
+                request.messages[1].content == "Read December" for request in second.children
+            )
+            assert len(fresh_assets.list(CHAT).items) == 1
+            foreign = CHAT.model_copy(update={"actor_user_id": uuid4()})
+            assert not fresh_assets.active_tools(foreign, limit=3)
+            disabled = fresh_assets.patch(
+                CHAT,
+                asset.asset_id,
+                WorkflowAssetPatch(
+                    metadataRevision=asset.metadata_revision, name=asset.name, status="disabled"
+                ),
+            )
+            assert not fresh_assets.active_tools(CHAT, limit=3)
+            with pytest.raises(ModelError, match="not_found"):
+                fresh_assets.get(CHAT, asset.asset_id, active=True)
+            enabled = fresh_assets.patch(
+                CHAT,
+                asset.asset_id,
+                WorkflowAssetPatch(
+                    metadataRevision=disabled.metadata_revision, name=asset.name, status="active"
+                ),
+            )
+            assert tool_name(enabled.asset_id) == name
+
+    asyncio.run(scenario())

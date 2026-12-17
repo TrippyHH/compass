@@ -9,7 +9,6 @@ from pydantic import (
     Field,
     SecretStr,
     ValidationError,
-    field_validator,
     model_validator,
 )
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -43,7 +42,7 @@ class AutonomyModelProfile(BaseModel):
     binding_version: int = Field(ge=1)
     sdk_model: str = Field(min_length=1, max_length=200)
     api_base: str = Field(max_length=2048)
-    input_tokens: int = Field(ge=1, le=1_048_576)
+    input_tokens: int = Field(ge=1, le=1_050_000)
     output_tokens: int = Field(ge=1, le=32768)
     input_microusd: int = Field(ge=0, le=100_000)
     output_microusd: int = Field(ge=0, le=100_000)
@@ -56,15 +55,12 @@ class Settings(BaseSettings):
     compass_routing_flash_provider_id: UUID | None = None
     compass_routing_pro_provider_id: UUID | None = None
     compass_routing_mode: str = "jev_with_flash"
-    compass_hybrid_workflow_enabled: bool = False
-    compass_workflow_budget_tenant_id: UUID | None = None
-    compass_workflow_budget_workspace_id: UUID | None = None
     compass_controlled_autonomy_enabled: bool = False
     compass_autonomy_model_profiles: list[AutonomyModelProfile] = Field(
         default_factory=list, max_length=32
     )
-    compass_autonomy_token_budget: int = Field(default=160_000, ge=1, le=10_000_000)
-    compass_autonomy_cost_budget_microusd: int = Field(default=500_000, ge=1, le=10_000_000)
+    compass_autonomy_token_budget: int = Field(default=10_000_000, ge=1, le=10_000_000)
+    compass_autonomy_cost_budget_microusd: int = Field(default=10_000_000, ge=1, le=10_000_000)
     compass_model_max_concurrency: int = Field(default=8, ge=1, le=64)
     compass_model_max_inflight: int = Field(default=32, ge=1, le=256)
     compass_observability_enabled: bool = False
@@ -84,11 +80,15 @@ class Settings(BaseSettings):
     compass_redis_password: SecretStr = SecretStr("")
     compass_runtime_state_key: SecretStr = SecretStr("")
     compass_runtime_event_token: SecretStr = SecretStr("")
-    compass_worker_credentials: SecretStr = SecretStr("{}")
-    compass_runtime_max_active: int = Field(default=2, ge=1, le=64)
-    compass_runtime_max_backlog: int = Field(default=12, ge=1, le=10000)
-    compass_runtime_tenant_active: int = Field(default=1, ge=1, le=64)
-    compass_runtime_tenant_backlog: int = Field(default=4, ge=1, le=10000)
+    compass_runtime_consumer_slots: int = Field(default=1, ge=0, le=64)
+    compass_runtime_key_version: str = Field(default="local-v1", min_length=1, max_length=64)
+    compass_scheduler_database_url: SecretStr = SecretStr("")
+    compass_scheduler_agent_url: str = "http://127.0.0.1:8102"
+    compass_scheduler_token: SecretStr = SecretStr("")
+    compass_runtime_max_active: int = Field(default=1000, ge=1, le=1000)
+    compass_runtime_max_backlog: int = Field(default=3000, ge=1, le=3000)
+    compass_runtime_tenant_active: int = Field(default=200, ge=1, le=200)
+    compass_runtime_tenant_backlog: int = Field(default=20, ge=1, le=20)
     compass_runtime_tenant_overrides: str = "{}"
     compass_runtime_lease_seconds: int = Field(default=15, ge=3, le=300)
     compass_web_authz_url: str = "http://127.0.0.1:8100/api/internal/analysis/authorize"
@@ -130,13 +130,6 @@ class Settings(BaseSettings):
         except ValidationError:
             return None, None, "invalid_scope"
         return scope, SecretStr(raw_dsn), None
-
-    @field_validator(
-        "compass_workflow_budget_tenant_id", "compass_workflow_budget_workspace_id", mode="before"
-    )
-    @classmethod
-    def optional_budget_scope(cls, value):
-        return None if value == "" else value
 
     @property
     def capture_observability_content(self) -> bool:

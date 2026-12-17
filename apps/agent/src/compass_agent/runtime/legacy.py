@@ -4,6 +4,7 @@ import asyncio
 import base64
 import csv
 import io
+from typing import get_args
 from uuid import UUID, uuid4
 
 from fastapi.responses import StreamingResponse
@@ -13,11 +14,13 @@ from sqlalchemy.orm import Session
 
 from compass_agent.runtime.commands import control
 from compass_agent.runtime.entities import AgentMessage, AgentWait
+from compass_agent.runtime.execution_detail import legacy_node
 from compass_agent.runtime.store import TERMINAL
 from compass_agent.runtime.stream import RunWriter
 from compass_agent.schemas import (
     ControlCommand,
     RunEmpty,
+    RunError,
     RunFinished,
     RunProgressEvent,
     RunResult,
@@ -45,7 +48,8 @@ def terminal_result(service, run):
         if run.status == "canceled":
             return {"status": "canceled", "reason": "user", "cleanup": "confirmed"}
         if run.status != "completed":
-            return {"status": "failed", "errorCode": "internal_error"}
+            reason = run.reason_code if run.reason_code in get_args(RunError) else "internal_error"
+            return {"status": "failed", "errorCode": reason}
         message = tx.scalars(
             select(AgentMessage).where(
                 AgentMessage.run_id == run.id,
@@ -129,7 +133,7 @@ async def start_legacy(service, body, context, executor, carrier=None):
                                 "name": "compass.execution.node",
                                 "version": 1,
                                 "required": False,
-                                "data": obj["value"],
+                                "data": legacy_node(obj["value"]),
                             },
                         }
                     if value:

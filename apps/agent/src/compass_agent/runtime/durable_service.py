@@ -1,9 +1,11 @@
-"""Single-owner durable tasks; a browser connection only subscribes to committed state."""
+"""Durable Run supervision and shared progress publication."""
 
 import asyncio
+import logging
 from collections.abc import Awaitable, Callable
 from copy import deepcopy
 from threading import Lock
+from traceback import extract_tb
 from uuid import UUID, uuid4, uuid5
 
 import httpx
@@ -14,6 +16,12 @@ from compass_agent.execution_context import current_execution
 from compass_agent.models.errors import ModelError
 from compass_agent.observability.observer import Observation, Observer
 from compass_agent.runtime.control import OwnerKey, RunRegistry
+from compass_agent.runtime.deployment import (
+    LEGACY_OWNER_LOCK,
+    policy_fingerprint,
+    require_database_revision,
+    verify_policy,
+)
 from compass_agent.runtime.entities import AgentRun
 from compass_agent.runtime.hitl import HumanDecisions
 from compass_agent.runtime.journal import BoundaryYield, ExecutionJournal, RecoveryStop
@@ -22,14 +30,18 @@ from compass_agent.runtime.observation import _log_progress, _log_terminal, _run
 from compass_agent.runtime.private_state import digest
 from compass_agent.runtime.redis_stream import OutboxPublisher, RedisStream
 from compass_agent.runtime.store import TERMINAL, RuntimeStore
-from compass_agent.schemas import RunConstraints, TrustedContext
+from compass_agent.schemas import TrustedContext
+
+logger = logging.getLogger(__name__)
 
 
 class CurrentAccess:
     def __init__(self, settings):
         self.url, self.token = settings.compass_web_authz_url, settings.compass_agent_service_token
 
-    async def check(self, context, *, approval=False):
+    async def check(self, context, *, approval=False, purpose=None):
+        if purpose:
+            context = context.model_copy(update={"purpose": purpose})
         await self.authorize(context, approval=approval)
 
     async def visibility(self, context):
@@ -101,6 +113,12 @@ class ProgressSink:
                 return
             if previous:
                 value["startedAtMs"] = previous["value"]["startedAtMs"]
+                prior_detail = previous["value"].get("detail")
+                if prior_detail:
+                    value["detail"] = {
+                        **{key: field for key, field in prior_detail.items() if field is not None},
+                        **(value.get("detail") or {}),
+                    }
                 if value.get("endedAtMs") is not None:
                     value["endedAtMs"] = max(value["endedAtMs"], value["startedAtMs"])
             object_value = {
@@ -140,9 +158,12 @@ class ProgressSink:
 
 
 class DurableRuntime:
-    def __init__(self, engine, settings, registry: RunRegistry, *, schedule_jobs=False):
+    def __init__(
+        self, engine, settings, registry: RunRegistry, *, schedule_jobs=False, distributed=False
+    ):
         self.settings, self.registry = settings, registry
         self.store = RuntimeStore(engine, settings.compass_runtime_state_key.get_secret_value())
+        self.store.distributed = distributed
         self.streams = RedisStream(
             settings.compass_redis_url, settings.compass_redis_password.get_secret_value()
         )
@@ -151,31 +172,52 @@ class DurableRuntime:
         self.reader, self.hitl = MessageReader(self.store), HumanDecisions(self.store)
         self.access = CurrentAccess(settings)
         self.boot_id = uuid4()
-        if schedule_jobs:
+        if schedule_jobs or distributed:
             from compass_agent.runtime.run_scheduler import RunScheduler
 
             self.store.scheduler = RunScheduler(self.store, settings)
             self.store.scheduler.owner_boot_id = self.boot_id
+            self.policy = policy_fingerprint(settings, self.store.scheduler.overrides)
         self.owner = None
         self.tasks: dict[UUID, asyncio.Task] = {}
         self.pending_starts = {}
         self.controls = {}
         self.sinks: dict[UUID, ProgressSink] = {}
         self.closing = False
+        self.stop_consumers = asyncio.Event()
+        self.consumers: list[asyncio.Task] = []
         self.ticker = None
+        self.progress_ticker = None
         self.owner_healthy = False
         self.fault: Callable[[str, UUID], Awaitable[None]] | None = None
         self.recovered = False
         self.observer: Observer | None = None
         self.observations: dict[UUID, Observation] = {}
         self.observation_lock = Lock()
+        self.publisher.fault = self.publish_fault
 
-    def begin_observation(self, run_id, context, executor, carrier=None, *, execution=False):
+    async def publish_fault(self, stage, run_id):
+        if self.fault:
+            await self.fault(stage, run_id)
+
+    def start_consumers(self, build_executor):
+        from compass_agent.runtime.run_consumer import run_slot
+
+        self.consumers = [
+            asyncio.create_task(run_slot(self, number, build_executor, self.stop_consumers))
+            for number in range(self.settings.compass_runtime_consumer_slots)
+        ]
+
+    def begin_observation(
+        self, run_id, context, executor, carrier=None, *, execution=False, epoch=None
+    ):
         with self.observation_lock:
             with self.store.transaction() as tx:
                 _, run = self.store.lock(tx, run_id)
+                if execution and self.store.distributed:
+                    self.store.require_epoch(run, epoch)
                 saved = run.config_snapshot.get("observability", {})
-                if run.status in TERMINAL or (run.status != "created" and not execution):
+                if run.status in TERMINAL or (not execution and (run.status != "created" or saved)):
                     return saved.get("headers", {})
                 root = self.observations.get(run_id)
                 if root is None and self.observer and self.observer.tracer:
@@ -185,7 +227,16 @@ class DurableRuntime:
                         saved.get("carrier") or carrier,
                         capture_content=False,
                     )
-                    self.observations[run_id] = root
+                    root.set(run_id=str(run_id))
+                    if schedule := run.config_snapshot.get("schedule"):
+                        root.set(
+                            schedule_id=schedule["scheduleId"], trigger_id=schedule["triggerId"]
+                        )
+                    if self.store.distributed and not execution:
+                        root.complete("accepted", None)
+                        root.end()
+                    else:
+                        self.observations[run_id] = root
                     run.config_snapshot = {
                         **run.config_snapshot,
                         "observability": {"headers": root.headers(), "carrier": root.carrier()},
@@ -195,19 +246,37 @@ class DurableRuntime:
                     return root.headers()
                 return saved.get("headers", {})
 
+    async def wait_access(self, context, run_id, wait_id, *, approval):
+        scheduled = await asyncio.to_thread(self.hitl.authorization_kind, run_id, wait_id, context)
+        if scheduled:
+            await self.access.check(context, purpose="schedule_owner")
+        else:
+            await self.access.check(context, approval=approval)
+
     def require_owner(self):
         if not self.owner_healthy or self.closing:
             raise ModelError("runtime_owner_unavailable", 503)
 
     def acquire_owner(self):
         connection = self.store.engine.connect().execution_options(isolation_level="AUTOCOMMIT")
-        if not connection.scalar(text("SELECT pg_try_advisory_lock(985001)")):
+        lock = "pg_try_advisory_lock_shared" if self.store.distributed else "pg_try_advisory_lock"
+        if not connection.scalar(text(f"SELECT {lock}({LEGACY_OWNER_LOCK})")):
             connection.close()
             raise ModelError("runtime_owner_unavailable", 503)
         self.owner = connection
-        self.owner_healthy = True
+        self.owner_healthy = not self.store.distributed
+
+    def check_policy(self):
+        with self.store.engine.begin() as tx:
+            require_database_revision(tx)
+        with Session(self.store.engine) as tx, tx.begin():
+            verify_policy(tx, self.policy, register=True)
 
     async def recover(self):
+        if self.store.distributed:
+            await self.recover_distributed()
+            self.recovered = True
+            return
         with Session(self.store.engine) as tx:
             runs = tx.scalars(select(AgentRun)).all()
         for run in runs:
@@ -228,19 +297,6 @@ class DurableRuntime:
             self.recovered = True
             return
         await asyncio.to_thread(self.store.recover_boot, self.boot_id)
-        # A committed classroom effect is final. Reconcile its receipt without dispatching
-        # work or requiring a permission that may have been revoked after the commit.
-        for previous in runs:
-            run = await asyncio.to_thread(self.store.read_run, previous.id)
-            if run.status != "paused" or run.recovery_status == "blocked":
-                continue
-            receipt = await asyncio.to_thread(self.hitl.lookup_demo, run.id)
-            if receipt:
-                epoch = await asyncio.to_thread(self.store.claim, run.id, self.boot_id)
-                answer = await asyncio.to_thread(self.hitl.record_effect, run.id, epoch, receipt)
-                await asyncio.to_thread(
-                    self.store.finish, run.id, epoch, "completed", answer=answer
-                )
         self.recovered = True
 
     async def start(self):
@@ -250,13 +306,31 @@ class DurableRuntime:
             self.store.private.seal(self.boot_id, "readiness", {})
             await asyncio.to_thread(self.acquire_owner)
             await self.streams.ready()
+            if self.store.distributed:
+                await asyncio.to_thread(self.check_policy)
+                self.owner_healthy = True
             await self.recover()
             await asyncio.to_thread(self.hitl.expire)
             await self.publisher.tick()
             self.store.ready = True
-        except Exception:
+        except Exception as error:
             self.store.ready = False
+            code = error.code if isinstance(error, ModelError) else type(error).__name__
+            logger.warning("runtime.readiness_unavailable reason=%s", code)
         self.ticker = asyncio.create_task(self.maintain())
+        self.progress_ticker = asyncio.create_task(self.publish_progress())
+
+    async def publish_progress(self):
+        while not self.closing:
+            try:
+                if self.owner_healthy:
+                    for sink in tuple(self.sinks.values()):
+                        if sink.pending:
+                            await sink.flush()
+            except Exception:
+                # Keep pending events for retry; maintain() owns readiness and owner recovery.
+                pass
+            await asyncio.sleep(0.05)
 
     async def maintain(self):
         while not self.closing:
@@ -272,14 +346,16 @@ class DurableRuntime:
                     await asyncio.to_thread(self.acquire_owner)
                 assert self.owner is not None
                 await asyncio.to_thread(self.owner.execute, text("SELECT 1"))
-                self.owner_healthy = True
                 await self.streams.ready()
+                if self.store.distributed:
+                    await asyncio.to_thread(self.check_policy)
+                self.owner_healthy = True
                 if not self.recovered:
                     await self.recover()
-                if self.store.scheduler:
+                if self.store.distributed:
+                    await self.recover_distributed()
+                elif self.store.scheduler:
                     await self.recover_scheduled()
-                for sink in tuple(self.sinks.values()):
-                    await sink.flush()
                 await asyncio.to_thread(self.hitl.expire)
                 await self.publisher.tick()
                 self.store.ready = True
@@ -329,16 +405,16 @@ class DurableRuntime:
             if task and not task.done():
                 control = self.controls.get(run_id)
                 if control:
-                    control.request_stop("shutdown")
-                task.cancel()
+                    control.request_stop("user" if previous.status == "cancelling" else "shutdown")
+                if not task.cancelling():
+                    task.cancel()
                 # Drain old callbacks before admitting a new execution epoch.
                 done, _ = await asyncio.wait((task,), timeout=0.1)
                 if not done:
                     continue
             run = await asyncio.to_thread(self.store.read_run, run_id)
             error = None
-            effect = await asyncio.to_thread(self.hitl.lookup_demo, run_id)
-            if run.status != "cancelling" and not effect:
+            if run.status != "cancelling":
                 try:
                     await self.access.check(
                         TrustedContext.model_validate(run.config_snapshot["context"])
@@ -348,6 +424,40 @@ class DurableRuntime:
                 except (ModelError, RecoveryStop) as failure:
                     error = failure.code if isinstance(failure, ModelError) else failure.reason
             await asyncio.to_thread(scheduler.settle_reclaimed, run_id, recovery_error=error)
+
+    async def recover_distributed(self):
+        scheduler = self.store.scheduler
+        assert scheduler is not None
+        candidates = await asyncio.to_thread(scheduler.reclaim_candidates)
+
+        async def recover(run_id):
+            recovery_token = await asyncio.to_thread(scheduler.claim_recovery, run_id)
+            if recovery_token is None:
+                return
+            if self.fault:
+                await self.fault("run_recovery_claimed", run_id)
+            run = await asyncio.to_thread(self.store.read_run, run_id)
+            error = None
+            if run.reason_code in {"schedule_permission_revoked", "budget_policy_mismatch"}:
+                error = run.reason_code
+            elif run.status != "cancelling":
+                try:
+                    await self.access.check(
+                        TrustedContext.model_validate(run.config_snapshot["context"])
+                    )
+                    journal = ExecutionJournal(self.store, self.publisher, run_id, None)
+                    await asyncio.to_thread(journal.validate_checkpoint)
+                except (ModelError, RecoveryStop) as failure:
+                    error = failure.code if isinstance(failure, ModelError) else failure.reason
+            await asyncio.to_thread(
+                scheduler.settle_reclaimed,
+                run_id,
+                recovery_error=error,
+                recovery_token=recovery_token,
+            )
+
+        for index in range(0, len(candidates), 4):
+            await asyncio.gather(*(recover(run_id) for run_id in candidates[index : index + 4]))
 
     def schedule(self, run_id, executor, context):
         if self.store.scheduler:
@@ -388,16 +498,18 @@ class DurableRuntime:
                 expected_epoch is None or run.execution_epoch != expected_epoch
             ):
                 return
+            if self.store.distributed:
+                if run.owner_boot_id != self.boot_id:
+                    return
+                epoch = expected_epoch
             active_base = run.active_ms
             context = TrustedContext.model_validate(run.config_snapshot["context"])
-            existing_effect = await asyncio.to_thread(self.hitl.lookup_demo, run_id)
             if run.status in TERMINAL:
                 return
             await asyncio.to_thread(
-                self.begin_observation, run_id, context, executor, execution=True
+                self.begin_observation, run_id, context, executor, execution=True, epoch=epoch
             )
-            if existing_effect is None:
-                await self.access.check(context)
+            await self.access.check(context)
             self.require_owner()
             await self.publisher.flush(run_id)
             if (
@@ -412,18 +524,7 @@ class DurableRuntime:
                 epoch = await asyncio.to_thread(self.store.claim, run_id, self.boot_id)
             await self.publisher.flush(run_id)
             if run.status == "cancelling":
-                if existing_effect:
-                    await asyncio.to_thread(self.hitl.record_effect, run_id, epoch, existing_effect)
                 await asyncio.to_thread(self.store.finish, run_id, epoch, "canceled")
-                await self.publisher.flush(run_id)
-                return
-            if existing_effect is not None:
-                answer = await asyncio.to_thread(
-                    self.hitl.record_effect, run_id, epoch, existing_effect
-                )
-                await asyncio.to_thread(
-                    self.store.finish, run_id, epoch, "completed", answer=answer
-                )
                 await self.publisher.flush(run_id)
                 return
             journal = ExecutionJournal(
@@ -437,13 +538,12 @@ class DurableRuntime:
             journal.flush_progress = sink.flush
             self.sinks[run_id] = sink
             token = current_execution.set(journal)
-            constraints = RunConstraints.model_validate(
-                run.config_snapshot["command"].get("constraints", {})
-            )
             control = self.registry.register(
                 OwnerKey.from_context(context),
                 run_id=run_id,
-                lifetime_s=max(0, constraints.timeout_seconds - run.active_ms / 1000),
+                lifetime_s=max(
+                    0, run.config_snapshot.get("timeoutSeconds", 180) - active_base / 1000
+                ),
             )
             self.controls[run_id] = control
             _run_log("analysis.run.started", control, status="running")
@@ -457,89 +557,94 @@ class DurableRuntime:
             ]
             if approved:
                 approver = context.model_copy(update={"actor_user_id": approved[1].decider_user_id})
-                await self.access.check(approver, approval=True)
+                action, wait = approved
+                if action.state != "applied" or not self.hitl.is_schedule_approval(wait):
+                    try:
+                        await self.wait_access(approver, run_id, wait.id, approval=True)
+                    except ModelError as error:
+                        if error.status == 403 and self.hitl.is_schedule_approval(wait):
+                            raise RecoveryStop("schedule_permission_revoked") from None
+                        raise
                 journal.approved_proposal = self.store.private.open(
                     run_id, "proposal", approved[1].private_proposal
                 )
-            if approved and approved[1].expectation["continuation"] == "apply_budget":
-                action, wait = approved
-                receipt = await asyncio.to_thread(self.hitl.apply_demo, run_id, epoch, action.id)
-                if self.fault:
-                    await self.fault("effect_committed", run_id)
-                answer = await asyncio.to_thread(self.hitl.record_effect, run_id, epoch, receipt)
-                await asyncio.to_thread(
-                    self.store.finish, run_id, epoch, "completed", answer=answer
+            command = await asyncio.to_thread(self.store.history_command, run_id)
+            result = await executor.run(command, context, control, sink)
+            _log_terminal(control, result)
+            if result.status == "completed" and result.file.status == "ready":
+                import base64
+                from hashlib import sha256
+
+                from compass_agent.tools.contracts import ArtifactRef
+
+                content = base64.b64decode(result.file.content_base64, validate=True)
+                ref = ArtifactRef(
+                    str(uuid5(run_id, "csv:" + result.file.tool_call_id)),
+                    result.file.filename,
+                    "text/csv",
+                    run_id,
+                    UUID(result.file.step_id),
+                    result.file.tool_call_id,
+                    len(content),
+                    sha256(content).hexdigest(),
                 )
+                await asyncio.to_thread(journal.artifact, ref, content)
+            await sink.flush()
+            if result.status == "waiting":
+                await asyncio.to_thread(
+                    self.hitl.wait,
+                    run_id,
+                    epoch,
+                    result,
+                    getattr(journal, "pending_proposal", None),
+                )
+            elif result.status == "cleanup_unconfirmed":
+                await asyncio.to_thread(
+                    self.store.finish,
+                    run_id,
+                    epoch,
+                    "cancelling",
+                    reason="cleanup_unconfirmed",
+                    cleanup="unconfirmed",
+                )
+                await asyncio.to_thread(self.hitl.require_reconciliation, run_id)
+            elif control.stop_reason == "shutdown":
+                await self.pause_interrupted(run_id, epoch, "process_interrupted")
             else:
-                command = await asyncio.to_thread(self.store.history_command, run_id)
-                result = await executor.run(command, context, control, sink)
-                _log_terminal(control, result)
-                if result.status == "completed" and result.file.status == "ready":
-                    import base64
-                    from hashlib import sha256
-
-                    from compass_agent.tools.contracts import ArtifactRef
-
-                    content = base64.b64decode(result.file.content_base64, validate=True)
-                    ref = ArtifactRef(
-                        str(uuid5(run_id, "csv:" + result.file.tool_call_id)),
-                        result.file.filename,
-                        "text/csv",
-                        run_id,
-                        UUID(result.file.step_id),
-                        result.file.tool_call_id,
-                        len(content),
-                        sha256(content).hexdigest(),
-                    )
-                    await asyncio.to_thread(journal.artifact, ref, content)
-                await sink.flush()
-                if result.status == "waiting":
-                    await asyncio.to_thread(
-                        self.hitl.wait,
-                        run_id,
-                        epoch,
-                        result,
-                        getattr(journal, "pending_proposal", None),
-                    )
-                elif result.status == "cleanup_unconfirmed":
-                    await asyncio.to_thread(
-                        self.store.finish,
-                        run_id,
-                        epoch,
-                        "cancelling",
-                        reason="cleanup_unconfirmed",
-                        cleanup="unconfirmed",
-                    )
-                    await asyncio.to_thread(self.hitl.require_reconciliation, run_id)
-                elif control.stop_reason == "shutdown":
-                    await self.pause_interrupted(run_id, epoch, "process_interrupted")
-                else:
-                    await asyncio.to_thread(
-                        self.store.finish,
-                        run_id,
-                        epoch,
-                        result.status,
-                        answer=getattr(result, "final_answer", None),
-                        reason=getattr(result, "error_code", None),
-                        drafts=journal.pending_drafts,
-                    )
+                await asyncio.to_thread(
+                    self.store.finish,
+                    run_id,
+                    epoch,
+                    result.status,
+                    answer=getattr(result, "final_answer", None),
+                    reason=getattr(result, "error_code", None),
+                    drafts=journal.pending_drafts,
+                )
             await self.publisher.flush(run_id)
         except BoundaryYield:
             pass
         except RecoveryStop as stop:
             if epoch:
+                logger.info("analysis.run.recovery run_id=%s reason=%s", run_id, stop.reason)
                 await self.pause_interrupted(run_id, epoch, stop.reason)
         except (Exception, asyncio.CancelledError) as error:
+            reason = error.code if isinstance(error, ModelError) else "execution_interrupted"
+            logger.warning(
+                "analysis.run.supervisor run_id=%s reason=%s exception=%s frames=%s",
+                run_id,
+                reason,
+                type(error).__name__,
+                [
+                    (frame.filename, frame.lineno, frame.name)
+                    for frame in extract_tb(error.__traceback__)
+                ],
+            )
             if epoch:
-                await self.pause_interrupted(
-                    run_id, epoch, getattr(error, "code", "execution_interrupted")
-                )
-            elif run is not None:
-                await self.pause_before_dispatch(
-                    run_id, run.version, getattr(error, "code", "execution_interrupted")
-                )
+                await self.pause_interrupted(run_id, epoch, reason)
+            elif run is not None and not self.store.distributed:
+                await self.pause_before_dispatch(run_id, run.version, reason)
         finally:
-            if control and epoch:
+            if control and epoch and not self.store.distributed:
                 await asyncio.to_thread(
                     self.store.record_active_time,
                     run_id,
@@ -589,6 +694,12 @@ class DurableRuntime:
                 session, run = self.store.lock(tx, run_id)
                 if run.execution_epoch != epoch or run.status in TERMINAL:
                     return
+                if self.store.distributed and self.store.scheduler:
+                    try:
+                        job = self.store.scheduler.require_execution(tx, run, epoch)
+                    except ModelError:
+                        return
+                    self.store.scheduler.settle_active(tx, run, job)
                 if run.status != "cancelling":
                     run.status = "paused"
                 if self.store.scheduler:
@@ -610,11 +721,18 @@ class DurableRuntime:
             pass
 
     async def close(self):
+        self.stop_consumers.set()
+        if self.consumers:
+            _, pending = await asyncio.wait(self.consumers, timeout=8)
+            for task in pending:
+                task.cancel()
+            await asyncio.gather(*self.consumers, return_exceptions=True)
         self.closing = True
         self.store.ready = False
-        if self.ticker:
-            self.ticker.cancel()
-            await asyncio.gather(self.ticker, return_exceptions=True)
+        tickers = [task for task in (self.ticker, self.progress_ticker) if task]
+        for task in tickers:
+            task.cancel()
+        await asyncio.gather(*tickers, return_exceptions=True)
         for control in tuple(self.controls.values()):
             control.request_stop("shutdown")
         if self.tasks:
@@ -625,8 +743,11 @@ class DurableRuntime:
         await self.streams.close()
         if self.owner is not None:
             if not self.owner.invalidated:
+                unlock = (
+                    "pg_advisory_unlock_shared" if self.store.distributed else "pg_advisory_unlock"
+                )
                 await asyncio.to_thread(
-                    self.owner.execute, text("SELECT pg_advisory_unlock(985001)")
+                    self.owner.execute, text(f"SELECT {unlock}({LEGACY_OWNER_LOCK})")
                 )
             await asyncio.to_thread(self.owner.close)
             self.owner = None

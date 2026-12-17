@@ -54,19 +54,25 @@ services:
     volumes:
       - postgres-data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U compass -d compass"]
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "compass", "-d", "compass"]
       interval: 2s
       timeout: 3s
       retries: 30
   migrate:
     profiles: [app]
-    build:
+    image: compass-agent:local
+    build: &agent-build
       context: ../..
       dockerfile: deploy/containers/agent.Dockerfile
     environment:
       DATABASE_URL: ${COMPASS_AGENT_RUNTIME_URL:-postgresql+psycopg://compass_agent_runtime:compass_agent_runtime_local_only@postgres:5432/compass_agent}
+      COMPASS_SCHEDULER_DATABASE_URL: &scheduler-dsn ${COMPASS_LOCAL_SCHEDULER_DSN:-postgresql+psycopg://compass_agent_scheduler:compass_agent_scheduler_local_only@postgres:5432/compass_agent}
       AGENT_MIGRATION_DATABASE_URL: ${COMPASS_AGENT_MIGRATOR_URL:-postgresql+psycopg://compass_agent_migrator:compass_agent_migration_local_only@postgres:5432/compass_agent}
       AGENT_PROVISION_DATABASE_URL: postgresql://compass:compass_local_only@postgres:5432/compass
+      COMPASS_MODEL_ENCRYPTION_KEY: ${COMPASS_MODEL_ENCRYPTION_KEY:-}
+      COMPASS_RETAIL_ALLOWED_ENDPOINTS: ${COMPASS_RETAIL_ALLOWED_ENDPOINTS:-127.0.0.1:55432,localhost:55432,postgres:5432}
+      COMPASS_RETAIL_RUN_SCOPE: ${COMPASS_RETAIL_RUN_SCOPE:-}
+      COMPASS_RETAIL_RUN_READONLY_DSN: ${COMPASS_RETAIL_RUN_READONLY_DSN:-}
     depends_on:
       postgres:
         condition: service_healthy
@@ -82,19 +88,21 @@ services:
         required: false
     stop_grace_period: 45s
     profiles: [app]
-    build:
-      context: ../..
-      dockerfile: deploy/containers/agent.Dockerfile
+    image: compass-agent:local
+    build: *agent-build
+    scale: ${COMPASS_AGENT_REPLICAS:-2}
     environment:
       COMPASS_REDIS_URL: redis://redis:6379/0
       COMPASS_REDIS_PASSWORD: ${COMPASS_REDIS_PASSWORD:-compass_redis_local_only}
       COMPASS_RUNTIME_STATE_KEY: ${COMPASS_RUNTIME_STATE_KEY:-}
       COMPASS_RUNTIME_EVENT_TOKEN: ${COMPASS_RUNTIME_EVENT_TOKEN:-}
-      COMPASS_WORKER_CREDENTIALS: '{"worker-1":"${COMPASS_WORKER_1_TOKEN:-compass_worker_one_local_only}","worker-2":"${COMPASS_WORKER_2_TOKEN:-compass_worker_two_local_only}"}'
-      COMPASS_RUNTIME_MAX_ACTIVE: ${COMPASS_RUNTIME_MAX_ACTIVE:-2}
-      COMPASS_RUNTIME_MAX_BACKLOG: ${COMPASS_RUNTIME_MAX_BACKLOG:-12}
-      COMPASS_RUNTIME_TENANT_ACTIVE: ${COMPASS_RUNTIME_TENANT_ACTIVE:-1}
-      COMPASS_RUNTIME_TENANT_BACKLOG: ${COMPASS_RUNTIME_TENANT_BACKLOG:-4}
+      COMPASS_SCHEDULER_TOKEN: ${COMPASS_SCHEDULER_TOKEN:-compass_scheduler_local_only}
+      COMPASS_RUNTIME_CONSUMER_SLOTS: ${COMPASS_RUNTIME_CONSUMER_SLOTS:-1}
+      COMPASS_RUNTIME_KEY_VERSION: ${COMPASS_RUNTIME_KEY_VERSION:-local-v1}
+      COMPASS_RUNTIME_MAX_ACTIVE: ${COMPASS_RUNTIME_MAX_ACTIVE:-1000}
+      COMPASS_RUNTIME_MAX_BACKLOG: ${COMPASS_RUNTIME_MAX_BACKLOG:-3000}
+      COMPASS_RUNTIME_TENANT_ACTIVE: ${COMPASS_RUNTIME_TENANT_ACTIVE:-200}
+      COMPASS_RUNTIME_TENANT_BACKLOG: ${COMPASS_RUNTIME_TENANT_BACKLOG:-20}
       COMPASS_RUNTIME_TENANT_OVERRIDES: ${COMPASS_RUNTIME_TENANT_OVERRIDES:-{}}
       COMPASS_RUNTIME_LEASE_SECONDS: ${COMPASS_RUNTIME_LEASE_SECONDS:-15}
       COMPASS_WEB_AUTHZ_URL: http://web:8100/api/internal/analysis/authorize
@@ -105,9 +113,12 @@ services:
       COMPASS_MODEL_ALLOWED_ORIGINS: ${COMPASS_MODEL_ALLOWED_ORIGINS:-https://api.deepseek.com}
       COMPASS_MODEL_MAX_CONCURRENCY: ${COMPASS_MODEL_MAX_CONCURRENCY:-8}
       COMPASS_MODEL_MAX_INFLIGHT: ${COMPASS_MODEL_MAX_INFLIGHT:-32}
-      COMPASS_HYBRID_WORKFLOW_ENABLED: ${COMPASS_HYBRID_WORKFLOW_ENABLED:-false}
-      COMPASS_WORKFLOW_BUDGET_TENANT_ID: ${COMPASS_WORKFLOW_BUDGET_TENANT_ID:-}
-      COMPASS_WORKFLOW_BUDGET_WORKSPACE_ID: ${COMPASS_WORKFLOW_BUDGET_WORKSPACE_ID:-}
+      COMPASS_CONTROLLED_AUTONOMY_ENABLED: ${COMPASS_CONTROLLED_AUTONOMY_ENABLED:-false}
+      COMPASS_AUTONOMY_MODEL_PROFILES: ${COMPASS_AUTONOMY_MODEL_PROFILES:-[]}
+      COMPASS_AUTONOMY_TOKEN_BUDGET: ${COMPASS_AUTONOMY_TOKEN_BUDGET:-160000}
+      COMPASS_AUTONOMY_COST_BUDGET_MICROUSD: ${COMPASS_AUTONOMY_COST_BUDGET_MICROUSD:-500000}
+      COMPASS_RETAIL_ALLOWED_ENDPOINTS: ${COMPASS_RETAIL_ALLOWED_ENDPOINTS:-127.0.0.1:55432,localhost:55432,postgres:5432}
+      LITELLM_LOCAL_MODEL_COST_MAP: "True"
       COMPASS_DATA_ALLOWED_ENDPOINTS: ${COMPASS_DATA_ALLOWED_ENDPOINTS:-127.0.0.1:5432,localhost:5432,127.0.0.1:3306,localhost:3306,mysql:3306}
       COMPASS_MCP_ALLOWED_ORIGINS: ${COMPASS_MCP_ALLOWED_ORIGINS:-}
       COMPASS_MCP_LOCAL_FIXTURE_ORIGINS: ${COMPASS_MCP_LOCAL_FIXTURE_ORIGINS:-}
@@ -120,15 +131,6 @@ services:
       COMPASS_SANDBOX_HOST_ID: ${COMPASS_SANDBOX_HOST_ID:-lesson18-local}
       COMPASS_SANDBOX_VOLUME_PREFIX: ${COMPASS_SANDBOX_VOLUME_PREFIX:-compass-sandbox-slot}
       COMPASS_SANDBOX_SLOTS: ${COMPASS_SANDBOX_SLOTS:-16}
-      COMPASS_CONTROLLED_AUTONOMY_ENABLED: ${COMPASS_CONTROLLED_AUTONOMY_ENABLED:-false}
-      COMPASS_AUTONOMY_MODEL_PROFILES: ${COMPASS_AUTONOMY_MODEL_PROFILES:-[]}
-      COMPASS_AUTONOMY_TOKEN_BUDGET: ${COMPASS_AUTONOMY_TOKEN_BUDGET:-160000}
-      COMPASS_AUTONOMY_COST_BUDGET_MICROUSD: ${COMPASS_AUTONOMY_COST_BUDGET_MICROUSD:-500000}
-      COMPASS_RETAIL_RUN_SCOPE: ${COMPASS_RETAIL_RUN_SCOPE:-}
-      COMPASS_RETAIL_RUN_READONLY_DSN: ${COMPASS_RETAIL_RUN_READONLY_DSN:-}
-      LITELLM_LOCAL_MODEL_COST_MAP: "True"
-    ports:
-      - "127.0.0.1:8102:8102"
     depends_on:
       redis:
         condition: service_healthy
@@ -171,7 +173,7 @@ services:
       args:
         COMPASS_NPM_REGISTRY: ${COMPASS_NPM_REGISTRY:-https://registry.npmjs.org/}
     environment:
-      AGENT_API_URL: http://agent:8102
+      AGENT_API_URL: http://agent-gateway:8102
       COMPASS_AGENT_SERVICE_TOKEN: ${COMPASS_AGENT_SERVICE_TOKEN:-}
       COMPASS_DEMO_ENABLED: "true"
       WEB_DATABASE_URL: postgresql://compass_web_runtime:compass_web_runtime_local_only@postgres:5432/compass_web
@@ -213,25 +215,41 @@ services:
       interval: 5s
       timeout: 5s
       retries: 20
-  worker: &worker
-    profiles: [worker]
-    build:
-      context: ../..
-      dockerfile: deploy/containers/worker.Dockerfile
+  agent-gateway:
+    profiles: [app]
+    image: public.ecr.aws/docker/library/nginx:1.28-alpine@sha256:a8b39bd9cf0f83869a2162827a0caf6137ddf759d50a171451b335cecc87d236
+    ports:
+      - "127.0.0.1:8102:8102"
+    volumes:
+      - ../nginx/agent.conf:/etc/nginx/conf.d/default.conf:ro
+    depends_on:
+      agent:
+        condition: service_healthy
+    healthcheck:
+      test: [CMD, wget, -q, -O, /dev/null, "http://127.0.0.1:8102/readyz"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+  scheduler:
+    profiles: [app]
+    image: compass-agent:local
     init: true
+    command: [python, -m, compass_agent.scheduler.main]
     stop_grace_period: 12s
+    restart: unless-stopped
     environment:
-      AGENT_API_URL: http://agent:8102
-      COMPASS_WORKER_ID: worker-1
-      COMPASS_WORKER_TOKEN: ${COMPASS_WORKER_1_TOKEN:-compass_worker_one_local_only}
-      COMPASS_RUNTIME_LEASE_SECONDS: ${COMPASS_RUNTIME_LEASE_SECONDS:-15}
-  worker-2:
-    <<: *worker
-    environment:
-      AGENT_API_URL: http://agent:8102
-      COMPASS_WORKER_ID: worker-2
-      COMPASS_WORKER_TOKEN: ${COMPASS_WORKER_2_TOKEN:-compass_worker_two_local_only}
-      COMPASS_RUNTIME_LEASE_SECONDS: ${COMPASS_RUNTIME_LEASE_SECONDS:-15}
+      COMPASS_SCHEDULER_DATABASE_URL: *scheduler-dsn
+      COMPASS_SCHEDULER_AGENT_URL: http://agent-gateway:8102
+      COMPASS_SCHEDULER_TOKEN: ${COMPASS_SCHEDULER_TOKEN:-compass_scheduler_local_only}
+      COMPASS_RUNTIME_STATE_KEY: ${COMPASS_RUNTIME_STATE_KEY:-}
+    depends_on:
+      agent-gateway:
+        condition: service_healthy
+    healthcheck:
+      test: [CMD, python, -m, compass_agent.scheduler.main, --check]
+      interval: 3s
+      timeout: 4s
+      retries: 20
 volumes:
   redis-data:
   postgres-data:

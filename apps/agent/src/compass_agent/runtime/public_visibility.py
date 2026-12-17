@@ -14,12 +14,15 @@ def public_event(event, *, details=True):
     obj = value["payload"]
     if obj["kind"] == "execution.node":
         node = obj["value"]
-        # Tool output is untrusted. Public previews are constructed from DTO fields below;
-        # raw JSON, SQL, source and arbitrary MCP strings never enter the public stream.
+        # Legacy preview strings predate the authorized execution detail projection.
         node["display"] = dict(SUMMARY)
+        if not details:
+            node.pop("detail", None)
+            if (node.get("origin") or {}).get("kind") == "mcp":
+                node["origin"] = None
         if node.get("executor"):
             node["executor"]["environmentId"] = None
-        if node["kind"] == "tool":
+        if node["kind"] == "tool" and not details:
             node["title"] = {
                 "retail_sales": "比较渠道实付金额",
                 "database_query": "查询经营数据",
@@ -33,9 +36,6 @@ def public_event(event, *, details=True):
                 "canceled": "调用已终止。",
                 "incomplete": "结果待确认。",
             }.get(node["status"], "正在执行工具。")
-        if not details and node.get("origin"):
-            # A summary node does not expose private MCP names or source identifiers.
-            node["origin"] = None
     elif obj["kind"] == "timeline":
         progress = obj["value"]["event"]
         payload = progress["payload"]

@@ -1,53 +1,21 @@
 """State and injected ports consumed by the inference harness."""
 
-from __future__ import annotations
-
-from collections.abc import Iterable, Mapping
+from collections.abc import Iterable
 from dataclasses import dataclass, field
-from typing import TYPE_CHECKING, Any, Literal, Protocol
+from typing import Any, Literal, Protocol
 from uuid import UUID
 
 from compass_agent.execution_context import uuid4
-from compass_agent.harness.controlled_run import ControlledRun
-from compass_agent.schemas import (
-    ChatMessage,
-    RunCompleted,
-    RunError,
-    RunWaiting,
-    ToolCall,
-    ToolDefinition,
-    WorkflowDraftView,
-    WorkflowPeriods,
-)
-from compass_agent.tools.builtin.database import DatabaseResult
-from compass_agent.tools.builtin.export import ExportCandidate
-from compass_agent.tools.builtin.retail.handler import RetailQueryResult
-
-if TYPE_CHECKING:
-    from compass_agent.harness.tool_runtime import HarnessTools
+from compass_agent.schemas import CallResponse, ChatMessage, ExecutionDetail, RunError, ToolCall
 
 StepStatus = Literal["running", "completed", "failed", "canceled"]
 
 
-class WorkflowSession(Protocol):
-    run: ControlledRun
-    diagnosis_periods: WorkflowPeriods | None
-    requires_parallel_review: bool
-    save_offer: WorkflowDraftView | None
-
+class ModelRoute(Protocol):
     @property
-    def registered(self) -> Mapping[str, Any]: ...
-    def tool_definitions(self) -> tuple[ToolDefinition, ...]: ...
-    def owns_tool(self, name: str) -> bool: ...
-    async def tool(self, call: ToolCall) -> tuple[dict, RunCompleted | RunWaiting | None]: ...
-    async def load_catalog(self) -> str: ...
-    async def dynamic(self, request: Any) -> dict: ...
-    async def budget_proposal(
-        self, periods: WorkflowPeriods, refs: list[str] | None
-    ) -> RunWaiting: ...
-    def event(
-        self, source: str, key: str, status: str, detail: str | None = None
-    ) -> str | None: ...
+    def provider_id(self) -> UUID: ...
+    @property
+    def binding_version(self) -> int: ...
 
 
 class TraceSink(Protocol):
@@ -56,14 +24,21 @@ class TraceSink(Protocol):
     def bind_calls(
         self, step_id: str, calls: tuple[ToolCall, ...], registered: Iterable[str] = ()
     ) -> None: ...
-    def begin_call(self, step_id: str, call_id: str) -> str | None: ...
+    def begin_call(self, step_id: str, call_id: str, **fields: Any) -> str | None: ...
+    def model_content(
+        self, step_id: str, response: CallResponse, *, node_id: str | None = None
+    ) -> None: ...
+    def tool_detail(
+        self, identifier: str, *, input_json: str | None = None, output_json: str | None = None
+    ) -> ExecutionDetail | None: ...
     def update(self, identifier: str, **fields: Any) -> None: ...
     def finish(self, identifier: str, status: str = "completed", **fields: Any) -> None: ...
 
 
 class RunFailure(Exception):
-    def __init__(self, code: RunError):
+    def __init__(self, code: RunError, *, reason: str | None = None):
         self.code: RunError = code
+        self.reason = reason or code
         super().__init__(code)
 
 
@@ -86,17 +61,9 @@ class Step:
 
 @dataclass(slots=True)
 class AgentState:
-    tools: HarnessTools | None = field(default=None, init=False, repr=False)
     messages: list[ChatMessage] = field(repr=False)
     steps: list[Step] = field(default_factory=list)
     continuation_token: str | None = field(default=None, repr=False)
-    export_candidate: ExportCandidate | None = field(default=None, repr=False)
-    database_results: dict[str, DatabaseResult] = field(default_factory=dict, repr=False)
-    retail_results: dict[str, RetailQueryResult] = field(default_factory=dict, repr=False)
-    latest_database_result: DatabaseResult | None = field(default=None, repr=False)
-    hybrid: WorkflowSession | None = field(default=None, repr=False)
-    workflow_submissions: frozenset[str] = frozenset()
-    workflow_script_failure: str | None = None
     trace: TraceSink | None = field(default=None, repr=False)
 
     def start_step(self, index: int) -> Step:
@@ -116,3 +83,7 @@ class AgentState:
                 content=result.observation_json,
             )
         )
+
+
+class RepeatStep:
+    """Task validation requests one bounded model retry before dispatch."""

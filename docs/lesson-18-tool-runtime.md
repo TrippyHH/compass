@@ -1,6 +1,6 @@
 # 第 18 课：统一工具执行与独立 Sandbox
 
-本课提供三种执行绑定：受信函数使用 `in_process`，Python 分析使用 OpenSandbox，用户配置的远端工具使用 MCP。副作用、审批、串并行是独立策略。内置查询、导出和 Python 工具由 `tools/builtin/` 提供。Run 通过 `tools/loader.py` 收集已授权的工具和工作流能力。
+本课提供三种执行绑定：受信函数使用 `in_process`，Python 分析使用 OpenSandbox，用户配置的远端工具使用 MCP。副作用、审批、串并行是独立策略。当前正式内置工具为 todo_write、database_query 和 python_analysis，位于 `tools/builtin/<tool_name>/`，静态工具清单统一维护在 `tools/catalog.py`。
 
 分析首页的「第 18 课 · 工具执行与 Sandbox」卡片提供「Python 分析绘图」「同轮多工具查询」「使用我的 MCP 工具」三个提示词。点击后预填问题，可编辑后发送。Python 示例需要已授权的 PostgreSQL 连接与启用的 Sandbox；MCP 示例使用当前用户已配置的连接。多工具示例按后端批次策略执行，演示并行时设置 `COMPASS_TOOL_BATCH_MODE=parallel` 后启动 Agent。
 
@@ -9,7 +9,7 @@
 | 模块             | 职责                                                     |
 | ---------------- | -------------------------------------------------------- |
 | `api/`           | Agent 内部 HTTP、可信身份、Run/SSE、MCP 配置、产物读取   |
-| `runtime/`       | Run 生命周期、工具装配、取消与执行轨迹                   |
+| `runtime/`       | Run 生命周期、工具装配、取消、持久化和恢复               |
 | `harness/`       | 通用推理循环、执行预算和可选的核验钩子                   |
 | `routing/`       | 意图、模型选择与确定性 Workflow 分流                     |
 | `workflows/`     | 通用 JS 脚本引擎与历史工作流资产                         |

@@ -98,26 +98,22 @@ test("生成并保存 JS、改名和启停、换时段复用、固定提案和�
   await library.getByRole("button", { name: "改名", exact: true }).click();
   await expect(library.getByRole("button", { name: "渠道每周核对 · v1 · 已停用" })).toBeVisible();
 
-  await page.getByText("我的工作流", { exact: true }).click();
-  // The original chat can have the earlier list snapshot while the new tab edits the asset.
-  await page.getByRole("button", { name: /(渠道异动诊断|渠道每周核对) · v1/ }).click();
-  await page.getByText("查看脚本", { exact: true }).click();
-  const workflowPanel = page.locator("details.analysis-workflow-panel");
-  await expect(workflowPanel.locator(".analysis-workflow-detail pre")).toContainText(
-    "await parallel",
+  await expect(page.getByText("我的工作流", { exact: true })).toHaveCount(0);
+  await expect(library.getByRole("button", { name: "使用", exact: true })).toBeDisabled();
+  await library.getByRole("button", { name: "重新启用", exact: true }).click();
+  await expect(library.getByRole("button", { name: "使用", exact: true })).toBeEnabled();
+  await expect(library.getByRole("button", { name: /渠道每周核对 · v1 · 已启用/ })).toBeVisible();
+  await library.getByLabel("基准期开始").fill("2025-11-10");
+  await library.getByLabel("基准期结束（不含）").fill("2025-11-17");
+  await library.getByLabel("本期开始").fill("2025-11-17");
+  await library.getByLabel("本期结束（不含）").fill("2025-11-24");
+  await library.getByRole("button", { name: "使用", exact: true }).click();
+  await expect(plugin.getByLabel("分析问题")).toHaveValue(
+    "使用已保存的工作流「渠道每周核对」分析所选时段。",
   );
-  await expect(page.getByRole("button", { name: "使用", exact: true })).toBeDisabled();
-  await page.getByRole("button", { name: "重新启用", exact: true }).click();
-  await expect(page.getByRole("button", { name: "使用", exact: true })).toBeEnabled();
-  await expect(page.getByRole("button", { name: /渠道每周核对 · v1 · 已启用/ })).toBeVisible();
+  await send(plugin);
+  await completed(plugin.getByRole("region", { name: "最终回答" }).last()).toContainText("150.00");
   await plugin.close();
-  await page.getByLabel("基准期开始").fill("2025-11-10");
-  await page.getByLabel("基准期结束（不含）").fill("2025-11-17");
-  await page.getByLabel("本期开始").fill("2025-11-17");
-  await page.getByLabel("本期结束（不含）").fill("2025-11-24");
-  await page.getByRole("button", { name: "使用", exact: true }).click();
-  await send(page);
-  await completed(page.getByRole("region", { name: "最终回答" }).last()).toContainText("150.00");
 
   const clear = async () => {
     page.once("dialog", (dialog) => void dialog.accept());
@@ -144,22 +140,21 @@ test("生成并保存 JS、改名和启停、换时段复用、固定提案和�
   await expect(process).toHaveAttribute("aria-expanded", "false");
   await process.press("Enter");
   const execution = page.getByRole("list", { name: "执行过程", exact: true });
-  await expect(execution).toContainText("已复用「渠道每周核对」· v1");
-  await expect(execution.locator('[data-kind="subagent"]')).toHaveCount(3);
-  await expect(execution.locator('.ui-execution-parallel > [data-kind="subagent"]')).toHaveCount(2);
-  const child = execution.locator('[data-kind="subagent"]').first();
-  await child.locator("> .ui-execution-heading").press("Enter");
-  await expect(child.locator('[data-kind="tool"]')).toBeVisible();
-  await expect(child).toContainText("比较渠道实付金额");
+  await expect(execution.locator(':scope > [data-kind="subagent"]')).toHaveCount(3);
+  const workflow = execution.getByRole("button", { name: /工作流 · .*渠道每周核对/ }).first();
+  await workflow.press("Enter");
+  await expect(execution).toContainText("已复用「渠道每周核对」 · v1");
+  const queryTool = execution.getByRole("button", { name: /查询数据 · 比较渠道实付金额/ }).first();
+  await queryTool.press("Enter");
+  const queryRow = execution.locator(':scope > [data-kind="tool"]').filter({ has: queryTool });
+  await expect(queryRow.getByRole("region", { name: "调用入参" })).toContainText(
+    '"dimension": "channel"',
+  );
+  await expect(queryRow.getByRole("region", { name: "调用结果" })).toContainText('"rowCount"');
   await expect(page.getByRole("region", { name: "保存工作流", exact: true })).toHaveCount(0);
   expect((await (await context.request.get(assetsPath)).json()).items).toHaveLength(1);
 
-  await clear();
-  await page.getByRole("button", { name: "广告预算提案", exact: true }).click();
-  await send(page);
-  await expect(page.getByLabel("执行确认", { exact: true })).toContainText("等待你的决定");
-  await page.getByRole("button", { name: "拒绝执行", exact: true }).click();
-  await completed(page.getByRole("region", { name: "最终回答" })).toContainText("已拒绝本次动作");
+  await expect(page.getByRole("button", { name: "广告预算提案", exact: true })).toHaveCount(0);
 
   await clear();
   await page.getByRole("button", { name: "每周经营复盘", exact: true }).click();

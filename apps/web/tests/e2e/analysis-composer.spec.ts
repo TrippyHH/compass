@@ -119,7 +119,7 @@ test("composer starts centered, docks on the first send, keeps history scrolling
     expect(model.requests[0]).not.toHaveProperty("history");
     await expect(state).toHaveAttribute("data-chat-state", "started");
     await expect(page.getByRole("button", { name: "停止任务", exact: true })).toBeVisible();
-    await expect(page.locator(".analysis-process-summary .analysis-loading-spinner")).toBeVisible();
+    await expect(page.locator(".analysis-process .analysis-loading-spinner:visible")).toBeVisible();
     const pending = await form.boundingBox();
     expect(pending!.y).toBeGreaterThan(initial!.y);
     expect(pending!.height).toBeLessThan(initial!.height);
@@ -150,26 +150,37 @@ test("composer starts centered, docks on the first send, keeps history scrolling
   await expect(process.locator(".analysis-loading-spinner")).toHaveCount(0);
   await process.click();
   await expect(process).toHaveAttribute("aria-expanded", "true");
-  const toolCards = page.locator(".analysis-tool-card");
-  await expect(toolCards.locator("summary > strong")).toHaveText([
-    "比较渠道实付金额",
-    "查询 POS 渠道商品明细",
+  const toolCards = page.locator('.ui-execution-timeline > [data-kind="tool"]');
+  await expect(toolCards.locator(".ui-timeline-text")).toHaveText([
+    /比较渠道实付金额/,
+    /查询 POS 渠道商品明细/,
   ]);
-  await toolCards.first().locator("summary").click();
+  await toolCards
+    .first()
+    .getByRole("button", { name: /比较渠道实付金额/ })
+    .click();
   await expect(toolCards.first()).toContainText("返回 2 条记录。");
   await expect(toolCards.first()).toContainText("调用入参");
   await expect(toolCards.first()).toContainText('"paidCent":"12000"');
   await expect(page.locator(".model-chat-turn")).not.toContainText(
-    /模型调用|调用信息|调用编号|轮工具调用|第 \d 轮|channel_query/,
+    /模型调用|调用信息|调用编号|轮工具调用|channel_query/,
   );
   await expect(page.getByRole("link", { name: /^下载数据 · retail-products-/ })).toBeVisible();
   const history = page.locator(".model-chat-history");
+  await expect(page.getByText("我的工作流", { exact: true })).toHaveCount(0);
+  await expect(form).toHaveCSS("backdrop-filter", /blur\(16px\)/);
+  await expect(history).toHaveCSS("scrollbar-width", "none");
   expect(await history.evaluate((element) => element.scrollHeight > element.clientHeight)).toBe(
     true,
   );
   const docked = await form.boundingBox();
+  const historyBounds = await history.boundingBox();
+  expect(historyBounds!.y + historyBounds!.height).toBeGreaterThan(docked!.y + 40);
   await history.evaluate((element) => element.scrollTo({ top: 0 }));
   await expect.poll(() => history.evaluate((element) => element.scrollTop)).toBe(0);
+  await history.focus();
+  await history.press("PageDown");
+  await expect.poll(() => history.evaluate((element) => element.scrollTop)).toBeGreaterThan(0);
   const afterScroll = await form.boundingBox();
   expect(Math.abs(afterScroll!.y - docked!.y)).toBeLessThan(2);
   expect(await page.evaluate(() => window.scrollY)).toBe(0);
@@ -232,7 +243,9 @@ test("stop keeps unfinished tools uncertain until the canceled terminal confirms
   await page.getByLabel("选择 Chat 主模型").selectOption(providerId);
   await page.getByLabel("分析问题").fill("停止这次分析");
   await page.getByRole("button", { name: "发送消息", exact: true }).click();
-  const toolStatus = page.locator(".analysis-tool-card .analysis-status-chip");
+  const toolStatus = page.locator(
+    '.ui-execution-timeline > [data-kind="tool"] .ui-timeline-status',
+  );
   await expect(toolStatus).toHaveText("执行中");
 
   await page.getByRole("button", { name: "停止任务", exact: true }).click();
@@ -251,29 +264,39 @@ test("cleanup_unconfirmed leaves unfinished tool cards uncertain", async ({ page
   await page.getByLabel("选择 Chat 主模型").selectOption(providerId);
   await page.getByLabel("分析问题").fill("触发清理待确认");
   await page.getByRole("button", { name: "发送消息", exact: true }).click();
-  const preparing = page.locator(".analysis-tool-preparation");
-  await expect(preparing).toHaveText("正在准备工具调用 1");
-  await expect(preparing.locator(".analysis-loading-spinner")).toBeVisible();
-  await expect(page.locator(".analysis-tool-card")).toHaveCount(0);
-  const progressSpinner = page.locator(".analysis-process-toggle .analysis-loading-spinner");
+  const preparing = page.locator('.ui-execution-timeline > [data-status="preparing"]');
+  const process = page.locator(".analysis-process-toggle");
+  await expect(process).toContainText("准备工具调用 1");
+  await expect(process).toHaveAttribute("aria-expanded", "false");
+  const progressSpinner = process.locator(".analysis-loading-spinner");
   await expect(progressSpinner).toBeVisible();
+  await process.press("Enter");
+  await expect(preparing).toBeVisible();
   fixture.releaseTool();
   await expect(preparing).toHaveCount(0);
-  await expect(page.locator(".analysis-tool-card")).toHaveCount(1);
-  await expect(page.locator(".analysis-tool-card .analysis-loading-spinner")).toBeVisible();
+  const running = page.locator(
+    '.ui-execution-timeline > [data-kind="tool"][data-status="running"]',
+  );
+  await expect(running).toHaveCount(1);
+  await expect(running.locator(".analysis-loading-spinner")).toBeVisible();
+  await process.press("Enter");
   await expect(progressSpinner).toBeVisible();
   await expect(page.locator(".analysis-process-toggle")).toContainText("执行中");
   await page.getByRole("button", { name: "停止任务", exact: true }).click();
 
-  await expect(page.locator(".analysis-tool-card .analysis-status-chip")).toHaveText("结果待确认");
+  await expect(
+    page.locator('.ui-execution-timeline > [data-kind="tool"] .ui-timeline-status'),
+  ).toHaveText("结果待确认");
   fixture.releaseTerminal();
-  await expect(page.getByRole("region", { name: "任务状态与操作" })).toContainText(
-    "执行资源正在核对",
-  );
+  await expect(page.locator(".model-chat-turn")).toContainText("执行资源正在核对");
   await expect(page.getByRole("button", { name: "继续任务", exact: true })).toBeDisabled();
   await expect(progressSpinner).toHaveCount(0);
-  await expect(page.locator(".analysis-tool-card .analysis-status-chip")).toHaveText("结果待确认");
-  await expect(page.locator(".analysis-tool-card .analysis-status-chip")).not.toHaveText("已终止");
+  await expect(
+    page.locator('.ui-execution-timeline > [data-kind="tool"] .ui-timeline-status'),
+  ).toHaveText("结果待确认");
+  await expect(
+    page.locator('.ui-execution-timeline > [data-kind="tool"] .ui-timeline-status'),
+  ).not.toHaveText("已终止");
 });
 
 test("lost active stream reloads blocked Message without resubmitting or reconnecting", async ({
@@ -285,8 +308,10 @@ test("lost active stream reloads blocked Message without resubmitting or reconne
   await page.getByLabel("分析问题").fill("增量丢失后恢复已提交分析");
   await page.getByRole("button", { name: "发送消息", exact: true }).click();
   await expect.poll(() => fixture.lostStreamResponses).toBe(1);
-  const status = page.getByRole("region", { name: "任务状态与操作" });
-  await expect(status).toContainText("增量记录不可用，请保留当前会话并联系管理员。");
+  const status = page.getByRole("region", { name: "分析过程" });
+  await expect(page.locator(".model-chat-turn")).toContainText(
+    "增量记录不可用，请保留当前会话并联系管理员。",
+  );
   await expect(status).toContainText("已暂停");
   await expect(status.getByRole("button", { name: "继续任务", exact: true })).toBeDisabled();
   await expect(page.locator(".model-chat-turn")).toHaveCount(1);
@@ -299,13 +324,15 @@ test("lost active stream reloads blocked Message without resubmitting or reconne
   expect(fixture.snapshotReads).toBeGreaterThanOrEqual(2);
   const process = page.locator(".analysis-process-toggle");
   if ((await process.getAttribute("aria-expanded")) === "false") await process.click();
-  await expect(page.locator(".analysis-tool-card")).toHaveCount(1);
-  await expect(page.locator(".analysis-tool-card .analysis-status-chip")).toHaveText("成功");
+  await expect(page.locator('.ui-execution-timeline > [data-kind="tool"]')).toHaveCount(1);
+  await expect(
+    page.locator('.ui-execution-timeline > [data-kind="tool"] .ui-timeline-status'),
+  ).toHaveText("成功");
   const reads = fixture.snapshotReads;
   // Move beyond multiple reconnect intervals after blocked history is restored.
   await page.clock.install();
   await page.clock.fastForward(6500);
-  await expect(status).toContainText("增量记录不可用");
+  await expect(page.locator(".model-chat-turn")).toContainText("增量记录不可用");
   expect(fixture.snapshotReads).toBe(reads);
   expect(fixture.streamRequests).toBe(1);
   expect(fixture.requests).toHaveLength(1);
@@ -373,7 +400,9 @@ test("cancel retries a conflicting version from Message and terminates the origi
   fixture.scenario("cancel_conflict");
   await page.getByLabel("分析问题").fill("状态更新期间停止任务");
   await page.getByRole("button", { name: "发送消息", exact: true }).click();
-  await expect(page.locator(".analysis-tool-card .analysis-status-chip")).toHaveText("执行中");
+  await expect(
+    page.locator('.ui-execution-timeline > [data-kind="tool"] .ui-timeline-status'),
+  ).toHaveText("执行中");
   const originalRun = await page.locator(".model-chat-turn").getAttribute("data-run-id");
   const beforeReads = fixture.snapshotReads;
   await page.getByRole("button", { name: "停止任务", exact: true }).click();
@@ -384,7 +413,9 @@ test("cancel retries a conflicting version from Message and terminates the origi
   expect(fixture.controls[0].body.requestId).not.toBe(fixture.controls[1].body.requestId);
   fixture.releaseTerminal();
   await expect(page.locator(".analysis-run-notice")).toContainText("任务已终止");
-  await expect(page.locator(".analysis-tool-card .analysis-status-chip")).toHaveText("已终止");
+  await expect(
+    page.locator('.ui-execution-timeline > [data-kind="tool"] .ui-timeline-status'),
+  ).toHaveText("已终止");
   expect(fixture.requests).toHaveLength(1);
   await page.reload();
   await expect(page.locator(".model-chat-turn")).toHaveAttribute("data-run-id", originalRun!);
@@ -430,6 +461,142 @@ test("saved and expired workflow cards restore their persisted state after refre
   expect(fixture.requests).toHaveLength(3);
 });
 
+test("dynamic workflow save offer displays the script and function arguments", async ({
+  page,
+  context,
+}) => {
+  await page.setViewportSize({ width: 390, height: 900 });
+  const fixture = await enter(page, context);
+  await page.getByRole("button", { name: "对比渠道实付并保存", exact: true }).click();
+  await page.getByRole("button", { name: "发送消息", exact: true }).click();
+  await expect(page.getByRole("region", { name: "最终回答" })).toBeVisible();
+  const source = 'return await agent("sub_agent", { prompt: args.window });';
+  fixture.publishWorkflow("offered", "渠道复盘", {
+    definition: {
+      entryContract: "agent_workflow@1",
+      description: "比较输入日期范围内的渠道",
+      parameters: { type: "object", properties: { window: { type: "string" } } },
+      args: { window: "2025-11-17" },
+      scriptSource: source,
+    },
+  });
+  await page.reload();
+  const card = page.getByRole("region", { name: "保存工作流", exact: true });
+  await card.getByRole("button", { name: "查看工作流详情" }).press("Enter");
+  await expect(card.getByLabel("工作流名称")).toBeFocused();
+  await expect(card.getByText(source, { exact: true })).toBeVisible();
+  await card.locator("summary").filter({ hasText: "查看工具参数" }).press("Enter");
+  await expect(card.getByRole("region", { name: "试跑入参" })).toContainText("2025-11-17");
+  await expect(card.getByRole("region", { name: "函数参数契约" })).toContainText("window");
+  await expectNoOverflow(page);
+});
+
+test("the Workflow page preserves viewing and export of retired assets", async ({
+  page,
+  context,
+}) => {
+  const fixture = await enter(page, context);
+  const asset = {
+    assetId: "98700000-0000-4000-8000-000000000004",
+    name: "门店每周复盘",
+    status: "active",
+    definitionVersion: 1,
+    entryContract: "channel_attribution@1",
+    metadataRevision: 1,
+  };
+  await page.route("**/api/web/v1/analysis/workflows**", async (route) => {
+    const url = new URL(route.request().url());
+    const headers = { "X-Compass-View-Revision": fixture.revision, "Cache-Control": "no-store" };
+    await route.fulfill({
+      headers,
+      json: url.pathname.endsWith(asset.assetId)
+        ? { ...asset, scriptSource: "return await parallel([]);" }
+        : { items: [asset], nextCursor: null },
+    });
+  });
+  await page.goto(`/t/${tenantId}/w/${workspaceId}/plugins/workflows`);
+  await page.getByRole("button", { name: /门店每周复盘 · v1 · 已启用/ }).click();
+  await expect(page.getByRole("heading", { name: asset.name, exact: true })).toBeFocused();
+  await expect(page.getByText(/当前保留查看和导出/)).toBeVisible();
+  await expect(page.getByRole("button", { name: "使用", exact: true })).toHaveCount(0);
+  const downloadEvent = page.waitForEvent("download");
+  const exportButton = page.getByRole("button", { name: "导出脚本" });
+  await exportButton.focus();
+  await exportButton.press("Enter");
+  const download = await downloadEvent;
+  expect(download.suggestedFilename()).toBe(`workflow-${asset.assetId}.js`);
+  expect(await readFile((await download.path())!, "utf8")).toBe("return await parallel([]);");
+  expect(fixture.requests).toHaveLength(0);
+});
+
+test("deletes a workflow after confirmation and keeps the list in sync", async ({
+  page,
+  context,
+}) => {
+  const fixture = await enter(page, context);
+  const asset = {
+    assetId: "98700000-0000-4000-8000-000000000004",
+    name: "门店每周复盘",
+    status: "disabled",
+    definitionVersion: 1,
+    entryContract: "agent_workflow@1",
+    metadataRevision: 2,
+  };
+  let deleteRequests = 0;
+  let deleted = false;
+  await page.route("**/api/web/v1/analysis/workflows**", async (route) => {
+    const request = route.request();
+    const headers = { "X-Compass-View-Revision": fixture.revision, "Cache-Control": "no-store" };
+    if (request.method() === "DELETE") {
+      expect(request.postDataJSON()).toEqual({ metadataRevision: 2 });
+      deleteRequests += 1;
+      if (deleteRequests === 1) {
+        return route.fulfill({ status: 503, headers, json: { error: { message: "请重试。" } } });
+      }
+      deleted = true;
+      return route.fulfill({ status: 204, headers });
+    }
+    return route.fulfill({
+      headers,
+      json: new URL(request.url()).pathname.endsWith(asset.assetId)
+        ? asset
+        : { items: deleted ? [] : [asset], nextCursor: null },
+    });
+  });
+  await page.goto(`/t/${tenantId}/w/${workspaceId}/plugins/workflows`);
+  const row = page.getByRole("button", { name: /门店每周复盘 · v1 · 已停用/ });
+  await row.press("Enter");
+  const remove = page.getByRole("button", { name: "删除", exact: true });
+  await remove.press("Enter");
+  const dialog = page.getByRole("dialog", { name: "删除工作流" });
+  const cancel = dialog.getByRole("button", { name: "取消" });
+  await expect(cancel).toBeFocused();
+  await cancel.press("Escape");
+  await expect(remove).toBeFocused();
+  expect(deleteRequests).toBe(0);
+
+  await page.setViewportSize({ width: 390, height: 820 });
+  await remove.press("Enter");
+  await expect(dialog).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(
+    true,
+  );
+  const bounds = (await dialog.boundingBox())!;
+  expect(bounds.x).toBeGreaterThanOrEqual(0);
+  expect(bounds.x + bounds.width).toBeLessThanOrEqual(390);
+  const confirm = dialog.getByRole("button", { name: "确认删除" });
+  await confirm.click();
+  await expect(dialog.getByRole("alert")).toHaveText("请重试。");
+  await expect(dialog).toBeVisible();
+  await confirm.click();
+  await expect(dialog).toBeHidden();
+  await expect(row).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "已保存工作流" })).toBeFocused();
+  await expect(page.getByText("工作流已删除。", { exact: true })).toBeVisible();
+  await page.reload();
+  await expect(page.getByText("还没有保存的工作流。", { exact: true })).toBeVisible();
+});
+
 test("cancel racing completion reads the committed result from Message and preserves the original run", async ({
   page,
   context,
@@ -439,7 +606,7 @@ test("cancel racing completion reads the committed result from Message and prese
   await page.getByLabel("选择 Chat 主模型").selectOption(providerId);
   await page.getByLabel("分析问题").fill("完成态竞态");
   await page.getByRole("button", { name: "发送消息", exact: true }).click();
-  await expect(page.locator(".analysis-tool-card")).toHaveCount(1);
+  await expect(page.locator('.ui-execution-timeline > [data-kind="tool"]')).toHaveCount(1);
   await page.getByRole("button", { name: "停止任务", exact: true }).click();
 
   await expect(page.locator(".analysis-final-answer")).toContainText("已持久保存的完整回答。");
@@ -450,7 +617,7 @@ test("cancel racing completion reads the committed result from Message and prese
   expect(fixture.controls[0].body).toMatchObject({ expectedVersion: 1 });
   await page.reload();
   await expect(page.locator(".analysis-final-answer")).toHaveCount(1);
-  await expect(page.getByRole("region", { name: "任务状态与操作" })).toContainText("已完成");
+  await expect(page.getByRole("region", { name: "分析过程" })).toContainText("已完成");
 });
 
 test("broken stream and unavailable Message withhold unconfirmed content until history reload recovers it", async ({
@@ -462,7 +629,7 @@ test("broken stream and unavailable Message withhold unconfirmed content until h
   await page.getByLabel("选择 Chat 主模型").selectOption(providerId);
   await page.getByLabel("分析问题").fill("终态结果流断开");
   await page.getByRole("button", { name: "发送消息", exact: true }).click();
-  await expect(page.locator(".analysis-tool-card")).toHaveCount(1);
+  await expect(page.locator('.ui-execution-timeline > [data-kind="tool"]')).toHaveCount(1);
   await page.getByRole("button", { name: "停止任务", exact: true }).click();
 
   await expect(page.locator("section[data-chat-state]").getByRole("alert")).toContainText(
@@ -471,7 +638,9 @@ test("broken stream and unavailable Message withhold unconfirmed content until h
   await expect(page.locator(".analysis-final-answer")).toHaveCount(0);
   await expect(page.getByRole("link", { name: /^下载数据/ })).toHaveCount(0);
   fixture.releaseTerminal();
-  await page.getByRole("button", { name: "重新加载会话", exact: true }).click();
+  await expect(page.getByRole("button", { name: "重新加载会话", exact: true })).toHaveCount(0);
+  await expect(page.locator(".analysis-error-toast")).toHaveCount(0, { timeout: 7000 });
+  await page.reload();
   await expect(page.locator(".analysis-final-answer")).toContainText("已持久保存的完整回答。");
   expect(fixture.requests).toHaveLength(1);
   expect(fixture.cancelCount).toBe(1);
@@ -485,12 +654,13 @@ test("stream completion collapses the process and returns focus from a tool to i
   fixture.scenario("canceled_confirmed");
   await page.getByLabel("分析问题").fill("完成后返回过程焦点");
   await page.getByRole("button", { name: "发送消息", exact: true }).click();
-  const summary = page.locator(".analysis-tool-card summary");
+  const toggle = page.locator(".analysis-process-toggle");
+  await toggle.press("Enter");
+  const summary = page.locator('.ui-execution-timeline > [data-kind="tool"] .ui-timeline-row');
   await summary.focus();
   await expect(summary).toBeFocused();
   fixture.finishInteractive();
   await expect(page.locator(".analysis-final-answer")).toContainText("已持久保存的完整回答。");
-  const toggle = page.locator(".analysis-process-toggle");
   await expect(toggle).toHaveAttribute("aria-expanded", "false");
   await expect(toggle).toBeFocused();
 });
@@ -616,6 +786,11 @@ for (const width of [375, 768, 1440]) {
     const selectBox = await select.boundingBox();
     const attachBox = await attach.boundingBox();
     const sendBox = await send.boundingBox();
+    const main = await page.locator(".analysis-main").boundingBox();
+    const composer = await page.locator(".analysis-composer").boundingBox();
+    expect(composer!.y + composer!.height - (sendBox!.y + sendBox!.height)).toBeLessThanOrEqual(11);
+    expect(main!.width - composer!.width).toBeLessThanOrEqual(54);
+    await expect(page.locator(".analysis-welcome")).toHaveCSS("scrollbar-width", "none");
     expect(selectBox!.x).toBeLessThan(attachBox!.x);
     expect(attachBox!.x).toBeLessThan(sendBox!.x);
     expect(Math.abs(selectBox!.y - sendBox!.y)).toBeLessThan(14);
@@ -651,6 +826,7 @@ for (const width of [375, 768, 1440]) {
       }
     }
     const dock = await page.locator(".analysis-composer-dock").boundingBox();
+    expect(main!.width - dock!.width).toBeLessThanOrEqual(48);
     expect(page.viewportSize()!.height - (dock!.y + dock!.height)).toBeLessThan(90);
     await page.screenshot({
       path: `../../work/lesson-19/composer-started-${width}.png`,
@@ -724,10 +900,11 @@ test("planned Retail preset updates only the dock and hides completed tasks", as
 
   const input = page.getByRole("textbox", { name: "分析问题" });
   await page.getByRole("button", { name: "先列计划 · 渠道与商品诊断" }).click();
-  await expect(input).toHaveValue(/^比较/);
+  await expect(input).toHaveValue(/^比较 2025-11-17/);
   await expect(page.getByRole("checkbox", { name: "先列计划" })).toBeChecked();
   await expect(page.getByLabel("选择 Chat 主模型")).toHaveValue("auto");
   await page.getByRole("button", { name: "发送消息" }).click();
+  await expect.poll(() => fixture.requests[0]?.constraints).toEqual({ plan: "required" });
   const panel = page.getByRole("region", { name: "分析计划" });
   const disclosure = panel.getByRole("button");
   const list = panel.getByRole("list", { name: "计划事项" });
@@ -792,3 +969,57 @@ test("planned Retail preset updates only the dock and hides completed tasks", as
   await expect(page.getByLabel("最终回答")).toContainText("已核对两周渠道变化与商品贡献。");
   await expect(panel).toBeHidden();
 });
+
+for (const [label, field, initial, edited, constraints] of [
+  ["最多两轮 · 渠道与商品诊断", "最多轮次", "2", "3", { plan: "required", maxSteps: 3 }],
+  ["5 秒超时 · 渠道与商品诊断", "时限（秒）", "5", "8", { timeoutSeconds: 8 }],
+] as const) {
+  test(`${label} sends the edited question and constraints`, async ({ page, context }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    const fixture = await enter(page, context);
+    const preset = page.getByRole("button", { name: label });
+    await preset.focus();
+    await page.keyboard.press("Enter");
+    const control = page.getByRole("spinbutton", { name: field });
+    await expect(control).toHaveValue(initial);
+    await control.fill(edited);
+    await page.getByRole("textbox", { name: "分析问题" }).fill("对比渠道数据并解释变化");
+    await expectNoOverflow(page);
+    await page.getByRole("button", { name: "发送消息" }).click();
+    await expect
+      .poll(() => fixture.requests[0])
+      .toMatchObject({
+        question: "对比渠道数据并解释变化",
+        constraints,
+      });
+  });
+}
+
+for (const width of [1440, 390]) {
+  test(`generic examples send ordinary questions with keyboard at ${width}px`, async ({
+    page,
+    context,
+  }) => {
+    await page.setViewportSize({ width, height: 1000 });
+    const fixture = await enter(page, context);
+    const example = page.getByRole("button", {
+      name: width === 1440 ? "对比渠道实付并保存" : "换两周对比渠道实付",
+      exact: true,
+    });
+    await example.focus();
+    await example.press("Enter");
+    const input = page.getByLabel("分析问题");
+    await expect(input).toBeFocused();
+    const question = await input.inputValue();
+    await expectNoOverflow(page);
+    await input.press("Enter");
+    await expect.poll(() => fixture.requests.length).toBe(1);
+    expect(fixture.requests[0]).toMatchObject({ question, sessionId: null });
+    expect(fixture.requests[0]).not.toHaveProperty("showcase");
+    expect(fixture.requests[0]).not.toHaveProperty("workflowAssetRef");
+    expect(fixture.requests[0]).not.toHaveProperty("constraints.verification");
+    await expect(page.getByRole("region", { name: "最终回答" })).toBeVisible();
+    await page.screenshot({ path: `../../work/978-composer-${width}.png`, fullPage: true });
+    await expectNoOverflow(page);
+  });
+}

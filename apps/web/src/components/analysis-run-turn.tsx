@@ -1,29 +1,33 @@
 "use client";
 
 import Image from "next/image";
-import { memo, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
-import {
-  ChevronDown,
-  Database,
-  Download,
-  FileSpreadsheet,
-  LoaderCircle,
-  Sparkles,
-} from "lucide-react";
-import Markdown, { defaultUrlTransform, type Components } from "react-markdown";
-import remarkGfm from "remark-gfm";
+import { memo, useEffect, useLayoutEffect, useMemo, useState } from "react";
+import { Download, FileSpreadsheet, Sparkles } from "lucide-react";
+import { AnalysisMarkdown } from "./analysis-markdown";
 import type {
   AnalysisFileView,
   AnalysisRunScope,
   AnalysisToolView,
   AnalysisTurnView,
 } from "@/client/analysis-run";
+import type { RunView } from "@/contracts/agent-response";
+import { DurableRunActions } from "./durable-run-actions";
 import { WorkflowSaveCard } from "./workflow-save-card";
-import { UiExecutionTree } from "./ui/execution-tree";
+import {
+  executionEntries,
+  UiExecutionTimeline,
+  type ExecutionEntry,
+} from "./ui/execution-timeline";
 
 type ReadyFile = Extract<AnalysisFileView, { status: "ready" }>;
 
 const runErrors: Record<string, string> = {
+  input_token_limit_exceeded: "模型拒绝了超出输入或上下文窗口限制的请求。",
+  output_token_limit_exceeded: "模型拒绝了请求的输出 token 上限。",
+  invalid_model_input: "模型拒绝了本次请求的输入或生成参数。",
+  model_rate_limited: "上游模型限流，请稍后重试或更换模型。",
+  runtime_overloaded: "模型调用容量已满，请稍后重试。",
+  run_budget_exhausted: "本次运行预算已耗尽，请核对分析范围后重试。",
   model_failed: "模型调用失败，本轮分析未完成。",
   model_incomplete: "模型返回结果不完整，本轮分析未完成。",
   model_unavailable: "所选模型当前不可用，请重新选择后再试。",
@@ -47,55 +51,35 @@ const toolErrors: Record<string, string> = {
   result_limit: "查询结果超过本轮限制。",
 };
 
-function runNarration(turn: AnalysisTurnView, tools: readonly AnalysisToolView[]) {
-  if (turn.phase !== "running") return null;
+function processLabel(turn: AnalysisTurnView) {
+  switch (turn.terminal?.status) {
+    case "completed":
+      return "已完成";
+    case "failed":
+      return "执行失败";
+    case "canceled":
+      return "已终止";
+    case "waiting":
+      return "等待确认";
+    case "cleanup_unconfirmed":
+      return "清理待确认";
+  }
+  if (turn.errorMessage) return "结果待确认";
   if (turn.stopState === "unconfirmed") return "终止请求未确认";
   if (turn.stopState === "already_terminal") return "已结束，等待结果";
+  if (turn.cancellationBlocked) return "终止待核对";
   if (turn.stopState !== "idle") return "正在终止";
-  const executing = turn.execution?.findLast(
-    (node) => node.status === "running" || node.status === "preparing",
-  );
-  if (executing)
-    return `${executing.status === "preparing" ? "准备中" : "执行中"} · ${executing.title}`;
-  const tool = tools.at(-1);
-  const step = turn.steps.at(-1);
-  if (tool?.status === "running") return `执行中 · ${toolTitle(tool)}`;
-  if (step?.status === "running" && step.preparingTools?.length) return "正在准备工具调用…";
-  if (
-    turn.plan?.stepId === step?.stepId &&
-    ["verified", "published"].includes(turn.plan?.code ?? "")
-  )
-    return "结果已确认，正在准备回答…";
-  if (tool && step?.stepId === tool.stepId) {
-    if (tool.status === "ok") return `已取得 ${tool.rowCount ?? 0} 条记录，正在核对结果…`;
-    if (tool.status === "empty") return "查询完成，正在检查数据范围…";
-    if (tool.status === "error") return "查询遇到问题，正在检查下一步…";
+  switch (turn.runStatus) {
+    case "created":
+      return "等待执行";
+    case "paused":
+      return "已暂停";
+    case "waiting":
+      return "等待确认";
+    case "cancelling":
+      return "正在终止";
   }
-  if (step) return `正在分析数据 · 第 ${step.stepIndex} 轮`;
-  return turn.providerId ? "已选定模型，正在准备分析…" : "正在理解问题…";
-}
-
-function durationLabel(durationMs: number | undefined) {
-  const seconds = Math.floor((durationMs ?? 0) / 1000);
-  const minutes = Math.floor(seconds / 60);
-  return `用时 ${minutes ? `${minutes} 分 ` : ""}${seconds % 60} 秒`;
-}
-
-function toolState(tool: AnalysisToolView) {
-  switch (tool.status) {
-    case "running":
-      return { label: "执行中", tone: "active" as const };
-    case "ok":
-      return { label: "成功", tone: "success" as const };
-    case "empty":
-      return { label: "无数据", tone: "neutral" as const };
-    case "error":
-      return { label: "失败", tone: "error" as const };
-    case "canceled":
-      return { label: "已终止", tone: "neutral" as const };
-    case "incomplete":
-      return { label: "结果待确认", tone: "waiting" as const };
-  }
+  return turn.phase === "running" ? "正在分析" : "结果待确认";
 }
 
 function dateRange(period: { start: string; end: string }) {
@@ -139,97 +123,6 @@ function parsePreview(source: string | null | undefined): Record<string, unknown
   }
 }
 
-function ToolPreview({ value }: { value: string }) {
-  return <pre tabIndex={0}>{value}</pre>;
-}
-
-const ToolCard = memo(function ToolCard({ tool }: { tool: AnalysisToolView }) {
-  const state = toolState(tool);
-  const params = tool.params;
-  return (
-    <details className="analysis-tool-card">
-      <summary>
-        <span className="analysis-tool-icon">
-          {tool.status === "running" ? (
-            <LoaderCircle className="analysis-loading-spinner" size={18} aria-hidden="true" />
-          ) : (
-            <Database size={18} aria-hidden="true" />
-          )}
-        </span>
-        <strong className="analysis-tool-title">{toolTitle(tool)}</strong>
-        <span className="analysis-status-chip" data-tone={state.tone}>
-          {state.label}
-        </span>
-        <ChevronDown className="analysis-tool-caret" size={16} aria-hidden="true" />
-      </summary>
-      <dl className="analysis-tool-data">
-        {params && (
-          <div>
-            <dt>时段</dt>
-            <dd>{dateRange(params.period)}</dd>
-          </div>
-        )}
-        {params?.compareTo && (
-          <div>
-            <dt>对比时段</dt>
-            <dd>{dateRange(params.compareTo)}</dd>
-          </div>
-        )}
-        {tool.inputPreview && (
-          <div className="analysis-tool-preview">
-            <dt>调用入参</dt>
-            <dd>
-              <ToolPreview value={tool.inputPreview} />
-            </dd>
-          </div>
-        )}
-        <div>
-          <dt>结果</dt>
-          <dd>{resultText(tool)}</dd>
-        </div>
-        {tool.resultPreview && (
-          <div className="analysis-tool-preview">
-            <dt>结果预览</dt>
-            <dd>
-              <ToolPreview value={tool.resultPreview} />
-            </dd>
-          </div>
-        )}
-      </dl>
-    </details>
-  );
-});
-
-const markdownComponents: Components = {
-  table: ({ children }) => (
-    <div className="analysis-markdown-table" tabIndex={0} role="region" aria-label="数据表格">
-      <table>{children}</table>
-    </div>
-  ),
-  pre: ({ children }) => <pre tabIndex={0}>{children}</pre>,
-};
-
-const AnalysisMarkdown = memo(function AnalysisMarkdown({
-  source,
-  revealing,
-}: {
-  source: string;
-  revealing: boolean;
-}) {
-  return (
-    <div className="analysis-markdown" data-revealing={revealing}>
-      <Markdown
-        remarkPlugins={[remarkGfm]}
-        components={markdownComponents}
-        skipHtml
-        urlTransform={(url) => defaultUrlTransform(url) || undefined}
-      >
-        {source}
-      </Markdown>
-    </div>
-  );
-});
-
 function markdownPrefix(source: string, end: number) {
   if (end === source.length) return source;
   const lineStart = source.lastIndexOf("\n", end - 1) + 1;
@@ -244,15 +137,7 @@ function markdownPrefix(source: string, end: number) {
   return source.slice(0, end);
 }
 
-function StreamingAnswer({
-  source,
-  onReveal,
-  onRevealed,
-}: {
-  source: string;
-  onReveal: () => void;
-  onRevealed: (source: string) => void;
-}) {
+function StreamingAnswer({ source, onReveal }: { source: string; onReveal: () => void }) {
   const [visible, setVisible] = useState(() =>
     typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches
       ? source
@@ -288,8 +173,7 @@ function StreamingAnswer({
 
   useLayoutEffect(() => {
     onReveal();
-    if (visible === source) onRevealed(source);
-  }, [onReveal, onRevealed, source, visible]);
+  }, [onReveal, visible]);
 
   return <AnalysisMarkdown source={visible} revealing={visible !== source} />;
 }
@@ -312,6 +196,7 @@ const autonomyReasons = new Map<string, string>([
   ["evidence_conflict", "同一查询范围出现冲突，请核对数据后再发起分析。"],
   ["usage_bound_violation", "模型回执超出预算档案的上界，请核对配置后再试。"],
   ["unverified_answer", "当前结果未完成核验。"],
+  ["product_evidence_required", "本次规则要求商品贡献及对应查询证据，本次提交未通过。"],
   ["intent_invalid", "任务识别结果未通过校验。请用一句话写明指标、比较时段和要拆解的维度。"],
   ["intent_unavailable", "任务识别暂时无法完成。请稍后重试。"],
   ["workflow_scope_mismatch", "工作流的查询时段与本轮要求不一致。请核对日期后重试。"],
@@ -326,6 +211,13 @@ function displayCent(value: string): string {
   return `${cents < 0n ? "-" : ""}${(absolute / 100n).toLocaleString("zh-CN")}.${String(absolute % 100n).padStart(2, "0")} 元`;
 }
 
+const failureStages = {
+  routing: "任务路由",
+  tool_setup: "加载工具与工作流",
+  execution: "执行分析",
+  verification: "核验结果",
+};
+
 function TurnNotice({ turn }: { turn: AnalysisTurnView }) {
   let title = "";
   let detail = "";
@@ -336,6 +228,10 @@ function TurnNotice({ turn }: { turn: AnalysisTurnView }) {
       (turn.autonomy && autonomyReasons.get(turn.autonomy.reason)) ??
       runErrors[turn.terminal.errorCode] ??
       "本轮分析执行失败。";
+    if (turn.runtimeFailure?.reasonCode === "database_schema_mismatch")
+      detail = "Agent 数据库结构与当前服务版本不一致，请检查数据库迁移。";
+    if (turn.runtimeFailure?.reasonCode === "workflow_replay_mismatch")
+      detail = "Agent 从检查点恢复时发现执行输入与已记录的输入不一致，已停止本轮执行。";
     tone = "error";
   } else if (turn.terminal?.status === "canceled") {
     title = "任务已终止";
@@ -358,6 +254,25 @@ function TurnNotice({ turn }: { turn: AnalysisTurnView }) {
     <section className="analysis-run-notice" data-tone={tone} role="status">
       <strong>{title}</strong>
       <p>{detail}</p>
+      {turn.terminal?.status === "failed" && (
+        <details>
+          <summary>失败详情</summary>
+          {turn.runtimeFailure && (
+            <p>
+              {failureStages[turn.runtimeFailure.stage]} ·{" "}
+              <code>{turn.runtimeFailure.exceptionType}</code>
+            </p>
+          )}
+          <p>
+            错误码 <code>{turn.runtimeFailure?.reasonCode ?? turn.terminal.errorCode}</code>
+          </p>
+          {turn.runId && (
+            <p>
+              运行 ID <code>{turn.runId}</code>
+            </p>
+          )}
+        </details>
+      )}
       {turn.terminal?.status === "failed" && Boolean(turn.autonomy?.partial.length) && (
         <ul aria-label="已验证的部分结果">
           {turn.autonomy?.partial.map((item) => (
@@ -412,13 +327,62 @@ const workflowLabels: Record<string, string> = {
   budget_decision: "人工决策",
   "weekly-retail-review@1": "每周经营复盘脚本 v1",
 };
-const workflowStatuses: Record<string, string> = {
-  running: "进行中",
-  completed: "完成",
-  failed: "未完成",
-  canceled: "已停止",
-  waiting: "待审",
-};
+function legacyExecutionEntries(turn: AnalysisTurnView, active: boolean): ExecutionEntry[] {
+  const workflow = (turn.workflow ?? [])
+    .filter((node) => node.key !== "save_offer")
+    .map((node): ExecutionEntry => ({
+      id: `${node.source}:${node.key}`,
+      kind: "workflow",
+      title:
+        node.key === "reused" && node.asset
+          ? `已复用「${node.asset.name}」· v${node.asset.definitionVersion}`
+          : (workflowLabels[node.key.split(":")[0]] ?? "工作流步骤"),
+      status: !active && node.status === "running" ? "incomplete" : node.status,
+      summary: node.detail,
+    }));
+  const steps = turn.steps.flatMap((step): ExecutionEntry[] => [
+    ...(step.status === "completed"
+      ? []
+      : [
+          {
+            id: step.stepId,
+            kind: "model" as const,
+            status: !active && step.status === "running" ? ("incomplete" as const) : step.status,
+            title: "",
+          },
+        ]),
+    ...step.tools.map((tool): ExecutionEntry => ({
+      id: `${step.stepId}:${tool.toolIndex}`,
+      kind: "tool",
+      title: toolTitle(tool),
+      status:
+        tool.status === "ok"
+          ? "completed"
+          : tool.status === "error"
+            ? "failed"
+            : !active && tool.status === "running"
+              ? "incomplete"
+              : tool.status,
+      summary: resultText(tool),
+      context: [
+        ...(tool.params ? [`时段 · ${dateRange(tool.params.period)}`] : []),
+        ...(tool.params?.compareTo ? [`对比时段 · ${dateRange(tool.params.compareTo)}`] : []),
+      ],
+      input: tool.inputPreview,
+      output: tool.resultPreview,
+      language: "json",
+    })),
+    ...(step.status === "running" ? (step.preparingTools ?? []) : [])
+      .filter((index) => !step.tools.some((tool) => tool.toolIndex === index))
+      .map((index): ExecutionEntry => ({
+        id: `${step.stepId}:${index}`,
+        kind: "tool",
+        title: `准备工具调用 ${index}`,
+        status: active ? "preparing" : "incomplete",
+      })),
+  ]);
+  return [...workflow, ...steps];
+}
 
 export const AnalysisRunTurn = memo(function AnalysisRunTurn({
   turn,
@@ -426,60 +390,115 @@ export const AnalysisRunTurn = memo(function AnalysisRunTurn({
   onReveal,
   scope,
   pluginHref,
-  onWorkflowSaved,
   saved = false,
   partialText,
+  durable,
 }: {
   turn: AnalysisTurnView;
   onDownload: (file: ReadyFile) => void;
   onReveal: () => void;
   scope?: AnalysisRunScope;
   pluginHref?: string;
-  onWorkflowSaved: (assetId: string) => void;
   saved?: boolean;
   partialText?: string;
+  durable?: { run: RunView; sessionId: string; reload: () => void };
 }) {
-  const processId = useId();
-  const toggle = useRef<HTMLButtonElement>(null);
-  const process = useRef<HTMLDivElement>(null);
-  const collapsedRun = useRef<string | undefined>(undefined);
-  const userProcessPreference = useRef<boolean | undefined>(undefined);
-  const [expanded, setExpanded] = useState(true);
-  const [revealedAnswer, setRevealedAnswer] = useState<string>();
-  const tools = turn.steps.flatMap((step) => step.tools);
-  const activeStep = turn.phase === "running" ? turn.steps.at(-1) : undefined;
-  const preparing = activeStep?.status === "running" ? activeStep.preparingTools : undefined;
-  const workflowSteps = turn.workflow?.filter((node) => node.key !== "save_offer");
+  const completed = turn.terminal?.status === "completed" ? turn.terminal : undefined;
+  const waiting = turn.terminal?.status === "waiting" ? turn.terminal : undefined;
+  const running =
+    turn.phase === "running" &&
+    !["created", "paused", "waiting", "cancelling"].includes(turn.runStatus ?? "");
+  const entries = useMemo(
+    () =>
+      turn.execution?.length
+        ? executionEntries(turn.execution, running)
+        : legacyExecutionEntries(turn, running),
+    [running, turn],
+  );
   const draftId =
     turn.workflowDraft?.draftId ??
     turn.workflow?.find((node) => node.source === "dynamic" && node.key === "save_offer")?.detail;
-  const hasProcess =
-    tools.length > 0 ||
-    Boolean(turn.execution?.length || workflowSteps?.length || preparing?.length);
-  const completed = turn.terminal?.status === "completed" ? turn.terminal : undefined;
-  const waiting = turn.terminal?.status === "waiting" ? turn.terminal : undefined;
-  const answer = completed?.finalAnswer ?? waiting?.proposal.summary;
-  const revealing = !saved && answer !== undefined && revealedAnswer !== answer;
-  const outputPending = turn.phase === "running" || revealing;
-  const narration = runNarration(turn, tools);
-  const processLabel = narration ?? (revealing ? "正在输出回答…" : durationLabel(turn.durationMs));
-
-  useEffect(() => {
-    const runId = turn.runId;
-    if (
-      !hasProcess ||
-      !runId ||
-      turn.terminal?.status !== "completed" ||
-      collapsedRun.current === runId
-    )
-      return;
-    collapsedRun.current = runId;
-    if (userProcessPreference.current !== undefined) return;
-    if (process.current?.contains(document.activeElement)) toggle.current?.focus();
-    setExpanded(false);
-  }, [hasProcess, turn.runId, turn.terminal?.status]);
-
   const readyFile = completed?.file.status === "ready" ? completed.file : undefined;
+  const timeline = {
+    entries,
+    latestId: turn.latestExecutionId,
+    label: processLabel(turn),
+    running,
+    completed: Boolean(completed),
+    submittedAtMs: turn.submittedAtMs,
+    durationMs: turn.durationMs,
+  };
+  const answer = (
+    <>
+      {!completed && partialText && (
+        <section aria-label="正在生成的回答">
+          <AnalysisMarkdown source={partialText} revealing={false} />
+        </section>
+      )}
+      {completed && (
+        <section className="analysis-final-answer" aria-label="最终回答">
+          {saved ? (
+            <AnalysisMarkdown source={completed.finalAnswer} revealing={false} />
+          ) : (
+            <StreamingAnswer source={completed.finalAnswer} onReveal={onReveal} />
+          )}
+          {readyFile && (
+            <AnalysisFileCard file={readyFile} onDownload={() => onDownload(readyFile)} />
+          )}
+          {scope &&
+            turn.runId &&
+            completed.artifacts?.map((artifact) => {
+              const query = new URLSearchParams({
+                tenantId: scope.tenantId,
+                workspaceId: scope.workspaceId,
+              });
+              const url = `/api/web/v1/analysis/runs/${turn.runId}/artifacts/${artifact.id}?${query}`;
+              return (
+                <figure className="analysis-chart" key={artifact.id}>
+                  <Image src={url} unoptimized width={768} height={512} alt="Python 分析图表" />
+                  <figcaption>
+                    <span>分析图表 · PNG · {Math.ceil(artifact.byteSize / 1024)} KiB</span>
+                    <a href={url} download="chart.png">
+                      下载图表
+                    </a>
+                  </figcaption>
+                </figure>
+              );
+            })}
+          {completed.file.status === "unavailable" && (
+            <p className="analysis-file-warning" role="status">
+              {completed.file.code === "file_limit"
+                ? "CSV 超过本轮交付限制，分析结论已保留。"
+                : "CSV 生成失败，分析结论已保留。"}
+            </p>
+          )}
+          {draftId && scope && (
+            <WorkflowSaveCard
+              key={draftId}
+              draftId={draftId}
+              persisted={turn.workflowDraft}
+              scope={scope}
+              pluginHref={pluginHref}
+            />
+          )}
+        </section>
+      )}
+
+      {waiting && (
+        <section className="analysis-final-answer" aria-label="等待人工决策">
+          <strong>等待人工决策</strong>
+          <p>
+            {"deltaCent" in waiting.proposal
+              ? `广告预算调整提案 · ${Number(waiting.proposal.deltaCent) / 100} 元`
+              : "工具调用待审批"}
+          </p>
+          <p>提案编号 {waiting.proposal.proposalId}</p>
+          <StreamingAnswer source={waiting.proposal.summary} onReveal={onReveal} />
+        </section>
+      )}
+      <TurnNotice turn={turn} />
+    </>
+  );
 
   return (
     <article className="model-chat-turn" data-run-id={turn.runId}>
@@ -490,160 +509,17 @@ export const AnalysisRunTurn = memo(function AnalysisRunTurn({
             <Sparkles size={18} aria-hidden="true" />
           </span>
           <strong>Compass</strong>
-          <span className="sr-only" role="status">
-            {narration ?? (completed && "分析完成")}
-          </span>
         </header>
-
-        {hasProcess && (
-          <section className="analysis-process">
-            <button
-              ref={toggle}
-              type="button"
-              className="analysis-process-toggle"
-              aria-expanded={expanded}
-              aria-controls={processId}
-              onClick={() => {
-                userProcessPreference.current = !expanded;
-                setExpanded(!expanded);
-              }}
-            >
-              <ChevronDown className="analysis-process-chevron" size={17} aria-hidden="true" />
-              {outputPending && (
-                <LoaderCircle className="analysis-loading-spinner" size={17} aria-hidden="true" />
-              )}
-              <span>{processLabel}</span>
-            </button>
-            <div ref={process} id={processId} className="analysis-process-body" hidden={!expanded}>
-              {turn.execution?.length ? (
-                <UiExecutionTree nodes={turn.execution} active={turn.phase === "running"} />
-              ) : (
-                <>
-                  {workflowSteps?.length ? (
-                    <ul aria-label="工作流步骤" className="analysis-workflow-progress">
-                      {workflowSteps.map((node) => (
-                        <li key={`${node.source}:${node.key}`}>
-                          {turn.phase === "running" && node.status === "running" && (
-                            <LoaderCircle
-                              className="analysis-loading-spinner"
-                              size={15}
-                              aria-hidden="true"
-                            />
-                          )}
-                          {node.key === "reused" && node.asset
-                            ? `已复用「${node.asset.name}」· v${node.asset.definitionVersion}`
-                            : (workflowLabels[node.key.split(":")[0]] ?? "工作流步骤")}{" "}
-                          · {workflowStatuses[node.status]}
-                        </li>
-                      ))}
-                    </ul>
-                  ) : null}
-                  {tools.map((tool) => (
-                    <ToolCard key={`${tool.stepId}:${tool.toolCallId}`} tool={tool} />
-                  ))}
-                  {preparing?.map((index) => (
-                    <div
-                      className="analysis-tool-preparation"
-                      key={`${activeStep?.stepId}:${index}`}
-                    >
-                      <LoaderCircle
-                        className="analysis-loading-spinner"
-                        size={18}
-                        aria-hidden="true"
-                      />
-                      <span>正在准备工具调用 {index}</span>
-                    </div>
-                  ))}
-                </>
-              )}
-            </div>
-          </section>
+        {durable && scope ? (
+          <DurableRunActions {...durable} scope={scope} timeline={timeline}>
+            {answer}
+          </DurableRunActions>
+        ) : (
+          <>
+            <UiExecutionTimeline {...timeline} />
+            {answer}
+          </>
         )}
-        {!hasProcess && (outputPending || turn.durationMs !== undefined) && (
-          <div className="analysis-process-summary">
-            {outputPending && (
-              <LoaderCircle className="analysis-loading-spinner" size={17} aria-hidden="true" />
-            )}
-            {processLabel}
-          </div>
-        )}
-
-        {!completed && partialText && (
-          <section aria-label="正在生成的回答">
-            <AnalysisMarkdown source={partialText} revealing={false} />
-          </section>
-        )}
-        {completed && (
-          <section className="analysis-final-answer" aria-label="最终回答">
-            {saved ? (
-              <AnalysisMarkdown source={completed.finalAnswer} revealing={false} />
-            ) : (
-              <StreamingAnswer
-                source={completed.finalAnswer}
-                onReveal={onReveal}
-                onRevealed={setRevealedAnswer}
-              />
-            )}
-            {readyFile && (
-              <AnalysisFileCard file={readyFile} onDownload={() => onDownload(readyFile)} />
-            )}
-            {scope &&
-              turn.runId &&
-              completed.artifacts?.map((artifact) => {
-                const query = new URLSearchParams({
-                  tenantId: scope.tenantId,
-                  workspaceId: scope.workspaceId,
-                });
-                const url = `/api/web/v1/analysis/runs/${turn.runId}/artifacts/${artifact.id}?${query}`;
-                return (
-                  <figure className="analysis-chart" key={artifact.id}>
-                    <Image src={url} unoptimized width={768} height={512} alt="Python 分析图表" />
-                    <figcaption>
-                      <span>分析图表 · PNG · {Math.ceil(artifact.byteSize / 1024)} KiB</span>
-                      <a href={url} download="chart.png">
-                        下载图表
-                      </a>
-                    </figcaption>
-                  </figure>
-                );
-              })}
-            {completed.file.status === "unavailable" && (
-              <p className="analysis-file-warning" role="status">
-                {completed.file.code === "file_limit"
-                  ? "CSV 超过本轮交付限制，分析结论已保留。"
-                  : "CSV 生成失败，分析结论已保留。"}
-              </p>
-            )}
-            {draftId && scope && (
-              <WorkflowSaveCard
-                key={draftId}
-                draftId={draftId}
-                persisted={turn.workflowDraft}
-                scope={scope}
-                pluginHref={pluginHref}
-                onSaved={onWorkflowSaved}
-              />
-            )}
-          </section>
-        )}
-
-        {waiting && (
-          <section className="analysis-final-answer" aria-label="等待人工决策">
-            <strong>等待人工决策</strong>
-            <p>
-              {"deltaCent" in waiting.proposal
-                ? `广告预算调整提案 · ${Number(waiting.proposal.deltaCent) / 100} 元`
-                : "工具调用待审批"}
-            </p>
-            <p>提案编号 {waiting.proposal.proposalId}</p>
-            <StreamingAnswer
-              source={waiting.proposal.summary}
-              onReveal={onReveal}
-              onRevealed={setRevealedAnswer}
-            />
-          </section>
-        )}
-        <TurnNotice turn={turn} />
       </div>
     </article>
   );

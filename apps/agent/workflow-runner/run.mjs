@@ -28,8 +28,8 @@ function finish(message) {
   });
 }
 
-function fail() {
-  finish({ type: "error", code: "script_failed" });
+function fail(code = "script_failed") {
+  finish({ type: "error", code });
 }
 
 function pump() {
@@ -116,7 +116,7 @@ async function start(frame) {
     send({ type: "agent", requestId, profile, input: childInput, groupId });
     return promise.handle;
   });
-  const entry = context.evalCode(`
+  const entry = context.evalCode(String.raw`
     (dispatch, input, source) => {
       "use strict";
       const parse = JSON.parse;
@@ -146,7 +146,16 @@ async function start(frame) {
         }
       };
       const AsyncFunction = (async () => {}).constructor;
-      const run = new AsyncFunction("args", "agent", "parallel", source);
+      let run;
+      try {
+        // Also accept the anonymous async wrapper commonly emitted by models.
+        const body = /^\s*async\s+function\s*\(\s*args\s*\)\s*\{/.test(source)
+          ? "return await (" + source.trimEnd().replace(/;$/, "") + "\n)(args);"
+          : source;
+        run = new AsyncFunction("args", "agent", "parallel", body);
+      } catch {
+        return false;
+      }
       return (async () => stringify(await run(args, agent, parallel)))();
     }
   `);
@@ -167,6 +176,10 @@ async function start(frame) {
     throw new Error("invalid_source");
   }
   root = result.value;
+  if (context.typeof(root) === "boolean") {
+    fail("invalid_workflow_script");
+    return;
+  }
   pump();
 }
 
@@ -175,7 +188,7 @@ input.on("line", (line) => {
   try {
     const frame = JSON.parse(line);
     if (!started && frame.type === "start") {
-      void start(frame).catch(fail);
+      void start(frame).catch(() => fail());
     } else if (frame.type === "result" && context) {
       const promise = pending.get(frame.requestId);
       if (!promise) throw new Error("unexpected_response");

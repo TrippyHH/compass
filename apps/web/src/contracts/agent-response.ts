@@ -8,6 +8,9 @@ export type RunView = {
   runId: string;
   requestId: string;
   cursor: string;
+  submittedAtMs?: number;
+  finishedAtMs?: number;
+  latestExecutionId?: string;
   run?: components["schemas"]["RunPublicSnapshot"];
   messages: Record<string, components["schemas"]["MessageSnapshot"]>;
   objects: Record<string, PublicObject>;
@@ -68,9 +71,12 @@ const canonical = (value: unknown): string => {
 };
 function upsert<T extends { revision: number }>(rows: Record<string, T>, id: string, value: T) {
   const old = rows[id];
-  if (old && old.revision > value.revision) return;
-  if (old?.revision === value.revision && canonical(old) !== canonical(value)) fail();
+  if (old && old.revision >= value.revision) {
+    if (old.revision === value.revision && canonical(old) !== canonical(value)) fail();
+    return false;
+  }
   rows[id] = value;
+  return true;
 }
 /** Both full history and live packets enter this reducer; a failed envelope changes no state. */
 export function reduceAgentResponse(state: Conversation | null, raw: unknown): Conversation {
@@ -89,6 +95,8 @@ export function reduceAgentResponse(state: Conversation | null, raw: unknown): C
           runId: cursor.runId,
           requestId: "",
           cursor: cursor.seq,
+          finishedAtMs: old?.finishedAtMs,
+          latestExecutionId: old?.cursor === cursor.seq ? old.latestExecutionId : undefined,
           messages: {},
           objects: {},
         };
@@ -101,6 +109,7 @@ export function reduceAgentResponse(state: Conversation | null, raw: unknown): C
     if (run.requestId && run.requestId !== packet.requestId) fail();
     run.requestId = packet.requestId;
     const event = packet.event;
+    const occurredAtMs = Date.parse(packet.occurredAt);
     switch (event.type) {
       case "run.upsert":
         if (!run.run || event.payload.version >= run.run.version) {
@@ -110,13 +119,23 @@ export function reduceAgentResponse(state: Conversation | null, raw: unknown): C
           )
             fail();
           run.run = event.payload;
+          if (
+            Number.isFinite(occurredAtMs) &&
+            ["completed", "failed", "canceled"].includes(event.payload.status)
+          )
+            run.finishedAtMs ??= occurredAtMs;
         }
         break;
-      case "view.upsert":
-        upsert(run.objects, event.payload.objectId, event.payload);
+      case "view.upsert": {
+        const changed = upsert(run.objects, event.payload.objectId, event.payload);
+        if (packet.seq && changed && event.payload.kind === "execution.node")
+          run.latestExecutionId = event.payload.value.id;
         break;
+      }
       case "message.upsert":
         upsert(run.messages, event.payload.messageId, event.payload);
+        if (event.payload.role === "user" && Number.isFinite(occurredAtMs))
+          run.submittedAtMs ??= occurredAtMs;
         break;
       case "message.delta": {
         const message = run.messages[event.payload.messageId];
@@ -135,7 +154,10 @@ export function reduceAgentResponse(state: Conversation | null, raw: unknown): C
   }
   if (response.mode === "snapshot") next.nextCursor = response.page!.nextCursor;
   for (const cursor of response.cursors) {
-    if (!ignored.has(cursor.runId) && !next.runs[cursor.runId].run) fail();
+    if (ignored.has(cursor.runId)) continue;
+    const run = next.runs[cursor.runId];
+    if (!run.run) fail();
+    if (run.finishedAtMs !== undefined) run.latestExecutionId = undefined;
   }
   return next;
 }

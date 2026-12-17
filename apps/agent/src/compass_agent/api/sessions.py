@@ -14,6 +14,7 @@ from compass_agent.runtime.durable_service import DurableRuntime
 from compass_agent.runtime.journal import ExecutionJournal
 from compass_agent.runtime.public_projection import stream_position
 from compass_agent.runtime.public_visibility import visible_response
+from compass_agent.runtime.session_management import update_session
 from compass_agent.runtime.store import TERMINAL
 from compass_agent.schemas import (
     AgentResponse,
@@ -23,7 +24,11 @@ from compass_agent.schemas import (
     ExternalRunEvent,
     ReconcileCommand,
     SessionAccepted,
+    SessionDeleted,
     SessionList,
+    SessionListItem,
+    SessionMutation,
+    SessionRename,
     SessionSubmit,
     TrustedContext,
     WaitView,
@@ -67,6 +72,31 @@ async def submit(
     return receipt
 
 
+@router.post(
+    "/sessions/retry", status_code=202, response_model=SessionAccepted, include_in_schema=False
+)
+async def retry_submission(request: Request, context: RunContext, service: Runtime):
+    from fastapi.exceptions import RequestValidationError
+    from pydantic import ValidationError
+
+    await service.access.check(context)
+    try:
+        data = await request.json()
+        if not isinstance(data, dict):
+            raise ModelError("invalid_parameters", 422)
+        receipt = await asyncio.to_thread(service.store.accepted_retry, data, context)
+    except ValidationError as error:
+        raise RequestValidationError(error.errors()) from None
+    except ValueError:
+        raise ModelError("invalid_parameters", 422) from None
+    return Response(
+        content=SessionAccepted.model_validate(receipt).model_dump_json(by_alias=True),
+        media_type="application/json",
+        status_code=202,
+        headers={"Cache-Control": "no-store"},
+    )
+
+
 @router.get("/sessions", response_model=SessionList)
 async def sessions(
     context: RunContext,
@@ -78,6 +108,15 @@ async def sessions(
     await service.access.check(context)
     response.headers["Cache-Control"] = "no-store"
     return await asyncio.to_thread(service.reader.sessions, context, limit=limit, cursor=cursor)
+
+
+@router.get("/sessions/{session_id}", response_model=SessionListItem)
+async def session_metadata(
+    session_id: UUID, context: RunContext, service: Runtime, response: Response
+):
+    await service.access.check(context)
+    response.headers["Cache-Control"] = "no-store"
+    return await asyncio.to_thread(service.reader.session, session_id, context)
 
 
 @router.get("/sessions/{session_id}/messages", response_model=AgentResponse)
@@ -98,6 +137,32 @@ async def messages(
     return visible_response(result, details=visibility["details"])
 
 
+@router.patch("/sessions/{session_id}", response_model=SessionListItem)
+async def rename_session(
+    session_id: UUID,
+    command: SessionRename,
+    context: RunContext,
+    service: Runtime,
+    response: Response,
+):
+    await service.access.check(context)
+    response.headers["Cache-Control"] = "no-store"
+    return await asyncio.to_thread(update_session, service.store, session_id, command, context)
+
+
+@router.delete("/sessions/{session_id}", response_model=SessionDeleted)
+async def delete_session(
+    session_id: UUID,
+    command: SessionMutation,
+    context: RunContext,
+    service: Runtime,
+    response: Response,
+):
+    await service.access.check(context)
+    response.headers["Cache-Control"] = "no-store"
+    return await asyncio.to_thread(update_session, service.store, session_id, command, context)
+
+
 @router.get("/runs/{run_id}/events", response_class=StreamingResponse)
 async def events(run_id: UUID, context: RunContext, service: Runtime, after: str = "0-0"):
     visibility = await service.access.visibility(context)
@@ -111,6 +176,7 @@ async def events(run_id: UUID, context: RunContext, service: Runtime, after: str
 
     async def stream():
         cursor, started, checked, sent = after, asyncio.get_running_loop().time(), 0, 0
+        heartbeat_at = started
         while asyncio.get_running_loop().time() - started < 60 and sent < 4 * 1024 * 1024:
             clock = asyncio.get_running_loop().time()
             if clock - checked >= 5:
@@ -173,8 +239,11 @@ async def events(run_id: UUID, context: RunContext, service: Runtime, after: str
             ):
                 return
             if not visible:
-                yield b": keepalive\n\n"
-                await asyncio.sleep(0.5)
+                if clock >= heartbeat_at:
+                    yield b": keepalive\n\n"
+                    heartbeat_at = clock + 5
+                # Read available packets promptly without waiting to fill the 16-item limit.
+                await asyncio.sleep(0.05)
 
     return StreamingResponse(
         stream(),
@@ -241,7 +310,9 @@ async def decide(
     executor: Executor,
     response: Response,
 ):
-    await service.access.check(context, approval=command.decision == "approve")
+    await service.wait_access(
+        context, run_id, command.wait_id, approval=command.decision == "approve"
+    )
     receipt = await asyncio.to_thread(
         service.hitl.decide,
         run_id,
@@ -265,7 +336,7 @@ async def wait(
     await service.access.check(context)
     may_approve = False
     try:
-        await service.access.check(context, approval=True)
+        await service.wait_access(context, run_id, wait_id, approval=True)
         may_approve = True
     except ModelError as error:
         if error.status != 403:

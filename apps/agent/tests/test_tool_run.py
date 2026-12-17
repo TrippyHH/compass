@@ -2,14 +2,16 @@
 
 import asyncio
 import json
-from dataclasses import replace
 from typing import Any, cast
 from uuid import uuid4
 
 import pytest
+from compass_agent.runtime.context import compass_definition
 from compass_agent.runtime.control import OwnerKey, RunRegistry
 from compass_agent.runtime.service import RunService
 from compass_agent.schemas import StreamExtension, ToolApprovalProposal
+from compass_agent.tools.builtin.database_query import DatabaseResult
+from compass_agent.tools.builtin.database_query.handler import registration as database_registration
 from compass_agent.tools.contracts import ExecutionReceipt, ToolBatchPolicy
 from compass_agent.tools.loader import ToolLoader
 from compass_agent.tools.mcp.client import EndpointPolicy
@@ -22,7 +24,6 @@ from .test_agent_run import (
     binding,
     model_result,
     product_call,
-    product_result,
     run_command,
     selected_route,
 )
@@ -58,20 +59,20 @@ async def test_actual_run_discovers_personal_mcp_without_retail_and_waits_before
         executor = RunService(
             cast(Any, models),
             cast(Any, FakeRouting(selected_route())),
-            lambda scope: None,
             tool_loader=loader,
+            definition=compass_definition(),
         )
         control = RunRegistry().register(OwnerKey.from_context(CHAT))
         events = []
         result = await executor.run(run_command(), CHAT, control, events.append)
-        assert [t.function.name for t in models.requests[0][1].tools] == [name]
+        assert [t.function.name for t in models.requests[0][1].tools] == ["todo_write", name]
         assert "apply_budget" not in {t.function.name for t in models.requests[0][1].tools}
         if approval:
             assert result.status == "waiting" and isinstance(result.proposal, ToolApprovalProposal)
             assert invoked == [] and len(models.requests) == 1
         else:
             assert result.status == "completed" and invoked == [(2, 3)]
-            assert [t.function.name for t in models.requests[1][1].tools] == [name]
+            assert [t.function.name for t in models.requests[1][1].tools] == ["todo_write", name]
             payload = json.loads(models.requests[1][1].messages[-1].content)
             assert payload["structuredContent"] == {"sum": 5}
         nodes = [
@@ -87,11 +88,13 @@ async def test_actual_run_discovers_personal_mcp_without_retail_and_waits_before
 
 
 @pytest.mark.anyio
-async def test_actual_run_registers_full_query_source_and_accepts_png_after_backend_cleanup():
+async def test_actual_run_registers_full_query_source_and_accepts_png_after_backend_cleanup(
+    monkeypatch,
+):
     class Models(FakeModels):
         async def run(self, prepared, request, **kwargs):
             if len(self.requests) == 2:
-                source = json.loads(request.messages[-1].content)["queryId"]
+                source = json.loads(request.messages[-1].content)["resultId"]
                 self.results.insert(
                     0,
                     model_result(
@@ -128,18 +131,20 @@ async def test_actual_run_registers_full_query_source_and_accepts_png_after_back
         ]
     )
 
-    async def retail(prepared, control):
-        result = replace(product_result(), params=prepared.params)
-        return replace(result, rows=tuple(replace(result.rows[0], code=f"P{i}") for i in range(20)))
+    async def query(call, bound, control):
+        return DatabaseResult(
+            str(uuid4()), ("code", "value"), tuple((f"P{i}", 7) for i in range(20)), False
+        )
 
+    monkeypatch.setattr("compass_agent.tools.builtin.database_query.handler.query_database", query)
     backend = Backend()
     loader = ToolLoader(sandbox=cast(Any, backend), policy=ToolBatchPolicy(mode="parallel"))
     executor = RunService(
         cast(Any, models),
         cast(Any, FakeRouting(selected_route())),
-        lambda scope: binding(),
-        retail_query=retail,
+        tools_provider=query_provider,
         tool_loader=loader,
+        definition=compass_definition(),
     )
     control = RunRegistry().register(OwnerKey.from_context(CHAT))
     events = []
@@ -159,7 +164,7 @@ async def test_actual_run_registers_full_query_source_and_accepts_png_after_back
 
 
 @pytest.mark.anyio
-async def test_parallel_builtin_run_preserves_start_sequence_and_model_result_order():
+async def test_parallel_builtin_run_preserves_start_sequence_and_model_result_order(monkeypatch):
     models = FakeModels(
         [
             model_result(
@@ -172,20 +177,21 @@ async def test_parallel_builtin_run_preserves_start_sequence_and_model_result_or
     )
     running = maximum = 0
 
-    async def retail(prepared, control):
+    async def query(call, bound, control):
         nonlocal running, maximum
         running += 1
         maximum = max(maximum, running)
-        await asyncio.sleep(0.04 if prepared.tool_call_id == "slow" else 0.01)
+        await asyncio.sleep(0.04 if call.id == "slow" else 0.01)
         running -= 1
-        return replace(product_result(), params=prepared.params)
+        return DatabaseResult(str(uuid4()), ("value",), ((7,),), False)
 
+    monkeypatch.setattr("compass_agent.tools.builtin.database_query.handler.query_database", query)
     executor = RunService(
         cast(Any, models),
         cast(Any, FakeRouting(selected_route())),
-        lambda scope: binding(),
-        retail_query=retail,
+        tools_provider=query_provider,
         tool_loader=ToolLoader(policy=ToolBatchPolicy(mode="parallel")),
+        definition=compass_definition(),
     )
     control = RunRegistry().register(OwnerKey.from_context(CHAT))
     events = []
@@ -205,7 +211,7 @@ async def test_parallel_builtin_run_preserves_start_sequence_and_model_result_or
 @pytest.mark.anyio
 async def test_combined_catalog_limit_rejects_before_routing_or_inference():
     class Discovered:
-        entries = tuple(registration(f"remote_{i}", ok) for i in range(14))
+        entries = tuple(registration(f"remote_{i}", ok) for i in range(15))
         closed = False
 
         async def close(self):
@@ -214,7 +220,7 @@ async def test_combined_catalog_limit_rejects_before_routing_or_inference():
     discovered = Discovered()
 
     class Loader(ToolLoader):
-        async def discover(self, trusted, control):
+        async def discover(self, trusted, control, *, defer_catalog_limit=False):
             return cast(Any, discovered)
 
     class Routing(FakeRouting):
@@ -227,10 +233,18 @@ async def test_combined_catalog_limit_rejects_before_routing_or_inference():
     routing = Routing(selected_route())
     models = FakeModels([])
     executor = RunService(
-        cast(Any, models), cast(Any, routing), lambda scope: binding(), tool_loader=Loader()
+        cast(Any, models),
+        cast(Any, routing),
+        tools_provider=query_provider,
+        tool_loader=Loader(),
+        definition=compass_definition(),
     )
     control = RunRegistry().register(OwnerKey.from_context(CHAT))
     result = await executor.run(run_command(), CHAT, control, lambda event: None)
     assert result.status == "failed" and result.error_code == "tool_catalog_limit"
     assert routing.calls == 0 and models.requests == []
     assert discovered.closed
+
+
+async def query_provider(trusted, control, emit):
+    return (database_registration((binding(),), emit=emit),)

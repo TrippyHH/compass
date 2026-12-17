@@ -4,7 +4,7 @@ Compass 的分析页使用服务端 Session、Run 与 Message。首次提交分�
 
 ## 本地配置
 
-分析首页「第 19 课 · 持久运行与人工确认」有两个入口。按下方步骤启动本地服务，并准备可用模型和已授权的 Retail PostgreSQL 连接。
+分析首页「第 19 课 · 持久运行与人工确认」有两个入口。先用 `pnpm start` 启动本地服务，准备可用模型和已授权的 Retail PostgreSQL 连接。
 
 1. **暂停、刷新与继续。** 发送后在执行过程中点「暂停」，确认已暂停再刷新原会话，检查已完成节点仍可见。点击「继续」，检查同一 Run 推进至完成。绘图成功后再次刷新，下载原图。此案例需要 Sandbox。
 2. **人工确认后查一个数。** 在当前用户的 MCP 连接中启用能按日查询实付总额的工具，将该工具策略设为 `read_only / required`。发送预填问题，等待审批卡片出现。刷新原会话后由有权限的租户管理员点击批准，观察同一 Run 执行查询并返回金额。另起一次任务点拒绝，可检查查询未派发。
@@ -55,3 +55,5 @@ pnpm build
 集成测试显式配置专用 `AGENT_TEST_*`、`WEB_TEST_*` 数据库，禁止使用开发库。Agent 还需 Runtime/模型密钥、Redis、`COMPASS_WORKFLOW_E2E_RETAIL_DSN` 和第 18 课的 Sandbox 测试配置。Redis 故障测试创建带 `compass.test=lesson19` 标签的临时容器，验证 AOF 强杀恢复、内存写入拒绝及 owner 连接丢失，结束仅清理其自有容器和卷。
 
 浏览器分别使用受控模型、Workflow 和 Tool 三种测试服务，业务请求经真实 Web、Agent 与 PostgreSQL；UI 状态覆盖使用 v2 协议夹具。测试命令、当前结果与未验项登记于 [实施记录](../mai-specs/985-lesson-19-durable-runtime-hitl/IMPLEMENTATION.md)及 [验收记录](../mai-specs/985-lesson-19-durable-runtime-hitl/test/ACCEPTANCE.md)。本课保持单进程 owner，云端隔离、多副本调度和 EvalOps 留在后续需求。
+
+当前产品通过通用工具审批和执行记录恢复任务。旧预算调整与零售编排已退出生产，历史实现保存在 examples/showcases/retail/reference；既有记录与资产保留。切换前按 Agent README 执行活动 Run 检查。

@@ -7,6 +7,11 @@ from fastapi import APIRouter, Depends
 from starlette.concurrency import run_in_threadpool
 
 from compass_agent.api.models import Context, require
+from compass_agent.data_connections.connections import (
+    DataConnections,
+    probe_connection,
+    probe_data_connection,
+)
 from compass_agent.database import get_engine
 from compass_agent.schemas import (
     DataConnectionList,
@@ -20,11 +25,6 @@ from compass_agent.schemas import (
     TenantScope,
 )
 from compass_agent.settings import get_settings
-from compass_agent.tools.builtin.retail.connections import (
-    RetailConnections,
-    probe_connection,
-    probe_data_connection,
-)
 
 router = APIRouter(
     prefix="/v1/data",
@@ -39,12 +39,12 @@ def managed_scope(context: Context) -> TenantScope:
     return context.scope
 
 
-def retail_connections() -> RetailConnections:
-    return RetailConnections(get_engine(), get_settings())
+def retail_connections() -> DataConnections:
+    return DataConnections(get_engine(), get_settings())
 
 
 Scope = Annotated[TenantScope, Depends(managed_scope)]
-Connections = Annotated[RetailConnections, Depends(retail_connections)]
+Connections = Annotated[DataConnections, Depends(retail_connections)]
 
 
 @router.get("/retail-connection", response_model=RetailConnectionStatus)

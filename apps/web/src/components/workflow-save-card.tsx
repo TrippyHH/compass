@@ -16,18 +16,38 @@ import { UiDisclosure } from "./ui/disclosure";
 type Draft = components["schemas"]["WorkflowDraftView"];
 type Asset = components["schemas"]["WorkflowAssetView"];
 
+function legacyPeriods(args: Draft["args"]) {
+  const { baseline, current } = args;
+  if (
+    baseline &&
+    typeof baseline === "object" &&
+    current &&
+    typeof current === "object" &&
+    "start" in baseline &&
+    typeof baseline.start === "string" &&
+    "end" in baseline &&
+    typeof baseline.end === "string" &&
+    "start" in current &&
+    typeof current.start === "string" &&
+    "end" in current &&
+    typeof current.end === "string"
+  )
+    return {
+      baseline: { start: baseline.start, end: baseline.end },
+      current: { start: current.start, end: current.end },
+    };
+}
+
 export function WorkflowSaveCard({
   draftId,
   persisted,
   scope,
   pluginHref,
-  onSaved,
 }: {
   draftId: string;
   persisted?: components["schemas"]["PublicWorkflow"];
   scope: AnalysisRunScope;
   pluginHref?: string;
-  onSaved: (assetId: string) => void;
 }) {
   const api = useDocumentSession();
   const [draft, setDraft] = useState<Draft>();
@@ -83,7 +103,6 @@ export function WorkflowSaveCard({
         options,
       );
       setAsset(saved);
-      onSaved(saved.assetId);
     } catch (failure) {
       setError(
         failure instanceof ApiError && [404, 410].includes(failure.status)
@@ -96,6 +115,8 @@ export function WorkflowSaveCard({
   }
 
   if (dismissed) return null;
+  const dynamic = draft?.entryContract === "agent_workflow@1";
+  const periods = draft && !dynamic ? legacyPeriods(draft.args) : undefined;
   const savedName = asset?.name ?? (persisted?.status === "saved" ? persisted.draft.name : null);
   const expired =
     !savedName &&
@@ -107,7 +128,7 @@ export function WorkflowSaveCard({
         <div className="workflow-save-success">
           <p className="ui-notice" data-tone="success" role="status">
             <CheckCircle2 size={17} aria-hidden="true" />
-            <span>已保存「{savedName}」，后续分析会按任务需要自动调用。</span>
+            <span>已保存「{savedName}」，模型可以在后续分析中按任务需要调用。</span>
           </p>
           {pluginHref && (
             <AppLink
@@ -133,7 +154,7 @@ export function WorkflowSaveCard({
             </span>
             <div>
               <h3>要把本次编排保存为可复用的工作流吗？</h3>
-              <p className="ui-panel-description">保存后，Compass 会在后续相关分析中自动调用。</p>
+              <p className="ui-panel-description">保存后，模型可以在后续相关分析中选择该工作流。</p>
             </div>
           </header>
           {draft ? (
@@ -149,27 +170,46 @@ export function WorkflowSaveCard({
                   onChange={(event) => setName(event.target.value)}
                 />
               </div>
-              <div className="workflow-save-scope">
-                <dl>
-                  <div>
-                    <dt>基准期</dt>
-                    <dd>
-                      <time dateTime={draft.args.baseline.start}>{draft.args.baseline.start}</time>
-                      {" 至 "}
-                      <time dateTime={draft.args.baseline.end}>{draft.args.baseline.end}</time>
-                    </dd>
-                  </div>
-                  <div>
-                    <dt>本期</dt>
-                    <dd>
-                      <time dateTime={draft.args.current.start}>{draft.args.current.start}</time>
-                      {" 至 "}
-                      <time dateTime={draft.args.current.end}>{draft.args.current.end}</time>
-                    </dd>
-                  </div>
-                </dl>
-                <p>结束日期不计入查询范围。</p>
-              </div>
+              {dynamic && (
+                <>
+                  <p className="ui-panel-description">{draft.description}</p>
+                  <UiDisclosure label="查看工具参数">
+                    <UiCodeBlock
+                      title="函数参数契约"
+                      language="JSON"
+                      code={JSON.stringify(draft.parameters, null, 2)}
+                    />
+                    <UiCodeBlock
+                      title="试跑入参"
+                      language="JSON"
+                      code={JSON.stringify(draft.args, null, 2)}
+                    />
+                  </UiDisclosure>
+                </>
+              )}
+              {periods && (
+                <div className="workflow-save-scope">
+                  <dl>
+                    <div>
+                      <dt>基准期</dt>
+                      <dd>
+                        <time dateTime={periods.baseline.start}>{periods.baseline.start}</time>
+                        {" 至 "}
+                        <time dateTime={periods.baseline.end}>{periods.baseline.end}</time>
+                      </dd>
+                    </div>
+                    <div>
+                      <dt>本期</dt>
+                      <dd>
+                        <time dateTime={periods.current.start}>{periods.current.start}</time>
+                        {" 至 "}
+                        <time dateTime={periods.current.end}>{periods.current.end}</time>
+                      </dd>
+                    </div>
+                  </dl>
+                  <p>结束日期不计入查询范围。</p>
+                </div>
+              )}
               <UiDisclosure label="查看查询结论">
                 <div className="analysis-markdown workflow-save-summary">
                   <Markdown skipHtml>{draft.summary}</Markdown>

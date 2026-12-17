@@ -6,10 +6,11 @@ import shutil
 from collections.abc import Callable, Coroutine
 from pathlib import Path
 from typing import Any
+from uuid import UUID
 
 from compass_agent.execution_context import current_execution, execution_scope
 from compass_agent.tools.contracts import ExecutionError as WorkflowError
-from compass_agent.tools.contracts import PhaseCanceled, ResourceUnconfirmed
+from compass_agent.tools.contracts import PhaseCanceled, ResourceUnconfirmed, ToolRejected
 
 FRAME_BYTES = 64 * 1024
 RUNNER = Path(__file__).resolve().parents[3] / "workflow-runner" / "run.mjs"
@@ -18,12 +19,30 @@ RUNNER = Path(__file__).resolve().parents[3] / "workflow-runner" / "run.mjs"
 async def execute_script(
     source: str,
     args: dict,
-    dispatch: Callable[[str, object], Coroutine[Any, Any, dict]],
+    dispatch: Callable[[str, object], Coroutine[Any, Any, dict]] | None = None,
     *,
     remaining: float,
     group_event: Callable[[int, str], None] | None = None,
+    checkpoint: Callable[[UUID], None] | None = None,
+    validate_result: Callable[[object], None] | None = None,
+    parent_model_step: UUID | None = None,
+    child_dispatch: Callable[[str, object, int | None, int], Coroutine[Any, Any, dict]]
+    | None = None,
     grouped_dispatch: Callable[[str, object, int | None], Coroutine[Any, Any, dict]] | None = None,
 ) -> object:
+    journal = current_execution.get()
+    workflow = (
+        await asyncio.to_thread(journal.workflow, source, args, parent_model_step=parent_model_step)
+        if journal
+        else None
+    )
+    if checkpoint and workflow:
+        checkpoint(workflow["stepId"])
+    if workflow and workflow["saved"] is not None:
+        saved = workflow["saved"]
+        if code := saved.get("rejection"):
+            raise ToolRejected(code)
+        return saved["result"]
     node = shutil.which("node")
     if not node or not RUNNER.is_file():
         raise WorkflowError("runner_unavailable")
@@ -47,10 +66,9 @@ async def execute_script(
     groups: dict[int, str] = {}
     canceled = False
     cleanup_confirmed = True
-    journal = current_execution.get()
-    workflow = journal.workflow(source, args) if journal else None
     delivered: set[int] = set()
     completed: dict[int, object] = {}
+    script_rejection: str | None = None
 
     async def send(message: dict) -> None:
         line = json.dumps(message, ensure_ascii=False, allow_nan=False).encode()
@@ -97,8 +115,20 @@ async def execute_script(
             if not isinstance(frame, dict):
                 raise WorkflowError("invalid_workflow_frame")
             if frame.get("type") == "done" and set(frame) == {"type", "result"} and not pending:
-                return frame["result"]
+                result = frame["result"]
+                if validate_result:
+                    validate_result(result)
+                if journal and workflow:
+                    await journal.workflow_result(workflow, args, result)
+                return result
             if frame.get("type") == "error":
+                if not seen:
+                    script_rejection = (
+                        "invalid_workflow_script"
+                        if frame.get("code") == "invalid_workflow_script"
+                        else "workflow_execution_failed"
+                    )
+                    break
                 raise WorkflowError("script_failed")
             if frame.get("type") == "group" and set(frame) == {"type", "groupId", "status"}:
                 identifier, status = frame["groupId"], frame["status"]
@@ -149,21 +179,29 @@ async def execute_script(
                 prepared = None
                 if journal:
                     assert workflow is not None
-                    prepared = await journal.host_begin(
-                        workflow["key"],
-                        request_id,
-                        {"profile": profile, "input": frame["input"], "groupId": group_id},
-                    )
+                    workflow_parent = journal.parent.set(workflow["stepId"])
+                    try:
+                        prepared = await journal.host_begin(
+                            workflow["key"],
+                            request_id,
+                            {"profile": profile, "input": frame["input"], "groupId": group_id},
+                        )
+                    finally:
+                        journal.parent.reset(workflow_parent)
                 with execution_scope(
                     f"host:{workflow['key'] if workflow else 'volatile'}:{request_id}"
                 ):
                     parent = journal.parent.set(prepared[0]) if journal and prepared else None
                     try:
-                        value = await (
-                            grouped_dispatch(profile, frame["input"], group_id)
-                            if grouped_dispatch
-                            else dispatch(profile, frame["input"])
-                        )
+                        if child_dispatch:
+                            value = await child_dispatch(
+                                profile, frame["input"], group_id, request_id
+                            )
+                        elif grouped_dispatch:
+                            value = await grouped_dispatch(profile, frame["input"], group_id)
+                        else:
+                            assert dispatch is not None
+                            value = await dispatch(profile, frame["input"])
                         if journal:
                             await journal.host_result(prepared, value)
                         return value
@@ -200,4 +238,8 @@ async def execute_script(
             raise ResourceUnconfirmed("workflow cleanup unconfirmed")
     if canceled:
         raise PhaseCanceled(cleanup_confirmed=True)
+    if script_rejection:
+        if journal and workflow:
+            await journal.workflow_result(workflow, args, None, rejection=script_rejection)
+        raise ToolRejected(script_rejection)
     raise WorkflowError("script_failed")

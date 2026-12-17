@@ -2,8 +2,9 @@
 
 import { ArrowRight, CheckCircle2, ChevronRight, CircleAlert, LoaderCircle } from "lucide-react";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
+import { Dialog } from "radix-ui";
 import { ApiError } from "@/client/request-scope";
-import type { AnalysisRunScope, WorkflowAssetRef } from "@/client/analysis-run";
+import type { AnalysisRunScope } from "@/client/analysis-run";
 import type { components } from "@/generated/api";
 import { AppLink } from "./shell/app-link";
 import { NavigationIcon } from "./shell/navigation-icons";
@@ -14,7 +15,8 @@ import { UiDisclosure } from "./ui/disclosure";
 
 type Asset = components["schemas"]["WorkflowAssetView"];
 type Assets = components["schemas"]["WorkflowAssetList"];
-type Operation = { type: "open"; assetId: string } | { type: "rename" | "status" | "more" };
+type Operation =
+  { type: "open"; assetId: string } | { type: "rename" | "status" | "more" | "delete" };
 
 function statusLabel(status: Asset["status"]) {
   return status === "active" ? "已启用" : "已停用";
@@ -22,19 +24,9 @@ function statusLabel(status: Asset["status"]) {
 
 export function AnalysisWorkflows({
   scope,
-  allowed,
-  busy,
-  refreshKey,
-  onAvailable,
-  onUse,
   analysisHref,
 }: {
-  scope?: AnalysisRunScope;
-  allowed: boolean;
-  busy?: boolean;
-  refreshKey?: string;
-  onAvailable?: (available: boolean) => void;
-  onUse?: (name: string, ref: WorkflowAssetRef) => void;
+  scope: AnalysisRunScope;
   analysisHref?: string;
 }) {
   const api = useDocumentSession();
@@ -45,12 +37,14 @@ export function AnalysisWorkflows({
   const [error, setError] = useState("");
   const [feedback, setFeedback] = useState("");
   const [operation, setOperation] = useState<Operation | null>(null);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [deleteError, setDeleteError] = useState("");
   const [retry, setRetry] = useState(0);
-  const [baseline, setBaseline] = useState({ start: "2025-11-17", end: "2025-11-24" });
-  const [current, setCurrent] = useState({ start: "2025-11-24", end: "2025-12-01" });
-  const tenantId = scope?.tenantId;
-  const workspaceId = scope?.workspaceId;
+  const { tenantId, workspaceId } = scope;
   const detailTitle = useRef<HTMLHeadingElement>(null);
+  const listTitle = useRef<HTMLHeadingElement>(null);
+  const deleteButton = useRef<HTMLButtonElement>(null);
+  const cancelDelete = useRef<HTMLButtonElement>(null);
   const id = useId();
   const selectedId = selected?.assetId;
 
@@ -60,7 +54,7 @@ export function AnalysisWorkflows({
 
   const path = useCallback(
     (id?: string, cursor?: string) => {
-      const query = new URLSearchParams({ tenantId: tenantId!, workspaceId: workspaceId! });
+      const query = new URLSearchParams({ tenantId, workspaceId });
       if (cursor) query.set("cursor", cursor);
       return `analysis/workflows${id ? `/${id}` : ""}?${query}`;
     },
@@ -75,21 +69,16 @@ export function AnalysisWorkflows({
       }),
     [api, path],
   );
-  const showPage = useCallback(
-    (response: Assets, append = false) => {
-      setItems((old) => {
-        if (!append || !old) return response.items;
-        const existing = new Set(old.map((item) => item.assetId));
-        return [...old, ...response.items.filter((item) => !existing.has(item.assetId))];
-      });
-      setNextCursor(response.nextCursor ?? null);
-      onAvailable?.(true);
-    },
-    [onAvailable],
-  );
+  const showPage = useCallback((response: Assets, append = false) => {
+    setItems((old) => {
+      if (!append || !old) return response.items;
+      const existing = new Set(old.map((item) => item.assetId));
+      return [...old, ...response.items.filter((item) => !existing.has(item.assetId))];
+    });
+    setNextCursor(response.nextCursor ?? null);
+  }, []);
 
   useEffect(() => {
-    if (!allowed || !tenantId || !workspaceId) return;
     const abort = new AbortController();
     void readPage(abort.signal)
       .then((response) => {
@@ -104,7 +93,7 @@ export function AnalysisWorkflows({
           );
       });
     return () => abort.abort();
-  }, [allowed, tenantId, workspaceId, readPage, showPage, refreshKey, retry]);
+  }, [readPage, showPage, retry]);
 
   useEffect(
     () =>
@@ -116,13 +105,13 @@ export function AnalysisWorkflows({
         setError("");
         setFeedback("");
         setOperation(null);
-        onAvailable?.(false);
+        setConfirmDelete(false);
+        setDeleteError("");
       }),
-    [api, onAvailable],
+    [api],
   );
 
   if (items === null) {
-    if (onUse) return null;
     return (
       <div className="ui-panel workflow-library-state">
         {error ? (
@@ -219,17 +208,66 @@ export function AnalysisWorkflows({
     }
   }
 
-  const content = (
+  async function remove() {
+    if (!selected || operation) return;
+    setOperation({ type: "delete" });
+    setDeleteError("");
+    setError("");
+    setFeedback("");
+    try {
+      await api.request<void>(
+        path(selected.assetId),
+        "DELETE",
+        { metadataRevision: selected.metadataRevision },
+        { retainOnNotFound: true },
+      );
+      setItems((old) => old?.filter((item) => item.assetId !== selected.assetId) ?? null);
+      setSelected(null);
+      setName("");
+      setConfirmDelete(false);
+      setFeedback("工作流已删除。");
+    } catch (failure) {
+      if (failure instanceof ApiError && failure.code === "version_conflict") {
+        try {
+          const asset = await api.request<Asset>(path(selected.assetId), "GET", undefined, {
+            retainOnNotFound: true,
+          });
+          setSelected(asset);
+          setName(asset.name);
+          setItems(
+            (old) => old?.map((item) => (item.assetId === asset.assetId ? asset : item)) ?? null,
+          );
+          setDeleteError("工作流已更新，请核对后重新确认删除。");
+        } catch {
+          setDeleteError("无法读取最新工作流，请关闭弹窗后重新打开工作流。");
+        }
+      } else {
+        setDeleteError(failure instanceof ApiError ? failure.message : "工作流删除失败，请重试。");
+      }
+    } finally {
+      setOperation(null);
+    }
+  }
+
+  const deleting = operation?.type === "delete";
+  return (
     <div className="workflow-library-content">
       {error && (
         <p className="ui-notice" data-tone="error" role="alert">
           <CircleAlert size={17} aria-hidden="true" /> {error}
         </p>
       )}
+      {feedback && (
+        <p className="ui-notice" data-tone="success" role="status">
+          <CheckCircle2 size={17} aria-hidden="true" /> {feedback}
+        </p>
+      )}
       <div className="workflow-library-layout" data-has-items={items.length > 0}>
         <section className="ui-panel workflow-library-list" aria-labelledby={`${id}-list`}>
-          <h2 id={`${id}-list`}>已保存工作流</h2>
-          {items.length === 0 ? (
+          <h2 ref={listTitle} id={`${id}-list`} tabIndex={-1}>
+            已保存工作流
+          </h2>
+          {items.length === 0 && !nextCursor ? (
             <div className="workflow-library-empty">
               <span className="workflow-library-icon">
                 <NavigationIcon name="workflow" size={20} />
@@ -312,6 +350,16 @@ export function AnalysisWorkflows({
                 </dd>
               </div>
             </dl>
+            {selected.description && <p className="ui-panel-description">{selected.description}</p>}
+            {selected.parameters && (
+              <UiDisclosure label="查看工具参数">
+                <UiCodeBlock
+                  title="函数参数契约"
+                  language="JSON"
+                  code={JSON.stringify(selected.parameters, null, 2)}
+                />
+              </UiDisclosure>
+            )}
             {selected.scriptSource && (
               <UiDisclosure key={selected.assetId} label="查看脚本">
                 <UiCodeBlock title="编排脚本" language="JavaScript" code={selected.scriptSource} />
@@ -354,91 +402,49 @@ export function AnalysisWorkflows({
                 >
                   {selected.status === "active" ? "停用" : "重新启用"}
                 </UiButton>
+                <button
+                  type="button"
+                  ref={deleteButton}
+                  className="ui-button"
+                  data-variant="danger"
+                  disabled={Boolean(operation)}
+                  onClick={() => {
+                    setDeleteError("");
+                    setConfirmDelete(true);
+                  }}
+                >
+                  删除
+                </button>
               </div>
             </form>
-            {feedback && (
-              <p className="ui-notice" data-tone="success" role="status">
-                <CheckCircle2 size={17} aria-hidden="true" /> {feedback}
+            <div className="analysis-workflow-reuse">
+              <p className="ui-notice">
+                {selected.entryContract === "agent_workflow@1"
+                  ? selected.status === "active"
+                    ? "已启用。可以在 Chat 中直接提出相关分析问题。"
+                    : "重新启用后将加入个人工具清单。"
+                  : "此资产使用旧版零售执行契约，当前保留查看和导出。"}
               </p>
-            )}
-            {onUse && (
-              <fieldset className="analysis-workflow-reuse">
-                <legend>选择运行日期</legend>
-                <div className="analysis-workflow-dates">
-                  <div className="ui-field">
-                    <label htmlFor={`${id}-baseline-start`}>基准期开始</label>
-                    <input
-                      className="ui-input"
-                      id={`${id}-baseline-start`}
-                      type="date"
-                      value={baseline.start}
-                      onChange={(event) => setBaseline({ ...baseline, start: event.target.value })}
-                    />
-                  </div>
-                  <div className="ui-field">
-                    <label htmlFor={`${id}-baseline-end`}>基准期结束（不含）</label>
-                    <input
-                      className="ui-input"
-                      id={`${id}-baseline-end`}
-                      type="date"
-                      value={baseline.end}
-                      onChange={(event) => setBaseline({ ...baseline, end: event.target.value })}
-                    />
-                  </div>
-                  <div className="ui-field">
-                    <label htmlFor={`${id}-current-start`}>本期开始</label>
-                    <input
-                      className="ui-input"
-                      id={`${id}-current-start`}
-                      type="date"
-                      value={current.start}
-                      onChange={(event) => setCurrent({ ...current, start: event.target.value })}
-                    />
-                  </div>
-                  <div className="ui-field">
-                    <label htmlFor={`${id}-current-end`}>本期结束（不含）</label>
-                    <input
-                      className="ui-input"
-                      id={`${id}-current-end`}
-                      type="date"
-                      value={current.end}
-                      onChange={(event) => setCurrent({ ...current, end: event.target.value })}
-                    />
-                  </div>
-                </div>
-                <div className="ui-actions">
-                  <UiButton
-                    disabled={busy || Boolean(operation) || selected.status !== "active"}
-                    onClick={() => {
-                      if (
-                        !baseline.start ||
-                        !current.start ||
-                        baseline.start >= baseline.end ||
-                        current.start >= current.end ||
-                        baseline.end > current.start
-                      ) {
-                        setError("请填写两个按时间排列且不重叠的日期区间。");
-                        return;
-                      }
-                      setError("");
-                      onUse(selected.name, {
-                        assetId: selected.assetId,
-                        definitionVersion: selected.definitionVersion,
-                        baseline,
-                        current,
-                      });
-                    }}
-                  >
-                    使用
-                  </UiButton>
-                  {selected.status === "disabled" && (
-                    <p className="ui-field-hint">重新启用后可使用。</p>
-                  )}
-                </div>
-              </fieldset>
-            )}
+              <UiButton
+                variant="secondary"
+                onClick={() => {
+                  const url = URL.createObjectURL(
+                    new Blob([selected.scriptSource ?? ""], {
+                      type: "text/javascript;charset=utf-8",
+                    }),
+                  );
+                  const link = document.createElement("a");
+                  link.href = url;
+                  link.download = `workflow-${selected.assetId}.js`;
+                  link.click();
+                  URL.revokeObjectURL(url);
+                }}
+              >
+                导出脚本
+              </UiButton>
+            </div>
           </section>
-        ) : !onUse && items.length > 0 ? (
+        ) : items.length > 0 ? (
           <div className="workflow-library-placeholder">
             <span className="workflow-library-icon">
               <NavigationIcon name="workflow" size={20} />
@@ -447,13 +453,58 @@ export function AnalysisWorkflows({
           </div>
         ) : null}
       </div>
+      <Dialog.Root
+        open={confirmDelete}
+        onOpenChange={(open) => !deleting && setConfirmDelete(open)}
+      >
+        <Dialog.Portal>
+          <Dialog.Overlay className="dialog-overlay" />
+          <Dialog.Content
+            className="dialog"
+            data-sensitive-portal
+            onOpenAutoFocus={(event) => {
+              event.preventDefault();
+              cancelDelete.current?.focus();
+            }}
+            onCloseAutoFocus={(event) => {
+              event.preventDefault();
+              (deleteButton.current ?? listTitle.current)?.focus();
+            }}
+          >
+            <div className="dialog-head">
+              <div>
+                <Dialog.Title>删除工作流</Dialog.Title>
+                <Dialog.Description>
+                  删除「{selected?.name}」后，模型将无法再调用此工作流。历史执行记录会保留。
+                </Dialog.Description>
+              </div>
+            </div>
+            <div className="dialog-body">
+              {deleteError && (
+                <p className="ui-notice" data-tone="error" role="alert">
+                  {deleteError}
+                </p>
+              )}
+              <div className="ui-actions">
+                <Dialog.Close asChild>
+                  <button
+                    type="button"
+                    ref={cancelDelete}
+                    className="ui-button"
+                    data-variant="secondary"
+                    disabled={deleting}
+                  >
+                    取消
+                  </button>
+                </Dialog.Close>
+                <UiButton busy={deleting} variant="danger" onClick={() => void remove()}>
+                  {deleting ? "正在删除…" : "确认删除"}
+                </UiButton>
+              </div>
+            </div>
+          </Dialog.Content>
+        </Dialog.Portal>
+      </Dialog.Root>
     </div>
-  );
-  return onUse ? (
-    <UiDisclosure className="analysis-workflow-panel" label="我的工作流">
-      {content}
-    </UiDisclosure>
-  ) : (
-    content
   );
 }

@@ -7,6 +7,7 @@ import {
   parseAnalysisCancelAck,
   ProtocolError,
   readRun,
+  runtimeFailure,
   toolPreparation,
   workflowProgress,
   type AnalysisCancelAck,
@@ -24,9 +25,10 @@ type MainModelSelection = components["schemas"]["MainModelSelection"];
 type ToolStarted = Extract<RunEvent, { type: "tool.started" }>;
 type ToolFinished = Extract<RunEvent, { type: "tool.finished" }>;
 export type WorkflowAssetRef = components["schemas"]["WorkflowAssetRef"];
+export type RunConstraints = Partial<components["schemas"]["RunConstraints"]>;
 export type AnalysisRunEntry = {
-  showcase?: NonNullable<components["schemas"]["AnalysisRunInput"]["showcase"]>;
   workflowAssetRef?: WorkflowAssetRef;
+  constraints?: RunConstraints;
 };
 type RawTerminal = RunFinished["payload"];
 type AcknowledgedTerminalStatus = Extract<
@@ -102,12 +104,17 @@ export type AnalysisTurnView = TraceInfo & {
   acknowledgedTerminalStatus?: AcknowledgedTerminalStatus;
   terminal?: AnalysisTurnTerminal;
   errorMessage?: string;
+  runtimeFailure?: ReturnType<typeof runtimeFailure>;
   plan?: RunAutonomyAction;
   workflow?: RunWorkflowProgress[];
   workflowDraft?: components["schemas"]["PublicWorkflow"];
   execution?: ExecutionNode[];
+  latestExecutionId?: string;
+  runStatus?: components["schemas"]["RunPublicSnapshot"]["status"];
+  cancellationBlocked?: boolean;
   autonomy?: RunAutonomyResult;
   startedAtMs?: number;
+  submittedAtMs?: number;
   durationMs?: number;
 };
 
@@ -128,8 +135,6 @@ type AnalysisRunTransport = {
   ): Promise<T>;
 };
 
-export type AnalysisRunConstraints = Partial<components["schemas"]["RunConstraints"]>;
-
 type AnalysisRunClientOptions = {
   api: AnalysisRunTransport;
   scope: AnalysisRunScope;
@@ -137,7 +142,6 @@ type AnalysisRunClientOptions = {
   history: AnalysisHistoryItem[];
   selection: MainModelSelection;
   entry?: AnalysisRunEntry;
-  constraints?: AnalysisRunConstraints;
   modelLabel: string;
   onChange: (turn: AnalysisTurnView) => void;
   onSettled?: (client: AnalysisRunClient) => void;
@@ -283,6 +287,7 @@ export function applyAnalysisRunEvent(
       return {
         ...turn,
         runId,
+        latestExecutionId: event.payload.stepId,
         steps: [
           ...turn.steps,
           {
@@ -306,7 +311,12 @@ export function applyAnalysisRunEvent(
           },
         ],
       };
-      return { ...turn, runId, steps };
+      return {
+        ...turn,
+        runId,
+        steps,
+        latestExecutionId: `${step.stepId}:${event.payload.toolIndex}`,
+      };
     }
     case "tool.finished": {
       const stepIndex = findStep(turn, event.payload.stepId);
@@ -319,7 +329,12 @@ export function applyAnalysisRunEvent(
       tools[toolIndex] = { ...tools[toolIndex], ...event.payload };
       const steps = [...turn.steps];
       steps[stepIndex] = { ...step, tools };
-      return { ...turn, runId, steps };
+      return {
+        ...turn,
+        runId,
+        steps,
+        latestExecutionId: `${step.stepId}:${event.payload.toolIndex}`,
+      };
     }
     case "step.finished": {
       const stepIndex = findStep(turn, event.payload.stepId);
@@ -332,9 +347,11 @@ export function applyAnalysisRunEvent(
           tool.status === "running" ? { ...tool, status: "incomplete" } : tool,
         ),
       };
-      return { ...turn, runId, steps };
+      return { ...turn, runId, steps, latestExecutionId: step.stepId };
     }
     case "stream.extension": {
+      const failure = runtimeFailure(event);
+      if (failure) return { ...turn, runtimeFailure: failure };
       const node = executionNode(event);
       if (node) {
         const nodes = turn.execution ?? [];
@@ -342,6 +359,7 @@ export function applyAnalysisRunEvent(
         return {
           ...turn,
           runId,
+          latestExecutionId: node.id,
           execution: exists
             ? nodes.map((item) => (item.id === node.id ? node : item))
             : [...nodes, node],
@@ -356,7 +374,15 @@ export function applyAnalysisRunEvent(
         if (preparation.status === "preparing") indices.add(preparation.toolIndex);
         else indices.delete(preparation.toolIndex);
         steps[stepIndex] = { ...step, preparingTools: [...indices] };
-        return { ...turn, runId, steps };
+        return {
+          ...turn,
+          runId,
+          steps,
+          latestExecutionId:
+            preparation.status === "preparing"
+              ? `${step.stepId}:${preparation.toolIndex}`
+              : step.stepId,
+        };
       }
       const progress = workflowProgress(event);
       if (progress) {
@@ -366,6 +392,7 @@ export function applyAnalysisRunEvent(
         );
         return {
           ...turn,
+          latestExecutionId: `${progress.source}:${progress.key}`,
           workflow:
             index < 0
               ? [...nodes, progress]
@@ -417,7 +444,6 @@ export class AnalysisRunClient {
   private readonly history: AnalysisHistoryItem[];
   private readonly selection: MainModelSelection;
   private readonly entry?: AnalysisRunEntry;
-  private readonly constraints?: AnalysisRunConstraints;
   private readonly onChange: (turn: AnalysisTurnView) => void;
   private readonly onSettled?: (client: AnalysisRunClient) => void;
   private readonly streamController = new AbortController();
@@ -435,7 +461,6 @@ export class AnalysisRunClient {
     this.history = selectAnalysisHistory(options.history, options.question);
     this.selection = options.selection;
     this.entry = options.entry;
-    this.constraints = options.constraints;
     this.onChange = options.onChange;
     this.onSettled = options.onSettled;
     this.turn = {
@@ -468,7 +493,6 @@ export class AnalysisRunClient {
           history: this.history,
           selection: this.selection,
           ...this.entry,
-          ...(this.constraints && { constraints: this.constraints }),
         },
         {
           signal: this.streamController.signal,

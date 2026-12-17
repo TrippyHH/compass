@@ -84,6 +84,10 @@ Docker 入口先从规范源准备 public 素材，再在镜像内以 `HOME_STAN
 
 覆盖首页分析过程与依据、产品案例、架构数据规模、脚手架选型与启动步骤、工程规范、课程任务与统计、学习及排障 FAQ。
 
+## GitHub Pages
+
+[Compass Home](https://shanggqm.github.io/compass/) 由 [Home Pages workflow](../../.github/workflows/home-pages.yml) 发布。推送到 `main` 后自动构建，也可以在 Actions 中手动运行 Deploy Compass Home。工作流从 GitHub Pages 读取站点路径，通过 `NEXT_PUBLIC_HOME_BASE_PATH` 传给静态构建，发布 `apps/home/out/`。
+
 ## 静态预览分发
 
 ```bash
@@ -122,3 +126,5 @@ Agent 决策权标签页使用 `public/resources/agent-authority-architecture.pn
 隔离的 Sites 发布副本在 `reference/lessons/<课号>/` 提供已登记的 HTML 和 Markdown；缺少登记文件时构建会报错。本机 Docker 部署沿用部署入口预先准备 public 素材的流程。页面采用占满导航下方视口的文档阅读布局，隐藏站点页脚，不参与滚轮翻屏；目录与正文独立滚动，窄屏可收起目录，工具栏提供新窗口打开与下载。分发时隐藏 HTML 自带的整条顶部栏（Logo、页内导航及工具），并收紧锚点滚动留白；保留正文、图表、代码交互与离线能力。Feature 原始文件保持原样。
 
 第 12 课另收录“意图分类体系定义”，源文件为 [INTENT_TAXONOMY.html](../../mai-specs/992-lesson-12-multi-model-routing/design/INTENT_TAXONOMY.html)，访问地址为 `/resources/lessons/12/intent-taxonomy.html`。与技术方案并列，沿用顶部栏隐藏规则，保留场景表筛选和代码复制。
+
+第 17–20 课收录混合 Workflow、统一工具执行与 Sandbox、完整运行持久化、异步 Run 与 Worker 接管的技术方案。第 19 课同时收录 `HITL_DESIGN.html` 人工确认增量方案；分发脚本将同课已登记文档的相对链接转换为 home 访问地址，支持主方案与增量方案互跳。

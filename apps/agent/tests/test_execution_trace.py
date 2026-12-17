@@ -10,8 +10,10 @@ from compass_agent.schemas import (
     ExecutionEnvironment,
     ExecutionOrigin,
     RunExecutionNode,
+    RunExtensionPayload,
     StepStarted,
     StepStartedPayload,
+    StreamExtension,
     ToolCall,
     ToolCallFunction,
 )
@@ -73,7 +75,7 @@ def test_repeated_calls_have_unique_nodes_and_arguments_stay_private():
         assert identifier
         trace.finish(identifier)
     nodes = list(trace.nodes.values())
-    workflows = [node for node in nodes if node.kind == "workflow"]
+    workflows = [node for node in nodes if node.kind == "tool"]
     assert len(workflows) == 2 and workflows[0].id != workflows[1].id
     assert all(node.parent_id == trace.steps[step] for node in workflows)
     assert "private-marker" not in str(events)
@@ -117,3 +119,38 @@ def test_runner_reports_real_parallel_group_and_preserves_serial_calls():
         assert progress == [(1, "running"), (1, "completed")]
 
     asyncio.run(scenario())
+
+
+def test_tool_argument_preparation_emits_no_public_event_or_placeholder():
+    events = []
+    trace = ExecutionTrace(events.append)
+    step = str(uuid4())
+    trace.emit(
+        StepStarted(
+            type="step.started",
+            payload=StepStartedPayload(stepId=step, stepIndex=1, modelCallId=str(uuid4())),
+        )
+    )
+    events.clear()
+    for status in ("preparing", "prepared"):
+        trace.emit(
+            StreamExtension(
+                type="stream.extension",
+                payload=RunExtensionPayload(
+                    name="compass.tool.preparation",
+                    version=1,
+                    required=False,
+                    data={"stepId": step, "toolIndex": 1, "status": status},
+                ),
+            )
+        )
+    assert events == []
+    trace.bind_calls(
+        step, [ToolCall(id="plan", function=ToolCallFunction(name="todo_write", arguments="{}"))]
+    )
+    assert len(events) == 1
+    node = RunExecutionNode.model_validate(events[0].payload.data)
+    assert node.title == "更新任务计划" and node.tool_call_id == "plan"
+    assert trace.begin_call(step, "plan") == node.id
+    trace.finish(node.id)
+    assert trace.nodes[node.id].status == "completed"

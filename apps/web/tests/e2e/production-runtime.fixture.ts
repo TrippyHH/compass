@@ -15,7 +15,16 @@ export const runtimeIds = {
 };
 export const allowedDetail = "AUTHORIZED_CHANNEL_DETAIL_984";
 export const answerText = "渠道与商品分析已经完成，确认实付金额为 120 元。";
+const submittedAt = Date.now();
+const completedAt = submittedAt + 138_000;
 export const narrationText = "过程提到最终回答，当前仍在核对渠道数据。";
+
+function occurredAt(event: Event) {
+  const terminal =
+    event.type === "run.upsert" &&
+    ["completed", "failed", "canceled"].includes(event.payload.status);
+  return new Date(terminal ? completedAt : submittedAt).toISOString();
+}
 
 /** Fixed public contract inputs; expected business values are independent of the reducer. */
 export class RuntimeProtocol {
@@ -71,7 +80,7 @@ export class RuntimeProtocol {
             kind: "narration",
             status: "running",
             title: "任务已接收，等待执行。",
-            startedAtMs: 1000,
+            startedAtMs: submittedAt,
             dependsOn: [],
             display: { policy: "summary" },
           },
@@ -92,7 +101,7 @@ export class RuntimeProtocol {
         runId: runtimeIds.run,
         requestId: this.requestId,
         seq: `${1000 + ordinal}-0`,
-        occurredAt: "2026-11-12T00:00:00.000Z",
+        occurredAt: occurredAt(event),
         event,
       });
     }
@@ -147,7 +156,7 @@ export class RuntimeProtocol {
             ...current.value,
             revision: current.value.revision + 1,
             status,
-            endedAtMs: 2000,
+            endedAtMs: completedAt,
           },
         },
       },
@@ -211,7 +220,7 @@ export class RuntimeProtocol {
         runId: runtimeIds.run,
         requestId: this.requestId,
         seq: null,
-        occurredAt: "2026-11-12T00:00:00.000Z",
+        occurredAt: occurredAt(event),
         event,
       })),
       cursors: [{ runId: runtimeIds.run, seq: this.packets.at(-1)!.seq }],
@@ -244,7 +253,13 @@ export class ProductionRuntimeFixture {
   duplicateFrames = false;
   streamRequests = 0;
   snapshotReads = 0;
+  sessionListReads = 0;
   protocol: RuntimeProtocol | null = null;
+  titleStatus: Schema["SessionListItem"]["titleStatus"] = "fallback";
+  private title: string | null = null;
+  private metadataVersion = 0;
+  private deleted = false;
+  deletedRequests = 0;
   private waiters = new Set<() => void>();
 
   constructor(
@@ -254,6 +269,28 @@ export class ProductionRuntimeFixture {
 
   async install() {
     await this.page.context().route("**/api/web/v1/analysis/**", (route) => this.route(route));
+  }
+
+  generateTitle(title: string) {
+    if (this.titleStatus !== "pending" || this.deleted) return;
+    this.title = title;
+    this.titleStatus = "generated";
+    this.metadataVersion++;
+  }
+
+  private sessionItem(): Schema["SessionListItem"] | null {
+    if (!this.protocol || this.deleted) return null;
+    return {
+      sessionId: runtimeIds.session,
+      title: this.title ?? this.protocol.question,
+      titleStatus: this.titleStatus,
+      sessionType: "chat",
+      iconKey: "chat",
+      version: this.protocol.state.version + this.metadataVersion,
+      updatedAt: "2026-11-12T00:00:00.000Z",
+      latestRunId: runtimeIds.run,
+      executionStatus: this.protocol.state.status,
+    };
   }
 
   update(change: (protocol: RuntimeProtocol) => void) {
@@ -302,30 +339,37 @@ export class ProductionRuntimeFixture {
           sessionId: runtimeIds.session,
           runId: runtimeIds.run,
           streamUrl: `/v1/analysis/runs/${runtimeIds.run}/events`,
+          session: this.sessionItem(),
         },
         202,
       );
     }
-    if (path === "sessions")
-      return json({
-        items: this.protocol
-          ? [
-              {
-                sessionId: runtimeIds.session,
-                title: this.protocol.question,
-                sessionType: "chat",
-                iconKey: "chat",
-                version: this.protocol.state.version,
-                updatedAt: "2026-11-12T00:00:00.000Z",
-                latestRunId: runtimeIds.run,
-                executionStatus: this.protocol.state.status,
-              },
-            ]
-          : [],
-        nextCursor: null,
-      });
+    const item = this.sessionItem();
+    if (path === "sessions") {
+      this.sessionListReads++;
+      return json({ items: item ? [item] : [], nextCursor: null });
+    }
     if (path === "workflows") return json({ items: [] });
-    if (!this.protocol) return json({ error: { code: "not_found", message: "无此任务。" } }, 404);
+    if (!this.protocol || this.deleted)
+      return json({ error: { code: "not_found", message: "无此任务。" } }, 404);
+    if (path === `sessions/${runtimeIds.session}`) {
+      if (request.method() === "PATCH") {
+        this.title = request.postDataJSON().title;
+        this.titleStatus = "manual";
+        this.metadataVersion++;
+      }
+      if (request.method() === "DELETE") {
+        this.deletedRequests++;
+        if (!["completed", "failed", "canceled"].includes(this.protocol.state.status))
+          return json(
+            { error: { code: "session_busy", message: "请先停止任务，等任务结束后再删除会话。" } },
+            409,
+          );
+        this.deleted = true;
+        return json({ sessionId: runtimeIds.session });
+      }
+      return json(this.sessionItem());
+    }
     if (path === `sessions/${runtimeIds.session}/messages`) {
       this.snapshotReads++;
       const response = this.protocol.snapshot();

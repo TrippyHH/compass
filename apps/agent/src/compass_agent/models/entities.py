@@ -18,6 +18,7 @@ from sqlalchemy import (
     Uuid,
     column,
 )
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.ext.compiler import compiles
 from sqlalchemy.orm import Mapped, mapped_column
 from sqlalchemy.sql.functions import FunctionElement
@@ -66,6 +67,9 @@ class Provider(Base):
     adapter: Mapped[str] = mapped_column(String(30))
     base_url: Mapped[str] = mapped_column(String(2048))
     api_key_ciphertext: Mapped[str] = mapped_column(Text)
+    generation_profile: Mapped[dict | None] = mapped_column(
+        JSON(none_as_null=True).with_variant(JSONB(none_as_null=True), "postgresql")
+    )
     enabled: Mapped[bool] = mapped_column(Boolean, default=False)
     chat_visible: Mapped[bool] = mapped_column(Boolean, default=False)
     version: Mapped[int] = mapped_column(Integer)

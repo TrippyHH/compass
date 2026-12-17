@@ -46,7 +46,11 @@ async def dispatch_batch(
             try:
                 item = dispatcher.prepare(call, context)
                 prepared[index] = item
+                if item.tool.local_effect and len(calls) != 1:
+                    raise ToolRejected("tool_requires_independent_call")
                 await dispatcher.revalidate(item, context)
+                item = await dispatcher.prepare_approval(item, context)
+                prepared[index] = item
                 results[index] = dispatcher.admission(item, context)
                 if (
                     results[index] is None
@@ -114,19 +118,29 @@ async def dispatch_batch(
                 if must_stop:
                     stopped = True
                     for task in workers:
-                        if task is not asyncio.current_task() and not task.done():
+                        if (
+                            task is not asyncio.current_task()
+                            and not task.done()
+                            and not task.cancelling()
+                        ):
                             task.cancel()
             except BaseException:
                 stopped = True
                 for task in workers:
-                    if task is not asyncio.current_task() and not task.done():
+                    if (
+                        task is not asyncio.current_task()
+                        and not task.done()
+                        and not task.cancelling()
+                    ):
                         task.cancel()
                 raise
 
+    count = 1 if policy.mode == "serial" else min(policy.max_concurrency, len(calls))
+    workers = [asyncio.create_task(work()) for _ in range(count)]
+    settled_workers = asyncio.gather(*workers, return_exceptions=True)
     try:
-        count = 1 if policy.mode == "serial" else min(policy.max_concurrency, len(calls))
-        workers = [asyncio.create_task(work()) for _ in range(count)]
-        outcomes = await asyncio.gather(*workers, return_exceptions=True)
+        # Let this scope signal workers once and wait for their cleanup receipts.
+        outcomes = await asyncio.shield(settled_workers)
         for outcome in outcomes:
             if isinstance(outcome, BaseException) and not isinstance(
                 outcome, asyncio.CancelledError
@@ -134,9 +148,9 @@ async def dispatch_batch(
                 raise outcome
     except BaseException as error:
         for task in workers:
-            if not task.done():
+            if not task.done() and not task.cancelling():
                 task.cancel()
-        await asyncio.gather(*workers, return_exceptions=True)
+        await settled_workers
         for call, item, result in zip(calls, prepared, results, strict=True):
             if call.id not in emitted:
                 context.emit(

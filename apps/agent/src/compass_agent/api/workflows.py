@@ -7,15 +7,14 @@ from fastapi import APIRouter, Depends, Query, Request, Response
 
 from compass_agent.api.runs import RunContext
 from compass_agent.database import get_engine
-from compass_agent.models.errors import ModelError
 from compass_agent.schemas import (
+    WorkflowAssetDelete,
     WorkflowAssetList,
     WorkflowAssetPatch,
     WorkflowAssetView,
     WorkflowDraftConfirm,
     WorkflowDraftView,
 )
-from compass_agent.settings import get_settings
 from compass_agent.workflows.assets import WorkflowAssets
 from compass_agent.workflows.drafts import WorkflowDrafts
 
@@ -23,11 +22,6 @@ router = APIRouter(prefix="/v1/analysis/workflows", tags=["analysis-workflows"])
 
 
 def available_workflows() -> WorkflowAssets:
-    settings = get_settings()
-    if not (
-        settings.compass_hybrid_workflow_enabled and settings.compass_controlled_autonomy_enabled
-    ):
-        raise ModelError("not_found", 404)
     return WorkflowAssets(get_engine())
 
 
@@ -91,3 +85,11 @@ def patch_asset(
 ) -> WorkflowAssetView:
     response.headers["Cache-Control"] = "no-store"
     return assets.patch(context, asset_id, value)
+
+
+@router.delete("/{asset_id}", status_code=204)
+def delete_asset(
+    asset_id: UUID, value: WorkflowAssetDelete, context: RunContext, assets: Assets
+) -> Response:
+    assets.delete(context, asset_id, value.metadata_revision)
+    return Response(status_code=204, headers={"Cache-Control": "no-store"})

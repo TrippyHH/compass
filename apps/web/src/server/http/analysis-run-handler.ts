@@ -1,5 +1,6 @@
 import "server-only";
 import { z } from "zod";
+import { RUN_STREAM_LIMITS } from "../../contracts/analysis-run";
 import { uuid } from "../../contracts/web";
 import { execute, recordFailure } from "../composition";
 import type { TrustedModelContext } from "../modules/models/public";
@@ -39,6 +40,7 @@ const patchInput = z.strictObject({
   metadataRevision: z.number().int().positive().lt(2147483647),
 });
 const confirmInput = patchInput.pick({ name: true });
+const deleteInput = patchInput.pick({ metadataRevision: true });
 const assetQuery = z.strictObject({
   tenantId: uuid,
   workspaceId: uuid,
@@ -52,19 +54,18 @@ const startInput = z
     question: z.string().trim().min(1).max(8_000),
     history: z.array(historyEntry).max(12),
     selection,
-    showcase: z.enum(["dynamic_workflow", "budget_proposal", "weekly_review"]).optional(),
     workflowAssetRef: assetRef.optional(),
     constraints: z
       .strictObject({
-        plan: z.enum(["auto", "required"]).optional(),
-        maxSteps: z.number().int().min(1).max(20).optional(),
-        timeoutSeconds: z.number().int().min(1).max(180).optional(),
+        plan: z.literal("required").optional(),
+        maxSteps: z.number().int().min(1).max(RUN_STREAM_LIMITS.steps).optional(),
+        timeoutSeconds: z.number().int().min(1).max(RUN_STREAM_LIMITS.timeoutSeconds).optional(),
       })
       .optional(),
   })
   .superRefine((value, ctx) => {
-    if (value.showcase && value.workflowAssetRef)
-      ctx.addIssue({ code: "custom", message: "只能选择一个工作流入口。" });
+    if (value.constraints && value.workflowAssetRef)
+      ctx.addIssue({ code: "custom", message: "运行约束用于直接分析任务。" });
     const visible = [
       value.question,
       ...value.history.flatMap((item) => [item.question, item.answer]),
@@ -126,6 +127,7 @@ export async function handleAnalysisRunRequest(request: Request, token: string):
     if (assetRequest) {
       const draft = segments[2] === "drafts";
       const confirming = draft && request.method === "POST";
+      const deleting = !draft && request.method === "DELETE";
       if (
         draft
           ? !(
@@ -133,7 +135,8 @@ export async function handleAnalysisRunRequest(request: Request, token: string):
               (confirming && segments.length === 5 && segments[4] === "confirm")
             )
           : segments.length > 3 ||
-            (request.method !== "GET" && !(request.method === "PATCH" && segments.length === 3))
+            (request.method !== "GET" &&
+              !((request.method === "PATCH" || deleting) && segments.length === 3))
       )
         reject("not_found");
       const draftId = draft ? uuid.parse(segments[3]) : undefined;
@@ -147,6 +150,7 @@ export async function handleAnalysisRunRequest(request: Request, token: string):
       const patch =
         request.method === "PATCH" ? patchInput.parse(await readJson(request)) : undefined;
       const confirm = confirming ? confirmInput.parse(await readJson(request)) : undefined;
+      const remove = deleting ? deleteInput.parse(await readJson(request)) : undefined;
       const authorized = await execute(token, "query", ({ models }) =>
         models.authorize(token, { kind: "tenant", purpose: "chat", ...scope }),
       ).catch((error: unknown) => {
@@ -164,6 +168,7 @@ export async function handleAnalysisRunRequest(request: Request, token: string):
         cursor,
         patch,
         confirm,
+        remove,
       });
     }
     if (request.method !== "POST") reject("not_found");
@@ -182,15 +187,8 @@ export async function handleAnalysisRunRequest(request: Request, token: string):
         requestId: value.requestId,
         question: value.question,
         history: value.history,
-        ...(value.showcase ? { showcase: value.showcase } : {}),
         ...(value.workflowAssetRef ? { workflowAssetRef: value.workflowAssetRef } : {}),
-        ...(value.constraints && {
-          constraints: {
-            plan: value.constraints.plan ?? "auto",
-            maxSteps: value.constraints.maxSteps ?? 20,
-            timeoutSeconds: value.constraints.timeoutSeconds ?? 180,
-          },
-        }),
+        ...(value.constraints ? { constraints: value.constraints } : {}),
         selection:
           value.selection.mode === "auto" ? { mode: "auto", provider_id: null } : value.selection,
       };

@@ -13,7 +13,7 @@ from compass_agent.models.errors import ModelError
 from compass_agent.observability.observer import Observer
 from compass_agent.runtime.control import RunRegistry
 from compass_agent.runtime.durable_service import DurableRuntime
-from compass_agent.runtime.run_scheduler import WorkerIdentity
+from compass_agent.runtime.run_scheduler import ConsumerSlot
 from compass_agent.schemas import AgentResponse, PlatformScope
 from compass_agent.settings import Settings
 from fastapi import Response
@@ -94,7 +94,31 @@ def test_active_sse_rechecks_current_view_and_preserves_durable_identity(targets
             run_id = UUID(receipt["runId"])
             await runtime.publisher.flush(run_id)
             epoch = await asyncio.to_thread(runtime.store.claim, run_id, runtime.boot_id)
-            await asyncio.to_thread(runtime.store.progress, run_id, epoch, [tool_event()])
+            detail_id = str(uuid4())
+            execution = {
+                "type": "view.upsert",
+                "payload": {
+                    "objectId": detail_id,
+                    "revision": 1,
+                    "kind": "execution.node",
+                    "value": {
+                        "id": detail_id,
+                        "revision": 1,
+                        "kind": "tool",
+                        "title": "查询 POS 商品明细",
+                        "status": "completed",
+                        "startedAtMs": 1000,
+                        "endedAtMs": 2000,
+                        "detail": {
+                            "input": '{"channelCode":"POS"}',
+                            "output": '{"totalPaidCent":"12000"}',
+                        },
+                    },
+                },
+            }
+            await asyncio.to_thread(
+                runtime.store.progress, run_id, epoch, [tool_event(), execution]
+            )
             await runtime.publisher.flush(run_id)
             run = runtime.store.read_run(run_id, CHAT)
             original = runtime.reader.messages(run.session_id, CHAT)
@@ -102,6 +126,7 @@ def test_active_sse_rechecks_current_view_and_preserves_durable_identity(targets
             assert timeline_object(original_packet).revision == 3
             assert "secret-984" not in original.model_dump_json(by_alias=True)
             assert "rowCount" in original.model_dump_json(by_alias=True)
+            assert "totalPaidCent" in original.model_dump_json(by_alias=True)
 
             stream = await events(run_id, CHAT, runtime)
             iterator = cast(AsyncGenerator[bytes | str], stream.body_iterator)
@@ -113,6 +138,7 @@ def test_active_sse_rechecks_current_view_and_preserves_durable_identity(targets
             assert finished.type == "tool.finished"
             assert finished.payload.status == "ok"
             assert finished.payload.row_count == 7
+            assert "totalPaidCent" in initial[0].model_dump_json(by_alias=True)
 
             started = asyncio.get_running_loop().time()
             if change in {"forbidden", "authorization_unavailable"}:
@@ -165,6 +191,8 @@ def test_active_sse_rechecks_current_view_and_preserves_durable_identity(targets
                     assert safe.payload.name == "compass.runtime.tool_summary"
                     assert "rowCount" not in latest.model_dump_json(by_alias=True)
                     assert "rowCount" not in replay[0].model_dump_json(by_alias=True)
+                    assert "totalPaidCent" not in latest.model_dump_json(by_alias=True)
+                    assert "totalPaidCent" not in replay[0].model_dump_json(by_alias=True)
             finally:
                 await next_iterator.aclose()
         finally:
@@ -220,7 +248,7 @@ def test_exporter_failure_during_execution_keeps_authorized_message_and_timeline
             executor = BoundaryRunner()
             headers = runtime.begin_observation(run_id, CHAT, executor)
             trace_id = headers["X-Compass-Trace-Id"]
-            worker = WorkerIdentity("visibility-exporter-worker", uuid4())
+            worker = ConsumerSlot("visibility-exporter-worker", uuid4())
             grant = await claim(runtime, worker, run_id)
             driving = asyncio.create_task(
                 advance_to_boundary_stop(runtime, worker, grant, executor, CHAT)

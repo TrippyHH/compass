@@ -3,11 +3,11 @@
 import { useState } from "react";
 import type { ExecutionNode } from "@/contracts/execution-node";
 import { UiButton } from "./button";
-import { UiExecutionTree } from "./execution-tree";
+import { executionEntries, UiExecutionTimeline } from "./execution-timeline";
 
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 
-export function executionExample(status: ExecutionNode["status"]): ExecutionNode[] {
+function executionExample(status: ExecutionNode["status"]): ExecutionNode[] {
   const node = (
     n: number,
     kind: ExecutionNode["kind"],
@@ -51,11 +51,16 @@ export function executionExample(status: ExecutionNode["status"]): ExecutionNode
       subagent: { name: "product_breakdown", childRunId: id(105) },
       summary: "已取得前三项商品贡献。",
     }),
-    node(6, "model", "分析商品贡献", 5),
+    node(6, "model", "分析商品贡献", 5, {
+      detail: {
+        thinking:
+          "先比较各渠道的实付金额变化，再看变化最大的渠道。商品明细按实付差值排序，最后核对汇总金额与渠道结果是否一致。",
+      },
+    }),
     node(7, "tool", "查询商品明细", 6, {
       origin: {
         kind: "mcp",
-        toolName: "query_products",
+        toolName: "查询商品明细",
         serverId: "retail",
         serverName: "Retail 数据服务",
       },
@@ -115,7 +120,24 @@ export function UiExecutionExample() {
           </UiButton>
         ))}
       </div>
-      <UiExecutionTree nodes={executionExample(status)} defaultExpanded />
+      <UiExecutionTimeline
+        entries={executionEntries(executionExample(status), status === "running")}
+        label={
+          {
+            running: "正在分析",
+            completed: "已完成",
+            failed: "执行失败",
+            waiting: "等待确认",
+            canceled: "已终止",
+            incomplete: "结果待确认",
+            preparing: "准备中",
+            empty: "无数据",
+          }[status]
+        }
+        running={status === "running"}
+        completed={status === "completed"}
+        durationMs={status === "completed" ? 138000 : undefined}
+      />
     </div>
   );
 }

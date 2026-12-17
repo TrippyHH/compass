@@ -7,6 +7,7 @@ from compass_agent.main import app
 from compass_agent.seed import seed
 from compass_agent.settings import Settings
 from fastapi.testclient import TestClient
+from pydantic import SecretStr
 from sqlalchemy import create_engine, text
 from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import Session
@@ -83,7 +84,7 @@ def readiness_engine():
     Base.metadata.create_all(engine)
     with engine.begin() as connection:
         connection.execute(text("CREATE TABLE alembic_version (version_num VARCHAR(32))"))
-        connection.execute(text("INSERT INTO alembic_version VALUES ('0010')"))
+        connection.execute(text("INSERT INTO alembic_version VALUES ('0015')"))
     yield engine
     engine.dispose()
 
@@ -91,7 +92,10 @@ def readiness_engine():
 def test_readiness_accepts_current_empty_schema_without_model_key(readiness_engine):
     with (
         patch("compass_agent.main.get_engine", return_value=readiness_engine),
-        patch("compass_agent.main.get_settings", return_value=Settings()),
+        patch(
+            "compass_agent.main.get_settings",
+            return_value=Settings(compass_runtime_state_key=SecretStr("")),
+        ),
         TestClient(app) as client,
     ):
         app.state.durable_runtime.store.ready = True
@@ -129,4 +133,6 @@ def test_production_runtime_read_routes_are_registered():
     paths = app.openapi()["paths"]
     assert "get" in paths["/v1/analysis/runtime/usage"]
     assert "get" in paths["/v1/analysis/runs/{run_id}/timeline"]
-    assert "post" in paths["/internal/runtime/jobs/advance"]
+    assert "post" in paths["/internal/scheduler/triggers/{trigger_id}/submit"]
+    assert "post" in paths["/internal/scheduler/triggers/{trigger_id}/reconcile"]
+    assert "/internal/runtime/jobs/advance" not in paths

@@ -1,12 +1,20 @@
 # 第 16 课 · 受控自主执行
 
-从分析 Chat 发送普通对比问题，或点击「先列计划 · 渠道与商品诊断」填入预置问题。预置问题使用第 15 课的两个时段。发送后，同一个 Run 可以先查渠道再查商品，也可以先登记计划。展开输入框上方的计划查看进度。结束后在对话中查看已核验的结论、CSV 或停止原因。
+在分析 Chat 中选择第 16 课的预置问题后，可编辑问题、计划开关、最大轮次和时限，也可清除本次约束。发送时，问题和约束一起提交。约束随本次 Run 保存，暂停恢复继续使用提交时的约束和剩余执行预算。输入框上方的浮动条显示环形进度、当前步数和步骤名称，悬停或点击可查看完整清单。如需同时显示品名和 SPU 编码，可在问题中说明。
+
+## 临时 SQL 查询
+
+分析 Chat 可以直接问「当前有哪些可查的数据表」「查看 `core.spu` 的字段」或「执行 SQL：`SELECT spu_code, spu_name FROM core.spu ORDER BY spu_code LIMIT 10`」。也可以用自然语言描述想查的数据。Agent 可先查表结构，再生成 SQL，将实际结果以表格展示。
+
+查询使用当前工作区获授权的 PostgreSQL 只读连接，schema 范围来自运行账号权限。database_query 可列出连接、表和字段，并读取字段注释；多连接通过 connectionId 选择，SQL 表名须带 schema。支持受限单条 SELECT、CTE、JOIN、聚合、窗口、排序和 LIMIT。行数、结果体积、超时和取消边界由工具约束，账号权限与 RLS 继续控制可读范围。
+
+展开查询卡片可以查看入参和结果预览。分析期间显示当前进度，结束后显示用时，最终回答按阅读顺序逐步呈现。
 
 ## 本地配置
 
-1. 按 [第 15 课运行说明](lesson-15-agent-run.md)准备分析工作区、可用主模型和托管 Retail 只读连接。课堂对照沿用同一发布版本和 `a_east` 只读身份。
-2. 配置 Flash 分类模型及支持工具调用的主生成模型。为每个实际使用的 Provider 在 Agent 的 `COMPASS_AUTONOMY_MODEL_PROFILES` 中填写一个 JSON 对象。
-3. 核验档案后设置 `COMPASS_CONTROLLED_AUTONOMY_ENABLED=true` 并重启 Agent。开启时分析 Run 使用 Flash 分类，主模型沿用 Chat 的固定或系统优化选择。关闭开关可恢复 M1 行为。
+1. 准备分析工作区、支持工具调用的主模型和有表读取权限的 PostgreSQL 连接。渠道与商品题需要样本数据。课堂对照使用同一只读连接和同一问题。
+2. Chat 默认选择 Auto，也可手动选择主模型。课程题目走普通意图路由。普通模式支持 Todo、`maxSteps` 和 `timeoutSeconds`。
+3. 演示 Token 或费用计量时，为实际使用的 Flash 和主生成模型在 `COMPASS_AUTONOMY_MODEL_PROFILES` 中填写档案。核验后设置 `COMPASS_CONTROLLED_AUTONOMY_ENABLED=true` 并重启 Agent。
 
 | 字段                                | 含义                                                                                     |
 | ----------------------------------- | ---------------------------------------------------------------------------------------- |
@@ -15,28 +23,27 @@
 | `input_tokens`、`output_tokens`     | 经验证的输入计费上界、适配器支持的完整输出上界。分类请求使用 512，主生成请求使用 2,048。 |
 | `input_microusd`、`output_microusd` | 最高适用单 Token 费率，单位微美元。必须覆盖失败尝试、推理与其他纳入档案的计费用量。      |
 
-正常课堂档为 20 个主模型轮次、40 个工具动作、160,000 Token、500,000 微美元和 180 秒 Run 期限。每次 Attempt 都检查余额，未知回执按上界结算。档案缺失、连接覆写、版本或型号不匹配时，Run 在对应模型出站前停止。实际付费档案由部署方核验协议和费率后启用。测试使用受控上游，不会发送付费请求。
+普通任务默认最多 100 个主模型轮次、10 分钟活跃执行时间和 400 次工具派发。工具返回结构化数据及执行状态，模型据此组织正文。启用 Sandbox 时，Python 工具可输出独立 PNG 产物。启用受控自主执行后，默认 Token 和费用上限分别为 10,000,000 Token 和 10,000,000 微美元。每次模型 Attempt 检查余额，未知回执按上界结算。档案缺失、连接覆写、版本或型号不匹配时，Run 在对应模型出站前停止。实际付费档案由部署方核验协议和费率后启用。
+
+部署可通过 `COMPASS_AUTONOMY_TOKEN_BUDGET` 和 `COMPASS_AUTONOMY_COST_BUDGET_MICROUSD` 设置每个 Run 的额度。若模型档案按完整上下文上限预留，额度须覆盖一次最大占额及之前已结算的用量。预算仍按各次实际回执结算。两个变量及模型档案由 Agent 的开发入口和 Compose 读取。
 
 ## 课堂路径
 
-选择课内预置后可编辑问题、计划开关、轮次和时限。最多两轮与五秒超时的限制由 Runtime 执行。完成或取消后可查看本次终态。
-
-| 场景               | 观察点                                                                                       |
-| ------------------ | -------------------------------------------------------------------------------------------- |
-| 直接查询           | 使用普通对比问题，查询通过后获得 `queryId`，结论通过 `submit_analysis` 核验。                |
-| 先规划             | 使用预置问题。首个 SQL 前登记 Todo，按渠道、商品依赖执行。只有输入框上方的面板显示计划更新。 |
-| 数据缺失或核验失败 | 受控模型根据观察选择重查或修订未完成事项，复用仍有效的查询。                                 |
-| 达到工具上限       | 受控低预算档只允许一次渠道查询，随后在商品 SQL 之前停止，保留已验证渠道汇总。                |
+| 预置问题 | 观察点                                                                                |
+| -------- | ------------------------------------------------------------------------------------- |
+| 先列计划 | 请求增加先登记 Todo 的模型指令。选择支持工具的模型，观察实际调用顺序和计划浮条。      |
+| 最多两轮 | Run 最多进行两轮模型决策，到达上限后停止。                                            |
+| 5 秒超时 | Run 累计执行时间到达 5 秒时停止并清理正在进行的请求。如果任务先执行完毕，将正常返回。 |
 
 在仓库根运行 Agent 受控用例。
 
 ```bash
-uv run --locked pytest apps/agent/tests/test_run_autonomy.py
+uv run --locked pytest apps/agent/tests/test_run_autonomy.py apps/agent/tests/test_tool_catalog.py apps/agent/tests/test_showcase_isolation.py
 ```
 
-真实 Retail 专项使用 [第 15 课专用库配置](lesson-15-agent-run.md#验证入口)。浏览器专项先按 [Web 测试说明](../apps/web/README.md)为专用库加载 teaching fixture。
+数据库集成验收需要 `AGENT_TEST_ADMIN_URL`、`AGENT_TEST_DATABASE_URL` 和 `AGENT_TEST_MIGRATION_DATABASE_URL` 指向专用 PostgreSQL。审批恢复和 Python 绘图用例另需 Redis 或 Sandbox。浏览器环境见 [Web 测试说明](../apps/web/README.md)。
 
 ```bash
-uv run --locked pytest apps/agent/tests/test_agent_run_integration.py
+uv run --locked pytest apps/agent/tests/test_generic_database_integration.py
 pnpm test:e2e -F web -- analysis-composer.spec.ts
 ```

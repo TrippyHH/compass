@@ -2,10 +2,9 @@
 
 from datetime import timedelta
 from hashlib import sha256
-from uuid import UUID, uuid4, uuid5
+from uuid import UUID, uuid5
 
 from sqlalchemy import func, select
-from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
 from compass_agent.models.errors import ModelError
@@ -18,11 +17,8 @@ from compass_agent.runtime.entities import (
 from compass_agent.runtime.store import now
 from compass_agent.schemas import WorkflowDraftView
 from compass_agent.workflows.assets import (
-    UNIQUE_SCRIPT,
     WorkflowAsset,
-    filters,
-    scope_of,
-    valid_name,
+    save_asset,
     view,
 )
 
@@ -127,20 +123,22 @@ class RuntimeResources:
                 ],
             )
 
-    def offer(self, journal, detail):
+    def offer(self, journal, detail, *, step_id=None):
         with self.store.transaction() as tx:
             session, run = self.store.lock(tx, journal.run_id)
             self.store.require_epoch(run, journal.epoch)
-            step = tx.scalar(
-                select(AgentStep)
-                .where(AgentStep.run_id == run.id, AgentStep.kind == "workflow")
-                .order_by(AgentStep.ordinal.desc())
-                .limit(1)
+            query = select(AgentStep).where(
+                AgentStep.run_id == run.id, AgentStep.kind == "workflow"
             )
+            if step_id is not None:
+                query = query.where(AgentStep.id == step_id)
+            step = tx.scalar(query.order_by(AgentStep.ordinal.desc()).limit(1))
             if step is None:
                 raise ModelError("checkpoint_missing", 409)
             identifier = uuid5(run.id, "draft:" + str(step.id))
-            if tx.get(AgentWorkflowDraft, identifier):
+            if tx.get(AgentWorkflowDraft, identifier) or any(
+                draft.id == identifier for draft in journal.pending_drafts
+            ):
                 return identifier
             row = AgentWorkflowDraft(
                 id=identifier,
@@ -188,33 +186,16 @@ class RuntimeResources:
                 raise ModelError("draft_expired", 410)
             if sha256(draft.script_source.encode()).hexdigest() != draft.script_sha256:
                 raise ModelError("draft_corrupt", 409)
-            tenant, workspace, owner = scope_of(context)
-            script_digest = bytes.fromhex(draft.script_sha256)
-            contract = draft.validation_summary["entryContract"]
-            asset = tx.scalar(
-                insert(WorkflowAsset)
-                .values(
-                    asset_id=uuid4(),
-                    tenant_id=tenant,
-                    workspace_id=workspace,
-                    owner_user_id=owner,
-                    name=valid_name(name),
-                    script_source=draft.script_source,
-                    entry_contract=contract,
-                    script_sha256=script_digest,
-                )
-                .on_conflict_do_nothing(constraint=UNIQUE_SCRIPT)
-                .returning(WorkflowAsset)
+            detail = WorkflowDraftView.model_validate(draft.validation_summary)
+            asset = save_asset(
+                tx,
+                context,
+                name,
+                draft.script_source,
+                detail.entry_contract,
+                detail.description,
+                detail.parameters,
             )
-            if asset is None:
-                asset = tx.scalars(
-                    select(WorkflowAsset).where(
-                        *filters(context),
-                        WorkflowAsset.script_sha256 == script_digest,
-                        WorkflowAsset.runner_api_version == 1,
-                        WorkflowAsset.entry_contract == contract,
-                    )
-                ).one()
             draft.asset_id, draft.saved_at, draft.status = asset.asset_id, now(), "saved"
             draft.validation_summary = {**draft.validation_summary, "name": asset.name}
             self.store.outbox(tx, session, run, [draft_event(draft)])

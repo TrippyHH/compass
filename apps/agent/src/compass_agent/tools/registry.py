@@ -88,9 +88,13 @@ def bounded_payload(value: object) -> object:
     return value
 
 
-def validate_catalog(definitions: Iterable[ToolDefinition]) -> None:
+def has_catalog_room(definitions: Iterable[ToolDefinition]) -> bool:
     values = list(definitions)
-    if len(values) > 16 or len(json_bytes([d.model_dump() for d in values])) > 64 * 1024:
+    return len(values) <= 16 and len(json_bytes([d.model_dump() for d in values])) <= 64 * 1024
+
+
+def validate_catalog(definitions: Iterable[ToolDefinition]) -> None:
+    if not has_catalog_room(definitions):
         raise ToolRejected("tool_catalog_limit")
 
 
@@ -100,7 +104,9 @@ class ToolRegistry:
         for entry in entries:
             if entry.name in tools:
                 raise ToolRejected("tool_name_conflict")
-            if entry.policy.approval == "required" and entry.prepare_proposal is None:
+            if entry.policy.approval == "required" and (
+                entry.prepare_proposal is None and entry.prepare_approval is None
+            ):
                 raise ToolRejected("invalid_tool_policy")
             if entry.policy.approval == "none" and entry.binding is None:
                 raise ToolRejected("invalid_tool_binding")

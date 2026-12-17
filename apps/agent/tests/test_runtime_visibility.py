@@ -8,7 +8,8 @@ import pytest
 from compass_agent.models.errors import ModelError
 from compass_agent.runtime.durable_service import CurrentAccess
 from compass_agent.runtime.public_visibility import public_event, visible_response
-from compass_agent.schemas import AgentResponse, ExecutionGrant
+from compass_agent.runtime.run_scheduler import ExecutionGrant
+from compass_agent.schemas import AgentResponse
 from compass_agent.settings import Settings
 
 from .test_agent_run import CHAT
@@ -50,6 +51,33 @@ def test_raw_tool_result_is_removed_before_publication_and_permission_filter_kee
     assert "rowCount" not in str(hidden)
     assert hidden["payload"]["value"]["event"]["payload"]["required"] is False
     assert "secret-984" in str(raw)
+
+
+def test_execution_details_follow_visibility_without_changing_node_identity():
+    identifier = str(uuid4())
+    raw = {
+        "type": "view.upsert",
+        "payload": {
+            "objectId": identifier,
+            "revision": 2,
+            "kind": "execution.node",
+            "value": {
+                "id": identifier,
+                "revision": 2,
+                "kind": "tool",
+                "title": "lookup_sales",
+                "status": "completed",
+                "startedAtMs": 1000,
+                "endedAtMs": 2000,
+                "detail": {"input": '{"channel":"POS"}', "output": '{"total":120}'},
+            },
+        },
+    }
+    assert public_event(raw)["payload"]["value"]["detail"] == raw["payload"]["value"]["detail"]
+    hidden = public_event(raw, details=False)["payload"]
+    assert hidden["objectId"] == identifier and hidden["revision"] == 2
+    assert hidden["value"]["title"] == "工具调用"
+    assert "detail" not in hidden["value"]
 
 
 def test_delta_permission_filter_keeps_seq_packet_and_cursor():

@@ -10,6 +10,7 @@ from typing import Literal, TypeVar
 from uuid import UUID, uuid4
 
 from compass_agent.schemas import (
+    DEFAULT_RUN_TIMEOUT_SECONDS,
     AnalysisCancelAccepted,
     AnalysisCancelAlreadyTerminal,
     RunCanceled,
@@ -74,7 +75,11 @@ class RunRegistry:
         self.closing = False
 
     def register(
-        self, owner: OwnerKey, *, lifetime_s: float = 180, run_id: UUID | None = None
+        self,
+        owner: OwnerKey,
+        *,
+        lifetime_s: float = DEFAULT_RUN_TIMEOUT_SECONDS,
+        run_id: UUID | None = None,
     ) -> RunControl:
         if self.closing:
             raise RunRegistryClosed()

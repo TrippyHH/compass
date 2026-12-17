@@ -90,6 +90,48 @@ describe("scheduled public Run projection", () => {
     expect(reduceAgentResponse(completed, protocol.snapshot())).toEqual(completed);
   });
 
+  it("restores a completed workflow with child tool events and an execution tree", () => {
+    const protocol = new RuntimeProtocol();
+    protocol.begin();
+    const stepId = "98400000-0000-4000-8000-000000000007";
+    const payload = { stepId, toolCallId: "child-query", toolIndex: 1 };
+    protocol.append([
+      {
+        type: "view.upsert",
+        payload: {
+          objectId: "timeline:child-query",
+          revision: 1,
+          kind: "timeline",
+          value: {
+            ordinal: 1,
+            event: {
+              type: "tool.started",
+              payload: { ...payload, toolKind: "database_query", params: null },
+            },
+          },
+        },
+      },
+      {
+        type: "view.upsert",
+        payload: {
+          objectId: "timeline:child-query-finished",
+          revision: 1,
+          kind: "timeline",
+          value: {
+            ordinal: 2,
+            event: { type: "tool.finished", payload: { ...payload, status: "ok", rowCount: 2 } },
+          },
+        },
+      },
+    ]);
+    protocol.complete();
+    const run = reduceAgentResponse(null, protocol.snapshot()).runs[runtimeIds.run];
+    expect(turnFromRun(run)).toMatchObject({
+      execution: [protocol.node().value],
+      terminal: { status: "completed", finalAnswer: answerText },
+    });
+  });
+
   it.each(["failed", "canceled"] as const)(
     "keeps %s partial text out of successful conversation history",
     (status) => {

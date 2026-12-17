@@ -66,6 +66,7 @@ export const autonomyExtensions: ExtensionSchemas = new Map<
   [`${workflowProgressName}@1`, workflowProgressValidator],
   [`${toolPreparationName}@1`, toolPreparationValidator],
   [`${executionNodeName}@1`, executionNodeValidator],
+  ["compass.runtime.failure@1", (data) => Boolean(runtimeFailureData(data))],
 ]);
 
 export function executionNode(event: StreamExtension): ExecutionNode | undefined {
@@ -113,12 +114,39 @@ export function toolPreparation(event: StreamExtension): RunToolPreparation | un
     return event.payload.data;
 }
 
+export function runtimeFailure(event: StreamExtension) {
+  if (event.payload.name !== "compass.runtime.failure" || event.payload.version !== 1) return;
+  return runtimeFailureData(event.payload.data);
+}
+
+function runtimeFailureData(data: ExtensionData):
+  | {
+      stage: "routing" | "tool_setup" | "execution" | "verification";
+      exceptionType: string;
+      reasonCode: string;
+    }
+  | undefined {
+  const { stage, exceptionType, reasonCode } = data;
+  if (
+    (stage === "routing" ||
+      stage === "tool_setup" ||
+      stage === "execution" ||
+      stage === "verification") &&
+    typeof exceptionType === "string" &&
+    /^[A-Za-z_][A-Za-z0-9_]{0,79}$/.test(exceptionType) &&
+    typeof reasonCode === "string" &&
+    /^[a-z][a-z0-9_]{0,79}$/.test(reasonCode)
+  )
+    return { stage, exceptionType, reasonCode };
+}
+
 export function projectAutonomyExtension(event: StreamExtension): StreamExtension | undefined {
   return autonomyAction(event) ||
     autonomyResult(event) ||
     workflowProgress(event) ||
     executionNode(event) ||
-    toolPreparation(event)
+    toolPreparation(event) ||
+    runtimeFailure(event)
     ? event
     : undefined;
 }

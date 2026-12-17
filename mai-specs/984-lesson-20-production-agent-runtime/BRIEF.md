@@ -1,42 +1,37 @@
 # 984: 第 20 课｜从单进程到企业级 Runtime：实现异步调度、资源治理与可靠性验证
 
-| 项         | 值                                                                                                                                                               |
-| ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Phase      | draft                                                                                                                                                            |
-| Profile    | standard                                                                                                                                                         |
-| 优先级     | P1                                                                                                                                                               |
-| 负责人     | andy                                                                                                                                                             |
-| 目标日期   | 待填                                                                                                                                                             |
-| 涉及子系统 | apps/agent（Run API、调度、配额与 Timeline）、apps/worker（异步消费与租约）、apps/web（BFF 运行接口与分析 Chat）、contracts（API 与事件）、deploy（Worker 运行） |
+| 项         | 值                                                                |
+| ---------- | ----------------------------------------------------------------- |
+| Phase      | draft                                                             |
+| Profile    | standard                                                          |
+| 优先级     | P1                                                                |
+| 负责人     | andy                                                              |
+| 目标日期   | 待填                                                              |
+| 涉及子系统 | Agent scheduler、Run 消费与追踪，Web/BFF、契约，Worker 迁移与部署 |
 
 ## 一句话描述
 
-接入异步 Run API、Queue/Worker、租户配额与事件流，并验收故障接管、取消竞态和运行追踪。
+让用户通过 Web「定时任务」页面、自然语言对话或授权 API 管理定时任务，由独立运行的 Scheduler 可靠地触发 Run、跟踪交付和运行状态。
 
-## 背景
+## 本课目标
 
-M5 的 Run 能跨进程保留状态。多个租户并行提交长任务时，需要从请求解耦执行，管理资源并在 Worker 失联时接管。
+- 从单进程执行所有者演进为可水平扩展的多副本 Agent，按 Run 分配执行权，支持跨实例恢复和续流。
+- 通过 Web 和自然语言管理定时任务，由独立 Scheduler 角色可靠交付到统一 Run 队列，并可追踪结果。
 
 ## 关键决策
 
-- 用异步 Run API 和 Queue/Worker 承接 M5 的持久 Run。Agent 拥有权威状态，Worker 持有效 Lease 领取、执行和回报。
-- 按可信租户实施并发配额、队列上限和背压。串联排队、节点、工具与模型 Trace，通过事件游标恢复客户端订阅。分析 Chat 接入按权限生成的过程旁白和明确的最终回答阶段。
-- 实战以模块化 Runtime 和异步 Worker 起步。独立 Scheduler、队列服务及 Worker 池按负载、隔离与运维实验决定。
+- 同一个 `apps/agent` 和镜像部署两个角色。Scheduler 单实例负责到期触发、HTTP 交付、重试和状态同步，Agent 多副本接单及执行。计划、触发和 Run 同属 `agent/main`。
+- Agent 对即时与定时 Run 统一做授权、准入、配额和公平领取。多个健康副本可并行执行，每条 Run 同时只有一个有效租约。实例失联后由其他健康副本接续。
+- 现有 Worker 的消费循环迁回 Agent，保留共享队列、租户配额、Lease、Checkpoint 和恢复。迁移后移除独立 Worker App。
+- 定时触发与 API 即时提交共用 Run 受理、执行和权限。通过触发历史和 Timeline 查到运行结果。
 
 ## 课堂演示与验收
 
-- 并发提交不同租户的任务。保存 Checkpoint 后终止实际 Worker，观察新进程接续原 Run，再演示重复投递、取消竞态和断线续流。
-- 验收过期 Lease 回报被拒绝、已确认动作效果不重复、其他有容量租户仍可运行，并交付 Failure Matrix 与恢复验收报告。
+在 Web 列表和自然语言对话里各自完成一轮创建、查询、修改和删除，交叉检查两边查看的是同一计划。到期时注入背压，丢弃受理响应并重启 Scheduler，核对原触发只关联一个 Run，Agent 期间继续受理即时任务。终止执行其中一条 Run 的 Agent 副本，观察其他健康副本从 Checkpoint 接续，再通过触发历史追到执行结果。
 
 ## 上下文索引
 
 - [素材索引](context/_INDEX.md)
-- [产品需求文档](spec/PRD.md)（需求与验收标准的维护入口）
-- [技术方案](design/TECH_DESIGN.md)、[代码设计](design/CODE_DESIGN.md)与[HTML 审阅版](design/TECH_DESIGN.html)承接第 19 课持久化与人工确认，覆盖队列、Worker、租约与接管。
-- [设计评审](review/design_review.md)记录问题、修正和前置条件。[实施记录](IMPLEMENTATION.md)与[验收记录](test/ACCEPTANCE.md)登记实现结果。
-
-- [第 20 课学习资料 ZIP](lesson-20-learning-materials.zip)收录 PRD、技术设计、故障矩阵和离线阅读版。
-
-## 2026-11-12 前置契约更新
-
-第 19 课现已将 Session/消息/运行各层持久化、单实例执行与连接解耦、Message 非流式加载、Run 流式输出及共享响应协议、本地 Docker Redis Streams 与数据库投影纳入 M5。M6 复用这些基线，聚焦 Queue、Worker、Lease、资源治理与自动接管。有效前置合同见[第 19 课技术方案](../985-lesson-19-durable-runtime-hitl/design/TECH_DESIGN.md)。本次已对齐 AgentResponse v2、Redis Run 游标、Message 完整投影、状态包及 api/runtime 模块路径；统一 Session 起始锁序，补齐所有接续入口的排队和租约回收。实施复核以前置节点 `compass/L19-complete`（0009）为基线。
+- [产品需求](spec/PRD.md)是需求与验收的有效入口。
+- [技术方案与架构图](design/TECH_DESIGN.md)、[代码设计](design/CODE_DESIGN.md)、[HTML 阅读版](design/TECH_DESIGN.html)与[16:9 绿色选型图](design/async-architecture-choices.svg)记录部署与职责。
+- [评审与修订映射](review/design_review.md)记录 R5～R18 的设计落点。[实施记录](IMPLEMENTATION.md)、[业务测试计划](test/TEST_PLAN.md)及[验收](test/ACCEPTANCE.md)记录双角色版本的交付范围、执行结果和原双 Worker 基线。

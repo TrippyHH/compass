@@ -338,7 +338,15 @@
       "additionalProperties": false,
       "properties": {
         "constraints": {
-          "$ref": "#/$defs/RunConstraints"
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RunConstraints"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
         },
         "history": {
           "items": {
@@ -361,23 +369,6 @@
         },
         "selection": {
           "$ref": "#/$defs/MainModelSelection"
-        },
-        "showcase": {
-          "anyOf": [
-            {
-              "enum": [
-                "dynamic_workflow",
-                "budget_proposal",
-                "weekly_review"
-              ],
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Showcase"
         },
         "workflowAssetRef": {
           "anyOf": [
@@ -570,6 +561,49 @@
       "title": "AttemptSummary",
       "type": "object"
     },
+    "AvailableGeneration": {
+      "additionalProperties": false,
+      "properties": {
+        "application_max_output_tokens": {
+          "default": 32768,
+          "title": "Application Max Output Tokens",
+          "type": "integer"
+        },
+        "binding_version": {
+          "title": "Binding Version",
+          "type": "integer"
+        },
+        "default_max_tokens": {
+          "title": "Default Max Tokens",
+          "type": "integer"
+        },
+        "limits": {
+          "$ref": "#/$defs/ModelTokenLimits"
+        },
+        "supported_parameters": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Supported Parameters"
+        }
+      },
+      "required": [
+        "binding_version",
+        "limits",
+        "default_max_tokens"
+      ],
+      "title": "AvailableGeneration",
+      "type": "object"
+    },
     "AvailableModel": {
       "additionalProperties": false,
       "properties": {
@@ -583,6 +617,17 @@
         },
         "capabilities": {
           "$ref": "#/$defs/ModelCapabilities"
+        },
+        "generation": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/AvailableGeneration"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
         },
         "id": {
           "format": "uuid",
@@ -1189,6 +1234,17 @@
           "title": "Source",
           "type": "string"
         },
+        "token_limits": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/CatalogTokenLimits"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
         "vendor": {
           "title": "Vendor",
           "type": "string"
@@ -1241,6 +1297,29 @@
         "sdk_version"
       ],
       "title": "CatalogPage",
+      "type": "object"
+    },
+    "CatalogTokenLimits": {
+      "additionalProperties": false,
+      "properties": {
+        "catalog_key": {
+          "title": "Catalog Key",
+          "type": "string"
+        },
+        "limits": {
+          "$ref": "#/$defs/ModelTokenLimits"
+        },
+        "sdk_version": {
+          "title": "Sdk Version",
+          "type": "string"
+        }
+      },
+      "required": [
+        "catalog_key",
+        "sdk_version",
+        "limits"
+      ],
+      "title": "CatalogTokenLimits",
       "type": "object"
     },
     "ChannelRunParams": {
@@ -2142,6 +2221,61 @@
       "title": "DemoOverview",
       "type": "object"
     },
+    "ExecutionDetail": {
+      "additionalProperties": false,
+      "properties": {
+        "input": {
+          "anyOf": [
+            {
+              "maxLength": 32768,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Input"
+        },
+        "narration": {
+          "anyOf": [
+            {
+              "maxLength": 32768,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Narration"
+        },
+        "output": {
+          "anyOf": [
+            {
+              "maxLength": 32768,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Output"
+        },
+        "thinking": {
+          "anyOf": [
+            {
+              "maxLength": 32768,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Thinking"
+        }
+      },
+      "title": "ExecutionDetail",
+      "type": "object"
+    },
     "ExecutionDisplay": {
       "additionalProperties": false,
       "properties": {
@@ -2233,52 +2367,6 @@
         "kind"
       ],
       "title": "ExecutionEnvironment",
-      "type": "object"
-    },
-    "ExecutionGrant": {
-      "additionalProperties": false,
-      "properties": {
-        "bootId": {
-          "format": "uuid",
-          "title": "Bootid",
-          "type": "string"
-        },
-        "checkpointNo": {
-          "minimum": 0,
-          "title": "Checkpointno",
-          "type": "integer"
-        },
-        "epoch": {
-          "format": "uuid",
-          "title": "Epoch",
-          "type": "string"
-        },
-        "expiresAt": {
-          "format": "date-time",
-          "title": "Expiresat",
-          "type": "string"
-        },
-        "runId": {
-          "format": "uuid",
-          "title": "Runid",
-          "type": "string"
-        },
-        "workerId": {
-          "maxLength": 64,
-          "minLength": 1,
-          "title": "Workerid",
-          "type": "string"
-        }
-      },
-      "required": [
-        "runId",
-        "workerId",
-        "bootId",
-        "epoch",
-        "expiresAt",
-        "checkpointNo"
-      ],
-      "title": "ExecutionGrant",
       "type": "object"
     },
     "ExecutionOrigin": {
@@ -2804,7 +2892,7 @@
           "items": {
             "$ref": "#/$defs/ChatMessage"
           },
-          "maxItems": 128,
+          "maxItems": 512,
           "minItems": 1,
           "title": "Messages",
           "type": "array"
@@ -2855,6 +2943,20 @@
           "title": "Stream",
           "type": "boolean"
         },
+        "temperature": {
+          "anyOf": [
+            {
+              "maximum": 2,
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Temperature"
+        },
         "thinking": {
           "default": false,
           "title": "Thinking",
@@ -2867,12 +2969,160 @@
           "maxItems": 16,
           "title": "Tools",
           "type": "array"
+        },
+        "top_p": {
+          "anyOf": [
+            {
+              "maximum": 1,
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Top P"
         }
       },
       "required": [
         "messages"
       ],
       "title": "GenerateInput",
+      "type": "object"
+    },
+    "GenerationDefaults": {
+      "additionalProperties": false,
+      "properties": {
+        "max_tokens": {
+          "anyOf": [
+            {
+              "maximum": 32768,
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Max Tokens"
+        },
+        "temperature": {
+          "anyOf": [
+            {
+              "maximum": 2,
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Temperature"
+        },
+        "top_p": {
+          "anyOf": [
+            {
+              "maximum": 1,
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Top P"
+        }
+      },
+      "title": "GenerationDefaults",
+      "type": "object"
+    },
+    "GenerationProfile": {
+      "additionalProperties": false,
+      "properties": {
+        "catalog_snapshot": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/CatalogTokenLimits"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "defaults": {
+          "$ref": "#/$defs/GenerationDefaults"
+        },
+        "limits": {
+          "$ref": "#/$defs/ModelTokenLimits"
+        }
+      },
+      "title": "GenerationProfile",
+      "type": "object"
+    },
+    "GenerationProfileInput": {
+      "additionalProperties": false,
+      "properties": {
+        "defaults": {
+          "$ref": "#/$defs/GenerationDefaults"
+        },
+        "import_catalog": {
+          "default": false,
+          "title": "Import Catalog",
+          "type": "boolean"
+        },
+        "limits": {
+          "$ref": "#/$defs/ModelTokenLimits"
+        }
+      },
+      "title": "GenerationProfileInput",
+      "type": "object"
+    },
+    "GenerationProfileView": {
+      "additionalProperties": false,
+      "properties": {
+        "catalog_snapshot": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/CatalogTokenLimits"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "defaults": {
+          "$ref": "#/$defs/GenerationDefaults"
+        },
+        "effective_limits": {
+          "$ref": "#/$defs/ModelTokenLimits"
+        },
+        "limit_sources": {
+          "additionalProperties": {
+            "enum": [
+              "override",
+              "litellm",
+              "unknown"
+            ],
+            "type": "string"
+          },
+          "title": "Limit Sources",
+          "type": "object"
+        },
+        "limits": {
+          "$ref": "#/$defs/ModelTokenLimits"
+        }
+      },
+      "required": [
+        "effective_limits",
+        "limit_sources"
+      ],
+      "title": "GenerationProfileView",
       "type": "object"
     },
     "Health": {
@@ -3787,6 +4037,18 @@
           "title": "Message",
           "type": "string"
         },
+        "reasonCode": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Reasoncode"
+        },
         "requestId": {
           "title": "Requestid",
           "type": "string"
@@ -3885,6 +4147,55 @@
         "routing_version"
       ],
       "title": "ModelRoute",
+      "type": "object"
+    },
+    "ModelTokenLimits": {
+      "additionalProperties": false,
+      "properties": {
+        "context_window_tokens": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "maximum": 9007199254740991,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Context Window Tokens"
+        },
+        "max_input_tokens": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "maximum": 9007199254740991,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Max Input Tokens"
+        },
+        "max_output_tokens": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "maximum": 9007199254740991,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Max Output Tokens"
+        }
+      },
+      "title": "ModelTokenLimits",
       "type": "object"
     },
     "ModelUsage": {
@@ -4213,6 +4524,17 @@
           "title": "Enabled",
           "type": "boolean"
         },
+        "generation_profile": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/GenerationProfileInput"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
         "operation_id": {
           "format": "uuid",
           "title": "Operation Id",
@@ -4374,6 +4696,17 @@
           "title": "Expected Version",
           "type": "integer"
         },
+        "generation_profile": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/GenerationProfileInput"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
         "operation_id": {
           "format": "uuid",
           "title": "Operation Id",
@@ -4429,6 +4762,17 @@
         "enabled": {
           "title": "Enabled",
           "type": "boolean"
+        },
+        "generation_profile": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/GenerationProfileView"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
         },
         "has_api_key": {
           "title": "Has Api Key",
@@ -5367,7 +5711,7 @@
           "title": "Level"
         },
         "planVersion": {
-          "maximum": 80,
+          "maximum": 400,
           "minimum": 0,
           "title": "Planversion",
           "type": "integer"
@@ -5461,7 +5805,7 @@
         "firstPlanStep": {
           "anyOf": [
             {
-              "maximum": 20,
+              "maximum": 100,
               "minimum": 1,
               "type": "integer"
             },
@@ -5493,7 +5837,7 @@
           "type": "array"
         },
         "planVersion": {
-          "maximum": 80,
+          "maximum": 400,
           "minimum": 0,
           "title": "Planversion",
           "type": "integer"
@@ -5672,27 +6016,45 @@
       "additionalProperties": false,
       "properties": {
         "maxSteps": {
-          "default": 20,
-          "maximum": 20,
-          "minimum": 1,
-          "title": "Maxsteps",
-          "type": "integer"
+          "anyOf": [
+            {
+              "maximum": 100,
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Maxsteps"
         },
         "plan": {
-          "default": "auto",
-          "enum": [
-            "auto",
-            "required"
+          "anyOf": [
+            {
+              "const": "required",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
           ],
-          "title": "Plan",
-          "type": "string"
+          "default": null,
+          "title": "Plan"
         },
         "timeoutSeconds": {
-          "default": 180,
-          "maximum": 180,
-          "minimum": 1,
-          "title": "Timeoutseconds",
-          "type": "integer"
+          "anyOf": [
+            {
+              "maximum": 600,
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Timeoutseconds"
         }
       },
       "title": "RunConstraints",
@@ -5733,7 +6095,7 @@
     },
     "RunExecutionNode": {
       "additionalProperties": false,
-      "description": "Public execution snapshot. Raw prompts, credentials and model reasoning stay private.",
+      "description": "Execution snapshot with optional detail for currently authorized viewers.",
       "properties": {
         "dependsOn": {
           "items": {
@@ -5743,6 +6105,16 @@
           "maxItems": 16,
           "title": "Dependson",
           "type": "array"
+        },
+        "detail": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ExecutionDetail"
+            },
+            {
+              "type": "null"
+            }
+          ]
         },
         "display": {
           "$ref": "#/$defs/ExecutionDisplay"
@@ -5987,7 +6359,13 @@
       "properties": {
         "errorCode": {
           "enum": [
+            "input_token_limit_exceeded",
+            "output_token_limit_exceeded",
+            "invalid_model_input",
             "model_failed",
+            "model_rate_limited",
+            "runtime_overloaded",
+            "run_budget_exhausted",
             "model_incomplete",
             "model_unavailable",
             "run_timeout",
@@ -6138,7 +6516,7 @@
           "type": "string"
         },
         "seq": {
-          "maximum": 1024,
+          "maximum": 4096,
           "minimum": 1,
           "title": "Seq",
           "type": "integer"
@@ -6339,7 +6717,15 @@
           "title": "Channelcode"
         },
         "compareTo": {
-          "$ref": "#/$defs/RunPeriod"
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RunPeriod"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
         },
         "dependsOn": {
           "items": {
@@ -6351,10 +6737,8 @@
           "type": "array"
         },
         "goal": {
-          "enum": [
-            "channel_summary",
-            "product_breakdown"
-          ],
+          "maxLength": 200,
+          "minLength": 1,
           "title": "Goal",
           "type": "string"
         },
@@ -6368,7 +6752,15 @@
           "type": "boolean"
         },
         "period": {
-          "$ref": "#/$defs/RunPeriod"
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RunPeriod"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
         },
         "reason": {
           "anyOf": [
@@ -6402,9 +6794,7 @@
         "goal",
         "status",
         "dependsOn",
-        "optional",
-        "period",
-        "compareTo"
+        "optional"
       ],
       "title": "RunTodoItem",
       "type": "object"
@@ -6554,33 +6944,19 @@
       "additionalProperties": false,
       "properties": {
         "continuation": {
-          "default": "apply_budget",
-          "enum": [
-            "apply_budget",
-            "execute_tool"
-          ],
+          "const": "execute_tool",
+          "default": "execute_tool",
           "title": "Continuation",
           "type": "string"
         },
         "nodeKey": {
-          "default": "budget_decision",
-          "enum": [
-            "budget_decision",
-            "tool_approval"
-          ],
+          "const": "tool_approval",
+          "default": "tool_approval",
           "title": "Nodekey",
           "type": "string"
         },
         "proposal": {
-          "anyOf": [
-            {
-              "$ref": "#/$defs/BudgetProposal"
-            },
-            {
-              "$ref": "#/$defs/ToolApprovalProposal"
-            }
-          ],
-          "title": "Proposal"
+          "$ref": "#/$defs/ToolApprovalProposal"
         },
         "runId": {
           "pattern": "^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$",
@@ -6711,6 +7087,32 @@
           "format": "uuid",
           "title": "Runid",
           "type": "string"
+        },
+        "scheduleId": {
+          "anyOf": [
+            {
+              "format": "uuid",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Scheduleid"
+        },
+        "triggerId": {
+          "anyOf": [
+            {
+              "format": "uuid",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Triggerid"
         }
       },
       "required": [
@@ -7013,6 +7415,619 @@
       "title": "SavedProvider",
       "type": "object"
     },
+    "ScheduleAutoRouting": {
+      "additionalProperties": false,
+      "properties": {
+        "flash": {
+          "title": "Flash",
+          "type": "boolean"
+        },
+        "pro": {
+          "title": "Pro",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "flash",
+        "pro"
+      ],
+      "title": "ScheduleAutoRouting",
+      "type": "object"
+    },
+    "ScheduleCreate": {
+      "additionalProperties": false,
+      "properties": {
+        "constraints": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RunConstraints"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "cron": {
+          "maxLength": 120,
+          "minLength": 1,
+          "title": "Cron",
+          "type": "string"
+        },
+        "enabled": {
+          "default": true,
+          "title": "Enabled",
+          "type": "boolean"
+        },
+        "name": {
+          "maxLength": 120,
+          "minLength": 1,
+          "title": "Name",
+          "type": "string"
+        },
+        "question": {
+          "maxLength": 8000,
+          "minLength": 1,
+          "title": "Question",
+          "type": "string"
+        },
+        "requestId": {
+          "format": "uuid",
+          "title": "Requestid",
+          "type": "string"
+        },
+        "selection": {
+          "$ref": "#/$defs/MainModelSelection"
+        },
+        "timezone": {
+          "maxLength": 128,
+          "minLength": 1,
+          "title": "Timezone",
+          "type": "string"
+        },
+        "workflowAssetRef": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/WorkflowAssetRef"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "question",
+        "selection",
+        "name",
+        "cron",
+        "timezone",
+        "requestId"
+      ],
+      "title": "ScheduleCreate",
+      "type": "object"
+    },
+    "ScheduleDelete": {
+      "additionalProperties": false,
+      "properties": {
+        "expectedRevision": {
+          "minimum": 1,
+          "title": "Expectedrevision",
+          "type": "integer"
+        },
+        "requestId": {
+          "format": "uuid",
+          "title": "Requestid",
+          "type": "string"
+        }
+      },
+      "required": [
+        "requestId",
+        "expectedRevision"
+      ],
+      "title": "ScheduleDelete",
+      "type": "object"
+    },
+    "ScheduleFields": {
+      "additionalProperties": false,
+      "properties": {
+        "constraints": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RunConstraints"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "cron": {
+          "maxLength": 120,
+          "minLength": 1,
+          "title": "Cron",
+          "type": "string"
+        },
+        "enabled": {
+          "default": true,
+          "title": "Enabled",
+          "type": "boolean"
+        },
+        "name": {
+          "maxLength": 120,
+          "minLength": 1,
+          "title": "Name",
+          "type": "string"
+        },
+        "question": {
+          "maxLength": 8000,
+          "minLength": 1,
+          "title": "Question",
+          "type": "string"
+        },
+        "selection": {
+          "$ref": "#/$defs/MainModelSelection"
+        },
+        "timezone": {
+          "maxLength": 128,
+          "minLength": 1,
+          "title": "Timezone",
+          "type": "string"
+        },
+        "workflowAssetRef": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/WorkflowAssetRef"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "question",
+        "selection",
+        "name",
+        "cron",
+        "timezone"
+      ],
+      "title": "ScheduleFields",
+      "type": "object"
+    },
+    "ScheduleInput": {
+      "additionalProperties": false,
+      "properties": {
+        "constraints": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RunConstraints"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "question": {
+          "maxLength": 8000,
+          "minLength": 1,
+          "title": "Question",
+          "type": "string"
+        },
+        "selection": {
+          "$ref": "#/$defs/MainModelSelection"
+        },
+        "workflowAssetRef": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/WorkflowAssetRef"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "question",
+        "selection"
+      ],
+      "title": "ScheduleInput",
+      "type": "object"
+    },
+    "SchedulePage": {
+      "additionalProperties": false,
+      "properties": {
+        "items": {
+          "items": {
+            "$ref": "#/$defs/ScheduleView"
+          },
+          "title": "Items",
+          "type": "array"
+        },
+        "nextCursor": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Nextcursor"
+        }
+      },
+      "required": [
+        "items",
+        "nextCursor"
+      ],
+      "title": "SchedulePage",
+      "type": "object"
+    },
+    "SchedulePatch": {
+      "additionalProperties": false,
+      "properties": {
+        "constraints": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RunConstraints"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "cron": {
+          "anyOf": [
+            {
+              "maxLength": 120,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Cron"
+        },
+        "enabled": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Enabled"
+        },
+        "name": {
+          "anyOf": [
+            {
+              "maxLength": 120,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Name"
+        },
+        "question": {
+          "anyOf": [
+            {
+              "maxLength": 8000,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Question"
+        },
+        "selection": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/MainModelSelection"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "timezone": {
+          "anyOf": [
+            {
+              "maxLength": 128,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Timezone"
+        },
+        "workflowAssetRef": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/WorkflowAssetRef"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "title": "SchedulePatch",
+      "type": "object"
+    },
+    "SchedulePreview": {
+      "additionalProperties": false,
+      "properties": {
+        "cron": {
+          "maxLength": 120,
+          "minLength": 1,
+          "title": "Cron",
+          "type": "string"
+        },
+        "selection": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/MainModelSelection"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "timezone": {
+          "maxLength": 128,
+          "minLength": 1,
+          "title": "Timezone",
+          "type": "string"
+        }
+      },
+      "required": [
+        "cron",
+        "timezone"
+      ],
+      "title": "SchedulePreview",
+      "type": "object"
+    },
+    "SchedulePreviewResult": {
+      "additionalProperties": false,
+      "properties": {
+        "autoRouting": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ScheduleAutoRouting"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "times": {
+          "items": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "title": "Times",
+          "type": "array"
+        },
+        "warningCode": {
+          "anyOf": [
+            {
+              "const": "capability_not_supported",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Warningcode"
+        }
+      },
+      "required": [
+        "times"
+      ],
+      "title": "SchedulePreviewResult",
+      "type": "object"
+    },
+    "ScheduleUpdate": {
+      "additionalProperties": false,
+      "properties": {
+        "expectedRevision": {
+          "minimum": 1,
+          "title": "Expectedrevision",
+          "type": "integer"
+        },
+        "patch": {
+          "$ref": "#/$defs/SchedulePatch"
+        },
+        "requestId": {
+          "format": "uuid",
+          "title": "Requestid",
+          "type": "string"
+        }
+      },
+      "required": [
+        "requestId",
+        "expectedRevision",
+        "patch"
+      ],
+      "title": "ScheduleUpdate",
+      "type": "object"
+    },
+    "ScheduleView": {
+      "additionalProperties": false,
+      "properties": {
+        "constraints": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RunConstraints"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "cron": {
+          "title": "Cron",
+          "type": "string"
+        },
+        "id": {
+          "format": "uuid",
+          "title": "Id",
+          "type": "string"
+        },
+        "latestTrigger": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/TriggerView"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "nextFireAt": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Nextfireat"
+        },
+        "question": {
+          "maxLength": 8000,
+          "minLength": 1,
+          "title": "Question",
+          "type": "string"
+        },
+        "revision": {
+          "title": "Revision",
+          "type": "integer"
+        },
+        "selection": {
+          "$ref": "#/$defs/MainModelSelection"
+        },
+        "status": {
+          "enum": [
+            "enabled",
+            "disabled",
+            "deleted"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "timezone": {
+          "title": "Timezone",
+          "type": "string"
+        },
+        "updatedAt": {
+          "format": "date-time",
+          "title": "Updatedat",
+          "type": "string"
+        },
+        "workflowAssetRef": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/WorkflowAssetRef"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "question",
+        "selection",
+        "id",
+        "revision",
+        "status",
+        "nextFireAt",
+        "name",
+        "cron",
+        "timezone",
+        "updatedAt",
+        "latestTrigger"
+      ],
+      "title": "ScheduleView",
+      "type": "object"
+    },
+    "ScheduleWriteReceipt": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "format": "uuid",
+          "title": "Id",
+          "type": "string"
+        },
+        "nextFireAt": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Nextfireat"
+        },
+        "revision": {
+          "title": "Revision",
+          "type": "integer"
+        },
+        "status": {
+          "enum": [
+            "enabled",
+            "disabled",
+            "deleted"
+          ],
+          "title": "Status",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "revision",
+        "status",
+        "nextFireAt"
+      ],
+      "title": "ScheduleWriteReceipt",
+      "type": "object"
+    },
     "SchedulingPublic": {
       "additionalProperties": false,
       "properties": {
@@ -7072,6 +8087,17 @@
           "title": "Runid",
           "type": "string"
         },
+        "session": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SessionListItem"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
         "sessionId": {
           "pattern": "^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$",
           "title": "Sessionid",
@@ -7088,6 +8114,21 @@
         "streamUrl"
       ],
       "title": "SessionAccepted",
+      "type": "object"
+    },
+    "SessionDeleted": {
+      "additionalProperties": false,
+      "properties": {
+        "sessionId": {
+          "pattern": "^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$",
+          "title": "Sessionid",
+          "type": "string"
+        }
+      },
+      "required": [
+        "sessionId"
+      ],
+      "title": "SessionDeleted",
       "type": "object"
     },
     "SessionList": {
@@ -7181,6 +8222,17 @@
           "title": "Title",
           "type": "string"
         },
+        "titleStatus": {
+          "default": "fallback",
+          "enum": [
+            "fallback",
+            "pending",
+            "generated",
+            "manual"
+          ],
+          "title": "Titlestatus",
+          "type": "string"
+        },
         "updatedAt": {
           "title": "Updatedat",
           "type": "string"
@@ -7204,11 +8256,56 @@
       "title": "SessionListItem",
       "type": "object"
     },
+    "SessionMutation": {
+      "additionalProperties": false,
+      "properties": {
+        "requestId": {
+          "format": "uuid",
+          "title": "Requestid",
+          "type": "string"
+        }
+      },
+      "required": [
+        "requestId"
+      ],
+      "title": "SessionMutation",
+      "type": "object"
+    },
+    "SessionRename": {
+      "additionalProperties": false,
+      "properties": {
+        "requestId": {
+          "format": "uuid",
+          "title": "Requestid",
+          "type": "string"
+        },
+        "title": {
+          "maxLength": 80,
+          "minLength": 1,
+          "title": "Title",
+          "type": "string"
+        }
+      },
+      "required": [
+        "requestId",
+        "title"
+      ],
+      "title": "SessionRename",
+      "type": "object"
+    },
     "SessionSubmit": {
       "additionalProperties": false,
       "properties": {
         "constraints": {
-          "$ref": "#/$defs/RunConstraints"
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RunConstraints"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
         },
         "question": {
           "maxLength": 8000,
@@ -7236,23 +8333,6 @@
           ],
           "default": null,
           "title": "Sessionid"
-        },
-        "showcase": {
-          "anyOf": [
-            {
-              "enum": [
-                "dynamic_workflow",
-                "budget_proposal",
-                "weekly_review"
-              ],
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Showcase"
         },
         "workflowAssetRef": {
           "anyOf": [
@@ -7676,7 +8756,7 @@
           "type": "string"
         },
         "stepIndex": {
-          "maximum": 20,
+          "maximum": 100,
           "minimum": 1,
           "title": "Stepindex",
           "type": "integer"
@@ -8270,6 +9350,8 @@
             "retail_query_failed",
             "retail_query_timeout",
             "database_query_failed",
+            "database_unavailable",
+            "database_query_timeout",
             "result_limit"
           ],
           "title": "Errorcode",
@@ -8575,6 +9657,263 @@
       "title": "ToolSucceededPayload",
       "type": "object"
     },
+    "TriggerAdmission": {
+      "additionalProperties": false,
+      "properties": {
+        "outcome": {
+          "enum": [
+            "accepted",
+            "closed",
+            "ready"
+          ],
+          "title": "Outcome",
+          "type": "string"
+        },
+        "runId": {
+          "anyOf": [
+            {
+              "format": "uuid",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Runid"
+        }
+      },
+      "required": [
+        "outcome"
+      ],
+      "title": "TriggerAdmission",
+      "type": "object"
+    },
+    "TriggerDelivery": {
+      "additionalProperties": false,
+      "properties": {
+        "deliveryToken": {
+          "format": "uuid",
+          "title": "Deliverytoken",
+          "type": "string"
+        }
+      },
+      "required": [
+        "deliveryToken"
+      ],
+      "title": "TriggerDelivery",
+      "type": "object"
+    },
+    "TriggerPage": {
+      "additionalProperties": false,
+      "properties": {
+        "items": {
+          "items": {
+            "$ref": "#/$defs/TriggerView"
+          },
+          "title": "Items",
+          "type": "array"
+        },
+        "nextCursor": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Nextcursor"
+        }
+      },
+      "required": [
+        "items",
+        "nextCursor"
+      ],
+      "title": "TriggerPage",
+      "type": "object"
+    },
+    "TriggerView": {
+      "additionalProperties": false,
+      "properties": {
+        "coalescedFromAt": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Coalescedfromat"
+        },
+        "deliveryAttempts": {
+          "title": "Deliveryattempts",
+          "type": "integer"
+        },
+        "deliveryStatus": {
+          "enum": [
+            "pending",
+            "dispatching",
+            "retry_wait",
+            "reconcile_pending",
+            "submitted",
+            "delivery_failed",
+            "skipped"
+          ],
+          "title": "Deliverystatus",
+          "type": "string"
+        },
+        "detectedAt": {
+          "format": "date-time",
+          "title": "Detectedat",
+          "type": "string"
+        },
+        "finishedAt": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Finishedat"
+        },
+        "id": {
+          "format": "uuid",
+          "title": "Id",
+          "type": "string"
+        },
+        "nextAttemptAt": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Nextattemptat"
+        },
+        "observedAt": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Observedat"
+        },
+        "reasonCode": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Reasoncode"
+        },
+        "runId": {
+          "anyOf": [
+            {
+              "format": "uuid",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Runid"
+        },
+        "runReasonCode": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Runreasoncode"
+        },
+        "runStatus": {
+          "anyOf": [
+            {
+              "enum": [
+                "created",
+                "running",
+                "waiting",
+                "paused",
+                "cancelling",
+                "completed",
+                "failed",
+                "canceled"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Runstatus"
+        },
+        "scheduleId": {
+          "format": "uuid",
+          "title": "Scheduleid",
+          "type": "string"
+        },
+        "scheduleRevision": {
+          "title": "Schedulerevision",
+          "type": "integer"
+        },
+        "scheduledAt": {
+          "format": "date-time",
+          "title": "Scheduledat",
+          "type": "string"
+        },
+        "sessionId": {
+          "anyOf": [
+            {
+              "format": "uuid",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Sessionid"
+        }
+      },
+      "required": [
+        "id",
+        "scheduleId",
+        "scheduleRevision",
+        "scheduledAt",
+        "detectedAt",
+        "coalescedFromAt",
+        "deliveryStatus",
+        "reasonCode",
+        "deliveryAttempts",
+        "nextAttemptAt",
+        "runId",
+        "sessionId",
+        "runStatus",
+        "runReasonCode",
+        "observedAt",
+        "finishedAt"
+      ],
+      "title": "TriggerView",
+      "type": "object"
+    },
     "TrustedContext": {
       "additionalProperties": false,
       "properties": {
@@ -8592,7 +9931,10 @@
             "data_manage",
             "mcp_manage",
             "runtime_diagnostics",
-            "runtime_usage"
+            "runtime_usage",
+            "schedule_manage",
+            "schedule_owner",
+            "schedule_run"
           ],
           "title": "Purpose",
           "type": "string"
@@ -8824,97 +10166,20 @@
       "title": "WaitView",
       "type": "object"
     },
-    "WorkerAdvanceAck": {
+    "WorkflowAssetDelete": {
       "additionalProperties": false,
       "properties": {
-        "checkpointNo": {
-          "minimum": 0,
-          "title": "Checkpointno",
+        "metadataRevision": {
+          "exclusiveMaximum": 2147483647,
+          "minimum": 1,
+          "title": "Metadatarevision",
           "type": "integer"
-        },
-        "commandId": {
-          "format": "uuid",
-          "title": "Commandid",
-          "type": "string"
-        },
-        "reasonCode": {
-          "anyOf": [
-            {
-              "maxLength": 80,
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "title": "Reasoncode"
-        },
-        "status": {
-          "enum": [
-            "running",
-            "continue",
-            "parked",
-            "done",
-            "interrupted"
-          ],
-          "title": "Status",
-          "type": "string"
         }
       },
       "required": [
-        "commandId",
-        "status",
-        "checkpointNo",
-        "reasonCode"
+        "metadataRevision"
       ],
-      "title": "WorkerAdvanceAck",
-      "type": "object"
-    },
-    "WorkerAdvanceCommand": {
-      "additionalProperties": false,
-      "properties": {
-        "expectedCheckpoint": {
-          "minimum": 0,
-          "title": "Expectedcheckpoint",
-          "type": "integer"
-        },
-        "grant": {
-          "$ref": "#/$defs/ExecutionGrant"
-        }
-      },
-      "required": [
-        "grant",
-        "expectedCheckpoint"
-      ],
-      "title": "WorkerAdvanceCommand",
-      "type": "object"
-    },
-    "WorkerBoot": {
-      "additionalProperties": false,
-      "properties": {
-        "bootId": {
-          "format": "uuid",
-          "title": "Bootid",
-          "type": "string"
-        }
-      },
-      "required": [
-        "bootId"
-      ],
-      "title": "WorkerBoot",
-      "type": "object"
-    },
-    "WorkerLeaseCommand": {
-      "additionalProperties": false,
-      "properties": {
-        "grant": {
-          "$ref": "#/$defs/ExecutionGrant"
-        }
-      },
-      "required": [
-        "grant"
-      ],
-      "title": "WorkerLeaseCommand",
+      "title": "WorkflowAssetDelete",
       "type": "object"
     },
     "WorkflowAssetList": {
@@ -9020,13 +10285,21 @@
           "title": "Definitionversion",
           "type": "integer"
         },
-        "entryContract": {
-          "enum": [
-            "channel_attribution@1",
-            "channel_overview@1"
+        "description": {
+          "anyOf": [
+            {
+              "maxLength": 500,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
           ],
-          "title": "Entrycontract",
-          "type": "string"
+          "default": null,
+          "title": "Description"
+        },
+        "entryContract": {
+          "$ref": "#/$defs/WorkflowEntryContract"
         },
         "metadataRevision": {
           "minimum": 1,
@@ -9038,6 +10311,19 @@
           "minLength": 1,
           "title": "Name",
           "type": "string"
+        },
+        "parameters": {
+          "anyOf": [
+            {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Parameters"
         },
         "scriptSource": {
           "anyOf": [
@@ -9092,21 +10378,51 @@
       "additionalProperties": false,
       "properties": {
         "args": {
-          "$ref": "#/$defs/WorkflowPeriods"
+          "anyOf": [
+            {
+              "$ref": "#/$defs/WorkflowPeriods"
+            },
+            {
+              "additionalProperties": true,
+              "type": "object"
+            }
+          ],
+          "title": "Args"
+        },
+        "description": {
+          "anyOf": [
+            {
+              "maxLength": 500,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Description"
         },
         "entryContract": {
-          "enum": [
-            "channel_attribution@1",
-            "channel_overview@1"
-          ],
-          "title": "Entrycontract",
-          "type": "string"
+          "$ref": "#/$defs/WorkflowEntryContract"
         },
         "name": {
           "maxLength": 80,
           "minLength": 1,
           "title": "Name",
           "type": "string"
+        },
+        "parameters": {
+          "anyOf": [
+            {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Parameters"
         },
         "scriptSource": {
           "maxLength": 16384,
@@ -9127,6 +10443,14 @@
       ],
       "title": "WorkflowDraftView",
       "type": "object"
+    },
+    "WorkflowEntryContract": {
+      "enum": [
+        "channel_attribution@1",
+        "channel_overview@1",
+        "agent_workflow@1"
+      ],
+      "type": "string"
     },
     "WorkflowPeriods": {
       "additionalProperties": false,

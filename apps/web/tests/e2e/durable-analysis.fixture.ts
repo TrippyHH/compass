@@ -244,7 +244,14 @@ export class DurableAnalysisFixture {
   publishWorkflow(
     status: Schema["PublicWorkflow"]["status"],
     name: string,
-    options: { expiresAt?: string; unavailable?: boolean } = {},
+    options: {
+      expiresAt?: string;
+      unavailable?: boolean;
+      definition?: Pick<
+        Schema["WorkflowDraftView"],
+        "entryContract" | "description" | "parameters" | "args" | "scriptSource"
+      >;
+    } = {},
   ) {
     const run = this.required();
     const draftId = randomUUID();
@@ -253,12 +260,15 @@ export class DurableAnalysisFixture {
       draft: {
         name,
         entryContract: "channel_attribution@1",
+        description: null,
+        parameters: null,
         scriptSource: "return await agent.channel_attribution(args);",
         args: {
           baseline: { start: "2025-11-17", end: "2025-11-24" },
           current: { start: "2025-11-24", end: "2025-12-01" },
         },
         summary: "渠道与商品分析已经完成。",
+        ...options.definition,
       },
       status,
       assetId: status === "saved" ? randomUUID() : null,
@@ -438,8 +448,6 @@ export class DurableAnalysisFixture {
       status,
       dependsOn,
       optional: false,
-      period: { start: "2025-11-17", end: "2025-11-24" },
-      compareTo: { start: "2025-11-24", end: "2025-12-01" },
       reason: null,
     });
     this.progress(run, {
@@ -458,8 +466,8 @@ export class DurableAnalysisFixture {
           planVersion: 1,
           selectedTodoId,
           items: [
-            item("t1", "channel_summary", first, []),
-            item("t2", "product_breakdown", second, ["t1"]),
+            item("t1", "比较渠道实付金额", first, []),
+            item("t2", "分析商品贡献", second, ["t1"]),
           ],
         },
       },

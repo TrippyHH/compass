@@ -11,6 +11,8 @@ const config: NextConfig = {
   output: "standalone",
   outputFileTracingRoot: root,
   turbopack: { root },
+  // Start each dev session with a fresh compilation to avoid repeated full reloads.
+  experimental: { turbopackFileSystemCacheForDev: false },
   poweredByHeader: false,
 };
 export default config;

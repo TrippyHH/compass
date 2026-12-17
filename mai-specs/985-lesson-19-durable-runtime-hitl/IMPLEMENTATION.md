@@ -48,11 +48,3 @@ AC-03 已逐项核对：原 Run/Wait/Action 保持；Retail/Python 两条诊断 
 真实活跃 Run 丢失 Redis 流后，已验证 BFF 返回 410、浏览器自动重载 Message、保留已提交部分回答与原 Run、显示阻塞原因并禁用恢复；没有重复提交或持续重连。
 
 本课无剩余实现或验收项。BRIEF Phase 与 ROADMAP 保持原值；本次未提交或推送 Git。
-
-## 2026-11-15 独立课程节点复验
-
-基线为 `compass/L18-complete`，Agent 主库迁移到 `0009_durable_runs.py`，保留原迁移字节和摘要。第 16 课的计划、轮次和运行时限进入持久 Run 配置，旧请求和快照沿用默认值。
-
-- `pnpm check`、`pnpm build`、Agent SQL 一致性、Compose 配置解析和 Home 阅读页分发检查通过。
-- 31 项持久运行用例分批通过，覆盖版本控制、幂等提交、进程中断、Redis AOF、Checkpoint、审批和原工具结果复用。跨课矩阵遇到一次 Redis 读取异常，在新隔离实例复跑通过。专用 PostgreSQL 迁移和权限用例 22 项通过，含 0008 原生及 SQL 升级。
-- Chromium 的 14 项分析页测试通过，覆盖刷新、断线后读取历史、CSV 和 Todo。解压后的技术主方案与 HITL 增量页可互跳，并通过 375～1440 px 离线阅读检查。

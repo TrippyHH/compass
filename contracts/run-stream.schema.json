@@ -172,69 +172,6 @@
       "title": "AnalysisFileUnavailable",
       "type": "object"
     },
-    "BudgetProposal": {
-      "additionalProperties": false,
-      "properties": {
-        "campaignKey": {
-          "const": "classroom-retail",
-          "title": "Campaignkey",
-          "type": "string"
-        },
-        "deltaCent": {
-          "pattern": "^(?:0|-?[1-9][0-9]{0,19})$",
-          "title": "Deltacent",
-          "type": "string"
-        },
-        "evidenceRefs": {
-          "items": {
-            "pattern": "^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$",
-            "type": "string"
-          },
-          "maxItems": 2,
-          "minItems": 1,
-          "title": "Evidencerefs",
-          "type": "array"
-        },
-        "proposalId": {
-          "pattern": "^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$",
-          "title": "Proposalid",
-          "type": "string"
-        },
-        "revision": {
-          "const": 1,
-          "default": 1,
-          "title": "Revision",
-          "type": "integer"
-        },
-        "summary": {
-          "maxLength": 2000,
-          "minLength": 1,
-          "title": "Summary",
-          "type": "string"
-        },
-        "tenantId": {
-          "pattern": "^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$",
-          "title": "Tenantid",
-          "type": "string"
-        },
-        "workspaceId": {
-          "pattern": "^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$",
-          "title": "Workspaceid",
-          "type": "string"
-        }
-      },
-      "required": [
-        "proposalId",
-        "campaignKey",
-        "tenantId",
-        "workspaceId",
-        "deltaCent",
-        "summary",
-        "evidenceRefs"
-      ],
-      "title": "BudgetProposal",
-      "type": "object"
-    },
     "ChannelRunParams": {
       "additionalProperties": false,
       "properties": {
@@ -263,6 +200,61 @@
         "compareTo"
       ],
       "title": "ChannelRunParams",
+      "type": "object"
+    },
+    "ExecutionDetail": {
+      "additionalProperties": false,
+      "properties": {
+        "input": {
+          "anyOf": [
+            {
+              "maxLength": 32768,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Input"
+        },
+        "narration": {
+          "anyOf": [
+            {
+              "maxLength": 32768,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Narration"
+        },
+        "output": {
+          "anyOf": [
+            {
+              "maxLength": 32768,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Output"
+        },
+        "thinking": {
+          "anyOf": [
+            {
+              "maxLength": 32768,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Thinking"
+        }
+      },
+      "title": "ExecutionDetail",
       "type": "object"
     },
     "ExecutionDisplay": {
@@ -681,7 +673,7 @@
           "title": "Level"
         },
         "planVersion": {
-          "maximum": 80,
+          "maximum": 400,
           "minimum": 0,
           "title": "Planversion",
           "type": "integer"
@@ -775,7 +767,7 @@
         "firstPlanStep": {
           "anyOf": [
             {
-              "maximum": 20,
+              "maximum": 100,
               "minimum": 1,
               "type": "integer"
             },
@@ -807,7 +799,7 @@
           "type": "array"
         },
         "planVersion": {
-          "maximum": 80,
+          "maximum": 400,
           "minimum": 0,
           "title": "Planversion",
           "type": "integer"
@@ -990,7 +982,7 @@
     },
     "RunExecutionNode": {
       "additionalProperties": false,
-      "description": "Public execution snapshot. Raw prompts, credentials and model reasoning stay private.",
+      "description": "Execution snapshot with optional detail for currently authorized viewers.",
       "properties": {
         "dependsOn": {
           "items": {
@@ -1000,6 +992,16 @@
           "maxItems": 16,
           "title": "Dependson",
           "type": "array"
+        },
+        "detail": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ExecutionDetail"
+            },
+            {
+              "type": "null"
+            }
+          ]
         },
         "display": {
           "$ref": "#/$defs/ExecutionDisplay"
@@ -1244,7 +1246,13 @@
       "properties": {
         "errorCode": {
           "enum": [
+            "input_token_limit_exceeded",
+            "output_token_limit_exceeded",
+            "invalid_model_input",
             "model_failed",
+            "model_rate_limited",
+            "runtime_overloaded",
+            "run_budget_exhausted",
             "model_incomplete",
             "model_unavailable",
             "run_timeout",
@@ -1395,7 +1403,7 @@
           "type": "string"
         },
         "seq": {
-          "maximum": 1024,
+          "maximum": 4096,
           "minimum": 1,
           "title": "Seq",
           "type": "integer"
@@ -1526,7 +1534,15 @@
           "title": "Channelcode"
         },
         "compareTo": {
-          "$ref": "#/$defs/RunPeriod"
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RunPeriod"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
         },
         "dependsOn": {
           "items": {
@@ -1538,10 +1554,8 @@
           "type": "array"
         },
         "goal": {
-          "enum": [
-            "channel_summary",
-            "product_breakdown"
-          ],
+          "maxLength": 200,
+          "minLength": 1,
           "title": "Goal",
           "type": "string"
         },
@@ -1555,7 +1569,15 @@
           "type": "boolean"
         },
         "period": {
-          "$ref": "#/$defs/RunPeriod"
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RunPeriod"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
         },
         "reason": {
           "anyOf": [
@@ -1589,9 +1611,7 @@
         "goal",
         "status",
         "dependsOn",
-        "optional",
-        "period",
-        "compareTo"
+        "optional"
       ],
       "title": "RunTodoItem",
       "type": "object"
@@ -1722,33 +1742,19 @@
       "additionalProperties": false,
       "properties": {
         "continuation": {
-          "default": "apply_budget",
-          "enum": [
-            "apply_budget",
-            "execute_tool"
-          ],
+          "const": "execute_tool",
+          "default": "execute_tool",
           "title": "Continuation",
           "type": "string"
         },
         "nodeKey": {
-          "default": "budget_decision",
-          "enum": [
-            "budget_decision",
-            "tool_approval"
-          ],
+          "const": "tool_approval",
+          "default": "tool_approval",
           "title": "Nodekey",
           "type": "string"
         },
         "proposal": {
-          "anyOf": [
-            {
-              "$ref": "#/$defs/BudgetProposal"
-            },
-            {
-              "$ref": "#/$defs/ToolApprovalProposal"
-            }
-          ],
-          "title": "Proposal"
+          "$ref": "#/$defs/ToolApprovalProposal"
         },
         "runId": {
           "pattern": "^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$",
@@ -1941,7 +1947,7 @@
           "type": "string"
         },
         "stepIndex": {
-          "maximum": 20,
+          "maximum": 100,
           "minimum": 1,
           "title": "Stepindex",
           "type": "integer"
@@ -2174,6 +2180,8 @@
             "retail_query_failed",
             "retail_query_timeout",
             "database_query_failed",
+            "database_unavailable",
+            "database_query_timeout",
             "result_limit"
           ],
           "title": "Errorcode",
