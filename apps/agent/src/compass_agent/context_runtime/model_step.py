@@ -145,7 +145,7 @@ async def finish_context_read(read):
 
 
 async def call_model(journal, executor, step, draft, route, trusted, control, budget, emit):
-    from compass_agent.context_runtime.source_access import require_run_sources
+    from compass_agent.context_runtime.source_access import check_run_sources, read_capabilities
 
     path = execution_path.get()
     node_key = f"{path}/model:{step.id}"
@@ -386,7 +386,7 @@ async def call_model(journal, executor, step, draft, route, trusted, control, bu
         )
 
     async def revalidate():
-        now = await journal.capabilities() if journal.capabilities else {}
+        now = await read_capabilities(journal)
         receipt = frame["receipt"]
         if (
             not now.get("analysis")
@@ -400,20 +400,15 @@ async def call_model(journal, executor, step, draft, route, trusted, control, bu
             )
         ):
             raise ModelError("forbidden", 403)
+        # 同一个存活执行 epoch 内因 BoundaryYield 回放已接受步骤时，
+        # transient 来源仍属于当前执行连接；若已暂停/崩溃并在新 epoch 恢复，
+        # journal.epoch 会轮换为新 UUID，allows() 仍会拒绝旧 epoch 的 transient 引用。
         if binding.get("search"):
             from compass_agent.context_runtime.source_access import require_search_sources
 
-            await asyncio.to_thread(
-                require_search_sources, journal, trusted, epoch=journal.epoch if fresh else None
-            )
+            await asyncio.to_thread(require_search_sources, journal, trusted, epoch=journal.epoch)
         else:
-            await asyncio.to_thread(
-                require_run_sources,
-                journal.store,
-                journal.run_id,
-                trusted,
-                epoch=journal.epoch if fresh else None,
-            )
+            await asyncio.to_thread(check_run_sources, journal, trusted, epoch=journal.epoch)
 
         def recheck():
             with Session(journal.store.engine) as tx:

@@ -111,6 +111,10 @@ class ExecutionJournal:
         self.context_questions = {}
         self.prompt_cache = {}
         self.capabilities: Callable[[], Awaitable[dict]] | None = None
+        # 单次 execute() 回放窗口内短时复用能力与来源授权结果，避免 O(N^2) 外部往返。
+        # gate()/dispatched()/accept()/来源变更都会立即清空，新步骤派发前必定实时复核。
+        self._replay_caps: tuple[object, dict, float] | None = None
+        self._replay_sources: tuple[str, float] | None = None
         from compass_agent.context_runtime.run_facts import facts_for
         from compass_agent.schemas import TrustedContext
 
@@ -479,7 +483,46 @@ class ExecutionJournal:
         if self.fault and notify:
             await self.fault("host_result_committed", self.run_id)
 
+    def invalidate_replay_checks(self):
+        self._replay_caps = None
+        self._replay_sources = None
+
+    async def replay_capabilities(self) -> dict:
+        fn = self.capabilities
+        if fn is None:
+            return {}
+        now_mono = monotonic()
+        cached = self._replay_caps
+        if cached is not None and cached[0] is fn and now_mono - cached[2] < 5.0:
+            return cached[1]
+        value = await fn()
+        # 仅在调用期间回调函数未被替换时写入缓存，避免测试或并发替换后的旧值污染。
+        if self.capabilities is fn:
+            self._replay_caps = (fn, value, monotonic())
+        return value
+
+    def replay_run_sources(self, context, *, epoch=None):
+        from compass_agent.context_runtime.source_access import (
+            allows,
+            assistant_message,
+            source_denial,
+        )
+
+        with Session(self.store.engine) as tx:
+            message = assistant_message(tx, self.run_id)
+            refs = list(message.source_refs or []) if message else []
+        signature = digest([context.model_dump(mode="json"), refs, str(epoch)])
+        now_mono = monotonic()
+        cached = self._replay_sources
+        if cached is not None and cached[0] == signature and now_mono - cached[1] < 5.0:
+            return
+        if not allows(self.store, context, refs, epoch=epoch, raise_unavailable=True):
+            self._replay_sources = None
+            raise source_denial(refs)
+        self._replay_sources = (signature, monotonic())
+
     async def gate(self):
+        self.invalidate_replay_checks()
         if self.flush_progress:
             await self.flush_progress()
         await self.publisher.flush(self.run_id)
@@ -676,6 +719,7 @@ class ExecutionJournal:
             return step.id, attempt.id, None
 
     def dispatched(self, attempt_id):
+        self.invalidate_replay_checks()
         self.publisher.require_owner()
         with self.store.transaction() as tx:
             _, run = self.store.lock(tx, self.run_id)
@@ -728,6 +772,7 @@ class ExecutionJournal:
         boundary=False,
         expected_attempt_status="dispatched",
     ):
+        self.invalidate_replay_checks()
         states = business_state or {}
         self.store.require_epoch(run, self.epoch)
         step, attempt = tx.get(AgentStep, step_id), tx.get(AgentAttempt, attempt_id)

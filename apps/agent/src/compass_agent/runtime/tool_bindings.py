@@ -274,20 +274,17 @@ class RunToolBindings:
 
         journal = current_execution.get()
         if getattr(journal, "context_binding", None):
-            from compass_agent.context_runtime.source_access import require_run_sources
+            from compass_agent.context_runtime.source_access import (
+                check_run_sources,
+                read_capabilities,
+            )
 
-            grants = await journal.capabilities() if journal.capabilities else {}
+            grants = await read_capabilities(journal)
             if not grants.get("analysis") or not grants.get("model"):
                 raise ToolRejected("permission_denied")
             if not grants.get("plugins"):
                 visible = frozenset(n for n in visible if not n.startswith(("mcp_", "workflow_")))
-            await asyncio.to_thread(
-                require_run_sources,
-                journal.store,
-                journal.run_id,
-                self.trusted,
-                epoch=journal.epoch,
-            )
+            await asyncio.to_thread(check_run_sources, journal, self.trusted, epoch=journal.epoch)
         if self.controlled and step.index >= self.controlled.budget.limits.steps:
             raise AutonomyStopped("max_steps")
 

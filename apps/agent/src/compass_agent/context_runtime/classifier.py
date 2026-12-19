@@ -6,7 +6,7 @@ from types import SimpleNamespace
 
 from compass_agent.context_runtime.model_step import model_limits, observe, observe_failure
 from compass_agent.context_runtime.pipeline import canonical, exact, input_budget
-from compass_agent.context_runtime.source_access import require_run_sources
+from compass_agent.context_runtime.source_access import check_run_sources, read_capabilities
 from compass_agent.execution_context import execution_path
 from compass_agent.harness.context import ContextLimit
 from compass_agent.llm.policy import OutputLimits
@@ -155,16 +155,12 @@ async def call_classifier(
             raise ModelError("model_binding_changed", 409)
 
     async def revalidate():
-        grants = await journal.capabilities() if journal.capabilities else {}
+        grants = await read_capabilities(journal)
         if not grants.get("analysis") or not grants.get("model"):
             raise ModelError("forbidden", 403)
-        await asyncio.to_thread(
-            require_run_sources,
-            journal.store,
-            journal.run_id,
-            context,
-            epoch=journal.epoch if fresh else None,
-        )
+        # 与 model_step 保持一致：仅允许同一存活执行 epoch 内的 transient 引用通过复核，
+        # 跨 epoch 恢复时会因 epoch 不匹配继续拒绝。
+        await asyncio.to_thread(check_run_sources, journal, context, epoch=journal.epoch)
         observe(root, frame["receipt"], restored=not fresh)
 
     async def dispatch():

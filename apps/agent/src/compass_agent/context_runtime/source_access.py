@@ -19,6 +19,23 @@ RESTRICTED = (
     "这份结果的来源当前不可读取。请重新查询。"
     "如仍缺少访问权限，请联系工作区管理员申请该结果所用数据的读取权限。"
 )
+# 当持久来源仍全部授权、仅 transient 临时引用随执行结束过期时，
+# 仍隐藏正文与执行详情，但保留这些非敏感终态原因码，避免误报为权限缺失。
+PUBLIC_FAILURE_CODES = frozenset(
+    {
+        "run_timeout",
+        "step_limit",
+        "run_budget_exhausted",
+        "model_timeout",
+        "model_failed",
+        "model_incomplete",
+        "model_unavailable",
+        "tool_setup_failed",
+        "context_limit",
+        "workflow_failed",
+        "internal_error",
+    }
+)
 REFERENCE = "结果已保存。"
 # A semantic discovery can admit 50 items, plus the class guard. Keep capacity
 # for initial context references independently of the owner's HTTP page size.
@@ -42,18 +59,21 @@ def record_source(journal, ref):
 def record_sources(journal, refs):
     with journal.store.transaction() as tx:
         _, run = journal.store.lock(tx, journal.run_id)
-        record_sources_locked(journal.store, tx, run, refs, journal.epoch)
+        changed = record_sources_locked(journal.store, tx, run, refs, journal.epoch)
+    if changed and callable(invalidate := getattr(journal, "invalidate_replay_checks", None)):
+        invalidate()
 
 
 def record_sources_locked(store, tx, run, incoming, epoch):
     if not run.config_snapshot.get("contextRuntime"):
-        return
+        return False
     store.require_epoch(run, epoch)
     message = assistant_message(tx, run.id)
-    refs = list(message.source_refs or [])
+    original = list(message.source_refs or [])
+    refs = list(original)
     search = run.config_snapshot.get("searchSnapshot")
     if search and {"kind": "source_set_blocked"} in refs:
-        return
+        return False
     for ref in incoming:
         if ref.get("kind") == "transient":
             if any(r.get("kind") == "transient" and r.get("epoch") == str(epoch) for r in refs):
@@ -84,7 +104,10 @@ def record_sources_locked(store, tx, run, incoming, epoch):
     counted = sum(not (r.get("kind") == "semantic" and r.get("default_term")) for r in refs)
     if counted > (MAX_SEARCH_REFS if search else 64):
         refs = [{"kind": "source_set_blocked" if search else "transient"}]
+    if refs == original:
+        return False
     message.source_refs = refs
+    return True
 
 
 def _verified_read(check):
@@ -297,6 +320,23 @@ def require_run_sources(store, run_id, context, *, epoch=None):
         raise source_denial(refs)
 
 
+async def read_capabilities(journal) -> dict:
+    # 优先走单次 execute() 回放窗口缓存；兼容单元测试里的简化 journal 替身。
+    fn = getattr(journal, "replay_capabilities", None)
+    if fn is not None:
+        return await fn()
+    return await journal.capabilities() if journal.capabilities else {}
+
+
+def check_run_sources(journal, context, *, epoch=None) -> None:
+    # 优先走单次 execute() 回放窗口缓存；未实现缓存的替身回退到直查。
+    fn = getattr(journal, "replay_run_sources", None)
+    if fn is not None:
+        fn(context, epoch=epoch)
+    else:
+        require_run_sources(journal.store, journal.run_id, context, epoch=epoch)
+
+
 def require_search_sources(journal, context, *, refs=None, epoch=None):
     """Authorize a private reconstruction as one operation until the first new node.
 
@@ -396,6 +436,30 @@ def project_sources(store, response, context, *, live_since=None):
                         decisions[identifier] = allows(
                             store, context, refs, live_since=live_since, raise_unavailable=True
                         )
+                        if (
+                            not decisions[identifier]
+                            and statuses[identifier]["status"] == "failed"
+                            and refs
+                        ):
+                            non_transient = [r for r in refs if r.get("kind") != "transient"]
+                            # 仅当所有持久来源仍可访问、唯一失效项是 transient 时，
+                            # 才保留公开终态原因码（如 run_timeout），仍继续隐藏正文与详情。
+                            if len(non_transient) < len(refs) and (
+                                not non_transient
+                                or allows(
+                                    store,
+                                    context,
+                                    non_transient,
+                                    live_since=live_since,
+                                    raise_unavailable=True,
+                                )
+                            ):
+                                original_reason = statuses[identifier].get("reasonCode")
+                                denied_status[identifier] = (
+                                    original_reason
+                                    if original_reason in PUBLIC_FAILURE_CODES
+                                    else "source_result_expired"
+                                )
                     except ModelError as exc:
                         if exc.status < 500:
                             raise
@@ -405,7 +469,9 @@ def project_sources(store, response, context, *, live_since=None):
                         denied_status[identifier] = (
                             "source_authorization_unavailable"
                             if identifier in unavailable
-                            else source_denial(refs).reason_code or "restricted_run_result"
+                            else denied_status.get(identifier)
+                            or source_denial(refs).reason_code
+                            or "restricted_run_result"
                         )
                         statuses[identifier] = {
                             **statuses[identifier],
