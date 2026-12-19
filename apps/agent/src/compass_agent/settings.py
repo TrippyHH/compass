@@ -41,6 +41,9 @@ class RetailRunScopeConfig(BaseModel):
 class AutonomyModelProfile(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
+    # decision 的输出上界必须来自服务商的明确约定，不能借用聊天模型的预算。
+    kind: Literal["generate", "decision"] = "generate"
+
     provider_id: UUID
     binding_version: int = Field(ge=1)
     sdk_model: str = Field(min_length=1, max_length=200)
@@ -68,6 +71,7 @@ class Settings(BaseSettings):
     compass_model_max_inflight: int = Field(default=32, ge=1, le=256)
     compass_observability_enabled: bool = False
     compass_context_runtime_enabled: bool = True
+    compass_tool_result_dir: str = ""
     compass_context_scope_profiles: list[ScopeRule] = Field(default_factory=list, max_length=512)
 
     compass_metric_dictionary_path: str = ""

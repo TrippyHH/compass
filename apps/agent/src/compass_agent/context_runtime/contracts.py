@@ -77,3 +77,22 @@ class PreparedContext:
     receipt: dict
     selections: tuple[Selection, ...] = field(default_factory=tuple)
     compactions: tuple[Compaction, ...] = field(default_factory=tuple)
+    draft: "DraftFrame | None" = None
+
+
+@dataclass(frozen=True, slots=True)
+class DraftFrame:
+    """数据库只负责提供装配材料，网络优化调用在事务之外完成。"""
+
+    request: GenerateInput
+    fixed_count: int
+    extra_bytes: int
+    continuation_bytes: int
+    limit: int
+
+
+@dataclass(frozen=True, slots=True)
+class OptimizedFrame:
+    request: GenerateInput
+    fingerprint: str
+    receipt: dict

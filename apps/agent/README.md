@@ -126,3 +126,19 @@ Agent 在受理时固定工作区的发布清单。正式查询通过 Registry �
 复杂报告可以在查下一项材料时先校验已有断言。模型补查后可按键修订原草稿。交付时重新核对当前读权、所有依赖和适用范围。资料服务连续两次不可用时，同一资料包的其他问法也进入退避。退避后允许一次探测，恢复后继续检索，持续故障则在本次 Run 内关闭该来源。
 
 启用工作区须同时配置受控模型预算和 Web 资料绑定。资料、指标发布及课堂对照的运行命令见[第 23 课课堂入口](../../examples/showcases/lesson-23-agentic-search/README.md)。Agent 的搜索状态和引用沿用现有 Run 私有存储。[华东 GMV 案例](../../examples/showcases/lesson-23-east-gmv-rag/README.md)使用 OpenAI 查询向量和 Web 主库中的章节向量。工作区可使用 comparison_brief 简报格式，程序复算两期比较，模型据已读原文与业务查询提出判断和建议。
+
+## 第 24 课工具原件回读与动态上下文
+
+受管 Chat 在查询和分析阶段可按引用读取超出预览的原始结果。已有环境需要在 PromptOps 导入并发布本次随包资产，待新 Run 使用当前装配策略后才会出现回读工具。旧的提示词代次和已经冻结的工具清单沿用原行为。
+
+本地默认在 Agent 进程工作目录的 `work/tool-results/` 存放原件。可设置 `COMPASS_TOOL_RESULT_DIR` 指向私有目录。多 Worker 须使用相同的私有共享卷及 Runtime 密钥。运行日志中的索引经过加密，文件本身是原始数据，目录只授予 Agent 服务账号访问权限，禁止映射为静态资源。
+
+[工具协议](src/compass_agent/tools/README.md#工具原件与回读)包含大小边界、分页和权限规则。从仓库根执行 `uv run --locked pytest apps/agent/tests/test_tool_results.py -q` 可重放一万行跨轮读取、长行续页、拒绝越权、清理和写盘失败等用例。
+
+### 历史选择与摘要
+
+普通分析会话累积 8 个已结束轮次，或完整主请求达到输入上限的 70% 时，优先判断较早历史。保护最近 3 个完整轮和当前任务。每批最多判断 16 轮，共享相同背景。仅对概率至少为 0.80 的 drop 移出整轮。选择后仍有容量压力时，主模型以独立无工具请求生成交接，再在预算内回填最近的连续完整轮。切换问题时从获准的历史原文重新选择。
+
+JEV 复用路由的 `COMPASS_ROUTING_JEV_PROVIDER_ID`。在 `COMPASS_AUTONOMY_MODEL_PROFILES` 中增加 `kind=decision` 档案，填写与路由一致的 `provider_id`、`binding_version`、`sdk_model`（JEV 的 API 模型名）和 `api_base`，以及供应商确认的 `input_tokens`、`output_tokens` 上界与 `input_microusd`、`output_microusd` 费率。已有生成模型档案默认使用 `kind=generate`。无判定档案、共享背景超窗或判定失败时保留未判断轮，主请求仍按容量决定是否摘要。
+
+在仓库根运行 `uv run --locked pytest apps/agent/tests/test_context_optimization.py -q` 验证分批、换题、摘要差集、预算与重放。两张普通 Chat 题卡的操作步骤见[课堂练习](../../examples/showcases/lesson-24-context-selection/README.md)。

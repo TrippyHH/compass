@@ -92,6 +92,13 @@ class RunToolBindings:
             SearchDispatch(journal, pin, self.budget, self.restore_plan) if pin else None
         )
         if self.search and journal:
+            # 新版由入选的完整历史携带原件引用，不能从搜索旁路再混入已移出的轮次。
+            if (
+                catalog
+                and "read_tool_result" in catalog.enabled
+                and not getattr(journal, "optimizer", None)
+            ):
+                self.search.prior_results = tuple(getattr(journal, "prior_results", ()))
             journal.search_progress = self.search
             if controlled:
                 controlled.search_progress = self.search
@@ -349,10 +356,26 @@ class RunToolBindings:
                     "unknown": "incomplete",
                     "canceled": "canceled",
                 }.get(value.status, "failed")
+                summary = "执行环境清理未确认" if value.cleanup == "unconfirmed" else None
+                if value.tool_name in {"database_query", "read_tool_result"} and output:
+                    import json
+
+                    details = json.loads(output)
+                    if "returnedRows" in details:
+                        rows = details["returnedRows"]
+                        shown = len(details["preview"])
+                        summary = f"实际返回 {rows:,} 行，预览 {shown} 行"
+                        if not details.get("ref"):
+                            summary += "，原件暂不可读"
+                        if not details["complete"]:
+                            summary += "，上游仅部分返回"
+                    elif "range" in details:
+                        span = details["range"]
+                        summary = f"回读范围 [{span['start']}, {span['end']})"
                 trace.finish(
                     identifier,
                     status=status,
-                    summary=("执行环境清理未确认" if value.cleanup == "unconfirmed" else None),
+                    summary=summary,
                     **fields,
                 )
 
@@ -446,4 +469,10 @@ class RunToolBindings:
                     continuation="execute_tool",
                     proposal=result.proposal,
                 )
+        if not waiting and getattr(journal, "optimizer", None):
+            from compass_agent.context_runtime.history import record_exchange
+            from compass_agent.execution_context import execution_path
+
+            if execution_path.get() == "root":
+                await asyncio.to_thread(record_exchange, journal, step, self.state.messages)
         return waiting

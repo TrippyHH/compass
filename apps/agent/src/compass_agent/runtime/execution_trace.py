@@ -1,5 +1,6 @@
 """Run-local public execution tree; independent from messages and tool observations."""
 
+import json
 import re
 from collections.abc import Callable, Iterator, Sequence
 from contextlib import contextmanager
@@ -97,7 +98,8 @@ class ExecutionTrace:
             self.finish(
                 identifier,
                 terminal,
-                summary="执行已停止" if terminal == "canceled" else "执行结果未确认",
+                summary=self.nodes[identifier].summary
+                or ("执行已停止" if terminal == "canceled" else "执行结果未确认"),
             )
 
     def _publish(self, node: RunExecutionNode) -> None:
@@ -242,9 +244,25 @@ class ExecutionTrace:
             display = self.nodes[identifier].display.model_copy(
                 update={"output_preview": preview(info.result_preview)}
             )
+            # 数据库的 ToolFinished 先于通用执行事件结束节点，必须在此保存真实返回量。
+            summary = None
+            if info.result_preview:
+                try:
+                    result = json.loads(info.result_preview)
+                except ValueError:
+                    result = {}
+                if isinstance(result, dict) and "returnedRows" in result:
+                    summary = (
+                        f"实际返回 {result['returnedRows']:,} 行，预览 {len(result['preview'])} 行"
+                    )
+                    if not result.get("complete"):
+                        summary += "，上游仅部分返回"
+                    if not result.get("ref"):
+                        summary += "，原件暂不可读"
             self.finish(
                 identifier,
                 {"ok": "completed", "empty": "empty", "error": "failed"}[info.status],
+                summary=summary,
                 display=display,
                 detail=self.tool_detail(identifier, output_json=info.result_preview),
             )

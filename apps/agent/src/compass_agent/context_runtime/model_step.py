@@ -234,7 +234,10 @@ async def call_model(journal, executor, step, draft, route, trusted, control, bu
     frame = {}
     fresh = False
 
-    def build(tx):
+    optimizer = getattr(journal, "optimizer", None) if path == "root" else None
+    optimized = None
+
+    def build(tx, *, preview_only=False):
         if inputs is None:
             raise ModelError("checkpoint_corrupt", 409)
         permitted, registry_context = inputs
@@ -243,6 +246,8 @@ async def call_model(journal, executor, step, draft, route, trusted, control, bu
             if child
             else ["support/routing/business.md"]
         )
+        if optimizer:
+            support.append("shared/fragments/context-results.md")
         if route.requires_plan and phase == "plan" and not binding.get("search"):
             support.append("shared/fragments/plan-required.md")
         continuation = None
@@ -331,7 +336,22 @@ async def call_model(journal, executor, step, draft, route, trusted, control, bu
             output_schema=schema,
             question=journal.context_questions.get(path),
             support_paths=support,
+            preview_only=preview_only,
+            optimized=optimized,
         )
+        if preview_only:
+            assert value.draft is not None
+            return value.draft
+        if optimized:
+            from compass_agent.context_runtime.source_access import record_sources_locked
+            from compass_agent.runtime.entities import AgentRun
+
+            run = tx.get(AgentRun, journal.run_id)
+            record_sources_locked(
+                journal.store, tx, run, optimized.receipt["sourceDeps"], journal.epoch
+            )
+            if not value.request.continuation_token:
+                continuation = None
         data = value.request.model_dump(mode="json", exclude={"continuation_token"})
         return {
             "input": {
@@ -351,6 +371,8 @@ async def call_model(journal, executor, step, draft, route, trusted, control, bu
         fresh = not existed
         frame.update(value)
         request_input = value["input"]
+        if existed and optimizer and (info := value["receipt"].get("optimization")):
+            optimizer.restore(info)
         if (
             value["receipt"]["generation"] != binding["generation"]
             or value["receipt"]["task"] != ctx.task
@@ -431,6 +453,27 @@ async def call_model(journal, executor, step, draft, route, trusted, control, bu
     from compass_agent.promptops.errors import PromptError
 
     try:
+        if optimizer and inputs is not None:
+            # 短事务只读取装配材料。选择与摘要通过各自的 Journal 调用执行。
+            def preview():
+                with Session(journal.store.engine) as tx:
+                    return build(tx, preview_only=True)
+
+            draft_frame = await finish_context_read(asyncio.to_thread(preview))
+            optimized = await optimizer.optimize(
+                draft_frame, route, model_limits(route, budget), previous
+            )
+            from compass_agent.context_runtime.source_access import allows
+
+            if not await asyncio.to_thread(
+                allows,
+                journal.store,
+                trusted,
+                optimized.receipt["sourceDeps"],
+                epoch=journal.epoch,
+                raise_unavailable=True,
+            ):
+                raise ModelError("source_access_denied", 403)
         result = await journal.call(
             "model",
             node_key,
@@ -450,4 +493,11 @@ async def call_model(journal, executor, step, draft, route, trusted, control, bu
         raise
     receipt = frame["receipt"]
     journal.context_receipts[path] = receipt
+    if info := receipt.get("optimization"):
+        from compass_agent.context_runtime.optimizer import describe
+
+        trace = getattr(emit, "__self__", None)
+        identifier = getattr(trace, "steps", {}).get(str(step.id))
+        if trace and identifier and (summary := describe(info)):
+            trace.update(identifier, summary=summary)
     return result

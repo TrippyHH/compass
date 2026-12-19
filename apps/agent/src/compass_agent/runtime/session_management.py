@@ -85,7 +85,15 @@ def update_session(
         store.record_command(
             tx, context, command.request_id, kind, payload, session.id, None, receipt
         )
-        return receipt
+    # 等删除事务提交再清理原件，避免回滚后历史仍在却无法回读。
+    if not rename:
+        from compass_agent.runtime.result_index import cleanup
+
+        try:
+            cleanup(store, session_id)
+        except OSError:
+            logger.warning("session.results.cleanup_failed session_id=%s", session_id)
+    return receipt
 
 
 @dataclass(frozen=True)

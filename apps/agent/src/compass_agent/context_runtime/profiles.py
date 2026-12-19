@@ -154,6 +154,7 @@ def enumerate_usages(policy_version=POLICY_VERSION) -> tuple[PathUsage, ...]:
         raise ValueError("incompatible context policy")
     return (
         PathUsage(BASE),
+        PathUsage("shared/fragments/context-results.md"),
         PathUsage("shared/fragments/search-protocol.md"),
         *(PathUsage(p["path"]) for p in ASSEMBLY["searchPacks"].values()),
         PathUsage("shared/fragments/semantics.md"),
@@ -220,6 +221,8 @@ def resolve_profile(
         else:
             allowed.append(name)
     paths = [BASE]
+    if "read_tool_result" in allowed:
+        paths.append("shared/fragments/context-results.md")
     if search and phase != "identify":
         paths.append("shared/fragments/search-protocol.md")
         pack = search_pack(search, scene)

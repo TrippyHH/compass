@@ -31,7 +31,7 @@ from compass_agent.tools.contracts import (
     ToolRejected,
     json_bytes,
 )
-from compass_agent.tools.registry import ToolRegistry
+from compass_agent.tools.registry import ToolRegistry, bounded_payload
 
 
 class ExecutionSlots:
@@ -402,11 +402,17 @@ class ToolDispatcher:
         else:
             raise ToolRejected("tool_backend_unavailable")
 
+        from compass_agent.tools.result_store import govern
+
         root = context.observation
         # Durable handlers can replay accepted inner operations. The committed tool
         # receipt is observed once by ProgressSink, including across worker handoffs.
         if root is None or current_execution.get() is not None:
-            return await invoke(prepared.args, context)
+            receipt = await invoke(prepared.args, context)
+            # 自定义校验器需看到原始结构。只有使用通用体积校验的工具能换成回执。
+            if prepared.tool.validate_payload is bounded_payload:
+                return await govern(receipt, context, prepared.tool.name)
+            return receipt
         # Only a physical backend call opens this span. Preflight rejection and
         # durable replay are handled by the caller before reaching this boundary.
         with root.child(

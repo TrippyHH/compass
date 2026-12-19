@@ -17,6 +17,7 @@
 | 973 | [第 23 课 Agentic Search：企业知识库与跨源经营诊断](973-lesson-23-agentic-search/BRIEF.md) | standard | P1 | 为学员提供合成企业知识库、可复算的零售样本和需要多轮跨源检索的经营任务。 |
 | 972 | [第 24 课｜动态上下文选择与压缩](972-lesson-24-context-selection-compression/BRIEF.md) | standard | P1 | 为 SQL、异常归因与经营报告按预算选择和压缩上下文，验证关键事实与任务质量。 |
 | 971 | [第 26 课｜ContextOps](971-lesson-26-context-ops/BRIEF.md) | standard | P1 | 从经营分析错误定位上下文决策，回放策略并经评测、灰度和回滚完成发布。 |
+| 970 | [第 24 课 PRD · 动态上下文选择与压缩 · 方案适配](970-practice-l24-design/BRIEF.md) | standard | P1 | 第 24 课个人练习，方案适配。 |
 
 ## 进行中
 

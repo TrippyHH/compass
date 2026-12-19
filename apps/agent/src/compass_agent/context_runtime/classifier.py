@@ -197,3 +197,17 @@ async def call_classifier(
     except (ContextLimit, ModelError) as error:
         observe_failure(root, binding, "identify", error)
         raise
+
+
+def classification_history(groups, question):
+    """分类只需要最近问答。裁剪这个副本不会永久删除主模型可选的原始轮次。"""
+    remaining = 32768 - len(question.encode())
+    selected = []
+    for group in reversed(groups[-12:]):
+        pair = (group.messages[0], group.messages[-1])
+        cost = len(canonical([m.model_dump(exclude_none=True) for m in pair]))
+        if cost > remaining:
+            break
+        remaining -= cost
+        selected.append(pair)
+    return [msg for pair in reversed(selected) for msg in pair]

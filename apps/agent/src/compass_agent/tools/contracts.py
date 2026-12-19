@@ -139,6 +139,8 @@ class ExecutionReceipt:
     reason_code: str | None = None
     file: bytes | None = field(default=None, repr=False)
     environment_id: str | None = None
+    # 每次调用独立提供权限依据，缺失时只能在原 Run 的当前租约内读取。
+    source_deps: tuple[dict, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)

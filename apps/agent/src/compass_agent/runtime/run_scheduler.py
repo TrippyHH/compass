@@ -614,7 +614,13 @@ class RunScheduler:
 
         # Model dispatch requires a physical receipt written under the live epoch.
         # Cleanup may arrive after fencing, when logical output can no longer commit.
-        for attempt in tx.scalars(unresolved.where(AgentStep.kind.in_(("model", "routing")))):
+        for attempt in tx.scalars(
+            unresolved.where(
+                AgentStep.kind.in_(
+                    ("model", "routing", "classifier", "history_select", "history_summary")
+                )
+            )
+        ):
             receipts = tx.scalars(
                 select(ModelAttempt)
                 .join(ModelCall, ModelCall.call_id == ModelAttempt.call_id)

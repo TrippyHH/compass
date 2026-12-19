@@ -37,7 +37,9 @@
         "$TURBO_ROOT$/mai-specs/973-lesson-23-agentic-search/design/EVIDENCE.html",
         "$TURBO_ROOT$/mai-specs/973-lesson-23-agentic-search/design/EVIDENCE.md",
         "$TURBO_ROOT$/mai-specs/973-lesson-23-agentic-search/design/RETAIL_CASE.html",
-        "$TURBO_ROOT$/mai-specs/973-lesson-23-agentic-search/design/RETAIL_CASE.md"
+        "$TURBO_ROOT$/mai-specs/973-lesson-23-agentic-search/design/RETAIL_CASE.md",
+        "$TURBO_ROOT$/mai-specs/970-practice-l24-design/design/TECH_DESIGN.html",
+        "$TURBO_ROOT$/mai-specs/970-practice-l24-design/design/TECH_DESIGN.md"
       ],
       "outputs": [
         ".next/**",
@@ -87,7 +89,9 @@
         "$TURBO_ROOT$/mai-specs/973-lesson-23-agentic-search/design/EVIDENCE.html",
         "$TURBO_ROOT$/mai-specs/973-lesson-23-agentic-search/design/EVIDENCE.md",
         "$TURBO_ROOT$/mai-specs/973-lesson-23-agentic-search/design/RETAIL_CASE.html",
-        "$TURBO_ROOT$/mai-specs/973-lesson-23-agentic-search/design/RETAIL_CASE.md"
+        "$TURBO_ROOT$/mai-specs/973-lesson-23-agentic-search/design/RETAIL_CASE.md",
+        "$TURBO_ROOT$/mai-specs/970-practice-l24-design/design/TECH_DESIGN.html",
+        "$TURBO_ROOT$/mai-specs/970-practice-l24-design/design/TECH_DESIGN.md"
       ],
       "outputs": []
     }

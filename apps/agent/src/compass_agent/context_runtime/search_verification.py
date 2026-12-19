@@ -209,6 +209,18 @@ def _observations(name, args, payload, pin, run_id, refs):
                             "available": {},
                         }
         return
+    if name == "read_tool_result" or (name == "database_query" and "returnedRows" in payload):
+        # 原件定位信息可协助后续读取，不能充当已经验证的聚合指标。
+        yield {
+            "kind": "hint",
+            "record": payload,
+            "title": "工具原件",
+            "version": pin.get("collectionDigest", ""),
+            "locator": payload.get("ref") or digest(payload),
+            "scope": pin["workspaceId"],
+            "available": {},
+        }
+        return
     if name not in {"database_query", "query_metric"} or not payload.get("resultId"):
         return
     columns, rows = payload.get("columns"), payload.get("rows")

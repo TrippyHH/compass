@@ -28,6 +28,27 @@ const extension = (value: ExecutionNode) => ({
 });
 
 describe("unified execution protocol", () => {
+  it("保留已完成模型节点的历史统计，回放时区分实际行数和预览行数", () => {
+    const summary = "历史选择 · 评估 5 轮，移出 2 轮 · 摘要覆盖 6 组，回填 3 轮";
+    const history = node(1, { kind: "model", status: "completed", summary });
+    const result = node(2, {
+      kind: "tool",
+      status: "completed",
+      origin: { kind: "builtin", toolName: "database_query" },
+      detail: {
+        output: JSON.stringify({
+          returnedRows: 10000,
+          preview: [[1], [2], [3], [4], [5]],
+          complete: true,
+        }),
+      },
+    });
+    for (const active of [true, false]) {
+      const entries = executionEntries([history, result], active);
+      expect(entries[0].summary).toBe(summary);
+      expect(entries[1].queryResult).toBe("返回 10,000 行，预览 5 行");
+    }
+  });
   it("passes the BFF projection, preserves parentage and merges by identity", () => {
     const sequence = new RunSequence({ requestId: id(100), extensions: autonomyExtensions });
     const events = [

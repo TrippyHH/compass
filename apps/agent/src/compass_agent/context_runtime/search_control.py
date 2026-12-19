@@ -29,6 +29,7 @@ READ_TOOLS = {
     "resolve_semantics",
     "query_metric",
     "database_query",
+    "read_tool_result",
     "search_documents",
     "read_document",
 }
@@ -205,7 +206,8 @@ class SearchDispatch:
     async def invoke(self, prepared, context, live: Callable[[], Awaitable[ExecutionReceipt]]):
         key = query_key(self.pin, context, prepared)
         identity = f"{execution_path.get()}/search:{context.step_id}:{prepared.call_id}"
-        read = prepared.tool.name in READ_TOOLS
+        # 回读每次都按原件自己的来源授权，避免按查询缓存命中已撤权的页。
+        read = prepared.tool.name in READ_TOOLS - {"read_tool_result"}
 
         async def check():
             await asyncio.to_thread(
@@ -394,7 +396,7 @@ def result_kind(call, payload):
             return json.loads(call.function.arguments).get("kind") or "document"
         except ValueError:
             return "document"
-    return "detail" if call.function.name == "database_query" else "semantic"
+    return "detail" if call.function.name in {"database_query", "read_tool_result"} else "semantic"
 
 
 def fact_value(value):
@@ -422,6 +424,7 @@ def fact_value(value):
 class SearchProgress:
     def __init__(self, pin):
         self.pin = pin
+        self.prior_results: tuple[str, ...] = ()
         self.targets: dict[str, Target] = {}
         self.seen = set()
         self.stalled: dict[str, int] = {}
@@ -657,6 +660,9 @@ def search_messages(progress, state, question, phase, budget, correction):
             if v["kind"] not in {"candidate", "hint"}
         ],
     }
+    if progress.prior_results and phase in {"query", "analyze"}:
+        # 之前的引用仅供定位，本轮读取成功前不将其加入可引用的证据。
+        material["priorToolResults"] = progress.prior_results
     if progress.pin.get("reportFormat") == "comparison_brief":
         material["delivery"] = (
             "经营简报按 comparisons 和 notes 交付。比较项要取得查询返回的基期和本期原值，"

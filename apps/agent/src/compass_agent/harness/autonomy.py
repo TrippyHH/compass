@@ -83,28 +83,42 @@ class AutonomyBudget:
         matches = [
             profile
             for profile in self.profiles
-            if (profile.provider_id, profile.binding_version, profile.sdk_model, profile.api_base)
-            == (spec.provider_id, spec.binding_version, spec.sdk_model, spec.api_base)
+            if profile.kind == value.kind
+            and (profile.provider_id, profile.binding_version, profile.sdk_model, profile.api_base)
+            == (
+                spec.provider_id,
+                spec.binding_version,
+                spec.sdk_model or spec.api_model,
+                spec.api_base,
+            )
         ]
-        if (
-            len(matches) != 1
-            or spec.adapter != "litellm_chat"
-            or value.kind != "generate"
-            or (value.thinking and spec.vendor != "deepseek")
-            or request.access.connection_params
-            or value.max_tokens > matches[0].output_tokens
-        ):
+        if len(matches) != 1 or request.access.connection_params:
             self.reason = "model_budget_unavailable"
             return False
         profile = matches[0]
-        reservation = Reservation(profile, value.max_tokens)
+        if value.kind == "decision":
+            # SystemOne 无 max_tokens 参数，缺失 usage 时按约定上界保守结算。
+            output_limit = profile.output_tokens
+            if spec.adapter != "systemone_decision":
+                self.reason = "model_budget_unavailable"
+                return False
+        elif (
+            spec.adapter != "litellm_chat"
+            or (value.thinking and spec.vendor != "deepseek")
+            or value.max_tokens > profile.output_tokens
+        ):
+            self.reason = "model_budget_unavailable"
+            return False
+        else:
+            output_limit = value.max_tokens
+        reservation = Reservation(profile, output_limit)
         first_step = self.generation == request.context.call_id != self.counted_generation
         if first_step and self.steps >= self.limits.steps:
             self.reason = "max_steps"
-        elif self.tokens + profile.input_tokens + value.max_tokens > self.limits.tokens:
+        elif self.tokens + profile.input_tokens + output_limit > self.limits.tokens:
             self.reason = "token_budget"
         elif (
-            self.cost_microusd + reservation.cost(profile.input_tokens, value.max_tokens)
+            self.cost_microusd + reservation.cost(profile.input_tokens, output_limit)
             > self.limits.cost_microusd
         ):
             self.reason = "cost_budget"

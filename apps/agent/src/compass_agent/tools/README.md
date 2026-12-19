@@ -40,6 +40,7 @@ Runtime 默认工具集为空。产品入口 compass_definition() 装配 todo、
 
 - todo_write：模型登记和维护任务计划。
 - database_query：列出授权 PostgreSQL 连接、发现获准 schema 的表和字段、执行受限只读 SQL。多连接使用 connectionId，表名须带 schema。工具读取表和字段注释；账号权限与 RLS 继续约束可见数据。当前 MySQL 仅提供连接配置与探测。
+- read_tool_result 按同一会话内的 `ref` 回读已保存结果。首次使用零基 `offset` 和 `limit`，继续读取只传 `ref` 与 `cursor`。每次都会重新检查来源授权。
 - python_analysis：沙箱可用时执行通用分析代码；输入必须是当前 owner、租户和 Run 授权的数据引用。当前产物通道保留 PNG。
 - create_workflow：用本次参数试跑模型生成的编排，成功后提出保存邀请。脚本入口支持异步函数体及 `async function (args) { … }` 包装，编译失败返回 `invalid_workflow_script`。
 - sub_agent：接收 prompt，启动独立的只读分析循环，只向父级返回最终结果。
@@ -48,6 +49,16 @@ Runtime 默认工具集为空。产品入口 compass_definition() 装配 todo、
 - 用户配置的 MCP：每个 Run 重新发现，沿用统一授权、预算、审批、取消和恢复机制。
 
 数据库注册由 data_connections.tools.provider() 按可信运行上下文加载连接，使用 database_query 自己的声明和工厂。查询结果在工具适配内登记 AuthorizedInput，供 Python 使用；Runtime 不解析业务字段。
+
+## 工具原件与回读
+
+受管 Chat 使用当前策略与提示词发布版本时，在查询和分析阶段装配 `read_tool_result`。旧 Run 保持原有目录。入口见 [工具注册](builtin/read_tool_result/__init__.py)、[写入与分页](result_store.py)和[私有运行索引](../runtime/result_index.py)。
+
+- 数据库查询通过同一只读 SQL 流式接收数据。小结果沿用 `rows` 与 `resultId`。超过预算后，`returnedRows` 记录实际收到的行数，`preview` 最多展示 5 行，`excerpted` 表示首行仅有节选。预览不登记为 Python 全量输入。
+- 目前沿用 Context Runtime 的 UTF-8 字节上界估算。原文最多 2,048 字节，回执最多 512 字节，每页最多 2,048 字节。单次 SQL 最多接收 100,000 行，额外探测到下一行时标为部分返回。文件超过 32 MiB 或写盘失败时保留工具执行状态，返回 `result_unavailable` 并省略引用。
+- 如需第 8,001 行，向 `read_tool_result` 传回执中的 `ref`、`offset=8000`、`limit=1`。表和列表按记录定位，文本和 JSON 按字符定位。范围左闭右开，遇到超长行可按 `nextCursor` 拼接原始 JSON 片段。页内 `complete` 表示已到文件末尾，`sourceComplete` 表示原工具是否完整返回。
+- 服务仅从已授权的私有索引解析文件名。可复核的数据库来源可在同一会话的后续 Run 使用，缺少持久授权依据的结果仅在原 Run 的执行租约内有效。游标绑定原件，文件摘要不符时拒绝回读。删除会话并提交事务后清理原件。
+- MCP 先校验原始内容和远端输出 Schema，再压缩成功回执。检索场景中的文档和语义指标仍按原协议验签。定位符和预览不能作为已验证的指标证据。
 
 ## 教学扩展
 

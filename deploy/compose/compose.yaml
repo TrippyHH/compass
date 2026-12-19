@@ -91,7 +91,11 @@ services:
     image: compass-agent:local
     build: *agent-build
     scale: ${COMPASS_AGENT_REPLICAS:-2}
+    # 同一会话可能被其他 Worker 接管，原件仅挂载到 Agent 服务。
+    volumes:
+      - agent-tool-results:/var/lib/compass/tool-results
     environment:
+      COMPASS_TOOL_RESULT_DIR: /var/lib/compass/tool-results
       COMPASS_REDIS_URL: redis://redis:6379/0
       COMPASS_REDIS_PASSWORD: ${COMPASS_REDIS_PASSWORD:-compass_redis_local_only}
       COMPASS_RUNTIME_STATE_KEY: ${COMPASS_RUNTIME_STATE_KEY:-}
@@ -262,6 +266,7 @@ services:
       timeout: 4s
       retries: 20
 volumes:
+  agent-tool-results:
   documents-pins:
   redis-data:
   postgres-data:

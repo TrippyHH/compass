@@ -24,6 +24,7 @@ from compass_agent.runtime.private_state import PrivateState, digest
 from compass_agent.runtime.public_projection import reduce_packet, stream_position
 from compass_agent.schemas import (
     DEFAULT_RUN_TIMEOUT_SECONDS,
+    RUN_STREAM_LIMITS,
     AgentPacket,
     AnalysisHistoryTurn,
     AnalysisRunInput,
@@ -514,7 +515,7 @@ class RuntimeStore:
         )
         return response
 
-    def history_command(self, run_id):
+    def history_command(self, run_id, *, result_refs: list[str] | None = None, journal=None):
         from compass_agent.context_runtime.source_access import (
             allows,
             assistant_message,
@@ -531,6 +532,23 @@ class RuntimeStore:
             trusted = (
                 TrustedContext.model_validate(run.config_snapshot["context"]) if managed else None
             )
+            if journal and trusted and trusted.purpose == "chat":
+                from compass_agent.context_runtime.profiles import POLICY_DIGEST
+
+                if journal.context_binding.get("policyDigest") == POLICY_DIGEST:
+                    from compass_agent.context_runtime.history import load_history
+                    from compass_agent.runtime.history import decode_command
+
+                    # 大历史只走私有上下文，不能塞回带长度约束的公开 DTO。
+                    groups, handles, actions = load_history(self, tx, run, session, trusted)
+                    journal.history_groups = groups
+                    journal.prior_results = handles
+                    journal.prior_actions = actions
+                    command = dict(run.config_snapshot["command"])
+                    command.pop("sessionId", None)
+                    return AnalysisRunInput.model_validate(
+                        {**decode_command(command), "history": []}
+                    )
             inherited = []
             for old in reversed(
                 tx.scalars(
@@ -566,6 +584,17 @@ class RuntimeStore:
                         answer = final_text(self, tx, old.id)
                         if not answer:
                             continue
+                        # 摘要未提及文件名时，下一问仍能定位上一次获准的查询。
+                        from compass_agent.runtime.result_index import history_refs
+
+                        handles = history_refs(self, tx, old)
+                        if handles and result_refs is not None:
+                            # 检索分支会重建消息，仅传递已通过授权的定位符，避免解析自由文本。
+                            result_refs[:] = [*result_refs, *handles][-3:]
+                        if handles:
+                            suffix = "\n[可用工具原件] " + " ".join(handles)
+                            if len((answer + suffix).encode()) <= RUN_STREAM_LIMITS["answerBytes"]:
+                                answer += suffix
                         inherited.extend(ref for ref in refs if ref not in inherited)
                     history.append(
                         AnalysisHistoryTurn(

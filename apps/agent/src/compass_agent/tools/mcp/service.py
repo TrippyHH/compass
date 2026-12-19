@@ -266,7 +266,11 @@ class McpRun:
                 "text": [c.text for c in result.content if isinstance(c, TextContent)],
                 "structuredContent": result.structured_content,
             }
-            bounded_payload(payload)
+            # 先验证远端原始结构；大小限制在生成有界回执后由 dispatcher 检查。
+            from compass_agent.tools.result_store import index_for
+
+            if index_for(context) is None:
+                bounded_payload(payload)
             if remote.output_schema and not Draft202012Validator(remote.output_schema).is_valid(
                 cast(Any, result.structured_content)
             ):

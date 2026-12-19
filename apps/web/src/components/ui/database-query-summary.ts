@@ -54,6 +54,10 @@ function cellText(value: unknown) {
 }
 
 function resultText(output?: Record<string, unknown>, rowCount?: number) {
+  // 大查询的公开事件可能只含预览行数，优先显示已保存原件的实际返回量。
+  if (typeof output?.returnedRows === "number" && Array.isArray(output.preview)) {
+    return `返回 ${output.returnedRows.toLocaleString("zh-CN")} 行，预览 ${output.preview.length} 行${output.complete === false ? "（部分返回）" : ""}`;
+  }
   if (Array.isArray(output?.connections)) {
     const names = output.connections
       .slice(0, 2)

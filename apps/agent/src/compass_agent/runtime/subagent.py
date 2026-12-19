@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import os
 import sys
 from dataclasses import asdict, replace
 from uuid import uuid5
@@ -88,13 +89,17 @@ class SubAgent:
         process = await asyncio.create_subprocess_exec(
             sys.executable,
             "-I",
+            # 隔离模式会忽略 PYTHONUTF8，显式按 UTF-8 读取中文提示词资产。
+            "-X",
+            "utf8",
             "-m",
             "compass_agent.harness.subagent_process",
             stdin=asyncio.subprocess.PIPE,
             stdout=asyncio.subprocess.PIPE,
             stderr=asyncio.subprocess.DEVNULL,
             limit=FRAME_LIMIT,
-            env={},
+            # Windows 子进程初始化系统库依赖 SystemRoot，仍隔离宿主的其余变量。
+            env={"SystemRoot": os.environ["SystemRoot"]} if os.name == "nt" else {},
         )
         reader, writer = process.stdout, process.stdin
         assert reader is not None and writer is not None

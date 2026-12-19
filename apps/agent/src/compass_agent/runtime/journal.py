@@ -6,6 +6,7 @@ from collections.abc import Awaitable, Callable
 from contextvars import ContextVar
 from hashlib import sha256
 from time import monotonic
+from typing import TYPE_CHECKING
 from uuid import UUID, uuid4, uuid5
 
 from pydantic import TypeAdapter
@@ -27,6 +28,10 @@ from compass_agent.runtime.entities import (
 from compass_agent.runtime.private_state import digest
 from compass_agent.runtime.store import now
 from compass_agent.tools.contracts import PhaseCanceled
+
+if TYPE_CHECKING:
+    from compass_agent.context_runtime.history import TurnGroup
+    from compass_agent.context_runtime.optimizer import Optimizer
 
 logger = logging.getLogger(__name__)
 
@@ -91,12 +96,17 @@ class ExecutionJournal:
         self.active_started = monotonic()
         run = store.read_run(run_id)
         self.accepted_at = run.created_at
+        self.session_id = getattr(run, "session_id", None)
         self.user_question = run.config_snapshot.get("command", {}).get("question", "")
         self.context_binding = run.config_snapshot.get("contextRuntime")
         self.search_snapshot = run.config_snapshot.get("searchSnapshot")
         self.rebuilding_search = bool(self.search_snapshot and run.checkpoint_no)
         self.rebuilt_source_digest: str | None = None
         self.context_phase = "identify"
+        self.prior_results: list[str] = []
+        self.history_groups: list[TurnGroup] | None = None
+        self.prior_actions: list[dict] = []
+        self.optimizer: Optimizer | None = None
         self.context_receipts = {}
         self.context_questions = {}
         self.prompt_cache = {}
@@ -129,6 +139,12 @@ class ExecutionJournal:
         # Preserve the original model request fingerprint when an older Run resumes.
         self.deepseek_thinking = run.config_snapshot.get("deepseekThinking", False)
         self.state_providers = {}
+
+    @property
+    def results(self):
+        from compass_agent.runtime.result_index import ResultIndex
+
+        return ResultIndex(self, self.session_id)
 
     def business_state(self):
         return {path: provider() for path, provider in self.state_providers.items()}
@@ -983,9 +999,9 @@ class ExecutionJournal:
                 result = await operation()
             encoded = adapter.dump_python(result, mode="json")
             model_finished = (
-                kind == "model"
+                kind in {"model", "history_select", "history_summary"}
                 and isinstance(encoded, dict)
-                and encoded.get("status") == "completed"
+                and (encoded.get("status") == "completed" or kind != "model")
                 and not encoded.get("error_code")
             )
             if kind == "tool":

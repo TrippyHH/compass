@@ -151,6 +151,7 @@ def member_usages(version=None):
                 "workflow",
             ),
         ),
+        ("support/context", "上下文选择与交接", ("selection", "compaction")),
         ("support/diagnostics", "运行诊断", ("reliability-request",)),
         ("support/delivery", "最终交付格式修正", ("repair",)),
         ("support/session", "会话标题", ("title",)),

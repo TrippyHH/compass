@@ -3,10 +3,12 @@
 import asyncio
 import json
 from collections.abc import Awaitable, Callable
+from dataclasses import replace
 from typing import cast
 
 from compass_agent.data_connections.transport import AuthorizedDatabaseBinding
 from compass_agent.schemas import (
+    RUN_STREAM_LIMITS,
     RunToolError,
     ToolCall,
     ToolCallFunction,
@@ -141,8 +143,13 @@ def registration(
                 ),
             )
         )
+        from compass_agent.tools.result_store import index_for
+
+        # 只有已装配回读能力的受管 Run 才能切换到流式原件协议。
+        options = {"result_context": context} if query is None and index_for(context) else {}
         result = await context.control.perform(
-            lambda: (query or query_database)(call, binding, context.control), timeout_s=8
+            lambda: (query or query_database)(call, binding, context.control, **options),
+            timeout_s=8,
         )
         if not isinstance(result, DatabaseResult):
             emit(
@@ -163,6 +170,22 @@ def registration(
         from compass_agent.context_runtime.source_access import record_source
 
         witness = result.source_ref or {"kind": "transient"}
+        if result.stored is not None:
+            # 预览只供定位，不把它登记成可用于全量计算的 Python 输入或指标回执。
+            shown = len(payload["preview"])
+            finished = (
+                ToolSucceededPayload(
+                    **common, status="ok", rowCount=shown, resultPreview=result.observation()
+                )
+                if shown
+                else ToolEmptyPayload(
+                    **common, status="empty", rowCount=0, resultPreview=result.observation()
+                )
+            )
+            emit(ToolFinished(type="tool.finished", payload=finished))
+            return ExecutionReceipt(
+                context.call_id, "ok", "confirmed", payload, source_deps=(witness,)
+            )
         if journal and (
             (getattr(journal, "context_binding", None) or {}).get("registry")
             or getattr(journal, "search_snapshot", None)
@@ -182,16 +205,20 @@ def registration(
         context.sources[payload["resultId"]] = AuthorizedInput(
             context.run_id, context.owner, payload, revalidate
         )
-        preview = result.observation(include_result_id=False)
+        # 极短的数值行可能在 2 KiB 内超过公开事件上限，仅裁剪事件中的展示副本。
+        view = result
+        if len(result.rows) > RUN_STREAM_LIMITS["fileRows"]:
+            view = replace(result, rows=result.rows[:5], truncated=True)
+        preview = view.observation(include_result_id=False)
         payload_event = (
             ToolSucceededPayload(
-                **common, status="ok", rowCount=len(result.rows), resultPreview=preview
+                **common, status="ok", rowCount=len(view.rows), resultPreview=preview
             )
             if result.rows
             else ToolEmptyPayload(**common, status="empty", rowCount=0, resultPreview=preview)
         )
         emit(ToolFinished(type="tool.finished", payload=payload_event))
-        return ExecutionReceipt(context.call_id, "ok", "confirmed", payload)
+        return ExecutionReceipt(context.call_id, "ok", "confirmed", payload, source_deps=(witness,))
 
     return RegisteredTool(
         "database_query",

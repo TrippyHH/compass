@@ -41,6 +41,8 @@ def compatible_policy(version, digest, *, registry=False):
 
     return version == POLICY_VERSION and (
         digest == POLICY_DIGEST
+        # 兼容第 23 课已发布的快照，工具目录会按原代次关闭新能力。
+        or digest == "e2b8669717764d1869ba10ae568d713b771d965685b3751580e3a0c26f471b67"
         or digest in LEGACY_POLICY_DIGESTS
         or (not registry and digest == FILE_POLICY_DIGEST)
     )
@@ -242,6 +244,8 @@ def prepare_input(
     question=None,
     registry_context=None,
     run_facts=None,
+    preview_only=False,
+    optimized=None,
 ):
     from compass_agent.promptops.template import render
 
@@ -416,6 +420,7 @@ def prepare_input(
     if limits.max_output_tokens:
         update["max_tokens"] = min(draft.max_tokens, limits.max_output_tokens)
     value = draft.model_copy(update=update)
+    private_bytes = continuation_extra
     if value.output_format != "text":
         from compass_agent.llm.litellm_chat import output_message
 
@@ -427,6 +432,29 @@ def prepare_input(
         receipts.extend(f.receipt() for f in protocol_files)
         continuation_extra += len(canonical(output_message(value, by_path.__getitem__))) + 8
     limit = min(FRAME_BYTE_LIMIT, input_budget(limits, value.max_tokens))
+    if preview_only or optimized is not None:
+        from compass_agent.context_runtime.contracts import DraftFrame
+        from compass_agent.context_runtime.optimizer import fingerprint
+
+        fixed = max((0, organization_position or 0, *required_positions)) + 1
+        if value.continuation_token and previous:
+            fixed = previous.get("optimization", {}).get("fixedCount", fixed)
+        frame = DraftFrame(value, fixed, continuation_extra, private_bytes, limit)
+        if preview_only:
+            return PreparedContext(value, {}, draft=frame)
+        assert optimized is not None
+        if fingerprint(frame) != optimized.fingerprint:
+            raise ModelError("context_access_changed", 403)
+        value = optimized.request
+        if not value.continuation_token:
+            continuation_extra -= private_bytes
+        # 优化器已经选择了整轮。最终校验不能再次静默删除头部历史。
+        if len(value.messages) > RUN_CONTEXT_MESSAGES:
+            raise ContextLimit()
+        from compass_agent.context_runtime.compaction import measure
+
+        if measure(value, continuation_extra) > limit:
+            raise ContextLimit()
     value, before, after, selections, transforms = fit(
         value,
         limit,
@@ -500,6 +528,9 @@ def prepare_input(
                     else "L3-L5"
                 )
             )
+    if optimized is not None:
+        receipt["optimization"] = optimized.receipt
+        receipt["budget"]["before"] = optimized.receipt["measuredUsage"]["before"]
     return PreparedContext(value, receipt, selections, transforms)
 
 

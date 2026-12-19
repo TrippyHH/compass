@@ -196,6 +196,7 @@ class RunService(RuntimeTurn):
             )
             budget = controlled.budget if controlled else None
             stage = "routing"
+            await self._select_history(journal, context, control, budget, command.question)
             selected = await control.perform(
                 lambda: self._select_route(
                     command,
@@ -426,6 +427,17 @@ class RunService(RuntimeTurn):
 
                 documents = DocumentTools(journal, context)
                 capabilities = capabilities | {"documents"}
+        # 恢复旧 Run 时沿用已冻结工具集和提示词代次，避免追加未发布的声明。
+        from compass_agent.context_runtime.profiles import POLICY_DIGEST
+
+        binding = getattr(journal, "context_binding", None) or {}
+        if (
+            context.purpose == "chat"
+            and "database" in capabilities
+            and binding.get("policyDigest") == POLICY_DIGEST
+            and (snapshot is None or "read_tool_result" in snapshot)
+        ):
+            capabilities = capabilities | {"read_tool_result"}
         catalog = CatalogContext(
             frozenset(capabilities),
             documents=documents,
@@ -437,7 +449,7 @@ class RunService(RuntimeTurn):
         declarations = [entry.definition for entry in entries if entry.definition is not None]
         declarations.extend(catalog_definitions(catalog))
         if discovered:
-            if schedules:
+            if schedules or "read_tool_result" in capabilities:
                 self.fit_mcp_tools(declarations, discovered, snapshot)
             else:
                 declarations.extend(
@@ -490,6 +502,13 @@ class RunService(RuntimeTurn):
                 declarations.append(declaration)
         discovered.entries = tuple(selected)
 
+    async def _select_history(self, journal, context, control, budget, question):
+        if getattr(journal, "history_groups", None) is not None:
+            from compass_agent.context_runtime.optimizer import Optimizer
+
+            journal.optimizer = Optimizer(journal, self, context, control, budget, question)
+            await control.perform(journal.optimizer.before_route)
+
     async def _select_route(self, command, context, control, budget, question, **options):
         from compass_agent.execution_context import current_execution, recorded
 
@@ -533,7 +552,20 @@ class RunService(RuntimeTurn):
 
         messages = []
         binding = getattr(current_execution.get(), "context_binding", None) or {}
-        if binding and not binding.get("search"):
+        opt = getattr(current_execution.get(), "optimizer", None)
+        if opt:
+            from compass_agent.context_runtime.classifier import classification_history
+
+            messages = classification_history(opt.selection.retained, question)
+            if messages:
+                from compass_agent.context_runtime.history import dependencies
+                from compass_agent.context_runtime.source_access import record_sources
+
+                # 只登记实际交给分类器的尾部问答，供分类器发送和恢复时复核权限。
+                classified = opt.selection.retained[-(len(messages) // 2) :]
+                if refs := dependencies(classified):
+                    await asyncio.to_thread(record_sources, current_execution.get(), refs)
+        elif binding and not binding.get("search"):
             for pair in command.history:
                 messages.extend(
                     (

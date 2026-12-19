@@ -232,6 +232,68 @@ def test_history_and_context_reset_use_server_messages(targets):
         engine.dispose()
 
 
+def test_long_context_survives_runtime_restart_and_respects_reset(targets):
+    from compass_agent.context_runtime.classifier import classification_history
+    from compass_agent.runtime.journal import ExecutionJournal
+
+    engine = prepare(targets)
+
+    async def scenario():
+        session_id = None
+        async with service(engine) as runtime:
+            for index in range(13):
+                submitted = runtime.store.submit(
+                    command(question=f"交班记录 {index}", sessionId=session_id), CHAT
+                )
+                session_id = UUID(submitted["sessionId"])
+                identifier = UUID(submitted["runId"])
+                await runtime.publisher.flush(identifier)
+                epoch = runtime.store.claim(identifier, runtime.boot_id)
+                await runtime.publisher.flush(identifier)
+                runtime.store.finish(identifier, epoch, "completed", answer=f"核对 {index}")
+                await runtime.publisher.flush(identifier)
+
+        assert session_id is not None
+        # 切换 Runtime 实例，确保恢复只依赖持久化内容，不依赖前一个实例的内存。
+        async with service(engine) as runtime:
+            for reset in (False, True):
+                if reset:
+                    latest = runtime.reader.sessions(CHAT).items[0]
+                    context_reset(
+                        runtime.store,
+                        session_id,
+                        ControlCommand(requestId=uuid4(), expectedVersion=latest.version),
+                        CHAT,
+                    )
+                submitted = runtime.store.submit(
+                    command(question="继续核对", sessionId=session_id), CHAT
+                )
+                identifier = UUID(submitted["runId"])
+                await runtime.publisher.flush(identifier)
+                epoch = runtime.store.claim(identifier, runtime.boot_id)
+                await runtime.publisher.flush(identifier)
+                journal = ExecutionJournal(runtime.store, runtime.publisher, identifier, epoch)
+                request = runtime.store.history_command(identifier, journal=journal)
+                groups = journal.history_groups
+                assert not request.history and groups is not None
+                if reset:
+                    assert groups == []
+                else:
+                    assert (
+                        len(groups) == 13
+                        and len(classification_history(groups, request.question)) == 24
+                    )
+                    assert groups[0].messages[0].content == "交班记录 0"
+                    assert groups[-1].messages[-1].content == "核对 12"
+                runtime.store.finish(identifier, epoch, "completed", answer="完成")
+                await runtime.publisher.flush(identifier)
+
+    try:
+        asyncio.run(scenario())
+    finally:
+        engine.dispose()
+
+
 def test_outbox_lost_ack_partial_batch_projection_and_stream_loss(targets):
     from compass_agent.runtime.entities import AgentMessage
     from compass_agent.runtime.journal import ExecutionJournal

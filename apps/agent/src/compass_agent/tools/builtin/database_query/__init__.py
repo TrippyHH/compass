@@ -32,6 +32,7 @@ from compass_agent.tools.contracts import ToolControl
 from compass_agent.tools.registry import parse_arguments as parse_tool_arguments
 
 DATABASE_QUERY = "database_query"
+MAX_STREAM_ROWS = 100_000
 MAX_ROWS = 50
 MAX_RESULT_BYTES = 4096
 
@@ -200,8 +201,11 @@ class DatabaseResult:
     truncated: bool
     next_offset: int | None = None
     source_ref: dict | None = None
+    stored: dict | None = None
 
     def observation(self, *, include_result_id: bool = True) -> str:
+        if self.stored is not None:
+            return _json(self.stored)
         payload = {
             "status": "ok",
             "columns": self.columns,
@@ -250,8 +254,62 @@ def _bounded_result(raw_rows: list[tuple[str]], offset: int | None) -> DatabaseR
     return DatabaseResult(result_id, columns, tuple(rows), truncated, next_offset)
 
 
+async def _stream_result(cursor, query, projected, binding, context) -> DatabaseResult:
+    """同一条 SQL 同时返回业务行与可复核的权限依据，避免分页补查时快照漂移。"""
+    from compass_agent.data_connections.retail_access_refs import MAX_KEYS, reference
+    from compass_agent.tools.contracts import json_bytes
+    from compass_agent.tools.result_store import INLINE, Spool, index_for, preview
+
+    index = index_for(context)
+    assert index is not None
+    # 比资源上限多探测一行，只有确实存在下一行时才报告部分结果。
+    witness_sql = "NULL"
+    if projected:
+        witness_sql = (
+            "CASE WHEN row_number() OVER () = 1 THEN "
+            f"(SELECT json_agg(k) FROM ({projected[0]} LIMIT {MAX_KEYS + 1}) k) END"
+        )
+    statement = (
+        f"SELECT pg_catalog.row_to_json(t)::text, {witness_sql} "
+        f"FROM ({query}) AS t LIMIT {MAX_STREAM_ROWS + 1}"
+    )
+    result_id = str(uuid4())
+    columns = ()
+    prefix = []
+    count = 0
+    complete = True
+    source = {"kind": "transient"}
+    with Spool(index.directory) as spool:
+        # psycopg 的 stream 不把整批结果物化到 Python 内存。
+        async for raw, keys in cursor.stream(statement):
+            context.require_running()
+            if count >= MAX_STREAM_ROWS:
+                complete = False
+                continue
+            pairs = json.loads(raw, object_pairs_hook=JsonPairs, parse_float=str)
+            if count == 0:
+                columns = tuple(name for name, _ in pairs)
+                source = reference(binding, projected, keys)
+            row = tuple(_json_value(value) for _, value in pairs)
+            spool.append(json_bytes(row) + b"\n")
+            count += 1
+            if spool.size <= INLINE or count <= 5:
+                prefix.append(row)
+            elif len(prefix) > 5:
+                del prefix[5:]
+        result = DatabaseResult(result_id, columns, tuple(prefix), not complete, source_ref=source)
+        if spool.size <= INLINE and len(result.observation().encode()) <= INLINE:
+            return result
+        ref = await asyncio.to_thread(
+            index.publish, context, spool, "table", count, complete, [source], columns
+        )
+        receipt = preview("ok", "table", count, complete, prefix[:5], columns, ref)
+        # Journal 只冻结有界回执，超长字段不能跟着 DatabaseResult 再写一遍。
+        return DatabaseResult(result_id, (), (), not complete, source_ref=source, stored=receipt)
+
+
 async def query_database(
-    call: ToolCall, binding: AuthorizedDatabaseBinding, control: ToolControl
+    call: ToolCall, binding: AuthorizedDatabaseBinding, control: ToolControl, *, result_context=None
 ) -> DatabaseResult | RunToolError:
     from compass_agent.execution_context import recorded
 
@@ -264,13 +322,13 @@ async def query_database(
             "connectionId": str(binding.connection_id) if binding.connection_id else None,
             "revision": binding.revision,
         },
-        lambda: query_database_live(call, binding, control),
+        lambda: query_database_live(call, binding, control, result_context=result_context),
         DatabaseResult | RunToolError,
     )
 
 
 async def query_database_live(
-    call: ToolCall, binding: AuthorizedDatabaseBinding, control: ToolControl
+    call: ToolCall, binding: AuthorizedDatabaseBinding, control: ToolControl, *, result_context=None
 ) -> DatabaseResult | RunToolError:
     try:
         action = DATABASE_ACTION.validate_python(parse_tool_arguments(call.function.arguments))
@@ -324,6 +382,8 @@ async def query_database_live(
                 if isinstance(action, ReadSql)
                 else None
             )
+            if result_context is not None and isinstance(action, ReadSql):
+                return await _stream_result(cursor, query, projected, binding, result_context)
             preview = (
                 "SELECT pg_catalog.left(pg_catalog.row_to_json(result)::text, "
                 f"{MAX_RESULT_BYTES + 1}) AS line FROM ({query}) AS result LIMIT {MAX_ROWS + 1}"

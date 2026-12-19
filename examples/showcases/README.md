@@ -8,6 +8,8 @@
 
 演示结束或被通用能力覆盖时删除；需要进入产品时按正常 Feature 评审通用接口及跨场景行为。目录与注册规则由 `apps/agent/tests/test_showcase_isolation.py` 和构建产物检查验证。
 
+[第 24 课动态上下文选择与压缩](lesson-24-context-selection/README.md)提供大结果回读、退款交班、换题和摘要回填的练习步骤。
+
 [第 23 课跨源经营诊断](lesson-23-agentic-search/README.md)提供冻结数据、工作区资料、正式口径发布与 Chat 业务验收入口。
 
 [第 23 课华东 GMV 下降 12%](lesson-23-east-gmv-rag/README.md)提供 12 份长篇 Markdown 业务原文、可查询的经营账本与讲师验收，用于 RAG 切片、检索和多轮经营归因。

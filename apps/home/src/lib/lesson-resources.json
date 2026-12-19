@@ -247,5 +247,22 @@
         }
       }
     ]
+  },
+  {
+    "number": 24,
+    "title": "动态上下文选择与压缩",
+    "description": "回读大查询原件，按当前问题选择历史，在容量不足时生成交接摘要。",
+    "artifacts": [
+      {
+        "id": "technical-design",
+        "title": "动态上下文选择与压缩 · 技术方案",
+        "source": "mai-specs/970-practice-l24-design/design/TECH_DESIGN.html",
+        "href": "/resources/lessons/24/technical-design.html",
+        "markdown": {
+          "source": "mai-specs/970-practice-l24-design/design/TECH_DESIGN.md",
+          "href": "/resources/lessons/24/technical-design.md"
+        }
+      }
+    ]
   }
 ]

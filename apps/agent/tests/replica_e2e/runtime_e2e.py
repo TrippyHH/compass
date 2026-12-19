@@ -4,6 +4,7 @@ import base64
 import json
 import os
 import signal
+import sys
 from contextlib import ExitStack
 from pathlib import Path
 from typing import Any
@@ -222,7 +223,9 @@ def test_runtime_replica_and_scheduler_delivery():
         api.status(run_b, "canceled", "done", timeout=8)
         assert not api.audit(run_b, "finished")
         agent_a.kill()
-        assert agent_a.wait(5) == -signal.SIGKILL
+        # Windows 的 kill() 使用 TerminateProcess，退出码为 1。
+        expected_exit = 1 if sys.platform == "win32" else -signal.SIGKILL
+        assert agent_a.wait(5) == expected_exit
         api.held(run_a, agent_b)
         resumed = api.status(run_a, "running", "leased")
         assert resumed["checkpoint_no"] == before["checkpoint_no"]

@@ -60,6 +60,7 @@ export function executionEntries(
       (node) =>
         node.kind !== "model" ||
         node.status !== "completed" ||
+        node.summary ||
         node.detail?.thinking ||
         node.detail?.narration,
     )
@@ -111,7 +112,8 @@ export function executionEntries(
             : node.origin?.kind === "mcp"
               ? (node.origin.toolName ?? node.title)
               : node.title,
-        summary: node.kind === "model" ? undefined : node.summary,
+        // 历史整理统计独立于模型思考正文，已完成节点回放时也要保留。
+        summary: node.summary,
         context,
         input: node.detail?.input ?? display?.inputPreview,
         output: node.detail?.output ?? display?.outputPreview,
@@ -140,7 +142,7 @@ function entryKind(entry: ExecutionEntry) {
 }
 
 function entryText(entry: ExecutionEntry) {
-  return entry.thinking ?? entry.narration ?? entry.title;
+  return entry.thinking ?? entry.narration ?? (entry.title || entry.summary || "");
 }
 
 function EntryLine({ entry }: { entry: ExecutionEntry }) {

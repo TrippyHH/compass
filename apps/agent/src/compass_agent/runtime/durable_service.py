@@ -616,7 +616,12 @@ class DurableRuntime:
                 journal.approved_proposal = self.store.private.open(
                     run_id, "proposal", approved[1].private_proposal
                 )
-            command = await asyncio.to_thread(self.store.history_command, run_id)
+            command = await asyncio.to_thread(
+                self.store.history_command,
+                run_id,
+                result_refs=journal.prior_results,
+                journal=journal,
+            )
             from compass_agent.prompt_assets import use_prompts
 
             if journal.context_binding:
