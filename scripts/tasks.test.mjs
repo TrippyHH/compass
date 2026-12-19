@@ -8,38 +8,54 @@ import test from "node:test";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
+/**
+ * 在测试临时目录中写入跨平台可执行桩脚本：
+ * - POSIX 写入带 shebang 的可执行文件；
+ * - Windows 写入 .mjs 与 .cmd 包装脚本，直接调用当前 node.exe。
+ */
+function writeExecutable(basePath, script) {
+  if (process.platform === "win32") {
+    const modulePath = `${basePath}.mjs`;
+    writeFileSync(modulePath, script);
+    writeFileSync(`${basePath}.cmd`, `@echo off\r\n"${process.execPath}" "${modulePath}" %*\r\n`);
+    return;
+  }
+  writeFileSync(basePath, `#!/usr/bin/env node\n${script}`, { mode: 0o755 });
+}
+
 function fixture(t) {
   const dir = mkdtempSync(path.join(tmpdir(), "compass-tasks-test-"));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   mkdirSync(path.join(dir, "scripts"));
   mkdirSync(path.join(dir, "node_modules/.bin"), { recursive: true });
   mkdirSync(path.join(dir, "bin"));
+  copyFileSync(path.join(root, "scripts/command.mjs"), path.join(dir, "scripts/command.mjs"));
   copyFileSync(path.join(root, "scripts/tasks.mjs"), path.join(dir, "scripts/tasks.mjs"));
   copyFileSync(
     path.join(root, "scripts/workspace-filters.mjs"),
     path.join(dir, "scripts/workspace-filters.mjs"),
   );
-  symlinkSync(process.execPath, path.join(dir, "bin/node"));
+  if (process.platform !== "win32") {
+    symlinkSync(process.execPath, path.join(dir, "bin/node"));
+  }
   writeFileSync(path.join(dir, ".env"), "COMPASS_TASK_TEST_SECRET=local-only\n");
-  writeFileSync(path.join(dir, "bin/pnpm"), "#!/usr/bin/env node\nconsole.log('11.3.0');\n", {
-    mode: 0o755,
-  });
-  writeFileSync(
+  writeExecutable(path.join(dir, "bin/pnpm"), "console.log('11.3.0');\n");
+  writeExecutable(
     path.join(dir, "node_modules/.bin/turbo"),
-    `#!/usr/bin/env node
-console.log(JSON.stringify({
+    `console.log(JSON.stringify({
   args: process.argv.slice(2),
   secret: process.env.COMPASS_TASK_TEST_SECRET,
   nodeToolchain: process.env.CI_TOOLCHAIN_ID,
   pythonToolchain: process.env.PYTHON_TOOLCHAIN_ID
 }));
 `,
-    { mode: 0o755 },
   );
   return {
     dir,
     run(...args) {
-      const env = { ...process.env, PATH: path.join(dir, "bin") };
+      const env = { ...process.env };
+      delete env.Path;
+      env.PATH = path.join(dir, "bin");
       for (const key of ["COMPASS_TASK_TEST_SECRET", "CI_TOOLCHAIN_ID", "PYTHON_TOOLCHAIN_ID"])
         delete env[key];
       const result = spawnSync(process.execPath, ["scripts/tasks.mjs", ...args], {
@@ -75,17 +91,10 @@ test("build without uv or a virtualenv stays environment-free and reaches Turbo"
 
 test("cached tasks fingerprint the installed Python toolchain separately", (t) => {
   const { dir, run } = fixture(t);
-  mkdirSync(path.join(dir, ".venv/bin"), { recursive: true });
-  writeFileSync(
-    path.join(dir, "bin/uv"),
-    "#!/usr/bin/env node\nconsole.log('uv test-version');\n",
-    { mode: 0o755 },
-  );
-  writeFileSync(
-    path.join(dir, ".venv/bin/python"),
-    "#!/usr/bin/env node\nconsole.log('Python test-version');\n",
-    { mode: 0o755 },
-  );
+  const venvBin = path.join(dir, process.platform === "win32" ? ".venv/Scripts" : ".venv/bin");
+  mkdirSync(venvBin, { recursive: true });
+  writeExecutable(path.join(dir, "bin/uv"), "console.log('uv test-version');\n");
+  writeExecutable(path.join(venvBin, "python"), "console.log('Python test-version');\n");
   const result = run("test", "-F", "@compass/agent");
   assert.equal(result.pythonToolchain, "uv test-version|Python test-version");
   assert.ok(!result.nodeToolchain.includes("Python"));
@@ -175,18 +184,19 @@ test("one-shot interactive tasks forward stdin without logging secrets or losing
     path.join(dir, "turbo.json"),
     JSON.stringify({ tasks: { "db:manage": { cache: false, interactive: true } } }),
   );
-  writeFileSync(
+  writeExecutable(
     path.join(dir, "bin/pnpm"),
-    `#!/usr/bin/env node
-if (process.argv.includes('--recursive')) console.log(JSON.stringify([{name:'@probe/maintenance',path:${JSON.stringify(app)}}]));
+    `if (process.argv.includes('--recursive')) console.log(JSON.stringify([{name:'@probe/maintenance',path:${JSON.stringify(app)}}]));
 else {
  let input=''; for await (const chunk of process.stdin) input+=chunk;
  console.log(JSON.stringify({args:process.argv.slice(2),bytes:Buffer.byteLength(input),secret:process.env.COMPASS_TASK_TEST_SECRET}));
 }
 `,
-    { mode: 0o755 },
   );
   const input = "synthetic-pipe-input\n";
+  const env = { ...process.env };
+  delete env.Path;
+  env.PATH = path.join(dir, "bin");
   const result = spawnSync(
     process.execPath,
     [
@@ -198,7 +208,7 @@ else {
       "create-user",
       "--password-stdin",
     ],
-    { cwd: dir, env: { ...process.env, PATH: path.join(dir, "bin") }, input, encoding: "utf8" },
+    { cwd: dir, env, input, encoding: "utf8" },
   );
   assert.equal(result.status, 0, result.stderr);
   assert.ok(!result.stdout.includes(input.trim()));

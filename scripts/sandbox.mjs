@@ -3,6 +3,7 @@ import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { isMainModule } from "./command.mjs";
 
 export function initialize(root) {
   const directory = path.join(root, "work/sandbox");
@@ -49,11 +50,15 @@ export function main(
     if (action === "init") return;
   }
   for (const [command, ...parameters] of commands(root, action)) {
-    const result = spawnSync(command, parameters, { cwd: root, stdio: "inherit" });
+    const result = spawnSync(command, parameters, {
+      cwd: root,
+      env: { PYTHONUTF8: "1", ...process.env },
+      stdio: "inherit",
+    });
     if (result.status !== 0) throw new Error(`${command} failed; existing volumes are preserved`);
   }
 }
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
+if (isMainModule(import.meta.url)) {
   try {
     main(process.argv.slice(2));
   } catch (error) {

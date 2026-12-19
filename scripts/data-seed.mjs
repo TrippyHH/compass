@@ -20,7 +20,7 @@ const child = spawn(
   {
     cwd: root,
     stdio: "inherit",
-    env: process.env,
+    env: { PYTHONUTF8: "1", ...process.env },
   },
 );
 for (const signal of ["SIGINT", "SIGTERM"]) process.on(signal, () => child.kill(signal));

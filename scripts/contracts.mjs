@@ -3,12 +3,22 @@ import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync 
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { resolveCommand } from "./command.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const temp = mkdtempSync(path.join(tmpdir(), "compass-contracts-"));
+// Windows 中文区域默认 GBK，强制开启 Python UTF-8 模式（不改动参与 POLICY_DIGEST 哈希的源码文件）。
+const env = { PYTHONUTF8: "1", ...process.env };
 function run(cmd, args) {
-  const result = spawnSync(cmd, args, { cwd: root, stdio: "inherit" });
-  if (result.status !== 0) throw new Error(`Contract command failed: ${cmd}`);
+  const resolved = resolveCommand(cmd, args, env);
+  const result = spawnSync(resolved.command, resolved.args, {
+    cwd: root,
+    env,
+    stdio: "inherit",
+    windowsHide: true,
+    ...resolved.options,
+  });
+  if (result.error || result.status !== 0) throw new Error(`Contract command failed: ${cmd}`);
 }
 try {
   run("uv", [

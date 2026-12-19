@@ -19,8 +19,11 @@ test("observability creates private separate configurations without overwriting"
     assert.match(agent, /COMPASS_LANGFUSE_BASE_URL=http:\/\/langfuse-web:3000\n/);
     assert.doesNotMatch(agent, /LF_POSTGRES_PASSWORD|LF_ADMIN_PASSWORD/);
     assert.doesNotMatch(web, /SECRET|PASSWORD/);
-    for (const name of ["stack.env", "agent.env", "web.env"])
-      assert.equal(statSync(path.join(dir, name)).mode & 0o777, 0o600);
+    // Windows NTFS 不实施 POSIX 权限位（statSync().mode 会返回 0o666）。
+    if (process.platform !== "win32") {
+      for (const name of ["stack.env", "agent.env", "web.env"])
+        assert.equal(statSync(path.join(dir, name)).mode & 0o777, 0o600);
+    }
     assert.throws(() => initialize(root), /already exists/);
     assert.equal(readFileSync(path.join(dir, "stack.env"), "utf8"), stack);
   } finally {

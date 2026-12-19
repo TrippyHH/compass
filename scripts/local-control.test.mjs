@@ -26,7 +26,9 @@ test("stop acknowledges only after supervisor cleanup; repeated stop is harmless
     assert.equal(await requestStop(root), false);
   } finally {
     close?.();
-    rmSync(path.dirname(controlPath(root)), { recursive: true, force: true });
+    if (process.platform !== "win32") {
+      rmSync(path.dirname(controlPath(root)), { recursive: true, force: true });
+    }
     rmSync(root, { recursive: true, force: true });
   }
 });
@@ -44,7 +46,9 @@ test("failed shutdown rejects the stop request", async () => {
     await assert.rejects(requestStop(root), /not confirmed/);
   } finally {
     close?.();
-    rmSync(path.dirname(controlPath(root)), { recursive: true, force: true });
+    if (process.platform !== "win32") {
+      rmSync(path.dirname(controlPath(root)), { recursive: true, force: true });
+    }
     rmSync(root, { recursive: true, force: true });
   }
 });

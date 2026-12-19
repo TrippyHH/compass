@@ -1,15 +1,29 @@
 import net from "node:net";
 import { createHash } from "node:crypto";
-import { tmpdir } from "node:os";
+import { tmpdir, userInfo } from "node:os";
 import path from "node:path";
 import { mkdirSync, rmSync } from "node:fs";
 
-export const controlPath = (root) =>
-  path.join(
-    tmpdir(),
-    `compass-${process.getuid()}-${createHash("sha256").update(root).digest("hex").slice(0, 12)}`,
-    "control.sock",
-  );
+/**
+ * 返回仓库专属的本地控制端点路径：
+ * - Windows 使用命名管道（process.getuid 在原生 Windows 不存在，用户名做哈希避免中文/特殊字符）；
+ * - POSIX 保持原有的 Unix domain socket 路径。
+ */
+export const controlPath = (root) => {
+  const normalizedRoot = process.platform === "win32" ? path.resolve(root).toLowerCase() : root;
+  const rootHash = createHash("sha256").update(normalizedRoot).digest("hex").slice(0, 12);
+  if (process.platform === "win32") {
+    let username = process.env.USERNAME || "user";
+    try {
+      username = userInfo().username || username;
+    } catch {
+      /* 某些受限环境下 userInfo 可能抛出异常，回退到 USERNAME */
+    }
+    const userHash = createHash("sha256").update(username.toLowerCase()).digest("hex").slice(0, 8);
+    return `\\\\.\\pipe\\compass-${userHash}-${rootHash}`;
+  }
+  return path.join(tmpdir(), `compass-${process.getuid()}-${rootHash}`, "control.sock");
+};
 
 export function requestStop(root) {
   return new Promise((resolve, reject) => {
@@ -40,7 +54,11 @@ export function requestStop(root) {
 
 export async function listenControl(root, stop) {
   const file = controlPath(root);
-  mkdirSync(path.dirname(file), { recursive: true, mode: 0o700 });
+  const isWindows = process.platform === "win32";
+  // Windows 命名管道位于内核命名空间，无需在文件系统上创建目录或清理残留文件。
+  if (!isWindows) {
+    mkdirSync(path.dirname(file), { recursive: true, mode: 0o700 });
+  }
   // Probe stale sockets without sending a stop request to an existing supervisor.
   await new Promise((resolve, reject) => {
     const probe = net.createConnection(file);
@@ -53,7 +71,9 @@ export async function listenControl(root, stop) {
       else reject(error);
     });
   });
-  rmSync(file, { force: true });
+  if (!isWindows) {
+    rmSync(file, { force: true });
+  }
   const clients = new Set();
   const server = net.createServer({ allowHalfOpen: true }, (socket) => {
     clients.add(socket);

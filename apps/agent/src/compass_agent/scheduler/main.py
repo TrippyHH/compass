@@ -4,6 +4,7 @@ import argparse
 import asyncio
 import logging
 import signal
+from typing import Any
 
 from sqlalchemy import create_engine
 from sqlalchemy.exc import SQLAlchemyError
@@ -25,14 +26,22 @@ async def serve(settings, engine):
         raise ModelError("scheduler_configuration_invalid", 503)
     stop = asyncio.Event()
     loop = asyncio.get_running_loop()
+    previous_handlers: list[tuple[signal.Signals, Any]] = []
     for name in (signal.SIGINT, signal.SIGTERM):
-        loop.add_signal_handler(name, stop.set)
+        try:
+            loop.add_signal_handler(name, stop.set)
+        except NotImplementedError:
+            # Windows 事件循环未实现 add_signal_handler，回退到 signal.signal。
+            previous_handlers.append((name, signal.getsignal(name)))
+            signal.signal(name, lambda *_args: loop.call_soon_threadsafe(stop.set))
     leases = SchedulerLeaseStore(engine)
     repository = ScheduleRepository(engine, state_key)
     client = RunAdmissionClient(settings.compass_scheduler_agent_url, token)
     try:
         return await SchedulerRunner(leases, repository, client).run(stop)
     finally:
+        for name, handler in previous_handlers:
+            signal.signal(name, handler)
         await client.close()
 
 

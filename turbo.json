@@ -11,6 +11,7 @@
     "scripts/**"
   ],
   "globalEnv": ["CI_TOOLCHAIN_ID"],
+  "globalPassThroughEnv": ["PYTHONUTF8"],
   "tasks": {
     "//#contracts": {
       "cache": false,

@@ -1,25 +1,31 @@
 import { spawnSync } from "node:child_process";
 import { realpathSync } from "node:fs";
+import { resolveCommand } from "./command.mjs";
 
 // pnpm owns workspace discovery, including custom globs and excluded directories.
 export function workspacePackages(root) {
-  const result = spawnSync("pnpm", ["--recursive", "list", "--depth", "-1", "--json"], {
+  const resolved = resolveCommand("pnpm", ["--recursive", "list", "--depth", "-1", "--json"]);
+  const result = spawnSync(resolved.command, resolved.args, {
     cwd: root,
     encoding: "utf8",
     timeout: 15000,
+    windowsHide: true,
+    ...resolved.options,
   });
-  if (result.status !== 0)
+  if (result.error || result.status !== 0)
     throw new Error(
       "Cannot discover workspace packages; run pnpm install and check pnpm-workspace.yaml.",
     );
   const packages = JSON.parse(result.stdout);
   if (!Array.isArray(packages)) throw new Error("Invalid pnpm workspace package list.");
-  const workspaceRoot = realpathSync(root);
+  const normalizePath = (value) =>
+    process.platform === "win32" ? realpathSync(value).toLowerCase() : realpathSync(value);
+  const workspaceRoot = normalizePath(root);
   return packages.filter(
     (pkg) =>
       typeof pkg.name === "string" &&
       typeof pkg.path === "string" &&
-      realpathSync(pkg.path) !== workspaceRoot,
+      normalizePath(pkg.path) !== workspaceRoot,
   );
 }
 

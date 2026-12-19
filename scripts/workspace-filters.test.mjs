@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import test from "node:test";
+import { resolveCommand } from "./command.mjs";
 import { resolveWorkspaceFilters, workspacePackages } from "./workspace-filters.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -145,9 +146,12 @@ test("every current app follows the short-name launch convention", () => {
       JSON.parse(readFileSync(path.join(pkg.path, "package.json"), "utf8")).scripts?.dev,
       `${pkg.name}: dev script is required`,
     );
-    const result = spawnSync("pnpm", ["dev", "-F", name, "--dry-run=json"], {
+    const resolved = resolveCommand("pnpm", ["dev", "-F", name, "--dry-run=json"]);
+    const result = spawnSync(resolved.command, resolved.args, {
       cwd: root,
       encoding: "utf8",
+      windowsHide: true,
+      ...resolved.options,
     });
     assert.equal(result.status, 0, result.stderr);
     const graph = JSON.parse(result.stdout);

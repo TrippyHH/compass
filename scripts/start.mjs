@@ -6,6 +6,7 @@ import { parseEnv } from "node:util";
 import { fileURLToPath } from "node:url";
 import { setTimeout as delay } from "node:timers/promises";
 
+import { isMainModule, resolveCommand } from "./command.mjs";
 import { terminateProcesses } from "./process-tree.mjs";
 import { dockerAvailable, ensureDocker } from "./docker-ready.mjs";
 import { listenControl } from "./local-control.mjs";
@@ -50,7 +51,7 @@ export async function main(args) {
   const { langfuse } = options(args);
   if (!existsSync(path.join(root, ".env"))) throw new Error("Create .env first; see README.md");
   const readEnv = (file) => parseEnv(readFileSync(path.join(root, file), "utf8"));
-  const env = { ...readEnv(".env"), ...process.env };
+  const env = { PYTHONUTF8: "1", ...readEnv(".env"), ...process.env };
   const agentArgs = agentCommand(env);
   // Never terminate an unrelated listener (the Web dev command otherwise replaces it).
   for (const port of [8100, 8101, 8102, 8103]) {
@@ -83,11 +84,16 @@ export async function main(args) {
   process.once("SIGTERM", stop);
   function run(command, commandArgs, childEnv = env, persistent = false) {
     if (stopping) throw new Error("Startup cancelled");
-    const child = spawn(command, commandArgs, {
+    const resolved = resolveCommand(command, commandArgs, childEnv);
+    // Windows 下保留 detached: false 以免吞掉子进程标准输出或弹出额外控制台窗口；
+    // 进程树清理已通过 Win32_Process 的 ParentProcessId 追踪全部后代。
+    const child = spawn(resolved.command, resolved.args, {
       cwd: root,
       env: childEnv,
       stdio: "inherit",
-      detached: true,
+      detached: process.platform !== "win32",
+      windowsHide: true,
+      ...resolved.options,
     });
     children.add(child);
     return new Promise((resolve, reject) => {
@@ -194,7 +200,7 @@ export async function main(args) {
     stop();
   }
 }
-if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+if (isMainModule(import.meta.url)) {
   main(process.argv.slice(2)).catch((error) => {
     console.error(error.message);
     process.exitCode = 1;

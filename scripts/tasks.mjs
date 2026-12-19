@@ -2,6 +2,7 @@ import { spawnSync, spawn } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
+import { resolveCommand } from "./command.mjs";
 import { resolveWorkspaceFilters, workspacePackages } from "./workspace-filters.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -29,25 +30,35 @@ if (runtime && existsSync(path.join(root, ".env"))) {
   process.loadEnvFile(path.join(root, ".env"));
 }
 function version(command, optional = false) {
-  const result = spawnSync(command, ["--version"], { encoding: "utf8" });
-  if (result.status !== 0) {
+  const resolved = resolveCommand(command, ["--version"]);
+  const result = spawnSync(resolved.command, resolved.args, {
+    encoding: "utf8",
+    windowsHide: true,
+    ...resolved.options,
+  });
+  if (result.error || result.status !== 0) {
     if (optional) return "unavailable";
     throw new Error(`Missing tool: ${command}`);
   }
   return result.stdout.trim();
 }
-const turbo = path.join(root, "node_modules/.bin/turbo");
+// Windows 下优先匹配 turbo.cmd，并兼容无扩展名路径（例如测试替身或非标准安装）。
+const turboBase = path.join(root, "node_modules/.bin/turbo");
+const turbo =
+  process.platform === "win32" && existsSync(`${turboBase}.cmd`) ? `${turboBase}.cmd` : turboBase;
 if (!existsSync(turbo)) throw new Error("Run pnpm install --frozen-lockfile before tasks");
-const env = { ...process.env };
+const env = { PYTHONUTF8: "1", ...process.env };
 // Runtime tasks are uncached. Missing Python tools must not block a Node-only task.
 if (!runtime) {
+  // Windows 虚拟环境路径位于 .venv/Scripts/python，交给 resolveCommand 兼容 .exe / .cmd。
+  const venvPython = path.join(
+    root,
+    process.platform === "win32" ? ".venv/Scripts/python" : ".venv/bin/python",
+  );
   env.CI_TOOLCHAIN_ID = [process.platform, process.arch, process.version, version("pnpm")].join(
     "|",
   );
-  env.PYTHON_TOOLCHAIN_ID = [
-    version("uv", true),
-    version(path.join(root, ".venv/bin/python"), true),
-  ].join("|");
+  env.PYTHON_TOOLCHAIN_ID = [version("uv", true), version(venvPython, true)].join("|");
 }
 // Turbo's terminal UI owns stdin. One-shot interactive maintenance needs a direct,
 // single-workspace pnpm child so both hidden TTY input and pipes reach the script.
@@ -75,7 +86,14 @@ if (interactive && !taskArgs.some((arg) => arg.startsWith("--dry"))) {
     ...(separator < 0 ? [] : args.slice(separator + 1)),
   ];
 }
-const child = spawn(command, forwarded, { cwd: root, stdio: "inherit", env });
+const resolved = resolveCommand(command, forwarded, env);
+const child = spawn(resolved.command, resolved.args, {
+  cwd: root,
+  stdio: "inherit",
+  env,
+  windowsHide: true,
+  ...resolved.options,
+});
 for (const signal of ["SIGINT", "SIGTERM"]) process.on(signal, () => child.kill(signal));
 child.on("error", (error) => {
   console.error(error.message);
