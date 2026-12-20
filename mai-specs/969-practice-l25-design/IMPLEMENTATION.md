@@ -40,7 +40,7 @@
 - 首轮评审中 Agent 常规测试 577 项通过，10 条警告。完成卡片摘要修正后复跑 Agent 专项与集成 59 项通过。Web 单元测试 172 项、Web PostgreSQL 集成测试 31 项、数据库迁移与恢复 35 项、Playwright 浏览器用例 3 项通过。各套测试存在重叠，分别计数。
 - 在隔离测试库连续执行迁移和播种，运行 pnpm smoke 验证 Web、BFF、Agent API 和数据库的连通性。pnpm build 的 6 个任务通过，契约一致性检查、两端 lint 和类型检查通过。
 - 实施阶段另跑提示词、工具目录与目标相关测试 40 项，并用工具目录探针确认普通对话按条件暴露 goal、定时任务不暴露 goal，父代理不直接暴露 report_to_parent。
-- 首轮单独执行 pnpm format:check 时有 40 个文件格式不符。本轮 pnpm check 的工具测试 59 项通过，随后在 Prettier 阶段报告 21 个本次未改动文件。保留这些文件。提交范围内适用的 Prettier 检查与 Agent Ruff 检查均通过。
+- 首轮格式检查曾报告 40 个文件，补验时剩余 21 项。`57249bc` 和 `40af088` 完成资料归档、格式修复及数据工具的 Windows 兼容处理。重新执行 `pnpm check` 和 `pnpm build`，分别有 16/16、6/6 个任务成功，详见[全仓复验记录](review/code_review.md#全仓复验与修复)。
 - 本轮 Agent 常规测试 572 项通过、8 项跳过、10 条警告。Web 单元测试 172 项通过。Agent 和 Web 的 lint 与类型检查均通过。
 
 ## 三种保留策略

@@ -25,7 +25,7 @@
 
 ## 个人评审与验收
 
-在 `practice/L25` 补做[设计评审](review/design_review.md)、[测试计划](test/TEST_PLAN.md)、[业务验收](test/ACCEPTANCE_REPORT.md)和[代码评审](review/code_review.md)。首轮实现 `972031c`，补验与修复 `0bfb3dd`、`2f89f0b`。累计修复五项问题，10 项业务验收均在约定范围内通过。跨时段恢复使用模拟时钟，实际模型用量和计费边界见报告。全仓格式检查仍有本次改动之外的差异，保留原阶段。
+在 `practice/L25` 补做[设计评审](review/design_review.md)、[测试计划](test/TEST_PLAN.md)、[业务验收](test/ACCEPTANCE_REPORT.md)和[代码评审](review/code_review.md)。首轮实现 `972031c`，补验与修复 `0bfb3dd`、`2f89f0b`。累计修复五项问题，10 项业务验收均在约定范围内通过。跨时段恢复使用模拟时钟，实际模型用量和计费边界见报告。`40af088` 修复格式检查和 Windows 数据工具兼容性后，全仓检查与构建均通过，保留原阶段。
 
 ## 上下文索引
 
