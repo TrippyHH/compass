@@ -31,15 +31,17 @@
 
 ### 评审后复验
 
-- [设计评审](review/design_review.md)与[代码评审](review/code_review.md)覆盖四项修复。目标审批保留手动暂停，受保护待办和失败不因列表变长而丢失，显式空授权不再扩大委派，子任务卡片保留可见摘要。
-- [业务测试计划](test/TEST_PLAN.md)与[逐项验收结果](test/ACCEPTANCE_REPORT.md)列出真实依赖和替身范围。新增 HTTP 跨租户和工作区拒绝、执行中插话后续轮、受理回执超额归集、临时报告文件两次恢复不重复写入等场景。实现版本为 `972031c`。
+- [设计评审](review/design_review.md)与[代码评审](review/code_review.md)首轮覆盖四项修复。目标审批保留手动暂停，受保护待办和失败不因列表变长而丢失，显式空授权不再扩大委派，子任务卡片保留可见摘要。
+- [业务测试计划](test/TEST_PLAN.md)与[逐项验收结果](test/ACCEPTANCE_REPORT.md)列出真实依赖和替身范围。新增 HTTP 跨租户和工作区拒绝、执行中插话后续轮、受理回执超额归集、临时报告文件两次恢复不重复写入等场景。首轮版本为 `972031c`。
+- `0bfb3dd` 修正失权报告被再次派发的分支，新增 SSE 断线、真实数据库撤权和沙箱、三轮实模与进程接管测试。`2f89f0b` 补充同工作区代批与错配父任务反例。专项与集成 67 项、浏览器 4 项通过，补充反例后复跑对应 4 项通过。完整证据见[验收记录](test/ACCEPTANCE_REPORT.md)。
 
 ### 本地验证结果
 
-- 评审中 Agent 常规测试 577 项通过，10 条警告。完成卡片摘要修正后复跑 Agent 专项与集成 59 项通过。Web 单元测试 172 项、Web PostgreSQL 集成测试 31 项、数据库迁移与恢复 35 项、Playwright 浏览器用例 3 项通过。各套测试存在重叠，分别计数。
+- 首轮评审中 Agent 常规测试 577 项通过，10 条警告。完成卡片摘要修正后复跑 Agent 专项与集成 59 项通过。Web 单元测试 172 项、Web PostgreSQL 集成测试 31 项、数据库迁移与恢复 35 项、Playwright 浏览器用例 3 项通过。各套测试存在重叠，分别计数。
 - 在隔离测试库连续执行迁移和播种，运行 pnpm smoke 验证 Web、BFF、Agent API 和数据库的连通性。pnpm build 的 6 个任务通过，契约一致性检查、两端 lint 和类型检查通过。
 - 实施阶段另跑提示词、工具目录与目标相关测试 40 项，并用工具目录探针确认普通对话按条件暴露 goal、定时任务不暴露 goal，父代理不直接暴露 report_to_parent。
-- pnpm check 在 Prettier 阶段中断。最终单独复跑 pnpm format:check 时有 40 个文件格式不符，涉及 course-context 课程资料（含本课原始副本）、docs/learning 笔记、AGENTS.md 和第 24 课示例说明。保留原文件。此次改动中适用 Prettier 的 25 个文件单独检查通过，Ruff 检查及格式校验通过。
+- 首轮单独执行 pnpm format:check 时有 40 个文件格式不符。本轮 pnpm check 的工具测试 59 项通过，随后在 Prettier 阶段报告 21 个本次未改动文件。保留这些文件。提交范围内适用的 Prettier 检查与 Agent Ruff 检查均通过。
+- 本轮 Agent 常规测试 572 项通过、8 项跳过、10 条警告。Web 单元测试 172 项通过。Agent 和 Web 的 lint 与类型检查均通过。
 
 ## 三种保留策略
 
@@ -61,4 +63,4 @@ uv run --locked python examples/showcases/lesson25_context_strategies/runner.py
 
 - [迁移 0019](../../apps/agent/db/main/README.md)在独立 PostgreSQL 库验证。个人开发库未执行迁移或重新播种。启用时需迁移数据库、同步发布新提示词并启用上下文运行时、自主预算与调度消费。旧代次沿用原能力。
 - Windows 上的异步 PostgreSQL 查询在独立 Selector 循环中完成，主事件循环保留子进程支持。回执发布与取消之间区分已关闭的只读连接和清理状态未知的操作。
-- Web 浏览器用例采用真实 Web 登录与模拟 Agent 事件。另用隔离的 Agent、Web 和数据库运行合成数据冒烟。未向真实模型供应商发请求，未演练数小时真实运行、真实供应商超额计费或完整模型驱动的插话改目标。已用排他创建的临时 CSV 复验不重复写入。真实沙箱产物与权限撤销的组合仍需业务环境复核。
+- Web 浏览器用例采用真实 Web 登录与模拟 Agent 事件。另用隔离的 Agent、Web 和数据库运行合成数据冒烟。补验通过本机模型和一次 DeepSeek Flash 收尾核对三轮用量，审批、插话和时钟由测试控制。跨时段模拟间隔 3 小时，实际混合运行 16.57 秒。超额计费由固定回执验算。另在隔离业务库真实撤销权限，用 OpenSandbox 与 NAS 验证报告只生成一次。
