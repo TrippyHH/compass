@@ -5,7 +5,8 @@ import json
 
 import pytest
 from compass_data_seed.contracts import digest, safe_path, validate_manifest
-from compass_data_seed.generator import generate
+from compass_data_seed.environment import atomic_json, environment_lock
+from compass_data_seed.generator import generate, peak_rss_bytes
 from compass_data_seed.simulation import apportion, divide
 
 
@@ -15,6 +16,31 @@ def business_package(tmp_path_factory):
     package = root / "business"
     generate("fixture", package, "test-fixture")
     return package
+
+
+def test_environment_lock_releases_after_failure_and_allows_atomic_update(tmp_path):
+    path = tmp_path / "active.json"
+    with pytest.raises(RuntimeError, match="interrupted"):
+        with environment_lock(tmp_path):
+            atomic_json(path, {"version": 1})
+            # 第二个文件句柄必须立即报告冲突，异常退出后则可以重新取得锁。
+            with pytest.raises(ValueError, match="Environment operation conflict"):
+                with environment_lock(tmp_path):
+                    pytest.fail("concurrent writer acquired the lock")
+            raise RuntimeError("interrupted")
+
+    with environment_lock(tmp_path):
+        assert json.loads(path.read_text()) == {"version": 1}
+        atomic_json(path, {"version": 2})
+    assert json.loads(path.read_text()) == {"version": 2}
+    assert not (tmp_path / "active.json.tmp").exists()
+
+
+def test_peak_rss_bytes_tracks_process_high_water_mark():
+    # 同一进程的峰值应当为正，第二次读取不能回退。
+    before = peak_rss_bytes()
+    assert isinstance(before, int) and before > 0
+    assert peak_rss_bytes() >= before
 
 
 def test_same_configuration_has_same_content(business_package):

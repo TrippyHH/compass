@@ -24,6 +24,9 @@ uv.lock
 **/generated/
 
 # Inputs, copied assets, and separately managed AI infrastructure.
+# Git stores AGENTS.md as a symlink. On Windows its checkout may contain only
+# the link target, and adding a trailing newline breaks that path on Unix.
+/AGENTS.md
 /mai-specs/
 /.agents/
 /.cursor/

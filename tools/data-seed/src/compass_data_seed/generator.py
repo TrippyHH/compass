@@ -2,7 +2,6 @@
 
 import hashlib
 import json
-import resource
 import shutil
 import sys
 import time
@@ -27,6 +26,39 @@ from .schema import dictionary as render_dictionary
 from .semantic import MissingSemantic, record_missing_semantic
 from .simulation import Simulation
 from .storage import END, Sink, stamp
+
+
+def peak_rss_bytes() -> int:
+    """将各平台的进程峰值驻留内存统一换算为字节。"""
+    if sys.platform != "win32":
+        import resource
+
+        peak = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
+        return peak if sys.platform == "darwin" else peak * 1024
+
+    # Windows 没有 resource 模块。读取本进程的峰值工作集，避免用当前内存估算峰值。
+    import ctypes
+    from ctypes import wintypes
+
+    class ProcessMemoryCounters(ctypes.Structure):
+        # Win32 PROCESS_MEMORY_COUNTERS 后七项同为 SIZE_T，保留完整布局以兼容不同位宽。
+        _fields_ = [
+            ("cb", wintypes.DWORD),
+            ("page_fault_count", wintypes.DWORD),
+            ("peak_working_set_size", ctypes.c_size_t),
+            ("other_counters", ctypes.c_size_t * 7),
+        ]
+
+    kernel = ctypes.WinDLL("kernel32", use_last_error=True)
+    kernel.GetCurrentProcess.restype = wintypes.HANDLE
+    read = kernel.K32GetProcessMemoryInfo
+    read.argtypes = [wintypes.HANDLE, ctypes.POINTER(ProcessMemoryCounters), wintypes.DWORD]
+    read.restype = wintypes.BOOL
+    counters = ProcessMemoryCounters()
+    counters.cb = ctypes.sizeof(counters)
+    if not read(kernel.GetCurrentProcess(), ctypes.byref(counters), counters.cb):
+        raise ctypes.WinError(ctypes.get_last_error())
+    return counters.peak_working_set_size
 
 
 def generate(profile_name: str, output: Path, release_id: str, *, seed=None, catalog=None) -> dict:
@@ -143,8 +175,7 @@ def generate(profile_name: str, output: Path, release_id: str, *, seed=None, cat
             actual_started_at=actual_started,
             actual_finished_at=datetime.now(UTC).isoformat(),
             elapsed_seconds=round(time.monotonic() - started, 3),
-            peak_rss_bytes=resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
-            * (1 if sys.platform == "darwin" else 1024),
+            peak_rss_bytes=peak_rss_bytes(),
             row_counts=dict(sorted(sink.counts.items())),
             bytes=sum(p.stat().st_size for p in output.rglob("*") if p.is_file()),
         )

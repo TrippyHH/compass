@@ -1,8 +1,9 @@
 "Serialized candidate import and atomic manifest publication; old releases stay intact."
 
-import fcntl
+import errno
 import json
 import os
+import sys
 from contextlib import contextmanager
 from datetime import UTC, datetime
 from pathlib import Path
@@ -26,6 +27,9 @@ def atomic_json(path, value):
         out.flush()
         os.fsync(out.fileno())
     os.replace(temp, path)
+    # Windows 无法用 os.open 获取目录句柄，文件已在替换前同步，POSIX 另同步目录项。
+    if sys.platform == "win32":
+        return
     fd = os.open(path.parent, os.O_RDONLY)
     try:
         os.fsync(fd)
@@ -36,15 +40,34 @@ def atomic_json(path, value):
 @contextmanager
 def environment_lock(state: Path):
     state.mkdir(parents=True, mode=0o700, exist_ok=True)
-    with (state / "operation.lock").open("a") as lock:
-        try:
-            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        except BlockingIOError as error:
-            raise ValueError("Environment operation conflict") from error
-        try:
-            yield
-        finally:
-            fcntl.flock(lock, fcntl.LOCK_UN)
+    with (state / "operation.lock").open("a+b") as lock:
+        if sys.platform == "win32":
+            import msvcrt
+
+            # 所有进程都从文件起点锁定同一字节，不等待其他发布者，也不截断已有文件。
+            lock.seek(0)
+            try:
+                msvcrt.locking(lock.fileno(), msvcrt.LK_NBLCK, 1)
+            except OSError as error:
+                if error.errno not in (errno.EACCES, errno.EAGAIN, errno.EDEADLK):
+                    raise
+                raise ValueError("Environment operation conflict") from error
+            try:
+                yield
+            finally:
+                lock.seek(0)
+                msvcrt.locking(lock.fileno(), msvcrt.LK_UNLCK, 1)
+        else:
+            import fcntl
+
+            try:
+                fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except BlockingIOError as error:
+                raise ValueError("Environment operation conflict") from error
+            try:
+                yield
+            finally:
+                fcntl.flock(lock, fcntl.LOCK_UN)
 
 
 def bind_state(config, state):
