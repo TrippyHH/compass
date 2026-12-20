@@ -232,19 +232,19 @@ def remember(journal, context, key, body, *, reuse=False):
             if not row or row.status != "done":
                 return None
             body = store.private.open(goal.id, key, row.private_body)
-            # 授权范围收窄后，缓存也必须服从本次委派的连接白名单。
-            allowed = context.allowed_connections
-            if allowed is not None and any(
-                r.get("connection") not in allowed for r in body["sourceRefs"]
-            ):
-                return None
-            # 跨轮不信任模型给出的来源，复查原始查询及绑定版本，临时凭据不可复用。
+            # 先核对本次委派范围，再按绑定版本复查来源。临时来源不能跨轮授权。
             refs = body["sourceRefs"]
+            allowed = context.allowed_connections
+            outside = allowed is not None and any(r.get("connection") not in allowed for r in refs)
             if (
-                not refs
+                outside
+                or not refs
                 or any(r["kind"] == "transient" for r in refs)
                 or not source_access.allows(store, context.trusted, refs, raise_unavailable=True)
             ):
+                # 只读查询可以按当前权限补查。已完成的写入即使不可见，也不能重新派发。
+                if row.kind == "effect":
+                    raise ToolRejected("goal_effect_unavailable")
                 return None
         refs = body["sourceRefs"]
         if record_sources_locked(store, tx, run, refs, journal.epoch):

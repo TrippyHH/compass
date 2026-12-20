@@ -62,6 +62,39 @@ def operation(ctx, journal, call_id, **data):
 
 
 @pytest.mark.anyio
+@pytest.mark.parametrize("reason", ["revoked", "narrowed", "transient"])
+async def test_inaccessible_effect_is_not_dispatched_again(store, monkeypatch, reason):
+    from compass_agent.goal import evidence
+    from compass_agent.tools.contracts import AuthorizedInput
+
+    with turn(store, uuid4()) as (ctx, journal):
+        bind(store, ctx, journal)
+        ctx = replace(ctx, call_id="chart")
+        ctx.sources["input"] = AuthorizedInput(ctx.run_id, ctx.owner, {"rows": [[18]]})
+        tool = SimpleNamespace(
+            tool=SimpleNamespace(name="python_analysis"),
+            args={"source_query_id": "input", "code": "draw(data)"},
+        )
+        key = evidence.fingerprint(tool.tool.name, tool.args, ctx)
+        source = {"kind": "metadata", "connection": "report"}
+        if reason == "transient":
+            source = {"kind": "transient", "epoch": str(uuid4())}
+        assert ledger.remember(
+            journal, ctx, key, {"sourceRefs": [source], "result": {"artifacts": ["private"]}}
+        )
+        monkeypatch.setattr(ledger.source_access, "allows", lambda *_a, **_kw: reason != "revoked")
+        if reason == "narrowed":
+            ctx = replace(ctx, allowed_connections=frozenset())
+
+        async def forbidden(*_):
+            pytest.fail("已完成的写入在无法复核来源时被再次执行")
+
+        # 无权取得旧产物时，拒绝返回结果，也不能把它当成从未执行过的调用。
+        with pytest.raises(ToolRejected, match="goal_effect_unavailable"):
+            await evidence.invoke_with_evidence(tool, ctx, forbidden)
+
+
+@pytest.mark.anyio
 async def test_gate_remedies_and_replay(store):
     sid = uuid4()
     with turn(store, sid) as (ctx, journal):

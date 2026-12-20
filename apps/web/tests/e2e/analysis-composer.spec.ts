@@ -1283,3 +1283,266 @@ test("子任务分别完成和失败，详情重试与父回答折叠互不影�
   await expect(conversionRows).not.toContainText("读取库存明细");
   await expect(stockButton.locator("..")).not.toContainText("读取转化数据");
 });
+
+test("父流断线后按游标去重，撤权后清空原子任务详情", async ({ page, context }) => {
+  // 只允许连接同一台机器的专用假上游，不修改常规 E2E 的 Agent 目标。
+  const port = Number(process.env.WEB_TEST_AGENT_PORT);
+  test.skip(!port, "需要隔离的 WEB_TEST_AGENT_PORT");
+  expect(process.env.AGENT_API_URL).toBe("http://127.0.0.1:" + port);
+  expect(process.env.COMPASS_AGENT_SERVICE_TOKEN, "需要临时 BFF 测试令牌").toBeTruthy();
+  test.setTimeout(90000);
+  const { createServer } = await import("node:http");
+  const { EventEmitter } = await import("node:events");
+  const { randomUUID } = await import("node:crypto");
+  const fixture = await enter(page, context);
+  type Execution = Parameters<typeof fixture.publishExecution>[0];
+  const { root, childRunId, detail } = inventoryBranch();
+  const inventory: Execution = {
+    ...detail,
+    kind: "tool",
+    status: "completed",
+    display: { policy: "summary" },
+  };
+  const revised: Execution = { ...inventory, revision: 2, title: "库存更新已授权" };
+  const peer: Execution = {
+    ...root,
+    id: randomUUID(),
+    title: "转化核对",
+    subagent: { name: "转化核对", childRunId: randomUUID() },
+  };
+  const other: Execution = {
+    ...inventory,
+    id: randomUUID(),
+    parentId: peer.id,
+    title: "转化分支专属内容",
+  };
+  let allowed = true;
+  let latest = inventory;
+  const cursors: string[] = [];
+  const delivered: string[] = [];
+  const children: number[] = [];
+  let connection: import("node:http").ServerResponse | undefined;
+  const wrong = randomUUID();
+
+  // 同源请求穿过真实 BFF。用本地上游掌控事件顺序和 socket 断开时机。
+  await page.route("**/analysis/runs/*/events?**", (route) => route.continue());
+  await page.route("**/analysis/runs/*/children/*", (route) => route.continue());
+  const upstream = createServer((req, res) => {
+    const path = new URL(req.url!, "http://127.0.0.1");
+    const run = Array.from(fixture.runs.values())[0];
+    if (
+      !run ||
+      !path.pathname.startsWith("/v1/analysis/runs/" + run.id + "/") ||
+      !req.headers["x-compass-context"]
+    ) {
+      res.writeHead(404).end();
+      return;
+    }
+    if (path.pathname.endsWith("/events")) {
+      connection = res;
+      const after = path.searchParams.get("after")!;
+      cursors.push(after);
+      const start = run.packets.length;
+      if (cursors.length === 1) {
+        for (const item of [root, peer, inventory, other]) fixture.publishExecution(item);
+      } else if (allowed) {
+        // 首个包重放上次游标，随后交错兄弟事件、新修订和迟到的旧修订。
+        latest = revised;
+        fixture.publishExecution({ ...peer, revision: 2, summary: "转化仍在核对" });
+        fixture.publishExecution(revised);
+        fixture.publishExecution(inventory);
+      } else {
+        fixture.publishExecution({ ...root, revision: 3, summary: "当前仅可查看概要" });
+      }
+      const packets = run.packets.slice(cursors.length === 2 ? start - 1 : start);
+      const seq = packets.at(-1)!.seq!;
+      delivered.push(seq);
+      const data = {
+        protocol: "compass.run",
+        version: 2,
+        sessionId: run.sessionId,
+        mode: "delta",
+        packets,
+        cursors: [{ runId: run.id, seq }],
+        page: null,
+      };
+      res.writeHead(200, { "Content-Type": "text/event-stream", "Cache-Control": "no-store" });
+      res.write(
+        "id: " + run.id + ":" + seq + "\nevent: agent\ndata: " + JSON.stringify(data) + "\n\n",
+      );
+      return;
+    }
+
+    const pathId = path.pathname.split("/").at(-1);
+    res.setHeader("Content-Type", "application/json");
+    if (!allowed || (pathId !== childRunId && pathId !== wrong)) {
+      children.push(404);
+      res.writeHead(404).end(
+        JSON.stringify({
+          error: { code: "not_found", message: "无权查看", requestId: randomUUID() },
+        }),
+      );
+      return;
+    }
+    children.push(200);
+    res
+      .writeHead(200)
+      .end(
+        JSON.stringify({ runId: run.id, childRunId, seq: delivered.at(-1), nodes: [root, latest] }),
+      );
+  });
+  upstream.listen(port, "127.0.0.1");
+  await EventEmitter.once(upstream, "listening");
+  try {
+    fixture.holdNext();
+    await page.getByLabel("分析问题").fill("月度经营分析");
+    await page.getByRole("button", { name: "发送消息", exact: true }).click();
+    await expect.poll(() => cursors.length).toBe(1);
+    const toggle = page.locator(".analysis-process-toggle");
+    await expect(toggle).toBeVisible();
+    if ((await toggle.getAttribute("aria-expanded")) === "false") await toggle.click();
+    const cards = page.locator('[data-kind="subagent"] > button');
+    await expect(cards).toHaveCount(2);
+    const stock = cards.filter({ hasText: "库存核对" });
+    await stock.press("Enter");
+    const rows = page.locator(".analysis-child-trace");
+    await expect(rows).toContainText(inventory.title);
+    await expect(rows).not.toContainText(other.title);
+
+    connection!.destroy();
+    await expect.poll(() => cursors.length).toBe(2);
+    expect(cursors[1]).toBe(delivered[0]);
+    await expect(rows).toContainText(revised.title);
+    await expect(rows).not.toContainText(inventory.title);
+    await expect(rows).not.toContainText(other.title);
+    await expect(rows.locator("li")).toHaveCount(1);
+    const run = Array.from(fixture.runs.values())[0];
+    const mismatch = await page.request.get(
+      "/api/web/v1/analysis/runs/" +
+        run.id +
+        "/children/" +
+        wrong +
+        "?" +
+        new URLSearchParams({ tenantId, workspaceId }),
+    );
+    expect(mismatch.status()).toBe(503);
+    expect(await mismatch.text()).not.toContain(revised.title);
+
+    // 在实际连接断开后撤销详情权限，后续父事件仅包含仍可见的概要。
+    connection!.destroy();
+    allowed = false;
+    await expect.poll(() => cursors.length).toBe(3);
+    expect(cursors[2]).toBe(delivered[1]);
+    await expect(stock).toContainText("当前仅可查看概要");
+    await expect(page.getByText("此执行过程不可访问")).toBeVisible();
+    await expect(rows).toHaveCount(0);
+    await expect(page.getByText(revised.title, { exact: false })).toHaveCount(0);
+    expect(children).toContain(404);
+
+    allowed = true;
+    await stock.click();
+    await stock.click();
+    await expect(rows).toContainText(revised.title);
+    await expect(rows.locator("li")).toHaveCount(1);
+    await expect(rows).not.toContainText(other.title);
+    await expect(cards).toHaveCount(2);
+  } finally {
+    console.log("TC-02", JSON.stringify({ cursors, delivered, children }));
+    upstream.closeAllConnections();
+    upstream.close();
+  }
+});
+
+test("自动续轮中修改目标，预算用尽后显示实际用量，取消需二次确认", async ({ page, context }) => {
+  const fixture = await enter(page, context);
+  const { id } = inventoryBranch();
+  const actions: string[] = [];
+  const headers = { "X-Compass-View-Revision": fixture.revision, "Cache-Control": "no-store" };
+  await page.route("**/analysis/sessions/*/goal**", (route) => {
+    if (route.request().method() === "POST") {
+      const body = route.request().postDataJSON();
+      actions.push(body.action);
+      if (body.action === "interrupt") {
+        expect(body).toMatchObject({ goalId: id, expectedRevision: 1 });
+        // 插话命令返回时仍在运行，必须等到原 Run 可见终态后才允许提交问题。
+      } else {
+        expect(body).toMatchObject({ action: "cancel", goalId: id, expectedRevision: 3 });
+      }
+    }
+    const edited = fixture.runs.size === 2;
+    const canceled = actions.includes("cancel");
+    const status = canceled
+      ? "canceled"
+      : edited
+        ? "budget_limited"
+        : actions.length
+          ? "paused"
+          : "active";
+    return route.fulfill({
+      headers,
+      json: {
+        runId: [...fixture.runs.keys()].at(-1),
+        automatic: status === "active",
+        goal: {
+          goalId: id,
+          revision: canceled ? 4 : edited ? 3 : actions.length ? 2 : 1,
+          status,
+          contract: {
+            objective: edited ? "限定华东销售分析" : "月度经营分析",
+            acceptance: [{ id: "a1", text: "核对销售" }],
+            constraints: [],
+          },
+          usage: {
+            rounds: edited ? 3 : 2,
+            tokens: edited ? 10300 : 7000,
+            costMicrousd: edited ? 20600 : 14000,
+            overrun: edited,
+            tokensPct: edited ? 103 : 70,
+            costPct: 4,
+          },
+          budget: { maxRounds: 3, tokens: 10000, costMicrousd: 500000 },
+          satisfied: edited ? ["a1"] : [],
+          todos: ["复核营销投放"],
+          counts: { openTodos: 1, conflicts: 0, stale: 0, reusedCalls: 0 },
+        },
+      },
+    });
+  });
+  fixture.holdNext();
+  const input = page.getByLabel("分析问题");
+  const send = page.getByRole("button", { name: "发送消息", exact: true });
+  await input.fill("月度经营分析");
+  await send.click();
+  const panel = page.getByRole("region", { name: "长任务目标" });
+  await expect(panel.locator("summary")).toContainText("2/3 轮");
+  await panel.locator("summary").click();
+  await panel.getByRole("button", { name: "修改目标" }).click();
+  await expect(input).toBeFocused();
+  await expect(input).toHaveValue("修改目标：");
+  await input.press("End");
+  await input.pressSequentially("只看华东");
+  await send.click();
+  await expect.poll(() => actions).toEqual(["interrupt"]);
+  expect(fixture.runs.size).toBe(1);
+  fixture.releaseTerminal();
+  await expect.poll(() => fixture.runs.size).toBe(2);
+  const [original, edit] = [...fixture.runs.values()];
+  expect(original.public.status).toBe("canceled");
+  expect(edit.request.question).toBe("修改目标：只看华东");
+  await expect(panel.locator("summary")).toContainText("预算已用尽");
+  await expect(panel.locator("summary")).toContainText("3/3 轮");
+  await expect(panel).toContainText("限定华东销售分析");
+  await expect(panel).toContainText("10,300 Token");
+  await expect(panel).toContainText("已超出预算");
+  await expect(panel).toContainText("已达成 · 核对销售");
+  await expect(panel).toContainText("复核营销投放");
+  await expect(panel.getByRole("button", { name: "恢复目标" })).toHaveCount(0);
+  const cancel = panel.getByRole("button", { name: "取消目标" });
+  page.once("dialog", (dialog) => dialog.dismiss());
+  await cancel.click();
+  expect(actions).toEqual(["interrupt"]);
+  page.once("dialog", (dialog) => dialog.accept());
+  await cancel.click();
+  await expect(panel.locator("summary")).toContainText("已取消");
+  expect(actions).toEqual(["interrupt", "cancel"]);
+});

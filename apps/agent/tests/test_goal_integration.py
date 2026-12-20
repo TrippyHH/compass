@@ -1,5 +1,6 @@
 """在独立 PostgreSQL 数据库核对并发补轮与插话的事务边界。"""
 
+import asyncio
 from concurrent.futures import ThreadPoolExecutor
 from uuid import uuid4
 
@@ -53,7 +54,10 @@ def publish_pending(pg, rid):
 
 
 @pytest.mark.anyio
-async def test_single_auto_round_and_queued_interrupt(pg):
+@pytest.mark.parametrize("action", ["pause", "interrupt"])
+async def test_single_auto_round_and_queued_interrupt(pg, action):
+    from compass_agent.models.errors import ModelError
+
     sid = uuid4()
     with turn(pg, sid) as (ctx, journal):
         gid = bind(pg, ctx, journal)
@@ -74,7 +78,7 @@ async def test_single_auto_round_and_queued_interrupt(pg):
         runs = tx.scalars(select(AgentRun).order_by(AgentRun.ordinal)).all()
         assert len(runs) == 2 and runs[-1].config_snapshot["goal"]["round"] == 1
     command = GoalAction.model_validate(
-        {"action": "interrupt", "requestId": uuid4(), "expectedRevision": 1}
+        {"action": action, "requestId": uuid4(), "expectedRevision": 1}
     )
     receipt = controller.act(pg, ctx.trusted, sid, command)
     assert (
@@ -85,33 +89,39 @@ async def test_single_auto_round_and_queued_interrupt(pg):
     assert view["todos"] == ["营销分析"]
     canceled_id = runs[-1].id
     publish_pending(pg, canceled_id)
-    # 用户插话结束后重排同一轮，不能命中此前已经取消的请求。
-    with turn(pg, sid, 3) as (ctx, journal):
-        with pg.transaction() as tx:
-            _, user_run = pg.lock(tx, ctx.run_id)
-            config = dict(user_run.config_snapshot)
-            controller.bind_goal(tx, sid, config, None)
-            user_run.config_snapshot = config
+    controller.tick(pg)
+    assert not service.view(pg, sid, ctx.trusted)["automatic"]
+    with pytest.raises(ModelError, match="goal_stale_revision"):
+        controller.act(pg, ctx.trusted, sid, command.model_copy(update={"request_id": uuid4()}))
+    if action == "pause":
+        # 主动暂停必须由本人明确恢复，不能靠下一次调度扫描自动继续。
+        controller.act(
+            pg,
+            ctx.trusted,
+            sid,
+            GoalAction.model_validate(
+                {"action": "resume", "requestId": uuid4(), "expectedRevision": 2}
+            ),
+        )
+    else:
+        # 用户插话结束后重排同一轮，不能命中此前已经取消的请求。
+        with turn(pg, sid, 3) as (ctx, journal):
+            with pg.transaction() as tx:
+                _, user_run = pg.lock(tx, ctx.run_id)
+                config = dict(user_run.config_snapshot)
+                controller.bind_goal(tx, sid, config, None)
+                user_run.config_snapshot = config
     controller.tick(pg)
     with pg.transaction() as tx:
         new_run = controller.latest(tx, sid)
-        assert new_run.id != canceled_id and new_run.ordinal == 4
+        assert new_run.id != canceled_id and new_run.ordinal == (4 if action == "interrupt" else 3)
         assert new_run.config_snapshot["goal"]["round"] == 1
 
 
 @pytest.mark.anyio
 @pytest.mark.parametrize("previous_action", [None, "pause", "interrupt"])
 async def test_propose_requires_owner_and_replays_single_approval(pg, previous_action):
-    import json
-    from dataclasses import replace
-
-    from compass_agent.models.errors import ModelError
-    from compass_agent.runtime.hitl import HumanDecisions
-    from compass_agent.schemas import DecisionCommand, RunWaiting
-    from compass_agent.tools.builtin import goal
-
     from tests.test_goal import PROPOSE
-    from tests.test_tool_dispatcher import call, dispatcher
 
     sid = uuid4()
     draft = PROPOSE
@@ -152,63 +162,7 @@ async def test_propose_requires_owner_and_replays_single_approval(pg, previous_a
             "expectedRevision": 2,
             "contract": {**PROPOSE["contract"], "objective": "限定华东销售分析"},
         }
-    with turn(pg, sid, ordinal) as (ctx, journal):
-        ctx = replace(ctx, call_id="propose", visible_names=frozenset({"goal"}))
-
-        async def checkpoint():
-            return {"ready": True}
-
-        await journal.call("tool", "test-goal", {}, checkpoint, dict)
-        tools = dispatcher(goal.register())
-        prepared = tools.prepare(call("goal", ctx.call_id, json.dumps(draft)), ctx)
-        prepared = await tools.prepare_approval(prepared, ctx)
-        pending = tools.admission(prepared, ctx)
-        assert pending and pending.proposal
-        wid = uuid4()
-        waiting = RunWaiting.model_validate(
-            {
-                "runId": str(ctx.run_id),
-                "waitId": str(wid),
-                "status": "waiting",
-                "proposal": pending.proposal,
-            }
-        )
-        hitl = HumanDecisions(pg)
-        hitl.wait(ctx.run_id, journal.epoch, waiting, journal.pending_proposal)
-        card = hitl.get(ctx.run_id, wid, ctx.trusted, may_approve=True)
-        assert card.goal and card.goal.budget.max_rounds == 3
-        before = service.view(pg, sid, ctx.trusted)["goal"]
-        if previous_action:
-            assert before["status"] == "paused" and before["revision"] == 2
-        else:
-            assert before is None
-        other = ctx.trusted.model_copy(update={"actor_user_id": uuid4()})
-        with pytest.raises(ModelError, match="not_found"):
-            hitl.get(ctx.run_id, wid, other, may_approve=True)
-        choice = DecisionCommand.model_validate(
-            {
-                "decisionId": uuid4(),
-                "requestId": uuid4(),
-                "expectedVersion": card.run_version,
-                "waitId": wid,
-                "proposalId": card.proposal_id,
-                "proposalRevision": card.proposal_revision,
-                "proposalDigest": card.proposal_digest,
-                "decision": "approve",
-            }
-        )
-        hitl.decide(ctx.run_id, choice, ctx.trusted, may_approve=True)
-        journal.epoch = pg.read_run(ctx.run_id).execution_epoch
-        assert journal.pending_proposal
-        journal.approved_proposals = [{**journal.pending_proposal, "actionId": card.action_id}]
-        assert tools.admission(prepared, ctx) is None
-        first = await goal.execute(prepared.args, ctx)
-        repeated = await goal.execute(prepared.args, ctx)
-        assert first.payload == repeated.payload
-        updated = service.view(pg, sid, ctx.trusted)["goal"]
-        assert updated["revision"] == (3 if previous_action else 1)
-        assert updated["contract"]["objective"] == draft["contract"]["objective"]
-        publish_pending(pg, ctx.run_id)
+    ctx = await approve_goal(pg, sid, ordinal, draft)
 
     # 同一份审批既不重复更新，也不能替用户恢复手动暂停的目标。
     controller.tick(pg)
@@ -514,10 +468,15 @@ async def test_goal_charges_accepted_parent_child_and_summary_once(pg):
             goal.budget = {**goal.budget, "tokens": 10000}
 
         # 在真实的步骤与尝试表写入固定模型用量，跨过预算后核对归集与超额。
+        both_running = asyncio.Barrier(2)
+
         async def charge(kind, key, amount):
             budget = AutonomyBudget((), AutonomyLimits())
 
             async def result():
+                if key.startswith("child-"):
+                    # 必须两个子步骤都已派发才允许返回，重叠执行也要逐笔归集。
+                    await asyncio.wait_for(both_running.wait(), 10)
                 budget.tokens += amount
                 budget.cost_microusd += amount * 2
                 return {"status": "completed"}
@@ -529,7 +488,10 @@ async def test_goal_charges_accepted_parent_child_and_summary_once(pg):
             parent_id = tx.scalar(select(AgentStep.id).where(AgentStep.run_id == ctx.run_id))
         token = journal.parent.set(parent_id)
         try:
-            await charge("model", "child-model", 4500)
+            await asyncio.gather(
+                charge("model", "child-stock", 2000),
+                charge("model", "child-conversion", 2500),
+            )
         finally:
             journal.parent.reset(token)
         await charge("history_summary", "summary", 800)
@@ -543,3 +505,229 @@ async def test_goal_charges_accepted_parent_child_and_summary_once(pg):
         assert current["usage"]["tokens"] == 10300
         assert current["usage"]["costMicrousd"] == 20600
         assert current["usage"]["overrun"]
+
+
+async def approve_goal(pg, sid, ordinal, draft):
+    """沿用同一条真实的审批和幂等重放路径，供固定响应与实模验收复用。"""
+    import json
+    from dataclasses import replace
+
+    from compass_agent.models.errors import ModelError
+    from compass_agent.runtime.hitl import HumanDecisions
+    from compass_agent.schemas import DecisionCommand, RunWaiting
+    from compass_agent.tools.builtin import goal
+
+    from tests.test_tool_dispatcher import call, dispatcher
+
+    with turn(pg, sid, ordinal) as (ctx, journal):
+        ctx = replace(ctx, call_id="propose", visible_names=frozenset({"goal"}))
+
+        async def checkpoint():
+            return {"ready": True}
+
+        await journal.call("tool", "test-goal", {}, checkpoint, dict)
+        tools = dispatcher(goal.register())
+        prepared = tools.prepare(call("goal", ctx.call_id, json.dumps(draft)), ctx)
+        prepared = await tools.prepare_approval(prepared, ctx)
+        pending = tools.admission(prepared, ctx)
+        assert pending and pending.proposal
+        wid = uuid4()
+        waiting = RunWaiting.model_validate(
+            {
+                "runId": str(ctx.run_id),
+                "waitId": str(wid),
+                "status": "waiting",
+                "proposal": pending.proposal,
+            }
+        )
+        hitl = HumanDecisions(pg)
+        hitl.wait(ctx.run_id, journal.epoch, waiting, journal.pending_proposal)
+        card = hitl.get(ctx.run_id, wid, ctx.trusted, may_approve=True)
+        assert card.goal and card.goal.budget.max_rounds == 3
+        before = service.view(pg, sid, ctx.trusted)["goal"]
+        if draft.get("goalId"):
+            assert before["status"] == "paused" and before["revision"] == draft["expectedRevision"]
+        else:
+            assert before is None
+        other = ctx.trusted.model_copy(update={"actor_user_id": uuid4()})
+        with pytest.raises(ModelError, match="not_found"):
+            hitl.get(ctx.run_id, wid, other, may_approve=True)
+        choice = DecisionCommand.model_validate(
+            {
+                "decisionId": uuid4(),
+                "requestId": uuid4(),
+                "expectedVersion": card.run_version,
+                "waitId": wid,
+                "proposalId": card.proposal_id,
+                "proposalRevision": card.proposal_revision,
+                "proposalDigest": card.proposal_digest,
+                "decision": "approve",
+            }
+        )
+        hitl.decide(ctx.run_id, choice, ctx.trusted, may_approve=True)
+        journal.epoch = pg.read_run(ctx.run_id).execution_epoch
+        assert journal.pending_proposal
+        journal.approved_proposals = [{**journal.pending_proposal, "actionId": card.action_id}]
+        assert tools.admission(prepared, ctx) is None
+        first = await goal.execute(prepared.args, ctx)
+        repeated = await goal.execute(prepared.args, ctx)
+        assert first.payload == repeated.payload
+        updated = service.view(pg, sid, ctx.trusted)["goal"]
+        assert updated["revision"] == draft.get("expectedRevision", 0) + 1
+        assert updated["contract"]["objective"] == draft["contract"]["objective"]
+        publish_pending(pg, ctx.run_id)
+
+    return ctx
+
+
+async def three_rounds(pg, generate):
+    """用相同的目标控制、租约、日志和收尾指令驱动本地或显式授权的真实模型。"""
+    import time
+    from dataclasses import replace
+    from datetime import timedelta
+    from types import SimpleNamespace
+    from unittest.mock import AsyncMock, patch
+
+    from compass_agent.goal import anchor
+    from compass_agent.harness.autonomy import AutonomyBudget, AutonomyLimits
+    from compass_agent.runtime.journal import ExecutionJournal
+    from compass_agent.runtime.store import now
+
+    from tests.test_goal import PROPOSE
+
+    sid = uuid4()
+    started = time.monotonic()
+    ctx = await approve_goal(pg, sid, 1, PROPOSE)
+    trusted = ctx.trusted
+    total = 0
+
+    def act(action):
+        snapshot = service.view(pg, sid, trusted)["goal"]
+        cmd = GoalAction.model_validate(
+            {
+                "action": action,
+                "requestId": uuid4(),
+                "expectedRevision": snapshot["revision"],
+                "goalId": snapshot["goalId"],
+            }
+        )
+        return controller.act(pg, trusted, sid, cmd)
+
+    for number in (1, 2, 3):
+        controller.tick(pg)
+        with pg.transaction() as tx:
+            run = controller.latest(tx, sid)
+            assert run.config_snapshot["goal"]["round"] == number
+        epoch = pg.claim(run.id, uuid4())
+        publisher = SimpleNamespace(require_owner=lambda: None, flush=AsyncMock())
+        journal = ExecutionJournal(pg, publisher, run.id, epoch)
+        if number == 1:
+            operation(
+                replace(ctx, run_id=run.id),
+                journal,
+                "follow-up",
+                op="record",
+                items=[
+                    {"type": "todo", "key": "marketing", "title": "复核营销投放"},
+                ],
+            )
+        budget = AutonomyBudget((), AutonomyLimits())
+        prefix = anchor.assemble(journal, trusted, budget)
+        assert prefix and "复核营销投放" in prefix
+        if number == 3:
+            assert "限定华东销售分析" in prefix and "收尾" in prefix
+        prompt = (
+            prefix + "\n合成业务数据。华东销售已核对，合计18万元。营销投放尚未核对。"
+            "请按目标状态用中文简短汇报，不得编造。"
+        )
+
+        async def invoke(number=number, prompt=prompt, budget=budget):
+            answer, tokens = await generate(number, prompt)
+            budget.tokens += tokens
+            budget.attempts += 1
+            return {"status": "completed", "text": answer}
+
+        result = await journal.call(
+            "model",
+            f"model:{number}",
+            {"request": {"messages": [{"role": "user", "content": prompt}]}},
+            invoke,
+            dict,
+            budget=budget,
+        )
+        total += budget.tokens
+        assert budget.tokens > 0 and result["text"]
+        if number == 2:
+            # 模型步骤已接受，父 Run 尚未提交终态。插话必须在提交回答前优先取消。
+            assert act("interrupt")["control"] == "cancel"
+        pg.finish(run.id, epoch, "completed", answer=result["text"] if number != 2 else None)
+        publish_pending(pg, run.id)
+        if number == 1:
+            # 模拟三小时后恢复，清空连接池并从 PostgreSQL 重新读取，避免依赖进程内缓存。
+            start = now()
+            act("pause")
+            controller.tick(pg)
+            pg.engine.dispose()
+            with patch.object(controller, "now", return_value=start + timedelta(hours=3)):
+                assert service.view(pg, sid, trusted)["goal"]["reasonCode"] == "user_paused"
+                act("resume")
+                with pg.transaction() as tx:
+                    assert controller.current(tx, sid).updated_at >= start + timedelta(hours=3)
+        if number == 2:
+            assert pg.read_run(run.id).status == "canceled"
+            controller.tick(pg)
+            old = service.view(pg, sid, trusted)["goal"]
+            assert old["status"] == "paused" and old["usage"]["rounds"] == 2
+            await approve_goal(
+                pg,
+                sid,
+                4,
+                {
+                    **PROPOSE,
+                    "goalId": old["goalId"],
+                    "expectedRevision": old["revision"],
+                    "contract": {**PROPOSE["contract"], "objective": "限定华东销售分析"},
+                },
+            )
+    controller.tick(pg)
+    controller.tick(pg)
+    state = service.view(pg, sid, trusted)
+    final = state["goal"]
+    assert state["runId"] == str(run.id) and not state["automatic"]
+    assert final["status"] == "budget_limited" and final["usage"]["rounds"] == 3
+    assert final["usage"]["tokens"] == total
+    assert "18" in result["text"] and "营销" in result["text"]
+    assert any(word in result["text"] for word in ("下一步", "建议", "接下来"))
+    print("TC-07", final["usage"], "耗时（秒）", round(time.monotonic() - started, 2))
+    return final
+
+
+@pytest.mark.anyio
+async def test_live_goal_with_local_model(pg):
+    import os
+
+    import httpx
+
+    if os.environ.get("COMPASS_TEST_GOAL_OLLAMA") != "1":
+        pytest.skip("显式启用本机 Ollama 后执行三轮真实模型验收")
+    async with httpx.AsyncClient(
+        base_url="http://127.0.0.1:18275", timeout=100, trust_env=False
+    ) as client:
+
+        async def generate(number, prompt):
+            response = await client.post(
+                "/api/chat",
+                json={
+                    "model": "qwen2.5:7b",
+                    "messages": [{"role": "user", "content": prompt}],
+                    "stream": False,
+                    "options": {"temperature": 0, "num_predict": 192},
+                },
+            )
+            data = response.raise_for_status().json()
+            text = data["message"]["content"]
+            used = data["prompt_eval_count"] + data["eval_count"]
+            print("本地模型", number, used, text)
+            return text, used
+
+        await three_rounds(pg, generate)
