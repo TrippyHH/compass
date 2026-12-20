@@ -166,8 +166,22 @@ class AutonomyBudget:
         ):
             self.reason = "usage_bound_violation"
 
+    def can_slice(self, steps):
+        # 并发槽和额度同时校验，为父任务保留最后一步和一次工具调用。
+        def used(field):
+            return getattr(self, field) + sum(getattr(c.limits, field) for c in self.children)
+
+        return (
+            not self.reason
+            and len(self.children) + len(steps) <= 2
+            and self.limits.steps - used("steps") > sum(steps)
+            and self.limits.tools - used("tools") > sum(steps)
+            and self.limits.tokens - used("tokens") >= 3
+            and self.limits.cost_microusd - used("cost_microusd") >= 3
+        )
+
     @contextmanager
-    def child_budget(self):
+    def child_budget(self, steps=3):
         self.require_continue()
         available = AutonomyLimits(
             steps=max(
@@ -197,8 +211,8 @@ class AutonomyBudget:
         child = AutonomyBudget(
             self.profiles,
             AutonomyLimits(
-                steps=min(3, available.steps - 1),
-                tools=min(4, available.tools - 1),
+                steps=min(steps, available.steps - 1),
+                tools=min(steps + 1, available.tools - 1),
                 tokens=available.tokens // lanes,
                 cost_microusd=available.cost_microusd // lanes,
             ),

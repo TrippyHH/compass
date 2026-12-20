@@ -306,6 +306,10 @@ class ToolDispatcher:
                 else:
                     context.require_running()
                     result = self._receive(prepared, receipt, context)
+                    if prepared.tool.name == "python_analysis":
+                        from compass_agent.goal.evidence import accept_effect
+
+                        result = await accept_effect(prepared, context, receipt, result)
                 return result
         except ToolRejected as error:
             result = ToolExecutionResult(prepared.call_id, "rejected", reason_code=error.code)
@@ -408,7 +412,9 @@ class ToolDispatcher:
         # Durable handlers can replay accepted inner operations. The committed tool
         # receipt is observed once by ProgressSink, including across worker handoffs.
         if root is None or current_execution.get() is not None:
-            receipt = await invoke(prepared.args, context)
+            from compass_agent.goal.evidence import invoke_with_evidence
+
+            receipt = await invoke_with_evidence(prepared, context, invoke)
             # 自定义校验器需看到原始结构。只有使用通用体积校验的工具能换成回执。
             if prepared.tool.validate_payload is bounded_payload:
                 return await govern(receipt, context, prepared.tool.name)

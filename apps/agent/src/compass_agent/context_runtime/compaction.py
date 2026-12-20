@@ -66,6 +66,7 @@ def _request(policy, question, previous, parts, output):
         "previousSummary": previous,
         "groups": parts,
         "outputTokenBudget": output,
+        "targetSummaryTokens": min(768, max(1, output // 2)),
     }
     return GenerateInput(
         messages=[
@@ -120,7 +121,12 @@ async def compact(
         data = [prune(m) for m in group.messages]
         saved += max(0, len(canonical(group.view()["messages"])) - len(canonical(data)))
         parts.append({"groupId": group.id, "messages": data})
+    hard_limit = limit
+    retries = 0
     while parts:
+        # 摘要再短也需要容纳提示词和上一批交接。输出截断只重试当前批，不提交残缺摘要。
+        overhead = measure(_request(policy, question, text, [], output))
+        limit = min(hard_limit, overhead + max(1024, output * 12 - overhead) // (2**retries))
         # 先按整轮打包。单轮仍过长才拆消息，最后才按字符切分超大单元。
         batch = []
         while (
@@ -163,6 +169,11 @@ async def compact(
         result = await calls.summarize(
             _request(policy, question, text, batch, output), digest([version, hashes, batch, text])
         )
+        if result.get("reason") == "truncated" and retries < 2:
+            parts[:0] = batch
+            retries += 1
+            continue
+        retries = 0
         text = (result.get("text") or "").strip()
         if not text:
             return None

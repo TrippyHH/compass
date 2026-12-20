@@ -287,6 +287,9 @@ class RunScheduler:
                 run.execution_epoch = uuid4()
                 run.owner_boot_id = worker.boot_id if self.store.distributed else self.owner_boot_id
                 run.status, run.reason_code, run.recovery_status = "running", None, "ready"
+                from compass_agent.goal.controller import count_start
+
+                count_start(tx, run)
                 run.started_at = run.started_at or clock
                 job.status, job.worker_id, job.worker_boot_id = (
                     "leased",

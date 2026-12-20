@@ -413,9 +413,19 @@ export const AnalysisRunTurn = memo(function AnalysisRunTurn({
   const entries = useMemo(
     () =>
       turn.execution?.length
-        ? executionEntries(turn.execution, running)
+        ? executionEntries(
+            turn.execution,
+            running,
+            durable && scope
+              ? {
+                  runId: durable.run.runId,
+                  query: new URLSearchParams(scope).toString(),
+                  cursor: durable.run.cursor,
+                }
+              : undefined,
+          )
         : legacyExecutionEntries(turn, running),
-    [running, turn],
+    [running, turn, durable, scope],
   );
   const draftId =
     turn.workflowDraft?.draftId ??

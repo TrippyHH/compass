@@ -1,7 +1,9 @@
 """Bounded read-only PostgreSQL sessions for authorized data connections."""
 
 import asyncio
+import sys
 from collections.abc import Awaitable, Callable
+from concurrent.futures import Future
 from dataclasses import dataclass, field
 from typing import Any
 from uuid import UUID
@@ -154,6 +156,43 @@ async def _settle_connection(
     return confirmed
 
 
+async def _selector_read(operation):
+    # Windows 主循环必须支持子进程，psycopg 的异步连接则需要 Selector。
+    # 将连接、读取和清理都放在同一个线程，不能把游标带回父循环。
+    ready = Future()
+
+    async def execute():
+        ready.set_result((asyncio.get_running_loop(), asyncio.current_task()))
+        return await operation()
+
+    def run():
+        return asyncio.run(execute(), loop_factory=asyncio.SelectorEventLoop)
+
+    worker = asyncio.create_task(asyncio.to_thread(run))
+    try:
+        return await asyncio.shield(worker)
+    except asyncio.CancelledError:
+        # 即使取消发生在线程启动之前，也要通知实际读任务并等它完成回滚与关连接。
+        def stop(started):
+            loop, task = started.result()
+            if not loop.is_closed():
+                try:
+                    loop.call_soon_threadsafe(task.cancel)
+                except RuntimeError:
+                    pass  # 线程可能恰好已完成清理。
+
+        ready.add_done_callback(stop)
+        try:
+            async with asyncio.timeout(8):
+                await asyncio.shield(worker)
+        except PhaseCanceled:
+            raise
+        except (asyncio.CancelledError, Exception):
+            worker.add_done_callback(_consume)
+            raise PhaseCanceled(cleanup_confirmed=False) from None
+        raise PhaseCanceled(cleanup_confirmed=True) from None
+
+
 async def read_database[ReadResult](
     binding: AuthorizedDatabaseBinding,
     control: ToolControl,
@@ -161,6 +200,12 @@ async def read_database[ReadResult](
     *,
     connect: Callable[[AuthorizedDatabaseBinding, UUID], Awaitable[Any]] = open_connection,
 ) -> ReadResult:
+    if (
+        sys.platform == "win32"
+        and connect is open_connection
+        and not isinstance(asyncio.get_running_loop(), asyncio.SelectorEventLoop)
+    ):
+        return await _selector_read(lambda: read_database(binding, control, read, connect=connect))
     connection = cursor = None
     command: asyncio.Task | None = None
     connecting = asyncio.ensure_future(connect(binding, control.id))

@@ -513,7 +513,13 @@ async def test_summary_call_uses_current_evidence_and_replays_usage(store, monke
             assert request.max_tokens == 512
             # 受控替身从本次材料提取交接事实，避免硬编码答案掩盖金额或状态串用。
             material = json.loads(request.messages[-1].content)
-            text = material["groups"][0]["messages"][-1]["content"]
+            # 512 Token 的摘要预算触发按消息分段。只有拿到最后一段才能提取实际金额。
+            assert measure(request) <= 512 * 12
+            text = "退款资料待核对"
+            for part in material["groups"]:
+                for msg in part.get("messages", part.get("batch", [])):
+                    if msg["role"] == "assistant":
+                        text = msg["content"]
             return AgentCallResponse(
                 kind="generate",
                 call_id=uuid4(),
@@ -538,7 +544,8 @@ async def test_summary_call_uses_current_evidence_and_replays_usage(store, monke
             assert fact in (frame.request.messages[1].content or "")
             receipt = next(iter(frame.receipt["attemptRefs"].values()))
             assert receipt["providerUsage"]["input_tokens"] == 1400
-        assert models.run.await_count == 1
+            # 第二次装配必须完全使用 Journal，不能重复计费。
+            assert models.run.await_count == len(frame.receipt["summary"]["attemptRefs"]) > 1
 
 
 def test_pruning_is_private_and_preserves_error_and_ref():

@@ -942,3 +942,34 @@ button.ui-timeline-row {
 .schedule-results > .ui-button {
   justify-self: start;
 }
+
+.analysis-goal-panel {
+  width: min(100%, 48rem);
+  max-height: 32dvh;
+  overflow: auto;
+  margin: 0 auto var(--space-2);
+  padding: var(--space-2) var(--space-4);
+  font-size: 0.875rem;
+}
+.analysis-goal-panel summary {
+  cursor: pointer;
+  align-content: center;
+  min-height: 44px;
+  font-weight: 600;
+}
+.analysis-child-summary {
+  display: block;
+  font-size: var(--text-meta);
+  line-height: 1.5;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.analysis-child-trace {
+  padding-inline-start: var(--space-3);
+  border-inline-start: 2px solid var(--border);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.analysis-child-trace button {
+  min-height: 44px;
+}

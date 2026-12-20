@@ -160,3 +160,9 @@ Chat 中的数字角标可用键盘或鼠标打开。详情展示结论、适用
 在当前工作区进入「管理与治理 → 数据与语义 → 知识文档」。具备数据与语义模块权限的活跃租户成员可维护资料。支持 Markdown、TXT 和文本型 PDF，单文件最多 5 MB。点击分段查看全文，修改后保存会更新向量，开关决定该段是否进入检索。解析或向量化失败可在文件列表重试。Agent 服务提供受信的 OpenAI 向量生成接口，Web 自有数据库保存原文件、分段和 pgvector 向量。
 
 已有华东课堂资料的环境先执行 Web 迁移，然后从仓库根运行 `uv run --env-file .env python examples/showcases/lesson-23-east-gmv-rag/import_library.py`。安装顺序及检索行为见[本课方案](../../mai-specs/973-lesson-23-agentic-search/design/VECTOR_SEARCH.md)。
+
+## 长任务交互
+
+分析页从当前会话读取目标。确认卡复用等待决策接口，面板按修订号执行暂停、恢复、插话和取消。自动轮次通过原会话快照和事件流接续。发送插话先停止对应自动轮，只有读取到公开终态才发送草稿。
+
+子任务展开时通过父 Run 和子任务 ID 请求受权快照。客户端按父游标合并更高修订，不引入兄弟节点。权限撤销后清除已加载的详情。浏览器专项测试在 tests/e2e/analysis-composer.spec.ts，使用教学登录与模拟 Agent 响应。

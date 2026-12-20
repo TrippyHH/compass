@@ -98,6 +98,7 @@ class ExecutionJournal:
         self.accepted_at = run.created_at
         self.session_id = getattr(run, "session_id", None)
         self.user_question = run.config_snapshot.get("command", {}).get("question", "")
+        self.goal_bound = "goal" in run.config_snapshot
         self.context_binding = run.config_snapshot.get("contextRuntime")
         self.search_snapshot = run.config_snapshot.get("searchSnapshot")
         self.rebuilding_search = bool(self.search_snapshot and run.checkpoint_no)
@@ -989,6 +990,7 @@ class ExecutionJournal:
         receive_frame=None,
         revalidate=None,
         yield_boundary=True,
+        settled_on_return=False,
     ):
         adapter = TypeAdapter(result_type)
         # Read accepted results before pause checks: pure reconstruction consumes no new resources.
@@ -1052,7 +1054,9 @@ class ExecutionJournal:
             if kind == "tool":
                 receipt = encoded.get("receipt", encoded) if isinstance(encoded, dict) else encoded
                 receipts = receipt if isinstance(receipt, list) else [receipt]
-                tool_finished = all(
+                # 只读数据库适配器返回前已回滚并关闭连接。发布回执时取消不应降级为未知。
+                # 不允许从模型输入或工具输出中读取这个内部标记。
+                tool_finished = settled_on_return or all(
                     isinstance(receipt, dict)
                     and receipt.get("cleanup") in {"confirmed", "not_started", "remote_managed"}
                     for receipt in receipts

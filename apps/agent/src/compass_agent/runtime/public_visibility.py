@@ -31,6 +31,9 @@ def managed_events(store, tx, run, events):
                 node = event["payload"]["value"]
                 node["title"] = {"model": "生成", "tool": "执行工具"}.get(node["kind"], "执行任务")
                 node["summary"] = None
+                if node.get("subagent"):
+                    # 子任务名可能来自失权的业务数据，脱敏后也不能通过下钻再次补取。
+                    node["subagent"] = {"name": "子任务"}
             else:
                 meta = original["payload"]
                 event = {

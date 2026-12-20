@@ -16,6 +16,10 @@ import {
   Wrench,
 } from "lucide-react";
 import { executionActive, type ExecutionNode } from "@/contracts/execution-node";
+import { childNodes, descendants } from "@/client/child-trace";
+import { ApiError } from "@/client/request-scope";
+import type { components } from "@/generated/api";
+import { useDocumentSession } from "../shell/session-boundary";
 import { UiCodeBlock } from "./code-block";
 import { withDatabaseQuerySummary } from "./database-query-summary";
 
@@ -40,6 +44,14 @@ const statuses = {
 } satisfies Record<ExecutionNode["status"], string>;
 
 export type ExecutionEntry = Pick<ExecutionNode, "id" | "kind" | "status" | "title" | "summary"> & {
+  child?: {
+    id: string;
+    query: string;
+    runId: string;
+    nodes: readonly ExecutionNode[];
+    cursor: string;
+  };
+  deliveryStatus?: string | null;
   context?: string[];
   input?: string | null;
   output?: string | null;
@@ -53,9 +65,18 @@ export type ExecutionEntry = Pick<ExecutionNode, "id" | "kind" | "status" | "tit
 export function executionEntries(
   nodes: readonly ExecutionNode[],
   active: boolean,
+  trace?: { runId: string; query: string; cursor: string },
 ): ExecutionEntry[] {
   const nodesById = new Map(nodes.map((node) => [node.id, node]));
+  const nested = new Set(
+    trace
+      ? nodes
+          .filter((n) => n.kind === "subagent" && n.subagent?.childRunId)
+          .flatMap((n) => descendants(nodes, n.id).map((child) => child.id))
+      : [],
+  );
   return [...nodes]
+    .filter((n) => !nested.has(n.id))
     .filter(
       (node) =>
         node.kind !== "model" ||
@@ -104,6 +125,12 @@ export function executionEntries(
       const narration = node.detail?.narration;
       const entry: ExecutionEntry = {
         id: node.id,
+        ...(trace && node.subagent?.childRunId
+          ? {
+              child: { ...trace, id: node.subagent.childRunId, nodes },
+              deliveryStatus: node.subagent.deliveryStatus,
+            }
+          : {}),
         kind: node.kind,
         status: !active && executionActive(node) ? "incomplete" : node.status,
         title:
@@ -159,6 +186,10 @@ function EntryLine({ entry }: { entry: ExecutionEntry }) {
           {label}
           {content && ` · ${content.replace(/\s+/g, " ")}`}
         </span>
+        {/* 只用父流已经授权的摘要。子任务收起或详情被拒绝时，不能回填私有轨迹。 */}
+        {entry.kind === "subagent" && entry.summary && entry.summary !== content && (
+          <span className="analysis-child-summary">{entry.summary}</span>
+        )}
         {entry.queryResult && (
           <span className="ui-timeline-query-result">→ {entry.queryResult}</span>
         )}
@@ -167,9 +198,76 @@ function EntryLine({ entry }: { entry: ExecutionEntry }) {
         {spinning && (
           <LoaderCircle className="analysis-loading-spinner" size={13} aria-hidden="true" />
         )}
-        {statuses[entry.status]}
+        {entry.deliveryStatus === "partial"
+          ? "部分完成"
+          : entry.deliveryStatus === "blocked"
+            ? "受阻"
+            : statuses[entry.status]}
       </span>
     </>
+  );
+}
+
+function ChildDetails({ child }: { child: NonNullable<ExecutionEntry["child"]> }) {
+  const api = useDocumentSession();
+  const [attempt, retry] = useState(0);
+  const [data, setData] = useState<components["schemas"]["ChildTrace"] | "denied" | "failed">();
+  const { id, runId, query } = child;
+  useEffect(() => {
+    const controller = new AbortController();
+    let timer: number;
+    async function read() {
+      try {
+        const value = await api.request<components["schemas"]["ChildTrace"]>(
+          "analysis/runs/" + runId + "/children/" + id + "?" + query,
+          "GET",
+          undefined,
+          { signal: controller.signal, retainOnNotFound: true },
+        );
+        if (controller.signal.aborted) return;
+        if (value.runId !== runId || value.childRunId !== id) {
+          setData("denied");
+          return;
+        }
+        setData(value);
+        timer = window.setTimeout(read, 5000);
+      } catch (e) {
+        if (!controller.signal.aborted)
+          setData(e instanceof ApiError && [403, 404].includes(e.status) ? "denied" : "failed");
+      }
+    }
+    void read();
+    return () => {
+      controller.abort();
+      clearTimeout(timer);
+    };
+  }, [api, id, runId, query, attempt]);
+  if (!data) return <p role="status">正在加载执行过程…</p>;
+  if (data === "denied") return <p role="status">此执行过程不可访问</p>;
+  if (data === "failed")
+    return (
+      <p role="alert">
+        暂时无法加载执行过程{" "}
+        <button
+          type="button"
+          onClick={() => {
+            setData(undefined);
+            retry((n) => n + 1);
+          }}
+        >
+          重试
+        </button>
+      </p>
+    );
+  const rows = executionEntries(childNodes(data, child.nodes, child.cursor), true);
+  return rows.length ? (
+    <ol className="analysis-child-trace">
+      {rows.map((e) => (
+        <ExecutionRow key={e.id} entry={e} />
+      ))}
+    </ol>
+  ) : (
+    <p>等待执行进度</p>
   );
 }
 
@@ -177,6 +275,7 @@ function ExecutionRow({ entry }: { entry: ExecutionEntry }) {
   const detailId = useId();
   const [open, setOpen] = useState(false);
   const hasDetail = Boolean(
+    entry.child ||
     entry.thinking ||
     entry.narration ||
     entry.input ||
@@ -206,28 +305,32 @@ function ExecutionRow({ entry }: { entry: ExecutionEntry }) {
         <ChevronDown className="ui-timeline-chevron" size={15} aria-hidden="true" />
       </button>
       <div id={detailId} className="ui-timeline-detail" hidden={!open}>
-        {open && (
-          <>
-            {entry.thinking && <p className="ui-timeline-summary">{entry.thinking}</p>}
-            {entry.narration && (
-              <p className="ui-timeline-summary">
-                {entry.thinking && <span className="ui-timeline-context">说明 · </span>}
-                {entry.narration}
-              </p>
-            )}
-            {entry.summary && <p className="ui-timeline-summary">{entry.summary}</p>}
-            {entry.context?.map((line, index) => (
-              <p key={index} className="ui-timeline-context">
-                {line}
-              </p>
-            ))}
-            {entry.input && (
-              <UiCodeBlock title="调用入参" language={entry.language} code={entry.input} />
-            )}
-            {entry.output && (
-              <UiCodeBlock title="调用结果" language={entry.language} code={entry.output} />
-            )}
-          </>
+        {open && entry.child ? (
+          <ChildDetails key={entry.child.id} child={entry.child} />
+        ) : (
+          open && (
+            <>
+              {entry.thinking && <p className="ui-timeline-summary">{entry.thinking}</p>}
+              {entry.narration && (
+                <p className="ui-timeline-summary">
+                  {entry.thinking && <span className="ui-timeline-context">说明 · </span>}
+                  {entry.narration}
+                </p>
+              )}
+              {entry.summary && <p className="ui-timeline-summary">{entry.summary}</p>}
+              {entry.context?.map((line, index) => (
+                <p key={index} className="ui-timeline-context">
+                  {line}
+                </p>
+              ))}
+              {entry.input && (
+                <UiCodeBlock title="调用入参" language={entry.language} code={entry.input} />
+              )}
+              {entry.output && (
+                <UiCodeBlock title="调用结果" language={entry.language} code={entry.output} />
+              )}
+            </>
+          )
         )}
       </div>
     </li>

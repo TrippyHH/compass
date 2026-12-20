@@ -41,6 +41,7 @@ def compatible_policy(version, digest, *, registry=False):
 
     return version == POLICY_VERSION and (
         digest == POLICY_DIGEST
+        or digest == "d4fc72d6cf4f4a0d400c56ee299f05401875b2cc55b1b4237ad1c59e56d0b2ef"
         # 兼容第 23 课已发布的快照，工具目录会按原代次关闭新能力。
         or digest == "e2b8669717764d1869ba10ae568d713b771d965685b3751580e3a0c26f471b67"
         or digest in LEGACY_POLICY_DIGESTS
@@ -66,6 +67,7 @@ def pin(tx, context, store):
     return {
         "schemaVersion": 1,
         "generation": generation,
+        "answerProtocol": 2 if info.policy_digest == POLICY_DIGEST else 1,
         "policyVersion": POLICY_VERSION,
         "policyDigest": info.policy_digest,
         "manifestDigest": info.manifest_digest,
@@ -246,6 +248,8 @@ def prepare_input(
     run_facts=None,
     preview_only=False,
     optimized=None,
+    goal_anchor=None,
+    child=False,
 ):
     from compass_agent.promptops.template import render
 
@@ -285,6 +289,11 @@ def prepare_input(
         usage.append("shared/tools/schedule-guidance.md")
     if "create_workflow" in names:
         usage.append("shared/fragments/workflow.md")
+    if binding.get("answerProtocol") == 2:
+        if "goal" in names:
+            usage.append("shared/fragments/long-task.md")
+        if "sub_agent" in names:
+            usage.append("shared/fragments/delegation.md")
     paths = list(dict.fromkeys([*profile.paths, *support_paths, *usage]))
     files = exact(tx, binding, paths)
     receipts = [f.receipt() for f in files]
@@ -330,7 +339,7 @@ def prepare_input(
         ]
         dictionary = (
             None
-            if search or binding.get("registry") or binding.get("registryIssue")
+            if child or search or binding.get("registry") or binding.get("registryIssue")
             else catalog.resolve(binding.get("dictionaryDigest"))
         )
         if registry_context and ctx.phase != "identify":
@@ -407,6 +416,16 @@ def prepare_input(
         metric_ids = [m.metric_id for m in selected_metrics]
         metric_sources = used_sources
         profile_skills = list(profile.skills)
+    if child:
+        # 子进程只能看到委派包和宿主提供的只读工具，不拼入父会话、术语或组织资料。
+        messages = list(draft.messages)
+        declared = list(draft.tools)
+        required_positions = (1,)
+    if goal_anchor:
+        # 锚点位于固定前缀中。变更时不能沿用旧的原生推理前缀。
+        position = max((0, organization_position or 0, *required_positions)) + 1
+        messages.insert(position, ChatMessage(role="user", content=goal_anchor))
+        required_positions = (*required_positions, position)
     update: dict = {"messages": messages, "tools": declared}
     if output_schema:
         # The root delivery step formats accepted observations. Reserve its output
@@ -498,6 +517,10 @@ def prepare_input(
             canonical(value.model_dump(mode="json", exclude={"continuation_token"}))
         ).hexdigest(),
     }
+    if binding.get("answerProtocol") == 2:
+        receipt["fixedPrefix"] = max((0, organization_position or 0, *required_positions)) + 1
+        if draft.continuation_token and previous:
+            receipt["fixedPrefix"] = previous.get("fixedPrefix", receipt["fixedPrefix"])
     if search:
         receipt["searchSnapshot"] = {
             k: search.get(k)

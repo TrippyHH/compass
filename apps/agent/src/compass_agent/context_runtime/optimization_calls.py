@@ -85,7 +85,7 @@ class OptimizationCalls:
             self.route.provider_id,
             self.route.binding_version,
             request,
-            min(self.deadline - 1, monotonic() + 10),
+            min(self.deadline - 1, monotonic() + 25),
             fingerprint,
         )
 
@@ -195,7 +195,9 @@ class OptimizationCalls:
                 ):
                     outcome["text"] = result.text.strip()
                 else:
-                    outcome["reason"] = "incomplete"
+                    outcome["reason"] = (
+                        "truncated" if result.finish_reason == "length" else "incomplete"
+                    )
             except ModelInvocationCanceled as exc:
                 raise PhaseCanceled(cleanup_confirmed=exc.cleanup_confirmed) from None
             except (TimeoutError, ModelError) as exc:

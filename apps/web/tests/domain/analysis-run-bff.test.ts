@@ -204,6 +204,55 @@ describe("analysis Session management BFF", () => {
     );
   }
 
+  it("forwards goal actions with the session owner scope and validates revisions", async () => {
+    const url = origin + "/api/web/v1/analysis/sessions/" + sessionId + "/goal/actions";
+    const post = (expectedRevision: number) =>
+      handleDurableAnalysis(
+        new Request(url, {
+          method: "POST",
+          headers: { origin, "content-type": "application/json", "x-csrf-token": csrfToken(token) },
+          body: JSON.stringify({
+            ...scope,
+            requestId,
+            action: "pause",
+            goalId: id(70),
+            expectedRevision,
+          }),
+        }),
+        token,
+      );
+    expect((await post(0)).status).toBe(422);
+    expect(mocks.fetch).not.toHaveBeenCalled();
+    const empty = { goal: null, runId: null, automatic: false };
+    mocks.fetch.mockResolvedValueOnce(Response.json(empty));
+    const res = await post(1);
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual(empty);
+    expect(JSON.parse(mocks.fetch.mock.calls[0][1].body)).toEqual({
+      requestId,
+      action: "pause",
+      goalId: id(70),
+      expectedRevision: 1,
+    });
+  });
+
+  it("rejects a mismatched child trace before returning any data", async () => {
+    const url =
+      origin +
+      "/api/web/v1/analysis/runs/" +
+      runId +
+      "/children/" +
+      id(72) +
+      "?" +
+      new URLSearchParams(scope);
+    mocks.fetch.mockResolvedValueOnce(
+      Response.json({ runId, childRunId: id(73), nodes: [], seq: "0-0" }),
+    );
+    const res = await handleDurableAnalysis(new Request(url), token);
+    expect(res.status).toBeGreaterThanOrEqual(400);
+    expect(await res.text()).not.toContain(id(73));
+  });
+
   it("forwards the submitted constraints and rejects budgets above the Run limits", async () => {
     const submit = (constraints: unknown) =>
       handleDurableAnalysis(

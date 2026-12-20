@@ -14,7 +14,7 @@ export function isDurableAnalysisRoute(route: string, request: Request) {
     route === "analysis/runtime/usage" ||
     /^analysis\/schedules(?:\/|$)/.test(route) ||
     /^analysis\/sessions(?:\/|$)/.test(route) ||
-    /^analysis\/runs\/[^/]+\/(events|pause|resume|decisions|reconcile|waits|timeline|semantic-results|citations)(?:\/|$)/.test(
+    /^analysis\/runs\/[^/]+\/(events|pause|resume|decisions|reconcile|waits|timeline|semantic-results|citations|children)(?:\/|$)/.test(
       route,
     ) ||
     (/^analysis\/runs\/[^/]+\/cancel$/.test(route) &&
@@ -65,16 +65,30 @@ export async function handleDurableAnalysis(request: Request, token: string) {
         contract = "SessionMutation";
         result = "SessionDeleted";
       }
+    } else if (
+      parts.length === 5 &&
+      parts[1] === "sessions" &&
+      parts[3] === "goal" &&
+      parts[4] === "actions" &&
+      request.method === "POST"
+    ) {
+      uuid.parse(parts[2]);
+      contract = "GoalAction";
+      result = "GoalResponse";
     } else if (parts.length === 4 && parts[1] === "sessions") {
       uuid.parse(parts[2]);
-      if (parts[3] === "messages" && request.method === "GET") result = "AgentResponse";
+      if (parts[3] === "goal" && request.method === "GET") result = "GoalResponse";
+      else if (parts[3] === "messages" && request.method === "GET") result = "AgentResponse";
       else if (parts[3] === "context-reset" && request.method === "POST") {
         contract = "ControlCommand";
         result = "ControlReceipt";
       }
     } else if (parts[1] === "runs") {
       uuid.parse(parts[2]);
-      if (parts[3] === "citations" && request.method === "GET" && parts.length === 4)
+      if (parts[3] === "children" && parts.length === 5 && request.method === "GET") {
+        uuid.parse(parts[4]);
+        result = "ChildTrace";
+      } else if (parts[3] === "citations" && request.method === "GET" && parts.length === 4)
         result = "RunCitations";
       else if (parts[3] === "citations" && request.method === "GET" && parts.length === 5) {
         uuid.parse(parts[4]);
@@ -292,6 +306,10 @@ export async function handleDurableAnalysis(request: Request, token: string) {
     );
     if (!isModelContract(result, data)) reject("unavailable");
     if (result === "AgentResponse") agentResponse(data);
+    if (result === "ChildTrace") {
+      const trace = data as { runId: string; childRunId: string };
+      if (trace.runId !== parts[2] || trace.childRunId !== parts[4]) reject("unavailable");
+    }
     return Response.json(data, { status: upstream.status, headers });
   } catch (error) {
     return errorResponse(error);

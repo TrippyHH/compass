@@ -434,10 +434,22 @@ class RunService(RuntimeTurn):
         if (
             context.purpose == "chat"
             and "database" in capabilities
-            and binding.get("policyDigest") == POLICY_DIGEST
+            and binding.get("policyDigest")
+            in (POLICY_DIGEST, "d4fc72d6cf4f4a0d400c56ee299f05401875b2cc55b1b4237ad1c59e56d0b2ef")
             and (snapshot is None or "read_tool_result" in snapshot)
         ):
             capabilities = capabilities | {"read_tool_result"}
+        if (
+            journal
+            and self.autonomy_profiles is not None
+            and context.purpose == "chat"
+            and not getattr(journal, "scheduled", False)
+            and getattr(getattr(journal, "store", None), "scheduler", None)
+            and binding.get("answerProtocol") == 2
+            and not search
+            and (snapshot is None or "goal" in snapshot)
+        ):
+            capabilities = capabilities | {"goal"}
         catalog = CatalogContext(
             frozenset(capabilities),
             documents=documents,

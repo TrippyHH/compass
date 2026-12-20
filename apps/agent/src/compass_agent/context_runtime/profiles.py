@@ -154,6 +154,8 @@ def enumerate_usages(policy_version=POLICY_VERSION) -> tuple[PathUsage, ...]:
         raise ValueError("incompatible context policy")
     return (
         PathUsage(BASE),
+        PathUsage("shared/fragments/long-task.md"),
+        PathUsage("shared/fragments/delegation.md"),
         PathUsage("shared/fragments/context-results.md"),
         PathUsage("shared/fragments/search-protocol.md"),
         *(PathUsage(p["path"]) for p in ASSEMBLY["searchPacks"].values()),
@@ -188,7 +190,7 @@ def resolve_profile(
 ) -> Profile:
     stage_tools = {
         "identify": frozenset(),
-        "plan": frozenset({"todo_write"}),
+        "plan": frozenset({"todo_write", "goal"}),
         "query": None,
         "analyze": None,
         "generate": frozenset(),

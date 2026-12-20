@@ -517,6 +517,8 @@ class RuntimeTurn(AgentExecutor):
             dispatch,
             budget=budget,
             publish_text=publish_text,
-            model_timeout=None if search else 25,
+            model_timeout=None
+            if search or (managed and journal.context_binding.get("answerProtocol") == 2)
+            else 25,
             handle_incomplete=handle_incomplete,
         )

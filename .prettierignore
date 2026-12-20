@@ -1,5 +1,6 @@
 # Dependencies, caches, build output, and generated contracts.
 node_modules/
+.pnpm-store/
 .venv/
 .next/
 .next-e2e/

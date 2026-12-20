@@ -22,7 +22,7 @@ from compass_agent.runtime.entities import AgentMessage, AgentRun, AgentSession
 from compass_agent.runtime.journal import ExecutionJournal
 from compass_agent.runtime.service import RunService
 from compass_agent.runtime.session_management import update_session
-from compass_agent.runtime.store import RuntimeStore
+from compass_agent.runtime.store import RuntimeStore, public_run
 from compass_agent.schemas import SessionMutation
 from compass_agent.settings import get_settings
 from compass_agent.tools.batch import dispatch_batch
@@ -83,23 +83,27 @@ def turn(store, session_id, ordinal=1):
                     updated_at=now,
                 )
             )
-        tx.add(
-            AgentRun(
-                id=ctx.run_id,
-                session_id=session_id,
-                request_id=uuid4(),
-                ordinal=ordinal,
-                status="running",
-                execution_epoch=epoch,
-                config_snapshot={
-                    "contextRuntime": {"policyDigest": POLICY_DIGEST, "generation": 1},
-                    "context": ctx.trusted.model_dump(mode="json"),
-                    "command": run_command().model_dump(mode="json", by_alias=True),
-                },
-                public_view={"schemaVersion": 1, "run": {"status": "running"}, "objects": {}},
-                created_at=now,
-            )
+            # PostgreSQL 立即校验外键，先写入会话和父 Run，再创建消息。
+            tx.flush()
+        run = AgentRun(
+            id=ctx.run_id,
+            session_id=session_id,
+            request_id=uuid4(),
+            ordinal=ordinal,
+            status="running",
+            execution_epoch=epoch,
+            config_snapshot={
+                "contextRuntime": {"policyDigest": POLICY_DIGEST, "generation": 1},
+                "context": ctx.trusted.model_dump(mode="json"),
+                "command": run_command().model_dump(mode="json", by_alias=True),
+            },
+            public_view={},
+            created_at=now,
         )
+        tx.add(run)
+        tx.flush()
+        # 与实际提交共用版本化快照，审批与取消事件由真实投影器按版本顺序合入。
+        run.public_view = {"schemaVersion": 1, "run": public_run(run), "objects": {}}
         for i, role in enumerate(("user", "assistant"), 1):
             tx.add(
                 AgentMessage(
@@ -124,7 +128,7 @@ def turn(store, session_id, ordinal=1):
         with store.transaction() as tx:
             _, run = store.lock(tx, ctx.run_id)
             run.status, run.finished_at = "completed", datetime.now(UTC)
-            run.public_view = {**run.public_view, "run": {"status": "completed"}}
+            run.public_view = {**run.public_view, "run": public_run(run)}
             source_access.save_private(store, tx, run, "final-answer", {"text": "已查询"}, None)
     finally:
         current_execution.reset(token)

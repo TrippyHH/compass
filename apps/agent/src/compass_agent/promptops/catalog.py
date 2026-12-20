@@ -149,6 +149,8 @@ def member_usages(version=None):
                 "plan-required",
                 "tool-limit",
                 "workflow",
+                "long-task",
+                "delegation",
             ),
         ),
         ("support/context", "上下文选择与交接", ("selection", "compaction")),

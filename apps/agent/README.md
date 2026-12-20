@@ -5,7 +5,7 @@
 从工程根运行 `pnpm dev -F agent`，统一加载根 `.env`。本目录 `turbo.json` 为构建和静态检查声明 Python 工具链缓存指纹；开发、迁移及 seed 不缓存。
 
 - `/healthz`：进程存活，无数据库依赖。
-- `/readyz` 检查数据库版本 0018、运行表、模型与数据连接、工作流资产和提示词表。迁移、Runtime 密钥、Redis、运行协议或共享策略检查失败时返回 503。
+- `/readyz` 检查数据库版本 0019、运行表、模型与数据连接、工作流资产和提示词表。迁移、Runtime 密钥、Redis、运行协议或共享策略检查失败时返回 503。
 - `/v1/demo/overview`：固定合成数据聚合；默认关闭，启用后仍只读。空数据或数据库故障返回 503。
 
 Feature 993 增加进程内 LLM Runtime、平台模型 Provider 配置、能力测试和 Chat 调用。`models/` 拥有配置与元记录，`llm/` 统一参数、适配器、结果和错误；`api/models.py` 提供内部 HTTP 入口。账户、租户与权限由 Web / BFF 拥有，每次调用先完成短事务鉴权，再携服务令牌及可信上下文调用 Agent。Agent 校验上下文与 Provider 状态，不访问 Web 业务表。Feature 989 在此基础上增加进程内 Run / Step、顺序 ReAct、固定 Retail 查询、SSE 进度、CSV 与在途终止；第 16～18 课补充计划预算、Workflow、统一工具调度、MCP 与独立 Sandbox；第 19 课接入持久 Session/Run、Redis 投影与人工确认，见 [运行说明](../../docs/lesson-19-durable-runtime.md)。
@@ -63,7 +63,7 @@ Base URL 可留空使用 SDK 默认端点；自定义端点须在 `COMPASS_MODEL
 
 主生成最多两次尝试，分类/诊断/决策各一次；整轮 Chat 共用 180 秒父期限。进程默认 K=8、N=32。已输出片段的中断不自动重试，失败片段不进入后续上下文；取槽后到期正常形成超时摘要，关闭未确认时隔离执行槽。
 
-平台管理员的 `/v1/models/reliability/scenarios` 和 `/v1/models/reliability/runs` 提供固定模拟演示，运行真实 SDK/Runtime/执行器，无真实供应商出站或业务表写入。入口由 BFF 平台权限及可信上下文保护；运行每进程最多一个、最多 20 条调用/20 秒。详见 [演示模块](src/compass_agent/reliability/README.md)。可靠性摘要由 0004 引入，当前数据库版本为 0018，升级和恢复见 [agent/main](db/main/README.md)。
+平台管理员的 `/v1/models/reliability/scenarios` 和 `/v1/models/reliability/runs` 提供固定模拟演示，运行真实 SDK/Runtime/执行器，无真实供应商出站或业务表写入。入口由 BFF 平台权限及可信上下文保护；运行每进程最多一个、最多 20 条调用/20 秒。详见 [演示模块](src/compass_agent/reliability/README.md)。可靠性摘要由 0004 引入，当前数据库版本为 0019，升级和恢复见 [agent/main](db/main/README.md)。
 
 ## 第 14 课调用观测
 
@@ -142,3 +142,9 @@ Agent 在受理时固定工作区的发布清单。正式查询通过 Registry �
 JEV 复用路由的 `COMPASS_ROUTING_JEV_PROVIDER_ID`。在 `COMPASS_AUTONOMY_MODEL_PROFILES` 中增加 `kind=decision` 档案，填写与路由一致的 `provider_id`、`binding_version`、`sdk_model`（JEV 的 API 模型名）和 `api_base`，以及供应商确认的 `input_tokens`、`output_tokens` 上界与 `input_microusd`、`output_microusd` 费率。已有生成模型档案默认使用 `kind=generate`。无判定档案、共享背景超窗或判定失败时保留未判断轮，主请求仍按容量决定是否摘要。
 
 在仓库根运行 `uv run --locked pytest apps/agent/tests/test_context_optimization.py -q` 验证分批、换题、摘要差集、预算与重放。两张普通 Chat 题卡的操作步骤见[课堂练习](../../examples/showcases/lesson-24-context-selection/README.md)。
+
+## 长任务和委派
+
+在具备上下文运行时、调度器和自主预算的普通 Chat 中，当前发布的提示词代次可使用目标工具。旧代次沿用原工具目录。部署时先完成 [0019 数据库迁移](db/main/README.md) 和提示词同步。仅在会话本人确认后，消费者按会话锁和目标版本提交下一轮。等待审批、暂停、预算耗尽、取消、完成或连续三轮无进展时停止自动提交。
+
+[目标与委派工具](src/compass_agent/tools/README.md)说明输入和复用边界。[离线对比](../../examples/showcases/lesson25_context_strategies/README.md)可独立运行。长任务专项测试位于 tests/test_goal.py 和 tests/test_goal_integration.py，后者使用专用 PostgreSQL 测试库。

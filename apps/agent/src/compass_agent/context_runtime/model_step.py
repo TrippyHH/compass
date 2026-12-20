@@ -14,11 +14,11 @@ from compass_agent.context_runtime.pipeline import (
 )
 from compass_agent.context_runtime.semantics import report_variables
 from compass_agent.execution_context import execution_path
+from compass_agent.execution_context import finish_local_read as finish_context_read
 from compass_agent.llm.contracts import AgentCallResponse
 from compass_agent.models.errors import ModelError
 from compass_agent.observability.privacy import SKILL_LABELS, tool_label
 from compass_agent.schemas import RUN_STREAM_LIMITS, GenerateInput, ModelTokenLimits
-from compass_agent.tools.contracts import PhaseCanceled
 
 
 def model_limits(route, budget):
@@ -132,18 +132,6 @@ def observe_failure(root, binding, phase, error):
             span.complete("failed", code)
 
 
-async def finish_context_read(read):
-    """Drain scoped metadata and source-recording work before reporting a clean cancellation."""
-    task = asyncio.create_task(read)
-    try:
-        return await asyncio.shield(task)
-    except asyncio.CancelledError:
-        # No provider or business tool has started. Wait for the local transaction/HTTP
-        # reader to finish so a timed-out model phase cannot leave a detached operation.
-        await asyncio.gather(task, return_exceptions=True)
-        raise PhaseCanceled(cleanup_confirmed=True) from None
-
-
 async def call_model(journal, executor, step, draft, route, trusted, control, budget, emit):
     from compass_agent.context_runtime.source_access import check_run_sources, read_capabilities
 
@@ -175,7 +163,8 @@ async def call_model(journal, executor, step, draft, route, trusted, control, bu
         issue = binding.get("registryIssue") or getattr(journal, "registry_issue", None)
         registry_context = {"items": [], "resolution": issue} if issue else None
         if not issue and (
-            (binding.get("registry") or binding.get("glossary"))
+            not child
+            and (binding.get("registry") or binding.get("glossary"))
             and not draft.continuation_token
             and phase != "identify"
         ):
@@ -231,6 +220,22 @@ async def call_model(journal, executor, step, draft, route, trusted, control, bu
 
     inputs = await finish_context_read(read_inputs())
     previous = journal.context_receipts.get(path)
+    anchor = None
+    if inputs is not None and path == "root" and getattr(journal, "goal_bound", False):
+        from compass_agent.goal.anchor import assemble
+
+        anchor = await finish_context_read(asyncio.to_thread(assemble, journal, trusted, budget))
+        if draft.continuation_token:
+            # 仅按上次宿主回执去掉固定前缀。用户文本即使以 <goal_anchor 开头也必须保留。
+            fixed = (previous or {}).get("fixedPrefix", 1)
+            draft = draft.model_copy(
+                update={
+                    "messages": draft.messages[fixed:],
+                    "continuation_token": None,
+                    "thinking": False,
+                    "reasoning_effort": None,
+                }
+            )
     frame = {}
     fresh = False
 
@@ -319,7 +324,7 @@ async def call_model(journal, executor, step, draft, route, trusted, control, bu
             permitted,
             journal.store.metric_catalog,
             registry_context=registry_context,
-            run_facts=getattr(journal, "prompt_facts", None),
+            run_facts=None if child else getattr(journal, "prompt_facts", None),
             variables={
                 **report_variables(
                     journal.context_questions.get(path, ""),
@@ -337,6 +342,8 @@ async def call_model(journal, executor, step, draft, route, trusted, control, bu
             question=journal.context_questions.get(path),
             support_paths=support,
             preview_only=preview_only,
+            goal_anchor=anchor,
+            child=child,
             optimized=optimized,
         )
         if preview_only:

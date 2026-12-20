@@ -67,3 +67,9 @@ Runtime 默认工具集为空。产品入口 compass_definition() 装配 todo、
 ## 验证
 
 从仓库根运行 pnpm lint -F agent、pnpm typecheck -F agent、pnpm test -F agent 和 pnpm build -F agent。test_tool_catalog.py 检查目录和注册一致性；test_showcase_isolation.py 检查默认清单、请求边界和实际构建的 wheel；test_generic_database_integration.py 使用独立 PostgreSQL、真实 Sandbox 和 Redis 验证查询、授权输入及审批恢复。
+
+## 会话目标与只读子任务
+
+- goal 仅由主模型调用，须独立成批。propose 提交目标、验收项、约束与预算，使用现有审批通道等待本人确认。修改时同时传 goalId 和 expectedRevision。record 记入结论、待办、完成待办与失败记录。complete 要求当前版本，缺证据或存在必需待办时返回缺口。block 记录需要用户决定的原因。
+- sub_agent 接受原有 prompt 或最多四个 tasks，同一调用最多两个子进程并发。子任务按输入引用构造受限上下文，工具与连接只能缩小父级范围。report_to_parent 由宿主单独注入，不能被主模型或工作流直接调用。progress 更新摘要，final 提交一次交付。未结构化结束按部分完成处理。
+- database_query、query_metric 和 python_analysis 的有界回执可用于目标账本。查询复用会重验来源、授权与连接修订号，签发本轮证据。临时来源仅限当前执行租约。Python 写入须成功接收产物后才记为完成，重复请求复用完成记录。

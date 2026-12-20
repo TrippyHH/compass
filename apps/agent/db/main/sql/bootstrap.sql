@@ -1,7 +1,7 @@
 -- Generated from Agent Alembic migrations; do not edit.
--- owner=agent/main; feature=974; PostgreSQL 17; from=empty; to=0018
+-- owner=agent/main; feature=969; PostgreSQL 17; from=empty; to=0019
 -- Apply through db:apply-sql after provision and ownership/version/checksum checks.
--- Single transaction; remove verified duplicate manifest rows; restore verified backup to a new owned database.
+-- Single transaction; additive schema; restore verified backup to a new owned database.
 BEGIN;
 CREATE TABLE alembic_version (
     version_num VARCHAR(32) NOT NULL,
@@ -1055,6 +1055,42 @@ LOCK TABLE semantic_run_binding IN SHARE MODE;
 DROP TABLE semantic_run_binding;
 
 UPDATE alembic_version SET version_num='0018' WHERE alembic_version.version_num = '0017';
+
+-- Running upgrade 0018 -> 0019
+
+CREATE TABLE agent_goal (
+            id uuid PRIMARY KEY,
+            session_id uuid NOT NULL REFERENCES agent_session(id),
+            revision integer NOT NULL, status text NOT NULL,
+            reason_code varchar(40), contract jsonb NOT NULL, budget jsonb NOT NULL,
+            runtime_state jsonb NOT NULL, rounds_started integer NOT NULL,
+            tokens_used bigint NOT NULL, cost_used_microusd bigint NOT NULL,
+            ledger_revision integer NOT NULL, last_settled_ordinal integer NOT NULL,
+            retry_after timestamptz, created_at timestamptz NOT NULL,
+            updated_at timestamptz NOT NULL, ended_at timestamptz,
+            CONSTRAINT ck_goal_status CHECK (status IN
+                ('active','paused','blocked','budget_limited','completed','canceled')),
+            CONSTRAINT ck_goal_counts CHECK (revision>0 AND rounds_started>=0
+                AND tokens_used>=0 AND cost_used_microusd>=0 AND ledger_revision>=0
+                AND last_settled_ordinal>=0)
+        );
+
+CREATE UNIQUE INDEX uq_agent_goal_open ON agent_goal(session_id) WHERE status IN ('active','paused','blocked','budget_limited');
+
+CREATE INDEX ix_agent_goal_open_status ON agent_goal(status) WHERE status IN ('active','paused','blocked','budget_limited');
+
+CREATE TABLE agent_goal_entry (
+            goal_id uuid NOT NULL REFERENCES agent_goal(id),
+            entry_key varchar(200) NOT NULL, kind varchar(16) NOT NULL,
+            status varchar(16) NOT NULL, private_body bytea NOT NULL,
+            updated_at timestamptz NOT NULL, PRIMARY KEY(goal_id,entry_key),
+            CONSTRAINT ck_goal_entry_kind CHECK (kind IN
+                ('query','effect','conclusion','todo','failure','delivery')),
+            CONSTRAINT ck_goal_entry_status CHECK (status IN
+                ('open','done','stale','conflict','dropped'))
+        );
+
+UPDATE alembic_version SET version_num='0019' WHERE alembic_version.version_num = '0018';
 REVOKE ALL ON ALL TABLES IN SCHEMA public FROM PUBLIC;
 GRANT SELECT, INSERT, UPDATE ON demo_daily_sales TO compass_agent_runtime;
 GRANT SELECT ON alembic_version TO compass_agent_runtime;
@@ -1087,5 +1123,6 @@ GRANT SELECT, UPDATE (generation,last_snapshot_no) ON prompt_head TO compass_age
 GRANT USAGE ON SEQUENCE prompt_generation_id_seq TO compass_agent_runtime;
 GRANT SELECT, INSERT ON semantic_metric_offer TO compass_agent_runtime;
 GRANT UPDATE(status,private_payload) ON semantic_metric_offer TO compass_agent_runtime;
-COMMENT ON TABLE alembic_version IS 'compass:agent/main;sources={"0001": "9513f1fcaa4a4f65d43e3942745c4e794dab30b10425d31be26c427dc379d1ac", "0002": "98c56506d80e00c70a9ff542ea252d0e51fbf6aae310e61b9e21ae0dd2b72202", "0003": "fca5d24e5ec8a8d83e3e2195a42c0842e2768111b46e3046897e9e9bde199c08", "0004": "0de305dc970161bc065373d077f441277e2d2094e21e819e3f76692a74e646cb", "0005": "468a7d8025c6f10ba13c8000ced21061df5c7801f42a1d56a839471efb335f1b", "0006": "766151447cb24d33194e792156d8844eb6a20916201547089fe19c6f14f10fad", "0007": "630ab76dbf04b8b55d21b35c7befea8d4a5b7b1d191aaa721851804d356364cd", "0008": "05accae62e4747b875a9ac58757c74d068b6440ec3235c0b56059bbadf8d8b9a", "0009": "8d13979b8334ec228e9866444ef5be407f918e639b449e05765b1e1824a73528", "0010": "1ff54134ba93bdcdd35ef723c11a4bb788dc8938f1a7820681217597bf757e76", "0011": "86d1068cfaa7d78c7fde00b91f9d1308e904591b464f335507af8bfc1b5e7950", "0012": "5260c371a96a73006a9ef3cce698b7912aa9bf0f753e67d87298511ee1b8c302", "0013": "fb388e9deb8f6f9311596742b7d0b45e838fb3642f1433429b9aeffd4dceb7ac", "0014": "26a9d717852a4670de56ec5f8fb87a894b0952831f7b5dc5cfaa8d37046e4059", "0015": "74ebf595a7953b7cb74b6d10017e0cbeea7b757761f79d73fdf1952e76fe0d0b", "0016": "86df24acad54e6d13460aff8bcf98cb62be4b63d3e88e36051e385851378d63b", "0017": "104e4ef6551e47f67eb1f87bd7fd8aa5fab5b9c2efa5a248360b550912083812", "0018": "b816e6380cc49497c28bb5aff9ff07e7bf0fcbbf30fe8df81c50178d3f7c8193"}';
+GRANT SELECT, INSERT, UPDATE ON agent_goal, agent_goal_entry TO compass_agent_runtime;
+COMMENT ON TABLE alembic_version IS 'compass:agent/main;sources={"0001": "9513f1fcaa4a4f65d43e3942745c4e794dab30b10425d31be26c427dc379d1ac", "0002": "98c56506d80e00c70a9ff542ea252d0e51fbf6aae310e61b9e21ae0dd2b72202", "0003": "fca5d24e5ec8a8d83e3e2195a42c0842e2768111b46e3046897e9e9bde199c08", "0004": "0de305dc970161bc065373d077f441277e2d2094e21e819e3f76692a74e646cb", "0005": "468a7d8025c6f10ba13c8000ced21061df5c7801f42a1d56a839471efb335f1b", "0006": "766151447cb24d33194e792156d8844eb6a20916201547089fe19c6f14f10fad", "0007": "630ab76dbf04b8b55d21b35c7befea8d4a5b7b1d191aaa721851804d356364cd", "0008": "05accae62e4747b875a9ac58757c74d068b6440ec3235c0b56059bbadf8d8b9a", "0009": "8d13979b8334ec228e9866444ef5be407f918e639b449e05765b1e1824a73528", "0010": "1ff54134ba93bdcdd35ef723c11a4bb788dc8938f1a7820681217597bf757e76", "0011": "86d1068cfaa7d78c7fde00b91f9d1308e904591b464f335507af8bfc1b5e7950", "0012": "5260c371a96a73006a9ef3cce698b7912aa9bf0f753e67d87298511ee1b8c302", "0013": "fb388e9deb8f6f9311596742b7d0b45e838fb3642f1433429b9aeffd4dceb7ac", "0014": "26a9d717852a4670de56ec5f8fb87a894b0952831f7b5dc5cfaa8d37046e4059", "0015": "74ebf595a7953b7cb74b6d10017e0cbeea7b757761f79d73fdf1952e76fe0d0b", "0016": "86df24acad54e6d13460aff8bcf98cb62be4b63d3e88e36051e385851378d63b", "0017": "104e4ef6551e47f67eb1f87bd7fd8aa5fab5b9c2efa5a248360b550912083812", "0018": "b816e6380cc49497c28bb5aff9ff07e7bf0fcbbf30fe8df81c50178d3f7c8193", "0019": "70421c65525d5bcf6d80edd275420aafd4de2c70f50705d03638b0a35303328f"}';
 COMMIT;

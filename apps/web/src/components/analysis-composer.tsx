@@ -15,6 +15,8 @@ import {
   type RunConstraints,
   type WorkflowAssetRef,
 } from "@/client/analysis-run";
+import { useAnalysisGoal } from "@/client/analysis-goal";
+import { AnalysisGoalPanel } from "./analysis-goal-panel";
 import { notifySessionsChanged } from "@/client/analysis-sessions";
 import { requestDurableControl, useDurableConversation } from "@/client/durable-analysis";
 import type { components } from "@/generated/api";
@@ -106,7 +108,19 @@ export function AnalysisComposer({
     attachmentError ||
     (conversation.missing ? "原会话已找不到，发送消息将开启新会话。" : conversation.error);
   const { turns } = conversation;
-  const busy = accepting || navigating || conversation.loading || Boolean(conversation.active);
+  const goalState = useAnalysisGoal(
+    api,
+    allowed && !conversation.missing ? sessionId : null,
+    workflowScope,
+    turns.at(-1)?.id,
+    turns.at(-1)?.runStatus,
+    conversation.reload,
+  );
+  const busy =
+    accepting ||
+    navigating ||
+    conversation.loading ||
+    Boolean(conversation.active && !goalState.automatic);
   const workflowPluginHref = payload.session.navigation.find(
     (item) => item.id === "plugins-workflows",
   )?.href;
@@ -276,6 +290,7 @@ export function AnalysisComposer({
           return;
         }
       }
+      if (goalState.automatic) await goalState.act("interrupt");
       const result = await api.request<components["schemas"]["SessionAccepted"]>(
         "analysis/sessions/submit",
         "POST",
@@ -441,6 +456,16 @@ export function AnalysisComposer({
         <AnalysisTodoPanel key={dockTurn.id} plan={dockTurn.plan} onFocusReturn={focusInput} />
       )}
       <div className="analysis-composer-dock" ref={composerDock}>
+        <AnalysisGoalPanel
+          state={goalState}
+          edit={() => {
+            setQuestion((previous) =>
+              previous.startsWith("修改目标：") ? previous : "修改目标：" + previous,
+            );
+            api.setDirty(true);
+            input.current?.focus();
+          }}
+        />
         <form ref={form} className="analysis-composer" data-editor onSubmit={send}>
           {constraints && (
             <fieldset className="analysis-run-constraints" disabled={busy}>
@@ -509,7 +534,13 @@ export function AnalysisComposer({
             aria-label="分析问题"
             aria-keyshortcuts="Enter"
             aria-describedby={attachments.length ? "analysis-attachment-notice" : undefined}
-            placeholder={busy ? "Compass 正在分析…" : "给 Compass 发送消息"}
+            placeholder={
+              goalState.automatic
+                ? "发送消息会先停下当前这一轮"
+                : busy
+                  ? "Compass 正在分析…"
+                  : "给 Compass 发送消息"
+            }
             value={question}
             onChange={(event) => {
               setQuestion(event.target.value);

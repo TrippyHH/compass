@@ -10,6 +10,8 @@ from dataclasses import asdict, replace
 from uuid import uuid5
 
 from compass_agent.execution_context import current_execution, execution_scope, recorded
+from compass_agent.goal import handoff
+from compass_agent.goal.contracts import REPORT, Progress
 from compass_agent.harness.autonomy import AutonomyStopped
 from compass_agent.harness.contracts import RunFailure, Step, ToolResult
 from compass_agent.harness.subagent_process import FRAME_LIMIT, MAX_STEPS
@@ -38,35 +40,126 @@ def _tool_observation(result):
 class SubAgent:
     def __init__(self, bindings):
         self.bindings = bindings
-        self.model_lock = asyncio.Lock()
+        self.slots = asyncio.Semaphore(2)
 
-    async def run(self, prompt, context, *, group=None, identifier=None):
+    async def delegate(self, tasks, context, group):
+        parent = self.bindings.budget
+        if not parent.can_slice([t.max_steps for t in tasks[:2]]):
+            raise ToolRejected("delegation_budget_exceeded")
+        journal = current_execution.get()
+        if journal:
+            entry = self.bindings.runtime.registry.entries.get("database_query")
+            context = replace(
+                context, allowed_connections=entry.connection_ids if entry else frozenset()
+            )
+        packages = await asyncio.to_thread(handoff.packages, journal, context, tasks)
+
+        async def one(i, task):
+            data, connections = packages[i]
+            # 省略工具时沿用父任务的只读范围，显式空数组表示仅处理交接材料。
+            names = (
+                frozenset(task.tools)
+                if "tools" in task.model_fields_set
+                else CHILD_TOOLS.intersection(context.visible_names)
+            )
+            scoped = replace(context, visible_names=names, allowed_connections=connections)
+            async with self.slots:
+                return await self.run(
+                    json.dumps(data, ensure_ascii=False, sort_keys=True),
+                    scoped,
+                    group=group,
+                    index=i,
+                    task=task,
+                )
+
+        # 返回顺序与委派顺序一致，取消父任务时等待所有子进程退出。
+        children = [asyncio.create_task(one(i, t)) for i, t in enumerate(tasks)]
+        try:
+            return {"deliveries": await asyncio.gather(*children)}
+        finally:
+            for future in children:
+                if not future.done():
+                    future.cancel()
+            await asyncio.gather(*children, return_exceptions=True)
+
+    async def run(self, prompt, context, *, group=None, identifier=None, index=None, task=None):
         trace = self.bindings.state.trace
         journal = current_execution.get()
-        parent = None
-        prepared = None
-        owns_node = identifier is None
         key = f"subagent:{context.step_id}:{context.call_id}"
-        if journal:
-            prepared = await journal.subagent_begin(key, prompt, context.step_id)
-            parent = journal.parent.set(prepared[0])
+        if index is not None:
+            key += f":{index}"
+        prepared = await journal.subagent_begin(key, prompt, context.step_id) if journal else None
+        cid = prepared[0] if prepared else uuid5(context.step_id, key)
+        child = handoff.ChildSession(
+            str(cid),
+            task.name if task else "子 Agent",
+            task.max_steps if task else 3,
+            structured=task is not None,
+        )
+        descriptor = ExecutionSubAgent(
+            name=child.name, taskName=child.name, childRunId=child.child_id
+        )
+        if trace:
+            if identifier is None:
+                identifier = trace.start(
+                    "subagent",
+                    child.name,
+                    subagent=descriptor,
+                    **({"parentId": group} if group else {}),
+                )
+            else:
+                trace.update(identifier, subagent=descriptor)
+        parent = journal.parent.set(cid) if journal else None
         try:
             with execution_scope(key):
-                if trace and identifier is None:
-                    identifier = trace.start(
-                        "subagent",
-                        "子 Agent",
-                        subagent=ExecutionSubAgent(name="子 Agent"),
-                        **({"parentId": group} if group else {}),
+                if prepared and prepared[2] is not None:
+                    value = prepared[2]["result"]
+                else:
+                    reason = "natural_end"
+                    answer = ""
+                    try:
+                        with self.bindings.budget.child_budget(steps=child.max_steps) as budget:
+                            answer = await self._process(
+                                prompt,
+                                replace(context, budget=budget, call_id=str(cid)),
+                                identifier,
+                                child,
+                            )
+                        if child.returned:
+                            reason = "returned"
+                    except AutonomyStopped:
+                        reason = "budget"
+                    except ToolRejected as exc:
+                        reason = "step_limit" if exc.code == "step_limit" else "error"
+                    if not child.structured and reason != "natural_end":
+                        raise ToolRejected("subagent_incomplete")
+                    value = handoff.delivery(child, answer, reason)
+                    if journal:
+                        await journal.host_result(prepared, value, notify=False)
+                await asyncio.to_thread(handoff.merge, journal, context, child, value)
+                if trace and identifier:
+                    trace.finish(
+                        identifier,
+                        "failed" if value["status"] == "failed" else "completed",
+                        # 轨迹只展示可见结论或固定失败文案，不把底层异常正文发到页面。
+                        summary=(
+                            value["answer"]
+                            or {
+                                "budget": "子任务预算已用尽",
+                                "step_limit": "子任务已达步数上限",
+                                "error": "子任务执行失败，未能交回结果",
+                            }.get(value["reason"], "子任务未交回结论")
+                        )[:512],
+                        subagent=descriptor.model_copy(update={"delivery_status": value["status"]}),
                     )
-                result = await self._process(prompt, context, identifier)
-                if journal:
-                    await journal.host_result(prepared, result, notify=False)
-                if trace and identifier and owns_node:
-                    trace.finish(identifier, "completed")
-                return result
+                # 保持旧工作流按 answer 反序列化时的响应形状。
+                if not child.structured:
+                    if value["status"] == "failed":
+                        raise ToolRejected("subagent_incomplete")
+                    return {"answer": value["answer"]}
+                return value
         except BaseException as error:
-            if trace and identifier and owns_node:
+            if trace and identifier:
                 trace.finish(
                     identifier,
                     "canceled" if isinstance(error, asyncio.CancelledError) else "failed",
@@ -76,7 +169,7 @@ class SubAgent:
             if journal and parent is not None:
                 journal.parent.reset(parent)
 
-    async def _process(self, prompt, context, node_id):
+    async def _process(self, prompt, context, node_id, child):
         from compass_agent.prompt_assets import prompt_text
         from compass_agent.schemas import RUN_STREAM_LIMITS
 
@@ -86,6 +179,8 @@ class SubAgent:
         trace = bindings.state.trace
         names = CHILD_TOOLS.intersection(context.visible_names)
         declarations = runtime.registry.definitions(names)
+        if child.structured:
+            declarations.append(handoff.report_tool())
         process = await asyncio.create_subprocess_exec(
             sys.executable,
             "-I",
@@ -113,10 +208,11 @@ class SubAgent:
             await writer.drain()
 
         try:
-            # Child attempts share the parent budget. Serialize model calls across children.
+            # 每个子进程独占预算切片，宿主仍逐次验证工具调用。
             await send(
                 {
                     "prompt": prompt,
+                    "maxSteps": child.max_steps,
                     "system": "\n".join(
                         (
                             prompt_text("support/subagent/analysis.md"),
@@ -138,11 +234,13 @@ class SubAgent:
                 frame = json.loads(line)
                 kind = frame["type"]
                 if kind == "done" and steps:
-                    return {"answer": bindings.executor._final_answer(frame["answer"])}
+                    return bindings.executor._final_answer(frame["answer"])
                 if kind == "error":
-                    raise ToolRejected("subagent_incomplete")
+                    raise ToolRejected(
+                        "step_limit" if frame.get("code") == "step_limit" else "subagent_incomplete"
+                    )
                 index = frame["index"]
-                if type(index) is not int or not 1 <= index <= MAX_STEPS:
+                if type(index) is not int or not 1 <= index <= min(child.max_steps, MAX_STEPS):
                     raise ToolRejected("subagent_protocol_error")
                 if kind == "model" and index == len(steps) + 1:
                     request = GenerateInput.model_validate(frame["request"])
@@ -166,7 +264,28 @@ class SubAgent:
                     ) != tuple(calls):
                         raise ToolRejected("subagent_protocol_error")
                     steps[index] = (step, model_node, ())
-                    await send(await self._tools(step, model_node, tuple(calls), context, names))
+                    reports = [c for c in calls if c.function.name == "report_to_parent"]
+                    if reports:
+                        if not child.structured or len(calls) != 1:
+                            raise ToolRejected("invalid_report_batch")
+                        report = REPORT.validate_json(reports[0].function.arguments)
+                        if isinstance(report, Progress):
+                            if index >= child.max_steps:
+                                raise ToolRejected("step_limit")
+                            if trace and node_id:
+                                trace.update(node_id, summary=report.summary)
+                            await send(
+                                [asdict(ToolResult(reports[0].id, "ok", '{"received":true}'))]
+                            )
+                        else:
+                            child.returned = report.result
+                            if trace and model_node:
+                                trace.finish(model_node)
+                            return report.result.summary
+                    else:
+                        await send(
+                            await self._tools(step, model_node, tuple(calls), context, names, child)
+                        )
                     if trace and model_node:
                         trace.finish(model_node)
                 else:
@@ -207,39 +326,38 @@ class SubAgent:
             if trace
             else None
         )
-        async with self.model_lock:
-            budget = bindings.budget if bindings.controlled else None
-            if budget:
-                budget.require_step()
-                budget.generation = step.model_call_id
-            # The child owns its invocation deadline without replacing the parent Run phase.
-            now = asyncio.get_running_loop().time()
-            model_control = CallControl(context.control, min(context.control.deadline_at, now + 25))
-            try:
-                async with asyncio.timeout_at(model_control.deadline_at):
-                    response = await bindings.executor._invoke_model(
-                        step,
-                        request,
-                        bindings.route,
-                        context.trusted,
-                        model_control,
-                        budget,
-                        publish_text=False,
-                    )
-            except TimeoutError:
-                raise ToolRejected("subagent_model_timeout") from None
-            if budget:
-                budget.require_continue()
-                if response.error_code == "model_timeout":
-                    raise AutonomyStopped("execution_timeout")
-            bindings.executor._require_complete(response)
+        budget = context.budget if bindings.controlled else None
+        if budget:
+            budget.require_step()
+            budget.generation = step.model_call_id
+        # The child owns its invocation deadline without replacing the parent Run phase.
+        now = asyncio.get_running_loop().time()
+        model_control = CallControl(context.control, min(context.control.deadline_at, now + 25))
+        try:
+            async with asyncio.timeout_at(model_control.deadline_at):
+                response = await bindings.executor._invoke_model(
+                    step,
+                    request,
+                    bindings.route,
+                    context.trusted,
+                    model_control,
+                    budget,
+                    publish_text=False,
+                )
+        except TimeoutError:
+            raise ToolRejected("subagent_model_timeout") from None
+        if budget:
+            budget.require_continue()
+            if response.error_code == "model_timeout":
+                raise AutonomyStopped("execution_timeout")
+        bindings.executor._require_complete(response)
         if trace and node:
             trace.model_content(str(step.id), response, node_id=node)
             if not response.tool_calls:
                 trace.finish(node)
         return step, node, response
 
-    async def _tools(self, step, node, calls, context, names):
+    async def _tools(self, step, node, calls, context, names, child):
         runtime = self.bindings.runtime
         trace = self.bindings.state.trace
         assert runtime is not None
@@ -291,6 +409,9 @@ class SubAgent:
             list[dict],
         )
         for item in results:
+            # 只从宿主接受的回执收集证据，子进程不能扩大可回传集合。
+            if item["status"] in {"ok", "empty"} and isinstance(item.get("payload"), dict):
+                child.evidence.update(item["payload"].get("evidenceIds", []))
             if item["cleanup"] == "unconfirmed":
                 raise ResourceUnconfirmed()
             if item["status"] in {"canceled", "timeout"}:

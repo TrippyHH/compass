@@ -124,6 +124,7 @@ class HumanDecisions:
             if kind
             in {
                 "schedule_owner",
+                "goal_owner",
                 "semantic_choice",
                 "semantic_result_choice",
                 "semantic_draft",
@@ -186,7 +187,10 @@ class HumanDecisions:
                 from compass_agent.semantic.decisions import card
 
                 private = self.store.private.open(run.id, "proposal", wait.private_proposal)
-                extra = card(self.store, run, context, private)
+                if private.get("kind") == "goal_owner":
+                    extra = {"goal": private["proposal"]["goal"]}
+                else:
+                    extra = card(self.store, run, context, private)
             return WaitView.model_validate(
                 {
                     **approval_event(wait)["payload"]["value"],

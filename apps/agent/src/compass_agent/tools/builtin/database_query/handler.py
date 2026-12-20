@@ -55,32 +55,48 @@ def registration(
             raise ToolRejected("tool_scope_denied")
 
     async def execute(args, context):
-        from compass_agent.execution_context import current_execution
+        from compass_agent.execution_context import current_execution, finish_local_read
 
         journal = current_execution.get()
         action = DATABASE_ACTION.validate_python(args)
+        # 在连接选择之前缩小候选集，防止省略 connectionId 或列出连接时越过委派范围。
+        allowed = getattr(context, "allowed_connections", None)
+        scoped = tuple(
+            b
+            for b in bindings
+            if allowed is None or str(b.connection_id or b.workspace_id) in allowed
+        )
+        if (
+            allowed is not None
+            and not isinstance(action, ListConnections)
+            and action.connection_id
+            and action.connection_id not in allowed
+        ):
+            raise ToolRejected("delegation_out_of_scope")
         if isinstance(action, ListConnections):
-            visible = bindings
+            visible = scoped
             if getattr(journal, "search_snapshot", None):
                 from compass_agent.context_runtime.source_access import record_sources
 
-                authorized = await current() if current else ()
-                visible = tuple(b for b in bindings if b in authorized)
-                await asyncio.to_thread(
-                    record_sources,
-                    journal,
-                    [
-                        {
-                            "kind": "metadata",
-                            "connection": str(b.connection_id or b.workspace_id),
-                            "tenant": str(b.tenant_id),
-                            "workspace": str(b.workspace_id),
-                            "revision": b.revision,
-                            "role": b.role,
-                            "columns": {},
-                        }
-                        for b in visible
-                    ],
+                authorized = await finish_local_read(current()) if current else ()
+                visible = tuple(b for b in scoped if b in authorized)
+                await finish_local_read(
+                    asyncio.to_thread(
+                        record_sources,
+                        journal,
+                        [
+                            {
+                                "kind": "metadata",
+                                "connection": str(b.connection_id or b.workspace_id),
+                                "tenant": str(b.tenant_id),
+                                "workspace": str(b.workspace_id),
+                                "revision": b.revision,
+                                "role": b.role,
+                                "columns": {},
+                            }
+                            for b in visible
+                        ],
+                    )
                 )
             return ExecutionReceipt(
                 context.call_id,
@@ -97,14 +113,11 @@ def registration(
                     ]
                 },
             )
-        available = {str(item.connection_id or item.workspace_id): item for item in bindings}
+        available = {str(item.connection_id or item.workspace_id): item for item in scoped}
         binding = (
             available.get(action.connection_id)
             if action.connection_id
-            else (
-                available.get(str(context.owner[1]))
-                or (bindings[0] if len(bindings) == 1 else None)
-            )
+            else (available.get(str(context.owner[1])) or (scoped[0] if len(scoped) == 1 else None))
         )
         if binding is None:
             return ExecutionReceipt(
@@ -113,12 +126,12 @@ def registration(
                 "confirmed",
                 {
                     "status": "error",
-                    "code": "connection_required" if bindings else "database_unavailable",
+                    "code": "connection_required" if scoped else "database_unavailable",
                 },
             )
 
         async def revalidate():
-            return current is None or binding in await current()
+            return current is None or binding in await finish_local_read(current())
 
         if not await revalidate():
             raise ToolRejected("database_source_stale")
@@ -192,8 +205,8 @@ def registration(
         ):
             from compass_agent.semantic.service import remember_open
 
-            retained = await asyncio.to_thread(
-                remember_open, journal, context, args, result, binding
+            retained = await finish_local_read(
+                asyncio.to_thread(remember_open, journal, context, args, result, binding)
             )
             if retained:
                 ref, witness = retained
@@ -201,7 +214,7 @@ def registration(
                     {"calculation_mode": "open_sql", "resultId": ref, "semantic_result_ref": ref}
                 )
         if journal and getattr(journal, "context_binding", None):
-            await asyncio.to_thread(record_source, journal, witness)
+            await finish_local_read(asyncio.to_thread(record_source, journal, witness))
         context.sources[payload["resultId"]] = AuthorizedInput(
             context.run_id, context.owner, payload, revalidate
         )
@@ -229,4 +242,5 @@ def registration(
         authorize,
         bounded_payload,
         parallel_safe=True,
+        connection_ids=frozenset(str(b.connection_id or b.workspace_id) for b in bindings),
     )

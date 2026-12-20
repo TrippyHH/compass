@@ -348,10 +348,18 @@ class RuntimeStore:
         return payload
 
     def submit_in_transaction(
-        self, tx, command, context, *, imported_history=None, schedule=None, run_environment=None
+        self,
+        tx,
+        command,
+        context,
+        *,
+        imported_history=None,
+        schedule=None,
+        run_environment=None,
+        goal_round=None,
     ):
         payload = self.submission_payload(command)
-        kind = "schedule_submit" if schedule else "submit"
+        kind = "schedule_submit" if schedule else "goal_submit" if goal_round else "submit"
         old = self.command(tx, context, command.request_id, payload)
         if old:
             if old.kind != kind:
@@ -463,6 +471,10 @@ class RuntimeStore:
                 config["contextRuntime"].update(
                     pin_manifest(self.source_settings, context, run_id, key)
                 )
+        if not schedule and not new_session:
+            from compass_agent.goal.controller import bind_goal
+
+            bind_goal(tx, session.id, config, goal_round)
         run = AgentRun(
             id=run_id,
             session_id=session.id,
@@ -685,6 +697,9 @@ class RuntimeStore:
             run.execution_epoch = uuid4()
             run.owner_boot_id = boot_id
             run.status = "running"
+            from compass_agent.goal.controller import count_start
+
+            count_start(tx, run)
             run.started_at = run.started_at or now()
             run.reason_code = None
             run.recovery_status = "ready"

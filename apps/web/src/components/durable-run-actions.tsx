@@ -1,5 +1,6 @@
 "use client";
 import Image from "next/image";
+import { GoalContractDetails } from "./analysis-goal-panel";
 import { SemanticChoiceCard } from "@/features/semantic/choice-card";
 import { SemanticResultActions } from "@/features/semantic/result-actions";
 import { useEffect, useRef, useState, type ComponentProps, type ReactNode } from "react";
@@ -219,8 +220,10 @@ export function DurableRunActions({
           />
         ) : (
           <section className="durable-approval" aria-label="执行确认">
-            <strong>等待你的决定</strong>
-            {scheduleDetail ? (
+            <strong>{wait?.goal ? "长任务目标 · 待确认" : "等待你的决定"}</strong>
+            {wait?.goal && wait.waitId === approval.waitId ? (
+              <GoalContractDetails goal={wait.goal} />
+            ) : scheduleDetail ? (
               <>
                 <p className="durable-approval-summary">{scheduleDetail[1].trim()}</p>
                 <details className="durable-approval-detail">
@@ -362,7 +365,9 @@ export function DurableRunActions({
                       ? "确认保存草稿"
                       : wait.semanticKind === "revision"
                         ? "确认保存修订"
-                        : "批准执行"}
+                        : wait.goal
+                          ? "确认并开始"
+                          : "批准执行"}
                   </button>
                 )}
                 {wait.allowedActions.includes("reject") && (

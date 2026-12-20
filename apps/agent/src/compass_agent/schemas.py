@@ -768,7 +768,89 @@ class BudgetProposal(RunContractModel):
     evidence_refs: list[RunUUID] = Field(alias="evidenceRefs", min_length=1, max_length=2)
 
 
+class AcceptanceItem(RunContractModel):
+    id: str = Field(pattern=r"^a[0-9]{1,2}$")
+    text: str = Field(min_length=1, max_length=300, pattern=r"\S")
+
+
+class GoalContract(RunContractModel):
+    objective: str = Field(min_length=1, max_length=2000, pattern=r"\S")
+    acceptance: list[AcceptanceItem] = Field(min_length=1, max_length=10)
+    constraints: list[Annotated[str, Field(min_length=1, max_length=500)]] = Field(
+        default_factory=list, max_length=10
+    )
+
+    @model_validator(mode="after")
+    def distinct_items(self):
+        if len({a.id for a in self.acceptance}) != len(self.acceptance):
+            raise ValueError("duplicate acceptance id")
+        return self
+
+
+class GoalBudget(RunContractModel):
+    max_rounds: int = Field(default=12, alias="maxRounds", ge=1, le=32)
+    tokens: int = Field(default=2_000_000, ge=10_000, le=10_000_000)
+    cost_microusd: int = Field(default=20_000_000, alias="costMicrousd", ge=1, le=20_000_000)
+
+
+class GoalProposal(RunContractModel):
+    goal_id: RunUUID | None = Field(default=None, alias="goalId")
+    expected_revision: int | None = Field(default=None, alias="expectedRevision", ge=1)
+    contract: GoalContract
+    budget: GoalBudget = Field(default_factory=GoalBudget)
+
+    @model_validator(mode="after")
+    def revision_pair(self):
+        if (self.goal_id is None) != (self.expected_revision is None):
+            raise ValueError("goalId and expectedRevision must be used together")
+        return self
+
+
+class GoalAction(RunContractModel):
+    action: Literal["pause", "resume", "interrupt", "cancel"]
+    expected_revision: int = Field(alias="expectedRevision", ge=1)
+    request_id: UUID = Field(alias="requestId", strict=False)
+    goal_id: RunUUID | None = Field(default=None, alias="goalId")
+
+
+class GoalCounts(RunContractModel):
+    open_todos: int = Field(alias="openTodos", ge=0)
+    conflicts: int = Field(ge=0)
+    stale: int = Field(ge=0)
+    reused_calls: int = Field(alias="reusedCalls", ge=0)
+
+
+class GoalUsage(RunContractModel):
+    rounds: int = Field(ge=0)
+    tokens: int = Field(ge=0)
+    cost_microusd: int = Field(alias="costMicrousd", ge=0)
+    tokens_pct: int = Field(alias="tokensPct", ge=0)
+    cost_pct: int = Field(alias="costPct", ge=0)
+    overrun: bool
+
+
+class GoalView(RunContractModel):
+    goal_id: RunUUID = Field(alias="goalId")
+    revision: int = Field(ge=1)
+    status: Literal["active", "paused", "blocked", "budget_limited", "completed", "canceled"]
+    reason_code: str | None = Field(alias="reasonCode", max_length=40)
+    reason: str | None = Field(max_length=60)
+    contract: GoalContract
+    budget: GoalBudget
+    usage: GoalUsage
+    counts: GoalCounts
+    satisfied: list[str]
+    todos: list[str]
+
+
+class GoalResponse(RunContractModel):
+    goal: GoalView | None
+    run_id: RunUUID | None = Field(alias="runId")
+    automatic: bool
+
+
 class ToolApprovalProposal(RunContractModel):
+    goal: GoalProposal | None = None
     proposal_id: RunUUID = Field(alias="proposalId")
     tool_name: str = Field(alias="toolName", min_length=1, max_length=128)
     tool_call_id: RunToolId = Field(alias="toolCallId")
@@ -945,6 +1027,10 @@ class ExecutionSkill(RunContractModel):
 
 
 class ExecutionSubAgent(RunContractModel):
+    task_name: str | None = Field(default_factory=lambda: None, alias="taskName", max_length=40)
+    delivery_status: Literal["completed", "partial", "blocked", "failed"] | None = Field(
+        default_factory=lambda: None, alias="deliveryStatus"
+    )
     name: str = Field(min_length=1, max_length=120)
     child_run_id: RunUUID | None = Field(default_factory=lambda: None, alias="childRunId")
 
@@ -1764,6 +1850,7 @@ class SemanticRevisionPreview(RunContractModel):
 
 
 class WaitView(PublicApproval):
+    goal: GoalProposal | None = None
     revision_preview: SemanticRevisionPreview | None = Field(default=None, alias="revisionPreview")
     semantic_kind: Literal["choice", "result", "draft", "submit", "revision"] | None = Field(
         default=None, alias="semanticKind"
@@ -2406,3 +2493,10 @@ class KnowledgeEmbeddingBatch(StrictModel):
 
 class KnowledgeEmbeddings(StrictModel):
     vectors: list[list[float]]
+
+
+class ChildTrace(RunContractModel):
+    run_id: RunUUID = Field(alias="runId")
+    child_run_id: RunUUID = Field(alias="childRunId")
+    seq: StreamId
+    nodes: list[RunExecutionNode]

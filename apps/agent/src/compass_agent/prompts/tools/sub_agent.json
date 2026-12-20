@@ -2,19 +2,140 @@
   "type": "function",
   "function": {
     "name": "sub_agent",
-    "description": "**用途与调用规则**\n\n- 将一个明确的只读分析子任务交给独立 Agent。\n- 在 prompt 提供必要背景、数据范围和预期输出。\n- 仅返回子任务结论。",
+    "description": "- 使用 tasks 委派 1 至 4 项独立只读调查，最多同时执行两项。为每项指定目标、输入和范围。旧调用可单独提供 prompt。",
     "parameters": {
+      "$defs": {
+        "DelegationTask": {
+          "additionalProperties": false,
+          "properties": {
+            "name": {
+              "maxLength": 40,
+              "minLength": 1,
+              "pattern": "\\S",
+              "title": "Name",
+              "type": "string"
+            },
+            "objective": {
+              "maxLength": 2000,
+              "minLength": 1,
+              "pattern": "\\S",
+              "title": "Objective",
+              "type": "string"
+            },
+            "expectations": {
+              "items": {
+                "maxLength": 300,
+                "minLength": 1,
+                "type": "string"
+              },
+              "maxItems": 8,
+              "title": "Expectations",
+              "type": "array"
+            },
+            "constraints": {
+              "items": {
+                "maxLength": 300,
+                "minLength": 1,
+                "type": "string"
+              },
+              "maxItems": 10,
+              "title": "Constraints",
+              "type": "array"
+            },
+            "inputs": {
+              "items": {
+                "$ref": "#/$defs/InputRef"
+              },
+              "maxItems": 12,
+              "title": "Inputs",
+              "type": "array"
+            },
+            "tools": {
+              "items": {
+                "maxLength": 300,
+                "minLength": 1,
+                "type": "string"
+              },
+              "maxItems": 8,
+              "title": "Tools",
+              "type": "array"
+            },
+            "connectionIds": {
+              "items": {
+                "pattern": "^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$",
+                "type": "string"
+              },
+              "maxItems": 4,
+              "title": "Connectionids",
+              "type": "array"
+            },
+            "maxSteps": {
+              "default": 3,
+              "maximum": 8,
+              "minimum": 3,
+              "title": "Maxsteps",
+              "type": "integer"
+            }
+          },
+          "required": ["name", "objective"],
+          "title": "DelegationTask",
+          "type": "object"
+        },
+        "InputRef": {
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "enum": ["ledger", "evidence", "artifact"],
+              "title": "Kind",
+              "type": "string"
+            },
+            "id": {
+              "maxLength": 200,
+              "minLength": 1,
+              "title": "Id",
+              "type": "string"
+            }
+          },
+          "required": ["kind", "id"],
+          "title": "InputRef",
+          "type": "object"
+        }
+      },
       "additionalProperties": false,
       "properties": {
         "prompt": {
-          "maxLength": 8000,
-          "minLength": 1,
-          "pattern": "\\S",
-          "title": "Prompt",
-          "type": "string"
+          "anyOf": [
+            {
+              "maxLength": 8000,
+              "minLength": 1,
+              "pattern": "\\S",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Prompt"
+        },
+        "tasks": {
+          "anyOf": [
+            {
+              "items": {
+                "$ref": "#/$defs/DelegationTask"
+              },
+              "maxItems": 4,
+              "minItems": 1,
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Tasks"
         }
       },
-      "required": ["prompt"],
       "title": "SubAgentInput",
       "type": "object"
     }

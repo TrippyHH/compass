@@ -199,6 +199,8 @@ class ToolExecutionContext:
         default=None, repr=False
     )
 
+    allowed_connections: frozenset[str] | None = None
+
     @property
     def owner(self) -> tuple[UUID, UUID, UUID]:
         from compass_agent.schemas import TenantScope
@@ -270,6 +272,8 @@ class RegisteredTool:
         Callable[[object, ToolExecutionContext], Awaitable[PreparedApproval | None]] | None
     ) = None
     local_effect: bool = False
+    # 仅在宿主侧传递，子任务的连接范围不能超过父运行实际装配的绑定。
+    connection_ids: frozenset[str] = frozenset()
 
 
 @dataclass(frozen=True, slots=True)

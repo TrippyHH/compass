@@ -33,7 +33,9 @@ class WorkflowTools:
         trace = self.bindings.state.trace
         assert trace is not None
         asset = self.bindings.assets_by_tool.get(name)
-        if name == SUB_AGENT:
+        if name == SUB_AGENT and isinstance(prepared.args, dict) and prepared.args.get("tasks"):
+            fields.update(kind="group", title="并行子任务", scheduling="parallel")
+        elif name == SUB_AGENT:
             fields.update(
                 kind="subagent",
                 title="子 Agent",
@@ -58,8 +60,15 @@ class WorkflowTools:
         return trace.calls.get((str(context.step_id), context.call_id)) if trace else None
 
     async def subagent(self, args, context):
-        prompt = SubAgentInput.model_validate(args).prompt
-        result = await self.bindings.subagent.run(prompt, context, identifier=self._node(context))
+        value = SubAgentInput.model_validate(args)
+        if value.tasks:
+            result = await self.bindings.subagent.delegate(
+                value.tasks, context, self._node(context)
+            )
+        else:
+            result = await self.bindings.subagent.run(
+                value.prompt, context, identifier=self._node(context)
+            )
         return ExecutionReceipt(context.call_id, "ok", "confirmed", result)
 
     def _workflow_host(self, context):

@@ -1087,3 +1087,199 @@ for (const width of [1440, 390]) {
     await expectNoOverflow(page);
   });
 }
+
+function inventoryBranch() {
+  const id = "98900000-0000-4000-8000-000000000421";
+  const childRunId = "98900000-0000-4000-8000-000000000422";
+  const root = {
+    id,
+    revision: 1,
+    kind: "subagent",
+    status: "running",
+    title: "库存核对",
+    subagent: { name: "库存核对", childRunId },
+    startedAtMs: 1000,
+    display: { policy: "summary" },
+  } as const;
+  const detail = {
+    id: "98900000-0000-4000-8000-000000000423",
+    revision: 1,
+    parentId: id,
+    kind: "tool",
+    title: "读取库存明细",
+    status: "completed",
+    startedAtMs: 1100,
+    endedAtMs: 1200,
+    display: { policy: "summary" },
+    summary: "授权摘要",
+  };
+  return { id, childRunId, root, detail };
+}
+
+test("长任务可暂停，子任务下钻在撤权后清除详情", async ({ page, context }) => {
+  const fixture = await enter(page, context);
+  const headers = { "X-Compass-View-Revision": fixture.revision, "Cache-Control": "no-store" };
+  const { id, childRunId, root, detail } = inventoryBranch();
+  let paused = false,
+    denied = false;
+  await page.route("**/analysis/sessions/*/goal**", (route) => {
+    if (route.request().method() === "POST") {
+      expect(route.request().postDataJSON()).toMatchObject({
+        action: "pause",
+        expectedRevision: 1,
+      });
+      paused = true;
+    }
+    return route.fulfill({
+      headers,
+      json: {
+        runId: [...fixture.runs.keys()][0],
+        automatic: false,
+        goal: {
+          goalId: id,
+          revision: paused ? 2 : 1,
+          status: paused ? "paused" : "active",
+          contract: {
+            objective: "月度经营分析",
+            acceptance: [{ id: "a1", text: "核对库存" }],
+            constraints: ["只看华东"],
+          },
+          usage: {
+            rounds: 1,
+            tokens: 3000,
+            costMicrousd: 10000,
+            overrun: false,
+            tokensPct: 25,
+            costPct: 2,
+          },
+          budget: { maxRounds: 3, tokens: 12000, costMicrousd: 500000 },
+          satisfied: [],
+          todos: ["复核销售"],
+          counts: { openTodos: 1, conflicts: 0, stale: 0, reusedCalls: 1 },
+        },
+      },
+    });
+  });
+  await page.route("**/analysis/runs/*/children/*", (route) =>
+    denied
+      ? route.fulfill({
+          headers,
+          status: 404,
+          json: { error: { code: "not_found", message: "无权限" } },
+        })
+      : route.fulfill({
+          headers,
+          json: {
+            runId: [...fixture.runs.keys()][0],
+            childRunId,
+            seq: "1-0",
+            nodes: [root, detail],
+          },
+        }),
+  );
+  fixture.holdNext();
+  await page.getByLabel("分析问题").fill("开展月度经营分析");
+  await page.getByRole("button", { name: "发送消息", exact: true }).click();
+  await expect.poll(() => fixture.runs.size).toBe(1);
+  fixture.publishExecution(root);
+  const panel = page.getByRole("region", { name: "长任务目标" });
+  await panel.locator("summary").click();
+  await expect(panel).toContainText("只看华东");
+  const toggle = page.locator(".analysis-process-toggle");
+  if ((await toggle.getAttribute("aria-expanded")) === "false") await toggle.click();
+  const child = page.locator('[data-kind="subagent"] > button');
+  await child.click();
+  await expect(page.locator(".analysis-child-trace")).toContainText("读取库存明细");
+  denied = true;
+  await expect(page.getByText("此执行过程不可访问")).toBeVisible();
+  await expect(page.getByText("读取库存明细")).toHaveCount(0);
+  await panel.getByRole("button", { name: "暂停目标" }).click();
+  await expect(panel.locator("summary")).toContainText("已暂停");
+  fixture.release();
+});
+
+test("子任务分别完成和失败，详情重试与父回答折叠互不影响", async ({ page, context }) => {
+  const fixture = await enter(page, context);
+  const headers = { "X-Compass-View-Revision": fixture.revision, "Cache-Control": "no-store" };
+  const { childRunId, root, detail } = inventoryBranch();
+  const peer = {
+    ...root,
+    id: "98900000-0000-4000-8000-000000000424",
+    title: "转化核对",
+    subagent: { name: "转化核对", childRunId: "98900000-0000-4000-8000-000000000425" },
+    startedAtMs: 1001,
+  };
+  const peerDetail = {
+    ...detail,
+    id: "98900000-0000-4000-8000-000000000426",
+    parentId: peer.id,
+    title: "读取转化数据",
+    summary: "流量来源异常",
+  };
+  type Execution = Parameters<typeof fixture.publishExecution>[0];
+  let stock: Execution = root,
+    conv: Execution = peer;
+  let transient = true;
+  await page.route("**/analysis/runs/*/children/*", (route) => {
+    // 开发模式可重复挂载组件。保持故障直到用户重试，避免请求次数影响结果。
+    if (transient) {
+      return route.fulfill({
+        headers,
+        status: 503,
+        json: { error: { code: "unavailable", message: "临时错误" } },
+      });
+    }
+    const own = route.request().url().includes(childRunId);
+    const nodes = own ? [stock, detail] : [conv, peerDetail];
+    return route.fulfill({
+      headers,
+      json: {
+        runId: [...fixture.runs.keys()][0],
+        childRunId: own ? childRunId : peer.subagent.childRunId,
+        seq: "1-0",
+        nodes,
+      },
+    });
+  });
+  fixture.holdNext();
+  await page.getByLabel("分析问题").fill("月度经营分析");
+  await page.getByRole("button", { name: "发送消息", exact: true }).click();
+  await expect.poll(() => fixture.runs.size).toBe(1);
+  fixture.publishExecution(root);
+  fixture.publishExecution(peer);
+  const toggle = page.locator(".analysis-process-toggle");
+  if ((await toggle.getAttribute("aria-expanded")) === "false") await toggle.press("Enter");
+  const entries = page.locator('[data-kind="subagent"] > button');
+  await expect(entries).toHaveCount(2);
+  const stockButton = entries.filter({ hasText: "库存核对" });
+  const peerButton = entries.filter({ hasText: "转化核对" });
+  await stockButton.focus();
+  await stockButton.press("Enter");
+  await expect(stockButton).toBeFocused();
+  await expect(page.getByText("暂时无法加载执行过程")).toBeVisible();
+  transient = false;
+  await page.getByRole("button", { name: "重试", exact: true }).click();
+  const rows = page.locator(".analysis-child-trace");
+  await expect(rows).toContainText("读取库存明细");
+  await expect(rows).not.toContainText("读取转化数据");
+  stock = { ...root, revision: 2, status: "completed", endedAtMs: 1300, summary: "已核对缺货商品" };
+  conv = { ...peer, revision: 2, status: "failed", endedAtMs: 1400, summary: "流量来源异常" };
+  fixture.publishExecution(stock);
+  await expect(stockButton).toContainText("成功");
+  await expect(stockButton).toContainText("已核对缺货商品");
+  await expect(toggle).toHaveAttribute("aria-expanded", "true");
+  fixture.publishExecution(conv);
+  await expect(peerButton).toContainText("失败");
+  await expect(toggle).toHaveAttribute("aria-expanded", "true");
+  fixture.release();
+  await expect(page.getByRole("region", { name: "最终回答" })).toBeVisible();
+  await expect(toggle).toHaveAttribute("aria-expanded", "false");
+  await toggle.press("Enter");
+  await expect(peerButton).toContainText("流量来源异常");
+  if ((await peerButton.getAttribute("aria-expanded")) !== "true") await peerButton.press("Space");
+  // 两个卡片都可能处于展开状态，分别验证归属和兄弟隔离。
+  const conversionRows = peerButton.locator("..").locator(".analysis-child-trace");
+  await expect(conversionRows).toContainText("读取转化数据");
+  await expect(conversionRows).not.toContainText("读取库存明细");
+  await expect(stockButton.locator("..")).not.toContainText("读取转化数据");
+});

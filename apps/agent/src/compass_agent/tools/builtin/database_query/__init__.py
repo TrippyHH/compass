@@ -324,6 +324,7 @@ async def query_database(
         },
         lambda: query_database_live(call, binding, control, result_context=result_context),
         DatabaseResult | RunToolError,
+        settled_on_return=True,
     )
 
 

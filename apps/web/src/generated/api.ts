@@ -140,6 +140,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/analysis/runs/{run_id}/children/{child_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Child */
+        get: operations["child_v1_analysis_runs__run_id__children__child_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/analysis/runs/{run_id}/citations": {
         parameters: {
             query?: never;
@@ -480,6 +497,40 @@ export interface paths {
         put?: never;
         /** Reset */
         post: operations["reset_v1_analysis_sessions__session_id__context_reset_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/analysis/sessions/{session_id}/goal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Goal */
+        get: operations["goal_v1_analysis_sessions__session_id__goal_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/analysis/sessions/{session_id}/goal/actions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Action */
+        post: operations["action_v1_analysis_sessions__session_id__goal_actions_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1263,6 +1314,13 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** AcceptanceItem */
+        AcceptanceItem: {
+            /** Id */
+            id: string;
+            /** Text */
+            text: string;
+        };
         /** AgentPacket */
         AgentPacket: {
             /** Event */
@@ -1889,6 +1947,17 @@ export interface components {
              */
             tool_calls: components["schemas"]["ToolCall"][] | null;
         };
+        /** ChildTrace */
+        ChildTrace: {
+            /** Childrunid */
+            childRunId: string;
+            /** Nodes */
+            nodes: components["schemas"]["RunExecutionNode"][];
+            /** Runid */
+            runId: string;
+            /** Seq */
+            seq: string;
+        };
         /** CitationAnchor */
         CitationAnchor: {
             /** Citationid */
@@ -2377,8 +2446,12 @@ export interface components {
         ExecutionSubAgent: {
             /** Childrunid */
             childRunId?: string | null;
+            /** Deliverystatus */
+            deliveryStatus?: ("completed" | "partial" | "blocked" | "failed") | null;
             /** Name */
             name: string;
+            /** Taskname */
+            taskName?: string | null;
         };
         /** ExecutionSummary */
         ExecutionSummary: {
@@ -2639,6 +2712,126 @@ export interface components {
                 [key: string]: "override" | "litellm" | "unknown";
             };
             limits?: components["schemas"]["ModelTokenLimits"];
+        };
+        /** GoalAction */
+        GoalAction: {
+            /**
+             * Action
+             * @enum {string}
+             */
+            action: "pause" | "resume" | "interrupt" | "cancel";
+            /** Expectedrevision */
+            expectedRevision: number;
+            /**
+             * Goalid
+             * @default null
+             */
+            goalId: string | null;
+            /**
+             * Requestid
+             * Format: uuid
+             */
+            requestId: string;
+        };
+        /** GoalBudget */
+        GoalBudget: {
+            /**
+             * Costmicrousd
+             * @default 20000000
+             */
+            costMicrousd: number;
+            /**
+             * Maxrounds
+             * @default 12
+             */
+            maxRounds: number;
+            /**
+             * Tokens
+             * @default 2000000
+             */
+            tokens: number;
+        };
+        /** GoalContract */
+        GoalContract: {
+            /** Acceptance */
+            acceptance: components["schemas"]["AcceptanceItem"][];
+            /** Constraints */
+            constraints?: string[];
+            /** Objective */
+            objective: string;
+        };
+        /** GoalCounts */
+        GoalCounts: {
+            /** Conflicts */
+            conflicts: number;
+            /** Opentodos */
+            openTodos: number;
+            /** Reusedcalls */
+            reusedCalls: number;
+            /** Stale */
+            stale: number;
+        };
+        /** GoalProposal */
+        GoalProposal: {
+            budget?: components["schemas"]["GoalBudget"];
+            contract: components["schemas"]["GoalContract"];
+            /**
+             * Expectedrevision
+             * @default null
+             */
+            expectedRevision: number | null;
+            /**
+             * Goalid
+             * @default null
+             */
+            goalId: string | null;
+        };
+        /** GoalResponse */
+        GoalResponse: {
+            /** Automatic */
+            automatic: boolean;
+            goal: components["schemas"]["GoalView"] | null;
+            /** Runid */
+            runId: string | null;
+        };
+        /** GoalUsage */
+        GoalUsage: {
+            /** Costmicrousd */
+            costMicrousd: number;
+            /** Costpct */
+            costPct: number;
+            /** Overrun */
+            overrun: boolean;
+            /** Rounds */
+            rounds: number;
+            /** Tokens */
+            tokens: number;
+            /** Tokenspct */
+            tokensPct: number;
+        };
+        /** GoalView */
+        GoalView: {
+            budget: components["schemas"]["GoalBudget"];
+            contract: components["schemas"]["GoalContract"];
+            counts: components["schemas"]["GoalCounts"];
+            /** Goalid */
+            goalId: string;
+            /** Reason */
+            reason: string | null;
+            /** Reasoncode */
+            reasonCode: string | null;
+            /** Revision */
+            revision: number;
+            /** Satisfied */
+            satisfied: string[];
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "active" | "paused" | "blocked" | "budget_limited" | "completed" | "canceled";
+            /** Todos */
+            todos: string[];
+            usage: components["schemas"]["GoalUsage"];
         };
         /** HTTPValidationError */
         HTTPValidationError: {
@@ -5510,6 +5703,8 @@ export interface components {
              * @default null
              */
             connectionRevision: number | null;
+            /** @default null */
+            goal: components["schemas"]["GoalProposal"] | null;
             /** Proposalid */
             proposalId: string;
             /**
@@ -5863,6 +6058,8 @@ export interface components {
             fields: {
                 [key: string]: components["schemas"]["JsonValue"];
             } | null;
+            /** @default null */
+            goal: components["schemas"]["GoalProposal"] | null;
             /**
              * Kind
              * @enum {string}
@@ -6487,6 +6684,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ModelErrorResponse"];
+                };
+            };
+        };
+    };
+    child_v1_analysis_runs__run_id__children__child_id__get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-compass-context"?: string | null;
+            };
+            path: {
+                run_id: string;
+                child_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChildTrace"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
@@ -7459,6 +7691,78 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ControlReceipt"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    goal_v1_analysis_sessions__session_id__goal_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-compass-context"?: string | null;
+            };
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GoalResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    action_v1_analysis_sessions__session_id__goal_actions_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-compass-context"?: string | null;
+            };
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GoalAction"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GoalResponse"];
                 };
             };
             /** @description Validation Error */
