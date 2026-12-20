@@ -444,6 +444,13 @@ async def test_child_endpoint_filters_siblings_and_rechecks_current_access(pg):
         assert [n["title"] for n in response.json()["nodes"]] == ["库存"]
         assert peer not in response.text
         assert (await client.get(path + str(uuid4()))).status_code == 404
+        # 同一用户的另一个真实父 Run 也不能读取原分支，避免只验证不存在的 ID。
+        with turn(pg, uuid4()) as (other_parent, _):
+            swapped = await client.get(f"/v1/analysis/runs/{other_parent.run_id}/children/{cid}")
+            assert swapped.status_code == 404 and "库存" not in swapped.text
+        identity = ctx.trusted.model_copy(update={"actor_user_id": uuid4()})
+        denied = await client.get(path + cid)
+        assert denied.status_code == 404 and "库存" not in denied.text
         for field in ("tenant_id", "workspace_id"):
             foreign = ctx.trusted.scope.model_copy(update={field: uuid4()})
             identity = ctx.trusted.model_copy(update={"scope": foreign})
@@ -564,6 +571,9 @@ async def approve_goal(pg, sid, ordinal, draft):
                 "decision": "approve",
             }
         )
+        # 即使同工作区成员取得整张确认卡，也不能代替目标所有者提交决定。
+        with pytest.raises(ModelError, match="not_found"):
+            hitl.decide(ctx.run_id, choice, other, may_approve=True)
         hitl.decide(ctx.run_id, choice, ctx.trusted, may_approve=True)
         journal.epoch = pg.read_run(ctx.run_id).execution_epoch
         assert journal.pending_proposal
