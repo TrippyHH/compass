@@ -36,6 +36,7 @@ pnpm db:migrate
 pnpm db:seed
 pnpm db:manage -F web -- create-user --login-name local.admin --display-name 本地管理员 --platform-admin true
 pnpm start
+pnpm start -- --langfuse
 ```
 
 首次启动后，用平台管理员登录 Web，进入「平台管理 → PromptOps」，预览并导入随包文件，再执行「整体发布」。查看首个快照 S001 后即可提交受管分析任务。后续可按文件保存草稿、预览并单独发布。即时和定时任务在受理时固定当时的生效清单。[发布、升级与恢复](apps/agent/db/main/README.md#0016-提示词发布与运行上下文)

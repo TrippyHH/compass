@@ -1,0 +1,64 @@
+[
+  {
+    "label": "01　个人版 · 何时停止选轮",
+    "path": "apps/agent/src/compass_agent/context_runtime/selection.py",
+    "focus": "先读 Selection.advance 第 82 行。第 127 行把完整 policy 放进每一道题。结合 Q6 看题数上限 16 为什么只能装下 6 题。",
+    "language": "python",
+    "ref": "f5b51c3ca524d13b44a99bae7fe660f7ea2fe204",
+    "github_repo": "TrippyHH/compass"
+  },
+  {
+    "label": "02　老师版 · 把规则放入共享背景",
+    "path": "apps/agent/src/compass_agent/context_runtime/selection.py",
+    "focus": "对照 decision_request 第 41 行、fit_batch 第 61 行和 select_history 第 69 行。关注 state 中的 policy 如何被同一批问题复用，以及未判断轮为什么仍被保留。",
+    "language": "python",
+    "ref": "588ee4f5db62f534e159c186caab10b496c183cc",
+    "github_repo": "shanggqm/compass"
+  },
+  {
+    "label": "03　个人版 · 从原件引用到授权回读",
+    "path": "apps/agent/src/compass_agent/runtime/result_index.py",
+    "focus": "先读 publish 第 58 行，再看 _manifest 第 125 行和 read 第 156 行。找出文件发布、来源鉴权、校验内容、登记依赖各发生在哪一步。",
+    "language": "python",
+    "ref": "f5b51c3ca524d13b44a99bae7fe660f7ea2fe204",
+    "github_repo": "TrippyHH/compass"
+  },
+  {
+    "label": "04　老师版 · 为什么在读取后再检查一次",
+    "path": "apps/agent/src/compass_agent/runtime/context_results.py",
+    "focus": "从第 169 行的 read 逆推第 126 行的 resolve。留意两次 resolve 之间的磁盘读取，思考权限恰在这段时间变化会怎样。",
+    "language": "python",
+    "ref": "588ee4f5db62f534e159c186caab10b496c183cc",
+    "github_repo": "shanggqm/compass"
+  },
+  {
+    "label": "05　个人版 · 压缩与连续回填",
+    "path": "apps/agent/src/compass_agent/context_runtime/compaction.py",
+    "focus": "沿 prune、recent_turns、compact 阅读。第 47 行起的回填循环遇到哪两类条件会停止？结合 Q4 和 Q5 解释为什么可能回填零轮。",
+    "language": "python",
+    "ref": "f5b51c3ca524d13b44a99bae7fe660f7ea2fe204",
+    "github_repo": "TrippyHH/compass"
+  },
+  {
+    "label": "06　老师版 · 先验证原件，再剪枝",
+    "path": "apps/agent/src/compass_agent/context_runtime/compaction.py",
+    "focus": "从第 145 行的 recoverable_refs 和第 182 行的 summarize 开始。对照个人版，检查原件可访问性、已覆盖范围和分段摘要何时能够复用。",
+    "language": "python",
+    "ref": "588ee4f5db62f534e159c186caab10b496c183cc",
+    "github_repo": "shanggqm/compass"
+  },
+  {
+    "label": "07　回放脚本 · 题集、对照变量和判分",
+    "path": "docs/learning/L24/replay.py",
+    "focus": "从 questions 查看固定题面，用 launch 查看 A′ 对临时副本做的两处替换。score 负责判定事实、顺序和预算，main 汇总 10 轮计时。",
+    "language": "python",
+    "availability": "仅本地与飞书附件"
+  },
+  {
+    "label": "08　回放脚本 · 记录入模消息和请求大小",
+    "path": "docs/learning/L24/instance.py",
+    "focus": "重点看 Replay.decide 如何构造请求并记录字节，以及 run 如何接入两套优化器。选择与摘要使用固定回包，模型没有收到网络请求。",
+    "language": "python",
+    "availability": "仅本地与飞书附件"
+  }
+]
