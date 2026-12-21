@@ -10,6 +10,7 @@ import { RetailConnectionPage } from "@/features/data/retail-connection-page";
 import { AutomationsPage } from "@/features/automations/page";
 import { KnowledgePage } from "@/features/knowledge/page";
 import { SemanticPage } from "@/features/semantic/page";
+import { ContextOpsPage } from "@/features/contextops/page";
 import { PromptOpsPage } from "@/features/promptops/page";
 import { ModelsPages } from "@/features/models/pages";
 import type { WorkflowAssetRef } from "@/client/analysis-run";
@@ -37,7 +38,14 @@ export function ProductContent({ payload }: { payload: PagePayload }) {
   const { page, session } = payload;
   const { tenantId, workspaceId } = session.scope;
   const content =
-    page.section === "analysis" ? (
+    page.id.endsWith("-contextops") && tenantId && workspaceId ? (
+      <ContextOpsPage
+        key={payload.viewKey}
+        payload={payload}
+        tenantId={tenantId}
+        workspaceId={workspaceId}
+      />
+    ) : page.section === "analysis" ? (
       <AnalysisComposer payload={payload} workflow={workflowSelection(payload.viewKey)} />
     ) : page.section === "automations" && tenantId && workspaceId ? (
       <AutomationsPage payload={payload} scope={{ tenantId, workspaceId }} />

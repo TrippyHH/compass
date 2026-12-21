@@ -101,6 +101,47 @@ class OptimizationCalls:
     async def _call(self, kind, provider, binding, request, deadline, fingerprint):
         budget = self.decision_budget if kind == "history_select" else self.budget
         journal = self.journal
+        import json
+
+        from compass_agent.context_security.guard import RuleDetector, protect
+        from compass_agent.context_security.redactor import sanitize
+
+        # 历史筛选和摘要也是模型出口。保留原有 JSON 结构及决策关联键。
+        def guard(value):
+            if isinstance(value, dict):
+                return {
+                    key: guard(v)
+                    if key not in {"content", "arguments", "previousSummary", "fragment"}
+                    else protect(
+                        v, "observation", RuleDetector().detect, lambda *_: None, wrap=False
+                    )
+                    if isinstance(v, str)
+                    else guard(v)
+                    for key, v in value.items()
+                }
+            if isinstance(value, list):
+                return [guard(v) for v in value]
+            return sanitize(value, [])
+
+        if request.kind == "decision":
+            request = request.model_copy(update={"state": guard(request.state)})
+        else:
+            last = request.messages[-1]
+            clean = guard(json.loads(last.content))
+            request = request.model_copy(
+                update={
+                    "messages": [
+                        *request.messages[:-1],
+                        last.model_copy(
+                            update={
+                                "content": json.dumps(
+                                    clean, ensure_ascii=False, separators=(",", ":")
+                                )
+                            }
+                        ),
+                    ]
+                }
+            )
         data = request.model_dump(mode="json", exclude_none=True)
         inputs = {
             "provider": str(provider),

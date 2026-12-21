@@ -186,16 +186,32 @@ describe("Web foundation on real PostgreSQL", () => {
     expect(await raw.text()).not.toMatch(/password|token_hash|isPlatformAdmin/);
     expect(raw.headers.get("cache-control")).toBe("private, no-store");
   });
-  it("exposes the complete catalog and all active tenants without creating platform memberships", async () => {
+  it("keeps the administrative ContextOps page out of tenant sessions and rejects direct links", async () => {
+    const session = `session?tenantId=${fid(10)}&workspaceId=${fid(20)}&pageId=`;
+    for (const user of [admin, analyst]) {
+      const member = await request(session + "my-contextops", "GET", undefined, user);
+      expect(member.status).toBe(200);
+      const ids = (await member.json()).navigation.map((p: { id: string }) => p.id);
+      expect(ids).toContain("my-contextops");
+      expect(ids).not.toContain("admin-contextops");
+      expect((await request(session + "admin-contextops", "GET", undefined, user)).status).toBe(
+        403,
+      );
+    }
+    expect((await request(session + "my-contextops", "GET", undefined, platform)).status).toBe(403);
+  });
+  it("exposes the role-specific catalog and all active tenants without creating platform memberships", async () => {
     const tenants = await request("tenants", "GET", undefined, platform);
     expect(await tenants.json()).toMatchObject({ total: 2 });
     for (const path of ["session", `session?tenantId=${fid(10)}&workspaceId=${fid(20)}`]) {
       const response = await request(path, "GET", undefined, platform);
       expect(response.status).toBe(200);
       const view = await response.json();
-      expect(view.navigation.map((p: { id: string }) => p.id).sort()).toEqual(
-        PAGE_CATALOG.map((p) => p.id).sort(),
-      );
+      // 控制台与个人轨迹是互斥入口。平台侧保留其他页面的完整目录校验。
+      const ids = view.navigation.map((p: { id: string }) => p.id);
+      expect(ids).toContain("admin-contextops");
+      expect(ids).not.toContain("my-contextops");
+      expect([...ids, "my-contextops"].sort()).toEqual(PAGE_CATALOG.map((p) => p.id).sort());
       expect(view.capabilities).toContain("models.invoke");
       expect(view.tenantCapabilities).toContain("members.write");
       if (path === "session") expect(view.scope).toEqual({});

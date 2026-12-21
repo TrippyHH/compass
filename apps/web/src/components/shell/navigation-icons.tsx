@@ -43,6 +43,7 @@ export const governanceIcons: Record<string, NavigationIconName> = {
   "admin-overview": "chart",
   data: "database",
   models: "spark",
+  contextops: "chart",
   promptops: "folder",
   sandbox: "code",
   runs: "play",

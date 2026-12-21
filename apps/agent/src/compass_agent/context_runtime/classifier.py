@@ -29,6 +29,16 @@ async def call_classifier(
         provider_id=view.id,
         binding_version=view.binding_version,
     )
+    from time import monotonic
+    from uuid import uuid5
+
+    from compass_agent.context_ops.recorder import record
+    from compass_agent.context_runtime.pipeline import collect
+    from compass_agent.context_security.guard import ContextSecurityGuard
+    from compass_agent.observability.context_spans import active_projection
+
+    started = monotonic()
+    projection = {}
     frame = {}
     fresh = False
 
@@ -57,7 +67,9 @@ async def call_classifier(
             limits = model_limits(route, budget)
             limit = min(limit, input_budget(limits, 0))
             method = "utf8_upper_bound"
-        original = command.input.messages
+        checked = ContextSecurityGuard().enforce(collect(command.input.messages), context.scope)
+        original = [i.message for i in checked.items]
+        projection["checked"] = checked
         offset = 0
         transforms = []
         before = None
@@ -97,6 +109,7 @@ async def call_classifier(
                 transforms.append({"group": str(offset), "before": size})
                 offset = following
 
+        projection["duration"] = int((monotonic() - started) * 1000)
         receipt = {
             "generation": binding["generation"],
             "phase": "identify",
@@ -165,18 +178,40 @@ async def call_classifier(
 
     async def dispatch():
         prepared = type(value).model_validate(frame["input"]["request"])
-        return await service._dispatch(
-            command,
-            context,
-            role,
-            provider_id,
-            prepared,
-            deadline,
-            "classifier",
-            view.binding_version,
-            None,
-            budget,
-        )
+        data = None
+        if fresh and projection.get("checked"):
+            receipt = {
+                **frame["receipt"],
+                "task": role,
+                "scene": "identify",
+                "policyDigest": binding["policyDigest"],
+            }
+            data = record(
+                journal.store,
+                context,
+                journal.run_id,
+                uuid5(command.call_id, role) if hasattr(command, "call_id") else None,
+                receipt,
+                projection["checked"],
+                projection["duration"],
+                root,
+            )
+        token = active_projection.set(data)
+        try:
+            return await service._dispatch(
+                command,
+                context,
+                role,
+                provider_id,
+                prepared,
+                deadline,
+                "classifier",
+                view.binding_version,
+                None,
+                budget,
+            )
+        finally:
+            active_projection.reset(token)
 
     try:
         return await journal.call(

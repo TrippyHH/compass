@@ -218,6 +218,13 @@ async def call_model(journal, executor, step, draft, route, trusted, control, bu
             await asyncio.to_thread(service.record_page, seen)
         return permitted, registry_context
 
+    from time import monotonic
+
+    from compass_agent.context_ops.recorder import record
+    from compass_agent.observability.context_spans import active_projection
+
+    started = monotonic()
+    projection = {}
     inputs = await finish_context_read(read_inputs())
     previous = journal.context_receipts.get(path)
     anchor = None
@@ -349,6 +356,8 @@ async def call_model(journal, executor, step, draft, route, trusted, control, bu
         if preview_only:
             assert value.draft is not None
             return value.draft
+        projection["checked"] = getattr(value, "checked", None)
+        projection["duration"] = int((monotonic() - started) * 1000)
         if optimized:
             from compass_agent.context_runtime.source_access import record_sources_locked
             from compass_agent.runtime.entities import AgentRun
@@ -447,9 +456,34 @@ async def call_model(journal, executor, step, draft, route, trusted, control, bu
 
     async def invoke():
         assert step.prepared_request is not None
-        return await executor._invoke_model_live(
-            step, step.prepared_request, route, trusted, control, budget, emit, publish_text=False
-        )
+        # 只投影新编译的帧。恢复已接受步骤不得复制快照、事件或计费。
+        data = None
+        if fresh and projection.get("checked"):
+            data = record(
+                journal.store,
+                trusted,
+                journal.run_id,
+                # 部分调度恢复帧只有步骤 ID，缺少物理调用号时仍须正常推进。
+                getattr(step, "model_call_id", None),
+                frame["receipt"],
+                projection["checked"],
+                projection["duration"],
+                getattr(executor.models, "root_observation", None),
+            )
+        token = active_projection.set(data)
+        try:
+            return await executor._invoke_model_live(
+                step,
+                step.prepared_request,
+                route,
+                trusted,
+                control,
+                budget,
+                emit,
+                publish_text=False,
+            )
+        finally:
+            active_projection.reset(token)
 
     from compass_agent.harness.context import ContextLimit
     from compass_agent.promptops.errors import PromptError

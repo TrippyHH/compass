@@ -16,6 +16,7 @@ const input = z.strictObject({
     purpose: z.enum([
       "chat",
       "runtime_usage",
+      "contextops_admin",
       "runtime_diagnostics",
       "schedule_manage",
       "schedule_owner",

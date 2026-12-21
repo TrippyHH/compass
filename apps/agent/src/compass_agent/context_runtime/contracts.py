@@ -78,6 +78,7 @@ class PreparedContext:
     selections: tuple[Selection, ...] = field(default_factory=tuple)
     compactions: tuple[Compaction, ...] = field(default_factory=tuple)
     draft: "DraftFrame | None" = None
+    checked: object | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -96,3 +97,5 @@ class OptimizedFrame:
     request: GenerateInput
     fingerprint: str
     receipt: dict
+    # 仅供内存观测使用，不能写进可重放的主帧或作为下一轮输入。
+    excluded_groups: tuple = ()

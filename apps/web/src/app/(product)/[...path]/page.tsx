@@ -68,6 +68,10 @@ export default async function Page({
         allowed.add("asset");
         if (search.asset !== undefined) uuid.parse(search.asset);
       }
+      if (pageId === "admin-contextops" || pageId === "my-contextops") {
+        allowed.add("run");
+        if (search.run !== undefined) uuid.parse(search.run);
+      }
       if (pageId === "analysis-new") {
         allowed.add("session");
         allowed.add("workflow");

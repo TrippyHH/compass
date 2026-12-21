@@ -58,6 +58,8 @@ export function createQueryService({ context: ctx, digest, newId }: Dependencies
     access: CurrentAccess | null,
     scope: PageScope,
   ): boolean {
+    if (page.id === "admin-contextops" && !actor.isPlatformAdmin) return false;
+    if (page.id === "my-contextops" && actor.isPlatformAdmin) return false;
     if (page.scopeKind === "self") return true;
     if (page.scopeKind === "platform") return actor.isPlatformAdmin;
     if (!access || !scope.tenantId || (page.scopeKind === "workspace" && !scope.workspaceId))

@@ -164,3 +164,9 @@ Feature 990 增加 OTel 请求链路、Logical Call / Attempt、调用编号复�
 Feature 989 在既有模型路由与可靠执行上增加同步 ReAct 循环、Run / Step 控制、`compass.run` v1 进度流、固定 Retail 工具、CSV 和全链路终止。Web 仍负责会话、工作区与双权限校验；Agent 根据可信工作区读取库内的连接配置，使用独立只读身份。平台管理员在「数据与语义 → 数据连接」管理多条 PostgreSQL 或 MySQL 连接，本地默认 Retail 连接随 Agent seed 导入。架构取舍见 [ADR 0002](docs/adr/0002-agent-execution-kernel.md)，配置、对照数据、正常与故障演示见 [课堂复现](docs/lesson-15-agent-run.md)。
 
 第 20 课多副本队列、Scheduler、0015 迁移与恢复入口见 [运行说明](docs/lesson-20-production-runtime.md)。
+
+## 第 26 课 · ContextOps
+
+从分析回答打开对应 Run，查看输入、模型、工具三条轨道和材料进出窗口的过程。成员只看自己的运行。平台管理员可在工作区查看安全事件、创建 Badcase、调整预算做离线回放，并试用只读 MCP。预算展示沿用个人 L24 的 UTF-8 字节上界，不能作为供应商计费依据。
+
+部署前完成 [Agent 数据库 0020 升级](apps/agent/db/main/README.md)，配置说明见 [Agent 运行说明](apps/agent/README.md)。本课的[方案与评审](mai-specs/968-practice-l26-design/BRIEF.md)和[业务验收](mai-specs/968-practice-l26-design/test/ACCEPTANCE_REPORT.md)随代码维护。

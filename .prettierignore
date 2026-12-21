@@ -28,6 +28,7 @@ uv.lock
 # the link target, and adding a trailing newline breaks that path on Unix.
 /AGENTS.md
 /mai-specs/
+/course-context/
 /.agents/
 /.cursor/
 /.codex/

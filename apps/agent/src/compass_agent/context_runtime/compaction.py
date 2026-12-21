@@ -92,6 +92,39 @@ async def compact(
     previous=None,
     omitted=(),
 ):
+    # 每个权限域单独摘要，不能把上个域的交接带进下个域的模型请求。
+    domains: dict[str, list] = {}
+    for group in groups:
+        domains.setdefault(digest(group.source_deps), []).append(group)
+    if len(domains) > 1:
+        segments = {}
+        for key, subset in domains.items():
+            segment = await compact(
+                calls,
+                subset,
+                question=question,
+                policy=policy,
+                limits=limits,
+                capacity=capacity,
+                profile_limit=profile_limit,
+                profile_input=profile_input,
+                previous=(previous or {}).get("segments", {}).get(key),
+                omitted=omitted,
+            )
+            if not segment:
+                return None
+            segments[key] = segment
+        return {
+            "segments": segments,
+            "text": "\n".join(s["text"] for s in segments.values()),
+            "sourceDeps": dependencies(groups),
+            "minTrustLevel": "observation",
+            "selectedGroupIds": [g.id for g in groups],
+            "omittedGroupIds": list(omitted),
+            "coveredRanges": [r for g in groups for r in g.ranges],
+            "attemptRefs": [ref for s in segments.values() for ref in s["attemptRefs"]],
+            "prunedBytes": sum(s["prunedBytes"] for s in segments.values()),
+        }
     caps = [2048, capacity // 10]
     caps.extend(n for n in (limits.max_output_tokens, profile_limit) if n is not None)
     output = min(caps)
@@ -179,6 +212,7 @@ async def compact(
             return None
         attempts.append(result["attempt"])
     return {
+        "minTrustLevel": "observation",
         "text": text,
         "hashes": hashes,
         "version": version,

@@ -820,6 +820,15 @@ class ExecutionJournal:
                 "outputDigest": digest(result),
             }
             action.updated_at = now()
+        # 只投影封闭的工具状态，排障无需解开工具输出或用户参数。
+        if step.kind == "tool" and isinstance(value.get("result"), dict):
+            from typing import get_args
+
+            from compass_agent.tools.contracts import ToolStatus
+
+            status = value["result"].get("status")
+            if status in get_args(ToolStatus):
+                attempt.receipt = {**attempt.receipt, "toolStatus": status}
         attempt.budget_receipt = value.get("budget", {})
         attempt.delivery_no = (
             tx.scalar(

@@ -15,6 +15,7 @@ from alembic import command
 from alembic.autogenerate import compare_metadata
 from alembic.config import Config
 from alembic.migration import MigrationContext
+from compass_agent.context_ops import entities as ops_entities
 from compass_agent.data_connections.entities import DataConnection, RetailConnection
 from compass_agent.models import entities
 from compass_agent.promptops.entities import PROMPT_TABLES
@@ -63,8 +64,10 @@ REVISIONS = {
     "0017": "0017_semantic_runtime.py",
     "0018": "0018_semantic_cleanup.py",
     "0019": "0019_goal_ledger.py",
+    "0020": "0020_context_ops.py",
 }
-TARGET = "0019"
+TARGET = "0020"
+OPS_TABLES = {t.__tablename__ for t in ops_entities.TABLES}
 GOAL_TABLES = {"agent_goal", "agent_goal_entry"}
 SEMANTIC_TABLES = {
     semantic_entities.SemanticMetricOffer.__tablename__,
@@ -186,6 +189,8 @@ def inspect_version(connection, *, legacy: bool = False) -> str:
         expected |= PROMPT_TABLES
     if revision >= "0019":
         expected |= GOAL_TABLES
+    if revision >= "0020":
+        expected |= OPS_TABLES
     views = inspect(connection).get_view_names(schema="public")
     if views != ([SUMMARY_VIEW] if revision >= "0015" else []):
         raise DatabaseError("Agent view drift at current revision")
@@ -250,6 +255,8 @@ def inspect_version(connection, *, legacy: bool = False) -> str:
                 if revision < "0016" and table.name in PROMPT_TABLES:
                     continue
                 if revision < "0019" and table.name in GOAL_TABLES:
+                    continue
+                if revision < "0020" and table.name in OPS_TABLES:
                     continue
                 copied = table.to_metadata(metadata)
                 if revision < "0016":
@@ -439,6 +446,14 @@ GRANT USAGE ON SEQUENCE prompt_generation_id_seq TO {RUNTIME};"""
         grants += f"\nGRANT UPDATE(status,private_payload) ON semantic_metric_offer TO {RUNTIME};"
     if target >= "0019":
         grants += f"\nGRANT SELECT, INSERT, UPDATE ON agent_goal, agent_goal_entry TO {RUNTIME};"
+    if target >= "0020":
+        grants += f"""
+GRANT SELECT, INSERT ON context_decision_summary, context_snapshot,
+    context_security_event, context_badcase TO {RUNTIME};
+GRANT DELETE ON context_decision_summary, context_snapshot TO {SCHEDULER};
+GRANT SELECT(created_at) ON context_decision_summary TO {SCHEDULER};
+GRANT SELECT(expires_at, snapshot_ref) ON context_snapshot TO {SCHEDULER};
+GRANT SELECT(snapshot_ref) ON context_badcase TO {SCHEDULER};"""
     return grants
 
 
@@ -471,6 +486,7 @@ def sql_delivery(start: str, target: str = TARGET) -> str:
         "0017": "974",
         "0018": "974",
         "0019": "969",
+        "0020": "968",
     }[target]
     change = "transactional Retail copy" if target == "0006" else "additive schema"
     if target == "0018":
@@ -511,6 +527,7 @@ def write_sql(*, check: bool = False) -> None:
         "0015",
         "0017",
         "0018",
+        "0019",
         TARGET,
     ):
         for start in REVISIONS:
@@ -519,7 +536,7 @@ def write_sql(*, check: bool = False) -> None:
     manifest = {
         "owner": "agent",
         "databaseKey": "main",
-        "feature": "969",
+        "feature": "968",
         "from": "empty",
         "to": TARGET,
         "engine": "PostgreSQL 17",
@@ -535,7 +552,7 @@ def write_sql(*, check: bool = False) -> None:
         "transaction": "single transaction with advisory lock",
         "prerequisites": "Provisioned Agent-owned database; expected start and source checksums",
         "dataImpact": (
-            "Adds goal and encrypted ledger tables. "
+            "Adds ContextOps projections, snapshots, audits, badcases and goal tables. "
             "Removes duplicated registry bindings after checking the retained Run snapshots; "
             "adds model configuration and metadata; renames decision adapter; "
             "adds execution summaries and multi-engine workspace connections; "

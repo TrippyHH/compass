@@ -1,6 +1,6 @@
 # Agent / main 数据库
 
-Owner 为 `agent/main`，PostgreSQL 17。迁移唯一源为 [Alembic revisions](../../migrations/versions/)，受管工具为 [database.py](../../scripts/database.py)。当前版本 `0019`：保留 `0001` 的演示数据，0002 增加 `model_provider`、`model_change`、`model_call`，0003 将已有 `aliyun_decision` 绑定迁移为通用 `systemone_decision`，保持 ID、型号、凭据、配置版本和历史记录。0004 为调用表追加可空 `execution` JSON，记录至多两次尝试的安全摘要；旧行保持 null。0005 新增每个工作区一行的 `retail_connection`，配置密码加密，更新按 revision 比较。0006 将旧 Retail 记录复制为工作区默认连接，保留密码密文和 revision，再移除原表。新 `data_connection` 同时支持普通 PostgreSQL 与 MySQL。0007 追加 `workflow_asset`，保存工作区个人的 JS 源码、摘要与运行契约。0008 增加 MCP 配置和 Sandbox 租约。0009 增加持久运行实体及物理模型尝试，扩展调用表的加密输入/输出。0010 增加运行调度。`0011` 增加会话标题状态、任务领取信息与软删除时间。0012 给工作流资产增加工具说明和参数 JSON Schema。0013 为 Provider 增加可空的模型容量元数据和生成默认值。0014 新增工作流软删除。0015 新增计划、触发、角色控制及回收和发布租约。0016 保存 PromptOps 代次与运行上下文。Run 快照保存 Registry 发布引用；0018 核对清单与摘要并清理重复存储。Provider 凭据与 Runtime 内容使用不同用途的密文。
+Owner 为 `agent/main`，PostgreSQL 17。迁移唯一源为 [Alembic revisions](../../migrations/versions/)，受管工具为 [database.py](../../scripts/database.py)。当前版本 `0020`：保留 `0001` 的演示数据，0002 增加 `model_provider`、`model_change`、`model_call`，0003 将已有 `aliyun_decision` 绑定迁移为通用 `systemone_decision`，保持 ID、型号、凭据、配置版本和历史记录。0004 为调用表追加可空 `execution` JSON，记录至多两次尝试的安全摘要；旧行保持 null。0005 新增每个工作区一行的 `retail_connection`，配置密码加密，更新按 revision 比较。0006 将旧 Retail 记录复制为工作区默认连接，保留密码密文和 revision，再移除原表。新 `data_connection` 同时支持普通 PostgreSQL 与 MySQL。0007 追加 `workflow_asset`，保存工作区个人的 JS 源码、摘要与运行契约。0008 增加 MCP 配置和 Sandbox 租约。0009 增加持久运行实体及物理模型尝试，扩展调用表的加密输入/输出。0010 增加运行调度。`0011` 增加会话标题状态、任务领取信息与软删除时间。0012 给工作流资产增加工具说明和参数 JSON Schema。0013 为 Provider 增加可空的模型容量元数据和生成默认值。0014 新增工作流软删除。0015 新增计划、触发、角色控制及回收和发布租约。0016 保存 PromptOps 代次与运行上下文。Run 快照保存 Registry 发布引用；0018 核对清单与摘要并清理重复存储。Provider 凭据与 Runtime 内容使用不同用途的密文。
 
 ## 配置与执行
 
@@ -24,11 +24,11 @@ pnpm db:sql:check -F agent
 
 ## SQL 交付
 
-[manifest.json](sql/manifest.json) 登记工具版本、源路径、SHA-256 和固定区间。清单 sources 相对本目录，files 相对 sql/。[bootstrap.sql](sql/bootstrap.sql) 从空库安装 0019，受管增量覆盖 0001～0019。已有历史增量保留原字节。使用受管入口安装：
+[manifest.json](sql/manifest.json) 登记工具版本、源路径、SHA-256 和固定区间。清单 sources 相对本目录，files 相对 sql/。[bootstrap.sql](sql/bootstrap.sql) 从空库安装 0020，受管增量覆盖 0001～0020。已有历史增量保留原字节。使用受管入口安装：
 
 ```bash
-pnpm db:apply-sql -F agent -- --from empty --to 0019
-# 旧库按当前版本填写 --from，0016 升级示例使用 --from 0016 --to 0019。
+pnpm db:apply-sql -F agent -- --from empty --to 0020
+# 旧库按当前版本填写 --from，0016 升级示例使用 --from 0016 --to 0020。
 ```
 
 先完成供应与备份，停止模型写入，迁移 Agent 到 0017。按部署需要使用运行账号执行 seed 导入默认 Retail 连接，再发布两端应用。准备服务令牌、加密密钥与端点允许列表。数据库各自独立事务；任一步失败保留实际版本并停止功能开放。
@@ -100,3 +100,9 @@ Run 在 `agent_run.config_snapshot.contextRuntime.registry` 固定发布 ID 和�
 [迁移源](../../migrations/versions/0019_goal_ledger.py) 与 [0018 增量](sql/upgrades/0018__0019.sql) 新建两张表。agent_goal 按会话约束在途目标唯一，保存修订号、轮数、预算和已结算的 Run 序号。agent_goal_entry 的联合主键由目标和条目键组成。正文由 Runtime 使用私有状态密钥加密，包含有界结果、证据与来源引用。
 
 升级前停止旧版消费并排空运行中的子任务，备份数据库和私有状态密钥。升级后校验受管 SQL、同步并发布提示词，确认新建会话能加载目标工具，再恢复消费。若需回退，使用原程序连接升级前备份还原的独立库。保留新库供核对升级后的目标与产物。
+
+## 0020 上下文观测与审计
+
+[迁移源](../../migrations/versions/0020_context_ops.py) 和 [0019 增量](sql/upgrades/0019__0020.sql) 新增步骤决策、密文快照、安全事件与 Badcase 四张表。旧会话、目标账本与运行数据保持原样，历史运行无快照时仅展示步骤。运行账号无权改写审计，清理使用调度账号。
+
+升级前停止写入并备份数据库、模型密钥和 Runtime 状态密钥。用原生迁移或受管 SQL 升级，核对版本、授权和旧目标可读后再恢复服务。回退时停写，将升级前的 0019 备份恢复到独立库，以原密钥和匹配版本读取旧账本，对齐检查点后切换。保留 0020 原库供核对与补偿，禁止直接删表或手改版本号。

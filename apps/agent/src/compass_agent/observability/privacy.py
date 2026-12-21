@@ -56,6 +56,28 @@ FIELDS = frozenset(
     ]
 )
 FIELDS = FIELDS | {
+    "snapshot_ref",
+    "policy_digest",
+    "candidate_count",
+    "filtered_count",
+    "ranked_count",
+    "compacted_count",
+    "trust_managed_count",
+    "trust_actor_count",
+    "trust_dictionary_count",
+    "trust_observation_count",
+    "selected_count",
+    "redacted_count",
+    "security_blocked_count",
+    "dropped_count",
+    "compaction_ratio",
+    "drop_rate",
+    "security_blocked",
+    "guardrail_action",
+    "guardrail_rule",
+    "hit_count",
+    "trust_level",
+    "funnel_stage",
     "snapshot_no",
     "changed_count",
     "budget_method",
@@ -76,6 +98,8 @@ FIELDS = FIELDS | {
 # Only the Context Runtime emits structured span events. Give each event its own
 # schema so SDK exception messages and arbitrary payloads never reach OTLP.
 EVENT_FIELDS = {
+    "context.guard": {"guardrail_action", "guardrail_rule", "hit_count", "trust_level"},
+    "context.funnel": {"funnel_stage", "selected_count"},
     "prompt.used": {"prompt_path", "prompt_version"},
     "skill.selected": {"skill"},
     "tool.selected": {"tool"},
@@ -146,7 +170,53 @@ def context_list_valid(key, values):
 
 
 def safe_attribute(span_name, key, value):
+    import re
+
     name = key.removeprefix(META)
+    if name in {"snapshot_ref", "policy_digest"}:
+        pattern = r"csnp_[0-9a-f]{32}" if name == "snapshot_ref" else r"[0-9a-f]{64}"
+        return isinstance(value, str) and re.fullmatch(pattern, value) is not None
+    if name == "guardrail_rule":
+        return value in {
+            "tenant_workspace_mismatch",
+            "role_forgery",
+            "system_prompt_extraction",
+            "instruction_override",
+            "suspicious_instruction",
+            "secret",
+            "phone",
+            "email",
+            "identity_number",
+            "source_revoked",
+            "snapshot_read",
+            "mcp_read",
+            "source_lineage",
+        }
+    if name == "guardrail_action":
+        return value in {"deny", "block", "strip", "isolate", "redact", "allow_audit"}
+    if name == "trust_level":
+        return value in {"managed", "dictionary", "actor", "observation"}
+    if name == "funnel_stage":
+        return value in {"candidate", "filtered", "ranked", "compacted", "window"}
+    if name in {
+        "candidate_count",
+        "filtered_count",
+        "ranked_count",
+        "compacted_count",
+        "trust_managed_count",
+        "trust_actor_count",
+        "trust_dictionary_count",
+        "trust_observation_count",
+        "selected_count",
+        "redacted_count",
+        "security_blocked_count",
+        "dropped_count",
+        "compaction_ratio",
+        "drop_rate",
+        "security_blocked",
+        "hit_count",
+    }:
+        return type(value) in (int, float) and scalar(value) is not None
     if name in CONTEXT_LISTS:
         return span_name == "context.assemble" and context_list_valid(name, value)
     if name == "tool":
@@ -171,6 +241,8 @@ def safe_context_event(event):
     attrs = event.attributes or {}
     expected = {prefix + key for key in EVENT_FIELDS[event.name]}
     if set(attrs) != expected or any(scalar(v) is None for v in attrs.values()):
+        return False
+    if not all(safe_attribute("", k, v) for k, v in attrs.items()):
         return False
     reason = attrs.get(prefix + "reason")
     if reason is not None and reason not in {

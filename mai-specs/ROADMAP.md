@@ -19,6 +19,7 @@
 | 971 | [第 26 课｜ContextOps](971-lesson-26-context-ops/BRIEF.md) | standard | P1 | 从经营分析错误定位上下文决策，回放策略并经评测、灰度和回滚完成发布。 |
 | 970 | [第 24 课 PRD · 动态上下文选择与压缩 · 方案适配](970-practice-l24-design/BRIEF.md) | standard | P1 | 第 24 课个人练习，方案适配。 |
 | 969 | [PRD｜第 25 课｜长任务上下文治理：让数小时运行和多 Agent 协作不丢目标、不重做、不漂移 · 方案适配](969-practice-l25-design/BRIEF.md) | standard | P1 | 第 25 课个人练习，方案适配。 |
+| 968 | [PRD：第 26 课｜ContextOps 与上下文安全体系 · 方案适配](968-practice-l26-design/BRIEF.md) | standard | P1 | 第 26 课个人练习，方案适配。 |
 
 ## 进行中
 

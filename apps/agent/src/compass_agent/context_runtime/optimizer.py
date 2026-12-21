@@ -267,4 +267,9 @@ class Optimizer:
                 "watermark": watermark,
             },
         }
-        return OptimizedFrame(request, fingerprint(draft), info)
+        # 保存原始候选中未直接进窗的整轮，避免只对摘要后的窗口做回放。
+        visible = {g.id for g in (tail if summary else chosen)}
+        excluded = tuple(g for g in selection.groups if g.id not in visible)
+        if summary:
+            excluded += tuple(closed)
+        return OptimizedFrame(request, fingerprint(draft), info, excluded)

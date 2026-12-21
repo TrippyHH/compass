@@ -131,6 +131,13 @@ test("composer starts centered, docks on the first send, keeps history scrolling
   const answer = page.getByRole("region", { name: "最终回答" });
   await expect(answer.locator(".analysis-markdown")).toHaveAttribute("data-revealing", "false");
   await expect(answer.getByRole("heading", { name: "销售表现", level: 2 })).toBeVisible();
+  // 回答生成后保留真实 Run 标识，成员链接不能落到管理员入口。
+  const activeRun = await page.locator(".model-chat-turn").first().getAttribute("data-run-id");
+  expect(activeRun).toBeTruthy();
+  await expect(page.getByRole("link", { name: /上下文洞察/ }).first()).toHaveAttribute(
+    "href",
+    "/t/yuanshan/w/zongbu/analysis/contextops?run=" + activeRun,
+  );
   await expect(answer.getByRole("table").getByRole("cell", { name: "120 元" })).toBeVisible();
   await expect(answer.getByRole("link", { name: "分析说明" })).toHaveAttribute(
     "href",

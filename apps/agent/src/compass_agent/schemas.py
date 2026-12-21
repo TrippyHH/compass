@@ -65,6 +65,7 @@ class TrustedContext(StrictModel):
         "mcp_manage",
         "runtime_diagnostics",
         "runtime_usage",
+        "contextops_admin",
         "schedule_manage",
         "schedule_owner",
         "schedule_run",
@@ -2500,3 +2501,231 @@ class ChildTrace(RunContractModel):
     child_run_id: RunUUID = Field(alias="childRunId")
     seq: StreamId
     nodes: list[RunExecutionNode]
+
+
+# ContextOps 对外只给定型投影，正文只允许从单独审计的快照接口取得。
+class ContextFilters(StrictModel):
+    window: Literal["24h", "7d", "30d"] = "24h"
+    actor_id: UUID | None = None
+    session_id: UUID | None = None
+    scene_id: str | None = Field(default=None, max_length=64)
+    policy_digest: str | None = Field(default=None, max_length=64)
+    status: str | None = Field(default=None, max_length=32)
+    failed_stage: str | None = Field(default=None, max_length=64)
+    has_security_event: bool | None = None
+    event_type: str | None = Field(default=None, max_length=32)
+    action: str | None = Field(default=None, max_length=16)
+    root_cause_category: str | None = Field(default=None, max_length=32)
+    limit: int = Field(default=50, ge=1, le=200)
+    cursor: int = Field(default=0, ge=0)
+
+
+class ContextDecision(StrictModel):
+    item_id: str
+    kind: str
+    group: str
+    trust: Literal["managed", "actor", "dictionary", "observation"]
+    reason: str
+    byte_bound: int
+    kept: bool
+    blocked: bool
+    required: bool
+
+
+class ContextRun(StrictModel):
+    run_id: UUID
+    session_id: UUID
+    actor_id: UUID
+    session_title: str
+    created_at: datetime
+    status: str
+    scene_id: str
+    policy_digest: str
+    step_count: int
+    duration_ms: int
+    tokens: int
+    compressed: bool
+    drop_rate: float | None
+    blocked: int
+    trace_id: str | None
+    failures: list[str]
+    outcome: str
+
+
+class ContextRuns(StrictModel):
+    runs: list[ContextRun]
+    total: int
+    next_cursor: int | None
+
+
+class ContextNode(StrictModel):
+    step_id: UUID
+    track: Literal["input", "model", "tool"]
+    stage: str
+    label: str
+    turn: int
+    start_ms: int
+    duration_ms: int
+    tokens: int | None
+    status: str
+    snapshot_ref: str | None
+    decisions: list[ContextDecision]
+    funnel: dict[str, int]
+    sources: dict[str, int]
+    prompt_generation: int | None
+    semantic_version: str | None
+    redacted: int
+    blocked: int
+
+
+class ContextFlow(StrictModel):
+    run: ContextRun
+    nodes: list[ContextNode]
+    langfuse_url: str | None
+
+
+class ContextLatency(StrictModel):
+    count: int
+    p50_ms: int
+    p95_ms: int
+    avg_ms: float
+
+
+class ContextOverview(StrictModel):
+    session_count: int
+    run_count: int
+    avg_turns: float | None
+    min_turns: int | None
+    max_turns: int | None
+    avg_search_turns: float | None
+    turn_completion_breakdown: dict[str, int]
+    terminal_outcome_counts: dict[str, int]
+    drop_rate: float | None
+    source_tokens: dict[str, int]
+    compressed_success: float | None
+    uncompressed_success: float | None
+    preparation_ratio: float | None
+    duration: ContextLatency | None
+    failures: dict[str, int]
+    security: dict[str, int]
+    actors: list[UUID]
+    policies: list[str]
+    scenes: list[str]
+
+
+class ContextIntents(StrictModel):
+    distribution: dict[str, ContextLatency]
+    classifiers: dict[str, int]
+    recent: list[ContextRun]
+
+
+class ContextAnomalies(StrictModel):
+    failures: dict[str, int]
+    stages: dict[str, ContextLatency]
+    recent: list[ContextRun]
+
+
+class ContextSnapshotView(StrictModel):
+    snapshot_ref: str
+    min_trust_level: str
+    data_classification: str
+    source_count: int
+    content_sha256: str
+    payload: dict[str, Any]
+
+
+class ContextEvent(StrictModel):
+    event_type: str
+    action: str
+    rule_code: str
+    hit_count: int
+    run_id: UUID | None
+    actor_id: UUID | None
+    source_kind: str | None
+    trust_level: str | None
+    created_at: datetime
+
+
+class ContextEvents(StrictModel):
+    events: list[ContextEvent]
+    next_cursor: int | None
+
+
+class ContextBadcaseCreate(StrictModel):
+    run_id: UUID
+    step_id: UUID
+    root_cause_category: Literal[
+        "source_data",
+        "semantic",
+        "retrieval",
+        "ranking_cutoff",
+        "compression_loss",
+        "security_false_positive",
+        "model_reasoning",
+    ]
+    title: str = Field(min_length=1, max_length=160)
+    note: str | None = Field(default=None, max_length=1000)
+
+
+class ContextBadcaseView(ContextBadcaseCreate):
+    id: UUID
+    scene_id: str
+    policy_digest: str
+    prompt_generation: int
+    semantic_version: str | None
+    created_at: datetime
+    status: str
+
+
+class ContextBadcases(StrictModel):
+    badcases: list[ContextBadcaseView]
+
+
+class ContextOverride(StrictModel):
+    max_input_tokens: int | None = Field(default=None, ge=1, le=2000000)
+    compaction_threshold: float | None = Field(default=None, gt=0, le=1)
+    max_observation_items: int | None = Field(default=None, ge=0, le=512)
+    protect_dictionary: bool | None = None
+
+
+class ContextReplay(StrictModel):
+    override: ContextOverride
+
+
+class ContextAssembly(StrictModel):
+    ids: list[str]
+    tokens: int
+    critical_retained: bool | None
+    security_blocked: int
+    funnel: dict[str, int]
+
+
+class ContextReplayComparison(StrictModel):
+    baseline: ContextAssembly
+    candidate: ContextAssembly
+    tokens_delta: int
+    added: list[str]
+    dropped: list[str]
+
+
+class ContextMcpToken(StrictModel):
+    token: str
+    expires_in: int
+
+
+class ContextRpc(StrictModel):
+    jsonrpc: Literal["2.0"]
+    id: int | str | None = None
+    method: str = Field(max_length=128)
+    params: dict[str, Any] = Field(default_factory=dict)
+
+
+class ContextRpcReply(StrictModel):
+    jsonrpc: Literal["2.0"] = "2.0"
+    id: int | str | None
+    result: dict[str, Any] | None = None
+    error: dict[str, Any] | None = None
+
+
+class ContextChecks(StrictModel):
+    results: dict[str, bool]

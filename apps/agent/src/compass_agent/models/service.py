@@ -143,7 +143,10 @@ class ModelService:
             else None
         )
         if observation:
+            from compass_agent.observability.context_spans import emit_context
+
             self.observations[call_id] = observation
+            emit_context(observation)
         try:
             prepared = await self._prepare(
                 call_id,

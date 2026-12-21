@@ -385,6 +385,14 @@ export function AppShell({
                 <NavigationIcon name="plus" />
                 新建分析
               </button>
+              {entries
+                .filter((e) => e.id === "my-contextops")
+                .map((e) => (
+                  <AppLink key={e.id} href={e.href} className="nav-item">
+                    <NavigationIcon name="chart" />
+                    {e.title}
+                  </AppLink>
+                ))}
               <ConversationList
                 key={JSON.stringify(payload.session.scope)}
                 payload={payload}
@@ -504,7 +512,7 @@ export function AppShell({
           </div>
         </header>
         <main
-          className={`main ${page.section === "analysis" ? "analysis-main" : ""} ${isPromptOps ? "prompt-main" : ""}`}
+          className={`main ${page.id === "analysis-new" ? "analysis-main" : ""} ${isPromptOps ? "prompt-main" : ""}`}
           id="main-content"
           tabIndex={-1}
           aria-busy={busy}

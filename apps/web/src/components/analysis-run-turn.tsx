@@ -394,7 +394,9 @@ export const AnalysisRunTurn = memo(function AnalysisRunTurn({
   partialText,
   retry,
   durable,
+  insightHref,
 }: {
+  insightHref?: string;
   turn: AnalysisTurnView;
   onDownload: (file: ReadyFile) => void;
   onReveal: () => void;
@@ -570,6 +572,11 @@ export const AnalysisRunTurn = memo(function AnalysisRunTurn({
             <UiExecutionTimeline {...timeline} />
             {answer}
           </>
+        )}
+        {insightHref && durable && !running && (
+          <a className="context-insight-link" href={insightHref + "?run=" + durable.run.runId}>
+            上下文洞察 ↗
+          </a>
         )}
       </div>
     </article>

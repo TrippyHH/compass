@@ -28,6 +28,7 @@ import { AnalysisRunTurn } from "./analysis-run-turn";
 import { AnalysisTodoPanel, planResolved } from "./analysis-todo-panel";
 import { useDocumentSession } from "./shell/session-boundary";
 
+import "./context-insight.css";
 import { useStarters, type StarterCards } from "@/features/promptops/use-starters";
 import { isModelContract } from "@/contracts/model-contract";
 
@@ -423,6 +424,9 @@ export function AnalysisComposer({
                 <AnalysisRunTurn
                   key={turn.id}
                   turn={turn}
+                  insightHref={
+                    payload.session.navigation.find((e) => e.id.endsWith("-contextops"))?.href
+                  }
                   retry={
                     busy || question.trim()
                       ? undefined

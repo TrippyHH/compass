@@ -356,13 +356,16 @@ class RoutingService:
         )
 
     def _pin_direct_prompts(self):
-        from compass_agent.promptops.catalog import bundled
+        from compass_agent.promptops.catalog import member_usages
         from compass_agent.promptops.reader import current_bodies
 
+        # 发布包会把多个路由模板合并到同一资产。按逻辑成员绑定，避免遗漏 JEV 和 Flash。
+        members, _ = member_usages()
         paths = [
             path
-            for path in bundled()
+            for path in members
             if path.startswith(("support/routing/", "shared/fragments/output-"))
+            and not path.startswith("support/routing/scenes/")
         ]
         return current_bodies(self.models.repository.engine, paths)
 

@@ -84,6 +84,7 @@ class Settings(BaseSettings):
     ] = "local"
     compass_observability_capture_content: bool | None = None
     compass_observability_content_max_bytes: int = Field(default=16384, ge=1024, le=65536)
+    compass_langfuse_project_url: str = ""
     compass_langfuse_base_url: str = ""
     compass_langfuse_public_key: str = ""
     compass_langfuse_secret_key: SecretStr = SecretStr("")
@@ -108,6 +109,10 @@ class Settings(BaseSettings):
     compass_web_authz_url: str = "http://127.0.0.1:8100/api/internal/analysis/authorize"
     compass_demo_enabled: bool = False
     compass_agent_service_token: str = ""
+    compass_context_snapshot_ttl_days: int = Field(default=14, ge=1, le=365)
+    compass_context_summary_ttl_days: int = Field(default=30, ge=1, le=365)
+    compass_context_security_mode: Literal["enforce", "audit_only"] = "enforce"
+    compass_contextops_mcp_enabled: bool = True
     compass_model_encryption_key: str = ""
     compass_model_allowed_origins: str = "https://api.deepseek.com"
     compass_retail_allowed_endpoints: str = "127.0.0.1:55432,localhost:55432,postgres:5432"

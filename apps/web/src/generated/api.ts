@@ -624,6 +624,211 @@ export interface paths {
         patch: operations["patch_asset_v1_analysis_workflows__asset_id__patch"];
         trace?: never;
     };
+    "/v1/contextops/anomalies": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Anomalies */
+        get: operations["anomalies_v1_contextops_anomalies_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/contextops/badcases": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Badcases */
+        get: operations["badcases_v1_contextops_badcases_get"];
+        put?: never;
+        /** Create */
+        post: operations["create_v1_contextops_badcases_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/contextops/badcases/{badcase_id}/replay": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Replay */
+        post: operations["replay_v1_contextops_badcases__badcase_id__replay_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/contextops/intents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Intents */
+        get: operations["intents_v1_contextops_intents_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/contextops/mcp": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Mcp */
+        post: operations["mcp_v1_contextops_mcp_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/contextops/mcp/token": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Issue */
+        post: operations["issue_v1_contextops_mcp_token_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/contextops/overview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Overview */
+        get: operations["overview_v1_contextops_overview_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/contextops/runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Runs */
+        get: operations["runs_v1_contextops_runs_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/contextops/runs/{run_id}/flow": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Flow */
+        get: operations["flow_v1_contextops_runs__run_id__flow_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/contextops/security/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Check */
+        post: operations["check_v1_contextops_security_check_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/contextops/security/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Events */
+        get: operations["events_v1_contextops_security_events_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/contextops/snapshots/{snapshot_ref}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Snapshot */
+        get: operations["snapshot_v1_contextops_snapshots__snapshot_ref__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/data/connections": {
         parameters: {
             query?: never;
@@ -2028,6 +2233,533 @@ export interface components {
              * @constant
              */
             type: "classification_status";
+        };
+        /** ContextAnomalies */
+        ContextAnomalies: {
+            /** Failures */
+            failures: {
+                [key: string]: number;
+            };
+            /** Recent */
+            recent: components["schemas"]["ContextRun"][];
+            /** Stages */
+            stages: {
+                [key: string]: components["schemas"]["ContextLatency"];
+            };
+        };
+        /** ContextAssembly */
+        ContextAssembly: {
+            /** Critical Retained */
+            critical_retained: boolean | null;
+            /** Funnel */
+            funnel: {
+                [key: string]: number;
+            };
+            /** Ids */
+            ids: string[];
+            /** Security Blocked */
+            security_blocked: number;
+            /** Tokens */
+            tokens: number;
+        };
+        /** ContextBadcaseCreate */
+        ContextBadcaseCreate: {
+            /**
+             * Note
+             * @default null
+             */
+            note: string | null;
+            /**
+             * Root Cause Category
+             * @enum {string}
+             */
+            root_cause_category: "source_data" | "semantic" | "retrieval" | "ranking_cutoff" | "compression_loss" | "security_false_positive" | "model_reasoning";
+            /**
+             * Run Id
+             * Format: uuid
+             */
+            run_id: string;
+            /**
+             * Step Id
+             * Format: uuid
+             */
+            step_id: string;
+            /** Title */
+            title: string;
+        };
+        /** ContextBadcaseView */
+        ContextBadcaseView: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Note
+             * @default null
+             */
+            note: string | null;
+            /** Policy Digest */
+            policy_digest: string;
+            /** Prompt Generation */
+            prompt_generation: number;
+            /**
+             * Root Cause Category
+             * @enum {string}
+             */
+            root_cause_category: "source_data" | "semantic" | "retrieval" | "ranking_cutoff" | "compression_loss" | "security_false_positive" | "model_reasoning";
+            /**
+             * Run Id
+             * Format: uuid
+             */
+            run_id: string;
+            /** Scene Id */
+            scene_id: string;
+            /** Semantic Version */
+            semantic_version: string | null;
+            /** Status */
+            status: string;
+            /**
+             * Step Id
+             * Format: uuid
+             */
+            step_id: string;
+            /** Title */
+            title: string;
+        };
+        /** ContextBadcases */
+        ContextBadcases: {
+            /** Badcases */
+            badcases: components["schemas"]["ContextBadcaseView"][];
+        };
+        /** ContextChecks */
+        ContextChecks: {
+            /** Results */
+            results: {
+                [key: string]: boolean;
+            };
+        };
+        /** ContextDecision */
+        ContextDecision: {
+            /** Blocked */
+            blocked: boolean;
+            /** Byte Bound */
+            byte_bound: number;
+            /** Group */
+            group: string;
+            /** Item Id */
+            item_id: string;
+            /** Kept */
+            kept: boolean;
+            /** Kind */
+            kind: string;
+            /** Reason */
+            reason: string;
+            /** Required */
+            required: boolean;
+            /**
+             * Trust
+             * @enum {string}
+             */
+            trust: "managed" | "actor" | "dictionary" | "observation";
+        };
+        /** ContextEvent */
+        ContextEvent: {
+            /** Action */
+            action: string;
+            /** Actor Id */
+            actor_id: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Event Type */
+            event_type: string;
+            /** Hit Count */
+            hit_count: number;
+            /** Rule Code */
+            rule_code: string;
+            /** Run Id */
+            run_id: string | null;
+            /** Source Kind */
+            source_kind: string | null;
+            /** Trust Level */
+            trust_level: string | null;
+        };
+        /** ContextEvents */
+        ContextEvents: {
+            /** Events */
+            events: components["schemas"]["ContextEvent"][];
+            /** Next Cursor */
+            next_cursor: number | null;
+        };
+        /** ContextFilters */
+        ContextFilters: {
+            /**
+             * Action
+             * @default null
+             */
+            action: string | null;
+            /**
+             * Actor Id
+             * @default null
+             */
+            actor_id: string | null;
+            /**
+             * Cursor
+             * @default 0
+             */
+            cursor: number;
+            /**
+             * Event Type
+             * @default null
+             */
+            event_type: string | null;
+            /**
+             * Failed Stage
+             * @default null
+             */
+            failed_stage: string | null;
+            /**
+             * Has Security Event
+             * @default null
+             */
+            has_security_event: boolean | null;
+            /**
+             * Limit
+             * @default 50
+             */
+            limit: number;
+            /**
+             * Policy Digest
+             * @default null
+             */
+            policy_digest: string | null;
+            /**
+             * Root Cause Category
+             * @default null
+             */
+            root_cause_category: string | null;
+            /**
+             * Scene Id
+             * @default null
+             */
+            scene_id: string | null;
+            /**
+             * Session Id
+             * @default null
+             */
+            session_id: string | null;
+            /**
+             * Status
+             * @default null
+             */
+            status: string | null;
+            /**
+             * Window
+             * @default 24h
+             * @enum {string}
+             */
+            window: "24h" | "7d" | "30d";
+        };
+        /** ContextFlow */
+        ContextFlow: {
+            /** Langfuse Url */
+            langfuse_url: string | null;
+            /** Nodes */
+            nodes: components["schemas"]["ContextNode"][];
+            run: components["schemas"]["ContextRun"];
+        };
+        /** ContextIntents */
+        ContextIntents: {
+            /** Classifiers */
+            classifiers: {
+                [key: string]: number;
+            };
+            /** Distribution */
+            distribution: {
+                [key: string]: components["schemas"]["ContextLatency"];
+            };
+            /** Recent */
+            recent: components["schemas"]["ContextRun"][];
+        };
+        /** ContextLatency */
+        ContextLatency: {
+            /** Avg Ms */
+            avg_ms: number;
+            /** Count */
+            count: number;
+            /** P50 Ms */
+            p50_ms: number;
+            /** P95 Ms */
+            p95_ms: number;
+        };
+        /** ContextMcpToken */
+        ContextMcpToken: {
+            /** Expires In */
+            expires_in: number;
+            /** Token */
+            token: string;
+        };
+        /** ContextNode */
+        ContextNode: {
+            /** Blocked */
+            blocked: number;
+            /** Decisions */
+            decisions: components["schemas"]["ContextDecision"][];
+            /** Duration Ms */
+            duration_ms: number;
+            /** Funnel */
+            funnel: {
+                [key: string]: number;
+            };
+            /** Label */
+            label: string;
+            /** Prompt Generation */
+            prompt_generation: number | null;
+            /** Redacted */
+            redacted: number;
+            /** Semantic Version */
+            semantic_version: string | null;
+            /** Snapshot Ref */
+            snapshot_ref: string | null;
+            /** Sources */
+            sources: {
+                [key: string]: number;
+            };
+            /** Stage */
+            stage: string;
+            /** Start Ms */
+            start_ms: number;
+            /** Status */
+            status: string;
+            /**
+             * Step Id
+             * Format: uuid
+             */
+            step_id: string;
+            /** Tokens */
+            tokens: number | null;
+            /**
+             * Track
+             * @enum {string}
+             */
+            track: "input" | "model" | "tool";
+            /** Turn */
+            turn: number;
+        };
+        /** ContextOverride */
+        ContextOverride: {
+            /**
+             * Compaction Threshold
+             * @default null
+             */
+            compaction_threshold: number | null;
+            /**
+             * Max Input Tokens
+             * @default null
+             */
+            max_input_tokens: number | null;
+            /**
+             * Max Observation Items
+             * @default null
+             */
+            max_observation_items: number | null;
+            /**
+             * Protect Dictionary
+             * @default null
+             */
+            protect_dictionary: boolean | null;
+        };
+        /** ContextOverview */
+        ContextOverview: {
+            /** Actors */
+            actors: string[];
+            /** Avg Search Turns */
+            avg_search_turns: number | null;
+            /** Avg Turns */
+            avg_turns: number | null;
+            /** Compressed Success */
+            compressed_success: number | null;
+            /** Drop Rate */
+            drop_rate: number | null;
+            duration: components["schemas"]["ContextLatency"] | null;
+            /** Failures */
+            failures: {
+                [key: string]: number;
+            };
+            /** Max Turns */
+            max_turns: number | null;
+            /** Min Turns */
+            min_turns: number | null;
+            /** Policies */
+            policies: string[];
+            /** Preparation Ratio */
+            preparation_ratio: number | null;
+            /** Run Count */
+            run_count: number;
+            /** Scenes */
+            scenes: string[];
+            /** Security */
+            security: {
+                [key: string]: number;
+            };
+            /** Session Count */
+            session_count: number;
+            /** Source Tokens */
+            source_tokens: {
+                [key: string]: number;
+            };
+            /** Terminal Outcome Counts */
+            terminal_outcome_counts: {
+                [key: string]: number;
+            };
+            /** Turn Completion Breakdown */
+            turn_completion_breakdown: {
+                [key: string]: number;
+            };
+            /** Uncompressed Success */
+            uncompressed_success: number | null;
+        };
+        /** ContextReplay */
+        ContextReplay: {
+            override: components["schemas"]["ContextOverride"];
+        };
+        /** ContextReplayComparison */
+        ContextReplayComparison: {
+            /** Added */
+            added: string[];
+            baseline: components["schemas"]["ContextAssembly"];
+            candidate: components["schemas"]["ContextAssembly"];
+            /** Dropped */
+            dropped: string[];
+            /** Tokens Delta */
+            tokens_delta: number;
+        };
+        /** ContextRpc */
+        ContextRpc: {
+            /**
+             * Id
+             * @default null
+             */
+            id: number | string | null;
+            /**
+             * Jsonrpc
+             * @constant
+             */
+            jsonrpc: "2.0";
+            /** Method */
+            method: string;
+            /** Params */
+            params?: {
+                [key: string]: unknown;
+            };
+        };
+        /** ContextRpcReply */
+        ContextRpcReply: {
+            /**
+             * Error
+             * @default null
+             */
+            error: {
+                [key: string]: unknown;
+            } | null;
+            /** Id */
+            id: number | string | null;
+            /**
+             * Jsonrpc
+             * @default 2.0
+             * @constant
+             */
+            jsonrpc: "2.0";
+            /**
+             * Result
+             * @default null
+             */
+            result: {
+                [key: string]: unknown;
+            } | null;
+        };
+        /** ContextRun */
+        ContextRun: {
+            /**
+             * Actor Id
+             * Format: uuid
+             */
+            actor_id: string;
+            /** Blocked */
+            blocked: number;
+            /** Compressed */
+            compressed: boolean;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Drop Rate */
+            drop_rate: number | null;
+            /** Duration Ms */
+            duration_ms: number;
+            /** Failures */
+            failures: string[];
+            /** Outcome */
+            outcome: string;
+            /** Policy Digest */
+            policy_digest: string;
+            /**
+             * Run Id
+             * Format: uuid
+             */
+            run_id: string;
+            /** Scene Id */
+            scene_id: string;
+            /**
+             * Session Id
+             * Format: uuid
+             */
+            session_id: string;
+            /** Session Title */
+            session_title: string;
+            /** Status */
+            status: string;
+            /** Step Count */
+            step_count: number;
+            /** Tokens */
+            tokens: number;
+            /** Trace Id */
+            trace_id: string | null;
+        };
+        /** ContextRuns */
+        ContextRuns: {
+            /** Next Cursor */
+            next_cursor: number | null;
+            /** Runs */
+            runs: components["schemas"]["ContextRun"][];
+            /** Total */
+            total: number;
+        };
+        /** ContextSnapshotView */
+        ContextSnapshotView: {
+            /** Content Sha256 */
+            content_sha256: string;
+            /** Data Classification */
+            data_classification: string;
+            /** Min Trust Level */
+            min_trust_level: string;
+            /** Payload */
+            payload: {
+                [key: string]: unknown;
+            };
+            /** Snapshot Ref */
+            snapshot_ref: string;
+            /** Source Count */
+            source_count: number;
         };
         /** ControlCommand */
         ControlCommand: {
@@ -6007,7 +6739,7 @@ export interface components {
              * Purpose
              * @enum {string}
              */
-            purpose: "manage" | "test" | "chat" | "module_read" | "knowledge_manage" | "data_manage" | "mcp_manage" | "runtime_diagnostics" | "runtime_usage" | "schedule_manage" | "schedule_owner" | "schedule_run" | "promptops_manage";
+            purpose: "manage" | "test" | "chat" | "module_read" | "knowledge_manage" | "data_manage" | "mcp_manage" | "runtime_diagnostics" | "runtime_usage" | "contextops_admin" | "schedule_manage" | "schedule_owner" | "schedule_run" | "promptops_manage";
             /** Scope */
             scope: components["schemas"]["PlatformScope"] | components["schemas"]["TenantScope"];
         };
@@ -8014,6 +8746,521 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["WorkflowAssetView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    anomalies_v1_contextops_anomalies_get: {
+        parameters: {
+            query?: {
+                window?: "24h" | "7d" | "30d";
+                actor_id?: string | null;
+                session_id?: string | null;
+                scene_id?: string | null;
+                policy_digest?: string | null;
+                status?: string | null;
+                failed_stage?: string | null;
+                has_security_event?: boolean | null;
+                event_type?: string | null;
+                action?: string | null;
+                root_cause_category?: string | null;
+                limit?: number;
+                cursor?: number;
+            };
+            header?: {
+                authorization?: string | null;
+                "x-compass-context"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContextAnomalies"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    badcases_v1_contextops_badcases_get: {
+        parameters: {
+            query?: {
+                window?: "24h" | "7d" | "30d";
+                actor_id?: string | null;
+                session_id?: string | null;
+                scene_id?: string | null;
+                policy_digest?: string | null;
+                status?: string | null;
+                failed_stage?: string | null;
+                has_security_event?: boolean | null;
+                event_type?: string | null;
+                action?: string | null;
+                root_cause_category?: string | null;
+                limit?: number;
+                cursor?: number;
+            };
+            header?: {
+                authorization?: string | null;
+                "x-compass-context"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContextBadcases"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_v1_contextops_badcases_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-compass-context"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ContextBadcaseCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContextBadcaseView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    replay_v1_contextops_badcases__badcase_id__replay_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-compass-context"?: string | null;
+            };
+            path: {
+                badcase_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ContextReplay"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContextReplayComparison"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    intents_v1_contextops_intents_get: {
+        parameters: {
+            query?: {
+                window?: "24h" | "7d" | "30d";
+                actor_id?: string | null;
+                session_id?: string | null;
+                scene_id?: string | null;
+                policy_digest?: string | null;
+                status?: string | null;
+                failed_stage?: string | null;
+                has_security_event?: boolean | null;
+                event_type?: string | null;
+                action?: string | null;
+                root_cause_category?: string | null;
+                limit?: number;
+                cursor?: number;
+            };
+            header?: {
+                authorization?: string | null;
+                "x-compass-context"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContextIntents"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    mcp_v1_contextops_mcp_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ContextRpc"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContextRpcReply"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    issue_v1_contextops_mcp_token_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-compass-context"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContextMcpToken"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    overview_v1_contextops_overview_get: {
+        parameters: {
+            query?: {
+                window?: "24h" | "7d" | "30d";
+                actor_id?: string | null;
+                session_id?: string | null;
+                scene_id?: string | null;
+                policy_digest?: string | null;
+                status?: string | null;
+                failed_stage?: string | null;
+                has_security_event?: boolean | null;
+                event_type?: string | null;
+                action?: string | null;
+                root_cause_category?: string | null;
+                limit?: number;
+                cursor?: number;
+            };
+            header?: {
+                authorization?: string | null;
+                "x-compass-context"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContextOverview"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    runs_v1_contextops_runs_get: {
+        parameters: {
+            query?: {
+                window?: "24h" | "7d" | "30d";
+                actor_id?: string | null;
+                session_id?: string | null;
+                scene_id?: string | null;
+                policy_digest?: string | null;
+                status?: string | null;
+                failed_stage?: string | null;
+                has_security_event?: boolean | null;
+                event_type?: string | null;
+                action?: string | null;
+                root_cause_category?: string | null;
+                limit?: number;
+                cursor?: number;
+            };
+            header?: {
+                authorization?: string | null;
+                "x-compass-context"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContextRuns"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    flow_v1_contextops_runs__run_id__flow_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-compass-context"?: string | null;
+            };
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContextFlow"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    check_v1_contextops_security_check_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-compass-context"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContextChecks"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    events_v1_contextops_security_events_get: {
+        parameters: {
+            query?: {
+                window?: "24h" | "7d" | "30d";
+                actor_id?: string | null;
+                session_id?: string | null;
+                scene_id?: string | null;
+                policy_digest?: string | null;
+                status?: string | null;
+                failed_stage?: string | null;
+                has_security_event?: boolean | null;
+                event_type?: string | null;
+                action?: string | null;
+                root_cause_category?: string | null;
+                limit?: number;
+                cursor?: number;
+            };
+            header?: {
+                authorization?: string | null;
+                "x-compass-context"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContextEvents"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    snapshot_v1_contextops_snapshots__snapshot_ref__get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-compass-context"?: string | null;
+            };
+            path: {
+                snapshot_ref: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContextSnapshotView"];
                 };
             };
             /** @description Validation Error */

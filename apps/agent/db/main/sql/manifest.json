@@ -1,9 +1,9 @@
 {
   "owner": "agent",
   "databaseKey": "main",
-  "feature": "969",
+  "feature": "968",
   "from": "empty",
-  "to": "0019",
+  "to": "0020",
   "engine": "PostgreSQL 17",
   "tool": "Alembic 1.20.0",
   "sourceRevision": "working-tree; fixed by source SHA-256",
@@ -83,10 +83,14 @@
     {
       "source": "../../migrations/versions/0019_goal_ledger.py",
       "sha256": "70421c65525d5bcf6d80edd275420aafd4de2c70f50705d03638b0a35303328f"
+    },
+    {
+      "source": "../../migrations/versions/0020_context_ops.py",
+      "sha256": "401d52e8449ed33b5d564ffae70268253d68930c131ffabb4f8ae6fbe2215eab"
     }
   ],
   "files": {
-    "bootstrap.sql": "b017728b47d4fc828f3a53a3ff0e59ae0f03a60d92b507224dffb6c818360fc1",
+    "bootstrap.sql": "ee1d66a040318c087762b9a54acd2a304245205c5dfdaf1389bfe8fc1edd38d1",
     "upgrades/0001__0002.sql": "471825e3af6e2d456e1973e62bd3545a5fc47fa4a84a6e599df86173753772ea",
     "upgrades/0001__0003.sql": "80d749841c34b3567a5d085892068d7de4e273c92c2248ebb7f99e173ae77565",
     "upgrades/0002__0003.sql": "fbc8e5d4c434c7d06c4326a697b62789ea959ee8d1df59bb26cbd2b1daaf96e1",
@@ -234,12 +238,31 @@
     "upgrades/0015__0019.sql": "22f1927000ad8c051e5e9c6089e3d1130187d9200359f139cc865d889043da78",
     "upgrades/0016__0019.sql": "42315becd076d92038916dac2e965746e475f27554bb59ad8fb318d6c6d8e844",
     "upgrades/0017__0019.sql": "5c641cc1a3da2b20d8aadce7a087637acab0492e60347d01073abfe5c8adc425",
-    "upgrades/0018__0019.sql": "b74fa01cfdb041ae1e4f573ffa9f233448608ab96f994cfe48a4571ea21b6187"
+    "upgrades/0018__0019.sql": "b74fa01cfdb041ae1e4f573ffa9f233448608ab96f994cfe48a4571ea21b6187",
+    "upgrades/0001__0020.sql": "73656cec18371f7e1c44db418b9b82d31ffbdf37fc6ac0186f47aac03ac05b2e",
+    "upgrades/0002__0020.sql": "bf465649f5a7f43c87036c13e3e01c412c82475f7e16be741b043a3a779ca82e",
+    "upgrades/0003__0020.sql": "4f6c56e0242ca3b7be58eeffb8140ece9f4203ec3cafe84f589f599b238bf196",
+    "upgrades/0004__0020.sql": "669b1a3cd16f4a021d76636f87579ee82b2869b0ee26046158596a20a413b827",
+    "upgrades/0005__0020.sql": "60944a6babea68556c9f4bb27958cbd1547ba755f41b4e8e99c76a62bac09bc5",
+    "upgrades/0006__0020.sql": "63d2413e0c94e1168816397ee5e8bec1cd1372fb76e28119edf32a7b68f90b10",
+    "upgrades/0007__0020.sql": "2ba265bb26f3963a618524b451802ce5a8130fbe8de9e8f94e78ce396565689f",
+    "upgrades/0008__0020.sql": "3e03125cff78aaabf36a16c47f97fec45bfea697de57c222afaa1fe038d93a52",
+    "upgrades/0009__0020.sql": "7322a8742de6a9e2c1cf132f9ed3801434dfeebd5dee10a8a966c51dfb36c9f0",
+    "upgrades/0010__0020.sql": "6eb0cc2e30ea36f6997cac877234abe25efdfaeff81f398902da016001f63e19",
+    "upgrades/0011__0020.sql": "b72e9d774edfe39157a949cb39730a7ecf1ccd3f27632fc7aaa3a1c8149a40ee",
+    "upgrades/0012__0020.sql": "076c01873bf7c57bd0264c3b644f5a29ca74cb77816aa1e8fac5f81e5c2b16cc",
+    "upgrades/0013__0020.sql": "3ccc89ab44738beb1dd00ca05328c63fd851b3c664b01f9ca8d232059f978de7",
+    "upgrades/0014__0020.sql": "c921ffffdafcb8822e8a3e0c61c67b863d014907e124625c92e00fabc5dc13b6",
+    "upgrades/0015__0020.sql": "5dde45bdfe76ac7e0f492a1ac91061a13ed0e9c4693c5b135380ecf7d3da0538",
+    "upgrades/0016__0020.sql": "1992369753f023e98ca4e9d3db127816f094f48d929802aaf0dd1723d82621e1",
+    "upgrades/0017__0020.sql": "e9491b90c13a9d3a7d5a46ef7dad156a8fb67725e152576c8cf468001c0d611d",
+    "upgrades/0018__0020.sql": "aa2d7d81ef0664741b2fd35db7acc40141b17b61c31ddc984a43d300a8f22694",
+    "upgrades/0019__0020.sql": "3c56a2784160e8974310226df7c561fa61eaf2708b20ae0ed78d68b5df13a12e"
   },
   "generate": "pnpm db:sql -F agent",
-  "apply": "pnpm db:apply-sql -F agent -- --from empty --to 0019",
+  "apply": "pnpm db:apply-sql -F agent -- --from empty --to 0020",
   "transaction": "single transaction with advisory lock",
   "prerequisites": "Provisioned Agent-owned database; expected start and source checksums",
-  "dataImpact": "Adds goal and encrypted ledger tables. Removes duplicated registry bindings after checking the retained Run snapshots; adds model configuration and metadata; renames decision adapter; adds execution summaries and multi-engine workspace connections; adds durable runs, checkpoints, HITL and immutable artifacts; adds asynchronous session titles, session deletion metadata and workflow tool contracts and soft deletion; adds plans, triggers and replica execution and publication leases; backfills historical model attempt metadata without raw content; preserves existing Retail configuration, credentials and revisions",
+  "dataImpact": "Adds ContextOps projections, snapshots, audits, badcases and goal tables. Removes duplicated registry bindings after checking the retained Run snapshots; adds model configuration and metadata; renames decision adapter; adds execution summaries and multi-engine workspace connections; adds durable runs, checkpoints, HITL and immutable artifacts; adds asynchronous session titles, session deletion metadata and workflow tool contracts and soft deletion; adds plans, triggers and replica execution and publication leases; backfills historical model attempt metadata without raw content; preserves existing Retail configuration, credentials and revisions",
   "recovery": "Restore verified backup to new owned database with original encryption key"
 }

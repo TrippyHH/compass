@@ -93,7 +93,14 @@ class SchedulerRunner:
                     pass
 
         logger.info("scheduler.ready boot_id=%s generation=%s", lease.boot_id, lease.generation)
+
+        async def expire_context():
+            from compass_agent.context_ops.recorder import cleanup
+
+            await asyncio.to_thread(cleanup, self.repository.engine)
+
         tasks = [
+            asyncio.create_task(self.until(stop, 86400, expire_context)),
             asyncio.create_task(renew()),
             asyncio.create_task(self.until(stop, 0.5, lambda: self.dispatch(lease))),
             asyncio.create_task(self.until(stop, 1, lambda: self.scan(lease))),

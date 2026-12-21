@@ -1,6 +1,7 @@
 """Stable public failures. Upstream bodies and exceptions never become messages."""
 
 MESSAGES = {
+    "snapshot_expired_or_revoked": "快照已过期或不再可用。",
     "runtime_policy_mismatch": "运行配置与当前集群不一致。",
     "runtime_version_mismatch": "运行数据库版本不匹配。",
     "runtime_mode_mismatch": "运行协议尚未切换。",

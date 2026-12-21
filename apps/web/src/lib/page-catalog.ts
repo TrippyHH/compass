@@ -26,6 +26,12 @@ function group(
 group("analysis", "分析", "workspace", "module.analysis", [
   ["analysis-new", "新建分析", "analysis"],
 ]);
+group("analysis", "分析", "workspace", "module.analysis", [
+  ["my-contextops", "我的运行轨迹", "analysis/contextops", "implemented"],
+]);
+group("contextops", "ContextOps 控制台", "workspace", undefined, [
+  ["admin-contextops", "ContextOps 控制台", "admin/contextops", "implemented"],
+]);
 group("reports", "报告空间", "workspace", "module.reports", [
   ["reports-all", "全部产物", "reports"],
   ["reports-documents", "分析报告", "reports/reports"],
@@ -133,6 +139,7 @@ export const ADMIN_SECTIONS = [
   "data",
   "models",
   "promptops",
+  "contextops",
   "sandbox",
   "runs",
   "quality",

@@ -168,6 +168,39 @@ def collect(messages, required_positions=(), metric_access=(), organization_posi
     return items
 
 
+def check_excluded(checked, optimized, scope):
+    from dataclasses import replace
+
+    from compass_agent.context_runtime.history import dependencies
+    from compass_agent.context_security.guard import ContextSecurityGuard
+
+    # 对未入窗的材料独立执行同样的保护，关联它们的来源只作用于快照。
+    hidden = []
+    reasons = []
+    dropped = set(optimized.receipt["selection"]["dropped"])
+    # 同一轮关掉的多个工具批次 ordinal 都是 0，不能把它们合并成同一个回放单元。
+    for group_no, group in enumerate(optimized.excluded_groups):
+        for candidate in collect(group.messages):
+            hidden.append(
+                replace(
+                    candidate,
+                    item_id=str(len(checked.items) + len(hidden)),
+                    required=False,
+                    group="history-" + str(group_no),
+                    trust="actor" if candidate.message.role == "user" else "observation",
+                )
+            )
+            reasons.append("selection" if group.id in dropped else "compaction")
+    extra = ContextSecurityGuard().enforce(hidden, scope)
+    return replace(
+        checked,
+        events=checked.events + extra.events,
+        blocked=checked.blocked | extra.blocked,
+        excluded=tuple(zip(extra.items, reasons, strict=True)),
+        dependencies=tuple(dependencies(optimized.excluded_groups)),
+    )
+
+
 FRAME_BYTE_LIMIT = 192 * 1024
 
 
@@ -179,8 +212,13 @@ def fit(
     required_positions=(),
     metric_access=(),
     organization_position=None,
+    checked=None,
 ):
-    items = collect(value.messages, required_positions, metric_access, organization_position)
+    items = (
+        checked.items
+        if checked
+        else collect(value.messages, required_positions, metric_access, organization_position)
+    )
     selected = list(items)
     decisions = []
 
@@ -474,17 +512,32 @@ def prepare_input(
 
         if measure(value, continuation_extra) > limit:
             raise ContextLimit()
+    from dataclasses import replace
+
+    from compass_agent.context_security.guard import ContextSecurityGuard
+
+    # 续轮的固定前缀已由宿主验证，不能把工具历史或压缩交接当成用户命令。
+    access = tuple(
+        AccessRef(ctx.tenant_id, ctx.workspace_id, k, str(v)) for k, v in metric_sources.items()
+    )
+    candidates = collect(value.messages, required_positions, access, organization_position)
+    for index, item in enumerate(candidates):
+        body = item.message.content or ""
+        if item.message.role == "assistant" or ('"source":"historyToolExchange"' in body):
+            candidates[index] = replace(item, trust="observation")
+        if '"source":"historySummary"' in body:
+            candidates[index] = replace(item, kind="summary", trust="observation")
+        if (goal_anchor and body == goal_anchor) or (child and index == 1):
+            candidates[index] = replace(item, kind="delegation", trust="observation", access=())
+    checked = ContextSecurityGuard().enforce(candidates, trusted.scope)
     value, before, after, selections, transforms = fit(
         value,
         limit,
         continuation_extra=continuation_extra,
-        required_positions=required_positions,
-        organization_position=organization_position,
-        metric_access=tuple(
-            AccessRef(ctx.tenant_id, ctx.workspace_id, key, str(rev))
-            for key, rev in used_sources.items()
-        ),
+        checked=checked,
     )
+    if optimized and optimized.excluded_groups:
+        checked = check_excluded(checked, optimized, trusted.scope)
     receipt = {
         "schemaVersion": 1,
         "generation": ctx.generation,
@@ -554,7 +607,7 @@ def prepare_input(
     if optimized is not None:
         receipt["optimization"] = optimized.receipt
         receipt["budget"]["before"] = optimized.receipt["measuredUsage"]["before"]
-    return PreparedContext(value, receipt, selections, transforms)
+    return PreparedContext(value, receipt, selections, transforms, checked=checked)
 
 
 def require_tool_bindings(tx, run_id, trusted, tool_names):
