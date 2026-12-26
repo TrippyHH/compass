@@ -2,142 +2,39 @@
   "type": "function",
   "function": {
     "name": "sub_agent",
-    "description": "- 使用 tasks 委派 1 至 4 项独立只读调查，最多同时执行两项。为每项指定目标、输入和范围。旧调用可单独提供 prompt。",
+    "description": "将互不依赖的只读调查子问题委派给独立子 Agent 并行探查（同一批次仅可调用一次，子任务无对话历史且无权执行写操作）。",
     "parameters": {
-      "$defs": {
-        "DelegationTask": {
-          "additionalProperties": false,
-          "properties": {
-            "name": {
-              "maxLength": 40,
-              "minLength": 1,
-              "pattern": "\\S",
-              "title": "Name",
-              "type": "string"
-            },
-            "objective": {
-              "maxLength": 2000,
-              "minLength": 1,
-              "pattern": "\\S",
-              "title": "Objective",
-              "type": "string"
-            },
-            "expectations": {
-              "items": {
-                "maxLength": 300,
-                "minLength": 1,
-                "type": "string"
-              },
-              "maxItems": 8,
-              "title": "Expectations",
-              "type": "array"
-            },
-            "constraints": {
-              "items": {
-                "maxLength": 300,
-                "minLength": 1,
-                "type": "string"
-              },
-              "maxItems": 10,
-              "title": "Constraints",
-              "type": "array"
-            },
-            "inputs": {
-              "items": {
-                "$ref": "#/$defs/InputRef"
-              },
-              "maxItems": 12,
-              "title": "Inputs",
-              "type": "array"
-            },
-            "tools": {
-              "items": {
-                "maxLength": 300,
-                "minLength": 1,
-                "type": "string"
-              },
-              "maxItems": 8,
-              "title": "Tools",
-              "type": "array"
-            },
-            "connectionIds": {
-              "items": {
-                "pattern": "^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$",
-                "type": "string"
-              },
-              "maxItems": 4,
-              "title": "Connectionids",
-              "type": "array"
-            },
-            "maxSteps": {
-              "default": 3,
-              "maximum": 8,
-              "minimum": 3,
-              "title": "Maxsteps",
-              "type": "integer"
-            }
-          },
-          "required": ["name", "objective"],
-          "title": "DelegationTask",
-          "type": "object"
-        },
-        "InputRef": {
-          "additionalProperties": false,
-          "properties": {
-            "kind": {
-              "enum": ["ledger", "evidence", "artifact"],
-              "title": "Kind",
-              "type": "string"
-            },
-            "id": {
-              "maxLength": 200,
-              "minLength": 1,
-              "title": "Id",
-              "type": "string"
-            }
-          },
-          "required": ["kind", "id"],
-          "title": "InputRef",
-          "type": "object"
-        }
-      },
+      "type": "object",
       "additionalProperties": false,
       "properties": {
-        "prompt": {
-          "anyOf": [
-            {
-              "maxLength": 8000,
-              "minLength": 1,
-              "pattern": "\\S",
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Prompt"
-        },
         "tasks": {
-          "anyOf": [
-            {
-              "items": {
-                "$ref": "#/$defs/DelegationTask"
+          "type": "array",
+          "description": "并行执行的独立只读子任务列表（1..4 项，name 互不重复）。",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["name", "objective"],
+            "properties": {
+              "name": {
+                "type": "string",
+                "description": "子任务短标题（用于界面卡片展示，<=16 字）。"
               },
-              "maxItems": 4,
-              "minItems": 1,
-              "type": "array"
-            },
-            {
-              "type": "null"
+              "objective": {
+                "type": "string",
+                "description": "独立可执行的调查问题、统计期间、口径约束与期望交回的指标结论。"
+              },
+              "inputRefs": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "description": "按引用传入父任务已取得的 evidenceId、resultId 或账本条目 ID。"
+              }
             }
-          ],
-          "default": null,
-          "title": "Tasks"
+          }
         }
       },
-      "title": "SubAgentInput",
-      "type": "object"
+      "required": ["tasks"]
     }
   },
   "examples": []

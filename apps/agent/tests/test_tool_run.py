@@ -131,7 +131,8 @@ async def test_actual_run_registers_full_query_source_and_accepts_png_after_back
         ]
     )
 
-    async def query(call, bound, control):
+    async def query(call, bound, control, *, detailed=False):
+        assert detailed
         return DatabaseResult(
             str(uuid4()), ("code", "value"), tuple((f"P{i}", 7) for i in range(20)), False
         )
@@ -177,7 +178,8 @@ async def test_parallel_builtin_run_preserves_start_sequence_and_model_result_or
     )
     running = maximum = 0
 
-    async def query(call, bound, control):
+    async def query(call, bound, control, *, detailed=False):
+        assert detailed
         nonlocal running, maximum
         running += 1
         maximum = max(maximum, running)
@@ -211,7 +213,7 @@ async def test_parallel_builtin_run_preserves_start_sequence_and_model_result_or
 @pytest.mark.anyio
 async def test_combined_catalog_limit_rejects_before_routing_or_inference():
     class Discovered:
-        entries = tuple(registration(f"remote_{i}", ok) for i in range(15))
+        entries = tuple(registration(f"remote_{i}", ok) for i in range(127))
         closed = False
 
         async def close(self):
@@ -220,7 +222,9 @@ async def test_combined_catalog_limit_rejects_before_routing_or_inference():
     discovered = Discovered()
 
     class Loader(ToolLoader):
-        async def discover(self, trusted, control, *, defer_catalog_limit=False):
+        async def discover(
+            self, trusted, control, *, defer_catalog_limit=False, selected_connections=None
+        ):
             return cast(Any, discovered)
 
     class Routing(FakeRouting):

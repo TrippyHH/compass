@@ -27,7 +27,18 @@ from compass_agent.tools.contracts import (
 )
 from compass_agent.tools.dispatcher import CallControl
 
-CHILD_TOOLS = frozenset({"database_query"})
+CHILD_TOOLS = frozenset(
+    {
+        "database_query",
+        "read_tool_result",
+        "search_semantics",
+        "get_metric_definition",
+        "query_metric",
+        "search_documents",
+        "read_document",
+        "schedule_read",
+    }
+)
 
 
 def _tool_observation(result):
@@ -268,7 +279,23 @@ class SubAgent:
                     if reports:
                         if not child.structured or len(calls) != 1:
                             raise ToolRejected("invalid_report_batch")
-                        report = REPORT.validate_json(reports[0].function.arguments)
+                        from compass_agent.tools.normalize import normalize
+                        from compass_agent.tools.registry import parse_arguments
+
+                        args = parse_arguments(reports[0].function.arguments)
+                        binding = getattr(current_execution.get(), "context_binding", None) or {}
+                        if binding.get("answerProtocol") == 3:
+                            from jsonschema import Draft202012Validator
+
+                            from compass_agent.tools.parameters import PARAMETERS
+
+                            if not isinstance(args, dict) or not Draft202012Validator(
+                                PARAMETERS["report_to_parent"]
+                            ).is_valid(args):
+                                raise ToolRejected("invalid_parameters")
+                        report = REPORT.validate_python(
+                            normalize("report_to_parent", args, context)
+                        )
                         if isinstance(report, Progress):
                             if index >= child.max_steps:
                                 raise ToolRejected("step_limit")

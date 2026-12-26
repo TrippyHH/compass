@@ -52,6 +52,7 @@ class ToolLoader:
         control: ToolControl,
         *,
         defer_catalog_limit: bool = False,
+        selected_connections=None,
     ) -> McpRun | None:
         control.require_running()
         if self.repository is None:
@@ -63,7 +64,10 @@ class ToolLoader:
         )
         try:
             async with asyncio.timeout(control.remaining):
-                await run.open()
+                if selected_connections is None:
+                    await run.open()
+                else:
+                    await run.open(selected_connections)
             control.require_running()
             return run
         except BaseException:

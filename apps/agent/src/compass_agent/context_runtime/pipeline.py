@@ -36,11 +36,14 @@ if TYPE_CHECKING:
 FILE_POLICY_DIGEST = "afc5fd0aeb8ad8f2217e759ec216091243ace17d08c0506fef942095469b6699"
 
 
+L26_DIGEST = "e408b9bfc242e432bda6aa2f141301bda7a65076241678e37913ea8632b9321a"
+
+
 def compatible_policy(version, digest, *, registry=False):
     from compass_agent.promptops.layout import LEGACY_POLICY_DIGESTS
 
     return version == POLICY_VERSION and (
-        digest == POLICY_DIGEST
+        digest in (POLICY_DIGEST, L26_DIGEST)
         or digest == "d4fc72d6cf4f4a0d400c56ee299f05401875b2cc55b1b4237ad1c59e56d0b2ef"
         # 兼容第 23 课已发布的快照，工具目录会按原代次关闭新能力。
         or digest == "e2b8669717764d1869ba10ae568d713b771d965685b3751580e3a0c26f471b67"
@@ -67,7 +70,11 @@ def pin(tx, context, store):
     return {
         "schemaVersion": 1,
         "generation": generation,
-        "answerProtocol": 2 if info.policy_digest == POLICY_DIGEST else 1,
+        "answerProtocol": 3
+        if info.policy_digest == POLICY_DIGEST
+        else 2
+        if info.policy_digest == L26_DIGEST
+        else 1,
         "policyVersion": POLICY_VERSION,
         "policyDigest": info.policy_digest,
         "manifestDigest": info.manifest_digest,
@@ -288,6 +295,7 @@ def prepare_input(
     optimized=None,
     goal_anchor=None,
     child=False,
+    tool_context=None,
 ):
     from compass_agent.promptops.template import render
 
@@ -305,11 +313,14 @@ def prepare_input(
     allow = grants.get("analysis") is True and grants.get("model") is True
     if not allow:
         raise ModelError("forbidden", 403)
+    v3 = binding.get("answerProtocol") == 3
+    tool_context = tool_context or {}
+    actual_phase = tool_context.get("phase", ctx.phase)
     profile = resolve_profile(
         ctx.scope_profile,
         ctx.task,
         ctx.scene,
-        ctx.phase,
+        "query" if v3 and ctx.phase != "identify" else ctx.phase,
         available=available,
         plugins=grants.get("plugins") is True,
         enabled=allow,
@@ -319,6 +330,32 @@ def prepare_input(
     declared = [t for t in draft.tools if t.function.name in profile.tools]
     from compass_agent.tools.catalog import TOOLS
 
+    assembly = None
+    if v3:
+        from compass_agent.tools.assembler import ToolAssembler
+
+        permitted = set(profile.tools) | {"final_answer"}
+        if child:
+            permitted.update(("report_to_parent", "read_tool_result"))
+        if grants.get("plugins") is not True:
+            permitted = {k for k in permitted if not k.startswith(("mcp_", "workflow_"))}
+        candidates = [d for d in draft.tools if d.function.name in permitted]
+        assembly = ToolAssembler().assemble(
+            candidates,
+            scene=ctx.scene,
+            phase=actual_phase,
+            child=child,
+            scheduled=tool_context.get("scheduled", False),
+            selection=tool_context.get("selection"),
+            flags={
+                **binding.get("toolFlags", {}),
+                "requires_plan": tool_context.get("requires_plan", False),
+            },
+            assets=tool_context.get("assets"),
+            maintainer=grants.get("semantic_maintainer") is True,
+            permission_count=len(draft.tools) - len(candidates),
+        )
+        declared = assembly.definitions
     names = {t.function.name for t in declared}
     usage = []
     if "database_query" in names:
@@ -327,12 +364,19 @@ def prepare_input(
         usage.append("shared/tools/schedule-guidance.md")
     if "create_workflow" in names:
         usage.append("shared/fragments/workflow.md")
-    if binding.get("answerProtocol") == 2:
+    if binding.get("answerProtocol") in (2, 3):
         if "goal" in names:
             usage.append("shared/fragments/long-task.md")
         if "sub_agent" in names:
             usage.append("shared/fragments/delegation.md")
     paths = list(dict.fromkeys([*profile.paths, *support_paths, *usage]))
+    if v3 and not child and ctx.phase != "identify":
+        if actual_phase == "answer_stream":
+            # 按冻结代次读取独立回答模板，业务材料仍走低信任用户消息和统一安全过滤。
+            mode = "evidence" if tool_context.get("answer_mode") == "evidence" else "plain"
+            paths = [f"support/answer/{mode}.md"]
+        else:
+            paths.append("support/answer/work.md")
     files = exact(tx, binding, paths)
     receipts = [f.receipt() for f in files]
     definitions = [f"tools/{tool.name}.json" for tool in TOOLS if tool.name in names]
@@ -348,7 +392,11 @@ def prepare_input(
             raise ModelError("context_access_changed", 403)
         # The provider validates its entire visible prefix, including the previous system message.
         receipts = previous["files"]
-        declared = [t for t in draft.tools if t.function.name in previous["tools"]]
+        if v3:
+            if previous["tools"] != [t.function.name for t in declared]:
+                raise ModelError("context_access_changed", 403)
+        else:
+            declared = [t for t in draft.tools if t.function.name in previous["tools"]]
         if not grants.get("plugins") and (
             previous["skills"]
             or any(t.startswith(("mcp_", "workflow_")) for t in previous["tools"])
@@ -364,12 +412,14 @@ def prepare_input(
             used_sources = {**used_sources, **current}
     else:
         sections = [render(f.path, f.body, variables) for f in files]
-        if ctx.phase != "identify":
+        if ctx.phase != "identify" and actual_phase != "answer_stream":
             (scene_catalog,) = exact(tx, binding, ["support/routing/scenes.json"])
             scene = json.loads(scene_catalog.body)["scenes"].get(ctx.scene, {})
             if sop := scene.get("sop"):
                 sections.append(sop)
                 receipts.append(scene_catalog.receipt())
+        if v3 and actual_phase == "delivery_only":
+            sections.append("预算即将耗尽，请根据现有结果单独调用 final_answer。")
         prompt = "\n\n".join(sections)
         messages = [
             ChatMessage(role="system", content=prompt),
@@ -457,7 +507,8 @@ def prepare_input(
     if child:
         # 子进程只能看到委派包和宿主提供的只读工具，不拼入父会话、术语或组织资料。
         messages = list(draft.messages)
-        declared = list(draft.tools)
+        if not v3:
+            declared = list(draft.tools)
         required_positions = (1,)
     if goal_anchor:
         # 锚点位于固定前缀中。变更时不能沿用旧的原生推理前缀。
@@ -570,7 +621,10 @@ def prepare_input(
             canonical(value.model_dump(mode="json", exclude={"continuation_token"}))
         ).hexdigest(),
     }
-    if binding.get("answerProtocol") == 2:
+    if binding.get("answerProtocol") in (2, 3):
+        if assembly:
+            receipt["toolAssembly"] = assembly.trace
+            receipt["toolPhase"] = actual_phase
         receipt["fixedPrefix"] = max((0, organization_position or 0, *required_positions)) + 1
         if draft.continuation_token and previous:
             receipt["fixedPrefix"] = previous.get("fixedPrefix", receipt["fixedPrefix"])

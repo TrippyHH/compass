@@ -65,6 +65,11 @@ def ratio(n, d):
     return round(n / d, 5) if d else None
 
 
+def decision_items(row):
+    data = row.decisions_json
+    return data["items"] if isinstance(data, dict) else data
+
+
 def nodes_for(run, steps, records):
     result = []
     turn = 0
@@ -86,7 +91,12 @@ def nodes_for(run, steps, records):
                     tokens=row.tokens_after_compaction,
                     status=row.status,
                     snapshot_ref=row.snapshot_ref,
-                    decisions=row.decisions_json,
+                    decisions=decision_items(row),
+                    phase=row.phase,
+                    exposed_tools=(receipt or {}).get("tools", []),
+                    toolAssembly=row.decisions_json.get("toolAssembly")
+                    if isinstance(row.decisions_json, dict)
+                    else None,
                     funnel=row.funnel_json,
                     sources={k: v["selected"] for k, v in row.source_breakdown_json.items()},
                     prompt_generation=row.prompt_generation,
@@ -115,6 +125,7 @@ def nodes_for(run, steps, records):
             ContextNode(
                 step_id=step.id,
                 track="tool" if tool else "model",
+                toolAssembly=None,
                 stage=stage,
                 label=label,
                 turn=max(1, turn),
@@ -217,7 +228,7 @@ def dataset(tx, ctx, q, run_id=None):
             if node.blocked:
                 failures.append("security")
         if run.reason_code == "context_limit" or any(
-            d["reason"] == "budget" for s in rows for d in s.decisions_json
+            d["reason"] == "budget" for s in rows for d in decision_items(s)
         ):
             failures.append("budget")
         if run.status == "failed" and not failures:

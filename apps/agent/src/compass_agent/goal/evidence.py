@@ -16,7 +16,7 @@ from compass_agent.tools.contracts import (
 
 
 def fingerprint(name, args, context):
-    if name == "database_query" and args.get("op") == "query":
+    if name == "database_query" and args.get("op", "query") == "query" and "sql" in args:
         return "query:" + digest([name, args])
     if name == "query_metric":
         return "query:" + digest([name, args])
@@ -27,7 +27,7 @@ def fingerprint(name, args, context):
             data = {
                 k: v
                 for k, v in source.data.items()
-                if k not in {"resultId", "semantic_result_ref", "evidenceIds"}
+                if k not in {"resultId", "sourceQueryId", "semantic_result_ref", "evidenceIds"}
             }
             return "effect:" + digest([name, args["code"], data])
     return None

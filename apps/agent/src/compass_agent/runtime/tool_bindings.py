@@ -67,6 +67,7 @@ class RunToolBindings:
         workflow=False,
         catalog=None,
     ):
+        self.snapshot: dict | None = None
         self.entries = tuple(entries)
         self.assets_by_tool: dict[str, WorkflowAssetView] = {}
         self.workflow = workflow
@@ -108,11 +109,11 @@ class RunToolBindings:
     async def with_workflows(self, declarations, snapshot):
         assert self.workflow_tools is not None
         if snapshot is None:
-            if len(declarations) >= 16:
+            if len(declarations) >= 128:
                 return
             assert self.workflow_tools.assets is not None
             assets = await asyncio.to_thread(
-                self.workflow_tools.assets.active_tools, self.trusted, limit=16 - len(declarations)
+                self.workflow_tools.assets.active_tools, self.trusted, limit=128 - len(declarations)
             )
             candidates = [(asset, None) for asset in assets]
         else:
@@ -153,6 +154,28 @@ class RunToolBindings:
             *self.entries,
             *registrations(replace(context, workflow=self.workflow), self._handler),
         ]
+        if self.snapshot is not None and self.supported:
+            # 先恢复原声明和目录次序。实际执行器、版本和策略仍由 freeze_catalog 核对。
+            from compass_agent.runtime.journal import RecoveryStop
+
+            current = {
+                e.name: e for e in [*entries, *(self.discovered.entries if self.discovered else ())]
+            }
+            restored = []
+            for name, (declaration, _metadata) in self.snapshot.items():
+                if name not in current:
+                    raise RecoveryStop("tool_catalog_changed")
+                restored.append(
+                    replace(
+                        current[name],
+                        definition=ToolDefinition.model_validate(declaration)
+                        if declaration
+                        else None,
+                    )
+                )
+            entries = restored
+            if self.discovered:
+                self.discovered.entries = ()
         self.runtime = self.loader.assemble(
             entries if self.supported else (), self.discovered if self.supported else None
         )
@@ -190,10 +213,10 @@ class RunToolBindings:
 
     def restore_plan(self, prepared, context, receipt):
         from compass_agent.models.errors import ModelError
-        from compass_agent.tools.builtin.todo_write.plan import TODO_ACTION
+        from compass_agent.tools.builtin.todo_write import apply_plan
 
         parent = next(step for step in self.state.steps if step.id == context.step_id)
-        self.todo_plan.apply(TODO_ACTION.validate_python(prepared.args), parent.index)
+        apply_plan(self.todo_plan, prepared.args, parent.index)
         if {"status": "ok", **self.todo_plan.snapshot()} != receipt.payload:
             raise ModelError("execution_replay_mismatch", 409)
 
@@ -205,6 +228,13 @@ class RunToolBindings:
                 return self.workflow_tools.create
 
         async def invoke(args, context):
+            if name == "final_answer":
+                from compass_agent.tools.contracts import ExecutionReceipt
+                from compass_agent.tools.feedback import feedback
+
+                return ExecutionReceipt(
+                    context.call_id, "ok", "confirmed", feedback(name, "final_answer_deferred")
+                )
             if name != "todo_write":
                 from compass_agent.tools.contracts import ToolRejected
 
@@ -224,7 +254,7 @@ class RunToolBindings:
                         for i, call in enumerate(parent.tool_calls, 1)
                         if call.id == context.call_id
                     ),
-                    args["op"],
+                    args.get("op", "replace"),
                     payload.get("code", "ok"),
                     args.get("todoId"),
                 )
@@ -285,6 +315,15 @@ class RunToolBindings:
             if not grants.get("plugins"):
                 visible = frozenset(n for n in visible if not n.startswith(("mcp_", "workflow_")))
             await asyncio.to_thread(check_run_sources, journal, self.trusted, epoch=journal.epoch)
+            if (journal.context_binding or {}).get("answerProtocol") == 3:
+                from compass_agent.tools.assembler import GOVERN
+
+                if not grants.get("semantic_maintainer"):
+                    visible = visible.difference(GOVERN)
+                if journal.scheduled:
+                    visible = visible.difference(
+                        {"schedule_write", "goal", "create_workflow", *GOVERN}
+                    )
         if self.controlled and step.index >= self.controlled.budget.limits.steps:
             raise AutonomyStopped("max_steps")
 
@@ -442,6 +481,15 @@ class RunToolBindings:
                         for ref in result.artifacts
                     ],
                 }
+            if (getattr(journal, "context_binding", None) or {}).get("answerProtocol") == 3 and (
+                result.status in ("error", "rejected")
+                or isinstance(payload, dict)
+                and payload.get("status") == "error"
+            ):
+                from compass_agent.tools.feedback import for_call
+
+                call = next(c for c in step.tool_calls if c.id == result.call_id)
+                payload = for_call(call, payload, result.reason_code, runtime)
             observation = json_bytes(payload).decode()
             self.state.record_tool_result(
                 step,

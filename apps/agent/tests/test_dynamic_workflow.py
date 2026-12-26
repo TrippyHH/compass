@@ -64,7 +64,17 @@ class ParentAndChildModels(FakeModels):
         if "你是独立的分析子 Agent" not in request.messages[0].content:
             return await super().run(prepared, request, **kwargs)
         self.children.append(request)
-        assert [tool.function.name for tool in request.tools] == ["database_query"]
+        names = [tool.function.name for tool in request.tools]
+        if "read_tool_result" in names:
+            # 新版只读子任务继承原件回读。夹具没有实际数据库，不允许把查询当成成功。
+            assert names == ["database_query", "read_tool_result"]
+            if len(request.messages) == 2:
+                return response(
+                    "database_query", {"sql": "SELECT * FROM information_schema.tables"}
+                )
+            assert json.loads(request.messages[-1].content)["code"] == "sql_relation_unavailable"
+            return model_result(text=request.messages[1].content)
+        assert names == ["database_query"]
         if len(request.messages) == 2:
             return response("database_query", {"op": "list_connections"})
         observation = json.loads(request.messages[-1].content)

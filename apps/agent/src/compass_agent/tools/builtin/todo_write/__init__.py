@@ -30,9 +30,8 @@ def definition(
 
 
 async def execute(plan: ExecutionPlan[TodoDefinition], args, context, index: int):
-    action = TODO_ACTION.validate_python(args)
     try:
-        plan.apply(action, index)
+        apply_plan(plan, args, index)
     except TodoRejected as error:
         return ExecutionReceipt(
             context.call_id, "error", "confirmed", {"status": "error", "code": error.code}
@@ -41,3 +40,58 @@ async def execute(plan: ExecutionPlan[TodoDefinition], args, context, index: int
 
 
 SPEC = ToolSpec("todo_write", "builtin", "todo", lambda context: definition(), lambda context: True)
+
+
+def apply_plan(plan, args, index):
+    if "todos" not in args:
+        plan.apply(TODO_ACTION.validate_python(args), index)
+        return
+    # 在副本里完成全量转换，任一步不合法都不能污染原计划。
+    from copy import deepcopy
+
+    todos = args["todos"]
+    if not 1 <= len(todos) <= 6 or sum(i["status"] == "in_progress" for i in todos) > 1:
+        raise TodoRejected("invalid_plan")
+    draft = deepcopy(plan)
+    previous = {item.goal: item for item in plan.items.values()}
+    items = []
+    selected = None
+    for todo in todos:
+        text = todo["step"].strip()
+        if not 1 <= len(text) <= 200:
+            raise TodoRejected("invalid_plan")
+        used = set(plan.items) | plan.retired | {value["id"] for value in items}
+        identifier = next(f"t{i}" for i in range(1, 1000) if f"t{i}" not in used)
+        item = previous.get(text) or TodoDefinition(
+            id=identifier, goal=text, optional=todo["status"] == "skipped"
+        )
+        if todo["status"] == "skipped" and item.id not in draft.verified:
+            item = item.model_copy(update={"optional": True})
+        if todo["status"] == "in_progress":
+            selected = item.id
+        items.append(item.model_dump(by_alias=True))
+    draft.apply(
+        TODO_ACTION.validate_python(dict(op="replace", items=items, baseVersion=draft.version)),
+        index,
+    )
+    for todo, value in zip(todos, items, strict=True):
+        key = value["id"]
+        target = todo["status"]
+        if draft.status[key] in ("verified", "skipped"):
+            if target != ("done" if draft.status[key] == "verified" else "skipped"):
+                raise TodoRejected("invalid_transition")
+        elif target in ("done", "skipped"):
+            action = dict(op="complete", todoId=key, baseVersion=draft.version)
+            if target == "skipped":
+                action.update(op="skip", reason="out_of_scope")
+            draft.apply(TODO_ACTION.validate_python(action), index)
+    if selected:
+        draft.apply(
+            TODO_ACTION.validate_python(
+                dict(op="select", todoId=selected, baseVersion=draft.version)
+            ),
+            index,
+        )
+    else:
+        draft.selected = draft.active = None
+    plan.__dict__.update(draft.__dict__)

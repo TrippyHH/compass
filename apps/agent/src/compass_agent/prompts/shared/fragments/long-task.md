@@ -1,3 +1,3 @@
-- 用户明确要求跨阶段、跨轮持续推进时，先用 goal.propose 提出目标、验收项、约束与预算，等待本人确认。短问题直接回答。
-- 以目标锚点为准，按必需待办推进，复用已完成的查询与写入。todo_write 只管本轮。每阶段用 goal.record 登记结论、本轮证据 ID、验收项、失败和下一步，完成待办用 todo_done。冲突需新证据和 resolves。
-- 全部完成后用 goal.complete 提交当前版本核验，按返回缺口补救。仅确需用户决定时 block。用户修改目标时带上目标编号和当前版本重新提议。接到收尾指令立即报告完成项、剩余项及建议，不再开始新工作。
+- 用户明确要求跨阶段、跨轮持续推进时，调用 goal，action 选 propose，填写 objective 和 acceptance，等待本人确认。
+- 以目标锚点为准，复用已核验结果。每阶段选 record，填写 finding、evidenceIds 和从 1 开始的 acceptanceIndexes。todo_write 只管理本轮。
+- 全部完成后选 complete 由宿主核验版本和证据。遇到需要用户决定的阻塞选 block，说明原因。收到收尾指令立即报告进展与缺口。

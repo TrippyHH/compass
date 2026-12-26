@@ -44,6 +44,31 @@ def now() -> datetime:
     return datetime.now(UTC)
 
 
+def pending_semantic_draft(store, tx, session_id):
+    from compass_agent.runtime.entities import AgentAction, AgentWait
+
+    # 只读取本会话实际批准并成功执行的动作。送审后撤销自动补挂，当前权限仍须另行校验。
+    waits = tx.scalars(
+        select(AgentWait)
+        .join(AgentRun, AgentWait.run_id == AgentRun.id)
+        .join(AgentAction, AgentAction.wait_id == AgentWait.id)
+        .where(
+            AgentRun.session_id == session_id,
+            AgentAction.state == "applied",
+            AgentWait.kind == "approval",
+        )
+        .order_by(AgentAction.updated_at.desc())
+    )
+    for wait in waits:
+        if not wait.private_proposal:
+            continue
+        proposal = store.private.open(wait.run_id, "proposal", wait.private_proposal)
+        kind = proposal.get("kind")
+        if kind in {"semantic_draft", "semantic_revision", "semantic_submit"}:
+            return kind != "semantic_submit"
+    return False
+
+
 def public_run(run: AgentRun) -> dict:
     return RunPublicSnapshot.model_validate(
         {
@@ -475,6 +500,19 @@ class RuntimeStore:
             from compass_agent.goal.controller import bind_goal
 
             bind_goal(tx, session.id, config, goal_round)
+        if config.get("contextRuntime", {}).get("answerProtocol") == 3:
+            # 在受会话锁保护的提交时冻结，不让工作循环中的状态变更重排下一次请求。
+            config["contextRuntime"]["toolFlags"] = {
+                "has_active_goal": "goal" in config,
+                "has_semantic_draft": bool(
+                    not new_session
+                    and config["contextRuntime"].get("registry")
+                    and pending_semantic_draft(self, tx, session.id)
+                ),
+                "has_active_plan": bool(
+                    command.constraints and command.constraints.plan == "required"
+                ),
+            }
         run = AgentRun(
             id=run_id,
             session_id=session.id,
@@ -545,9 +583,10 @@ class RuntimeStore:
                 TrustedContext.model_validate(run.config_snapshot["context"]) if managed else None
             )
             if journal and trusted and trusted.purpose == "chat":
+                from compass_agent.context_runtime.pipeline import L26_DIGEST
                 from compass_agent.context_runtime.profiles import POLICY_DIGEST
 
-                if journal.context_binding.get("policyDigest") == POLICY_DIGEST:
+                if journal.context_binding.get("policyDigest") in (POLICY_DIGEST, L26_DIGEST):
                     from compass_agent.context_runtime.history import load_history
                     from compass_agent.runtime.history import decode_command
 
@@ -881,6 +920,17 @@ class RuntimeStore:
 
                         publish_citations(
                             self, tx, run, assistant, answer, value["revision"], citations
+                        )
+                    if run.config_snapshot["contextRuntime"].get("answerProtocol") == 3:
+                        from compass_agent.context_runtime.source_access import save_private
+
+                        save_private(
+                            self,
+                            tx,
+                            run,
+                            "answer/v3/accepted",
+                            {"text": answer, "revision": value["revision"]},
+                            assistant.source_refs,
                         )
                     save_final_text(self, tx, run, assistant, answer)
                     answer = REFERENCE

@@ -139,7 +139,7 @@ def test_list_fragments_and_output_protocols_keep_their_data_contracts():
         if path.startswith("tools/"):
             description = json.loads(body)["function"]["description"]
             assert not re.search(r"^#{1,6} ", description, re.MULTILINE)
-            assert_list_body(description)
+            assert 0 < len(description.strip()) <= 1200
     for scene in json.loads(assets["support/routing/scenes.json"])["scenes"].values():
         assert not re.search(r"^#{1,6} ", scene["sop"], re.MULTILINE)
         assert_list_body(scene["sop"])

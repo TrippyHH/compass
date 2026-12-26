@@ -180,6 +180,7 @@ class RunService(RuntimeTurn):
             # Retained user assets are readable, but retired execution contracts are unavailable.
             if command.workflow_asset_ref is not None:
                 raise RunFailure("workflow_unavailable")
+            self._prepare_selection(journal, command)
             discovered = await self._discover_tools(context, control, journal)
             provider = self.tools_provider
             provided = (
@@ -188,7 +189,7 @@ class RunService(RuntimeTurn):
             entries = (*self.definition.tools, *provided)
             snapshot = (
                 await control.perform(lambda: asyncio.to_thread(journal.catalog_declarations))
-                if journal and self.workflow_assets is not None
+                if journal and hasattr(journal, "catalog_declarations")
                 else None
             )
             catalog, declarations, workflow = await self.tool_catalog(
@@ -208,29 +209,7 @@ class RunService(RuntimeTurn):
                 )
             )
             stage = "tool_setup"
-            capabilities = selected.provider.capabilities
-            supported = route_supports_tools(selected, journal)
-            route = RunRoute(
-                provider_id=selected.provider.id,
-                binding_version=selected.provider.binding_version,
-                model_label=selected.provider.alias,
-                scene_id=selected.intent.scene_id,
-                task_type=selected.features.task_type,
-                route_prompt=selected.prompt,
-                stream=capabilities.stream.state == "supported",
-                thinking=capabilities.thinking.state == "supported",
-                deepseek=selected.provider.vendor == "deepseek"
-                and (journal is None or getattr(journal, "deepseek_thinking", False)),
-                tools_enabled=supported and bool(declarations),
-                deliverable=getattr(selected, "deliverable", None),
-                limits=selected.provider.generation_profile.effective_limits
-                if getattr(selected.provider, "generation_profile", None)
-                else None,
-                requires_plan=bool(command.constraints and command.constraints.plan == "required")
-                or (bool(search) and selected.features.task_type == "复合任务"),
-                vendor=selected.provider.vendor,
-                model=selected.provider.api_model,
-            )
+            route, supported = self._model_route(selected, journal, command, search, declarations)
             state = TaskState(
                 initial_messages(self.definition, command, route, workflow=workflow and supported)
             )
@@ -260,6 +239,7 @@ class RunService(RuntimeTurn):
                 workflow=workflow,
                 catalog=catalog,
             )
+            bindings.snapshot = snapshot
             state.tools = bindings
             if workflow and supported:
                 await control.perform(lambda: bindings.with_workflows(declarations, snapshot))
@@ -385,6 +365,54 @@ class RunService(RuntimeTurn):
             emit(controlled.result_event(result, stop_reason))
         return result
 
+    @staticmethod
+    def _model_route(selected, journal, command, search, declarations):
+        capabilities = selected.provider.capabilities
+        supported = route_supports_tools(selected, journal)
+        deliverable = getattr(selected, "deliverable", None)
+        if (getattr(journal, "context_binding", None) or {}).get("answerProtocol") == 3:
+            from compass_agent.tools.assembler import DIRECT
+
+            # 路由把寒暄、澄清和拒答标为 existing。沿用问答上下文让它们也走流前复权，
+            # 同时禁止声明工具，以免回退到旧的非托管模型调用。
+            if selected.intent.scene_id in DIRECT:
+                supported = False
+                deliverable = "business_qa"
+            elif not supported and deliverable in {"existing", "clarify"}:
+                deliverable = "business_qa"
+        route = RunRoute(
+            provider_id=selected.provider.id,
+            binding_version=selected.provider.binding_version,
+            model_label=selected.provider.alias,
+            scene_id=selected.intent.scene_id,
+            task_type=selected.features.task_type,
+            route_prompt=selected.prompt,
+            stream=capabilities.stream.state == "supported",
+            thinking=capabilities.thinking.state == "supported",
+            deepseek=selected.provider.vendor == "deepseek"
+            and (journal is None or getattr(journal, "deepseek_thinking", False)),
+            tools_enabled=supported and bool(declarations),
+            deliverable=deliverable,
+            limits=selected.provider.generation_profile.effective_limits
+            if getattr(selected.provider, "generation_profile", None)
+            else None,
+            requires_plan=bool(command.constraints and command.constraints.plan == "required")
+            or (bool(search) and selected.features.task_type == "复合任务"),
+            vendor=selected.provider.vendor,
+            model=selected.provider.api_model,
+        )
+        return route, supported
+
+    @staticmethod
+    def _prepare_selection(journal, command):
+        binding = getattr(journal, "context_binding", None) or {}
+        if binding.get("answerProtocol") == 3:
+            selection = command.constraints.tool_selection if command.constraints else None
+            journal.tool_selection = (
+                selection.model_dump(mode="json", by_alias=True) if selection else {}
+            )
+            journal.model_selection = command.selection.model_dump(mode="json", by_alias=True)
+
     async def _discover_tools(self, context, control, journal):
         binding = getattr(journal, "context_binding", None)
         if binding:
@@ -397,6 +425,15 @@ class RunService(RuntimeTurn):
                 binding["scopeProfile"], bool(binding.get("registry"))
             ):
                 return None
+        if binding and binding.get("answerProtocol") == 3:
+            selected = set(journal.tool_selection.get("mcpServerIds", []))
+            if not selected or journal.scheduled:
+                return None
+            return await control.perform(
+                lambda: self.tool_loader.discover(
+                    context, control, defer_catalog_limit=True, selected_connections=selected
+                )
+            )
         options = (
             {"defer_catalog_limit": True}
             if self.schedules and journal and journal.schedule_tools
@@ -428,14 +465,28 @@ class RunService(RuntimeTurn):
                 documents = DocumentTools(journal, context)
                 capabilities = capabilities | {"documents"}
         # 恢复旧 Run 时沿用已冻结工具集和提示词代次，避免追加未发布的声明。
+        from compass_agent.context_runtime.pipeline import L26_DIGEST
         from compass_agent.context_runtime.profiles import POLICY_DIGEST
 
         binding = getattr(journal, "context_binding", None) or {}
+        if binding.get("answerProtocol") == 3:
+            capabilities = capabilities | {"final_answer"}
+            if getattr(journal, "scheduled", False):
+                capabilities = capabilities - {
+                    "schedule_write",
+                    "semantic_draft",
+                    "semantic_govern",
+                    "goal",
+                }
         if (
             context.purpose == "chat"
             and "database" in capabilities
             and binding.get("policyDigest")
-            in (POLICY_DIGEST, "d4fc72d6cf4f4a0d400c56ee299f05401875b2cc55b1b4237ad1c59e56d0b2ef")
+            in (
+                POLICY_DIGEST,
+                L26_DIGEST,
+                "d4fc72d6cf4f4a0d400c56ee299f05401875b2cc55b1b4237ad1c59e56d0b2ef",
+            )
             and (snapshot is None or "read_tool_result" in snapshot)
         ):
             capabilities = capabilities | {"read_tool_result"}
@@ -445,7 +496,7 @@ class RunService(RuntimeTurn):
             and context.purpose == "chat"
             and not getattr(journal, "scheduled", False)
             and getattr(getattr(journal, "store", None), "scheduler", None)
-            and binding.get("answerProtocol") == 2
+            and binding.get("answerProtocol") in (2, 3)
             and not search
             and (snapshot is None or "goal" in snapshot)
         ):

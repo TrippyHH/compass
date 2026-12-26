@@ -127,7 +127,12 @@ def file_detail(tx, path, version=None):
     refs, allowed = catalog.usages()
     number = version if version is not None else manifest.get(row.path)
     body = version_row(tx, row.path, number).body if number is not None else None
+    from dataclasses import asdict
+
     from compass_agent.promptops.structured import contract_digest
+    from compass_agent.tools.assembler import RULES
+
+    rule = RULES.get(path[6:-5]) if path.startswith("tools/") else None
 
     return dict(
         **entry(row, manifest, refs),
@@ -143,6 +148,7 @@ def file_detail(tx, path, version=None):
         else "json"
         if path.endswith(".json")
         else "markdown",
+        governance=asdict(rule) if rule else None,
         contract_sha256=contract_digest(path),
         retired=catalog.retired(path),
     )

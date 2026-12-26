@@ -125,6 +125,12 @@ def database_input_preview(call: ToolCall) -> str | None:
 
 
 def definition(_context=None) -> ToolDefinition:
+    from compass_agent.promptops.structured import enrich_definition
+
+    return enrich_definition(SPEC.definition(_context))
+
+
+def _legacy_definition(_context=None) -> ToolDefinition:
     return ToolDefinition(
         function=ToolFunction(
             name=DATABASE_QUERY,
@@ -202,6 +208,7 @@ class DatabaseResult:
     next_offset: int | None = None
     source_ref: dict | None = None
     stored: dict | None = None
+    metadata_refs: tuple[dict, ...] = ()
 
     def observation(self, *, include_result_id: bool = True) -> str:
         if self.stored is not None:
@@ -213,7 +220,12 @@ class DatabaseResult:
             "truncated": self.truncated,
         }
         if include_result_id:
-            payload["resultId"] = self.id
+            payload.update(
+                resultId=self.id,
+                sourceQueryId=self.id,
+                rowCount=len(self.rows),
+                columnCount=len(self.columns),
+            )
         if self.next_offset is not None:
             payload["nextOffset"] = self.next_offset
         return _json(payload)
@@ -308,8 +320,77 @@ async def _stream_result(cursor, query, projected, binding, context) -> Database
         return DatabaseResult(result_id, (), (), not complete, source_ref=source, stored=receipt)
 
 
+_METADATA = {"information_schema.tables", "information_schema.columns"}
+
+
+def _metadata_sql(query):
+    # 只改写解析后的关系节点。先应用列级权限再执行用户的聚合、过滤，避免通过计数探测隐藏列。
+    statement = parse_sql(query)[0].stmt
+
+    class SecureCatalog(Visitor):
+        def visit_RangeVar(self, _, node):
+            if node.schemaname != "information_schema":
+                return
+            if node.relname not in {"tables", "columns"} or node.catalogname:
+                raise SqlRejected()
+            restriction = (
+                " AND pg_catalog.has_column_privilege(c.oid,x.column_name,'SELECT')"
+                if node.relname == "columns"
+                else ""
+            )
+            safe = (
+                "SELECT x.* FROM information_schema." + node.relname + " x "
+                "JOIN pg_catalog.pg_namespace n ON n.nspname=x.table_schema "
+                "JOIN pg_catalog.pg_class c ON c.relnamespace=n.oid AND c.relname=x.table_name "
+                "WHERE n.nspname !~ '^pg_' AND n.nspname <> 'information_schema' "
+                "AND c.relkind IN ('r','p') AND pg_catalog.has_schema_privilege(n.oid,'USAGE') "
+                "AND pg_catalog.has_any_column_privilege(c.oid,'SELECT')" + restriction
+            )
+            return ast.RangeSubselect(
+                subquery=parse_sql(safe)[0].stmt,
+                alias=node.alias or ast.Alias(aliasname=node.relname),
+            )
+
+    SecureCatalog()(statement)
+    return RawStream()(statement)
+
+
+async def resolve_bindings(scoped, action, control):
+    if not isinstance(action, ReadSql) or action.connection_id:
+        return scoped, False
+    query, relations = parse_read_sql(action.sql)
+    if relations and set(relations) <= _METADATA:
+        return scoped, True
+    if not relations or len(scoped) <= 1:
+        return scoped, False
+
+    async def matches(binding):
+        async def check(cursor):
+            await cursor.execute(_ALLOWED_RELATIONS, (relations,))
+            return set(relations) == {row[0] for row in await cursor.fetchall()}
+
+        return await read_database(binding, control, check)
+
+    # 探测只读元数据，业务 SQL 只在唯一匹配的连接上执行一次。
+    matches_by_source = await asyncio.gather(*(matches(b) for b in scoped))
+    return tuple(b for b, ok in zip(scoped, matches_by_source, strict=True) if ok), False
+
+
+def sql_error(code, candidates=()):
+    from compass_agent.tools.feedback import feedback
+
+    return DatabaseResult(
+        "", (), (), False, stored=feedback(DATABASE_QUERY, code, field="sql", candidates=candidates)
+    )
+
+
 async def query_database(
-    call: ToolCall, binding: AuthorizedDatabaseBinding, control: ToolControl, *, result_context=None
+    call: ToolCall,
+    binding: AuthorizedDatabaseBinding,
+    control: ToolControl,
+    *,
+    result_context=None,
+    detailed=False,
 ) -> DatabaseResult | RunToolError:
     from compass_agent.execution_context import recorded
 
@@ -322,20 +403,28 @@ async def query_database(
             "connectionId": str(binding.connection_id) if binding.connection_id else None,
             "revision": binding.revision,
         },
-        lambda: query_database_live(call, binding, control, result_context=result_context),
+        lambda: query_database_live(
+            call, binding, control, result_context=result_context, detailed=detailed
+        ),
         DatabaseResult | RunToolError,
         settled_on_return=True,
     )
 
 
 async def query_database_live(
-    call: ToolCall, binding: AuthorizedDatabaseBinding, control: ToolControl, *, result_context=None
+    call: ToolCall,
+    binding: AuthorizedDatabaseBinding,
+    control: ToolControl,
+    *,
+    result_context=None,
+    detailed=False,
 ) -> DatabaseResult | RunToolError:
     try:
         action = DATABASE_ACTION.validate_python(parse_tool_arguments(call.function.arguments))
         values = None
         relations = []
         offset = None
+        catalog = False
         if isinstance(action, ListConnections):
             return "invalid_parameters"
         if isinstance(action, ListTables):
@@ -348,6 +437,9 @@ async def query_database_live(
             values = (action.schema_name, action.table, offset)
         else:
             query, relations = parse_read_sql(action.sql)
+            catalog = bool(relations) and set(relations) <= _METADATA
+            if catalog:
+                query = _metadata_sql(query)
 
         async def read(cursor):
             if isinstance(action, DescribeTable):
@@ -360,11 +452,37 @@ async def query_database_live(
                     raise SqlRejected()
 
             await cursor.execute("SET LOCAL search_path = pg_catalog")
-            if relations:
+            if relations and not catalog:
                 await cursor.execute(_ALLOWED_RELATIONS, (relations,))
                 allowed = {row[0] for row in await cursor.fetchall()}
                 if not set(relations) <= allowed:
-                    raise SqlRejected()
+                    return (
+                        sql_error("sql_relation_unavailable")
+                        if detailed and not action.connection_id
+                        else "invalid_parameters"
+                    )
+                # EXPLAIN 只做规划，避免 stream 出错后连接状态不可用，且绝不返回执行计划。
+                await cursor.execute("SAVEPOINT sql_check")
+                try:
+                    await cursor.execute("EXPLAIN " + query)
+                except psycopg.errors.UndefinedColumn:
+                    if not detailed:
+                        raise
+                    await cursor.execute("ROLLBACK TO SAVEPOINT sql_check")
+                    await cursor.execute(
+                        """
+                        SELECT DISTINCT column_name FROM information_schema.columns
+                        WHERE pg_catalog.format('%%I.%%I',table_schema,table_name)=ANY(%s)
+                        AND pg_catalog.has_column_privilege(
+                           pg_catalog.format('%%I.%%I',table_schema,table_name),column_name,'SELECT')
+                        ORDER BY column_name LIMIT 8
+                    """,
+                        (relations,),
+                    )
+                    return sql_error(
+                        "sql_undefined_column", [r[0] for r in await cursor.fetchall()]
+                    )
+                await cursor.execute("RELEASE SAVEPOINT sql_check")
             control.require_running()
             if (
                 control.phase_deadline is not None
@@ -380,10 +498,10 @@ async def query_database_live(
 
             projected = (
                 await retail_projection(cursor, binding, query)
-                if isinstance(action, ReadSql)
+                if isinstance(action, ReadSql) and not catalog
                 else None
             )
-            if result_context is not None and isinstance(action, ReadSql):
+            if result_context is not None and isinstance(action, ReadSql) and not catalog:
                 return await _stream_result(cursor, query, projected, binding, result_context)
             preview = (
                 "SELECT pg_catalog.left(pg_catalog.row_to_json(result)::text, "
@@ -401,7 +519,7 @@ async def query_database_live(
                 await cursor.execute(preview, values)
                 rows = await cursor.fetchall()
                 ref = {"kind": "transient"}
-                if isinstance(action, (ListTables, DescribeTable)):
+                if catalog or isinstance(action, (ListTables, DescribeTable)):
                     metadata = [json.loads(row[0]) for row in rows]
                     columns = (
                         {
@@ -411,7 +529,27 @@ async def query_database_live(
                         }
                         if isinstance(action, DescribeTable)
                         else {m["schema"] + "." + m["table"]: [] for m in metadata}
+                        if not catalog
+                        else {}
                     )
+                    if catalog:
+                        # 记录鉴权时的可见集，不信任模型给投影列起的别名。
+                        await cursor.execute(
+                            "SELECT n.nspname,c.relname,a.attname "
+                            + _CATALOG.replace(
+                                "WHERE n.nspname",
+                                "JOIN pg_catalog.pg_attribute a ON a.attrelid=c.oid "
+                                "WHERE n.nspname",
+                            )
+                            + " AND a.attnum>0 AND NOT a.attisdropped "
+                            "AND pg_catalog.has_column_privilege(c.oid,a.attnum,'SELECT') "
+                            "LIMIT 1025"
+                        )
+                        visible = await cursor.fetchall()
+                        if len(visible) > 1024:
+                            raise SqlRejected()
+                        for schema, table, col in visible:
+                            columns.setdefault(schema + "." + table, []).append(col)
                     ref = {
                         "kind": "metadata",
                         "columns": columns,
@@ -440,7 +578,7 @@ SPEC = ToolSpec(
     "database_query",
     "builtin",
     "database",
-    definition,
+    _legacy_definition,
     lambda context: context.database,
     parallel_safe=True,
 )

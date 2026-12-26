@@ -62,8 +62,11 @@ class McpRun:
         self.summary = DiscoverySummary(0, 0)
         self.required_tools: frozenset[str] = frozenset()
 
-    async def open(self):
+    async def open(self, selected_connections=None):
         configs = await asyncio.to_thread(self.repository.load, self.owner)
+        # 过滤已授权的本地配置后才连接；未选择的端点故障不应拖慢普通分析。
+        if selected_connections is not None:
+            configs = [c for c in configs if str(c.id) in selected_connections]
         if len(configs) > 4:
             raise ToolRejected("mcp_connection_limit")
         slots = asyncio.Semaphore(2)

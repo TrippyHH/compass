@@ -100,7 +100,7 @@ def publication_keys(key):
     return key, key + ":publication", key + ":packets"
 
 
-async def append_batches(redis, keys, run, boxes):
+async def append_batches(redis, keys, run, boxes, *, delta=None):
     args = [
         str(run.publish_generation),
         run.projected_seq,
@@ -119,6 +119,9 @@ async def append_batches(redis, keys, run, boxes):
                 "batchSize": len(packets),
             }
             args.extend((packet["packetId"], canonical(entry).decode()))
+    # 增量没有 Outbox 行，同样要原子更新序号、字节数和包索引，否则下一批会判定流丢失。
+    if delta is not None:
+        args.extend((delta["packetId"], canonical({"packet": delta}).decode()))
     result = await redis.eval(APPEND, len(keys), *keys, *args)
     if result != "ok":
         code, status = {

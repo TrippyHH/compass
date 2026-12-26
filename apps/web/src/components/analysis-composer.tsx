@@ -29,6 +29,7 @@ import { AnalysisTodoPanel, planResolved } from "./analysis-todo-panel";
 import { useDocumentSession } from "./shell/session-boundary";
 
 import "./context-insight.css";
+import { ToolPicker } from "./tool-picker";
 import { useStarters, type StarterCards } from "@/features/promptops/use-starters";
 import { isModelContract } from "@/contracts/model-contract";
 
@@ -471,7 +472,7 @@ export function AnalysisComposer({
           }}
         />
         <form ref={form} className="analysis-composer" data-editor onSubmit={send}>
-          {constraints && (
+          {constraints && Object.keys(constraints).some((key) => key !== "toolSelection") && (
             <fieldset className="analysis-run-constraints" disabled={busy}>
               <legend>本次运行约束</legend>
               <label>
@@ -582,6 +583,21 @@ export function AnalysisComposer({
               </select>
               <ChevronDown size={16} aria-hidden="true" />
             </label>
+            {!entry.workflowAssetRef && tenantId && workspaceId && (
+              <ToolPicker
+                key={tenantId + workspaceId}
+                scope={{ tenantId, workspaceId }}
+                disabled={busy || !allowed}
+                capabilities={payload.session.capabilities}
+                selection={constraints?.toolSelection}
+                onChange={(toolSelection) => {
+                  const next = { ...constraints };
+                  if (toolSelection) next.toolSelection = toolSelection;
+                  else delete next.toolSelection;
+                  setEntry(Object.keys(next).length ? { constraints: next } : {});
+                }}
+              />
+            )}
             <div className="composer-actions">
               <button
                 type="button"

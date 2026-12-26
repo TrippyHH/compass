@@ -97,6 +97,21 @@ class RuntimeTurn(AgentExecutor):
             ):
                 return continuation
 
+        from compass_agent.tools.assembler import DIRECT
+
+        v3 = (
+            managed
+            and journal.context_binding.get("answerProtocol") == 3
+            and "/subagent:" not in execution_path.get()
+        )
+        mode = None
+        artifact = None
+        evidence = []
+        if v3:
+            journal.tool_phase = "work"
+            if route.scene_id in DIRECT or not route.tools_enabled:
+                mode = "plain"
+
         def begin_phase(phase, correction=None, analysis=None):
             nonlocal next_phase
             next_phase = phase
@@ -132,7 +147,11 @@ class RuntimeTurn(AgentExecutor):
             state.continuation_token = None
 
         def prepare():
-            if search and next_phase is None:
+            if v3 and mode:
+                journal.tool_phase = "answer_stream"
+                journal.answer_mode = mode
+                journal.context_phase = "generate"
+            elif search and next_phase is None:
                 begin_phase("plan" if route.requires_plan else "query")
             request = generate_input(
                 self.definition,
@@ -146,7 +165,9 @@ class RuntimeTurn(AgentExecutor):
                 request = request.model_copy(update={"tools": state.tools.definitions()})
             if managed:
                 journal.context_questions[execution_path.get()] = question
-                if not state.continuation_token:
+                if v3 and mode:
+                    request = request.model_copy(update={"stream": True})
+                elif not state.continuation_token:
                     if next_phase is not None:
                         journal.context_phase = next_phase
                     elif not request.tools:
@@ -183,8 +204,71 @@ class RuntimeTurn(AgentExecutor):
             return completed
 
         async def handle(step, result, prepared):
-            nonlocal repaired
+            nonlocal repaired, mode, artifact, evidence
             calls = tuple(result.tool_calls)
+            if v3 and mode:
+                from compass_agent.context_runtime.answer import complete_answer
+
+                body = result.text
+                if (
+                    calls
+                    or not body.strip()
+                    or len(body.encode()) > RUN_STREAM_LIMITS["answerBytes"]
+                ):
+                    raise RunFailure("model_incomplete")
+                # 流中的空白也参与引用偏移和摘要，不能用旧协议的 strip() 改写已发布的正文。
+                completed = complete_answer(body, mode, artifact, evidence, journal, state, step)
+                suffix = completed.final_answer[len(body) :]
+                if suffix:
+                    if len(completed.final_answer.encode()) > RUN_STREAM_LIMITS["answerBytes"]:
+                        completed = completed.model_copy(update={"final_answer": body})
+                    elif journal.text_message is not None:
+                        # 附件降级提示也要进入同一条流。纯回放没有新正文，不重复追加。
+                        await journal.text_delta(suffix)
+                return completed
+            if v3 and len(calls) == 1 and calls[0].function.name == "final_answer":
+                from jsonschema import Draft202012Validator
+
+                from compass_agent.context_runtime.answer import ordered_evidences
+                from compass_agent.tools.contracts import ToolRejected
+                from compass_agent.tools.registry import parse_arguments
+
+                schema = next(
+                    (
+                        t.function.parameters
+                        for t in prepared[0].tools
+                        if t.function.name == "final_answer"
+                    ),
+                    None,
+                )
+                try:
+                    args = parse_arguments(calls[0].function.arguments)
+                except ToolRejected:
+                    return None
+                if (
+                    not schema
+                    or not isinstance(args, dict)
+                    or not Draft202012Validator(schema).is_valid(args)
+                ):
+                    return None
+                if state.trace:
+                    state.trace.bind_calls(str(step.id), calls, ())
+                mode = args["mode"]
+                artifact = args.get("artifactFormat")
+                evidence = ordered_evidences(state)
+                # 清除工具续写令牌，避免旧的原生前缀把工作工具带到回答阶段。
+                state.continuation_token = None
+                state.messages = [
+                    *original_messages[:-1],
+                    ChatMessage(
+                        role="user",
+                        content=json.dumps(
+                            {"question": question, "ordered_evidences": evidence},
+                            ensure_ascii=False,
+                        ),
+                    ),
+                ]
+                return RepeatStep()
             if search:
                 from compass_agent.context_runtime.search_control import parse_targets
 
@@ -453,6 +537,16 @@ class RuntimeTurn(AgentExecutor):
                     begin_phase("analyze")
                 else:
                     begin_phase("query")
+            if (
+                v3
+                and not waiting
+                and (
+                    (budget and budget.steps + 2 >= budget.limits.steps)
+                    or (search and search.stop_reason)
+                )
+            ):
+                journal.tool_phase = "delivery_only"
+                begin_phase("generate")
             return waiting
 
         async def handle_incomplete(step, result):
@@ -518,7 +612,7 @@ class RuntimeTurn(AgentExecutor):
             budget=budget,
             publish_text=publish_text,
             model_timeout=None
-            if search or (managed and journal.context_binding.get("answerProtocol") == 2)
+            if search or (managed and journal.context_binding.get("answerProtocol") in (2, 3))
             else 25,
             handle_incomplete=handle_incomplete,
         )

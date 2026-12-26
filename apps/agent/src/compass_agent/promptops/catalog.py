@@ -155,6 +155,7 @@ def member_usages(version=None):
         ),
         ("support/context", "上下文选择与交接", ("selection", "compaction")),
         ("support/diagnostics", "运行诊断", ("reliability-request",)),
+        ("support/answer", "工作与回答协议", ("work", "plain", "evidence")),
         ("support/delivery", "最终交付格式修正", ("repair",)),
         ("support/session", "会话标题", ("title",)),
         ("support/subagent", "子任务", ("analysis",)),

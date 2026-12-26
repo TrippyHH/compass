@@ -16,7 +16,7 @@ class OutputLimits:
     continuation_bytes: int = 1_048_576
     wire_response_bytes: int = 2_097_152
     messages: int = RUN_CONTEXT_MESSAGES
-    tools: int = 16
+    tools: int = 32
 
     def __post_init__(self):
         defaults = {f.name: f.default for f in fields(self)}

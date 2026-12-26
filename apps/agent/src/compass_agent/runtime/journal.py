@@ -98,8 +98,15 @@ class ExecutionJournal:
         self.accepted_at = run.created_at
         self.session_id = getattr(run, "session_id", None)
         self.user_question = run.config_snapshot.get("command", {}).get("question", "")
+        self.model_selection = run.config_snapshot.get("command", {}).get("selection")
+        self.workspace_timezone = (run.config_snapshot.get("promptEnvironment") or {}).get(
+            "timezone", "UTC"
+        )
         self.goal_bound = "goal" in run.config_snapshot
         self.context_binding = run.config_snapshot.get("contextRuntime")
+        self.scheduled = bool(run.config_snapshot.get("schedule"))
+        self.tool_selection = {}
+        self.tool_assets: dict[str, str] = {}
         self.search_snapshot = run.config_snapshot.get("searchSnapshot")
         self.rebuilding_search = bool(self.search_snapshot and run.checkpoint_no)
         self.rebuilt_source_digest: str | None = None
@@ -230,6 +237,9 @@ class ExecutionJournal:
                 binding, policy = self.binding_snapshot(tool), asdict(tool.policy)
                 if name in asset_names:
                     binding["workflowName"] = asset_names[name]
+                    self.tool_assets[name] = str(UUID(hex=name.removeprefix("workflow_")))
+                if binding.get("connection_id"):
+                    self.tool_assets[name] = str(binding["connection_id"])
                 if name in existing:
                     row = existing[name]
                     previous = {
@@ -286,7 +296,9 @@ class ExecutionJournal:
         return RuntimeResources(self.store).offer(self, detail, step_id=step_id)
 
     async def text_delta(self, value):
-        if self.store.scheduler or not value:
+        if (
+            self.store.scheduler and getattr(self, "tool_phase", None) != "answer_stream"
+        ) or not value:
             return
         async with self.text_lock:
             if self.text_message is None:

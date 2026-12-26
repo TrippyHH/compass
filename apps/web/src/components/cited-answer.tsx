@@ -30,7 +30,10 @@ export async function validAnchors(source: string, message: Message, index: Inde
   return index.anchors.every((anchor) => {
     if (anchor.start < end || anchor.end > chars.length || anchor.end <= anchor.start) return false;
     end = anchor.end;
-    return chars.slice(anchor.start, end).join("") === "[" + anchor.ordinal + "]";
+    // 按 Unicode 字符校验完整区间，保留历史方括号格式以及第三版角标。
+    const marker = chars.slice(anchor.start, end).join("");
+    const label = "[" + anchor.ordinal + "]";
+    return marker === label || marker === "^" + label + "^";
   });
 }
 

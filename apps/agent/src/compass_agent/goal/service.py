@@ -93,7 +93,7 @@ def apply(journal, context, request, grant):
                 for item in request.items:
                     ledger.record(store, tx, goal, entries, run, context.trusted, item)
             elif isinstance(request, Complete):
-                if request.expected_revision != goal.revision:
+                if not request.use_current and request.expected_revision != goal.revision:
                     raise ToolRejected("goal_stale_revision")
                 result = gate.complete(
                     store,

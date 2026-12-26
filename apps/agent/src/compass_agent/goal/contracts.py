@@ -46,6 +46,7 @@ class Record(RunContractModel):
 
 
 class Complete(RunContractModel):
+    use_current: bool = Field(False, alias="useCurrent")
     op: Literal["complete"]
     expected_revision: int = Field(alias="expectedRevision", ge=1)
 
@@ -68,6 +69,7 @@ class DelegationTask(RunContractModel):
     objective: str = Field(min_length=1, max_length=2000, pattern=r"\S")
     expectations: list[Short] = Field(default_factory=list, max_length=8)
     constraints: list[Short] = Field(default_factory=list, max_length=10)
+    input_refs: list[Short] = Field(default_factory=list, alias="inputRefs", max_length=12)
     inputs: list[InputRef] = Field(default_factory=list, max_length=12)
     tools: list[Short] = Field(default_factory=list, max_length=8)
     connection_ids: list[RunUUID] = Field(default_factory=list, alias="connectionIds", max_length=4)

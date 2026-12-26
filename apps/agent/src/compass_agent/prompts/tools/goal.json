@@ -2,333 +2,47 @@
   "type": "function",
   "function": {
     "name": "goal",
-    "description": "- 管理跨轮目标。propose 提交验收项、约束与预算等待用户确认，record 记录有证据的结论和待办，complete 申请核验，block 表示需要用户介入。",
+    "description": "管理跨多轮持续推进的复杂长任务目标与结论账本（单轮内多步分析用 todo_write，常规短问答勿调）。",
     "parameters": {
       "type": "object",
-      "$defs": {
-        "AcceptanceItem": {
-          "additionalProperties": false,
-          "properties": {
-            "id": {
-              "pattern": "^a[0-9]{1,2}$",
-              "title": "Id",
-              "type": "string"
-            },
-            "text": {
-              "maxLength": 300,
-              "minLength": 1,
-              "pattern": "\\S",
-              "title": "Text",
-              "type": "string"
-            }
-          },
-          "required": ["id", "text"],
-          "title": "AcceptanceItem",
-          "type": "object"
+      "additionalProperties": false,
+      "properties": {
+        "action": {
+          "type": "string",
+          "enum": ["propose", "record", "complete", "block"],
+          "description": "动作：propose 立项待用户确认；record 记阶段结论或受阻尝试；complete 全部达标后申请核验；block 缺外部决策或权限时挂起。"
         },
-        "Block": {
-          "additionalProperties": false,
-          "properties": {
-            "op": {
-              "const": "block",
-              "title": "Op",
-              "type": "string"
-            },
-            "reason": {
-              "maxLength": 60,
-              "minLength": 1,
-              "title": "Reason",
-              "type": "string"
-            }
-          },
-          "required": ["op", "reason"],
-          "title": "Block",
-          "type": "object"
+        "objective": {
+          "type": "string",
+          "description": "action=propose 时的长任务总目标；action=block 时填阻塞原因。"
         },
-        "Complete": {
-          "additionalProperties": false,
-          "properties": {
-            "op": {
-              "const": "complete",
-              "title": "Op",
-              "type": "string"
-            },
-            "expectedRevision": {
-              "minimum": 1,
-              "title": "Expectedrevision",
-              "type": "integer"
-            }
+        "acceptance": {
+          "type": "array",
+          "items": {
+            "type": "string"
           },
-          "required": ["op", "expectedRevision"],
-          "title": "Complete",
-          "type": "object"
+          "description": "action=propose 时的可核验完成标准列表（1..5 项）。"
         },
-        "GoalBudget": {
-          "additionalProperties": false,
-          "properties": {
-            "maxRounds": {
-              "default": 12,
-              "maximum": 32,
-              "minimum": 1,
-              "title": "Maxrounds",
-              "type": "integer"
-            },
-            "tokens": {
-              "default": 2000000,
-              "maximum": 10000000,
-              "minimum": 10000,
-              "title": "Tokens",
-              "type": "integer"
-            },
-            "costMicrousd": {
-              "default": 20000000,
-              "maximum": 20000000,
-              "minimum": 1,
-              "title": "Costmicrousd",
-              "type": "integer"
-            }
-          },
-          "title": "GoalBudget",
-          "type": "object"
+        "finding": {
+          "type": "string",
+          "description": "action=record 时写入跨轮账本的阶段结论或失败原因摘要。"
         },
-        "GoalContract": {
-          "additionalProperties": false,
-          "properties": {
-            "objective": {
-              "maxLength": 2000,
-              "minLength": 1,
-              "pattern": "\\S",
-              "title": "Objective",
-              "type": "string"
-            },
-            "acceptance": {
-              "items": {
-                "$ref": "#/$defs/AcceptanceItem"
-              },
-              "maxItems": 10,
-              "minItems": 1,
-              "title": "Acceptance",
-              "type": "array"
-            },
-            "constraints": {
-              "items": {
-                "maxLength": 500,
-                "minLength": 1,
-                "type": "string"
-              },
-              "maxItems": 10,
-              "title": "Constraints",
-              "type": "array"
-            }
+        "evidenceIds": {
+          "type": "array",
+          "items": {
+            "type": "string"
           },
-          "required": ["objective", "acceptance"],
-          "title": "GoalContract",
-          "type": "object"
+          "description": "action=record 支撑该结论的本轮工具 evidenceId 列表。"
         },
-        "LedgerItem": {
-          "additionalProperties": false,
-          "properties": {
-            "evidenceIds": {
-              "items": {
-                "maxLength": 300,
-                "minLength": 1,
-                "type": "string"
-              },
-              "maxItems": 8,
-              "title": "Evidenceids",
-              "type": "array"
-            },
-            "factKey": {
-              "anyOf": [
-                {
-                  "pattern": "^[a-z0-9_.:-]{1,80}$",
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "default": null,
-              "title": "Factkey"
-            },
-            "value": {
-              "anyOf": [
-                {
-                  "type": "number"
-                },
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "default": null,
-              "title": "Value"
-            },
-            "unit": {
-              "anyOf": [
-                {
-                  "maxLength": 20,
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "default": null,
-              "title": "Unit"
-            },
-            "key": {
-              "pattern": "^[a-z0-9_.:-]{1,80}$",
-              "title": "Key",
-              "type": "string"
-            },
-            "type": {
-              "enum": ["conclusion", "todo", "todo_done", "failure"],
-              "title": "Type",
-              "type": "string"
-            },
-            "title": {
-              "maxLength": 200,
-              "minLength": 1,
-              "title": "Title",
-              "type": "string"
-            },
-            "text": {
-              "anyOf": [
-                {
-                  "maxLength": 2000,
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "default": null,
-              "title": "Text"
-            },
-            "required": {
-              "default": true,
-              "title": "Required",
-              "type": "boolean"
-            },
-            "acceptanceIds": {
-              "items": {
-                "maxLength": 300,
-                "minLength": 1,
-                "type": "string"
-              },
-              "maxItems": 10,
-              "title": "Acceptanceids",
-              "type": "array"
-            },
-            "resolves": {
-              "items": {
-                "maxLength": 300,
-                "minLength": 1,
-                "type": "string"
-              },
-              "maxItems": 10,
-              "title": "Resolves",
-              "type": "array"
-            }
+        "acceptanceIndexes": {
+          "type": "array",
+          "items": {
+            "type": "integer"
           },
-          "required": ["key", "type", "title"],
-          "title": "LedgerItem",
-          "type": "object"
-        },
-        "Propose": {
-          "additionalProperties": false,
-          "properties": {
-            "goalId": {
-              "anyOf": [
-                {
-                  "pattern": "^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$",
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "default": null,
-              "title": "Goalid"
-            },
-            "expectedRevision": {
-              "anyOf": [
-                {
-                  "minimum": 1,
-                  "type": "integer"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "default": null,
-              "title": "Expectedrevision"
-            },
-            "contract": {
-              "$ref": "#/$defs/GoalContract"
-            },
-            "budget": {
-              "$ref": "#/$defs/GoalBudget"
-            },
-            "op": {
-              "const": "propose",
-              "title": "Op",
-              "type": "string"
-            }
-          },
-          "required": ["contract", "op"],
-          "title": "Propose",
-          "type": "object"
-        },
-        "Record": {
-          "additionalProperties": false,
-          "properties": {
-            "op": {
-              "const": "record",
-              "title": "Op",
-              "type": "string"
-            },
-            "items": {
-              "items": {
-                "$ref": "#/$defs/LedgerItem"
-              },
-              "maxItems": 10,
-              "minItems": 1,
-              "title": "Items",
-              "type": "array"
-            }
-          },
-          "required": ["op", "items"],
-          "title": "Record",
-          "type": "object"
+          "description": "action=record 时本结论已满足的验收项序号（1 起始，对应立项列表顺序）；未满足任何验收项时省略。"
         }
       },
-      "discriminator": {
-        "mapping": {
-          "block": "#/$defs/Block",
-          "complete": "#/$defs/Complete",
-          "propose": "#/$defs/Propose",
-          "record": "#/$defs/Record"
-        },
-        "propertyName": "op"
-      },
-      "oneOf": [
-        {
-          "$ref": "#/$defs/Propose"
-        },
-        {
-          "$ref": "#/$defs/Record"
-        },
-        {
-          "$ref": "#/$defs/Complete"
-        },
-        {
-          "$ref": "#/$defs/Block"
-        }
-      ]
+      "required": ["action"]
     }
   },
   "examples": []

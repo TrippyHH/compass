@@ -374,6 +374,14 @@ class RegistryTools:
         windows = [parameters]
         if args.get("operation") == "compare":
             previous = args.get("comparison")
+            if compare := args.get("compare_to"):
+                from compass_agent.tools.normalize import period
+
+                if compare == "previous":
+                    previous = previous_equal_window(parameters)
+                else:
+                    start, end = compare.split("..")
+                    previous = {**parameters, **period({"start": start, "end": end})}
             if not previous:
                 return {"status": "needs_parameters", "required": ["comparison"]}
             if previous["end"] <= previous["start"] or previous.get(
@@ -440,6 +448,10 @@ class RegistryTools:
         columns = list(rows[0]) if rows else []
         return {
             "resultId": key,
+            "sourceQueryId": key,
+            "rowCount": len(rows),
+            "columnCount": len(columns),
+            "truncated": False,
             "calculation_mode": info["binding"]["mode"],
             "metric": info["metric"],
             "manifest_hash": info["manifest_hash"],

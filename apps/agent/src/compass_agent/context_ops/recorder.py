@@ -193,6 +193,8 @@ def project(store, ctx, run_id, call_id, receipt, checked, duration, root):
         "policy_digest": receipt["policyDigest"],
         "prompt_generation": receipt["generation"],
     }
+    if assembly := receipt.get("toolAssembly"):
+        payload["toolAssembly"] = assembly
     funnel = assemble(payload, {})["funnel"]
     count = len(items)
     selected = funnel["window"]
@@ -224,7 +226,7 @@ def project(store, ctx, run_id, call_id, receipt, checked, duration, root):
         snapshot_ref=ref,
         scene_id=receipt["scene"],
         task=receipt["task"],
-        phase=receipt["phase"],
+        phase=receipt.get("toolPhase", receipt["phase"]),
         policy_digest=receipt["policyDigest"],
         prompt_generation=receipt["generation"],
         semantic_version=receipt.get("dictionaryDigest"),
@@ -242,7 +244,8 @@ def project(store, ctx, run_id, call_id, receipt, checked, duration, root):
         status="compiled",
         source_breakdown_json=breakdown,
         funnel_json=funnel,
-        decisions_json=decisions,
+        # 新旧摘要共用 JSON 列，历史数组无需迁移。
+        decisions_json={"items": decisions, "toolAssembly": assembly} if assembly else decisions,
     )
     trust, access = derive_lineage([item for item, _ in pairs])
     refs = list(opt.get("sourceDeps", []))

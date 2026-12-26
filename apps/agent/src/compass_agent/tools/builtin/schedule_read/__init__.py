@@ -73,7 +73,6 @@ def registration(context):
                 )
                 data = result.model_dump(mode="json", by_alias=True)
                 for item in data["items"]:
-                    item.pop("question", None)
                     item.pop("constraints", None)
                     item.pop("workflowAssetRef", None)
                 return bounded_payload(data)

@@ -57,6 +57,17 @@ const startInput = z
     workflowAssetRef: assetRef.optional(),
     constraints: z
       .strictObject({
+        toolSelection: z
+          .strictObject({
+            packs: z
+              .array(z.enum(["long_task", "workflow_pack", "semantic_govern", "python_sandbox"]))
+              .max(4)
+              .optional(),
+            mcpServerIds: z.array(z.string().uuid()).max(12).optional(),
+            workflowIds: z.array(z.string().uuid()).max(12).optional(),
+          })
+          .refine((v) => (v.mcpServerIds?.length ?? 0) + (v.workflowIds?.length ?? 0) <= 12)
+          .optional(),
         plan: z.literal("required").optional(),
         maxSteps: z.number().int().min(1).max(RUN_STREAM_LIMITS.steps).optional(),
         timeoutSeconds: z.number().int().min(1).max(RUN_STREAM_LIMITS.timeoutSeconds).optional(),

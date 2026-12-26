@@ -119,6 +119,46 @@ def describe(service, execution, command, schedule_id, operation):
         return fields, "\n".join([*lines, "分析内容：", question])
 
 
+def cron_for(value):
+    import re
+
+    match = re.fullmatch(
+        r"(daily|weekly (MON|TUE|WED|THU|FRI|SAT|SUN)) ([01]\d|2[0-3]):([0-5]\d)", value
+    )
+    if not match:
+        return value
+    _, weekday, hour, minute = match.groups()
+    return f"{int(minute)} {int(hour)} * * {weekday or '*'}"
+
+
+def snapshot_command(service, execution, args):
+    if "operation" in args:
+        return args
+    journal = current_execution.get()
+    fields = {k: args[k] for k in ("name", "question") if k in args}
+    if "schedule" in args:
+        fields["cron"] = cron_for(args["schedule"])
+    if "status" in args:
+        fields["enabled"] = args["status"] == "enabled"
+    if not args.get("scheduleId"):
+        if args.get("status") == "deleted" or not journal:
+            raise ToolRejected("invalid_parameters")
+        return dict(
+            operation="create",
+            selection=journal.model_selection,
+            timezone=journal.workspace_timezone,
+            **fields,
+        )
+    # 版本进入待审批的私有 command。批准后只能执行原 command，不能用更新后的版本覆盖。
+    with service.store.transaction() as tx:
+        plan = service.owned(tx, execution.trusted, UUID(args["scheduleId"]))
+        revision = plan.revision
+    target = dict(scheduleId=args["scheduleId"], expectedRevision=revision)
+    if args.get("status") == "deleted":
+        return dict(operation="delete", **target)
+    return dict(operation="update", patch=fields, **target)
+
+
 def registration(context):
     service = context.schedules
     execute_effect = context.schedule_effect
@@ -131,8 +171,12 @@ def registration(context):
 
     async def prepare(args, execution):
         try:
-            command_args = ARGUMENTS.validate_python(args)
-        except ValidationError:
+            command_args = ARGUMENTS.validate_python(
+                await asyncio.to_thread(snapshot_command, service, execution, args)
+            )
+        except ModelError as exc:
+            raise ToolRejected(exc.code) from None
+        except (ValueError, ValidationError):
             raise ToolRejected("invalid_parameters") from None
         proposal_id = uuid5(execution.run_id, f"schedule:{execution.step_id}:{execution.call_id}")
         schedule_id, command = command_for(command_args, proposal_id)

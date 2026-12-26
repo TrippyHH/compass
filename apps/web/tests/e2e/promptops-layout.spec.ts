@@ -15,6 +15,7 @@ async function prepare(page: Page) {
   const files = new Map<string, FileView>();
   function add(path: string, body: string, draft = false) {
     files.set(path, {
+      governance: null,
       path,
       body: draft ? null : body,
       draft_body: draft ? body : null,

@@ -143,16 +143,45 @@ class ToolDispatcher:
         ):
             raise ToolRejected("tool_not_exposed")
         try:
-            args = tool.parse_arguments(call.function.arguments)
-            if tool.definition and not Draft202012Validator(
-                tool.definition.function.parameters
-            ).is_valid(cast(Any, args)):
-                raise ToolRejected("invalid_parameters")
+            from compass_agent.tools.catalog import TOOLS
+            from compass_agent.tools.registry import parse_arguments
+
+            spec = next((s for s in TOOLS if s.name == tool.name), None)
+            args = (
+                parse_arguments(call.function.arguments)
+                if spec
+                else tool.parse_arguments(call.function.arguments)
+            )
+            binding = getattr(current_execution.get(), "context_binding", None) or {}
+            if tool.definition:
+                error = next(
+                    Draft202012Validator(tool.definition.function.parameters).iter_errors(
+                        cast(Any, args)
+                    ),
+                    None,
+                )
+                if error:
+                    # 只有历史协议和工作流可以尝试原参数格式，仍须经过原完整 Schema。
+                    if not spec or (
+                        context.caller == "model" and binding.get("answerProtocol") == 3
+                    ):
+                        raise ToolRejected("invalid_parameters")
+                    from compass_agent.tools.catalog_contracts import CatalogContext
+
+                    legacy = spec.internal_definition(CatalogContext(frozenset()))
+                    if not legacy or not Draft202012Validator(legacy.function.parameters).is_valid(
+                        cast(Any, args)
+                    ):
+                        raise ToolRejected("invalid_parameters")
+            if spec:
+                ctx = replace(context, call_id=call.id)
+                normalized = spec.normalize_input(args, ctx)
+                args = tool.parse_arguments(json_bytes(normalized).decode())
             tool.authorize(args, replace(context, call_id=call.id))
             return PreparedToolCall(call.id, tool, args)
         except ToolRejected:
             raise
-        except (ValueError, TypeError, RecursionError) as error:
+        except (ValueError, KeyError, TypeError, RecursionError) as error:
             raise ToolRejected("invalid_parameters") from error
 
     def admission(

@@ -32,7 +32,18 @@ async def execute(source, parameters, args, context, child, *, group_event=None)
         if profile != SUB_AGENT:
             raise ToolRejected("invalid_workflow_child")
         task = SubAgentInput.model_validate(value)
-        result = await child(task.prompt, group_id, request_id)
+        # 旧脚本传单条 prompt，新脚本传 tasks，二者均由同一个受限子任务入口执行。
+        if task.tasks:
+            if any(t.inputs or t.connection_ids or t.tools for t in task.tasks):
+                raise ToolRejected("delegation_out_of_scope")
+            result = {
+                "tasks": [
+                    await child(t.objective, group_id, f"{request_id}:{i}")
+                    for i, t in enumerate(task.tasks)
+                ]
+            }
+        else:
+            result = await child(task.prompt, group_id, request_id)
         dispatched = True
         return result
 

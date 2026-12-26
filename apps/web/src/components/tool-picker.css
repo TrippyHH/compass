@@ -1,0 +1,122 @@
+.analysis-composer .composer-toolbar {
+  position: relative;
+  flex-wrap: wrap;
+  justify-content: flex-start;
+}
+.analysis-composer .composer-actions {
+  margin-inline-start: auto;
+}
+.analysis-composer .composer-model-picker {
+  min-width: 0;
+  flex-shrink: 1;
+}
+.tool-picker {
+  /* 徽标参与工具栏换行，输入多行问题时也不会盖住正文。 */
+  display: contents;
+  color: var(--ink);
+  font-size: 13px;
+}
+.tool-picker button {
+  font-size: inherit;
+  min-height: 40px;
+  padding: 4px 12px;
+  color: var(--ink);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 22px;
+}
+.tool-picker button:hover,
+.tool-options label:hover {
+  background: var(--canvas);
+}
+.tool-options {
+  position: absolute;
+  bottom: calc(100% + 8px);
+  left: 0;
+  z-index: 10;
+  max-width: 100%;
+  background: var(--surface);
+  border-radius: 14px;
+  border: 1px solid var(--border);
+  overflow: auto;
+  overflow-wrap: anywhere;
+  width: 340px;
+  /* 空白会话的输入框居中，面板须给顶部导航留下空间。 */
+  max-height: min(48dvh, 440px);
+  padding: 8px;
+  box-shadow: 0 8px 32px #0002;
+}
+.tool-options strong {
+  display: block;
+  padding: 10px 10px 4px;
+  color: var(--primary);
+  font-size: 12px;
+}
+.tool-options label {
+  display: flex;
+  flex-direction: row;
+  margin: 0;
+  padding: 4px 10px;
+  cursor: pointer;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  border-radius: 8px;
+}
+.tool-options label:has(:checked),
+.tool-picker button[aria-expanded="true"] {
+  color: var(--primary);
+  background: var(--primary-soft);
+}
+.tool-options input {
+  margin: 0;
+  padding: 0;
+  cursor: inherit;
+  width: 18px;
+  height: 18px;
+  flex: none;
+  accent-color: var(--primary);
+}
+.tool-options p {
+  font-size: 14px;
+  margin: 4px 0;
+}
+.tool-options label:has(:disabled) {
+  color: var(--muted);
+}
+.tool-chips {
+  display: flex;
+  gap: 4px;
+  order: -1;
+  flex: 1 0 100%;
+  flex-wrap: wrap;
+  max-height: 112px;
+  max-width: 100%;
+  overflow: auto;
+  padding: 4px;
+}
+.tool-chips button {
+  min-height: 32px;
+  color: var(--primary);
+  background: var(--primary-soft);
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 520px) {
+  .analysis-composer .composer-toolbar {
+    gap: 4px;
+  }
+  .analysis-composer .composer-model-picker {
+    flex: 1 1 60px;
+    max-width: calc(100% - 210px);
+  }
+  .analysis-composer .composer-model-picker select {
+    max-width: 100%;
+  }
+  .tool-picker {
+    font-size: 12px;
+  }
+  .tool-picker button {
+    padding-inline: 8px;
+  }
+}

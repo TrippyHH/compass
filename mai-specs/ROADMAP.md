@@ -20,6 +20,7 @@
 | 970 | [第 24 课 PRD · 动态上下文选择与压缩 · 方案适配](970-practice-l24-design/BRIEF.md) | standard | P1 | 第 24 课个人练习，方案适配。 |
 | 969 | [PRD｜第 25 课｜长任务上下文治理：让数小时运行和多 Agent 协作不丢目标、不重做、不漂移 · 方案适配](969-practice-l25-design/BRIEF.md) | standard | P1 | 第 25 课个人练习，方案适配。 |
 | 968 | [PRD：第 26 课｜ContextOps 与上下文安全体系 · 方案适配](968-practice-l26-design/BRIEF.md) | standard | P1 | 第 26 课个人练习，方案适配。 |
+| 967 | [PRD：第 27 课｜内建工具体系诊断与场景化动态组装 · 方案适配](967-practice-l27-design/BRIEF.md) | standard | P1 | 工具契约、场景化组装与流式交付。 |
 
 ## 进行中
 

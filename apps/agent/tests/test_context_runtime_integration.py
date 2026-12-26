@@ -140,6 +140,9 @@ def test_published_assembly_matrix_and_durable_deliveries(targets):
                 for phase in PHASES:
                     for i, account in enumerate(peers):
                         binding = pin(tx, account, store)
+                        assert binding["answerProtocol"] == 3
+                        # 这组 80 个样本固定验证历史分阶段装配和旧版结构化交付。新工作前缀另测。
+                        binding["answerProtocol"] = 2
                         scope = account.scope
                         assert isinstance(scope, TenantScope)
                         assert (
@@ -413,6 +416,8 @@ async def exercise_delivery(engine, store, key, owner, task, topic):
 
     async def perform_turn():
         journal = ExecutionJournal(store, LocalPublisher(), run_id, epoch)
+        assert journal.context_binding
+        journal.context_binding["answerProtocol"] = 2
         journal.capabilities = lambda: capability_grants(owner)
         journal.model_secrets = secrets
         state = TaskState(messages=[ChatMessage(role="user", content=command.question)])

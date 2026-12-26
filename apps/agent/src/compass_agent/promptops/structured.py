@@ -98,23 +98,31 @@ def validate_tool(path: str, document: dict) -> None:
         except ToolRejected as exc:
             raise ValueError("参数说明超出 Runtime 支持的 Schema 大小或结构限制。") from exc
         description = candidate["function"].pop("description")
-        if not isinstance(description, str) or not description.strip() or len(description) > 2000:
-            raise ValueError("工具描述须为 1–2000 个字符")
+        if not isinstance(description, str) or not description.strip() or len(description) > 1200:
+            raise ValueError("工具描述须为 1–1200 个字符")
+
+        def require_copy(schema):
+            for child in schema.get("properties", {}).values():
+                if (
+                    not isinstance(child.get("description"), str)
+                    or not child["description"].strip()
+                ):
+                    raise ValueError("请保留每个参数的说明")
+                require_copy(child)
+            if "items" in schema:
+                require_copy(schema["items"])
+
+        require_copy(candidate["function"]["parameters"])
         candidate["function"]["parameters"] = schema_structure(candidate["function"]["parameters"])
         baseline = copy.deepcopy(expected)
         baseline["function"].pop("description", None)
-        # Pinned Runs can resume with declarations predating these optional fields.
-        if name == "discover_semantic_candidates":
-            for optional in ("revise_metric", "reuse_reason"):
-                if optional not in candidate["function"]["parameters"]["properties"]:
-                    baseline["function"]["parameters"]["properties"].pop(optional, None)
         baseline["function"]["parameters"] = schema_structure(baseline["function"]["parameters"])
         if json.dumps(candidate, sort_keys=True, allow_nan=False) != json.dumps(
             baseline, sort_keys=True, allow_nan=False
         ):
             raise ValueError("工具名称和参数 Schema 由代码维护，后台只允许编辑描述与示例")
-        if not isinstance(examples, list) or len(examples) > 10:
-            raise ValueError("调用示例须为数组，最多 10 条")
+        if not isinstance(examples, list) or len(examples) > 3:
+            raise ValueError("调用示例须为数组，最多 3 条")
         validator = Draft202012Validator(
             expected["function"]["parameters"], format_checker=Draft202012Validator.FORMAT_CHECKER
         )
@@ -133,8 +141,8 @@ def validate_tool(path: str, document: dict) -> None:
                 )
             except ToolRejected as exc:
                 raise ValueError("示例参数超出 Runtime 的 JSON 大小或嵌套限制。") from exc
-        if len(model_description(document)) > 2000:
-            raise ValueError("工具描述和示例合计超过模型工具声明的 2000 字符限制。")
+        if len(model_description(document)) > 1200:
+            raise ValueError("工具描述和示例合计超过模型工具声明的 1200 字符限制。")
     except (KeyError, TypeError, ValueError, RecursionError, SchemaError) as exc:
         raise PromptError("tool_contract_readonly", str(exc)) from exc
 
@@ -243,7 +251,18 @@ def enrich_definition(definition):
     if definition.function.name not in {spec.name for spec in TOOLS}:
         return definition
     document = parse(prompt_text(path))
-    validate_tool(path, document)
+    from compass_agent.execution_context import current_execution
+
+    binding = getattr(current_execution.get(), "context_binding", None) or {}
+    # 只在读取已冻结的旧运行资产时兼容原校验上限。写入仍走 validate_tool。
+    if binding.get("answerProtocol", 3) < 3:
+        if (
+            document["function"]["name"] != definition.function.name
+            or len(model_description(document)) > 2000
+        ):
+            raise PromptError("tool_contract_readonly", "旧版工具声明不匹配")
+    else:
+        validate_tool(path, document)
     value = {key: child for key, child in document.items() if key != "examples"}
     value = copy.deepcopy(value)
     value["function"]["description"] = model_description(document)

@@ -79,37 +79,16 @@ class Models(FakeModels):
         if any(t.function.name == "report_to_parent" for t in request.tools):
             assert self.primary, "接管副本不应重新启动子任务模型"
             if len(request.messages) == 2:
-                return response("report_to_parent", {"kind": "progress", "summary": "核对库存中"})
-            if len(request.messages) == 4:
-                return response(
-                    "database_query",
-                    {"op": "query", "sql": "SELECT 17 AS stock"},
-                    identifier="read",
-                )
+                return response("database_query", {"sql": "SELECT 17 AS stock"}, identifier="read")
             [eid] = json.loads(request.messages[-1].content)["evidenceIds"]
+            # 仅引用本轮证据。故意混入一个其他任务的 ID，验证父级仍会剔除它。
             return response(
                 "report_to_parent",
-                {
-                    "kind": "final",
-                    "result": {
-                        "status": "completed",
-                        "summary": "库存为 17",
-                        "findings": [
-                            {
-                                "statement": "核验库存",
-                                "value": 17,
-                                "factKey": "stock",
-                                "evidenceIds": [eid, "foreign"],
-                            }
-                        ],
-                    },
-                },
+                {"summary": "库存为 17", "status": "completed", "evidenceIds": [eid, "foreign"]},
                 identifier="done",
             )
         if self.primary:
-            return response(
-                "sub_agent", {"tasks": [{"name": "库存", "objective": "查询库存", "maxSteps": 5}]}
-            )
+            return response("sub_agent", {"tasks": [{"name": "库存", "objective": "查询库存"}]})
         self.deliveries.extend(json.loads(request.messages[-1].content)["deliveries"])
         return model_result(text="库存已核对")
 

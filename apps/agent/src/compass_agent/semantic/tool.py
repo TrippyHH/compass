@@ -64,6 +64,22 @@ def tool(name, op, capability, args_type):
         async def execute(raw, execution):
             try:
                 result = await service.run(op, arguments(raw), execution)
+                if op == "query" and result.get("resultId") and "rows" in result:
+                    from compass_agent.context_runtime.source_access import check_run_sources
+                    from compass_agent.tools.contracts import AuthorizedInput
+
+                    async def recheck():
+                        await asyncio.to_thread(
+                            check_run_sources,
+                            service.journal,
+                            execution.trusted,
+                            epoch=service.journal.epoch,
+                        )
+                        return True
+
+                    execution.sources[result["resultId"]] = AuthorizedInput(
+                        execution.run_id, execution.owner, result, recheck
+                    )
                 return ExecutionReceipt(execution.call_id, "ok", "confirmed", result)
             except SourceUnavailable as exc:
                 if not getattr(getattr(service, "journal", None), "search_snapshot", None):

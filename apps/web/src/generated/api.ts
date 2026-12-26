@@ -1691,6 +1691,30 @@ export interface components {
             revision: number;
             value: components["schemas"]["PublicArtifact"];
         };
+        /** AssemblyExclusion */
+        AssemblyExclusion: {
+            /** Name */
+            name: string;
+            /**
+             * Reason
+             * @enum {string}
+             */
+            reason: "role" | "scene" | "stage" | "budget";
+        };
+        /** AssemblyItem */
+        AssemblyItem: {
+            /**
+             * Channel
+             * @enum {string}
+             */
+            channel: "always_on" | "scene_routed" | "user_selected";
+            /** Label */
+            label: string;
+            /** Name */
+            name: string;
+            /** Pack */
+            pack: string;
+        };
         /** AttemptSummary */
         AttemptSummary: {
             /**
@@ -2515,12 +2539,19 @@ export interface components {
             decisions: components["schemas"]["ContextDecision"][];
             /** Duration Ms */
             duration_ms: number;
+            /** Exposed Tools */
+            exposed_tools?: string[];
             /** Funnel */
             funnel: {
                 [key: string]: number;
             };
             /** Label */
             label: string;
+            /**
+             * Phase
+             * @default null
+             */
+            phase: string | null;
             /** Prompt Generation */
             prompt_generation: number | null;
             /** Redacted */
@@ -2546,6 +2577,8 @@ export interface components {
             step_id: string;
             /** Tokens */
             tokens: number | null;
+            /** @default null */
+            toolAssembly: components["schemas"]["ToolAssemblyTrace"] | null;
             /**
              * Track
              * @enum {string}
@@ -4209,6 +4242,8 @@ export interface components {
             draft_body: string | null;
             /** Edit Rev */
             edit_rev: number;
+            /** @default null */
+            governance: components["schemas"]["ToolGovernanceView"] | null;
             /** Has Draft */
             has_draft: boolean;
             /**
@@ -5209,6 +5244,8 @@ export interface components {
              * @default null
              */
             timeoutSeconds: number | null;
+            /** @default null */
+            toolSelection: components["schemas"]["ToolSelection"] | null;
         };
         /** RunContractModel */
         RunContractModel: Record<string, never>;
@@ -6451,6 +6488,29 @@ export interface components {
             /** Toolname */
             toolName: string;
         };
+        /** ToolAssemblyTrace */
+        ToolAssemblyTrace: {
+            /** Authorized Count */
+            authorized_count: number;
+            /** Declaration Bytes */
+            declaration_bytes: number;
+            /** Declaration Tokens */
+            declaration_tokens: number;
+            /** Deferred */
+            deferred: string[];
+            /** Deferred Count */
+            deferred_count: number;
+            /** Excluded */
+            excluded: components["schemas"]["AssemblyExclusion"][];
+            /** Excluded Count */
+            excluded_count: number;
+            /** Exposed */
+            exposed: components["schemas"]["AssemblyItem"][];
+            /** Exposed Count */
+            exposed_count: number;
+            /** Permission Filtered Count */
+            permission_filtered_count: number;
+        };
         /** ToolCall */
         ToolCall: {
             function: components["schemas"]["ToolCallFunction"];
@@ -6595,6 +6655,26 @@ export interface components {
             parameters?: {
                 [key: string]: unknown;
             };
+        };
+        /** ToolGovernanceView */
+        ToolGovernanceView: {
+            /** Approval */
+            approval: string;
+            /** Channel */
+            channel: string;
+            /** Effect */
+            effect: string;
+            /** Pack */
+            pack: string;
+        };
+        /** ToolSelection */
+        ToolSelection: {
+            /** Mcpserverids */
+            mcpServerIds?: string[];
+            /** Packs */
+            packs?: ("long_task" | "workflow_pack" | "semantic_govern" | "python_sandbox")[];
+            /** Workflowids */
+            workflowIds?: string[];
         };
         /** ToolStarted */
         ToolStarted: {

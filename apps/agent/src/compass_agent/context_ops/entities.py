@@ -60,7 +60,7 @@ class DecisionSummary(Base):
     error_code: Mapped[str | None] = mapped_column(String(64))
     source_breakdown_json: Mapped[dict] = mapped_column(DOCUMENT, nullable=False)
     funnel_json: Mapped[dict] = mapped_column(DOCUMENT, nullable=False)
-    decisions_json: Mapped[list] = mapped_column(DOCUMENT, nullable=False)
+    decisions_json: Mapped[list | dict] = mapped_column(DOCUMENT, nullable=False)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=func.now()
     )

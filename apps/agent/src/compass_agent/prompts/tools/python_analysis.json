@@ -2,22 +2,21 @@
   "type": "function",
   "function": {
     "name": "python_analysis",
-    "description": "**用途与调用规则**\n\n- 在独立 Python 环境中分析本轮已授权的查询结果。\n- data 是输入数据；将 JSON 结果赋给 result，可写 /workspace/chart.png 生成 PNG。",
+    "description": "在隔离沙箱做统计检验或绘图（简单加总优先用 query_metric 或 SQL）。",
     "parameters": {
       "type": "object",
+      "additionalProperties": false,
       "properties": {
         "source_query_id": {
           "type": "string",
-          "maxLength": 128
+          "description": "上游查询回执结果 ID（数据 <=128KiB）。"
         },
         "code": {
           "type": "string",
-          "minLength": 1,
-          "maxLength": 16384
+          "description": "Python 代码：读 data={\"columns\":[],\"rows\":[[]]}，结果赋给 result，图存 /workspace/chart.png。"
         }
       },
-      "required": ["source_query_id", "code"],
-      "additionalProperties": false
+      "required": ["source_query_id", "code"]
     }
   },
   "examples": []

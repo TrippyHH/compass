@@ -478,6 +478,65 @@
         "title": "ArtifactView",
         "type": "object"
       },
+      "AssemblyExclusion": {
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "reason": {
+            "enum": [
+              "role",
+              "scene",
+              "stage",
+              "budget"
+            ],
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "reason"
+        ],
+        "title": "AssemblyExclusion",
+        "type": "object"
+      },
+      "AssemblyItem": {
+        "additionalProperties": false,
+        "properties": {
+          "channel": {
+            "enum": [
+              "always_on",
+              "scene_routed",
+              "user_selected"
+            ],
+            "title": "Channel",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "pack": {
+            "title": "Pack",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "label",
+          "channel",
+          "pack"
+        ],
+        "title": "AssemblyItem",
+        "type": "object"
+      },
       "AttemptSummary": {
         "additionalProperties": false,
         "properties": {
@@ -2525,6 +2584,13 @@
             "title": "Duration Ms",
             "type": "integer"
           },
+          "exposed_tools": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Exposed Tools",
+            "type": "array"
+          },
           "funnel": {
             "additionalProperties": {
               "type": "integer"
@@ -2535,6 +2601,18 @@
           "label": {
             "title": "Label",
             "type": "string"
+          },
+          "phase": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Phase"
           },
           "prompt_generation": {
             "anyOf": [
@@ -2607,6 +2685,17 @@
               }
             ],
             "title": "Tokens"
+          },
+          "toolAssembly": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ToolAssemblyTrace"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
           },
           "track": {
             "enum": [
@@ -4905,7 +4994,7 @@
             "items": {
               "$ref": "#/components/schemas/ToolDefinition"
             },
-            "maxItems": 16,
+            "maxItems": 32,
             "title": "Tools",
             "type": "array"
           },
@@ -7092,6 +7181,17 @@
           "edit_rev": {
             "title": "Edit Rev",
             "type": "integer"
+          },
+          "governance": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ToolGovernanceView"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
           },
           "has_draft": {
             "title": "Has Draft",
@@ -9746,6 +9846,17 @@
             ],
             "default": null,
             "title": "Timeoutseconds"
+          },
+          "toolSelection": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ToolSelection"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
           }
         },
         "title": "RunConstraints",
@@ -13245,6 +13356,74 @@
         "title": "ToolApprovalProposal",
         "type": "object"
       },
+      "ToolAssemblyTrace": {
+        "additionalProperties": false,
+        "properties": {
+          "authorized_count": {
+            "title": "Authorized Count",
+            "type": "integer"
+          },
+          "declaration_bytes": {
+            "title": "Declaration Bytes",
+            "type": "integer"
+          },
+          "declaration_tokens": {
+            "title": "Declaration Tokens",
+            "type": "integer"
+          },
+          "deferred": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Deferred",
+            "type": "array"
+          },
+          "deferred_count": {
+            "title": "Deferred Count",
+            "type": "integer"
+          },
+          "excluded": {
+            "items": {
+              "$ref": "#/components/schemas/AssemblyExclusion"
+            },
+            "title": "Excluded",
+            "type": "array"
+          },
+          "excluded_count": {
+            "title": "Excluded Count",
+            "type": "integer"
+          },
+          "exposed": {
+            "items": {
+              "$ref": "#/components/schemas/AssemblyItem"
+            },
+            "title": "Exposed",
+            "type": "array"
+          },
+          "exposed_count": {
+            "title": "Exposed Count",
+            "type": "integer"
+          },
+          "permission_filtered_count": {
+            "title": "Permission Filtered Count",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "authorized_count",
+          "exposed_count",
+          "deferred_count",
+          "excluded_count",
+          "permission_filtered_count",
+          "declaration_bytes",
+          "declaration_tokens",
+          "exposed",
+          "deferred",
+          "excluded"
+        ],
+        "title": "ToolAssemblyTrace",
+        "type": "object"
+      },
       "ToolCall": {
         "additionalProperties": false,
         "properties": {
@@ -13612,6 +13791,74 @@
           "name"
         ],
         "title": "ToolFunction",
+        "type": "object"
+      },
+      "ToolGovernanceView": {
+        "additionalProperties": false,
+        "properties": {
+          "approval": {
+            "title": "Approval",
+            "type": "string"
+          },
+          "channel": {
+            "title": "Channel",
+            "type": "string"
+          },
+          "effect": {
+            "title": "Effect",
+            "type": "string"
+          },
+          "pack": {
+            "title": "Pack",
+            "type": "string"
+          }
+        },
+        "required": [
+          "channel",
+          "pack",
+          "effect",
+          "approval"
+        ],
+        "title": "ToolGovernanceView",
+        "type": "object"
+      },
+      "ToolSelection": {
+        "additionalProperties": false,
+        "properties": {
+          "mcpServerIds": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 12,
+            "title": "Mcpserverids",
+            "type": "array"
+          },
+          "packs": {
+            "items": {
+              "enum": [
+                "long_task",
+                "workflow_pack",
+                "semantic_govern",
+                "python_sandbox"
+              ],
+              "type": "string"
+            },
+            "maxItems": 4,
+            "title": "Packs",
+            "type": "array"
+          },
+          "workflowIds": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 12,
+            "title": "Workflowids",
+            "type": "array"
+          }
+        },
+        "title": "ToolSelection",
         "type": "object"
       },
       "ToolStarted": {

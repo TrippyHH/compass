@@ -1,0 +1,4 @@
+- 工具仅使用本次声明的字段。若 publishedSemanticRegistry 中的 authorized_resolution 含 query_ref，优先直接调用 query_metric。否则先用 resolve_semantics 解析口径。
+- 原始明细使用 database_query(sql)，通过 information_schema.columns 确认列。不要自行填写连接编号。
+- 结果就绪或需要澄清时，单独调用 final_answer。引用本轮数据用 evidence，追问或说明用 plain。
+- 只有用户明确要求附件时才传 artifactFormat。工作阶段不直接输出答案。

@@ -2,6 +2,7 @@
 
 import asyncio
 import hashlib
+import json
 
 from sqlalchemy.orm import Session
 
@@ -140,6 +141,11 @@ async def call_model(journal, executor, step, draft, route, trusted, control, bu
     binding = journal.context_binding
     child = "/subagent:" in path
     phase = "analyze" if child else journal.context_phase
+    streaming = (
+        not child
+        and binding.get("answerProtocol") == 3
+        and getattr(journal, "tool_phase", None) == "answer_stream"
+    )
     scope = trusted.scope
     ctx = ContextRequest(
         str(journal.run_id),
@@ -313,7 +319,10 @@ async def call_model(journal, executor, step, draft, route, trusted, control, bu
         # Root search proposals are published only after verification. Request one
         # JSON response so per-token SSE framing does not consume their wire budget.
         # Recording this choice in the frame also preserves earlier steps on replay.
-        if path == "root" and binding.get("search"):
+        if streaming:
+            schema = None
+            model_draft = model_draft.model_copy(update={"stream": True})
+        elif path == "root" and binding.get("search"):
             model_draft = model_draft.model_copy(update={"stream": False})
             # Search opens a fresh phase with verified tool observations. Native
             # reasoning can resume only with the provider's original sealed prefix.
@@ -321,6 +330,16 @@ async def call_model(journal, executor, step, draft, route, trusted, control, bu
                 model_draft = model_draft.model_copy(
                     update={"thinking": False, "reasoning_effort": None}
                 )
+        tool_context = {}
+        if binding.get("answerProtocol") == 3:
+            tool_context = dict(
+                answer_mode=getattr(journal, "answer_mode", None),
+                selection=getattr(journal, "tool_selection", {}),
+                assets=getattr(journal, "tool_assets", {}),
+                phase="work" if child else getattr(journal, "tool_phase", None) or phase,
+                scheduled=getattr(journal, "scheduled", False),
+                requires_plan=route.requires_plan,
+            )
         value = prepare_input(
             tx,
             ctx,
@@ -352,6 +371,7 @@ async def call_model(journal, executor, step, draft, route, trusted, control, bu
             goal_anchor=anchor,
             child=child,
             optimized=optimized,
+            **({"tool_context": tool_context} if tool_context else {}),
         )
         if preview_only:
             assert value.draft is not None
@@ -397,13 +417,25 @@ async def call_model(journal, executor, step, draft, route, trusted, control, bu
             or request_input["binding"] != route.binding_version
         ):
             raise ModelError("workflow_replay_mismatch", 409)
-        step.prepared_request = GenerateInput.model_validate(
-            journal.restore_continuation(request_input["request"], value["continuation"])
-        )
+        request = journal.restore_continuation(request_input["request"], value["continuation"])
+        if binding.get("answerProtocol") == 3:
+            # PostgreSQL JSONB 不保留对象字段顺序。新帧和恢复帧使用相同的规范序列化。
+            request = {**request, "tools": json.loads(canonical(request.get("tools", [])))}
+        step.prepared_request = GenerateInput.model_validate(request)
 
     async def revalidate():
-        now = await read_capabilities(journal)
+        # 同一轮回放可能缓存了工作阶段的权限。首个可见字符发送前必须再查一次。
+        now = (
+            await journal.capabilities()
+            if streaming and journal.capabilities
+            else await read_capabilities(journal)
+        )
         receipt = frame["receipt"]
+        if binding.get("answerProtocol") == 3 and not now.get("semantic_maintainer"):
+            from compass_agent.tools.assembler import GOVERN
+
+            if set(receipt["tools"]).intersection(GOVERN):
+                raise ModelError("forbidden", 403)
         if (
             not now.get("analysis")
             or not now.get("model")
@@ -419,7 +451,14 @@ async def call_model(journal, executor, step, draft, route, trusted, control, bu
         # 同一个存活执行 epoch 内因 BoundaryYield 回放已接受步骤时，
         # transient 来源仍属于当前执行连接；若已暂停/崩溃并在新 epoch 恢复，
         # journal.epoch 会轮换为新 UUID，allows() 仍会拒绝旧 epoch 的 transient 引用。
-        if binding.get("search"):
+        if streaming:
+            # 回答流对用户即时可见，开流前绕过回放缓存，再查一次实时权限和全部材料。
+            from compass_agent.context_runtime.source_access import require_run_sources
+
+            await asyncio.to_thread(
+                require_run_sources, journal.store, journal.run_id, trusted, epoch=journal.epoch
+            )
+        elif binding.get("search"):
             from compass_agent.context_runtime.source_access import require_search_sources
 
             await asyncio.to_thread(require_search_sources, journal, trusted, epoch=journal.epoch)
@@ -480,7 +519,7 @@ async def call_model(journal, executor, step, draft, route, trusted, control, bu
                 control,
                 budget,
                 emit,
-                publish_text=False,
+                publish_text=streaming,
             )
         finally:
             active_projection.reset(token)

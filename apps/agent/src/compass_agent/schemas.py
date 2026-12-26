@@ -373,7 +373,7 @@ class GenerateInput(StrictModel):
     stream: bool = False
     thinking: bool = False
     reasoning_effort: Literal["low", "medium", "high", "max"] | None = None
-    tools: list[ToolDefinition] = Field(default_factory=list, max_length=16)
+    tools: list[ToolDefinition] = Field(default_factory=list, max_length=32)
     output_format: Literal["text", "json", "schema"] = "text"
     output_schema: dict | None = None
     max_tokens: int = Field(default=8192, ge=1, le=32768)
@@ -576,7 +576,28 @@ class WorkflowDraftView(RunContractModel):
     parameters: dict | None = None
 
 
+class ToolSelection(RunContractModel):
+    packs: list[Literal["long_task", "workflow_pack", "semantic_govern", "python_sandbox"]] = Field(
+        default_factory=list, max_length=4
+    )
+    workflow_ids: list[Annotated[UUID, Field(strict=False)]] = Field(
+        default_factory=list, alias="workflowIds", max_length=12
+    )
+    mcp_server_ids: list[Annotated[UUID, Field(strict=False)]] = Field(
+        default_factory=list, alias="mcpServerIds", max_length=12
+    )
+
+    @model_validator(mode="after")
+    def selection_limit(self):
+        # 一个连接可含多个工具，展开后由组装器再次限制实际槽位。
+        fields = (self.packs, self.workflow_ids, self.mcp_server_ids)
+        if any(len(set(items)) != len(items) for items in fields) or sum(map(len, fields[1:])) > 12:
+            raise ValueError("invalid tool selection")
+        return self
+
+
 class RunConstraints(RunContractModel):
+    tool_selection: ToolSelection | None = Field(default=None, alias="toolSelection")
     plan: Literal["required"] | None = None
     max_steps: int | None = Field(
         default=None, alias="maxSteps", ge=1, le=RUN_STREAM_LIMITS["steps"]
@@ -2282,7 +2303,15 @@ class PromptTree(StrictModel):
     next_cursor: str | None
 
 
+class ToolGovernanceView(StrictModel):
+    channel: str
+    pack: str
+    effect: str
+    approval: str
+
+
 class PromptFileDetail(PromptFileEntry):
+    governance: ToolGovernanceView | None = None
     body: str | None
     draft_body: str | None
     draft_base_version: int | None
@@ -2558,7 +2587,35 @@ class ContextRuns(StrictModel):
     next_cursor: int | None
 
 
+class AssemblyItem(StrictModel):
+    name: str
+    label: str
+    channel: Literal["always_on", "scene_routed", "user_selected"]
+    pack: str
+
+
+class AssemblyExclusion(StrictModel):
+    name: str
+    reason: Literal["role", "scene", "stage", "budget"]
+
+
+class ToolAssemblyTrace(StrictModel):
+    authorized_count: int
+    exposed_count: int
+    deferred_count: int
+    excluded_count: int
+    permission_filtered_count: int
+    declaration_bytes: int
+    declaration_tokens: int
+    exposed: list[AssemblyItem]
+    deferred: list[str]
+    excluded: list[AssemblyExclusion]
+
+
 class ContextNode(StrictModel):
+    phase: str | None = None
+    exposed_tools: list[str] = Field(default_factory=list)
+    tool_assembly: ToolAssemblyTrace | None = Field(None, alias="toolAssembly")
     step_id: UUID
     track: Literal["input", "model", "tool"]
     stage: str

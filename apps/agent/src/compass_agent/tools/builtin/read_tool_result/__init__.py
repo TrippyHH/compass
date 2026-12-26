@@ -44,7 +44,14 @@ def definition(_context):
 
 def parse(raw):
     try:
-        return ReadInput.model_validate(parse_arguments(raw)).model_dump(exclude_none=True)
+        args = parse_arguments(raw)
+        from compass_agent.execution_context import current_execution
+
+        binding = getattr(current_execution.get(), "context_binding", None) or {}
+        if binding.get("answerProtocol") == 3 and isinstance(args, dict) and args.get("cursor"):
+            args.pop("offset", None)
+            args.pop("limit", None)
+        return ReadInput.model_validate(args).model_dump(exclude_none=True)
     except ValidationError:
         raise ToolRejected("invalid_parameters") from None
 

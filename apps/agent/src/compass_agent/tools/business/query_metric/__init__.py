@@ -10,6 +10,7 @@ from compass_agent.semantic.tool import Arguments, Parameters, tool
 
 class Input(Arguments):
     query_ref: UUID
+    compare_to: str | None = None
     operation: Literal["query", "compare", "drilldown"] = "query"
     parameters: Parameters | None = None
     comparison: Parameters | None = Field(default=None, description="比较时填写用户所指的对照期。")

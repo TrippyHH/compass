@@ -33,6 +33,8 @@ BUSINESS_TOOLS = {
 def test_production_registry_contains_only_shipped_tools():
     assert {tool.name for tool in TOOLS if tool.category == "builtin"} == {
         "todo_write",
+        "final_answer",
+        "report_to_parent",
         "goal",
         "database_query",
         "read_tool_result",
@@ -122,6 +124,8 @@ def test_production_wheel_excludes_showcases(tmp_path):
     }
     assert tools == {
         "todo_write",
+        "final_answer",
+        "report_to_parent",
         "goal",
         "database_query",
         "read_tool_result",

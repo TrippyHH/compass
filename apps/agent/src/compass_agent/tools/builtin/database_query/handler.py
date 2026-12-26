@@ -23,8 +23,12 @@ from compass_agent.tools.builtin.database_query import (
     DATABASE_ACTION,
     DatabaseResult,
     ListConnections,
+    ReadSql,
+    SqlRejected,
     definition,
     query_database,
+    resolve_bindings,
+    sql_error,
 )
 from compass_agent.tools.contracts import (
     AuthorizedInput,
@@ -113,11 +117,27 @@ def registration(
                     ]
                 },
             )
+        catalog = False
+        if query is None and isinstance(action, ReadSql) and not action.connection_id:
+            try:
+                scoped, catalog = await resolve_bindings(scoped, action, context.control)
+            except SqlRejected:
+                return ExecutionReceipt(
+                    context.call_id, "error", "confirmed", sql_error("invalid_parameters").stored
+                )
+            if not scoped or (len(scoped) > 1 and not catalog):
+                code = "connection_required" if scoped else "sql_relation_unavailable"
+                return ExecutionReceipt(
+                    context.call_id, "error", "confirmed", sql_error(code).stored
+                )
         available = {str(item.connection_id or item.workspace_id): item for item in scoped}
         binding = (
             available.get(action.connection_id)
             if action.connection_id
-            else (available.get(str(context.owner[1])) or (scoped[0] if len(scoped) == 1 else None))
+            else (
+                available.get(str(context.owner[1]))
+                or (scoped[0] if len(scoped) == 1 or (catalog and scoped) else None)
+            )
         )
         if binding is None:
             return ExecutionReceipt(
@@ -131,7 +151,10 @@ def registration(
             )
 
         async def revalidate():
-            return current is None or binding in await finish_local_read(current())
+            if current is None:
+                return True
+            fresh = await finish_local_read(current())
+            return all(item in fresh for item in (scoped if catalog else (binding,)))
 
         if not await revalidate():
             raise ToolRejected("database_source_stale")
@@ -160,8 +183,42 @@ def registration(
 
         # 只有已装配回读能力的受管 Run 才能切换到流式原件协议。
         options = {"result_context": context} if query is None and index_for(context) else {}
+
+        if query is None:
+            options["detailed"] = True
+
+        async def run_query():
+            if not catalog:
+                return await (query or query_database)(call, binding, context.control, **options)
+            rows = []
+            refs = []
+            columns = ()
+            truncated = False
+            for i, item in enumerate(scoped):
+                # 每个连接独立登记回放键，不能把 A 库的元数据复用于 B 库。
+                subcall = call.model_copy(update={"id": f"{call.id}:{i}"})
+                part = await query_database(subcall, item, context.control)
+                if not isinstance(part, DatabaseResult) or not part.source_ref:
+                    return part
+                refs.append(part.source_ref)
+                if part.columns:
+                    columns = (*part.columns, "connection_name")
+                rows.extend((*row, item.name) for row in part.rows)
+                truncated |= part.truncated
+            merged = DatabaseResult(
+                context.call_id,
+                columns,
+                tuple(rows[:50]),
+                truncated or len(rows) > 50,
+                source_ref=refs[0],
+                metadata_refs=tuple(refs),
+            )
+            while merged.rows and len(merged.observation().encode()) > 4096:
+                merged = replace(merged, rows=merged.rows[:-1], truncated=True)
+            return merged
+
         result = await context.control.perform(
-            lambda: (query or query_database)(call, binding, context.control, **options),
+            run_query,
             timeout_s=8,
         )
         if not isinstance(result, DatabaseResult):
@@ -183,6 +240,19 @@ def registration(
         from compass_agent.context_runtime.source_access import record_source
 
         witness = result.source_ref or {"kind": "transient"}
+        if payload.get("status") == "error":
+            emit(
+                ToolFinished(
+                    type="tool.finished",
+                    payload=ToolFailedPayload(
+                        **common,
+                        status="error",
+                        errorCode="database_query_failed",
+                        resultPreview=result.observation(),
+                    ),
+                )
+            )
+            return ExecutionReceipt(context.call_id, "error", "confirmed", payload)
         if result.stored is not None:
             # 预览只供定位，不把它登记成可用于全量计算的 Python 输入或指标回执。
             shown = len(payload["preview"])
@@ -199,9 +269,13 @@ def registration(
             return ExecutionReceipt(
                 context.call_id, "ok", "confirmed", payload, source_deps=(witness,)
             )
-        if journal and (
-            (getattr(journal, "context_binding", None) or {}).get("registry")
-            or getattr(journal, "search_snapshot", None)
+        if (
+            not catalog
+            and journal
+            and (
+                (getattr(journal, "context_binding", None) or {}).get("registry")
+                or getattr(journal, "search_snapshot", None)
+            )
         ):
             from compass_agent.semantic.service import remember_open
 
@@ -211,10 +285,16 @@ def registration(
             if retained:
                 ref, witness = retained
                 payload.update(
-                    {"calculation_mode": "open_sql", "resultId": ref, "semantic_result_ref": ref}
+                    {
+                        "calculation_mode": "open_sql",
+                        "resultId": ref,
+                        "sourceQueryId": ref,
+                        "semantic_result_ref": ref,
+                    }
                 )
         if journal and getattr(journal, "context_binding", None):
-            await finish_local_read(asyncio.to_thread(record_source, journal, witness))
+            for dep in result.metadata_refs or (witness,):
+                await finish_local_read(asyncio.to_thread(record_source, journal, dep))
         context.sources[payload["resultId"]] = AuthorizedInput(
             context.run_id, context.owner, payload, revalidate
         )
@@ -231,7 +311,13 @@ def registration(
             else ToolEmptyPayload(**common, status="empty", rowCount=0, resultPreview=preview)
         )
         emit(ToolFinished(type="tool.finished", payload=payload_event))
-        return ExecutionReceipt(context.call_id, "ok", "confirmed", payload, source_deps=(witness,))
+        return ExecutionReceipt(
+            context.call_id,
+            "ok",
+            "confirmed",
+            payload,
+            source_deps=result.metadata_refs or (witness,),
+        )
 
     return RegisteredTool(
         "database_query",

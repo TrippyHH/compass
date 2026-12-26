@@ -176,6 +176,17 @@ export function FileEditor({
       </div>
       {file.kind === "tool" && (
         <div hidden={view !== "source"}>
+          {base.governance && (
+            <p>
+              装载与治理标签随代码 ToolSpec 发布（只读）：装载通道{" "}
+              {base.governance.channel === "always_on"
+                ? "内建常驻"
+                : base.governance.channel === "scene_routed"
+                  ? "场景分流"
+                  : "手动选择"}{" "}
+              · 能力包 {base.governance.pack} · 副作用 {base.governance.effect}
+            </p>
+          )}
           <ToolFields
             body={body}
             disabled={saving}

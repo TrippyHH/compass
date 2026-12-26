@@ -258,7 +258,31 @@ class OutboxPublisher:
         self.dirty.discard(run_id)
         self.unprojected_bytes[run_id] = 0
 
+    async def _shared_delta(self, run_id, packet):
+        self.require_owner()
+        # 与进度发布共用租约。遇到另一副本正在投影时短暂等待，不能直接 XADD 绕过完整性校验。
+        for _ in range(100):
+            lease = await asyncio.to_thread(self.store.publication, run_id)
+            if lease is not None:
+                break
+            await asyncio.sleep(0.02)
+        else:
+            raise ModelError("publish_lease_lost", 409)
+        try:
+            await self.streams.validate(lease)
+            pending = await asyncio.to_thread(self.store.pending, run_id)
+            keys = publication_keys(self.streams.key(run_id))
+            await append_batches(self.streams.writer, keys, lease, pending, delta=packet)
+            rows = complete_prefix(await self.streams.rows(run_id, lease.projected_seq))
+            await asyncio.to_thread(self.store.project, run_id, rows, lease)
+        finally:
+            await asyncio.to_thread(self.store.end_publication, lease)
+
     async def delta(self, run_id, packet):
+        if self.store.distributed:
+            async with self.channel(run_id):
+                await self._shared_delta(run_id, packet)
+            return
         if await asyncio.to_thread(self.store.pending, run_id):
             await self.flush(run_id)
         async with self.channel(run_id):

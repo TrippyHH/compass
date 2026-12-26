@@ -16,6 +16,69 @@ import {
 } from "./client";
 import { Snapshot, SaveCase } from "./actions";
 
+const channels: Record<string, string> = {
+  always_on: "常驻",
+  scene_routed: "场景",
+  user_selected: "手动",
+};
+const reasons: Record<string, string> = {
+  scene: "场景",
+  role: "身份",
+  stage: "阶段",
+  budget: "预算",
+};
+const phases: Record<string, string> = {
+  identify: "意图识别",
+  work: "工作",
+  delivery_only: "交付收口",
+  answer_stream: "流式生成",
+};
+function Assembly({ node }: { node: Node }) {
+  const trace = node.toolAssembly;
+  if (!trace)
+    return node.track === "input" ? (
+      <>
+        <p>历史运行未记录三通道组装明细，仅展示实际暴露工具列表。</p>
+        <p>{node.exposed_tools?.join(" · ")}</p>
+      </>
+    ) : null;
+  const num = (n: number) => n.toLocaleString("zh-CN");
+  return (
+    <details style={{ overflowWrap: "anywhere", color: "var(--ink)" }}>
+      <summary>
+        工具组装决策 · 授权池 {trace.authorized_count} → 本步装载 {trace.exposed_count} · 未挂载池{" "}
+        {trace.deferred_count} · 规则裁剪 {trace.excluded_count} · {num(trace.declaration_tokens)}{" "}
+        tok
+      </summary>
+      <p>
+        声明大小 {num(trace.declaration_bytes)} B
+        {node.tokens
+          ? " · 占输入 " + ((100 * trace.declaration_tokens) / node.tokens).toFixed(1) + "%"
+          : ""}
+      </p>
+      {!trace.exposed.length && (
+        <p>本阶段不暴露工具（阶段策略：{phases[node.phase ?? ""] ?? node.phase}）</p>
+      )}
+      {trace.exposed.map((t) => (
+        <p key={t.name}>
+          {channels[t.channel]} {t.label} · {t.pack}
+        </p>
+      ))}
+      {trace.deferred.length > 0 && <p>未挂载 · {trace.deferred.join("、")}</p>}
+      {trace.excluded
+        .filter((t) => Object.hasOwn(reasons, t.reason))
+        .map((t) => (
+          <p key={t.name}>
+            {t.name} · {reasons[t.reason]}裁剪
+          </p>
+        ))}
+      {trace.permission_filtered_count > 0 && (
+        <p>权限与连接过滤：{trace.permission_filtered_count} 项（不展示未授权能力名称）</p>
+      )}
+    </details>
+  );
+}
+
 const tracks = { input: "输入", model: "模型", tool: "工具" };
 const tabs = ["概述", "决策与安全", "原始内容(脱敏)", "来源与血缘"];
 const bad = (n: Node) =>
@@ -217,6 +280,11 @@ function Journey({
                 <i data-track={n.track} />
                 <span>
                   {label(n.label)}
+                  {n.toolAssembly && (
+                    <small>
+                      工具 {n.toolAssembly.exposed_count}/{n.toolAssembly.authorized_count}
+                    </small>
+                  )}
                   <small>
                     {tracks[n.track]} · 第 {n.turn} 轮 · {label(n.status)}
                   </small>
@@ -244,6 +312,7 @@ function Journey({
                 <p>
                   Token 上界 {focus.tokens ?? "—"}　安全拦截 {focus.blocked}　脱敏 {focus.redacted}
                 </p>
+                <Assembly key={focus.step_id} node={focus} />
                 <small>Step {focus.step_id}</small>
               </>
             )}

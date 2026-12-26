@@ -5,9 +5,8 @@ from uuid import UUID, uuid5
 
 from compass_agent.context_runtime import source_access
 from compass_agent.goal import ledger
-from compass_agent.goal.contracts import REPORT, ChildReturn
+from compass_agent.goal.contracts import ChildReturn
 from compass_agent.runtime.entities import AgentArtifact
-from compass_agent.schemas import ToolDefinition, ToolFunction
 from compass_agent.tools.contracts import ToolRejected
 
 
@@ -22,13 +21,10 @@ class ChildSession:
 
 
 def report_tool():
-    return ToolDefinition(
-        function=ToolFunction(
-            name="report_to_parent",
-            description="progress 只更新进度，final 单次交回结论和本任务取得的证据 ID。",
-            parameters={"type": "object", **REPORT.json_schema()},
-        )
-    )
+    from compass_agent.promptops.structured import enrich_definition
+    from compass_agent.tools.catalog import REPORT as spec
+
+    return enrich_definition(spec.definition(None))
 
 
 def packages(journal, context, tasks):
@@ -38,7 +34,7 @@ def packages(journal, context, tasks):
     if any(not set(t.tools) <= names for t in tasks):
         raise ToolRejected("delegation_out_of_scope")
     if not journal:
-        if any(t.inputs or t.connection_ids for t in tasks):
+        if any(t.inputs or t.input_refs or t.connection_ids for t in tasks):
             raise ToolRejected("delegation_input_forbidden")
         return [(t.model_dump(mode="json", by_alias=True), None) for t in tasks]
     store = journal.store
@@ -69,8 +65,21 @@ def packages(journal, context, tasks):
                 data = original["payload"]
             else:
                 data = t.model_dump(mode="json", by_alias=True)
+                from compass_agent.goal.contracts import InputRef
+
                 refs = []
-                for spec, item in zip(t.inputs, data["inputs"], strict=True):
+                inputs = list(t.inputs)
+                for identifier in t.input_refs:
+                    # 只在本次 Run、当前账本或其产物中解析，随后沿用来源复核。
+                    if source_access.read_private(store, tx, run.id, "goal-evidence:" + identifier):
+                        kind = "evidence"
+                    elif identifier in visible:
+                        kind = "ledger"
+                    else:
+                        kind = "artifact"
+                    inputs.append(InputRef(kind=kind, id=identifier))
+                data["inputs"] = [v.model_dump() for v in inputs]
+                for spec, item in zip(inputs, data["inputs"], strict=True):
                     if spec.kind == "ledger":
                         entry = visible.get(spec.id)
                         if not entry or entry.row.status == "stale":
