@@ -1,4 +1,4 @@
-# Compass 逐课学习笔记总目录（第 1～25 课 · Gemini 版）
+# Compass 逐课学习笔记总目录（第 1～26 课 · Gemini 版）
 
 > 对应飞书知识库父目录：[企业级工程架构](https://ncnxmk0d5qi6.feishu.cn/wiki/VdXSww7iCi5S8JkpEbycXSrPneh)\
 > 所有笔记均按 `compass-lesson-notes` 标准 7 段大白话结构独立成篇，已逐篇完成飞书回读校验（零告警）。
@@ -30,3 +30,4 @@
 | 第 23 课 | 第六篇 · Context 与语义     | Agentic Search 与企业知识库               | [L23/note.md](L23/note.md) | [第23课 Agentic Search 与企业知识库（Gemini版）](https://ncnxmk0d5qi6.feishu.cn/wiki/ML8vwd5KriHzEakthCDcN4E0n5e)              |
 | 第 24 课 | 第六篇 · Context 与语义     | 动态上下文选择与压缩                      | [L24/note.md](L24/note.md) | [第24课 动态上下文选择与压缩（Gemini版）](https://ncnxmk0d5qi6.feishu.cn/wiki/BcMzwRmXNiTbEFko4oKc1BscnJg)                     |
 | 第 25 课 | 第六篇 · Context 与语义     | 长任务上下文治理                          | [L25/note.md](L25/note.md) | [第25课 长任务上下文治理（Gemini版）](https://ncnxmk0d5qi6.feishu.cn/wiki/UjKxw69AhiCEeZkda2RcgvsKnYc)                         |
+| 第 26 课 | 第六篇 · Context 与语义     | ContextOps 与上下文安全体系               | [L26/note.md](L26/note.md) | [第26课 ContextOps 与上下文安全体系（Gemini版）](https://ncnxmk0d5qi6.feishu.cn/wiki/EnTvwDbxPiHSYYkboyScojCGn3f)              |
