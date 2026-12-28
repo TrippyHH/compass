@@ -18,6 +18,7 @@ from alembic.migration import MigrationContext
 from compass_agent.context_ops import entities as ops_entities
 from compass_agent.data_connections.entities import DataConnection, RetailConnection
 from compass_agent.models import entities
+from compass_agent.plugins.entities import PluginCatalogItem
 from compass_agent.promptops.entities import PROMPT_TABLES
 from compass_agent.runtime.entities import RUNTIME_TABLES, SCHEDULER_TABLES
 from compass_agent.scheduler.entities import AgentSchedule, AgentScheduleTrigger, RuntimeControl
@@ -65,8 +66,10 @@ REVISIONS = {
     "0018": "0018_semantic_cleanup.py",
     "0019": "0019_goal_ledger.py",
     "0020": "0020_context_ops.py",
+    "0021": "0021_personal_bridge.py",
+    "0022": "0022_plugin_marketplace_lite.py",
 }
-TARGET = "0020"
+TARGET = "0022"
 OPS_TABLES = {t.__tablename__ for t in ops_entities.TABLES}
 GOAL_TABLES = {"agent_goal", "agent_goal_entry"}
 SEMANTIC_TABLES = {
@@ -191,6 +194,8 @@ def inspect_version(connection, *, legacy: bool = False) -> str:
         expected |= GOAL_TABLES
     if revision >= "0020":
         expected |= OPS_TABLES
+    if revision >= "0022":
+        expected.add(PluginCatalogItem.__tablename__)
     views = inspect(connection).get_view_names(schema="public")
     if views != ([SUMMARY_VIEW] if revision >= "0015" else []):
         raise DatabaseError("Agent view drift at current revision")
@@ -258,7 +263,23 @@ def inspect_version(connection, *, legacy: bool = False) -> str:
                     continue
                 if revision < "0020" and table.name in OPS_TABLES:
                     continue
+                if table.name == "plugin_catalog_item":
+                    continue
                 copied = table.to_metadata(metadata)
+                if table.name == "mcp_connection":
+                    # 旧版本的校验图没有目录表，必须同时移除外键和新列。
+                    for fk in list(copied.foreign_keys):
+                        copied.constraints.discard(fk.constraint)
+                        copied.foreign_keys.discard(fk)
+                        fk.parent.foreign_keys.discard(fk)
+                    for field in (
+                        "source",
+                        "catalog_item_id",
+                        "loading_mode",
+                        "check_status",
+                        "last_check_json",
+                    ):
+                        copied._columns.remove(copied.c[field])
                 if revision < "0016":
                     if table.name == "agent_step":
                         copied._columns.remove(copied.c.prepared_context)
@@ -454,6 +475,8 @@ GRANT DELETE ON context_decision_summary, context_snapshot TO {SCHEDULER};
 GRANT SELECT(created_at) ON context_decision_summary TO {SCHEDULER};
 GRANT SELECT(expires_at, snapshot_ref) ON context_snapshot TO {SCHEDULER};
 GRANT SELECT(snapshot_ref) ON context_badcase TO {SCHEDULER};"""
+    if target >= "0022":
+        grants += f"\nGRANT SELECT, INSERT, UPDATE ON plugin_catalog_item TO {RUNTIME};"
     return grants
 
 
@@ -487,6 +510,8 @@ def sql_delivery(start: str, target: str = TARGET) -> str:
         "0018": "974",
         "0019": "969",
         "0020": "968",
+        "0021": "966",
+        "0022": "966",
     }[target]
     change = "transactional Retail copy" if target == "0006" else "additive schema"
     if target == "0018":
@@ -528,6 +553,8 @@ def write_sql(*, check: bool = False) -> None:
         "0017",
         "0018",
         "0019",
+        "0020",
+        "0021",
         TARGET,
     ):
         for start in REVISIONS:
@@ -536,7 +563,7 @@ def write_sql(*, check: bool = False) -> None:
     manifest = {
         "owner": "agent",
         "databaseKey": "main",
-        "feature": "968",
+        "feature": "966",
         "from": "empty",
         "to": TARGET,
         "engine": "PostgreSQL 17",

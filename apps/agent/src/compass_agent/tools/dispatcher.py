@@ -385,9 +385,12 @@ class ToolDispatcher:
     async def _invoke(self, prepared, context):
         if prepared.tool.local_effect:
             return await self._invoke_live(prepared, context)
-        if not isinstance(
-            prepared.tool.binding, InProcessBinding
-        ) or prepared.tool.policy.effect in {"external_write", "unknown"}:
+        # 检索会改变下一轮可见声明，回放必须复用已提交结果（含原始耗时）。
+        if (
+            prepared.tool.name == "tool_search"
+            or not isinstance(prepared.tool.binding, InProcessBinding)
+            or prepared.tool.policy.effect in {"external_write", "unknown"}
+        ):
             import base64
             from dataclasses import asdict
 

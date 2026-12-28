@@ -3,7 +3,10 @@ import { requirePermission, type AccessStore } from "../../access/public";
 import { reject } from "../../../platform/errors";
 
 export type ModelScope =
-  | { kind: "platform"; purpose: "manage" | "test" | "runtime_diagnostics" | "promptops_manage" }
+  | {
+      kind: "platform";
+      purpose: "plugin_review" | "manage" | "test" | "runtime_diagnostics" | "promptops_manage";
+    }
   | {
       kind: "tenant";
       purpose:
@@ -12,6 +15,8 @@ export type ModelScope =
         | "knowledge_manage"
         | "data_manage"
         | "mcp_manage"
+        | "plugin_use"
+        | "plugin_review"
         | "runtime_usage"
         | "contextops_admin"
         | "schedule_manage";
@@ -51,7 +56,12 @@ export function createModelAuthorizer(ctx: ModelAccessContext) {
       requirePermission(access, "module.analysis", scope);
       requirePermission(access, "models.invoke", scope);
     } else if (request.purpose === "mcp_manage") {
+      // 保持旧分析页的个人配置入口。运行时始终独立复核插件权限。
       requirePermission(access, "module.analysis", scope);
+    } else if (request.purpose === "plugin_use" || request.purpose === "plugin_review") {
+      requirePermission(access, "module.plugins", scope);
+      if (request.purpose === "plugin_review" && access.role !== "admin" && !actor.isPlatformAdmin)
+        reject("forbidden");
     } else if (request.purpose === "knowledge_manage") {
       if (!access.memberId) reject("forbidden");
       requirePermission(access, "module.admin.data", scope);

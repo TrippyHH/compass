@@ -109,11 +109,11 @@ class RunToolBindings:
     async def with_workflows(self, declarations, snapshot):
         assert self.workflow_tools is not None
         if snapshot is None:
-            if len(declarations) >= 128:
+            if len(declarations) >= 256:
                 return
             assert self.workflow_tools.assets is not None
             assets = await asyncio.to_thread(
-                self.workflow_tools.assets.active_tools, self.trusted, limit=128 - len(declarations)
+                self.workflow_tools.assets.active_tools, self.trusted, limit=256 - len(declarations)
             )
             candidates = [(asset, None) for asset in assets]
         else:
@@ -154,6 +154,12 @@ class RunToolBindings:
             *self.entries,
             *registrations(replace(context, workflow=self.workflow), self._handler),
         ]
+        from compass_agent.execution_context import current_execution
+        from compass_agent.tools.builtin.tool_search import registration as search_registration
+
+        self.pool = getattr(current_execution.get(), "plugin_pool", None)
+        if self.pool and self.pool.items:
+            entries.append(search_registration(self.pool))
         if self.snapshot is not None and self.supported:
             # 先恢复原声明和目录次序。实际执行器、版本和策略仍由 freeze_catalog 核对。
             from compass_agent.runtime.journal import RecoveryStop
@@ -313,7 +319,11 @@ class RunToolBindings:
             if not grants.get("analysis") or not grants.get("model"):
                 raise ToolRejected("permission_denied")
             if not grants.get("plugins"):
-                visible = frozenset(n for n in visible if not n.startswith(("mcp_", "workflow_")))
+                visible = frozenset(
+                    n
+                    for n in visible
+                    if n != "tool_search" and not n.startswith(("mcp_", "workflow_"))
+                )
             await asyncio.to_thread(check_run_sources, journal, self.trusted, epoch=journal.epoch)
             if (journal.context_binding or {}).get("answerProtocol") == 3:
                 from compass_agent.tools.assembler import GOVERN
@@ -327,20 +337,39 @@ class RunToolBindings:
         if self.controlled and step.index >= self.controlled.budget.limits.steps:
             raise AutonomyStopped("max_steps")
 
+        search_queries = {}
+
+        def server_name(binding):
+            return self.discovered.sessions[binding.connection_id].config.name
+
         def started(prepared: PreparedToolCall):
             if not trace or not (identifier := trace.calls.get((str(step.id), prepared.call_id))):
                 return
             binding = prepared.tool.binding
             fields: dict[str, object] = {}
-            if not self.search:
+            if prepared.tool.name == "tool_search":
+                import re
+
+                query = str(prepared.args["query"]) if isinstance(prepared.args, dict) else ""
+                # 仅预览短关键词，疑似凭据、内部工具别名和 URL 整体遮盖。
+                if not re.fullmatch(r"[\w /,:.-]{1,64}", query) or re.search(
+                    r"(?i)https?|token|secret|bearer|password|api.?key|mcp_|[\w-]{24,}|\d{4,}|\d+\.\d+\.",
+                    query,
+                ):
+                    query = "已脱敏"
+                search_queries[prepared.call_id] = query
+            elif not self.search and not isinstance(binding, McpBinding):
                 fields["detail"] = trace.tool_detail(
                     identifier, input_json=json_bytes(prepared.args).decode()
                 )
             if isinstance(binding, McpBinding):
                 fields["origin"] = ExecutionOrigin(
-                    kind="mcp", toolName=binding.remote_name, serverId=str(binding.connection_id)
+                    kind="mcp",
+                    toolName=binding.remote_name,
+                    serverName=server_name(binding),
+                    serverId=str(binding.connection_id),
                 )
-                fields["title"] = binding.remote_name[:160]
+                fields["title"] = ("调用 MCP · " + binding.remote_name)[:160]
             elif isinstance(binding, SandboxBinding):
                 fields["executor"] = ExecutionEnvironment(kind="sandbox", runtime="Python")
             if self.workflow_tools and (
@@ -370,9 +399,10 @@ class RunToolBindings:
                     fields["origin"] = ExecutionOrigin(
                         kind="mcp",
                         toolName=binding.remote_name,
+                        serverName=server_name(binding),
                         serverId=str(binding.connection_id),
                     )
-                    fields["title"] = binding.remote_name[:160]
+                    fields["title"] = ("调用 MCP · " + binding.remote_name)[:160]
                 if value.environment == "sandbox":
                     fields["executor"] = ExecutionEnvironment(
                         kind="sandbox", runtime="Python", environmentId=value.environment_id
@@ -383,7 +413,11 @@ class RunToolBindings:
                     output = json_bytes(
                         {"status": value.status, "code": value.reason_code}
                     ).decode()
-                if not self.search:
+                if (
+                    not self.search
+                    and value.tool_name != "tool_search"
+                    and not isinstance(binding, McpBinding)
+                ):
                     fields["detail"] = trace.tool_detail(identifier, output_json=output)
                 status = {
                     "ok": "completed",
@@ -393,6 +427,18 @@ class RunToolBindings:
                     "canceled": "canceled",
                 }.get(value.status, "failed")
                 summary = "执行环境清理未确认" if value.cleanup == "unconfirmed" else None
+                if value.tool_name == "tool_search" and output:
+                    import json
+
+                    result = json.loads(output)
+                    labels = [
+                        f"{m['serverName']}/{m['remoteName']}" for m in result.get("matches", ())
+                    ]
+                    target = "、".join(labels) or result.get("reason", result.get("status"))
+                    term = search_queries.get(value.tool_call_id, "已脱敏")
+                    elapsed = result.get("elapsedMs", value.elapsed_ms)
+                    kind = result.get("matchKind", "")
+                    summary = f"{term} · {kind} · {target} · {elapsed} ms"[:480]
                 if value.tool_name in {"database_query", "read_tool_result"} and output:
                     import json
 
@@ -490,6 +536,15 @@ class RunToolBindings:
 
                 call = next(c for c in step.tool_calls if c.id == result.call_id)
                 payload = for_call(call, payload, result.reason_code, runtime)
+            if (
+                self.pool
+                and isinstance(payload, dict)
+                and any(
+                    c.id == result.call_id and c.function.name == "tool_search"
+                    for c in step.tool_calls
+                )
+            ):
+                self.pool.restore(payload)
             observation = json_bytes(payload).decode()
             self.state.record_tool_result(
                 step,

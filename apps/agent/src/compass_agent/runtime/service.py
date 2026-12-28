@@ -427,7 +427,23 @@ class RunService(RuntimeTurn):
                 return None
         if binding and binding.get("answerProtocol") == 3:
             selected = set(journal.tool_selection.get("mcpServerIds", []))
-            if not selected or journal.scheduled:
+            if journal.scheduled:
+                return None
+            from compass_agent.tools.mcp.repository import owner_key
+
+            # 默认集合只影响工具发现，不能冒充显式选择而阻断闲聊直出。
+            repo = getattr(self.tool_loader, "repository", None)
+            if callable(repo):
+                repo = repo()
+            modes = (
+                await asyncio.to_thread(load_modes, owner_key(context))
+                if (load_modes := getattr(repo, "load_enabled_modes", None))
+                else {}
+            )
+            journal.mcp_loading_modes = modes
+            journal.default_mcp_server_ids = set(modes) if not selected else set()
+            selected = selected or journal.default_mcp_server_ids
+            if not selected:
                 return None
             return await control.perform(
                 lambda: self.tool_loader.discover(
@@ -512,7 +528,25 @@ class RunService(RuntimeTurn):
         declarations = [entry.definition for entry in entries if entry.definition is not None]
         declarations.extend(catalog_definitions(catalog))
         if discovered:
-            if schedules or "read_tool_result" in capabilities:
+            if binding.get("answerProtocol") == 3:
+                from compass_agent.settings import get_settings
+                from compass_agent.tools.builtin.tool_search import registration
+                from compass_agent.tools.tool_search_engine import SearchPool
+
+                servers = {key: s.config.name for key, s in discovered.sessions.items()}
+                modes = getattr(journal, "mcp_loading_modes", {})
+                # 预留检索入口，截断后重建索引，确保所有命中都确实可调度。
+                pool = SearchPool(discovered.entries, servers, modes, get_settings())
+                if pool.items:
+                    declarations.append(registration(pool).definition)
+                original_count = len(discovered.entries)
+                self.fit_mcp_tools(declarations, discovered, snapshot)
+                journal.plugin_pool = (
+                    pool
+                    if len(discovered.entries) == original_count
+                    else SearchPool(discovered.entries, servers, modes, get_settings())
+                )
+            elif schedules or "read_tool_result" in capabilities:
                 self.fit_mcp_tools(declarations, discovered, snapshot)
             else:
                 declarations.extend(

@@ -10,6 +10,7 @@ import { RetailConnectionPage } from "@/features/data/retail-connection-page";
 import { AutomationsPage } from "@/features/automations/page";
 import { KnowledgePage } from "@/features/knowledge/page";
 import { SemanticPage } from "@/features/semantic/page";
+import { PluginsPage } from "@/features/plugins/page";
 import { ContextOpsPage } from "@/features/contextops/page";
 import { PromptOpsPage } from "@/features/promptops/page";
 import { ModelsPages } from "@/features/models/pages";
@@ -49,6 +50,13 @@ export function ProductContent({ payload }: { payload: PagePayload }) {
       <AnalysisComposer payload={payload} workflow={workflowSelection(payload.viewKey)} />
     ) : page.section === "automations" && tenantId && workspaceId ? (
       <AutomationsPage payload={payload} scope={{ tenantId, workspaceId }} />
+    ) : page.id === "plugins-all" && tenantId && workspaceId ? (
+      <PluginsPage
+        key={payload.viewKey}
+        scope={{ tenantId, workspaceId }}
+        platform={session.isPlatformAdmin}
+        admin={session.isPlatformAdmin || session.tenantCapabilities.includes("members.write")}
+      />
     ) : page.id === "plugins-workflows" ? (
       <section className="workflow-library" aria-label="Workflow">
         {tenantId &&

@@ -2,7 +2,8 @@
 
 from uuid import UUID
 
-from sqlalchemy import JSON, CheckConstraint, Index, String, Text, UniqueConstraint
+from sqlalchemy import JSON, CheckConstraint, ForeignKey, Index, String, Text, UniqueConstraint
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
 from compass_agent.database import Base
@@ -20,6 +21,13 @@ class McpConnection(Base):
         ),
         Index("ix_mcp_owner", "tenant_id", "workspace_id", "actor_user_id"),
     )
+    source: Mapped[str] = mapped_column(String(16), server_default="custom")
+    catalog_item_id: Mapped[UUID | None] = mapped_column(
+        ForeignKey("plugin_catalog_item.id", name="fk_mcp_catalog")
+    )
+    loading_mode: Mapped[str] = mapped_column(String(16), server_default="deferred")
+    check_status: Mapped[str] = mapped_column(String(16), server_default="unverified")
+    last_check_json: Mapped[dict | None] = mapped_column(JSON().with_variant(JSONB, "postgresql"))
     id: Mapped[UUID] = mapped_column(primary_key=True)
     tenant_id: Mapped[UUID]
     workspace_id: Mapped[UUID]

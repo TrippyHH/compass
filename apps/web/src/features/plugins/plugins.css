@@ -1,0 +1,324 @@
+.pm {
+  --accent: #126746;
+  --line: #dae3df;
+  max-width: 1320px;
+  min-width: 0;
+  margin: 0 auto;
+  padding: clamp(14px, 3vw, 38px);
+  color: #182d25;
+  overflow-wrap: anywhere;
+  font-size: 14px;
+  line-height: 1.6;
+}
+.pm header,
+.pm-actions,
+.pm-filters,
+.pm footer,
+.pm-tabs {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.pm header,
+.pm-filters {
+  justify-content: space-between;
+}
+.pm h1,
+.pm h2,
+.pm h3,
+.pm p {
+  margin: 0;
+}
+.pm h1 {
+  font-size: 25px;
+  font-weight: 680;
+}
+.pm h2 {
+  font-size: 18px;
+  margin-block: 16px;
+}
+.pm h3 {
+  font-size: 17px;
+}
+.pm p,
+.pm small {
+  color: #52655e;
+}
+.pm small {
+  font-size: 13px;
+}
+.pm button,
+.pm input:not([type="checkbox"]),
+.pm select,
+.pm textarea {
+  font: inherit;
+  min-height: 38px;
+  max-width: 100%;
+  min-width: 0;
+  border: 1px solid #b7c9c0;
+  border-radius: 8px;
+  padding: 6px 11px;
+  background: white;
+  color: #213e33;
+}
+.pm button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  cursor: pointer;
+  font-weight: 540;
+}
+.pm button:hover {
+  background: #edf7f2;
+  color: #114e38;
+}
+.pm button.pm-primary,
+.pm button.pm-primary:hover {
+  background: var(--accent);
+  color: white;
+  border-color: var(--accent);
+}
+.pm button:disabled,
+.pm select:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+.pm :focus-visible {
+  outline: 3px solid #2168d1;
+  outline-offset: 2px;
+}
+.pm-tabs {
+  gap: 20px;
+  border-bottom: 1px solid var(--line);
+  margin: 20px 0;
+}
+.pm-tabs button {
+  background: transparent;
+  border: 0;
+  border-bottom: 3px solid transparent;
+  padding: 10px 2px;
+  border-radius: 0;
+}
+.pm-tabs button[aria-selected="true"] {
+  border-color: var(--accent);
+  font-weight: 680;
+  color: var(--accent);
+}
+.pm-filters {
+  margin: 0 0 18px;
+}
+.pm-filters label {
+  position: relative;
+  flex: 1;
+  min-width: min(180px, 100%);
+  max-width: 440px;
+}
+.pm-filters svg {
+  position: absolute;
+  left: 12px;
+  top: 11px;
+}
+.pm-filters input[type="text"],
+.pm-filters label input:not([type="checkbox"]) {
+  width: 100%;
+  padding-left: 36px;
+}
+.pm-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
+  gap: 16px;
+}
+.pm article,
+.pm-load,
+.pm-empty {
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 20px;
+  min-width: 0;
+}
+.pm article {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  box-shadow: 0 2px 4px #113b2c06;
+}
+.pm article p {
+  flex: 1;
+}
+.pm article .pm-actions:last-child {
+  width: 100%;
+  padding-top: 14px;
+  margin-top: 6px;
+  border-top: 1px solid var(--line);
+}
+.pm-icon {
+  display: grid;
+  place-items: center;
+  color: #23594a;
+  background: #e4f3eb;
+  width: 42px;
+  height: 42px;
+  border-radius: 11px;
+}
+.pm-chip {
+  background: #edf3f0;
+  font-size: 12px;
+  color: #305346;
+  padding: 3px 9px;
+  border-radius: 20px;
+}
+.pm-load {
+  background: #f2f8f5;
+  margin: 14px 0;
+}
+.pm progress {
+  width: min(70%, 320px);
+  margin: 10px 12px 10px 0;
+  accent-color: var(--accent);
+  vertical-align: middle;
+}
+.pm table {
+  min-width: 0;
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+  background: white;
+}
+.pm th,
+.pm td {
+  padding: 12px;
+  border-bottom: 1px solid var(--line);
+}
+.pm input[type="checkbox"] {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--accent);
+  vertical-align: middle;
+}
+.pm input[role="switch"] {
+  appearance: none;
+  width: 38px;
+  height: 23px;
+  padding: 3px;
+  border-radius: 20px;
+  background: #77837f;
+  cursor: pointer;
+}
+.pm input[role="switch"]:checked {
+  background: var(--accent);
+}
+.pm input[role="switch"]:before {
+  display: block;
+  content: "";
+  height: 17px;
+  width: 17px;
+  border-radius: 50%;
+  background: white;
+}
+.pm input[role="switch"]:checked:before {
+  transform: translateX(15px);
+}
+.pm dialog {
+  width: min(490px, 100%);
+  max-width: 100%;
+  height: 100dvh;
+  max-height: 100dvh;
+  margin: 0 0 0 auto;
+  padding: 0;
+  border: none;
+  box-shadow: -10px 0 60px #0b28192b;
+  color: inherit;
+  background: #fff;
+}
+.pm dialog::backdrop {
+  background: rgb(10 29 22 / 38%);
+}
+.pm dialog form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  padding: 0 22px 20px;
+}
+.pm dialog header,
+.pm dialog footer {
+  background: white;
+  position: sticky;
+  z-index: 1;
+}
+.pm dialog header {
+  top: 0;
+  border-bottom: 1px solid var(--line);
+}
+.pm dialog footer {
+  bottom: 0;
+  padding-block: 14px;
+  justify-content: flex-end;
+  border-top: 1px solid var(--line);
+}
+.pm dialog label {
+  display: block;
+  font-weight: 540;
+}
+.pm dialog input:not([type="checkbox"]),
+.pm dialog select,
+.pm dialog textarea {
+  display: block;
+  width: 100%;
+  margin-top: 5px;
+  font-weight: 400;
+}
+.pm dialog textarea {
+  min-height: 88px;
+}
+.pm-tool {
+  border-top: 1px solid var(--line);
+  padding-top: 12px;
+}
+.pm-report,
+.pm [role="alert"] {
+  border-radius: 9px;
+  color: #833b1c;
+  background: #fff0ea;
+  padding: 12px;
+}
+.pm-report[data-pass="true"] {
+  color: #13543a;
+  background: #e7f5ee;
+}
+@media (max-width: 840px) {
+  .pm table,
+  .pm tbody,
+  .pm tr,
+  .pm td {
+    display: block;
+  }
+  .pm thead {
+    display: none;
+  }
+  .pm tr {
+    padding: 14px;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    margin: 10px 0;
+  }
+  .pm td {
+    border: 0;
+    padding: 5px 0;
+  }
+  .pm-tabs {
+    gap: 12px;
+  }
+  .pm-actions {
+    gap: 7px;
+  }
+  .pm button {
+    padding-inline: 8px;
+  }
+  .pm input[role="switch"] {
+    margin-block: 6px;
+  }
+}

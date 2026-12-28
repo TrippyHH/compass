@@ -226,13 +226,15 @@ async def test_changed_catalog_rejects_new_calls_without_refresh():
 )
 def test_endpoint_rejects_unapproved_or_credential_bearing_urls(endpoint):
     with pytest.raises(ToolRejected):
-        EndpointPolicy("https://example.com").validate(endpoint)
+        EndpointPolicy("https://example.com", enforce_allowlist=True).validate(endpoint)
 
 
 @pytest.mark.anyio
 async def test_private_dns_and_metadata_are_blocked_even_when_allowlisted():
     with pytest.raises(ToolRejected):
-        await EndpointPolicy("https://127.0.0.1").resolve("https://127.0.0.1/mcp")
+        await EndpointPolicy("https://127.0.0.1", allow_private_network=False).resolve(
+            "https://127.0.0.1/mcp"
+        )
     with pytest.raises(ToolRejected):
         await EndpointPolicy("", "http://169.254.169.254").resolve("http://169.254.169.254/mcp")
 
@@ -282,9 +284,11 @@ async def catalog_server(mode):
         value: dict[str, object]
         if "id" not in message:
             return Response(status_code=202)
+        if mode == "redirect":
+            return Response(status_code=302, headers={"location": "/other"})
         if method == "initialize":
             value = {
-                "protocolVersion": "2025-11-25",
+                "protocolVersion": mode if mode.startswith("2025-") else "2025-11-25",
                 "capabilities": {"tools": {}},
                 "serverInfo": {"name": "catalog fixture", "version": "1"},
             }
@@ -331,8 +335,8 @@ async def test_real_discovery_pages_optional_failure_required_failure_and_catalo
         )
         try:
             if mode == "combined":
-                with pytest.raises(ToolRejected, match="tool_catalog_limit"):
-                    await run.open()
+                await run.open()
+                assert run.summary.skipped == 1  # 单个连接超过 64 项，按可选故障隔离
             else:
                 await run.open()
                 if mode == "pages":

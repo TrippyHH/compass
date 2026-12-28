@@ -336,6 +336,8 @@ async def call_model(journal, executor, step, draft, route, trusted, control, bu
                 answer_mode=getattr(journal, "answer_mode", None),
                 selection=getattr(journal, "tool_selection", {}),
                 assets=getattr(journal, "tool_assets", {}),
+                defaults=getattr(journal, "default_mcp_server_ids", ()),
+                plugin_pool=getattr(journal, "plugin_pool", None),
                 phase="work" if child else getattr(journal, "tool_phase", None) or phase,
                 scheduled=getattr(journal, "scheduled", False),
                 requires_plan=route.requires_plan,
@@ -422,6 +424,8 @@ async def call_model(journal, executor, step, draft, route, trusted, control, bu
             # PostgreSQL JSONB 不保留对象字段顺序。新帧和恢复帧使用相同的规范序列化。
             request = {**request, "tools": json.loads(canonical(request.get("tools", [])))}
         step.prepared_request = GenerateInput.model_validate(request)
+        if not child and (pool := getattr(journal, "plugin_pool", None)):
+            pool.observe(step.prepared_request.tools)
 
     async def revalidate():
         # 同一轮回放可能缓存了工作阶段的权限。首个可见字符发送前必须再查一次。
@@ -442,7 +446,10 @@ async def call_model(journal, executor, step, draft, route, trusted, control, bu
             or (
                 (
                     receipt["skills"]
-                    or any(t.startswith(("mcp_", "workflow_")) for t in receipt["tools"])
+                    or any(
+                        t == "tool_search" or t.startswith(("mcp_", "workflow_"))
+                        for t in receipt["tools"]
+                    )
                 )
                 and not now.get("plugins")
             )

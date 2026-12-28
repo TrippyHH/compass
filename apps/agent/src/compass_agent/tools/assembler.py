@@ -93,12 +93,14 @@ class ToolAssembler:
         flags=None,
         assets=None,
         permission_count=0,
+        defaults=(),
+        plugin_pool=None,
     ):
         selection, flags, assets = selection or {}, flags or {}, assets or {}
         packs = set(selection.get("packs", ()))
         requested = {
             "workflow_": set(selection.get("workflowIds", ())),
-            "mcp_": set(selection.get("mcpServerIds", ())),
+            "mcp_": set(selection.get("mcpServerIds") or defaults),
         }
         if scene in ("SC-29", "SC-30"):
             packs.add("workflow_pack")
@@ -132,8 +134,19 @@ class ToolAssembler:
             pool[name] = definition
         order = [n for n in RULES if n in pool] + sorted(pool.keys() - RULES.keys())
         buckets: dict[str, list] = {"always_on": [], "user_selected": [], "scene_routed": []}
+        active = (
+            plugin_pool
+            and "tool_search" in pool
+            and phase not in {"identify", "verify", "answer_stream", "delivery_only"}
+        )
         for name in order:
-            rule = RULES.get(name)
+            if active and plugin_pool and name in plugin_pool.items:
+                continue
+            rule = (
+                ToolGovernance("always_on", "tool_search")
+                if name == "tool_search"
+                else RULES.get(name)
+            )
             reason = "scene"
             channel = rule.channel if rule else "user_selected"
             pack = rule.pack if rule else "user_extension"
@@ -170,6 +183,10 @@ class ToolAssembler:
                 buckets[channel].append((name, pack))
             elif rule or reason == "stage":
                 excluded.append({"name": name, "reason": reason})
+        if active and plugin_pool:
+            buckets["tool_search_activated"] = [
+                (n, "mcp") for n in plugin_pool.activated if n in pool
+            ]
         visible = []
         exposed = []
         size = 2
@@ -193,6 +210,8 @@ class ToolAssembler:
         deferred = tuple(n for n in order if n not in loaded)
         reasons = {e["name"] for e in excluded}
         unselected = [n for n in deferred if n not in reasons]
+        if plugin_pool and not plugin_pool.items:
+            excluded.append({"name": "tool_search", "reason": "no_deferred_tools"})
         trace = dict(
             authorized_count=len(pool),
             exposed_count=len(visible),
@@ -205,4 +224,10 @@ class ToolAssembler:
             deferred=unselected[:20],
             excluded=sorted(excluded, key=lambda x: x["name"]),
         )
+        if plugin_pool:
+            trace["tool_search_mode"] = plugin_pool.mode
+            for item in exposed:
+                item["label"] = plugin_pool.labels.get(item["name"], item["name"])
+            if active:
+                plugin_pool.trace(visible, trace)
         return ToolAssemblyResult(visible, tuple(order), deferred, trace)

@@ -8,7 +8,7 @@ from compass_agent.models.errors import ModelError
 from compass_agent.runtime.private_state import digest
 from compass_agent.scheduler.entities import RuntimeControl
 
-REVISION = "0020"
+REVISION = "0022"
 MODE_LOCK = 985002
 LEGACY_OWNER_LOCK = 985001
 
@@ -107,6 +107,11 @@ def policy_fingerprint(settings, overrides, metric_catalog=None):
                 str(settings.compass_routing_pro_provider_id or ""),
             ],
             "model_origins": settings.compass_model_allowed_origins,
+            "mcp_enforce_allowlist": settings.compass_mcp_enforce_allowlist,
+            "mcp_allow_private_network": settings.compass_mcp_allow_private_network,
+            "tool_search_mode": settings.compass_tool_search_mode,
+            "tool_search_eager_limit": settings.compass_tool_search_eager_limit,
+            "tool_search_eager_bytes": settings.compass_tool_search_eager_bytes,
             "mcp_origins": settings.compass_mcp_allowed_origins,
             "mcp_fixture_origins": settings.compass_mcp_local_fixture_origins,
             "data_endpoints": settings.compass_data_allowed_endpoints,

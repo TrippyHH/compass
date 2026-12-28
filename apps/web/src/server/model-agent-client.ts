@@ -17,7 +17,7 @@ const protocolError = () => new ApplicationError("provider_protocol_error", "模
 type ModelEvent = components["schemas"]["ModelEvent"] | components["schemas"]["ShowcaseEvent"];
 type Options = {
   path: string;
-  method?: "GET" | "POST" | "PATCH";
+  method?: "GET" | "POST" | "PATCH" | "DELETE";
   input?: unknown;
   schema: string;
   context: TrustedModelContext;
@@ -73,6 +73,13 @@ export async function requestModelAgent(options: Options): Promise<Response> {
     const upstream = await fetchAgent(options, serviceToken, abort.signal);
     correlation = traceHeaders(upstream.headers);
     if (!upstream.ok) throw domainError(await boundedJson(upstream, protocolError));
+    if (options.method === "DELETE" && upstream.status === 204) {
+      cleanup();
+      return new Response(null, {
+        status: 204,
+        headers: { ...privateHeaders, ...correlation, "X-Compass-View-Revision": options.revision },
+      });
+    }
     if (options.stream) {
       if (
         !upstream.headers.get("content-type")?.startsWith("text/event-stream") ||

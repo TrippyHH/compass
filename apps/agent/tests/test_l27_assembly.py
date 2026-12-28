@@ -165,9 +165,9 @@ def test_capacity_permissions_and_stable_prefix():
     )
     wide = assemble(MAIN + extensions(31, "大" * 1950))
     assert wide.trace["declaration_bytes"] <= 65536 and len(wide.definitions) < 31
-    validate_catalog(MAIN + extensions(109))
+    validate_catalog(MAIN + extensions(237))
     with pytest.raises(ToolRejected):
-        validate_catalog(MAIN + extensions(110))
+        validate_catalog(MAIN + extensions(238))
     with pytest.raises(ValidationError):
         ToolSelection(workflowIds=[uuid4() for _ in range(12)], mcpServerIds=[uuid4()])
     with pytest.raises(ValidationError):

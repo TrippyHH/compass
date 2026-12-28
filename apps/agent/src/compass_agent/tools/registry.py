@@ -90,7 +90,7 @@ def bounded_payload(value: object) -> object:
 
 def has_catalog_room(definitions: Iterable[ToolDefinition]) -> bool:
     values = list(definitions)
-    return len(values) <= 128
+    return len(values) <= 256
 
 
 def validate_catalog(definitions: Iterable[ToolDefinition]) -> None:

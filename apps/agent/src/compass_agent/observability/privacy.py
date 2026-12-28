@@ -58,6 +58,10 @@ FIELDS = frozenset(
 FIELDS = FIELDS | {
     "snapshot_ref",
     "policy_digest",
+    "deferred_count",
+    "activated_deferred_count",
+    "saved_declaration_tokens",
+    "token_saving_ratio",
     "candidate_count",
     "filtered_count",
     "ranked_count",
@@ -111,6 +115,7 @@ EVENT_FIELDS = {
 
 META = "langfuse.observation.metadata."
 TOOL_LABELS = {
+    "tool_search",
     "todo_write",
     "database_query",
     "read_document",
@@ -133,6 +138,10 @@ def tool_label(name):
 
 
 def tool_operation(name, args):
+    if name == "tool_search" and isinstance(args, dict):
+        return (
+            "exact_select" if str(args.get("query", "")).strip().startswith("select:") else "bm25"
+        )
     if name == "database_query" and isinstance(args, dict):
         op = args.get("op")
         if isinstance(op, str) and op in DATABASE_OPERATIONS:
@@ -199,6 +208,10 @@ def safe_attribute(span_name, key, value):
     if name == "funnel_stage":
         return value in {"candidate", "filtered", "ranked", "compacted", "window"}
     if name in {
+        "deferred_count",
+        "activated_deferred_count",
+        "saved_declaration_tokens",
+        "token_saving_ratio",
         "candidate_count",
         "filtered_count",
         "ranked_count",
@@ -222,7 +235,7 @@ def safe_attribute(span_name, key, value):
     if name == "tool":
         return type(value) is str and value in TOOL_LABELS
     if name == "tool_operation":
-        return type(value) is str and value in DATABASE_OPERATIONS
+        return type(value) is str and value in DATABASE_OPERATIONS | {"bm25", "exact_select"}
     if name == "tool_evidence":
         return value == "execution_receipt"
     if name == "tool_status":

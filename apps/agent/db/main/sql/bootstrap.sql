@@ -1,5 +1,5 @@
 -- Generated from Agent Alembic migrations; do not edit.
--- owner=agent/main; feature=968; PostgreSQL 17; from=empty; to=0020
+-- owner=agent/main; feature=966; PostgreSQL 17; from=empty; to=0022
 -- Apply through db:apply-sql after provision and ownership/version/checksum checks.
 -- Single transaction; additive schema; restore verified backup to a new owned database.
 BEGIN;
@@ -1200,6 +1200,46 @@ CREATE TABLE context_badcase (
 CREATE INDEX idx_ctx_badcase_tenant_created ON context_badcase (tenant_id, workspace_id, created_at);
 
 UPDATE alembic_version SET version_num='0020' WHERE alembic_version.version_num = '0019';
+
+-- Running upgrade 0020 -> 0021
+
+UPDATE alembic_version SET version_num='0021' WHERE alembic_version.version_num = '0020';
+
+-- Running upgrade 0021 -> 0022
+
+CREATE TABLE plugin_catalog_item (
+ id uuid PRIMARY KEY, slug varchar(40) NOT NULL
+ CONSTRAINT ck_plugin_slug CHECK(slug ~ '^[a-z][a-z0-9_]{2,39}$'),
+ asset_type varchar(24) NOT NULL DEFAULT 'mcp_remote'
+ CONSTRAINT ck_plugin_type CHECK(asset_type='mcp_remote'),
+ source varchar(24) NOT NULL, visibility varchar(24) NOT NULL, owner_tenant_id uuid,
+ name varchar(80) NOT NULL, summary varchar(300) NOT NULL, endpoint varchar(2048) NOT NULL,
+ auth_type varchar(12) NOT NULL, status varchar(24) NOT NULL,
+ discovered_tools_json jsonb NOT NULL, last_check_json jsonb, review_comment text,
+ revision integer NOT NULL CONSTRAINT ck_plugin_revision CHECK(revision>0),
+ created_by_user_id uuid NOT NULL, reviewed_by_user_id uuid,
+ created_at timestamptz NOT NULL, updated_at timestamptz NOT NULL,
+ CONSTRAINT ck_plugin_status CHECK(status in ('draft','pending_review','published','disabled')),
+ CONSTRAINT ck_plugin_scope CHECK(visibility in ('tenant_private','platform_public')
+ and (visibility='platform_public' or owner_tenant_id is not null))
+);
+
+CREATE UNIQUE INDEX uq_plugin_public_slug ON plugin_catalog_item(slug) WHERE visibility='platform_public';
+
+CREATE UNIQUE INDEX uq_plugin_private_slug ON plugin_catalog_item(owner_tenant_id,slug) WHERE visibility='tenant_private';
+
+ALTER TABLE mcp_connection
+ ADD COLUMN source varchar(16) NOT NULL DEFAULT 'custom',
+ ADD COLUMN catalog_item_id uuid CONSTRAINT fk_mcp_catalog REFERENCES plugin_catalog_item(id),
+ ADD COLUMN loading_mode varchar(16) NOT NULL DEFAULT 'auto',
+ ADD COLUMN check_status varchar(16) NOT NULL DEFAULT 'passed',
+ ADD COLUMN last_check_json jsonb;
+
+ALTER TABLE mcp_connection
+ ALTER loading_mode SET DEFAULT 'deferred',
+ ALTER check_status SET DEFAULT 'unverified';
+
+UPDATE alembic_version SET version_num='0022' WHERE alembic_version.version_num = '0021';
 REVOKE ALL ON ALL TABLES IN SCHEMA public FROM PUBLIC;
 GRANT SELECT, INSERT, UPDATE ON demo_daily_sales TO compass_agent_runtime;
 GRANT SELECT ON alembic_version TO compass_agent_runtime;
@@ -1239,5 +1279,6 @@ GRANT DELETE ON context_decision_summary, context_snapshot TO compass_agent_sche
 GRANT SELECT(created_at) ON context_decision_summary TO compass_agent_scheduler;
 GRANT SELECT(expires_at, snapshot_ref) ON context_snapshot TO compass_agent_scheduler;
 GRANT SELECT(snapshot_ref) ON context_badcase TO compass_agent_scheduler;
-COMMENT ON TABLE alembic_version IS 'compass:agent/main;sources={"0001": "9513f1fcaa4a4f65d43e3942745c4e794dab30b10425d31be26c427dc379d1ac", "0002": "98c56506d80e00c70a9ff542ea252d0e51fbf6aae310e61b9e21ae0dd2b72202", "0003": "fca5d24e5ec8a8d83e3e2195a42c0842e2768111b46e3046897e9e9bde199c08", "0004": "0de305dc970161bc065373d077f441277e2d2094e21e819e3f76692a74e646cb", "0005": "468a7d8025c6f10ba13c8000ced21061df5c7801f42a1d56a839471efb335f1b", "0006": "766151447cb24d33194e792156d8844eb6a20916201547089fe19c6f14f10fad", "0007": "630ab76dbf04b8b55d21b35c7befea8d4a5b7b1d191aaa721851804d356364cd", "0008": "05accae62e4747b875a9ac58757c74d068b6440ec3235c0b56059bbadf8d8b9a", "0009": "8d13979b8334ec228e9866444ef5be407f918e639b449e05765b1e1824a73528", "0010": "1ff54134ba93bdcdd35ef723c11a4bb788dc8938f1a7820681217597bf757e76", "0011": "86d1068cfaa7d78c7fde00b91f9d1308e904591b464f335507af8bfc1b5e7950", "0012": "5260c371a96a73006a9ef3cce698b7912aa9bf0f753e67d87298511ee1b8c302", "0013": "fb388e9deb8f6f9311596742b7d0b45e838fb3642f1433429b9aeffd4dceb7ac", "0014": "26a9d717852a4670de56ec5f8fb87a894b0952831f7b5dc5cfaa8d37046e4059", "0015": "74ebf595a7953b7cb74b6d10017e0cbeea7b757761f79d73fdf1952e76fe0d0b", "0016": "86df24acad54e6d13460aff8bcf98cb62be4b63d3e88e36051e385851378d63b", "0017": "104e4ef6551e47f67eb1f87bd7fd8aa5fab5b9c2efa5a248360b550912083812", "0018": "b816e6380cc49497c28bb5aff9ff07e7bf0fcbbf30fe8df81c50178d3f7c8193", "0019": "70421c65525d5bcf6d80edd275420aafd4de2c70f50705d03638b0a35303328f", "0020": "401d52e8449ed33b5d564ffae70268253d68930c131ffabb4f8ae6fbe2215eab"}';
+GRANT SELECT, INSERT, UPDATE ON plugin_catalog_item TO compass_agent_runtime;
+COMMENT ON TABLE alembic_version IS 'compass:agent/main;sources={"0001": "9513f1fcaa4a4f65d43e3942745c4e794dab30b10425d31be26c427dc379d1ac", "0002": "98c56506d80e00c70a9ff542ea252d0e51fbf6aae310e61b9e21ae0dd2b72202", "0003": "fca5d24e5ec8a8d83e3e2195a42c0842e2768111b46e3046897e9e9bde199c08", "0004": "0de305dc970161bc065373d077f441277e2d2094e21e819e3f76692a74e646cb", "0005": "468a7d8025c6f10ba13c8000ced21061df5c7801f42a1d56a839471efb335f1b", "0006": "766151447cb24d33194e792156d8844eb6a20916201547089fe19c6f14f10fad", "0007": "630ab76dbf04b8b55d21b35c7befea8d4a5b7b1d191aaa721851804d356364cd", "0008": "05accae62e4747b875a9ac58757c74d068b6440ec3235c0b56059bbadf8d8b9a", "0009": "8d13979b8334ec228e9866444ef5be407f918e639b449e05765b1e1824a73528", "0010": "1ff54134ba93bdcdd35ef723c11a4bb788dc8938f1a7820681217597bf757e76", "0011": "86d1068cfaa7d78c7fde00b91f9d1308e904591b464f335507af8bfc1b5e7950", "0012": "5260c371a96a73006a9ef3cce698b7912aa9bf0f753e67d87298511ee1b8c302", "0013": "fb388e9deb8f6f9311596742b7d0b45e838fb3642f1433429b9aeffd4dceb7ac", "0014": "26a9d717852a4670de56ec5f8fb87a894b0952831f7b5dc5cfaa8d37046e4059", "0015": "74ebf595a7953b7cb74b6d10017e0cbeea7b757761f79d73fdf1952e76fe0d0b", "0016": "86df24acad54e6d13460aff8bcf98cb62be4b63d3e88e36051e385851378d63b", "0017": "104e4ef6551e47f67eb1f87bd7fd8aa5fab5b9c2efa5a248360b550912083812", "0018": "b816e6380cc49497c28bb5aff9ff07e7bf0fcbbf30fe8df81c50178d3f7c8193", "0019": "70421c65525d5bcf6d80edd275420aafd4de2c70f50705d03638b0a35303328f", "0020": "401d52e8449ed33b5d564ffae70268253d68930c131ffabb4f8ae6fbe2215eab", "0021": "5fbc28617ef25e97caffb205edcc53b95d96102b0ee62abd715cbd502d5dc1d8", "0022": "238d0a277daf7f5f2053cc2611cad38ba186eba1b2336047780256edede93781"}';
 COMMIT;

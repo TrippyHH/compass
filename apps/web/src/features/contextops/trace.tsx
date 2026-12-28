@@ -17,6 +17,7 @@ import {
 import { Snapshot, SaveCase } from "./actions";
 
 const channels: Record<string, string> = {
+  tool_search_activated: "Tool Search 激活",
   always_on: "常驻",
   scene_routed: "场景",
   user_selected: "手动",
@@ -24,6 +25,7 @@ const channels: Record<string, string> = {
 const reasons: Record<string, string> = {
   scene: "场景",
   role: "身份",
+  no_deferred_tools: "无按需工具",
   stage: "阶段",
   budget: "预算",
 };
@@ -56,6 +58,14 @@ function Assembly({ node }: { node: Node }) {
           ? " · 占输入 " + ((100 * trace.declaration_tokens) / node.tokens).toFixed(1) + "%"
           : ""}
       </p>
+      {trace.tool_search_active && (
+        <p>
+          Tool Search · {trace.tool_search_mode} · 已激活 {trace.activated_deferred_count}/
+          {trace.deferred_universe_count} · 声明节省 {trace.saved_declaration_tokens}/
+          {trace.full_declaration_tokens} tok（{((trace.token_saving_ratio ?? 0) * 100).toFixed(1)}
+          %） · 前缀 <code>{trace.prefix_digest?.slice(0, 16)}</code>
+        </p>
+      )}
       {!trace.exposed.length && (
         <p>本阶段不暴露工具（阶段策略：{phases[node.phase ?? ""] ?? node.phase}）</p>
       )}

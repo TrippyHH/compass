@@ -18,7 +18,16 @@ from compass_agent.tools.mcp.repository import ConnectionConfig
 
 
 class EndpointPolicy:
-    def __init__(self, allowed_origins: str, local_fixture_origins: str = ""):
+    def __init__(
+        self,
+        allowed_origins: str,
+        local_fixture_origins: str = "",
+        *,
+        enforce_allowlist: bool = False,
+        allow_private_network: bool = True,
+    ):
+        self.enforce = enforce_allowlist
+        self.private = allow_private_network
         self.allowed = frozenset(
             filter(None, (s.strip().rstrip("/") for s in allowed_origins.split(",")))
         )
@@ -33,8 +42,9 @@ class EndpointPolicy:
             if url.port and url.port != (443 if url.scheme == "https" else 80):
                 origin += f":{url.port}"
             if (
-                url.username
-                or url.password
+                url.username is not None
+                or url.password is not None
+                or "\\\\" in endpoint
                 or url.query
                 or url.fragment
                 or not url.hostname
@@ -44,9 +54,7 @@ class EndpointPolicy:
                 or ".." in url.path
             ):
                 raise ValueError()
-            if origin not in self.allowed | self.local or (
-                url.scheme != "https" and origin not in self.local
-            ):
+            if self.enforce and origin not in self.allowed | self.local:
                 raise ValueError()
             if url.scheme not in {"http", "https"}:
                 raise ValueError()
@@ -66,12 +74,20 @@ class EndpointPolicy:
             raise ToolRejected("mcp_endpoint_denied")
         for address in values:
             ip = ipaddress.ip_address(address)
-            # Local fixture origins allow private addresses; metadata and link-local stay denied.
+            # 所有 DNS 结果都要过同一底线，包含映射到 IPv6 的 IPv4 地址。
+            if isinstance(ip, ipaddress.IPv6Address) and ip.ipv4_mapped:
+                ip = ip.ipv4_mapped
+            intranet = ip.is_loopback or any(
+                ip in ipaddress.ip_network(net)
+                for net in ("10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "fc00::/7")
+            )
             if (
                 ip.is_link_local
                 or ip.is_multicast
                 or ip.is_unspecified
-                or (not local and not ip.is_global)
+                or (not ip.is_global and not intranet)
+                or (intranet and not self.private)
+                or (url.scheme == "http" and not intranet)
             ):
                 raise ToolRejected("mcp_endpoint_denied")
         return sorted(values)[0]
@@ -178,7 +194,11 @@ class McpSession:
                         )
                     )
                     initialized = await self.client.initialize()
-                    if initialized.protocol_version != "2025-11-25":
+                    if initialized.protocol_version not in (
+                        "2025-03-26",
+                        "2025-06-18",
+                        "2025-11-25",
+                    ):
                         raise ToolRejected("mcp_protocol_unsupported")
                     self.tools = await self._discover()
                 self._ready.set_result(None)

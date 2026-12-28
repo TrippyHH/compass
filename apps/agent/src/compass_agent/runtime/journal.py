@@ -661,6 +661,14 @@ class ExecutionJournal:
                     + 1,
                     status="running",
                     revision=1,
+                    tool_binding_id=tx.scalar(
+                        select(AgentToolBinding.id).where(
+                            AgentToolBinding.run_id == run.id,
+                            AgentToolBinding.alias == inputs["tool"],
+                        )
+                    )
+                    if kind == "tool" and inputs.get("tool")
+                    else None,
                     definition_snapshot=definition or {},
                     prepared_context=self.store.private.seal(run.id, "model-frame", frame)
                     if frame is not None
@@ -874,6 +882,13 @@ class ExecutionJournal:
             "accepted": refs,
             "states": {path: state["verifier"] for path, state in states.items()},
         }
+        if pool := getattr(self, "plugin_pool", None):
+            # 存入加密校验区。逐步重放时按已接收回执还原，不能把最终集合提前注入首轮。
+            private["states"]["tools/v3/work-entry/root"] = {
+                "hint": pool.hint,
+                "prefix": pool.digest,
+            }
+            private["states"]["tools/v3/discovered/root"] = list(pool.activated)
         checkpoint = AgentCheckpoint(
             run_id=run.id,
             number=number,

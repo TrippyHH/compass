@@ -27,8 +27,8 @@ pnpm db:sql:check -F agent
 [manifest.json](sql/manifest.json) 登记工具版本、源路径、SHA-256 和固定区间。清单 sources 相对本目录，files 相对 sql/。[bootstrap.sql](sql/bootstrap.sql) 从空库安装 0020，受管增量覆盖 0001～0020。已有历史增量保留原字节。使用受管入口安装：
 
 ```bash
-pnpm db:apply-sql -F agent -- --from empty --to 0020
-# 旧库按当前版本填写 --from，0016 升级示例使用 --from 0016 --to 0020。
+pnpm db:apply-sql -F agent -- --from empty --to 0022
+# 旧库按当前版本填写 --from，0016 升级示例使用 --from 0016 --to 0022。
 ```
 
 先完成供应与备份，停止模型写入，迁移 Agent 到 0017。按部署需要使用运行账号执行 seed 导入默认 Retail 连接，再发布两端应用。准备服务令牌、加密密钥与端点允许列表。数据库各自独立事务；任一步失败保留实际版本并停止功能开放。
@@ -106,3 +106,9 @@ Run 在 `agent_run.config_snapshot.contextRuntime.registry` 固定发布 ID 和�
 [迁移源](../../migrations/versions/0020_context_ops.py) 和 [0019 增量](sql/upgrades/0019__0020.sql) 新增步骤决策、密文快照、安全事件与 Badcase 四张表。旧会话、目标账本与运行数据保持原样，历史运行无快照时仅展示步骤。运行账号无权改写审计，清理使用调度账号。
 
 升级前停止写入并备份数据库、模型密钥和 Runtime 状态密钥。用原生迁移或受管 SQL 升级，核对版本、授权和旧目标可读后再恢复服务。回退时停写，将升级前的 0019 备份恢复到独立库，以原密钥和匹配版本读取旧账本，对齐检查点后切换。保留 0020 原库供核对与补偿，禁止直接删表或手改版本号。
+
+## 0021 至 0022 远程插件市场
+
+个人 0021 仅衔接 0020，保留个人沙箱的隔离方式。相同编号的外部迁移历史与本库不兼容。0022 在 agent/main 引入 plugin_catalog_item，并对 mcp_connection 回填 custom、auto、passed。原始密文保留。新连接默认 deferred、unverified，必须完成自用检查才可开启。运行角色仅能查询、插入和更新市场表，调度角色无该表权限。
+
+停写并备份数据库及配套密钥，按受管入口从实际版本应用清单或执行 `pnpm --dir apps/agent db:migrate`。核对 `pnpm --dir apps/agent db:sql:check` 与 Agent readiness 后恢复服务。恢复时用 pg_restore --no-owner --role=compass_agent_owner 将备份还原到已供应的新库，核对版本、来源校验和、密钥及密文读取后切换。禁止原地降级。

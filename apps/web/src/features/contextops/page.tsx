@@ -85,6 +85,16 @@ function Overview({ data }: { data: S["ContextOverview"] }) {
         <span>
           平均搜索轮数 <b>{data.avg_search_turns ?? "—"}</b>
         </span>
+        <span>
+          Tool Search · {data.tool_search_run_count ?? 0} 次运行 ·{" "}
+          {data.tool_search_call_count ?? 0} 次检索
+        </span>
+        <span>
+          命中率 <b>{percent(data.tool_search_hit_rate ?? null)}</b>
+        </span>
+        <span>
+          平均声明节省 <b>{percent(data.tool_search_saving_rate ?? null)}</b>
+        </span>
         <span>轮次 {counts(data.turn_completion_breakdown)}</span>
         <span>结果 {counts(data.terminal_outcome_counts)}</span>
       </div>

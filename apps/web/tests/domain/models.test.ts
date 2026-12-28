@@ -84,6 +84,25 @@ describe("model authorization boundary", () => {
     ).rejects.toMatchObject({ code: "forbidden" });
     await expect(personal.authorize("token", chat)).rejects.toMatchObject({ code: "forbidden" });
   });
+  it("separates personal plugin access, tenant review and public review", async () => {
+    const member = setup({ permissions: ["module.plugins"] });
+    const review = { ...chat, purpose: "plugin_review" as const };
+    const site = { kind: "platform" as const, purpose: "plugin_review" as const };
+    expect((await member.authorize("token", { ...chat, purpose: "plugin_use" })).purpose).toBe(
+      "plugin_use",
+    );
+    await expect(member.authorize("token", review)).rejects.toMatchObject({ code: "forbidden" });
+    const admin = setup({ role: "admin" });
+    expect((await admin.authorize("token", review)).scope.kind).toBe("tenant");
+    await expect(admin.authorize("token", site)).rejects.toMatchObject({ code: "forbidden" });
+    expect((await setup({ platform: true }).authorize("token", site)).scope.kind).toBe("platform");
+    await expect(
+      setup({ permissions: ["module.analysis"] }).authorize("token", {
+        ...chat,
+        purpose: "plugin_use",
+      }),
+    ).rejects.toMatchObject({ code: "forbidden" });
+  });
   it("keeps module read and chat invocation grants separate", async () => {
     const moduleAccess = setup({ permissions: ["module.admin.capabilities"] });
     expect(

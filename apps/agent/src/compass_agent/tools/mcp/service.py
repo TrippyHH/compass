@@ -67,7 +67,7 @@ class McpRun:
         # 过滤已授权的本地配置后才连接；未选择的端点故障不应拖慢普通分析。
         if selected_connections is not None:
             configs = [c for c in configs if str(c.id) in selected_connections]
-        if len(configs) > 4:
+        if len(configs) > 8:
             raise ToolRejected("mcp_connection_limit")
         slots = asyncio.Semaphore(2)
         self.sessions = {c.id: McpSession(c, self.policy) for c in configs}
@@ -78,7 +78,12 @@ class McpRun:
             try:
                 self.policy.validate(session.config.endpoint)
                 await session.start(slots)
+                from compass_agent.plugins.admission import inspect_tools
+
+                inspect_tools(session.tools, session.config.token.get_secret_value())
                 by_name = {t.name: t for t in session.tools}
+                if warn_drift := getattr(self.repository, "warn_drift", None):
+                    await asyncio.to_thread(warn_drift, session.config, list(by_name))
                 selected = session.config.selected_tools
                 names = list(by_name) if selected == "all" else list(selected)
                 if any(name not in by_name for name in names):
@@ -102,7 +107,7 @@ class McpRun:
 
         jobs = {asyncio.create_task(load(s)): s for s in self.sessions.values()}
         try:
-            done, pending = await asyncio.wait(jobs, timeout=10) if jobs else (set(), set())
+            done, pending = await asyncio.wait(jobs, timeout=8) if jobs else (set(), set())
             for task in pending:
                 task.cancel()
             await asyncio.gather(*pending, return_exceptions=True)

@@ -379,8 +379,8 @@ def test_personal_connection_limit_is_serialized_across_replicas(engine):
             return None
 
     with ThreadPoolExecutor(max_workers=8) as pool:
-        values = list(pool.map(save, range(8)))
-    assert sum(value is not None for value in values) == 4
+        values = list(pool.map(save, range(12)))
+    assert sum(value is not None for value in values) == 8
 
 
 def test_allocations_enforce_shared_tenant_quota_and_retained_slot_ownership(engine):

@@ -17,6 +17,7 @@ from compass_agent.schemas import (
     McpDiscoveredTool,
     McpDiscoveryResult,
     ModelErrorResponse,
+    PluginConnectionInput,
     TrustedContext,
 )
 from compass_agent.settings import get_settings
@@ -43,7 +44,10 @@ def repository() -> McpRepository:
 def endpoint_policy() -> EndpointPolicy:
     settings = get_settings()
     return EndpointPolicy(
-        settings.compass_mcp_allowed_origins, settings.compass_mcp_local_fixture_origins
+        settings.compass_mcp_allowed_origins,
+        settings.compass_mcp_local_fixture_origins,
+        enforce_allowlist=settings.compass_mcp_enforce_allowlist,
+        allow_private_network=settings.compass_mcp_allow_private_network,
     )
 
 
@@ -56,24 +60,34 @@ def list_connections(context: Managed, repo: Repository):
     return McpConnectionList(items=repo.list(owner_key(context)))
 
 
-def save(repo, context, command, identifier):
+async def save(repo, context, command, identifier):
     try:
         endpoint_policy().validate(command.endpoint)
     except ToolRejected:
         raise ModelError("endpoint_not_allowed") from None
-    return repo.save(owner_key(context), command, identifier)
+    from compass_agent.plugins.catalog_service import save_connection
+
+    # 保留旧客户端响应结构，但启用必须经过与插件页相同的质检。
+    data = command.model_dump()
+    if command.token is not None:
+        data["auth_type"] = "bearer" if command.token.get_secret_value() else "none"
+    owner = owner_key(context)
+    view = await save_connection(
+        repo, owner, PluginConnectionInput.model_validate(data), endpoint_policy(), identifier
+    )
+    return next(c for c in repo.list(owner) if c.id == view.id)
 
 
 @router.post("/connections", response_model=McpConnectionView, status_code=201)
-def create_connection(context: Managed, repo: Repository, command: McpConnectionSave):
-    return save(repo, context, command, None)
+async def create_connection(context: Managed, repo: Repository, command: McpConnectionSave):
+    return await save(repo, context, command, None)
 
 
 @router.patch("/connections/{connection_id}", response_model=McpConnectionView)
-def update_connection(
+async def update_connection(
     connection_id: UUID, context: Managed, repo: Repository, command: McpConnectionSave
 ):
-    return save(repo, context, command, connection_id)
+    return await save(repo, context, command, connection_id)
 
 
 @router.delete("/connections/{connection_id}", status_code=204)

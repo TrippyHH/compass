@@ -220,6 +220,19 @@ def project(store, ctx, run_id, call_id, receipt, checked, duration, root):
         "security_blocked": int(bool(checked.blocked)),
         "policy_digest": receipt["policyDigest"],
     }
+    if assembly and assembly.get("tool_search_active"):
+        # 导出固定数值，目录名、检索词和服务地址均留在授权边界内。
+        metrics.update(
+            deferred_count=assembly["deferred_universe_count"],
+            **{
+                key: assembly[key]
+                for key in (
+                    "activated_deferred_count",
+                    "saved_declaration_tokens",
+                    "token_saving_ratio",
+                )
+            },
+        )
     report = dict(
         call_id=call_id,
         trace_id=trace,

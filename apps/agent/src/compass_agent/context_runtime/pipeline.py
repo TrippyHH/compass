@@ -331,6 +331,7 @@ def prepare_input(
     from compass_agent.tools.catalog import TOOLS
 
     assembly = None
+    plugin_pool = None
     if v3:
         from compass_agent.tools.assembler import ToolAssembler
 
@@ -339,6 +340,15 @@ def prepare_input(
             permitted.update(("report_to_parent", "read_tool_result"))
         if grants.get("plugins") is not True:
             permitted = {k for k in permitted if not k.startswith(("mcp_", "workflow_"))}
+        plugin_pool = (
+            tool_context.get("plugin_pool") if not child and grants.get("plugins") else None
+        )
+        permitted.discard("tool_search")
+        if plugin_pool and plugin_pool.items.keys() <= permitted:
+            if plugin_pool.items:
+                permitted.add("tool_search")
+        else:
+            plugin_pool = None
         candidates = [d for d in draft.tools if d.function.name in permitted]
         assembly = ToolAssembler().assemble(
             candidates,
@@ -347,6 +357,8 @@ def prepare_input(
             child=child,
             scheduled=tool_context.get("scheduled", False),
             selection=tool_context.get("selection"),
+            defaults=tool_context.get("defaults", ()),
+            plugin_pool=plugin_pool,
             flags={
                 **binding.get("toolFlags", {}),
                 "requires_plan": tool_context.get("requires_plan", False),
@@ -393,7 +405,11 @@ def prepare_input(
         # The provider validates its entire visible prefix, including the previous system message.
         receipts = previous["files"]
         if v3:
-            if previous["tools"] != [t.function.name for t in declared]:
+            current_names = [t.function.name for t in declared]
+            if previous["tools"] != current_names[: len(previous["tools"])] or any(
+                not plugin_pool or n not in plugin_pool.activated
+                for n in current_names[len(previous["tools"]) :]
+            ):
                 raise ModelError("context_access_changed", 403)
         else:
             declared = [t for t in draft.tools if t.function.name in previous["tools"]]
@@ -420,6 +436,8 @@ def prepare_input(
                 receipts.append(scene_catalog.receipt())
         if v3 and actual_phase == "delivery_only":
             sections.append("预算即将耗尽，请根据现有结果单独调用 final_answer。")
+        if v3 and "tool_search" in names and plugin_pool:
+            sections.append(plugin_pool.hint)
         prompt = "\n\n".join(sections)
         messages = [
             ChatMessage(role="system", content=prompt),
@@ -670,22 +688,40 @@ def require_tool_bindings(tx, run_id, trusted, tool_names):
 
     from compass_agent.runtime.entities import AgentToolBinding
     from compass_agent.tools.mcp.entities import McpConnection
+    from compass_agent.tools.mcp.repository import McpRepository
     from compass_agent.tools.mcp.service import tool_name
     from compass_agent.workflows.assets import WorkflowAsset
     from compass_agent.workflows.catalog import PREFIX
 
-    for name in tool_names:
-        if name.startswith("mcp_"):
-            frozen = tx.scalar(
+    # tool_search 的系统提示也引用了延迟连接。在暴露提示或恢复前复核整个冻结池，
+    # 按连接批量查表，避免 256 个候选逐一访问数据库。
+    names = set(tool_names)
+    aliases = {n for n in names if n.startswith("mcp_")}
+    bindings = {}
+    connections = {}
+    if aliases or "tool_search" in names:
+        bindings = {
+            b.alias: b
+            for b in tx.scalars(
                 select(AgentToolBinding).where(
-                    AgentToolBinding.run_id == run_id, AgentToolBinding.alias == name
+                    AgentToolBinding.run_id == run_id,
+                    AgentToolBinding.alias.startswith("mcp_", autoescape=True),
                 )
             )
-            conn = (
-                tx.get(McpConnection, UUID(frozen.config_ref))
-                if frozen and frozen.config_ref
-                else None
+        }
+        if "tool_search" in names:
+            names.update(bindings)
+        refs = {UUID(b.config_ref) for b in bindings.values() if b.config_ref}
+        connections = {
+            str(c.id): c
+            for c in tx.scalars(
+                select(McpConnection).where(McpConnection.id.in_(refs), *McpRepository.available())
             )
+        }
+    for name in names:
+        if name.startswith("mcp_"):
+            frozen = bindings.get(name)
+            conn = connections.get(frozen.config_ref) if frozen and frozen.config_ref else None
             if (
                 not frozen
                 or not conn

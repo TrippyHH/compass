@@ -5,13 +5,14 @@ from typing import Literal, Protocol
 from uuid import UUID, uuid4
 
 from pydantic import SecretStr
-from sqlalchemy import delete, select, text
+from sqlalchemy import delete, or_, select, text
 from sqlalchemy.engine import Engine
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from compass_agent.models.errors import ModelError
 from compass_agent.models.secrets import SecretStore
+from compass_agent.plugins.entities import PluginCatalogItem
 from compass_agent.schemas import (
     McpConnectionSave,
     McpConnectionView,
@@ -109,7 +110,7 @@ class McpRepository:
                 if row and row.revision != command.revision:
                     raise ModelError("version_conflict", 409)
                 if row is None:
-                    if len(rows) >= 4:
+                    if len(rows) >= 8:
                         raise ModelError("validation_failed")
                     row = McpConnection(
                         id=uuid4(),
@@ -120,6 +121,10 @@ class McpRepository:
                         token_ciphertext="",
                     )
                     session.add(row)
+                if row.revision and (row.catalog_item_id or row.check_status == "failed"):
+                    raise ModelError("forbidden", 403)
+                row.check_status = "passed"
+                row.loading_mode = "auto"
                 if command.token is not None:
                     token = command.token.get_secret_value()
                     if len(token.encode()) > 8192 or any(ord(c) < 32 for c in token):
@@ -156,13 +161,49 @@ class McpRepository:
                 raise ModelError("version_conflict", 409)
             session.execute(delete(McpConnection).where(McpConnection.id == row.id))
 
+    @staticmethod
+    def available():
+        # 目录下架后即使个人开关仍为开，新发现、恢复和执行也不能绕过目录状态。
+        return (
+            McpConnection.enabled.is_(True),
+            McpConnection.check_status == "passed",
+            or_(
+                McpConnection.catalog_item_id.is_(None),
+                McpConnection.catalog_item_id.in_(
+                    select(PluginCatalogItem.id).where(PluginCatalogItem.status == "published")
+                ),
+            ),
+        )
+
+    def load_enabled_modes(self, owner: Owner):
+        with Session(self.engine) as tx:
+            return {
+                str(r.id): r.loading_mode
+                for r in tx.scalars(self.query(owner).where(*self.available()))
+            }
+
+    def warn_drift(self, config, names):
+        with Session(self.engine) as tx, tx.begin():
+            row = tx.scalar(
+                self.query(config.owner)
+                .where(McpConnection.id == config.id, McpConnection.revision == config.revision)
+                .with_for_update()
+            )
+            if row and row.last_check_json:
+                previous = {t["name"] for t in row.last_check_json.get("tools", [])}
+                if set(names) != previous:
+                    row.last_check_json = {
+                        **row.last_check_json,
+                        "lastSyncWarning": "远端工具清单已变更，请点击编辑重新探测并复核机审。",
+                    }
+
     def load(self, owner: Owner, identifier: UUID | None = None) -> tuple[ConnectionConfig, ...]:
         with Session(self.engine) as session:
             query = self.query(owner)
             query = (
-                query.where(McpConnection.id == identifier)
+                query.where(McpConnection.id == identifier, *self.available()[1:])
                 if identifier
-                else query.where(McpConnection.enabled.is_(True))
+                else query.where(*self.available())
             )
             values = []
             for row in session.scalars(query.order_by(McpConnection.id)):
@@ -200,7 +241,7 @@ class McpRepository:
                     self.query(config.owner).where(
                         McpConnection.id == config.id,
                         McpConnection.revision == config.revision,
-                        McpConnection.enabled.is_(True),
+                        *self.available(),
                     )
                 )
                 is not None

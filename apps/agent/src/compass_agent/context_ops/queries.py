@@ -71,6 +71,8 @@ def decision_items(row):
 
 
 def nodes_for(run, steps, records):
+    from compass_agent.schemas import ToolAssemblyTrace
+
     result = []
     turn = 0
     for step, name, receipt in steps:
@@ -78,6 +80,22 @@ def nodes_for(run, steps, records):
         tool = step.kind == "tool"
         status = (receipt or {}).get("toolStatus", step.status)
         if row:
+            assembly = (
+                row.decisions_json.get("toolAssembly")
+                if isinstance(row.decisions_json, dict)
+                else None
+            )
+            labels = {i["name"]: i["label"] for i in (assembly or {}).get("exposed", [])}
+
+            def display(value, labels=labels):
+                return labels.get(value, "外部工具") if value.startswith("mcp_") else value
+
+            if assembly:
+                assembly = {**assembly, "deferred": [display(n) for n in assembly["deferred"]]}
+                for key in ("exposed", "excluded"):
+                    assembly[key] = [
+                        {**item, "name": display(item["name"])} for item in assembly[key]
+                    ]
             turn += 1
             result.append(
                 ContextNode(
@@ -93,10 +111,8 @@ def nodes_for(run, steps, records):
                     snapshot_ref=row.snapshot_ref,
                     decisions=decision_items(row),
                     phase=row.phase,
-                    exposed_tools=(receipt or {}).get("tools", []),
-                    toolAssembly=row.decisions_json.get("toolAssembly")
-                    if isinstance(row.decisions_json, dict)
-                    else None,
+                    exposed_tools=[display(n) for n in (receipt or {}).get("tools", [])],
+                    toolAssembly=ToolAssemblyTrace.model_validate(assembly) if assembly else None,
                     funnel=row.funnel_json,
                     sources={k: v["selected"] for k, v in row.source_breakdown_json.items()},
                     prompt_generation=row.prompt_generation,
@@ -354,7 +370,26 @@ def query(tx, ctx, q, section):
         ]
         return ratio(sum(r.status == "completed" for r in terminal), len(terminal))
 
+    searches = [
+        node
+        for _, nodes, _ in data
+        for node in nodes
+        if node.track == "tool" and node.label == "tool_search"
+    ]
+    savings = [
+        node.tool_assembly.token_saving_ratio
+        for _, nodes, _ in data
+        for node in nodes
+        if node.tool_assembly and node.tool_assembly.tool_search_active
+    ]
     return dict(
+        tool_search_run_count=sum(
+            any(n.track == "tool" and n.label == "tool_search" for n in nodes)
+            for _, nodes, _ in data
+        ),
+        tool_search_call_count=len(searches),
+        tool_search_hit_rate=ratio(sum(n.status == "ok" for n in searches), len(searches)),
+        tool_search_saving_rate=ratio(sum(savings), len(savings)),
         session_count=len(turns),
         run_count=len(runs),
         avg_turns=round(mean(turns), 2) if turns else None,

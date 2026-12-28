@@ -15,6 +15,7 @@ from pydantic import (
     field_serializer,
     model_validator,
 )
+from pydantic.alias_generators import to_camel as _camel
 
 
 class Health(BaseModel):
@@ -63,6 +64,8 @@ class TrustedContext(StrictModel):
         "knowledge_manage",
         "data_manage",
         "mcp_manage",
+        "plugin_use",
+        "plugin_review",
         "runtime_diagnostics",
         "runtime_usage",
         "contextops_admin",
@@ -1625,7 +1628,7 @@ class McpConnectionSave(StrictModel):
         if len({tool.name for tool in self.tool_policies}) != len(self.tool_policies):
             raise ValueError("duplicate tool policy")
         if isinstance(self.selected_tools, list) and (
-            len(self.selected_tools) > 16
+            len(self.selected_tools) > 64
             or len(set(self.selected_tools)) != len(self.selected_tools)
             or any(not name or len(name) > 256 for name in self.selected_tools)
         ):
@@ -2590,16 +2593,24 @@ class ContextRuns(StrictModel):
 class AssemblyItem(StrictModel):
     name: str
     label: str
-    channel: Literal["always_on", "scene_routed", "user_selected"]
+    channel: Literal["always_on", "scene_routed", "user_selected", "tool_search_activated"]
     pack: str
 
 
 class AssemblyExclusion(StrictModel):
     name: str
-    reason: Literal["role", "scene", "stage", "budget"]
+    reason: Literal["role", "scene", "stage", "budget", "no_deferred_tools"]
 
 
 class ToolAssemblyTrace(StrictModel):
+    tool_search_active: bool = False
+    tool_search_mode: str = "off"
+    deferred_universe_count: int = 0
+    activated_deferred_count: int = 0
+    full_declaration_tokens: int = 0
+    saved_declaration_tokens: int = 0
+    token_saving_ratio: float = 0
+    prefix_digest: str = ""
     authorized_count: int
     exposed_count: int
     deferred_count: int
@@ -2649,6 +2660,10 @@ class ContextLatency(StrictModel):
 
 
 class ContextOverview(StrictModel):
+    tool_search_run_count: int = 0
+    tool_search_call_count: int = 0
+    tool_search_hit_rate: float | None = None
+    tool_search_saving_rate: float | None = None
     session_count: int
     run_count: int
     avg_turns: float | None
@@ -2786,3 +2801,115 @@ class ContextRpcReply(StrictModel):
 
 class ContextChecks(StrictModel):
     results: dict[str, bool]
+
+
+# 市场对外统一使用 camelCase，旧的 /v1/mcp 仍保留原始字段。
+class PluginModel(StrictModel):
+    model_config = ConfigDict(extra="forbid", alias_generator=_camel, populate_by_name=True)
+
+
+class PluginTool(PluginModel):
+    name: str
+    description: str
+    declaration_bytes: int
+
+
+class PluginReport(PluginModel):
+    passed: bool
+    probe_status: Literal["passed", "failed", "auth_probe_skipped"]
+    elapsed_ms: int
+    tools: list[PluginTool] = Field(default_factory=list)
+    errors: list[str] = Field(default_factory=list)
+    warnings: list[str] = Field(default_factory=list)
+
+
+class PluginConnectionInput(PluginModel):
+    revision: int = Field(default=0, ge=0)
+    catalog_item_id: UUID | None = None
+    name: str | None = Field(default=None, min_length=1, max_length=80)
+    endpoint: str | None = Field(default=None, max_length=2048)
+    auth_type: Literal["none", "bearer"] | None = None
+    token: SecretStr | None = Field(default=None, max_length=8192)
+    enabled: bool | None = None
+    required: bool | None = None
+    max_inflight: int | None = Field(default=None, ge=1, le=2)
+    loading_mode: Literal["deferred", "auto", "always_load"] | None = None
+    selected_tools: Literal["all"] | list[str] | None = None
+    tool_policies: list[McpToolSelection] | None = None
+
+
+class PluginProbe(PluginModel):
+    connection_id: UUID | None = None
+    endpoint: str | None = Field(default=None, max_length=2048)
+    auth_type: Literal["none", "bearer"] = "none"
+    token: SecretStr | None = Field(default=None, max_length=8192)
+
+
+class PluginConnection(PluginModel):
+    id: UUID
+    revision: int
+    source: Literal["custom", "catalog"]
+    catalog_item_id: UUID | None
+    name: str
+    endpoint: str
+    auth_type: Literal["none", "bearer"]
+    has_token: bool
+    enabled: bool
+    required: bool
+    max_inflight: int
+    selected_tools: Literal["all"] | list[str]
+    tool_policies: list[McpToolSelection]
+    loading_mode: Literal["deferred", "auto", "always_load"]
+    check_status: Literal["passed", "failed", "unverified"]
+    last_check: PluginReport | None
+    last_sync_warning: str | None
+    available: bool
+
+
+class PluginConnections(PluginModel):
+    items: list[PluginConnection]
+    enabled_count: int
+    tool_count: int
+    saved_pct: int
+
+
+class PluginDraft(PluginModel):
+    revision: int = Field(default=0, ge=0)
+    connection_id: UUID | None = None
+    name: str | None = Field(default=None, min_length=2, max_length=80)
+    slug: str | None = Field(default=None, pattern=r"^[a-z][a-z0-9_]{2,39}$")
+    summary: str | None = Field(default=None, min_length=4, max_length=300)
+    endpoint: str | None = Field(default=None, max_length=2048)
+    auth_type: Literal["none", "bearer"] | None = None
+    visibility: Literal["tenant_private", "platform_public"] | None = None
+
+
+class PluginOperation(PluginModel):
+    revision: int = Field(ge=1)
+    action: Literal["approve", "reject", "restore", "disable", "submit", "check"] | None = None
+    comment: str | None = Field(default=None, max_length=500)
+    token: SecretStr | None = Field(default=None, max_length=8192)
+
+
+class PluginItem(PluginModel):
+    id: UUID
+    name: str
+    slug: str
+    summary: str
+    asset_type: Literal["mcp_remote"]
+    source: Literal["builtin_preset", "submitted"]
+    visibility: Literal["tenant_private", "platform_public"]
+    endpoint: str
+    auth_type: Literal["none", "bearer"]
+    status: Literal["draft", "pending_review", "published", "disabled"]
+    revision: int
+    discovered_tools: list[PluginTool]
+    last_check: PluginReport | None
+    review_comment: str | None
+    connection_id: UUID | None = None
+    can_edit: bool = False
+    can_review: bool = False
+
+
+class PluginList(PluginModel):
+    items: list[PluginItem]

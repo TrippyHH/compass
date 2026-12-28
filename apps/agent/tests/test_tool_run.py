@@ -213,7 +213,7 @@ async def test_parallel_builtin_run_preserves_start_sequence_and_model_result_or
 @pytest.mark.anyio
 async def test_combined_catalog_limit_rejects_before_routing_or_inference():
     class Discovered:
-        entries = tuple(registration(f"remote_{i}", ok) for i in range(127))
+        entries = tuple(registration(f"remote_{i}", ok) for i in range(255))
         closed = False
 
         async def close(self):
