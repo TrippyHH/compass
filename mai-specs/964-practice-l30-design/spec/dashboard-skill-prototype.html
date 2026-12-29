@@ -1,0 +1,1507 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>第 30 课｜高管经营看板 Skill · Compass 交互原型</title>
+    <style>
+      :root {
+        color-scheme: light;
+        --canvas: #f8f9f6;
+        --surface: #ffffff;
+        --surface-subtle: #f3f6f2;
+        --ink: #202b27;
+        --muted: #62716a;
+        --primary: #1c5145;
+        --primary-hover: #153e35;
+        --primary-soft: #e5eee7;
+        --border: #dce2da;
+        --border-strong: #788b80;
+        --danger: #a34236;
+        --danger-soft: #fff4f1;
+        --warning: #745018;
+        --warning-soft: #fff4de;
+        --citation: #c2410c;
+        --citation-hover: #9a3412;
+        --citation-soft: #fff1e6;
+        --focus-ring: #28725e;
+        --code-surface: #182620;
+        --code-toolbar: #22352b;
+        --code-border: #385144;
+        --code-text: #e1eee5;
+        --code-muted: #aec5b6;
+        --font: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+        --font-code: "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+        --radius-control: 8px;
+        --radius-panel: 14px;
+        --ease: cubic-bezier(0.23, 1, 0.32, 1);
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      body {
+        margin: 0;
+        background: var(--canvas);
+        color: var(--ink);
+        font-family: var(--font);
+        font-size: 15px;
+        line-height: 1.55;
+      }
+
+      button,
+      select,
+      input {
+        font: inherit;
+      }
+
+      :focus-visible {
+        outline: 2px solid var(--focus-ring);
+        outline-offset: 2px;
+      }
+
+      /* Prototype Switcher Bar */
+      .proto-bar {
+        position: sticky;
+        top: 0;
+        z-index: 40;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        padding: 10px 20px;
+        background: var(--ink);
+        color: #f3f6f2;
+        font-size: 13px;
+      }
+      .proto-bar-title {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        font-weight: 600;
+      }
+      .proto-pill {
+        padding: 2px 8px;
+        border-radius: 999px;
+        background: rgba(255, 255, 255, 0.14);
+        font-size: 12px;
+        font-weight: 500;
+      }
+      .proto-switcher {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+      }
+      .proto-tab {
+        padding: 6px 12px;
+        border: 1px solid rgba(255, 255, 255, 0.22);
+        border-radius: var(--radius-control);
+        background: transparent;
+        color: #dce8e0;
+        font-size: 13px;
+        font-weight: 500;
+        cursor: pointer;
+        transition: background-color 140ms var(--ease), border-color 140ms var(--ease);
+      }
+      .proto-tab:hover {
+        background: rgba(255, 255, 255, 0.12);
+      }
+      .proto-tab[aria-selected="true"] {
+        border-color: #84c5ad;
+        background: var(--primary);
+        color: #fff;
+        font-weight: 600;
+      }
+
+      /* App Shell */
+      .app-shell {
+        display: grid;
+        grid-template-columns: 220px minmax(0, 1fr);
+        min-height: calc(100vh - 50px);
+      }
+
+      .sidebar {
+        display: flex;
+        flex-direction: column;
+        gap: 16px;
+        padding: 16px 12px;
+        border-right: 1px solid var(--border);
+        background: var(--surface);
+      }
+      .brand {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 4px 8px;
+      }
+      .brand-mark {
+        display: grid;
+        place-items: center;
+        width: 30px;
+        height: 30px;
+        border-radius: 8px;
+        background: var(--primary);
+        color: #fff;
+        font-weight: 700;
+        font-size: 14px;
+      }
+      .brand-name {
+        font-weight: 700;
+        font-size: 15px;
+        line-height: 1.2;
+      }
+      .brand-scope {
+        color: var(--muted);
+        font-size: 12px;
+      }
+
+      .nav-group-label {
+        padding: 4px 10px;
+        color: var(--muted);
+        font-size: 12px;
+        font-weight: 600;
+      }
+      .nav-list {
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+      }
+      .nav-item {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        width: 100%;
+        padding: 8px 10px;
+        border: 0;
+        border-radius: var(--radius-control);
+        background: transparent;
+        color: var(--ink);
+        font-size: 14px;
+        text-align: left;
+        cursor: pointer;
+        transition: background-color 140ms var(--ease);
+      }
+      .nav-item:hover {
+        background: var(--surface-subtle);
+      }
+      .nav-item.active {
+        background: var(--primary-soft);
+        color: var(--primary);
+        font-weight: 600;
+      }
+      .nav-sub {
+        padding-left: 24px;
+        font-size: 13px;
+        color: var(--muted);
+      }
+      .nav-sub.active {
+        color: var(--primary);
+      }
+
+      .main-area {
+        min-width: 0;
+        padding: 20px 24px 36px;
+      }
+
+      .scene {
+        display: none;
+      }
+      .scene.active {
+        display: block;
+      }
+
+      /* Shared Compass UI */
+      .ui-page-heading {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        margin-bottom: 16px;
+      }
+      .ui-page-heading h1 {
+        margin: 0;
+        font-size: 18px;
+        font-weight: 700;
+        color: var(--ink);
+      }
+      .sub-meta {
+        color: var(--muted);
+        font-size: 12px;
+      }
+
+      .ui-actions {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px;
+      }
+
+      .ui-button {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 6px;
+        min-height: 36px;
+        padding: 6px 14px;
+        border: 1px solid transparent;
+        border-radius: var(--radius-control);
+        background: var(--primary);
+        color: #fff;
+        font-size: 13px;
+        font-weight: 600;
+        cursor: pointer;
+        transition: background-color 140ms var(--ease), border-color 140ms var(--ease);
+      }
+      .ui-button:hover:not(:disabled) {
+        background: var(--primary-hover);
+      }
+      .ui-button[data-variant="secondary"] {
+        border-color: var(--border-strong);
+        background: var(--surface);
+        color: var(--primary);
+      }
+      .ui-button[data-variant="secondary"]:hover:not(:disabled) {
+        background: var(--surface-subtle);
+      }
+      .ui-button[data-variant="danger"] {
+        background: var(--danger);
+        color: #fff;
+      }
+      .ui-button[data-variant="quiet"] {
+        background: transparent;
+        color: var(--muted);
+      }
+      .ui-button[data-variant="quiet"]:hover {
+        background: var(--surface-subtle);
+        color: var(--ink);
+      }
+      .ui-button:disabled {
+        opacity: 0.55;
+        cursor: not-allowed;
+      }
+
+      .ui-select,
+      .ui-input {
+        min-height: 36px;
+        padding: 6px 10px;
+        border: 1px solid var(--border-strong);
+        border-radius: var(--radius-control);
+        background: var(--surface);
+        color: var(--ink);
+        font-size: 13px;
+      }
+      .ui-input {
+        width: 100%;
+      }
+
+      .ui-panel {
+        min-width: 0;
+        padding: 18px 20px;
+        border: 1px solid var(--border);
+        border-radius: var(--radius-panel);
+        background: var(--surface);
+      }
+
+      .ui-notice {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        padding: 10px 14px;
+        border-radius: var(--radius-control);
+        background: var(--surface-subtle);
+        color: var(--ink);
+        font-size: 13px;
+      }
+      .ui-notice[data-tone="success"] {
+        background: var(--primary-soft);
+        color: var(--primary);
+      }
+      .ui-notice[data-tone="warning"] {
+        background: var(--warning-soft);
+        color: var(--warning);
+      }
+      .ui-notice[data-tone="error"] {
+        background: var(--danger-soft);
+        color: var(--danger);
+      }
+
+      .chip {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        padding: 2px 8px;
+        border-radius: 999px;
+        border: 1px solid var(--border);
+        background: var(--surface-subtle);
+        color: var(--muted);
+        font-size: 12px;
+        font-weight: 500;
+      }
+      .chip.ok {
+        border-color: #b7d3c4;
+        background: var(--primary-soft);
+        color: var(--primary);
+      }
+      .chip.cite {
+        border-color: #f4c7a9;
+        background: var(--citation-soft);
+        color: var(--citation);
+        cursor: pointer;
+      }
+      .chip.cite:hover {
+        background: #ffe4cc;
+        color: var(--citation-hover);
+      }
+
+      /* Scene 1: Chat */
+      .chat-layout {
+        max-width: 920px;
+        margin: 0 auto;
+        display: flex;
+        flex-direction: column;
+        gap: 16px;
+      }
+      .msg-user {
+        align-self: flex-end;
+        max-width: 76%;
+        padding: 12px 16px;
+        border-radius: 14px 14px 4px 14px;
+        background: var(--primary);
+        color: #fff;
+        font-size: 14px;
+      }
+      .msg-assistant {
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+      }
+
+      .timeline {
+        border: 1px solid var(--border);
+        border-radius: var(--radius-panel);
+        background: var(--surface);
+        overflow: hidden;
+      }
+      .timeline summary {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 10px 14px;
+        background: var(--surface-subtle);
+        font-size: 13px;
+        font-weight: 600;
+        cursor: pointer;
+        list-style: none;
+      }
+      .timeline-steps {
+        padding: 10px 14px;
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        font-size: 13px;
+      }
+      .t-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        padding: 6px 10px;
+        border-radius: 8px;
+        background: var(--canvas);
+      }
+      .t-row.retry {
+        background: var(--warning-soft);
+        color: var(--warning);
+      }
+      .t-row.pass {
+        background: var(--primary-soft);
+        color: var(--primary);
+      }
+
+      /* Minimalist Chat Artifact Preview Card */
+      .artifact-card {
+        border: 1px solid var(--border);
+        border-radius: var(--radius-panel);
+        background: var(--surface);
+        overflow: hidden;
+        box-shadow: 0 2px 12px rgba(28, 81, 69, 0.05);
+      }
+      .artifact-head {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        padding: 14px 18px;
+        border-bottom: 1px solid var(--border);
+      }
+      .artifact-title {
+        font-size: 16px;
+        font-weight: 700;
+        margin: 0;
+      }
+      .artifact-body {
+        padding: 16px 18px;
+        display: flex;
+        flex-direction: column;
+        gap: 14px;
+      }
+      .mini-kpi-grid {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 10px;
+      }
+      .mini-kpi {
+        padding: 12px 14px;
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        background: var(--canvas);
+        transition: border-color 140ms var(--ease), box-shadow 140ms var(--ease);
+      }
+      .mini-kpi.highlight {
+        border-color: var(--citation);
+        box-shadow: 0 0 0 3px var(--citation-soft);
+      }
+      .kpi-label {
+        color: var(--muted);
+        font-size: 12px;
+      }
+      .kpi-val {
+        font-size: 22px;
+        font-weight: 700;
+        margin-top: 4px;
+        font-variant-numeric: tabular-nums;
+        letter-spacing: -0.01em;
+      }
+      .kpi-delta {
+        margin-top: 4px;
+        font-size: 12px;
+        font-weight: 600;
+      }
+      .delta-good {
+        color: var(--primary);
+      }
+      .delta-bad {
+        color: var(--danger);
+      }
+      .artifact-footer {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        padding: 12px 18px;
+        border-top: 1px solid var(--border);
+        background: var(--surface-subtle);
+      }
+
+      /* Scene 2: Full Dashboard Page */
+      .context-strip {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px 18px;
+        padding: 9px 14px;
+        margin-bottom: 16px;
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        background: var(--surface);
+        font-size: 12px;
+        color: var(--muted);
+      }
+      .context-strip strong {
+        color: var(--ink);
+        font-weight: 600;
+      }
+
+      .board-grid {
+        display: grid;
+        grid-template-columns: repeat(12, minmax(0, 1fr));
+        gap: 14px;
+      }
+      .col-3 {
+        grid-column: span 3;
+      }
+      .col-5 {
+        grid-column: span 5;
+      }
+      .col-7 {
+        grid-column: span 7;
+      }
+      .col-12 {
+        grid-column: span 12;
+      }
+
+      .card-panel {
+        padding: 16px 18px;
+        border: 1px solid var(--border);
+        border-radius: var(--radius-panel);
+        background: var(--surface);
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+        transition: border-color 140ms var(--ease), box-shadow 140ms var(--ease);
+      }
+      .card-panel.highlight {
+        border-color: var(--citation);
+        box-shadow: 0 0 0 3px var(--citation-soft);
+      }
+      .card-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+      }
+      .card-title {
+        margin: 0;
+        font-size: 15px;
+        font-weight: 700;
+      }
+      .card-note {
+        padding: 8px 10px;
+        border-radius: 8px;
+        background: var(--surface-subtle);
+        font-size: 12px;
+        color: var(--muted);
+      }
+      .redacted-box {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        text-align: center;
+        min-height: 96px;
+        padding: 16px;
+        border: 1px dashed var(--border-strong);
+        border-radius: 10px;
+        background: var(--surface-subtle);
+        color: var(--muted);
+        font-size: 13px;
+        gap: 4px;
+      }
+
+      /* Table */
+      .table-wrap {
+        width: 100%;
+        overflow-x: auto;
+      }
+      table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 13px;
+      }
+      th,
+      td {
+        padding: 10px 12px;
+        border-bottom: 1px solid var(--border);
+        text-align: left;
+        white-space: nowrap;
+      }
+      th {
+        color: var(--muted);
+        font-weight: 600;
+        background: var(--surface-subtle);
+      }
+      td.num,
+      th.num {
+        text-align: right;
+        font-variant-numeric: tabular-nums;
+      }
+
+      /* Scene 3 & 4 */
+      .sub-tabs {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+        margin-bottom: 14px;
+      }
+      .sub-tab {
+        padding: 7px 14px;
+        border: 1px solid var(--border);
+        border-radius: var(--radius-control);
+        background: var(--surface);
+        color: var(--muted);
+        font-size: 13px;
+        font-weight: 600;
+        cursor: pointer;
+      }
+      .sub-tab.active {
+        border-color: var(--primary);
+        background: var(--primary-soft);
+        color: var(--primary);
+      }
+      .asset-grid {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 14px;
+      }
+      .code-block {
+        border: 1px solid var(--code-border);
+        border-radius: 10px;
+        background: var(--code-surface);
+        color: var(--code-text);
+        overflow: hidden;
+        font-family: var(--font-code);
+        font-size: 12.5px;
+      }
+      .code-toolbar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 8px 12px;
+        background: var(--code-toolbar);
+        color: var(--code-muted);
+        font-size: 12px;
+      }
+      .code-body {
+        margin: 0;
+        padding: 12px 14px;
+        max-height: 280px;
+        overflow: auto;
+        line-height: 1.55;
+      }
+      .diff-add {
+        display: block;
+        background: rgba(52, 168, 117, 0.22);
+        color: #c7f2d8;
+      }
+      .evo-grid {
+        display: grid;
+        grid-template-columns: 250px minmax(0, 1fr);
+        gap: 14px;
+      }
+      .ver-item {
+        width: 100%;
+        padding: 10px 12px;
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        background: var(--surface);
+        text-align: left;
+        cursor: pointer;
+        margin-bottom: 8px;
+      }
+      .ver-item.active {
+        border-color: var(--primary);
+        background: var(--primary-soft);
+      }
+      .meter {
+        height: 8px;
+        width: 160px;
+        border-radius: 999px;
+        background: var(--surface-subtle);
+        border: 1px solid var(--border);
+        overflow: hidden;
+      }
+      .meter > span {
+        display: block;
+        height: 100%;
+        background: var(--primary);
+      }
+
+      /* Centered Publish Modal */
+      .modal-backdrop {
+        position: fixed;
+        inset: 0;
+        z-index: 60;
+        display: none;
+        place-items: center;
+        padding: 16px;
+        background: rgba(24, 38, 32, 0.42);
+      }
+      .modal-backdrop.open {
+        display: grid;
+      }
+      .modal {
+        width: min(520px, 100%);
+        border: 1px solid var(--border);
+        border-radius: var(--radius-panel);
+        background: var(--surface);
+        box-shadow: 0 18px 48px rgba(24, 38, 32, 0.18);
+        overflow: hidden;
+      }
+      .modal-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 16px 20px;
+        border-bottom: 1px solid var(--border);
+      }
+      .modal-head h2 {
+        margin: 0;
+        font-size: 16px;
+        font-weight: 700;
+      }
+      .modal-body {
+        padding: 18px 20px;
+        display: flex;
+        flex-direction: column;
+        gap: 16px;
+      }
+      .form-section {
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+      }
+      .form-section-title {
+        font-size: 13px;
+        font-weight: 700;
+        color: var(--ink);
+      }
+      .field {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        font-size: 13px;
+      }
+      .field label {
+        font-weight: 600;
+        color: var(--ink);
+      }
+      .field-row {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 10px;
+      }
+      .check-row {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        font-size: 13px;
+        cursor: pointer;
+      }
+      .schedule-box {
+        padding: 12px 14px;
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        background: var(--surface-subtle);
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+      }
+      .modal-foot {
+        display: flex;
+        align-items: center;
+        justify-content: flex-end;
+        gap: 8px;
+        padding: 14px 20px;
+        border-top: 1px solid var(--border);
+        background: var(--canvas);
+      }
+
+      /* Right Drawer: Linked Report */
+      .drawer-backdrop {
+        position: fixed;
+        inset: 0;
+        z-index: 50;
+        display: none;
+        justify-content: flex-end;
+        background: rgba(24, 38, 32, 0.36);
+      }
+      .drawer-backdrop.open {
+        display: flex;
+      }
+      .drawer {
+        width: min(520px, 100vw);
+        height: 100vh;
+        background: var(--surface);
+        display: flex;
+        flex-direction: column;
+        border-left: 1px solid var(--border);
+      }
+      .drawer-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 16px 20px;
+        border-bottom: 1px solid var(--border);
+      }
+      .drawer-body {
+        flex: 1;
+        overflow-y: auto;
+        padding: 18px 20px;
+        font-size: 14px;
+      }
+
+      @media (max-width: 980px) {
+        .app-shell {
+          grid-template-columns: 1fr;
+        }
+        .sidebar {
+          display: none;
+        }
+        .col-3,
+        .col-5,
+        .col-7,
+        .col-12 {
+          grid-column: span 12;
+        }
+        .mini-kpi-grid,
+        .asset-grid,
+        .evo-grid,
+        .field-row {
+          grid-template-columns: 1fr;
+        }
+        .main-area {
+          padding: 14px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header class="proto-bar" role="banner">
+      <div class="proto-bar-title">
+        <span>Compass · 第 30 课界面原型</span>
+        <span class="proto-pill">Feature 966</span>
+      </div>
+      <nav class="proto-switcher" role="tablist" aria-label="原型场景切换">
+        <button class="proto-tab" role="tab" aria-selected="true" data-scene="chat">1. 对话生成与发布弹窗</button>
+        <button class="proto-tab" role="tab" aria-selected="false" data-scene="boards">2. 看板页</button>
+        <button class="proto-tab" role="tab" aria-selected="false" data-scene="reports">3. 报告空间</button>
+      </nav>
+    </header>
+
+    <div class="app-shell">
+      <aside class="sidebar" aria-label="Compass 主导航">
+        <div class="brand">
+          <div class="brand-mark">C</div>
+          <div>
+            <div class="brand-name">Compass</div>
+            <div class="brand-scope">远山零售 · 华东经营区</div>
+          </div>
+        </div>
+
+        <div>
+          <div class="nav-group-label">工作空间</div>
+          <div class="nav-list">
+            <button class="nav-item active" data-nav="chat"><span>分析对话</span></button>
+            <button class="nav-item" data-nav="reports"><span>报告空间</span></button>
+            <button class="nav-item" data-nav="boards"><span>看板</span></button>
+            <button class="nav-item nav-sub" data-nav="boards" id="board-instance">2026-10 全渠道经营表现</button>
+          </div>
+        </div>
+      </aside>
+
+      <main class="main-area">
+        <!-- ==================== SCENE 1: CHAT BUILD & SINGLE PUBLISH ==================== -->
+        <section id="scene-chat" class="scene active" aria-label="对话生成看板">
+          <div class="ui-page-heading">
+            <h1>分析对话</h1>
+          </div>
+
+          <div class="chat-layout">
+            <div class="msg-user">
+              帮我生成上月全渠道经营表现看板和复盘报告，后续最好能每天早上 9 点自动更新。
+            </div>
+
+            <div class="msg-assistant">
+              <details class="timeline">
+                <summary>
+                  <span>已完成 · 5 步（含 1 轮校验修复）</span>
+                  <span class="sub-meta">4.6s</span>
+                </summary>
+                <div class="timeline-steps">
+                  <div class="t-row"><span>1. 加载看板技能与工作区规范</span><span class="sub-meta">0.1s</span></div>
+                  <div class="t-row"><span>2. 查询全渠道与分渠道经营指标</span><span class="sub-meta">0.8s</span></div>
+                  <div class="t-row"><span>3. 编译看板结构与预置每日刷新计划</span><span class="sub-meta">0.9s</span></div>
+                  <div class="t-row retry"><span>4. 校验拦截：GMV 与净 ROI 量纲差异过大，已自动切换双轴图</span><span class="sub-meta">0.4s</span></div>
+                  <div class="t-row pass"><span>5. 恒等式、图表与正文数据核验通过</span><span class="sub-meta">1.0s</span></div>
+                </div>
+              </details>
+
+              <!-- Minimalist Dashboard Preview Card -->
+              <article class="artifact-card" aria-label="看板预览卡">
+                <div class="artifact-head">
+                  <div>
+                    <h2 class="artifact-title">2026-10 全渠道经营表现</h2>
+                    <div class="sub-meta">2026-10-01 ~ 2026-10-31 · 华东经营区</div>
+                  </div>
+                  <span class="chip ok">✓ 数据已核验</span>
+                </div>
+
+                <div class="artifact-body">
+                  <div class="mini-kpi-grid">
+                    <div class="mini-kpi" id="chat-card-gmv">
+                      <div class="kpi-label">总销售额 (GMV)</div>
+                      <div class="kpi-val">¥1,248万</div>
+                      <div class="kpi-delta delta-good">▲ +8.0%</div>
+                    </div>
+                    <div class="mini-kpi" id="chat-card-roi">
+                      <div class="kpi-label">扣除退货后净 ROI</div>
+                      <div class="kpi-val">2.64</div>
+                      <div class="kpi-delta delta-bad">▼ -0.18</div>
+                    </div>
+                    <div class="mini-kpi" id="chat-card-margin">
+                      <div class="kpi-label">综合净毛利率</div>
+                      <div class="kpi-val">31.2%</div>
+                      <div class="kpi-delta delta-bad">▼ -1.4pp</div>
+                    </div>
+                    <div class="mini-kpi" id="chat-card-return">
+                      <div class="kpi-label">退货率</div>
+                      <div class="kpi-val">9.8%</div>
+                      <div class="kpi-delta delta-bad">▲ +2.1pp</div>
+                    </div>
+                  </div>
+
+                  <div style="display:grid;grid-template-columns:1.25fr 1fr;gap:14px">
+                    <div style="padding:12px 14px;border:1px solid var(--border);border-radius:10px;background:var(--canvas)">
+                      <div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:6px">
+                        <strong>各渠道 GMV 与净 ROI</strong>
+                        <span class="sub-meta">万元(柱) / 净ROI(线)</span>
+                      </div>
+                      <svg viewBox="0 0 420 130" width="100%" role="img" aria-label="各渠道GMV与净ROI双轴预览图">
+                        <line x1="36" y1="104" x2="384" y2="104" stroke="#dce2da" />
+                        <rect x="64" y="24" width="44" height="80" rx="4" fill="#1c5145" />
+                        <rect x="188" y="50" width="44" height="54" rx="4" fill="#3a7d6c" />
+                        <rect x="312" y="70" width="44" height="34" rx="4" fill="#7aa899" />
+                        <polyline points="86,32 210,76 334,44" fill="none" stroke="#c2410c" stroke-width="2.5" />
+                        <circle cx="86" cy="32" r="4" fill="#c2410c" />
+                        <circle cx="210" cy="76" r="4" fill="#c2410c" />
+                        <circle cx="334" cy="44" r="4" fill="#c2410c" />
+                        <text x="86" y="18" text-anchor="middle" font-size="10" fill="#202b27">599万 / 3.12</text>
+                        <text x="210" y="44" text-anchor="middle" font-size="10" fill="#a34236">399万 / 1.88</text>
+                        <text x="334" y="64" text-anchor="middle" font-size="10" fill="#202b27">250万 / 2.75</text>
+                        <text x="86" y="120" text-anchor="middle" font-size="11" fill="#62716a">直营电商</text>
+                        <text x="210" y="120" text-anchor="middle" font-size="11" fill="#62716a">直播渠道</text>
+                        <text x="334" y="120" text-anchor="middle" font-size="11" fill="#62716a">直营门店</text>
+                      </svg>
+                    </div>
+                    <div style="padding:12px 14px;border:1px solid var(--border);border-radius:10px;background:var(--canvas);font-size:13px">
+                      <div style="font-weight:600;margin-bottom:6px">复盘摘要</div>
+                      <p style="margin:0 0 8px">
+                        10 月全渠道 GMV 达 <button class="chip cite" data-highlight="chat-card-gmv">¥1,248万</button>（+8.0%），净 ROI 回落至 <button class="chip cite" data-highlight="chat-card-roi">2.64</button>。
+                      </p>
+                      <p style="margin:0;color:var(--muted)">
+                        直播渠道退货率抬升带动整体退货率至 <button class="chip cite" data-highlight="chat-card-return">9.8%</button>，净毛利率降至 <button class="chip cite" data-highlight="chat-card-margin">31.2%</button>。
+                      </p>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Single Clean Publish Button -->
+                <div class="artifact-footer">
+                  <span class="sub-meta" id="chat-publish-hint">已生成配套复盘报告与每日更新计划，发布时可按需开启</span>
+                  <button class="ui-button" id="btn-open-publish-modal">发布看板</button>
+                </div>
+              </article>
+
+              <div id="published-toast" class="ui-notice" data-tone="success" style="display:none">
+                <span id="published-toast-text"></span>
+                <button class="ui-button" data-variant="secondary" data-jump="boards">前往看板查看</button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ==================== SCENE 2: FULL DASHBOARD PAGE ==================== -->
+        <section id="scene-boards" class="scene" aria-label="看板页">
+          <div class="ui-page-heading">
+            <h1 id="board-heading">2026-10 全渠道经营表现</h1>
+            <div class="ui-actions">
+              <select id="role-sim" class="ui-select" aria-label="切换视角模拟">
+                <option value="analyst" selected>视角：分析师</option>
+                <option value="viewer">视角：观察者（只读）</option>
+                <option value="revoked">视角：部分失权（遮蔽）</option>
+                <option value="drift">状态：口径漂移</option>
+              </select>
+              <button class="ui-button" data-variant="secondary" id="btn-refresh-board">刷新数据</button>
+              <button class="ui-button" data-variant="secondary" id="btn-open-report-drawer">复盘报告</button>
+              <button class="ui-button" data-variant="quiet" data-jump="chat">原会话 ↗</button>
+            </div>
+          </div>
+
+          <div id="drift-banner" class="ui-notice" data-tone="warning" style="display:none;margin-bottom:14px">
+            <span>指标 <code>net_roi_after_return</code> 口径已升级，自动刷新暂停，当前展示昨日已核验数据。</span>
+            <button class="ui-button" data-variant="secondary" data-jump="chat">去更新口径</button>
+          </div>
+
+          <div id="refresh-banner" class="ui-notice" data-tone="success" style="display:none;margin-bottom:14px">
+            <span id="refresh-banner-text"></span>
+          </div>
+
+          <div class="context-strip">
+            <span class="chip" id="board-category">渠道表现</span>
+            <span>周期 <strong>2026-10-01 ~ 2026-10-31</strong></span>
+            <span>更新 <strong id="snap-ver-label">每日 09:00 · 今日已更新</strong></span>
+            <span>状态 <strong style="color:var(--primary)">✓ 已核验</strong></span>
+          </div>
+
+          <div class="board-grid">
+            <div class="card-panel col-3" id="board-card-gmv">
+              <div class="kpi-label">总销售额 (GMV)</div>
+              <div class="kpi-val">¥12,480,000</div>
+              <div class="kpi-delta delta-good">▲ +8.0% 环比</div>
+            </div>
+
+            <div class="card-panel col-3" id="board-card-roi">
+              <div class="kpi-label">扣除退货后净 ROI</div>
+              <div class="normal-content">
+                <div class="kpi-val">2.64</div>
+                <div class="kpi-delta delta-bad">▼ -0.18 环比</div>
+              </div>
+              <div class="redacted-box" style="display:none">
+                <span>当前账号未获得该指标访问授权，数值已隐藏。</span>
+              </div>
+            </div>
+
+            <div class="card-panel col-3" id="board-card-margin">
+              <div class="kpi-label">综合净毛利率</div>
+              <div class="normal-content">
+                <div class="kpi-val">31.2%</div>
+                <div class="kpi-delta delta-bad">▼ -1.4pp 环比</div>
+              </div>
+              <div class="redacted-box" style="display:none">
+                <span>当前账号未获得该指标访问授权，数值已隐藏。</span>
+              </div>
+            </div>
+
+            <div class="card-panel col-3" id="board-card-return">
+              <div class="kpi-label">退货率</div>
+              <div class="kpi-val">9.8%</div>
+              <div class="kpi-delta delta-bad">▲ +2.1pp 警示</div>
+            </div>
+
+            <!-- Dual Axis Chart -->
+            <div class="card-panel col-7" id="board-card-combo">
+              <div class="card-head">
+                <h3 class="card-title">各渠道 GMV 与净 ROI</h3>
+                <span class="sub-meta">左轴：万元 · 右轴：净 ROI</span>
+              </div>
+              <div class="normal-content">
+                <svg viewBox="0 0 560 210" width="100%" role="img" aria-label="各渠道GMV与净ROI双轴图">
+                  <g stroke="#e6ece4">
+                    <line x1="48" y1="30" x2="512" y2="30" stroke-dasharray="3 3" />
+                    <line x1="48" y1="80" x2="512" y2="80" stroke-dasharray="3 3" />
+                    <line x1="48" y1="130" x2="512" y2="130" stroke-dasharray="3 3" />
+                    <line x1="48" y1="180" x2="512" y2="180" stroke="#788b80" />
+                  </g>
+                  <text x="40" y="34" text-anchor="end" font-size="11" fill="#62716a">600万</text>
+                  <text x="40" y="84" text-anchor="end" font-size="11" fill="#62716a">400万</text>
+                  <text x="40" y="134" text-anchor="end" font-size="11" fill="#62716a">200万</text>
+                  <text x="40" y="184" text-anchor="end" font-size="11" fill="#62716a">0</text>
+                  <text x="520" y="34" font-size="11" fill="#c2410c">3.5</text>
+                  <text x="520" y="84" font-size="11" fill="#c2410c">2.5</text>
+                  <text x="520" y="134" font-size="11" fill="#c2410c">1.5</text>
+                  <rect x="96" y="31" width="64" height="149" rx="6" fill="#1c5145" />
+                  <rect x="248" y="80" width="64" height="100" rx="6" fill="#3a7d6c" />
+                  <rect x="400" y="118" width="64" height="62" rx="6" fill="#7aa899" />
+                  <polyline points="128,48 280,111 432,68" fill="none" stroke="#c2410c" stroke-width="3" />
+                  <circle cx="128" cy="48" r="5" fill="#fff" stroke="#c2410c" stroke-width="2.5" />
+                  <circle cx="280" cy="111" r="5" fill="#fff" stroke="#c2410c" stroke-width="2.5" />
+                  <circle cx="432" cy="68" r="5" fill="#fff" stroke="#c2410c" stroke-width="2.5" />
+                  <text x="128" y="23" text-anchor="middle" font-size="11" font-weight="600" fill="#202b27">599万 · 3.12</text>
+                  <text x="280" y="72" text-anchor="middle" font-size="11" font-weight="600" fill="#a34236">399万 · 1.88</text>
+                  <text x="432" y="110" text-anchor="middle" font-size="11" font-weight="600" fill="#202b27">250万 · 2.75</text>
+                  <text x="128" y="200" text-anchor="middle" font-size="12" fill="#202b27">直营电商</text>
+                  <text x="280" y="200" text-anchor="middle" font-size="12" fill="#202b27">直播渠道</text>
+                  <text x="432" y="200" text-anchor="middle" font-size="12" fill="#202b27">直营门店</text>
+                </svg>
+                <div class="card-note">直播渠道放量但退货率达 16.4%，拉低整体净 ROI。</div>
+              </div>
+              <div class="redacted-box" style="display:none;min-height:200px">
+                <span>当前账号未获得该卡片关联指标或数据范围授权，数据已隐藏。</span>
+              </div>
+            </div>
+
+            <!-- Composition Stacked Bar -->
+            <div class="card-panel col-5">
+              <div class="card-head">
+                <h3 class="card-title">渠道销售额占比</h3>
+                <span class="sub-meta">合计 ¥1,248 万</span>
+              </div>
+              <div style="display:flex;flex-direction:column;gap:14px;padding-top:10px">
+                <svg viewBox="0 0 360 44" width="100%" role="img" aria-label="渠道销售额占比：直营电商48%，直播32%，门店20%">
+                  <rect x="0" y="6" width="172.8" height="30" rx="5" fill="#1c5145" />
+                  <rect x="174.8" y="6" width="115.2" height="30" rx="5" fill="#3a7d6c" />
+                  <rect x="292" y="6" width="68" height="30" rx="5" fill="#8fb6a9" />
+                  <text x="86" y="25" text-anchor="middle" font-size="12" font-weight="600" fill="#fff">48.0%</text>
+                  <text x="232" y="25" text-anchor="middle" font-size="12" font-weight="600" fill="#fff">32.0%</text>
+                  <text x="326" y="25" text-anchor="middle" font-size="12" font-weight="600" fill="#202b27">20.0%</text>
+                </svg>
+                <div style="display:flex;flex-direction:column;gap:8px;font-size:13px">
+                  <div style="display:flex;justify-content:space-between"><span>■ 直营电商</span><strong>¥599.0 万（48.0%）</strong></div>
+                  <div style="display:flex;justify-content:space-between"><span>■ 直播渠道</span><strong>¥399.4 万（32.0%）</strong></div>
+                  <div style="display:flex;justify-content:space-between"><span>■ 直营门店</span><strong>¥249.6 万（20.0%）</strong></div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Ranking Table -->
+            <div class="card-panel col-12">
+              <div class="card-head">
+                <h3 class="card-title">分渠道明细</h3>
+              </div>
+              <div class="table-wrap">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>渠道</th>
+                      <th class="num">GMV（元）</th>
+                      <th class="num">占比</th>
+                      <th class="num">净 ROI</th>
+                      <th class="num">净毛利率</th>
+                      <th class="num">退货率</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr>
+                      <td>直营电商</td>
+                      <td class="num">5,990,400</td>
+                      <td class="num">48.0%</td>
+                      <td class="num">3.12</td>
+                      <td class="num">34.8%</td>
+                      <td class="num delta-good">6.1%</td>
+                    </tr>
+                    <tr>
+                      <td>直播渠道</td>
+                      <td class="num">3,993,600</td>
+                      <td class="num">32.0%</td>
+                      <td class="num delta-bad">1.88</td>
+                      <td class="num delta-bad">24.5%</td>
+                      <td class="num delta-bad">16.4% ▲</td>
+                    </tr>
+                    <tr>
+                      <td>直营门店</td>
+                      <td class="num">2,496,000</td>
+                      <td class="num">20.0%</td>
+                      <td class="num">2.75</td>
+                      <td class="num">33.3%</td>
+                      <td class="num delta-good">5.8%</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ==================== SCENE 3: REPORT SPACE ==================== -->
+        <section id="scene-reports" class="scene" aria-label="报告空间">
+          <div class="ui-page-heading">
+            <h1>报告空间</h1>
+            <input type="search" class="ui-select" placeholder="搜索报告或图表…" aria-label="搜索报告空间" />
+          </div>
+
+          <div class="sub-tabs" role="tablist">
+            <button class="sub-tab active" data-rtab="all">全部产物 (4)</button>
+            <button class="sub-tab" data-rtab="reports">分析报告 (2)</button>
+            <button class="sub-tab" data-rtab="charts">图表与视图 (1)</button>
+            <button class="sub-tab" data-rtab="data">数据结果 (1)</button>
+          </div>
+
+          <div class="asset-grid" id="report-list">
+            <article class="ui-panel" data-rtype="reports">
+              <div class="card-head">
+                <h3 class="card-title">2026-10 全渠道经营复盘报告</h3>
+                <span class="chip ok">✓ 已核验</span>
+              </div>
+              <p class="sub-meta">2026-11-01 09:02</p>
+              <p style="font-size:13px;margin:8px 0 12px">全渠道 GMV 环比 +8.0%，直播退货率抬升至 16.4%，净 ROI 回落至 2.64。</p>
+              <div class="ui-actions">
+                <button class="ui-button" data-variant="secondary" id="btn-read-report-from-space">阅读全文</button>
+                <button class="ui-button" data-variant="quiet" data-jump="boards">关联看板</button>
+              </div>
+            </article>
+
+            <article class="ui-panel" data-rtype="charts">
+              <div class="card-head">
+                <h3 class="card-title">各渠道 GMV 与净 ROI</h3>
+                <span class="chip">双轴折柱图</span>
+              </div>
+              <p class="sub-meta">来自：2026-10 全渠道经营表现</p>
+              <p style="font-size:13px;margin:8px 0 12px">支持独立查看或复用至专题报告。</p>
+              <div class="ui-actions">
+                <button class="ui-button" data-variant="secondary" data-jump="boards">在看板中查看</button>
+              </div>
+            </article>
+
+            <article class="ui-panel" data-rtype="data">
+              <div class="card-head">
+                <h3 class="card-title">全渠道月度经营汇总数据</h3>
+                <span class="chip">3 行</span>
+              </div>
+              <p class="sub-meta">今日 09:00 更新</p>
+              <p style="font-size:13px;margin:8px 0 12px">已剔除内购测试渠道单，按当前权限支持导出。</p>
+              <div class="ui-actions">
+                <button class="ui-button" data-variant="secondary" onclick="alert('已复核权限，正在导出 CSV…')">导出 CSV</button>
+              </div>
+            </article>
+
+            <article class="ui-panel" data-rtype="reports">
+              <div class="card-head">
+                <h3 class="card-title">2026-09 库存健康复盘报告</h3>
+                <span class="chip ok">✓ 已核验</span>
+              </div>
+              <p class="sub-meta">2026-10-02 09:05</p>
+              <p style="font-size:13px;margin:8px 0 12px">华东仓爆品售罄率提升 4.2pp，长尾滞销占比降至 7.1%。</p>
+              <div class="ui-actions">
+                <button class="ui-button" data-variant="secondary" id="btn-read-report-2">阅读全文</button>
+              </div>
+            </article>
+          </div>
+        </section>
+      </main>
+    </div>
+
+    <!-- ==================== UNIFIED PUBLISH & OPTIONAL SCHEDULE MODAL ==================== -->
+    <div class="modal-backdrop" id="publish-modal" role="dialog" aria-modal="true" aria-labelledby="publish-modal-title">
+      <div class="modal">
+        <div class="modal-head">
+          <h2 id="publish-modal-title">发布看板</h2>
+          <button class="ui-button" data-variant="quiet" id="btn-close-publish" aria-label="关闭">✕</button>
+        </div>
+
+        <form id="publish-form">
+          <div class="modal-body">
+            <!-- Section 1: Save Options -->
+            <div class="form-section">
+              <div class="form-section-title">保存设置</div>
+              <div class="field">
+                <label for="board-name-input">看板名称</label>
+                <input id="board-name-input" class="ui-input" type="text" value="2026-10 全渠道经营表现" required />
+              </div>
+              <div class="field">
+                <label for="board-group-select">分类标签</label>
+                <select id="board-group-select" class="ui-select">
+                  <option value="channels" selected>渠道表现</option>
+                  <option value="overview">经营总览</option>
+                  <option value="inventory">库存健康</option>
+                </select>
+              </div>
+              <label class="check-row">
+                <input type="checkbox" id="save-report-check" checked />
+                <span>同步保存配套复盘报告至「报告空间」</span>
+              </label>
+            </div>
+
+            <!-- Section 2: Pre-compiled Optional Schedule Plan -->
+            <div class="form-section">
+              <label class="check-row" style="font-weight:600">
+                <input type="checkbox" id="enable-schedule-check" checked />
+                <span>按需启用定时自动更新（可选）</span>
+              </label>
+
+              <div class="schedule-box" id="schedule-fields">
+                <div class="sub-meta">已随看板预生成更新计划，可按需调整或取消勾选仅保存当前快照。</div>
+                <div class="field-row">
+                  <div class="field">
+                    <label for="sched-freq">更新频率</label>
+                    <select id="sched-freq" class="ui-select">
+                      <option value="daily_0900" selected>每天 09:00</option>
+                      <option value="weekly_mon_0900">每周一 09:00</option>
+                      <option value="monthly_1_0900">每月 1 日 09:00</option>
+                    </select>
+                  </div>
+                  <div class="field">
+                    <label for="sched-window">数据时间窗</label>
+                    <select id="sched-window" class="ui-select">
+                      <option value="last_30_days" selected>最近 30 天</option>
+                      <option value="mtd">本月至今</option>
+                      <option value="last_7_days">最近 7 天</option>
+                    </select>
+                  </div>
+                </div>
+                <div class="field">
+                  <label for="sched-mode">更新方式</label>
+                  <select id="sched-mode" class="ui-select">
+                    <option value="data_only" selected>仅刷新数据（确定性重算）</option>
+                    <option value="agentic_report">刷新数据并重新生成复盘报告</option>
+                  </select>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="modal-foot">
+            <button type="button" class="ui-button" data-variant="secondary" id="btn-cancel-publish">取消</button>
+            <button type="submit" class="ui-button" id="btn-confirm-publish">发布并启用定时更新</button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- ==================== RIGHT DRAWER: LINKED REPORT ==================== -->
+    <div class="drawer-backdrop" id="report-drawer" role="dialog" aria-modal="true" aria-labelledby="drawer-title">
+      <div class="drawer">
+        <div class="drawer-head">
+          <h2 id="drawer-title" style="margin:0;font-size:16px">2026-10 全渠道经营复盘报告</h2>
+          <button class="ui-button" data-variant="secondary" id="btn-close-drawer">关闭</button>
+        </div>
+        <div class="drawer-body">
+          <h4>核心结论</h4>
+          <p>
+            10 月总 GMV 达 <button class="chip cite" data-highlight="board-card-gmv">¥12,480,000</button>（+8.0%），扣除退货后净 ROI 为 <button class="chip cite" data-highlight="board-card-roi">2.64</button>，净毛利率 <button class="chip cite" data-highlight="board-card-margin">31.2%</button>。
+          </p>
+          <h4>异动归因</h4>
+          <p>
+            直营电商占比 48.0% 且净 ROI 稳定在 3.12；直播渠道退货率达 16.4%，带动整体退货率升至 <button class="chip cite" data-highlight="board-card-return">9.8%</button>。
+          </p>
+          <h4>建议动作</h4>
+          <ul>
+            <li>收紧直播渠道高退货 SKU 投放；</li>
+            <li>将直营电商复购权益延伸至门店渠道。</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+
+    <script>
+      const tabs = document.querySelectorAll(".proto-tab");
+      const scenes = document.querySelectorAll(".scene");
+      const navItems = document.querySelectorAll(".nav-item");
+
+      function switchScene(name) {
+        scenes.forEach((s) => s.classList.toggle("active", s.id === "scene-" + name));
+        tabs.forEach((t) => t.setAttribute("aria-selected", String(t.dataset.scene === name)));
+        navItems.forEach((n) => {
+          const active = n.dataset.nav === name;
+          n.classList.toggle("active", active);
+          if (n.classList.contains("nav-sub")) {
+            if (active) n.setAttribute("aria-current", "page");
+            else n.removeAttribute("aria-current");
+          }
+        });
+      }
+
+      tabs.forEach((t) => t.addEventListener("click", () => switchScene(t.dataset.scene)));
+      navItems.forEach((n) =>
+        n.addEventListener("click", () => {
+          switchScene(n.dataset.nav);
+        }),
+      );
+      document.querySelectorAll("[data-jump]").forEach((btn) =>
+        btn.addEventListener("click", () => switchScene(btn.dataset.jump)),
+      );
+
+      // Citation highlight
+      document.querySelectorAll("[data-highlight]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const target = document.getElementById(btn.dataset.highlight);
+          if (!target) return;
+          if (btn.dataset.highlight.startsWith("board-")) {
+            document.getElementById("report-drawer").classList.remove("open");
+            switchScene("boards");
+          }
+          target.classList.add("highlight");
+          target.scrollIntoView({ behavior: "smooth", block: "center" });
+          setTimeout(() => target.classList.remove("highlight"), 1600);
+        });
+      });
+
+      // Unified Publish Modal
+      const publishModal = document.getElementById("publish-modal");
+      const btnOpenPublish = document.getElementById("btn-open-publish-modal");
+      const enableSched = document.getElementById("enable-schedule-check");
+      const schedFields = document.getElementById("schedule-fields");
+      const btnConfirmPublish = document.getElementById("btn-confirm-publish");
+
+      function syncScheduleToggle() {
+        const on = enableSched.checked;
+        schedFields.style.display = on ? "flex" : "none";
+        btnConfirmPublish.textContent = on ? "发布并启用定时更新" : "确认发布";
+      }
+      enableSched.addEventListener("change", syncScheduleToggle);
+      syncScheduleToggle();
+
+      const openPublishModal = () => {
+        publishModal.classList.add("open");
+        document.getElementById("board-name-input").focus();
+      };
+      const closePublishModal = () => publishModal.classList.remove("open");
+
+      btnOpenPublish.addEventListener("click", openPublishModal);
+      document.getElementById("btn-close-publish").addEventListener("click", closePublishModal);
+      document.getElementById("btn-cancel-publish").addEventListener("click", closePublishModal);
+      publishModal.addEventListener("click", (e) => {
+        if (e.target === publishModal) closePublishModal();
+      });
+
+      document.getElementById("publish-form").addEventListener("submit", (e) => {
+        e.preventDefault();
+        const name = document.getElementById("board-name-input").value.trim();
+        document.getElementById("board-instance").textContent = name;
+        document.getElementById("board-heading").textContent = name;
+        document.getElementById("board-category").textContent =
+          document.getElementById("board-group-select").selectedOptions[0].textContent;
+        const schedOn = enableSched.checked;
+        const freqText = document.getElementById("sched-freq").selectedOptions[0].textContent;
+        closePublishModal();
+        btnOpenPublish.textContent = "已发布 · 查看看板 →";
+        btnOpenPublish.onclick = () => switchScene("boards");
+        document.getElementById("chat-publish-hint").textContent = schedOn
+          ? `已发布，已启用「${freqText}」自动更新`
+          : "已发布（静态快照）";
+        const toast = document.getElementById("published-toast");
+        document.getElementById("published-toast-text").textContent = schedOn
+          ? `看板「${name}」已发布，定时更新（${freqText}）已启用。`
+          : `看板「${name}」已发布。`;
+        toast.style.display = "flex";
+      });
+
+      // Board Role & State Simulator
+      const roleSim = document.getElementById("role-sim");
+      const btnRefresh = document.getElementById("btn-refresh-board");
+      const driftBanner = document.getElementById("drift-banner");
+
+      roleSim.addEventListener("change", () => {
+        const mode = roleSim.value;
+        btnRefresh.style.display = mode === "viewer" ? "none" : "inline-flex";
+        driftBanner.style.display = mode === "drift" ? "flex" : "none";
+        const redacted = mode === "revoked";
+        ["board-card-roi", "board-card-margin", "board-card-combo"].forEach((id) => {
+          const el = document.getElementById(id);
+          el.querySelector(".normal-content").style.display = redacted ? "none" : "block";
+          el.querySelector(".redacted-box").style.display = redacted ? "flex" : "none";
+        });
+      });
+
+      // Refresh Button
+      let refreshCount = 0;
+      btnRefresh.addEventListener("click", () => {
+        btnRefresh.disabled = true;
+        btnRefresh.textContent = "更新中…";
+        setTimeout(() => {
+          refreshCount += 1;
+          document.getElementById("snap-ver-label").textContent = "刚刚更新";
+          btnRefresh.disabled = false;
+          btnRefresh.textContent = "刷新数据";
+          const b = document.getElementById("refresh-banner");
+          document.getElementById("refresh-banner-text").textContent = "数据已更新并核验通过。";
+          b.style.display = "flex";
+        }, 550);
+      });
+
+      // Report Space Tabs
+      document.querySelectorAll("[data-rtab]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          document.querySelectorAll("[data-rtab]").forEach((b) => b.classList.remove("active"));
+          btn.classList.add("active");
+          const kind = btn.dataset.rtab;
+          document.querySelectorAll("#report-list article").forEach((card) => {
+            card.style.display = kind === "all" || card.dataset.rtype === kind ? "block" : "none";
+          });
+        });
+      });
+
+      // Report Drawer
+      const drawer = document.getElementById("report-drawer");
+      const openDrawer = () => drawer.classList.add("open");
+      const closeDrawer = () => drawer.classList.remove("open");
+      document.getElementById("btn-open-report-drawer").addEventListener("click", openDrawer);
+      document.getElementById("btn-read-report-from-space").addEventListener("click", openDrawer);
+      document.getElementById("btn-read-report-2").addEventListener("click", openDrawer);
+      document.getElementById("btn-close-drawer").addEventListener("click", closeDrawer);
+      drawer.addEventListener("click", (e) => {
+        if (e.target === drawer) closeDrawer();
+      });
+      document.addEventListener("keydown", (e) => {
+        if (e.key === "Escape") {
+          closeDrawer();
+          closePublishModal();
+        }
+      });
+    </script>
+  </body>
+</html>

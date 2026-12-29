@@ -254,6 +254,10 @@ def registration(
             )
             return ExecutionReceipt(context.call_id, "error", "confirmed", payload)
         if result.stored is not None:
+            if context.skills and payload.get("ref") and payload.get("complete"):
+                context.skills.table_sources[payload["ref"]] = AuthorizedInput(
+                    context.run_id, context.owner, payload, revalidate, witness, args
+                )
             # 预览只供定位，不把它登记成可用于全量计算的 Python 输入或指标回执。
             shown = len(payload["preview"])
             finished = (
@@ -296,7 +300,7 @@ def registration(
             for dep in result.metadata_refs or (witness,):
                 await finish_local_read(asyncio.to_thread(record_source, journal, dep))
         context.sources[payload["resultId"]] = AuthorizedInput(
-            context.run_id, context.owner, payload, revalidate
+            context.run_id, context.owner, payload, revalidate, result.source_ref or witness, args
         )
         # 极短的数值行可能在 2 KiB 内超过公开事件上限，仅裁剪事件中的展示副本。
         view = result

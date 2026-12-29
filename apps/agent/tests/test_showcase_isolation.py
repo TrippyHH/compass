@@ -125,6 +125,7 @@ def test_production_wheel_excludes_showcases(tmp_path):
     assert tools == {
         "todo_write",
         "load_skill",
+        "run_skill_script",
         "tool_search",
         "final_answer",
         "report_to_parent",

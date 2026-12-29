@@ -32,6 +32,12 @@ def parts(body):
 
 def validate_template(path, body, allowed=None):
     validate_body(body)
+    from compass_agent.promptops.catalog import bundled, readonly_skill
+
+    if readonly_skill(path):
+        if bundled().get(path) != body:
+            raise PromptError("invalid_asset", "内置看板技能只读。")
+        return []
     if path.endswith(".json"):
         from compass_agent.promptops.structured import validate_members
 

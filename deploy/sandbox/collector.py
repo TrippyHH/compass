@@ -45,7 +45,12 @@ if len(sys.argv) > 1 and sys.argv[1] == "clean":
     clean("/workspace")
     print(json.dumps({"clean": not any(os.scandir("/workspace"))}))
 else:
-    result = {"result": json.loads(read("result.json", 64 * 1024)), "chart": None}
+    result = {
+        "result": json.loads(
+            read("result.json", 1024 * 1024 if sys.argv[1:] == ["skill"] else 64 * 1024)
+        ),
+        "chart": None,
+    }
     try:
         result["chart"] = base64.b64encode(read("chart.png", 512 * 1024)).decode()
     except FileNotFoundError:

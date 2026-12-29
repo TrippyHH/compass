@@ -33,10 +33,10 @@ group("contextops", "ContextOps 控制台", "workspace", undefined, [
   ["admin-contextops", "ContextOps 控制台", "admin/contextops", "implemented"],
 ]);
 group("reports", "报告空间", "workspace", "module.reports", [
-  ["reports-all", "全部产物", "reports"],
-  ["reports-documents", "分析报告", "reports/reports"],
-  ["reports-charts", "图表与视图", "reports/charts"],
-  ["reports-data", "数据结果", "reports/data"],
+  ["reports-all", "全部产物", "reports", "implemented"],
+  ["reports-documents", "分析报告", "reports/reports", "implemented"],
+  ["reports-charts", "图表与视图", "reports/charts", "implemented"],
+  ["reports-data", "数据结果", "reports/data", "implemented"],
 ]);
 group("plugins", "插件", "workspace", "module.plugins", [
   ["plugins-all", "全部插件", "plugins", "implemented"],
@@ -53,9 +53,10 @@ group("automations", "定时任务", "workspace", "module.automations", [
   ["automations-history", "执行记录", "automations/history", "implemented"],
 ]);
 group("boards", "看板", "workspace", "module.boards", [
-  ["boards-overview", "经营总览", "boards/overview"],
-  ["boards-channels", "渠道表现", "boards/channels"],
-  ["boards-inventory", "库存健康", "boards/inventory"],
+  ["boards-all", "全部看板", "boards", "implemented"],
+  ["boards-overview", "经营总览", "boards/overview", "implemented"],
+  ["boards-channels", "渠道表现", "boards/channels", "implemented"],
+  ["boards-inventory", "库存健康", "boards/inventory", "implemented"],
 ]);
 group("admin-overview", "控制总览", "tenant", "module.admin.overview", [
   ["admin-overview", "控制总览", "admin/overview", "implemented"],

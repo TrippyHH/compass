@@ -876,6 +876,25 @@ class RuntimeStore:
                         else "failed",
                     ),
                 ]
+            if status == "completed" and tx.get_bind().dialect.name == "postgresql":
+                from compass_agent.dashboards.evolution import enqueue
+                from compass_agent.schemas import TenantScope
+
+                user = tx.get(AgentMessage, uuid5(run.id, "user"))
+                text = (user.public_content or {}).get("text", "") if user else ""
+                if any(
+                    word in text for word in ("看板", "渠道", "双轴", "复盘", "ROI", "校验容差")
+                ):
+                    ctx = TrustedContext(
+                        actor_user_id=session.owner_user_id,
+                        purpose="chat",
+                        scope=TenantScope(
+                            kind="tenant",
+                            tenant_id=session.tenant_id,
+                            workspace_id=session.workspace_id,
+                        ),
+                    )
+                    enqueue(tx, ctx, run.id, text)
             if status == "completed" and drafts:
                 from compass_agent.runtime.resources import draft_event
 

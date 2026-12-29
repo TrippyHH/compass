@@ -1,0 +1,3 @@
+scripts:
+  - build_dashboard_bundle.py
+  - validate_dashboard_and_report.py

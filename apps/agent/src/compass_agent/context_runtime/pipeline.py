@@ -351,11 +351,14 @@ def prepare_input(
                 permitted.add("tool_search")
         else:
             plugin_pool = None
+        permitted.discard("run_skill_script")
         permitted.discard("load_skill")
         if skills and skills.packages and actual_phase == "work" and "load_skill" in available:
             if not skills.still_allowed(grants, database_read=bool(current)):
                 raise ModelError("context_access_changed", 403)
             permitted.add("load_skill")
+            if "run_skill_script" in available and grants.get("python_analysis"):
+                permitted.add("run_skill_script")
             skills.freeze(ctx.scene, ctx.task, permitted)
         candidates = [d for d in draft.tools if d.function.name in permitted]
         assembly = ToolAssembler().assemble(

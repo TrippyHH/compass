@@ -1,7 +1,9 @@
 """在发布完整候选代次时验证内置技能，不信任草稿声明的路径和能力。"""
 
+import hashlib
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, field
+from importlib.resources import files as resources
 from typing import Annotated, Literal
 
 import yaml
@@ -60,6 +62,7 @@ class Skill:
     meta: SkillManifest
     body: str
     files: dict[str, str]
+    signatures: dict[str, str] = field(default_factory=dict)
 
     def l1(self):
         return f"{self.meta.id} {self.meta.summary}。{self.meta.when_to_use}"
@@ -96,7 +99,32 @@ def parse_one(slug, files):
     if canonical(meta.id) != skill_id:
         raise ValueError("id 与目录不符")
     meta.id = skill_id
-    if set(meta.recommended_tools) - {s.name for s in TOOLS}:
+    signatures = {}
+    if slug == "executive_dashboard_and_report":
+        # 以随安装包发布的只读内核为信任根，不能执行编辑器或数据库内的同名替代品。
+        root = resources("compass_agent").joinpath("prompts", "skills", slug)
+        for name in (
+            "skill.yaml",
+            "assets/component-catalog.json",
+            "assets/templates/default.json",
+            "scripts/build_dashboard_bundle.py",
+            "scripts/validate_dashboard_and_report.py",
+            "SKILL.md",
+            "references/dashboard_patterns.md",
+        ):
+            expected = root.joinpath(*name.split("/")).read_bytes().decode()
+            actual = content if name == "SKILL.md" else files.get(name, "")
+            if actual.replace("\r\n", "\n") != expected.replace("\r\n", "\n"):
+                raise ValueError("只读内核内容或签名不符")
+            if not name.endswith(".md"):
+                files.pop(name)
+            if name.startswith("scripts/"):
+                signatures[name.split("/")[1]] = hashlib.sha256(actual.encode()).hexdigest()
+    if (
+        set(meta.recommended_tools)
+        - {s.name for s in TOOLS}
+        - ({"run_skill_script"} if signatures else set())
+    ):
         raise ValueError("recommended_tools 含未注册工具")
     if len(meta.summary.encode()) > 210 or len(body.encode()) > 6600 or not body.strip():
         raise ValueError("summary 或 SKILL.md 正文不满足 Token 限制")
@@ -137,7 +165,7 @@ def parse_one(slug, files):
 
     for name in graph:
         visit(name, set())
-    return Skill(meta, body.strip(), files)
+    return Skill(meta, body.strip(), files, signatures)
 
 
 def parse_packages(files: dict[str, str]) -> dict[str, Skill]:

@@ -203,6 +203,11 @@ def validate_document(path: str, body: str) -> dict:
 
             if shape(document) != shape(expected):
                 raise PromptError("invalid_asset", "须保留已登记的字段，内容使用字符串。")
+        elif path.startswith("skills/executive_dashboard_and_report/assets/"):
+            from compass_agent.promptops.catalog import bundled
+
+            if bundled().get(path) != body:
+                raise PromptError("invalid_asset", "内置看板资产只读。")
         elif path.endswith(".json"):
             raise PromptError("unregistered_asset", "结构化资产须先在代码中登记。")
     return document

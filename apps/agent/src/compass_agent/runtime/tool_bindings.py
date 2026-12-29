@@ -162,6 +162,10 @@ class RunToolBindings:
             from compass_agent.tools.catalog import skill_registration
 
             entries.append(skill_registration(self.skills))
+            if self.loader.sandbox and any(p.signatures for p in self.skills.packages.values()):
+                from compass_agent.tools.catalog import script_registration
+
+                entries.append(script_registration(self.skills, self.loader.sandbox))
         self.pool = getattr(current_execution.get(), "plugin_pool", None)
         if self.pool and self.pool.items:
             entries.append(search_registration(self.pool))
@@ -574,6 +578,14 @@ class RunToolBindings:
                 action = next(c.function.name for c in step.tool_calls if c.id == result.call_id)
                 if action == "load_skill" and isinstance(payload, dict):
                     self.skills.restore(payload)
+                elif action == "run_skill_script" and isinstance(payload, dict):
+                    self.skills.receipt = payload.get("validation_receipt")
+                    if payload.get("errors"):
+                        self.skills.failures += 1
+                        self.skills.rejection = "、".join(
+                            f"{e['card_id']}（{e['code']}）{e['suggestion']}"
+                            for e in payload["errors"][:3]
+                        )
                 elif not isinstance(payload, dict) or payload.get("status") not in {
                     "error",
                     "rejected",

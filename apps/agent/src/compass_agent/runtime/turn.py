@@ -306,6 +306,13 @@ class RuntimeTurn(AgentExecutor):
                             ),
                         )
                         return RepeatStep()
+                    # 不带匹配回执时禁止进入自由交付阶段，避免模型自行宣称已核验或导出附件。
+                    if blocked := skills.blocked_delivery():
+                        return RunCompleted(
+                            status="completed",
+                            finalAnswer=blocked,
+                            file=AnalysisFileNone(status="none"),
+                        )
                 mode = args["mode"]
                 artifact = args.get("artifactFormat")
                 evidence = ordered_evidences(state)

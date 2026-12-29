@@ -863,6 +863,108 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/dashboards": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Listing */
+        get: operations["listing_v1_dashboards_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/dashboards/drafts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Drafts */
+        get: operations["drafts_v1_dashboards_drafts_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/dashboards/publish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Publish */
+        post: operations["publish_v1_dashboards_publish_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/dashboards/{key}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Board */
+        get: operations["board_v1_dashboards__key__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/dashboards/{key}/query": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Query Board */
+        post: operations["query_board_v1_dashboards__key__query_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/dashboards/{key}/refresh": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Refresh Board */
+        post: operations["refresh_board_v1_dashboards__key__refresh_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/data/connections": {
         parameters: {
             query?: never;
@@ -1688,6 +1790,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/reports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Archive */
+        get: operations["archive_v1_reports_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/reports/{key}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Report */
+        get: operations["read_report_v1_reports__key__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/semantic/suggestions": {
         parameters: {
             query?: never;
@@ -1716,6 +1852,58 @@ export interface paths {
         put?: never;
         /** Binding Trial */
         post: operations["binding_trial_v1_semantic_trial_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/skills/executive_dashboard_and_report/learned": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Learned */
+        get: operations["learned_v1_skills_executive_dashboard_and_report_learned_get"];
+        /** Edit */
+        put: operations["edit_v1_skills_executive_dashboard_and_report_learned_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/skills/executive_dashboard_and_report/learned/rollback": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Rollback */
+        post: operations["rollback_v1_skills_executive_dashboard_and_report_learned_rollback_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/skills/executive_dashboard_and_report/scripts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Scripts */
+        get: operations["scripts_v1_skills_executive_dashboard_and_report_scripts_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -3096,6 +3284,118 @@ export interface components {
             /** Version */
             version: number;
         };
+        /** DashboardCard */
+        DashboardCard: {
+            /**
+             * Axis
+             * @enum {string}
+             */
+            axis: "single" | "dual";
+            /** Dataset Id */
+            dataset_id: string;
+            /** Delta */
+            delta: number | null;
+            /** Dimension */
+            dimension: string;
+            /**
+             * Format
+             * @enum {string}
+             */
+            format: "number" | "percent";
+            /** Id */
+            id: string;
+            /**
+             * Masked
+             * @default false
+             */
+            masked: boolean;
+            /** Metric */
+            metric: string;
+            /**
+             * Polarity
+             * @enum {string}
+             */
+            polarity: "up_good" | "down_good";
+            /**
+             * Secondary
+             * @default null
+             */
+            secondary: string | null;
+            /** Series */
+            series: components["schemas"]["DashboardPoint"][];
+            /**
+             * Span
+             * @enum {integer}
+             */
+            span: 3 | 6 | 12;
+            /** Title */
+            title: string;
+            /**
+             * Type
+             * @enum {string}
+             */
+            type: "kpi_card" | "dual_axis_combo" | "trend_line" | "stacked_composition" | "ranking_table";
+            /** Unit */
+            unit: string;
+            /** Value */
+            value: number | null;
+        };
+        /** DashboardDetail */
+        DashboardDetail: {
+            /** Callouts */
+            callouts: components["schemas"]["DashboardNote"][];
+            /** Can Write */
+            can_write: boolean;
+            /** Cards */
+            cards: components["schemas"]["DashboardCard"][];
+            /**
+             * Category
+             * @enum {string}
+             */
+            category: "overview" | "channels" | "inventory" | "custom";
+            /**
+             * Daily
+             * @default false
+             */
+            daily: boolean;
+            /**
+             * Days
+             * @default 30
+             */
+            days: number;
+            /**
+             * Excerpt
+             * @default
+             */
+            excerpt: string;
+            /** Filters */
+            filters: {
+                [key: string]: string[];
+            };
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Published At */
+            published_at: string | null;
+            /** Refresh Health */
+            refresh_health: string;
+            /** Refreshed At */
+            refreshed_at: string | null;
+            /** Report Id */
+            report_id: string | null;
+            /**
+             * Source Session Id
+             * Format: uuid
+             */
+            source_session_id: string;
+            summary: components["schemas"]["DashboardSummary"];
+            /** Title */
+            title: string;
+            /** Warnings */
+            warnings: string[];
+        };
         /** DashboardDocumentV1 */
         DashboardDocumentV1: {
             /** Asof */
@@ -3111,6 +3411,174 @@ export interface components {
             title: string;
             /** Widgets */
             widgets: components["schemas"]["DashboardWidget"][];
+        };
+        /** DashboardDrafts */
+        DashboardDrafts: {
+            /** Can Write */
+            can_write: boolean;
+            /**
+             * Evolution
+             * @default null
+             */
+            evolution: string | null;
+            /** Items */
+            items: components["schemas"]["DashboardDetail"][];
+        };
+        /** DashboardItem */
+        DashboardItem: {
+            /** Can Write */
+            can_write: boolean;
+            /**
+             * Category
+             * @enum {string}
+             */
+            category: "overview" | "channels" | "inventory" | "custom";
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Published At */
+            published_at: string | null;
+            /** Refresh Health */
+            refresh_health: string;
+            /** Refreshed At */
+            refreshed_at: string | null;
+            /** Report Id */
+            report_id: string | null;
+            /**
+             * Source Session Id
+             * Format: uuid
+             */
+            source_session_id: string;
+            summary: components["schemas"]["DashboardSummary"];
+            /** Title */
+            title: string;
+        };
+        /** DashboardList */
+        DashboardList: {
+            /** Can Write */
+            can_write: boolean;
+            /** Items */
+            items: components["schemas"]["DashboardItem"][];
+        };
+        /** DashboardNote */
+        DashboardNote: {
+            /** Card Id */
+            card_id: string;
+            /** Text */
+            text: string;
+        };
+        /** DashboardPoint */
+        DashboardPoint: {
+            /** Label */
+            label: string;
+            /**
+             * Secondary
+             * @default null
+             */
+            secondary: number | null;
+            /**
+             * Share
+             * @default null
+             */
+            share: number | null;
+            /** Value */
+            value: number;
+        };
+        /** DashboardPublish */
+        DashboardPublish: {
+            /**
+             * Benchmark
+             * @default false
+             */
+            benchmark: boolean;
+            /**
+             * Category
+             * @enum {string}
+             */
+            category: "overview" | "channels" | "inventory" | "custom";
+            /**
+             * Daily
+             * @default false
+             */
+            daily: boolean;
+            /**
+             * Draft Id
+             * Format: uuid
+             */
+            draft_id: string;
+            /**
+             * Save Report
+             * @default true
+             */
+            save_report: boolean;
+            /** Title */
+            title: string;
+        };
+        /** DashboardQuery */
+        DashboardQuery: {
+            /**
+             * Days
+             * @default 30
+             * @enum {integer}
+             */
+            days: 7 | 30 | 90 | 365;
+            /**
+             * End
+             * @default null
+             */
+            end: string | null;
+            /** Filters */
+            filters?: {
+                [key: string]: string;
+            };
+            /**
+             * Start
+             * @default null
+             */
+            start: string | null;
+        };
+        /** DashboardSpec */
+        DashboardSpec: {
+            /** Callouts */
+            callouts: components["schemas"]["DashboardNote"][];
+            /** Cards */
+            cards: components["schemas"]["DashboardCard"][];
+            /**
+             * Category
+             * @enum {string}
+             */
+            category: "overview" | "channels" | "inventory" | "custom";
+            /**
+             * Columns
+             * @constant
+             */
+            columns: 12;
+            /**
+             * Comparison
+             * @enum {string}
+             */
+            comparison: "previous" | "yoy";
+            /** Days */
+            days: number;
+            /** End */
+            end: string | null;
+            /** Filters */
+            filters: {
+                [key: string]: string;
+            };
+            /** Start */
+            start: string | null;
+            /** Title */
+            title: string;
+        };
+        /** DashboardSummary */
+        DashboardSummary: {
+            /** Label */
+            label: string;
+            /** Value */
+            value: number | null;
         };
         /** DashboardWidget */
         DashboardWidget: {
@@ -3911,6 +4379,22 @@ export interface components {
         KnowledgeEmbeddings: {
             /** Vectors */
             vectors: number[][];
+        };
+        /** LearnedEdit */
+        LearnedEdit: {
+            /** Content */
+            content: string;
+            /** Expected Version */
+            expected_version: number;
+            /** File Key */
+            file_key: string;
+        };
+        /** LearnedRollback */
+        LearnedRollback: {
+            /** File Key */
+            file_key: string;
+            /** Version No */
+            version_no: number;
         };
         /** MainModelSelection */
         MainModelSelection: {
@@ -5504,6 +5988,93 @@ export interface components {
         };
         /** @enum {string} */
         ReliabilityScenario: "success" | "rate_limit" | "unavailable" | "exhausted" | "authentication" | "timeout" | "interrupted" | "schema_invalid" | "cancel" | "concurrency" | "cleanup_failed";
+        /** ReportDetail */
+        ReportDetail: {
+            /** Cards */
+            cards: components["schemas"]["DashboardCard"][];
+            /**
+             * Category
+             * @enum {string}
+             */
+            category: "overview" | "channels" | "inventory" | "custom";
+            /**
+             * Dashboard Id
+             * Format: uuid
+             */
+            dashboard_id: string;
+            /** Excerpt */
+            excerpt: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "reports" | "charts" | "data";
+            /** Markdown Body */
+            markdown_body: string;
+            /** Masked */
+            masked: boolean;
+            /**
+             * Published At
+             * Format: date-time
+             */
+            published_at: string;
+            /**
+             * Source Session Id
+             * Format: uuid
+             */
+            source_session_id: string;
+            /** Title */
+            title: string;
+        };
+        /** ReportItem */
+        ReportItem: {
+            /**
+             * Category
+             * @enum {string}
+             */
+            category: "overview" | "channels" | "inventory" | "custom";
+            /**
+             * Dashboard Id
+             * Format: uuid
+             */
+            dashboard_id: string;
+            /** Excerpt */
+            excerpt: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "reports" | "charts" | "data";
+            /**
+             * Published At
+             * Format: date-time
+             */
+            published_at: string;
+            /**
+             * Source Session Id
+             * Format: uuid
+             */
+            source_session_id: string;
+            /** Title */
+            title: string;
+        };
+        /** ReportList */
+        ReportList: {
+            /** Items */
+            items: components["schemas"]["ReportItem"][];
+            /** Total */
+            total: number;
+        };
         /** RetailConnectionFields */
         RetailConnectionFields: {
             /** Database Name */
@@ -7528,7 +8099,7 @@ export interface components {
              * Purpose
              * @enum {string}
              */
-            purpose: "manage" | "test" | "chat" | "module_read" | "knowledge_manage" | "data_manage" | "mcp_manage" | "plugin_use" | "plugin_review" | "runtime_diagnostics" | "runtime_usage" | "contextops_admin" | "schedule_manage" | "schedule_owner" | "schedule_run" | "promptops_manage";
+            purpose: "manage" | "test" | "chat" | "module_read" | "asset_read" | "knowledge_manage" | "data_manage" | "mcp_manage" | "plugin_use" | "plugin_review" | "runtime_diagnostics" | "runtime_usage" | "contextops_admin" | "schedule_manage" | "schedule_owner" | "schedule_run" | "promptops_manage";
             /** Scope */
             scope: components["schemas"]["PlatformScope"] | components["schemas"]["TenantScope"];
         };
@@ -10135,6 +10706,220 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ContextSnapshotView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    listing_v1_dashboards_get: {
+        parameters: {
+            query?: {
+                category?: ("overview" | "channels" | "inventory" | "custom") | null;
+            };
+            header?: {
+                authorization?: string | null;
+                "x-compass-context"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DashboardList"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    drafts_v1_dashboards_drafts_get: {
+        parameters: {
+            query: {
+                run_id: string;
+            };
+            header?: {
+                authorization?: string | null;
+                "x-compass-context"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DashboardDrafts"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    publish_v1_dashboards_publish_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-compass-context"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DashboardPublish"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DashboardDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    board_v1_dashboards__key__get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-compass-context"?: string | null;
+            };
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DashboardDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    query_board_v1_dashboards__key__query_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-compass-context"?: string | null;
+            };
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DashboardQuery"] | null;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DashboardDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    refresh_board_v1_dashboards__key__refresh_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-compass-context"?: string | null;
+            };
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["DashboardQuery"] | null;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DashboardDetail"];
                 };
             };
             /** @description Validation Error */
@@ -14696,6 +15481,79 @@ export interface operations {
             };
         };
     };
+    archive_v1_reports_get: {
+        parameters: {
+            query?: {
+                kind?: "all" | "reports" | "charts" | "data";
+                q?: string;
+                page?: number;
+                category?: ("overview" | "channels" | "inventory" | "custom") | null;
+            };
+            header?: {
+                authorization?: string | null;
+                "x-compass-context"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportList"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_report_v1_reports__key__get: {
+        parameters: {
+            query?: {
+                kind?: "reports" | "charts" | "data";
+            };
+            header?: {
+                authorization?: string | null;
+                "x-compass-context"?: string | null;
+            };
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     suggestions_v1_semantic_suggestions_post: {
         parameters: {
             query?: never;
@@ -14818,6 +15676,142 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ModelErrorResponse"];
+                };
+            };
+        };
+    };
+    learned_v1_skills_executive_dashboard_and_report_learned_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-compass-context"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    edit_v1_skills_executive_dashboard_and_report_learned_put: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-compass-context"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LearnedEdit"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    rollback_v1_skills_executive_dashboard_and_report_learned_rollback_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-compass-context"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LearnedRollback"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    scripts_v1_skills_executive_dashboard_and_report_scripts_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-compass-context"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

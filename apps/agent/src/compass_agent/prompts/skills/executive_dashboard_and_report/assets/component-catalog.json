@@ -1,0 +1,9 @@
+{
+  "components": [
+    "kpi_card",
+    "dual_axis_combo",
+    "trend_line",
+    "stacked_composition",
+    "ranking_table"
+  ]
+}

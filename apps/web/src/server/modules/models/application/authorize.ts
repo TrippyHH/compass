@@ -12,6 +12,7 @@ export type ModelScope =
       purpose:
         | "chat"
         | "module_read"
+        | "asset_read"
         | "knowledge_manage"
         | "data_manage"
         | "mcp_manage"
@@ -46,7 +47,10 @@ export function createModelAuthorizer(ctx: ModelAccessContext) {
     if (workspace.tenantId !== request.tenantId || workspace.status !== "active")
       reject("forbidden");
     const scope = { tenantId: request.tenantId, workspaceId: request.workspaceId };
-    if (request.purpose === "contextops_admin") {
+    if (request.purpose === "asset_read") {
+      // 模块细分由 Agent 按实际路由向授权服务复核，此处只签发工作区身份。
+      if (!access.memberId && !actor.isPlatformAdmin) reject("forbidden");
+    } else if (request.purpose === "contextops_admin") {
       if (!actor.isPlatformAdmin) reject("forbidden");
     } else if (request.purpose === "runtime_usage") {
       if (access.role !== "admin" || !access.memberId) reject("forbidden");

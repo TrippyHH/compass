@@ -64,6 +64,11 @@ export default async function Page({
         "toLocal",
       ]);
       const pageId = matchPage(path)?.page.id;
+      if (pageId?.startsWith("boards-") || pageId?.startsWith("reports-")) {
+        const key = pageId.startsWith("boards-") ? "boardId" : "reportId";
+        allowed.add(key);
+        if (search[key] !== undefined) uuid.parse(search[key]);
+      }
       if (pageId === "data-metrics") {
         allowed.add("asset");
         if (search.asset !== undefined) uuid.parse(search.asset);

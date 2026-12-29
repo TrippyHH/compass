@@ -61,6 +61,7 @@ class TrustedContext(StrictModel):
         "test",
         "chat",
         "module_read",
+        "asset_read",
         "knowledge_manage",
         "data_manage",
         "mcp_manage",
@@ -3000,3 +3001,144 @@ class PluginItem(PluginModel):
 
 class PluginList(PluginModel):
     items: list[PluginItem]
+
+
+# 看板使用封闭组件集合。任何位置都不允许携带可执行配置。
+DashboardCategory = Literal["overview", "channels", "inventory", "custom"]
+DashboardType = Literal[
+    "kpi_card", "dual_axis_combo", "trend_line", "stacked_composition", "ranking_table"
+]
+DashboardKey = Annotated[str, Field(pattern=r"^[a-zA-Z0-9_-]{1,64}$")]
+DashboardLabel = Annotated[str, Field(min_length=1, max_length=160, pattern=r"^[^<>\r\n]+$")]
+
+
+class DashboardPoint(StrictModel):
+    label: str
+    value: float
+    secondary: float | None = None
+    share: float | None = None
+
+
+class DashboardCard(StrictModel):
+    id: DashboardKey
+    title: DashboardLabel
+    type: DashboardType
+    dataset_id: str
+    metric: DashboardKey
+    dimension: DashboardKey
+    secondary: DashboardKey | None = None
+    axis: Literal["single", "dual"]
+    polarity: Literal["up_good", "down_good"]
+    unit: DashboardLabel
+    format: Literal["number", "percent"]
+    span: Literal[3, 6, 12]
+    value: float | None
+    delta: float | None
+    series: list[DashboardPoint]
+    masked: bool = False
+
+
+class DashboardNote(StrictModel):
+    card_id: DashboardKey
+    text: str = Field(max_length=1024)
+
+
+class DashboardSpec(StrictModel):
+    title: DashboardLabel
+    category: DashboardCategory
+    days: int = Field(ge=1, le=365)
+    start: date | None
+    end: date | None
+    comparison: Literal["previous", "yoy"]
+    columns: Literal[12]
+    filters: dict[str, str]
+    cards: list[DashboardCard] = Field(min_length=1, max_length=24)
+    callouts: list[DashboardNote] = Field(max_length=24)
+
+
+class DashboardQuery(StrictModel):
+    days: Literal[7, 30, 90, 365] = 30
+    filters: dict[DashboardKey, DashboardLabel] = Field(default_factory=dict, max_length=8)
+    start: date | None = None
+    end: date | None = None
+
+
+class DashboardPublish(StrictModel):
+    draft_id: UUID
+    title: DashboardLabel
+    category: DashboardCategory
+    daily: bool = False
+    save_report: bool = True
+    benchmark: bool = False
+
+
+class DashboardSummary(StrictModel):
+    label: str
+    value: float | None
+
+
+class DashboardItem(StrictModel):
+    id: UUID
+    title: str
+    category: DashboardCategory
+    refresh_health: str
+    refreshed_at: datetime | None
+    published_at: datetime | None
+    source_session_id: UUID
+    report_id: UUID | None
+    summary: DashboardSummary
+    can_write: bool
+
+
+class DashboardDetail(DashboardItem):
+    cards: list[DashboardCard]
+    callouts: list[DashboardNote]
+    filters: dict[str, list[str]]
+    warnings: list[str]
+    excerpt: str = ""
+    daily: bool = False
+    days: int = 30
+
+
+class DashboardList(StrictModel):
+    items: list[DashboardItem]
+    can_write: bool
+
+
+class DashboardDrafts(StrictModel):
+    items: list[DashboardDetail]
+    can_write: bool
+    evolution: str | None = None
+
+
+class ReportItem(StrictModel):
+    id: UUID
+    title: str
+    category: DashboardCategory
+    kind: Literal["reports", "charts", "data"]
+    excerpt: str
+    dashboard_id: UUID
+    source_session_id: UUID
+    published_at: datetime
+
+
+class ReportDetail(ReportItem):
+    markdown_body: str
+    masked: bool
+    cards: list[DashboardCard]
+
+
+class ReportList(StrictModel):
+    items: list[ReportItem]
+    total: int
+
+
+class LearnedEdit(StrictModel):
+    file_key: str
+    content: str = Field(max_length=6000)
+    expected_version: int = Field(ge=1)
+
+
+class LearnedRollback(StrictModel):
+    file_key: str
+    version_no: int = Field(ge=1)

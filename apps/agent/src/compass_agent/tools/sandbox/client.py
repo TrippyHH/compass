@@ -161,6 +161,32 @@ class SandboxBackend:
         inputs = json_bytes(source.data)
         if len(inputs) > 128 * 1024 or len(code.encode()) > 16 * 1024:
             raise ToolRejected("sandbox_input_limit")
+        return await self._execute(context, inputs, code)
+
+    async def execute_skill(self, context, script, data, session):
+        from compass_agent.dashboards.evolution import SKILL
+        from compass_agent.settings import get_settings
+        from compass_agent.skills.bundle_sync import directory
+
+        key = "builtin:" + SKILL
+        if not self.skills_volume or key not in session.active:
+            raise ToolRejected("skill_not_available")
+        signatures = session.packages[key].signatures
+        if script not in signatures:
+            raise ToolRejected("invalid_skill_path")
+        inputs = json_bytes(data)
+        if len(inputs) > get_settings().compass_skill_script_input_max_bytes:
+            raise ToolRejected("sandbox_input_limit")
+        # 命令参数全部来自安装包白名单与冻结代次，不拼入模型传入的路径或 JSON。
+        flags = (
+            f" --skill {SKILL} --generation {directory(session.generation, session.digest)}"
+            f" --script {script} --sha256 {signatures[script]}"
+        )
+        if script == "validate_dashboard_and_report.py":
+            flags += " --builder-sha256 " + signatures["build_dashboard_bundle.py"]
+        return await self._execute(context, inputs, "", flags)
+
+    async def _execute(self, context, inputs, code, flags=""):
         context.require_running()
         attempt = uuid5(context.run_id, f"{context.step_id}:{context.call_id}")
         allocation = await self._begin_phase(
@@ -170,7 +196,7 @@ class SandboxBackend:
             context.step_id,
             context.call_id,
             attempt,
-            hashlib.sha256(inputs + code.encode()).hexdigest(),
+            hashlib.sha256(inputs + code.encode() + flags.encode()).hexdigest(),
         )
         sandbox = None
         status, reason = "error", "sandbox_failed"
@@ -197,7 +223,9 @@ class SandboxBackend:
                     ]
                 )
                 execution = await sandbox.commands.run(
-                    "/usr/local/bin/python /opt/compass/runner.py >/workspace/process.log 2>&1",
+                    "/usr/local/bin/python /opt/compass/runner.py"
+                    + flags
+                    + " >/workspace/process.log 2>&1",
                     opts=RunCommandOpts(
                         timeout=timedelta(seconds=min(20, context.control.remaining))
                     ),
@@ -241,11 +269,20 @@ class SandboxBackend:
         except StopRequested:
             raise PhaseCanceled(cleanup_confirmed=True) from None
         allocation = await self._begin_phase(self.allocations.phase, accepted, "collect")
-        receipt = await self._collect(allocation, context.control.remaining)
+        receipt = (
+            await self._collect_result(allocation, context.control.remaining, skill=True)
+            if flags
+            else await self._collect(allocation, context.control.remaining)
+        )
         return receipt
 
     async def _collect(
         self, allocation: Allocation, remaining: float, *, clean: bool = False
+    ) -> ExecutionReceipt:
+        return await self._collect_result(allocation, remaining, clean=clean)
+
+    async def _collect_result(
+        self, allocation: Allocation, remaining: float, *, clean: bool = False, skill: bool = False
     ) -> ExecutionReceipt:
         sandbox = None
         payload = None
@@ -259,7 +296,8 @@ class SandboxBackend:
                     allocation, read_only=not clean, remaining=remaining
                 )
                 execution = await sandbox.commands.run(
-                    "/usr/local/bin/python /opt/compass/collector.py" + (" clean" if clean else ""),
+                    "/usr/local/bin/python /opt/compass/collector.py"
+                    + (" clean" if clean else " skill" if skill else ""),
                     opts=RunCommandOpts(timeout=timedelta(seconds=min(10, remaining))),
                 )
                 if execution.error or execution.exit_code not in {0, None}:
@@ -276,7 +314,17 @@ class SandboxBackend:
                         name: base64.b64decode(value, validate=True)
                         for name, value in envelope.get("artifacts", {}).items()
                     }
-                    payload = bounded_payload(envelope["result"])
+                    if skill:
+                        from compass_agent.settings import get_settings
+
+                        payload = envelope["result"]
+                        if (
+                            len(json_bytes(payload))
+                            > get_settings().compass_skill_script_result_max_bytes
+                        ):
+                            raise ToolRejected(code)
+                    else:
+                        payload = bounded_payload(envelope["result"])
                     if envelope.get("chart") is not None:
                         file = base64.b64decode(envelope["chart"], validate=True)
                     elif envelope.get("chartRejected"):

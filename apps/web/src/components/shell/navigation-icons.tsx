@@ -68,6 +68,7 @@ export const secondaryIcons: Record<string, NavigationIconName> = {
   "automations-all": "clock",
   "automations-new": "plus",
   "automations-history": "clock",
+  "boards-all": "grid",
   "boards-overview": "grid",
   "boards-channels": "chart",
   "boards-inventory": "database",

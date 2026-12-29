@@ -276,7 +276,7 @@ def save_draft(tx, pointer, actor, data):
     historical = isinstance(data, dto.PromptDraftFromVersion)
     body = version_row(tx, path, data.version).body if historical else data.body
     catalog.validate_body(body, draft=True)
-    if path.endswith(".json"):
+    if path.endswith(".json") or catalog.readonly_skill(path):
         validate_template(path, body)
     row = tx.get(PromptFile, path)
     if (row.edit_rev if row else 0) != data.expected_edit_rev or (
@@ -398,7 +398,7 @@ def import_package(tx, pointer, actor, data):
             raise PromptError("missing_merge", f"{path} 缺少合并稿。")
         if choice != "online":
             catalog.validate_body(body, draft=True)
-            if path.endswith(".json"):
+            if path.endswith(".json") or catalog.readonly_skill(path):
                 validate_template(path, body)
         if choice == "online" and not row:
             counts["skipped"] += 1
@@ -460,7 +460,8 @@ def restore_consolidated(tx, snapshot_manifest, before, files):
         if path not in files:
             raise PromptError("sync_required", "请先同步当前部署的结构化资产。", 409)
         body = source
-        if path.endswith(".json"):
+        # 受签名保护的 JSON 必须保留原始字节，聚合转写会改变空白并使校验失败。
+        if path.endswith(".json") and not catalog.readonly_skill(path):
             document = parse(source)
             for legacy, member in MEMBERS.items():
                 if member["path"] == path and legacy in snapshot_manifest:

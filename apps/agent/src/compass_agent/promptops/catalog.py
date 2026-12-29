@@ -22,12 +22,25 @@ def canonical_hash(value) -> str:
     return digest_text(json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=False))
 
 
+def readonly_skill(path):
+    return path.startswith("skills/executive_dashboard_and_report/")
+
+
+def script_resource(path):
+    return bool(
+        re.fullmatch(
+            r"skills/executive_dashboard_and_report/(?:skill\.yaml|scripts/(?:build_dashboard_bundle|validate_dashboard_and_report)\.py)",
+            path,
+        )
+    )
+
+
 def normalize_path(value: str) -> str:
     path = unicodedata.normalize("NFC", value)
     if (
         not path
         or len(path) > 512
-        or not path.endswith((".md", ".json"))
+        or not (path.endswith((".md", ".json")) or script_resource(path))
         or "\\" in path
         or re.match(r"^[A-Za-z]:", path)
         or any(p in ("", ".", "..") for p in path.split("/"))
@@ -58,7 +71,9 @@ def bundled() -> dict[str, str]:
                 raise PromptError("invalid_package", "提示词包中含有符号链接。")
             if entry.is_dir():
                 visit(entry, path + "/")
-            elif entry.name.endswith((".md", ".json")) and entry.is_file():
+            elif (
+                entry.name.endswith((".md", ".json")) or script_resource(path)
+            ) and entry.is_file():
                 path = normalize_path(path)
                 if path.casefold() in portable:
                     raise PromptError("path_collision", "提示词包中的文件路径冲突。")

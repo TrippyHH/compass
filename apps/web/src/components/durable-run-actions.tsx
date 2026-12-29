@@ -1,4 +1,5 @@
 "use client";
+import { Preview } from "@/features/dashboards/page";
 import Image from "next/image";
 import { GoalContractDetails } from "./analysis-goal-panel";
 import { SemanticChoiceCard } from "@/features/semantic/choice-card";
@@ -180,6 +181,7 @@ export function DurableRunActions({
         </details>
       )}
       {children}
+      {value?.status === "completed" && <Preview key={run.runId} scope={scope} run={run.runId} />}
       {value?.status === "completed" && <SemanticResultActions runId={run.runId} {...scope} />}
       {value &&
         approval?.status === "pending" &&

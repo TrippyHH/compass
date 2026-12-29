@@ -153,6 +153,23 @@ class ResultIndex:
             raise ToolRejected("result_access_denied")
         return info
 
+    def table_rows(self, context, ref, limit):
+        import json
+
+        info = self._manifest(context, ref)
+        if (
+            info["format"] != "table"
+            or not info["complete"]
+            or info["bytes"] > limit
+            or info["sourceRunId"] != str(context.run_id)
+        ):
+            raise ToolRejected("result_access_denied")
+        with (self.directory / ref.split("/")[1]).open("rb") as stream:
+            if file_digest(stream, "sha256").hexdigest() != info["sha256"]:
+                raise ToolRejected("result_unavailable")
+            stream.seek(0)
+            return [dict(zip(info["columns"], json.loads(line), strict=True)) for line in stream]
+
     def read(self, context, args):
         store = self.journal.store
         try:

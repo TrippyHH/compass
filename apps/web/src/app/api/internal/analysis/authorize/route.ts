@@ -17,6 +17,7 @@ const input = z.strictObject({
       "chat",
       "runtime_usage",
       "contextops_admin",
+      "asset_read",
       "runtime_diagnostics",
       "schedule_manage",
       "schedule_owner",

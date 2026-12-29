@@ -3,7 +3,7 @@
   "databaseKey": "main",
   "feature": "966",
   "from": "empty",
-  "to": "0023",
+  "to": "0024",
   "engine": "PostgreSQL 17",
   "tool": "Alembic 1.20.0",
   "sourceRevision": "working-tree; fixed by source SHA-256",
@@ -97,12 +97,16 @@
       "sha256": "238d0a277daf7f5f2053cc2611cad38ba186eba1b2336047780256edede93781"
     },
     {
+      "source": "../../migrations/versions/0024_dashboard_assets_and_skill_evolution.py",
+      "sha256": "13e76fc1145bd552a050250d81d3d163fdac4cab446b4cf5ff4e187676306161"
+    },
+    {
       "source": "../../migrations/versions/0023_skill_observability_summary.py",
       "sha256": "55f4f49c2ec5d12cb552ba1d65f2e1b464bfeddca04f02d506cb4ec87f411a39"
     }
   ],
   "files": {
-    "bootstrap.sql": "0421d41878359a4d40406292f3456a6ce3224ddf185c6ef14d12699e18b7d4c9",
+    "bootstrap.sql": "9f7d344093400678a04bfd970c626a72e1c3657f5bd13dd9b6bb21ae7b50118f",
     "upgrades/0001__0002.sql": "471825e3af6e2d456e1973e62bd3545a5fc47fa4a84a6e599df86173753772ea",
     "upgrades/0001__0003.sql": "80d749841c34b3567a5d085892068d7de4e273c92c2248ebb7f99e173ae77565",
     "upgrades/0002__0003.sql": "fbc8e5d4c434c7d06c4326a697b62789ea959ee8d1df59bb26cbd2b1daaf96e1",
@@ -332,10 +336,33 @@
     "upgrades/0019__0023.sql": "5eb98b60ae74b3c4b9bbd30be3bb1413125bfca0adfb58dcca8f4d85fc2ec209",
     "upgrades/0020__0023.sql": "c69281d493df4752ab72c7bac81f14b197c2689a6262e1f2edda10ba7c202350",
     "upgrades/0021__0023.sql": "b2ae003858e298ee60917ebde4dbfa2dc21328248f83aa063bef245f9b3c46b8",
-    "upgrades/0022__0023.sql": "87424cab4f9c9d3fc754d41266fdace3d4c3951b1cb70c35c5150618e185446b"
+    "upgrades/0022__0023.sql": "87424cab4f9c9d3fc754d41266fdace3d4c3951b1cb70c35c5150618e185446b",
+    "upgrades/0001__0024.sql": "2663ecb6a7a27c80e188341ad40a8764124457297806b62debe63c53993e1229",
+    "upgrades/0002__0024.sql": "00706ae8e016e98cb3e231d5fa97ab5f6df20b08b29ef3acccacd2fd729ec5ad",
+    "upgrades/0003__0024.sql": "707ff251a76ae122fb85e14aeb5b5ec5ad7e41e5dbd834c1e916fe2ed0003419",
+    "upgrades/0004__0024.sql": "286724872e30f2cfd5ae6d6f7ce2634db830bf1c4477100dad29fb764497a81a",
+    "upgrades/0005__0024.sql": "e31f2958427f25ddf45e3def002ca79d0794e57966d7390653f765b721a87f6b",
+    "upgrades/0006__0024.sql": "14195afead176ea479ca3cc650ee3300ed5fec8f2bfaf8a2811a53062fdcbb55",
+    "upgrades/0007__0024.sql": "64d5445b5ffea43a9cf455767ad3c35d589f1eddd9c6ce04893e4e63130f37e5",
+    "upgrades/0008__0024.sql": "d6753a0b124c29fdeb187ce0f2a8d7afe0b57836f9614db444a959fd7e48fbc6",
+    "upgrades/0009__0024.sql": "765b7dc5e455a53f747244902127eba9fc577c10251ea90e024400b856d46207",
+    "upgrades/0010__0024.sql": "a841a923fa7a7e2cfe8b7e80417160a71e6f3472df7ce89af16b918dd7b7461b",
+    "upgrades/0011__0024.sql": "bd827b16bbdc24f20a58daef2ed149a766fc4ac1eccbb7dceea4cbe6792528d5",
+    "upgrades/0012__0024.sql": "e2b22fdf93a15b7d5c09e8a42443d5f5a6222a5ff79211ee141cb58ec6152210",
+    "upgrades/0013__0024.sql": "46b8ea23dc22b78af5e5f84d6825fbf3d510ab249c993555e6c5a6d8c0b876a0",
+    "upgrades/0014__0024.sql": "860ebfefbb0df730326c2b82cbce0889534fbb865f3ff8a4b7aedb1344970941",
+    "upgrades/0015__0024.sql": "29bb4ee6a1faea34f63d0f74d29769e844f03d3b8ca6f6dcb5e18264489aef7d",
+    "upgrades/0016__0024.sql": "387b022829caa66da8f2b88474f43aee3aef7aa55bf9df56af15f7cf6c887b34",
+    "upgrades/0017__0024.sql": "c6eb0bc462bdc0fe41939b9d23de8443e400080dd03fc5f8d47e92584490a2a7",
+    "upgrades/0018__0024.sql": "1a52fee8091744df944a96a7d5a67c477bd892a548d54adf843c9494dba6dad7",
+    "upgrades/0019__0024.sql": "c6393b3912524cf2999f8ef4d22b0b3f8b85d1c4614cd2ae000ee373f1c85d34",
+    "upgrades/0020__0024.sql": "dcff6d453b00404b46b85730454e07aeaa81661147cfcbfc0f5fe6e21fabcb76",
+    "upgrades/0021__0024.sql": "f80d96615bd3ad5dfcca090d786363c4e90e97493c53abe25bd249bbb646b1fc",
+    "upgrades/0022__0024.sql": "8e43785c8993ca64514177f33f93c27f78717b0ea680f4801065c354e11e8be7",
+    "upgrades/0023__0024.sql": "49a3018e39efb58888b620938e4acd11224d58f5c1d0ea08fe5bc01b168eb587"
   },
   "generate": "pnpm db:sql -F agent",
-  "apply": "pnpm db:apply-sql -F agent -- --from empty --to 0023",
+  "apply": "pnpm db:apply-sql -F agent -- --from empty --to 0024",
   "transaction": "single transaction with advisory lock",
   "prerequisites": "Provisioned Agent-owned database; expected start and source checksums",
   "dataImpact": "Adds ContextOps projections, snapshots, audits, badcases and goal tables. Removes duplicated registry bindings after checking the retained Run snapshots; adds model configuration and metadata; renames decision adapter; adds execution summaries and multi-engine workspace connections; adds durable runs, checkpoints, HITL and immutable artifacts; adds asynchronous session titles, session deletion metadata and workflow tool contracts and soft deletion; adds plans, triggers and replica execution and publication leases; backfills historical model attempt metadata without raw content; preserves existing Retail configuration, credentials and revisions",

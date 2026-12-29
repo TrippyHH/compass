@@ -1,0 +1,61 @@
+{
+  "lesson": 30,
+  "title": "脚本协同、文件自进化与高管看板报告构建",
+  "subtitle": "NAS 只读脚本、双形态预计算存储、分级校验与轻量工作区文件自进化。",
+  "brand": "Compass",
+  "label": "学员阅读版 · 设计示意",
+  "topics": [
+    "NAS 只读脚本",
+    "双形态预计算",
+    "分级校验",
+    "T-1 增量刷新",
+    "文件自进化"
+  ],
+  "source": "../TECH_DESIGN.md",
+  "guide": "guide.md",
+  "output": "../TECH_DESIGN.html",
+  "metrics": [
+    {
+      "value": "6 张",
+      "label": "核心业务表",
+      "detail": "agent/main 0023 → 0024，web/main 零迁移"
+    },
+    {
+      "value": "双形态",
+      "label": "预计算物化存储",
+      "detail": "timeseries_cube 增量表 + snapshot_table 截面表，零打源库"
+    },
+    {
+      "value": "90~365 天",
+      "label": "趋势历史保留",
+      "detail": "每日 T-1 增量 UPSERT，多维度过滤毫秒级响应"
+    },
+    {
+      "value": "≤ 3000 Token",
+      "label": "单进化文件上限",
+      "detail": "格式与最小防越权校验，支持一键回滚"
+    }
+  ],
+  "code": {
+    "script_handler": {
+      "file": "../TECH_DESIGN.md",
+      "contains": "async def execute_run_skill_script",
+      "language": "python"
+    },
+    "query_cube": {
+      "file": "../TECH_DESIGN.md",
+      "contains": "async def query_timeseries_cube",
+      "language": "python"
+    },
+    "incremental_refresh": {
+      "file": "../TECH_DESIGN.md",
+      "contains": "async def execute_incremental_dashboard_refresh",
+      "language": "python"
+    },
+    "evo_commit": {
+      "file": "../TECH_DESIGN.md",
+      "contains": "def commit_learned_version_atomic",
+      "language": "python"
+    }
+  }
+}

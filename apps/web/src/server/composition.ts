@@ -156,7 +156,14 @@ export async function authorizeRuntime(
     )
       throw new ApplicationError("forbidden", "当前权限不足。");
     const scope = { tenantId: context.scope.tenant_id, workspaceId: context.scope.workspace_id };
-    if (context.purpose === "contextops_admin") {
+    if (context.purpose === "asset_read") {
+      if (
+        !["module.boards", "module.reports", "module.plugins"].some((m) =>
+          allowed(current, m as "module.boards" | "module.reports" | "module.plugins", scope),
+        )
+      )
+        throw new ApplicationError("forbidden", "当前权限不足。");
+    } else if (context.purpose === "contextops_admin") {
       if (!actor.isPlatformAdmin) throw new ApplicationError("forbidden", "当前权限不足。");
     } else if (context.purpose === "runtime_usage") {
       if (current.role !== "admin" || !current.memberId)
@@ -188,6 +195,15 @@ export async function authorizeRuntime(
         ? {
             capabilityGrants: {
               analysis: allowed(current, "module.analysis", scope),
+              boards: allowed(current, "module.boards", scope),
+              reports: allowed(current, "module.reports", scope),
+              asset_write:
+                allowed(current, "module.analysis", scope) &&
+                allowed(current, "module.boards", scope),
+              skill_admin: current.role === "admin" || actor.isPlatformAdmin,
+              python_analysis:
+                allowed(current, "module.analysis", scope) &&
+                allowed(current, "models.invoke", scope),
               model: allowed(current, "models.invoke", scope),
               plugins: allowed(current, "module.plugins", scope),
               semantic_read: allowed(current, "semantics.read", scope),

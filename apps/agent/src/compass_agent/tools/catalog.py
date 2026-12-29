@@ -10,6 +10,7 @@ from compass_agent.tools.builtin.load_skill import registration as skill_registr
 from compass_agent.tools.builtin.python_analysis import SPEC as PYTHON_ANALYSIS
 from compass_agent.tools.builtin.read_tool_result import SPEC as READ_TOOL_RESULT
 from compass_agent.tools.builtin.report_to_parent import SPEC as REPORT
+from compass_agent.tools.builtin.run_skill_script import registration as script_registration
 from compass_agent.tools.builtin.schedule_read import SPEC as SCHEDULE_READ
 from compass_agent.tools.builtin.schedule_write import SPEC as SCHEDULE_WRITE
 from compass_agent.tools.builtin.sub_agent import SPEC as SUB_AGENT
@@ -28,7 +29,11 @@ from compass_agent.tools.business.search_semantics import SPEC as SEARCH_SEMANTI
 from compass_agent.tools.business.submit_semantic_change import SPEC as SUBMIT_SEMANTIC_CHANGE
 from compass_agent.tools.catalog_contracts import CatalogContext, ToolSpec
 
-RUNTIME_TOOLS = {"load_skill": skill_registration, "tool_search": search_registration}
+RUNTIME_TOOLS = {
+    "run_skill_script": script_registration,
+    "load_skill": skill_registration,
+    "tool_search": search_registration,
+}
 
 TOOLS: tuple[ToolSpec, ...] = (
     FINAL,

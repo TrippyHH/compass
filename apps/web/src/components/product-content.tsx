@@ -11,6 +11,7 @@ import { AutomationsPage } from "@/features/automations/page";
 import { KnowledgePage } from "@/features/knowledge/page";
 import { SemanticPage } from "@/features/semantic/page";
 import { PluginsPage } from "@/features/plugins/page";
+import { AssetPage } from "@/features/dashboards/page";
 import { ContextOpsPage } from "@/features/contextops/page";
 import { PromptOpsPage } from "@/features/promptops/page";
 import { ModelsPages } from "@/features/models/pages";
@@ -39,7 +40,9 @@ export function ProductContent({ payload }: { payload: PagePayload }) {
   const { page, session } = payload;
   const { tenantId, workspaceId } = session.scope;
   const content =
-    page.id.endsWith("-contextops") && tenantId && workspaceId ? (
+    (page.section === "boards" || page.section === "reports") && tenantId && workspaceId ? (
+      <AssetPage key={payload.viewKey} payload={payload} scope={{ tenantId, workspaceId }} />
+    ) : page.id.endsWith("-contextops") && tenantId && workspaceId ? (
       <ContextOpsPage
         key={payload.viewKey}
         payload={payload}

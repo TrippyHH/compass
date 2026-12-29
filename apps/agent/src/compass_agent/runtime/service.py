@@ -546,6 +546,16 @@ class RunService(RuntimeTurn):
             )
             if journal.skill_session.packages:
                 declarations.append(skill_registration(journal.skill_session).definition)
+                if self.tool_loader.sandbox and any(
+                    p.signatures for p in journal.skill_session.packages.values()
+                ):
+                    from compass_agent.tools.catalog import script_registration
+
+                    declarations.append(
+                        script_registration(
+                            journal.skill_session, self.tool_loader.sandbox
+                        ).definition
+                    )
         if discovered:
             if binding.get("answerProtocol") == 3:
                 from compass_agent.settings import get_settings

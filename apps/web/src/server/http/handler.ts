@@ -2,6 +2,7 @@ import "server-only";
 import { z } from "zod";
 import { handleAnalysisRunRequest, isAnalysisRunRoute } from "./analysis-run-handler";
 import { handlePlugins } from "./plugins-handler";
+import { handleAssets } from "./assets-handler";
 import { handleContextOps } from "./contextops-handler";
 import { handleDurableAnalysis, isDurableAnalysisRoute } from "./durable-analysis-handler";
 import { handleKnowledge } from "./knowledge-handler";
@@ -60,6 +61,7 @@ async function dispatchWebRequest(request: Request): Promise<Response> {
     const method = request.method;
     const token = tokenFromCookie(request.headers.get("cookie"));
     if (path[0] === "plugins") return handlePlugins(request, token, path.slice(1));
+    if (["dashboards", "reports"].includes(path[0])) return handleAssets(request, token, path);
     if (path[0] === "contextops") return handleContextOps(request, token, path.slice(1));
     if (path[0] === "knowledge") return handleKnowledge(request, token, path.slice(1));
     if (path[0] === "semantic") return handleSemantic(request, path.slice(1));

@@ -36,7 +36,8 @@ def plan(tx, pointer):
             pending = row.draft_body
         else:
             published, pending = source, row.draft_body if row else None
-            if path.endswith(".json"):
+            # 受签名保护的 JSON 必须保留原始字节，聚合转写会改变空白并使校验失败。
+            if path.endswith(".json") and not catalog.readonly_skill(path):
                 document = parse(source)
                 draft_members = {}
                 for legacy, member in MEMBERS.items():

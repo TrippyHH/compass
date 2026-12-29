@@ -9,6 +9,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from compass_agent.api.contextops import router as contextops_router
+from compass_agent.api.dashboards import router as dashboards_router
 from compass_agent.api.goals import router as goal_router
 from compass_agent.api.mcp import router as mcp_router
 from compass_agent.api.models import ModelBoundaryMiddleware, create_model_service, error_response
@@ -131,8 +132,17 @@ async def lifespan(app):
                 budget=budget,
             )
         )
+    from compass_agent.dashboards.evolution import worker
     from compass_agent.skills.runtime import maintain_bundles
 
+    evolution_worker = (
+        asyncio.create_task(worker(runtime.store.engine))
+        if runtime and runtime.store.engine.dialect.name == "postgresql"
+        else None
+    )
+    from compass_agent.dashboards.refresh import worker as refresh_worker
+
+    daily = asyncio.create_task(refresh_worker(runtime)) if evolution_worker else None
     bundle_worker = (
         asyncio.create_task(
             maintain_bundles(runtime.store.engine, settings.compass_skills_bundle_root)
@@ -155,6 +165,12 @@ async def lifespan(app):
     try:
         yield
     finally:
+        if daily:
+            daily.cancel()
+            await asyncio.gather(daily, return_exceptions=True)
+        if evolution_worker:
+            evolution_worker.cancel()
+            await asyncio.gather(evolution_worker, return_exceptions=True)
         if bundle_worker:
             bundle_worker.cancel()
             await asyncio.gather(bundle_worker, return_exceptions=True)
@@ -260,6 +276,7 @@ app.include_router(run_router)
 app.include_router(session_router)
 app.include_router(goal_router)
 app.include_router(contextops_router)
+app.include_router(dashboards_router)
 
 app.include_router(internal_router)
 app.include_router(semantic_router)

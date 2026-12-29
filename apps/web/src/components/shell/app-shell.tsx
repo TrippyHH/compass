@@ -1,4 +1,5 @@
 "use client";
+import { BoardLinks } from "@/features/dashboards/page";
 import { ConversationList } from "./conversation-list";
 import { AppLink } from "./app-link";
 import {
@@ -346,7 +347,8 @@ export function AppShell({
           {descriptions[section] && (
             <p className="secondary-description">{descriptions[section]}</p>
           )}
-          {section !== "analysis" && (
+          {section === "boards" && <BoardLinks key={payload.viewKey} payload={payload} />}
+          {section !== "analysis" && section !== "boards" && (
             <nav
               className={`secondary-links ${section === "admin" || section === "automations" ? "secondary-links-roomy" : ""}`}
               aria-label="二级导航"
@@ -400,13 +402,7 @@ export function AppShell({
               />
             </>
           )}
-          {section === "reports" && (
-            <p className="sidebar-note">
-              最近产物
-              <br />
-              <small>暂无已生成的报告。</small>
-            </p>
-          )}
+
           {section !== "analysis" && <div className="sidebar-spacer" />}
           <AppLink className="nav-item" href="/workspaces">
             <NavigationIcon name="grid" />

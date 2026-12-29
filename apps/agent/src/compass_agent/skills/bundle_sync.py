@@ -40,7 +40,8 @@ class SkillBundleSyncer:
         }
         if not entries or any(
             not re.fullmatch(
-                r"[a-z][a-z0-9_]{2,39}/(?:SKILL|(?:templates|references)/[a-z0-9_]+)\.md", p
+                r"[a-z][a-z0-9_]{2,39}/(?:(?:SKILL|(?:templates|references)/[a-z0-9_]+)\.md|skill\.yaml|scripts/[a-z0-9_]+\.py|assets/(?:templates/)?[a-z0-9_-]+\.json)",
+                p,
             )
             for p in entries
         ):

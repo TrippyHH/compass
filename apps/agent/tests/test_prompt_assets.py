@@ -158,7 +158,10 @@ def test_upgrade_retains_legacy_publications_online_edits_pending_drafts_and_is_
     legacy_assets = {
         path: extract(path, assets[member["path"]]) for path, member in MEMBERS.items()
     }
-    legacy_assets.update({p: body for p, body in assets.items() if p.endswith(".md")})
+    # 旧布局早于场景技能。仅复制新包的 Markdown 会构造一个从未发布过的残缺内核。
+    legacy_assets.update(
+        {p: body for p, body in assets.items() if p.endswith(".md") and not p.startswith("skills/")}
+    )
     tool = "shared/tools/definitions/python_analysis.md"
     pending = "support/starters/analysis/sales-growth.md"
     with monkeypatch.context() as old:
@@ -220,6 +223,11 @@ def test_upgrade_retains_legacy_publications_online_edits_pending_drafts_and_is_
         row = tx.get(PromptGeneration, restored["generation"])
         assert row is not None and len(row.manifest) == len(catalog.bundled())
         assert not set(row.manifest).intersection(MEMBERS)
+        # 旧快照不存在看板包。还原后必须完整补入本代只读资源，不能改写 JSON。
+        signed = [p for p in assets if catalog.readonly_skill(p)]
+        assert signed
+        for asset in PromptReader.load_exact(tx, row.id, signed):
+            assert asset.body == assets[asset.path]
         assert PromptReader.load_exact(tx, row.id, [tool])[0].body == legacy_assets[tool]
         draft = tx.get(PromptFile, "support/starters/analysis.json")
         assert draft is not None and draft.draft_body is not None

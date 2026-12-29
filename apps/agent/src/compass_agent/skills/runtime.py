@@ -107,12 +107,22 @@ def open_session(journal, context, grants):
     skills = SkillSession(visible, generation, binding["manifestDigest"])
     skills.excluded = excluded
     skills.source = materialize(generation, skills.digest, files) if visible else "prompt_reader"
+    if any(pkg.signatures for pkg in visible.values()):
+        from compass_agent.dashboards.evolution import view
+
+        with Session(journal.store.engine) as tx:
+            skills.learned = view(tx, context)
     skills.manual = manual
     return skills
 
 
 class SkillSession:
     def __init__(self, packages, generation=1, digest="000000000000", allowed_tools=()):
+        self.table_sources = {}
+        self.receipt: str | None = None
+        self.failures = 0
+        self.rejection = ""
+        self.learned = {"rules": {}, "files": []}
         self.packages = packages
         self.generation = generation
         self.digest = digest
@@ -214,7 +224,8 @@ class SkillSession:
             result.update(
                 status="already_active" if prior else "activated",
                 slug=key.split(":")[1],
-                body=package.body,
+                body=package.body
+                + ("\n工作区渠道配方：" + str(self.learned["rules"]) if package.signatures else ""),
                 availableFiles=[
                     dict(
                         path=p,
@@ -243,10 +254,17 @@ class SkillSession:
         if (path := result.get("path")) and path not in self.read[key]:
             self.read[key].append(path)
 
+    def blocked_delivery(self):
+        if self.receipt or not any(self.packages[k].signatures for k in self.active):
+            return ""
+        return "看板未通过校验，无法发布。" + (self.rejection or "未取得本次草稿的有效回执。")
+
     def check(self, remaining):
         checks = {c for key in self.active for c in self.packages[key].meta.completion_checks}
         observed = self.evidence
         missing = []
+        if any(self.packages[k].signatures for k in self.active) and not self.receipt:
+            missing.append("看板缺少当前校验回执，只可说明失败项，禁止发布")
         for check, ok, label in (
             (
                 "metric_baseline_locked",

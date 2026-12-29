@@ -68,9 +68,10 @@ REVISIONS = {
     "0020": "0020_context_ops.py",
     "0021": "0021_personal_bridge.py",
     "0022": "0022_plugin_marketplace_lite.py",
+    "0024": "0024_dashboard_assets_and_skill_evolution.py",
     "0023": "0023_skill_observability_summary.py",
 }
-TARGET = "0023"
+TARGET = "0024"
 OPS_TABLES = {t.__tablename__ for t in ops_entities.TABLES}
 GOAL_TABLES = {"agent_goal", "agent_goal_entry"}
 SEMANTIC_TABLES = {
@@ -143,7 +144,8 @@ def inspect_version(connection, *, legacy: bool = False) -> str:
         UNION ALL SELECT c.relname FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
         WHERE n.nspname='public' AND c.relkind NOT IN ('r','i','p','I')
         AND NOT (c.relkind='v' AND c.relname='agent_scheduled_run_summary')
-        AND NOT (c.relkind='S' AND c.relname='prompt_generation_id_seq')
+        AND NOT (c.relkind='S' AND c.relname IN (
+          'prompt_generation_id_seq','dashboard_dataset_point_id_seq'))
         UNION ALL SELECT p.proname FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace
         WHERE n.nspname='public'
     """)
@@ -165,8 +167,13 @@ def inspect_version(connection, *, legacy: bool = False) -> str:
     if len(revisions) != 1 or revisions[0] not in REVISIONS:
         raise DatabaseError("Unknown Agent revision")
     revision = revisions[0]
+    from compass_agent.dashboards.tables import TABLES
+
+    dashboard_tables = {t.name for t in TABLES}
     sequences = set(inspect(connection).get_sequence_names(schema="public"))
-    if sequences != ({"prompt_generation_id_seq"} if revision >= "0016" else set()):
+    if sequences != ({"dashboard_dataset_point_id_seq"} if revision >= "0024" else set()) | (
+        {"prompt_generation_id_seq"} if revision >= "0016" else set()
+    ):
         raise DatabaseError("Unexpected Agent identity sequence at current revision")
     expected = {"alembic_version", "demo_daily_sales"}
     if revision >= "0002":
@@ -197,6 +204,8 @@ def inspect_version(connection, *, legacy: bool = False) -> str:
         expected |= OPS_TABLES
     if revision >= "0022":
         expected.add(PluginCatalogItem.__tablename__)
+    if revision >= "0024":
+        expected |= dashboard_tables
     views = inspect(connection).get_view_names(schema="public")
     if views != ([SUMMARY_VIEW] if revision >= "0015" else []):
         raise DatabaseError("Agent view drift at current revision")
@@ -265,6 +274,8 @@ def inspect_version(connection, *, legacy: bool = False) -> str:
                 if revision < "0020" and table.name in OPS_TABLES:
                     continue
                 if table.name == "plugin_catalog_item" and revision < "0022":
+                    continue
+                if revision < "0024" and table.name in dashboard_tables:
                     continue
                 copied = table.to_metadata(metadata)
                 if table.name == "context_decision_summary" and revision < "0023":
@@ -486,6 +497,13 @@ GRANT DELETE ON context_decision_summary, context_snapshot TO {SCHEDULER};
 GRANT SELECT(created_at) ON context_decision_summary TO {SCHEDULER};
 GRANT SELECT(expires_at, snapshot_ref) ON context_snapshot TO {SCHEDULER};
 GRANT SELECT(snapshot_ref) ON context_badcase TO {SCHEDULER};"""
+    if target >= "0024":
+        grants += f"""
+GRANT SELECT, INSERT, UPDATE, DELETE ON dashboard_asset,
+ dashboard_dataset_point, dashboard_dataset_snapshot TO {RUNTIME};
+GRANT SELECT, INSERT, UPDATE ON report_asset, skill_evolution_job TO {RUNTIME};
+GRANT SELECT, INSERT, UPDATE(is_active) ON skill_learned_version TO {RUNTIME};
+GRANT USAGE ON SEQUENCE dashboard_dataset_point_id_seq TO {RUNTIME};"""
     if target >= "0022":
         grants += f"\nGRANT SELECT, INSERT, UPDATE ON plugin_catalog_item TO {RUNTIME};"
     return grants
@@ -524,6 +542,7 @@ def sql_delivery(start: str, target: str = TARGET) -> str:
         "0021": "966",
         "0022": "966",
         "0023": "965",
+        "0024": "964",
     }[target]
     change = "transactional Retail copy" if target == "0006" else "additive schema"
     if target == "0018":
@@ -568,6 +587,7 @@ def write_sql(*, check: bool = False) -> None:
         "0020",
         "0021",
         "0022",
+        "0023",
         TARGET,
     ):
         for start in REVISIONS:

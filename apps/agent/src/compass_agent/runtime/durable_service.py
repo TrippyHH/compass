@@ -114,6 +114,11 @@ class CurrentAccess:
                             "model",
                             "plugins",
                             "semantic_maintainer",
+                            "boards",
+                            "reports",
+                            "asset_write",
+                            "skill_admin",
+                            "python_analysis",
                             "semantic_read",
                             "semantic_query",
                         )

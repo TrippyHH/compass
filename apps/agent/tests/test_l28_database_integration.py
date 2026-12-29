@@ -95,35 +95,35 @@ def test_empty_native_and_sql_match(targets):
             assert tx.execute("SELECT count(*) FROM plugin_catalog_item").fetchone() == (0,)
         snapshots.append(schema(migration))
     assert snapshots[0] == snapshots[1]
-    assert snapshots[0][-1] == [("0023",)]
+    assert snapshots[0][-1] == [("0024",)]
 
 
-@pytest.mark.parametrize("start", ["0020", "0021", "0022"])
+@pytest.mark.parametrize("start", ["0020", "0021", "0022", "0023"])
 def test_upgrade_preserves_mcp_credentials_and_rejects_wrong_start(targets, start):
     snapshots = []
     for mode in ("native", "sql"):
         runtime, migration = targets(f"upgrade_{start}_{mode}")
         assert db.migrate(target="0020") == "applied"
         legacy = insert_connection(runtime)
-        if start in ("0021", "0022"):
+        if start in ("0021", "0022", "0023"):
             before = schema(migration)
             assert db.migrate(start="0020", target="0021") == "applied"
             # 个人基线的桥接版本只更新版本账本，业务结构和授权均须原样保留。
             assert before[:-1] == schema(migration)[:-1]
-        if start == "0022":
+        if start >= "0022":
             assert db.migrate(start="0021", target=start) == "applied"
         with pytest.raises(db.DatabaseError, match="starting"):
             db.migrate(start="0019")
         with pytest.raises(db.DatabaseError, match="range"):
             db.migrate(target="9999")
         assert schema(migration)[-1] == [(start,)]
-        assert_preserved(runtime, legacy, upgraded=start == "0022")
+        assert_preserved(runtime, legacy, upgraded=start >= "0022")
         assert db.migrate(mode=mode, start=start) == "applied"
         assert db.migrate() == "already_applied"
         assert_preserved(runtime, legacy, upgraded=True)
         snapshots.append(schema(migration))
     assert snapshots[0] == snapshots[1]
-    assert snapshots[0][-1] == [("0023",)]
+    assert snapshots[0][-1] == [("0024",)]
 
 
 def test_runtime_permissions_and_catalog_constraints(targets):
@@ -191,19 +191,19 @@ def test_runtime_permissions_and_catalog_constraints(targets):
 
 def test_sql_manifest_covers_all_upgrade_paths():
     manifest = json.loads((db.SQL_ROOT / "manifest.json").read_text(encoding="utf-8"))
-    assert (manifest["owner"], manifest["databaseKey"], manifest["to"]) == ("agent", "main", "0023")
-    for name in ["bootstrap.sql", *(f"upgrades/{n:04d}__0023.sql" for n in range(1, 23))]:
+    assert (manifest["owner"], manifest["databaseKey"], manifest["to"]) == ("agent", "main", "0024")
+    for name in ["bootstrap.sql", *(f"upgrades/{n:04d}__0024.sql" for n in range(1, 24))]:
         assert (
             hashlib.sha256((db.SQL_ROOT / name).read_bytes()).hexdigest() == manifest["files"][name]
         )
 
 
-@pytest.mark.parametrize("start", ["0021", "0022"])
+@pytest.mark.parametrize("start", ["0021", "0022", "0023"])
 def test_restore_old_backup_into_fresh_database(targets, start):
     runtime, source = targets("backup")
     assert db.migrate(target="0021") == "applied"
     legacy = insert_connection(runtime)
-    if start == "0022":
+    if start >= "0022":
         # 复用同一条历史连接。直接在 0022 新建连接会使用延迟加载的默认策略。
         assert db.migrate(start="0021", target=start) == "applied"
     previous = schema(source, restored=True)
@@ -215,8 +215,8 @@ def test_restore_old_backup_into_fresh_database(targets, start):
     pg_tool("pg_restore", destination, backup)
     assert schema(destination, restored=True) == previous
     assert db.migrate(target=start) == "already_applied"
-    assert_preserved(recovered, legacy, upgraded=start == "0022")
-    assert schema(source)[-1] == [("0023",)]
+    assert_preserved(recovered, legacy, upgraded=start >= "0022")
+    assert schema(source)[-1] == [("0024",)]
     assert_preserved(runtime, legacy, upgraded=True)
     assert db.migrate(start=start) == "applied"
     assert_preserved(recovered, legacy, upgraded=True)
