@@ -36,6 +36,7 @@ if TYPE_CHECKING:
 FILE_POLICY_DIGEST = "afc5fd0aeb8ad8f2217e759ec216091243ace17d08c0506fef942095469b6699"
 
 
+L28_DIGEST = "d1bfde8443571b32b5a1259ce8d32dce7e0b250dc48258fb8e018e7480049db1"
 L26_DIGEST = "e408b9bfc242e432bda6aa2f141301bda7a65076241678e37913ea8632b9321a"
 
 
@@ -43,7 +44,7 @@ def compatible_policy(version, digest, *, registry=False):
     from compass_agent.promptops.layout import LEGACY_POLICY_DIGESTS
 
     return version == POLICY_VERSION and (
-        digest in (POLICY_DIGEST, L26_DIGEST)
+        digest in (POLICY_DIGEST, L28_DIGEST, L26_DIGEST)
         or digest == "d4fc72d6cf4f4a0d400c56ee299f05401875b2cc55b1b4237ad1c59e56d0b2ef"
         # 兼容第 23 课已发布的快照，工具目录会按原代次关闭新能力。
         or digest == "e2b8669717764d1869ba10ae568d713b771d965685b3751580e3a0c26f471b67"
@@ -71,7 +72,7 @@ def pin(tx, context, store):
         "schemaVersion": 1,
         "generation": generation,
         "answerProtocol": 3
-        if info.policy_digest == POLICY_DIGEST
+        if info.policy_digest in (POLICY_DIGEST, L28_DIGEST)
         else 2
         if info.policy_digest == L26_DIGEST
         else 1,
@@ -332,6 +333,7 @@ def prepare_input(
 
     assembly = None
     plugin_pool = None
+    skills = tool_context.get("skills") if not child else None
     if v3:
         from compass_agent.tools.assembler import ToolAssembler
 
@@ -349,6 +351,12 @@ def prepare_input(
                 permitted.add("tool_search")
         else:
             plugin_pool = None
+        permitted.discard("load_skill")
+        if skills and skills.packages and actual_phase == "work" and "load_skill" in available:
+            if not skills.still_allowed(grants, database_read=bool(current)):
+                raise ModelError("context_access_changed", 403)
+            permitted.add("load_skill")
+            skills.freeze(ctx.scene, ctx.task, permitted)
         candidates = [d for d in draft.tools if d.function.name in permitted]
         assembly = ToolAssembler().assemble(
             candidates,
@@ -359,6 +367,7 @@ def prepare_input(
             selection=tool_context.get("selection"),
             defaults=tool_context.get("defaults", ()),
             plugin_pool=plugin_pool,
+            skills=skills,
             flags={
                 **binding.get("toolFlags", {}),
                 "requires_plan": tool_context.get("requires_plan", False),
@@ -407,7 +416,8 @@ def prepare_input(
         if v3:
             current_names = [t.function.name for t in declared]
             if previous["tools"] != current_names[: len(previous["tools"])] or any(
-                not plugin_pool or n not in plugin_pool.activated
+                (not plugin_pool or n not in plugin_pool.activated)
+                and (not skills or n not in skills.unlocked)
                 for n in current_names[len(previous["tools"]) :]
             ):
                 raise ModelError("context_access_changed", 403)
@@ -438,6 +448,8 @@ def prepare_input(
             sections.append("预算即将耗尽，请根据现有结果单独调用 final_answer。")
         if v3 and "tool_search" in names and plugin_pool:
             sections.append(plugin_pool.hint)
+        if "load_skill" in names and skills:
+            sections.append(skills.block)
         prompt = "\n\n".join(sections)
         messages = [
             ChatMessage(role="system", content=prompt),
@@ -641,6 +653,8 @@ def prepare_input(
     }
     if binding.get("answerProtocol") in (2, 3):
         if assembly:
+            if skills and (skills.block or skills.excluded):
+                receipt["skillTrace"] = skills.trace()
             receipt["toolAssembly"] = assembly.trace
             receipt["toolPhase"] = actual_phase
         receipt["fixedPrefix"] = max((0, organization_position or 0, *required_positions)) + 1

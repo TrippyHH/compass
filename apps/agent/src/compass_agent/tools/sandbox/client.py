@@ -39,9 +39,11 @@ class SandboxBackend:
         domain: str,
         api_key: str,
         image: str,
+        skills_volume: str = "",
         volume_prefix: str = "compass-sandbox-slot",
     ):
         self.allocations, self.image, self.volume_prefix = allocations, image, volume_prefix
+        self.skills_volume = skills_volume
         self.connection = ConnectionConfig(
             domain=domain,
             api_key=api_key,
@@ -73,7 +75,19 @@ class SandboxBackend:
                     ),
                     mountPath="/workspace",
                     readOnly=read_only,
-                )
+                ),
+                *(
+                    [
+                        Volume(
+                            name="skills",
+                            pvc=PVC(claimName=self.skills_volume, createIfNotExists=False),
+                            mountPath="/mnt/skills",
+                            readOnly=True,
+                        )
+                    ]
+                    if self.skills_volume
+                    else []
+                ),
             ],
             connection_config=self.connection,
         )
@@ -168,8 +182,16 @@ class SandboxBackend:
                     allocation, read_only=False, remaining=context.control.remaining
                 )
                 environment = sandbox.id
+                skill_dir = (
+                    context.skills.mount_path() if context.skills and self.skills_volume else ""
+                )
                 await sandbox.files.write_files(
                     [
+                        *(
+                            [WriteEntry(path="/workspace/skill.txt", data=skill_dir, mode=600)]
+                            if skill_dir
+                            else []
+                        ),
                         WriteEntry(path="/workspace/source.py", data=code, mode=600),
                         WriteEntry(path="/workspace/input.json", data=inputs, mode=600),
                     ]
@@ -227,6 +249,7 @@ class SandboxBackend:
     ) -> ExecutionReceipt:
         sandbox = None
         payload = None
+        files = {}
         file = None
         code = "sandbox_collection_failed"
         succeeded = False
@@ -242,13 +265,17 @@ class SandboxBackend:
                 if execution.error or execution.exit_code not in {0, None}:
                     raise ToolRejected(code)
                 raw = "".join(entry.text for entry in execution.logs.stdout)
-                if len(raw.encode()) > 800 * 1024:
+                if len(raw.encode()) > 2 * 1024 * 1024:
                     raise ToolRejected(code)
                 envelope = json.loads(raw)
                 if clean:
                     if envelope != {"clean": True}:
                         raise ToolRejected(code)
                 else:
+                    files = {
+                        name: base64.b64decode(value, validate=True)
+                        for name, value in envelope.get("artifacts", {}).items()
+                    }
                     payload = bounded_payload(envelope["result"])
                     if envelope.get("chart") is not None:
                         file = base64.b64decode(envelope["chart"], validate=True)
@@ -280,6 +307,7 @@ class SandboxBackend:
             "confirmed",
             payload,
             file=file,
+            files=files,
             environment_id=str(allocation.id),
         )
 

@@ -9,6 +9,7 @@ import { requireCsrf, requireSameOrigin } from "./security";
 
 // 路径和请求、响应模型成对登记，任何未知子路径都不能变成 Agent 代理。
 const endpoints: Record<string, [string, string?]> = {
+  "GET skills": ["ContextSkillsOverview"],
   "GET overview": ["ContextOverview"],
   "GET intents": ["ContextIntents"],
   "GET anomalies": ["ContextAnomalies"],

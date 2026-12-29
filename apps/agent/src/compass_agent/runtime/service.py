@@ -375,7 +375,11 @@ class RunService(RuntimeTurn):
 
             # 路由把寒暄、澄清和拒答标为 existing。沿用问答上下文让它们也走流前复权，
             # 同时禁止声明工具，以免回退到旧的非托管模型调用。
-            if selected.intent.scene_id in DIRECT:
+            if getattr(journal, "tool_selection", {}).get("skillIds"):
+                supported = capabilities.tools.state == "supported"
+                if deliverable in {"existing", "clarify"}:
+                    deliverable = "business_qa"
+            elif selected.intent.scene_id in DIRECT:
                 supported = False
                 deliverable = "business_qa"
             elif not supported and deliverable in {"existing", "clarify"}:
@@ -481,7 +485,7 @@ class RunService(RuntimeTurn):
                 documents = DocumentTools(journal, context)
                 capabilities = capabilities | {"documents"}
         # 恢复旧 Run 时沿用已冻结工具集和提示词代次，避免追加未发布的声明。
-        from compass_agent.context_runtime.pipeline import L26_DIGEST
+        from compass_agent.context_runtime.pipeline import L26_DIGEST, L28_DIGEST
         from compass_agent.context_runtime.profiles import POLICY_DIGEST
 
         binding = getattr(journal, "context_binding", None) or {}
@@ -501,6 +505,7 @@ class RunService(RuntimeTurn):
             in (
                 POLICY_DIGEST,
                 L26_DIGEST,
+                L28_DIGEST,
                 "d4fc72d6cf4f4a0d400c56ee299f05401875b2cc55b1b4237ad1c59e56d0b2ef",
             )
             and (snapshot is None or "read_tool_result" in snapshot)
@@ -527,6 +532,20 @@ class RunService(RuntimeTurn):
         )
         declarations = [entry.definition for entry in entries if entry.definition is not None]
         declarations.extend(catalog_definitions(catalog))
+        if (
+            binding.get("answerProtocol") == 3
+            and hasattr(journal, "store")
+            and (snapshot is None or "load_skill" in snapshot)
+        ):
+            from compass_agent.context_runtime.source_access import read_capabilities
+            from compass_agent.skills.runtime import open_session
+            from compass_agent.tools.catalog import skill_registration
+
+            journal.skill_session = await asyncio.to_thread(
+                open_session, journal, context, await read_capabilities(journal)
+            )
+            if journal.skill_session.packages:
+                declarations.append(skill_registration(journal.skill_session).definition)
         if discovered:
             if binding.get("answerProtocol") == 3:
                 from compass_agent.settings import get_settings

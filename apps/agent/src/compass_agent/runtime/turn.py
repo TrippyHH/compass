@@ -107,9 +107,35 @@ class RuntimeTurn(AgentExecutor):
         mode = None
         artifact = None
         evidence = []
+        skills = getattr(journal, "skill_session", None)
         if v3:
             journal.tool_phase = "work"
-            if route.scene_id in DIRECT or not route.tools_enabled:
+
+            def skill_event(title, key, summary):
+                from compass_agent.runtime.execution_trace import ExecutionTrace
+
+                if skills and isinstance(state.trace, ExecutionTrace):
+                    entry = state.trace.start(
+                        "skill",
+                        title[:150],
+                        skill=dict(
+                            name=skills.packages[key].meta.title,
+                            version=f"g{skills.generation}",
+                            stage="load",
+                        ),
+                    )
+                    state.trace.finish(entry, summary=summary[:480])
+
+            if skills and skills.manual:
+                for key in skills.manual:
+                    skill_event(
+                        "已指定技能：" + skills.packages[key].meta.title,
+                        key,
+                        "手动指定 · 工作入口预加载",
+                    )
+            if (
+                route.scene_id in DIRECT and not (skills and skills.manual)
+            ) or not route.tools_enabled:
                 mode = "plain"
 
         def begin_phase(phase, correction=None, analysis=None):
@@ -253,6 +279,33 @@ class RuntimeTurn(AgentExecutor):
                     return None
                 if state.trace:
                     state.trace.bind_calls(str(step.id), calls, ())
+                if skills and skills.active:
+                    remaining = (
+                        budget.limits.steps - budget.steps
+                        if budget
+                        else (max_steps or 16) - step.index
+                    )
+                    missing = skills.check(remaining)
+                    title = (
+                        "技能完成度提示补充核查：" + missing
+                        if missing
+                        else "技能完成度核验通过"
+                        if skills.outcome == "passed"
+                        else "证据不足，按可核实部分交付"
+                    )
+                    skill_event(title, skills.active[0], f"关联产物 {skills.artifact_count} 份")
+                    if missing:
+                        # 仅允许一次补查，重开工作帧以免把控制消息写进供应商的原生前缀。
+                        begin_phase(
+                            "query",
+                            dict(
+                                type="ActionableToolError",
+                                category="switch_tool",
+                                missing=missing,
+                                tip="如受权限限制，注明无法验证的范围。",
+                            ),
+                        )
+                        return RepeatStep()
                 mode = args["mode"]
                 artifact = args.get("artifactFormat")
                 evidence = ordered_evidences(state)

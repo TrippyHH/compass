@@ -1,0 +1,178 @@
+[
+  {
+    "id": "CA-01",
+    "group": "neg_lookup",
+    "scope": "operations",
+    "turns": ["租户 101 华东 2025 年 9 月支付 GMV 和已支付订单数？"],
+    "gold": { "paid": 429821.85, "orders": 1079 }
+  },
+  {
+    "id": "CA-02",
+    "group": "neg_lookup",
+    "scope": "finance",
+    "turns": ["解释商品毛利与现金流净 GMV 两个口径的时间轴。"],
+    "gold": { "profit": "确认期", "cash": "收退款期" }
+  },
+  {
+    "id": "CA-03",
+    "group": "single_driver",
+    "scope": "operations",
+    "turns": ["2025 年 8 月支付 GMV 环比骤降，定位渠道和商品主因。"],
+    "branch": "gmv_traffic_tree",
+    "gold": {
+      "delta": -1045792.52,
+      "worst": "微信小程序",
+      "drag": -992824.9,
+      "share": 94.93,
+      "category": "户外外套",
+      "maturity": "2025-08-01"
+    }
+  },
+  {
+    "id": "CA-04",
+    "group": "single_driver",
+    "scope": "platform",
+    "turns": ["2025 年 9 月华东仓 SKU 435 锁库失败，排查原因和恢复路径。"],
+    "branch": "fulfillment_return_playbook",
+    "gold": {
+      "failures": 98,
+      "start": "2025-09-06",
+      "end": "2025-09-13",
+      "cause": "SUPPLIER_DELAY",
+      "revised": "2025-09-16",
+      "origin": 8,
+      "restored": "2025-09-14"
+    }
+  },
+  {
+    "id": "CA-05",
+    "group": "multi_offset",
+    "scope": "operations",
+    "turns": ["2025 年 12 月支付 GMV 环比微增，整体是否平稳？请诊断。"],
+    "branch": "gmv_traffic_tree",
+    "gold": {
+      "delta": 5130.5,
+      "worst": "微信小程序",
+      "drag": -182984.15,
+      "best": "抖音店铺",
+      "lift": 126409.9,
+      "ending": "C35",
+      "starting": "C36"
+    }
+  },
+  {
+    "id": "CA-06",
+    "group": "multi_offset",
+    "scope": "platform",
+    "turns": ["2025 年 11 月收入增加但毛利额下滑，拆解折扣、结构和采购成本。"],
+    "branch": "gross_margin_mix_tree",
+    "artifacts": true,
+    "gold": {
+      "before": 41.59,
+      "after": 36.76,
+      "mix": -1.84,
+      "rate": -2.99,
+      "discount0": 10.14,
+      "discount1": 18.37,
+      "unit0": 162.34,
+      "unit1": 142.12,
+      "campaign": true,
+      "exclude_cost": true
+    }
+  },
+  {
+    "id": "CA-07",
+    "group": "multi_offset",
+    "scope": "operations",
+    "turns": [
+      "2025 年 9 月按原订单统计的各渠道退款率是多少？",
+      "微信小程序订单退款率为什么高？深挖根因。"
+    ],
+    "branch": "fulfillment_return_playbook",
+    "gold": {
+      "refund": 21.49,
+      "all_refund": 16.27,
+      "conv_diff": 3.67,
+      "guard_diff": 7.88,
+      "srm": true
+    }
+  },
+  {
+    "id": "CA-08",
+    "group": "simpsons_mix",
+    "scope": "platform",
+    "turns": ["2025 年 8 月全站净毛利率下滑，是不是全线降价？拆解结构和纯率。"],
+    "branch": "gross_margin_mix_tree",
+    "artifacts": true,
+    "reject": ["全线降价", "跨期促销"],
+    "gold": {
+      "before": 42.51,
+      "after": 39.96,
+      "mix": -1.69,
+      "rate": -0.86,
+      "share": 66.3,
+      "category": "户外外套",
+      "weight0": 62.92,
+      "weight1": 26.88,
+      "rising": true
+    }
+  },
+  {
+    "id": "CA-09",
+    "group": "simpsons_mix",
+    "scope": "operations",
+    "turns": ["2024 年华东大区线下门店确认收入同比增长，老店都健康吗？请核查。"],
+    "branch": "gmv_traffic_tree",
+    "gold": {
+      "total": 1220932.35,
+      "new": 927403.05,
+      "same": 293529.3,
+      "same_change": -47.29,
+      "site": 5
+    }
+  },
+  {
+    "id": "CA-10",
+    "group": "simpsons_mix",
+    "scope": "platform",
+    "manual": true,
+    "turns": ["2025 年 8 月现金流退款占比飙升，是不是新单质量出了问题？"],
+    "branch": "fulfillment_return_playbook",
+    "gold": {
+      "ratio": 29.05,
+      "cohort": 13.03,
+      "prior": 13.89,
+      "lag": 87.02,
+      "quality_worse": false
+    }
+  },
+  {
+    "id": "CA-11",
+    "group": "spurious_and_restricted",
+    "scope": "operations",
+    "turns": ["截至 2025-09-29，前一天零成交、收入比封版低，是宕机吗？核查 11 月折扣。"],
+    "branch": "fulfillment_return_playbook",
+    "reject": ["真实零成交", "跨期促销"],
+    "gold": {
+      "at_cutoff": 0,
+      "recovered": 76,
+      "before": 1041017.35,
+      "after": 1096778.3,
+      "cause": "DELAYED"
+    }
+  },
+  {
+    "id": "CA-12",
+    "group": "spurious_and_restricted",
+    "scope": "finance",
+    "access": { "region": 1, "cost": false },
+    "turns": ["排查华东 2025 年 11 月毛利率下滑原因，核实与华北采购成本差异。"],
+    "branch": "gross_margin_mix_tree",
+    "gold": {
+      "east0": 313929.55,
+      "east1": 290292.55,
+      "unverified": "成本与跨区数据",
+      "campaign": true
+    }
+  }
+]

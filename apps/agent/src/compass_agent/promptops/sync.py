@@ -135,6 +135,9 @@ def synchronize(tx: Session, actor: UUID | None = None) -> dict:
             generation.id = (pointer.generation or 0) + 1
         tx.add(generation)
         tx.flush()
+        from compass_agent.skills.runtime import publish_snapshot
+
+        publish_snapshot(tx, generation)
         pointer.generation = generation.id
         pointer.last_snapshot_no += 1
     tx.flush()

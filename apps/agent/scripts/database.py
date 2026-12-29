@@ -68,8 +68,9 @@ REVISIONS = {
     "0020": "0020_context_ops.py",
     "0021": "0021_personal_bridge.py",
     "0022": "0022_plugin_marketplace_lite.py",
+    "0023": "0023_skill_observability_summary.py",
 }
-TARGET = "0022"
+TARGET = "0023"
 OPS_TABLES = {t.__tablename__ for t in ops_entities.TABLES}
 GOAL_TABLES = {"agent_goal", "agent_goal_entry"}
 SEMANTIC_TABLES = {
@@ -263,10 +264,20 @@ def inspect_version(connection, *, legacy: bool = False) -> str:
                     continue
                 if revision < "0020" and table.name in OPS_TABLES:
                     continue
-                if table.name == "plugin_catalog_item":
+                if table.name == "plugin_catalog_item" and revision < "0022":
                     continue
                 copied = table.to_metadata(metadata)
-                if table.name == "mcp_connection":
+                if table.name == "context_decision_summary" and revision < "0023":
+                    # 验证升级起点时只移除新版声明，不能拿新列误报旧库漂移。
+                    for index in list(copied.indexes):
+                        if index.name == "idx_ctx_summary_tenant_skill":
+                            copied.indexes.remove(index)
+                    for constraint in list(copied.constraints):
+                        if constraint.name == "ck_context_skill_mode":
+                            copied.constraints.remove(constraint)
+                    for field in ("skill_trigger_mode", "active_skill_ids", "skill_tokens"):
+                        copied._columns.remove(copied.c[field])
+                if table.name == "mcp_connection" and revision < "0022":
                     # 旧版本的校验图没有目录表，必须同时移除外键和新列。
                     for fk in list(copied.foreign_keys):
                         copied.constraints.discard(fk.constraint)
@@ -512,6 +523,7 @@ def sql_delivery(start: str, target: str = TARGET) -> str:
         "0020": "968",
         "0021": "966",
         "0022": "966",
+        "0023": "965",
     }[target]
     change = "transactional Retail copy" if target == "0006" else "additive schema"
     if target == "0018":
@@ -555,6 +567,7 @@ def write_sql(*, check: bool = False) -> None:
         "0019",
         "0020",
         "0021",
+        "0022",
         TARGET,
     ):
         for start in REVISIONS:

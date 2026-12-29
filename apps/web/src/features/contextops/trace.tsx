@@ -201,11 +201,13 @@ function Waterfall({
 }
 
 function Journey({
+  initialStep,
   flow,
   admin,
   api,
   saved,
 }: {
+  initialStep?: string;
   flow: S["ContextFlow"];
   admin: boolean;
   api: Api;
@@ -214,7 +216,9 @@ function Journey({
   const { run, nodes, langfuse_url: url } = flow;
   const [stage, setStage] = useState(""),
     [term, search] = useState(""),
-    [selected, choose] = useState<Node>(),
+    [selected, choose] = useState<Node | undefined>(
+      nodes.find((n) => n.step_id === initialStep && n.track === "input"),
+    ),
     [tab, detail] = useState(tabs[0]),
     [dialog, open] = useState("");
   const visible = nodes.filter(
@@ -322,6 +326,39 @@ function Journey({
                 <p>
                   Token 上界 {focus.tokens ?? "—"}　安全拦截 {focus.blocked}　脱敏 {focus.redacted}
                 </p>
+                {!focus.skillTrace && focus.track === "input" && (
+                  <small>未启用渐进式技能记录</small>
+                )}
+                {focus.skillTrace && (
+                  <details className="cx-skills">
+                    <summary>技能装配与渐进加载</summary>
+                    <p>
+                      代次 g{focus.skillTrace.generation} · {focus.skillTrace.triggerMode} ·{" "}
+                      {focus.skillTrace.source}
+                    </p>
+                    <p>
+                      候选 {focus.skillTrace.eligible.join("、") || "无"} · 激活{" "}
+                      {focus.skillTrace.active.join("、") || "无"}
+                    </p>
+                    {Object.entries(focus.skillTrace.excluded).map(([id, reason]) => (
+                      <p key={id}>
+                        已过滤 {id} · {reason}
+                      </p>
+                    ))}
+                    <p>参考手册 {focus.skillTrace.readRefs.join("、") || "无"}</p>
+                    <p>联动工具 {focus.skillTrace.unlockedTools.join("、") || "无"}</p>
+                    {focus.skillTrace.layerTokens.map((n, i) => (
+                      <small key={i}>
+                        L{i + 1} · {n} Token / {focus.skillTrace?.layerBytes[i]} 字节　
+                      </small>
+                    ))}
+                    <p>
+                      {focus.skillTrace.completionRetried ? "已补证" : "未补证"} ·{" "}
+                      {focus.skillTrace.completion || "核验待执行"} · 产物{" "}
+                      {focus.skillTrace.artifacts} 份
+                    </p>
+                  </details>
+                )}
                 <Assembly key={focus.step_id} node={focus} />
                 <small>Step {focus.step_id}</small>
               </>
@@ -390,12 +427,14 @@ export function Trace({
   filters,
   admin,
   initial,
+  initialStep,
   saved,
 }: {
   api: Api;
   filters: Filters;
   admin: boolean;
   initial: string;
+  initialStep?: string;
   saved: () => void;
 }) {
   const [session, setSession] = useState(""),
@@ -462,7 +501,14 @@ export function Trace({
         )}
       </div>
       {data ? (
-        <Journey key={data.run.run_id} flow={data} admin={admin} api={api} saved={saved} />
+        <Journey
+          initialStep={initialStep}
+          key={data.run.run_id}
+          flow={data}
+          admin={admin}
+          api={api}
+          saved={saved}
+        />
       ) : (
         <Empty error={error || list.error} loading={!!id || !list.data} />
       )}

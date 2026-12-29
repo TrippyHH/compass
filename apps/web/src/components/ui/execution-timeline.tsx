@@ -110,8 +110,12 @@ export function executionEntries(
             : { generated: "本次生成", reused: "资产复用", fixed: "固定流程" }[mode];
         context.push(`${label}${version ? ` · v${version}` : ""}`);
       }
-      if (node.skill)
-        context.push(`v${node.skill.version} · ${node.skill.stage === "load" ? "加载" : "脚本"}`);
+      if (node.skill) {
+        const version = /^[gv]/.test(node.skill.version)
+          ? node.skill.version
+          : "v" + node.skill.version;
+        context.push(`${version} · ${node.skill.stage === "load" ? "加载" : "脚本"}`);
+      }
       const display = node.display?.policy === "preview" ? node.display : undefined;
       const toolType =
         node.origin?.kind === "mcp"

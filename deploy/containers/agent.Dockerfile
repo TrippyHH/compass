@@ -20,6 +20,7 @@ RUN uv sync --frozen --no-dev --package compass-agent
 RUN useradd --create-home --uid 10001 compass
 # 首次挂载命名卷时沿用镜像内的所有者与权限，仅 Agent 用户能读原件。
 RUN install -d -o compass -g compass -m 0700 /var/lib/compass/tool-results
+RUN install -d -o compass -g compass -m 0755 /var/lib/compass/skills
 USER compass
 ENV PATH="/app/.venv/bin:$PATH"
 WORKDIR /app/apps/agent

@@ -85,6 +85,7 @@ async def lifespan(app):
             api_key=settings.compass_sandbox_api_key.get_secret_value(),
             image=settings.compass_sandbox_image,
             volume_prefix=settings.compass_sandbox_volume_prefix,
+            skills_volume=settings.compass_sandbox_skills_volume,
         )
         if settings.compass_sandbox_enabled
         else None
@@ -130,6 +131,15 @@ async def lifespan(app):
                 budget=budget,
             )
         )
+    from compass_agent.skills.runtime import maintain_bundles
+
+    bundle_worker = (
+        asyncio.create_task(
+            maintain_bundles(runtime.store.engine, settings.compass_skills_bundle_root)
+        )
+        if runtime and settings.compass_skills_bundle_root
+        else None
+    )
     title_worker = (
         asyncio.create_task(
             process_titles(
@@ -145,6 +155,9 @@ async def lifespan(app):
     try:
         yield
     finally:
+        if bundle_worker:
+            bundle_worker.cancel()
+            await asyncio.gather(bundle_worker, return_exceptions=True)
         if title_worker:
             title_worker.cancel()
             await asyncio.gather(title_worker, return_exceptions=True)

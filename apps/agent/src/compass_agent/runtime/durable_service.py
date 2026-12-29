@@ -109,7 +109,14 @@ class CurrentAccess:
                         raise ModelError("authorization_unavailable", 503)
                     return {
                         k: grants.get(k) is True
-                        for k in ("analysis", "model", "plugins", "semantic_maintainer")
+                        for k in (
+                            "analysis",
+                            "model",
+                            "plugins",
+                            "semantic_maintainer",
+                            "semantic_read",
+                            "semantic_query",
+                        )
                     }
         except (httpx.HTTPError, ValueError):
             raise ModelError("authorization_unavailable", 503) from None

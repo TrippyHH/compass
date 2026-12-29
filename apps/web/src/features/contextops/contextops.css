@@ -509,6 +509,7 @@
     max-width: 165px;
   }
   .cx-page > nav {
+    flex-wrap: wrap;
     gap: 10px;
   }
   .cx-node-list {
@@ -517,4 +518,34 @@
   .cx-page .cx-row {
     justify-content: flex-start;
   }
+}
+
+.cx-skills {
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.cx-skills summary {
+  cursor: pointer;
+  font-weight: 600;
+  padding-block: 12px;
+  color: var(--primary);
+}
+.cx-skills progress {
+  width: min(120px, 30%);
+  accent-color: var(--primary);
+}
+.cx-skills select {
+  max-width: 100%;
+}
+.cx-skills button[aria-pressed="true"] {
+  background: var(--primary);
+  color: var(--surface);
+}
+
+.cx-skills .skill-sources {
+  display: flex;
+  border-radius: 8px;
+  overflow: hidden;
+  height: 12px;
+  background: var(--line);
 }

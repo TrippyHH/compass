@@ -579,7 +579,25 @@ class WorkflowDraftView(RunContractModel):
     parameters: dict | None = None
 
 
+class AvailableSkill(StrictModel):
+    id: str
+    title: str
+    slash_command: str = Field(alias="slashCommand")
+    summary: str
+    recommended_tools: list[str] = Field(alias="recommendedTools")
+
+
+class AvailableSkillList(StrictModel):
+    items: list[AvailableSkill]
+
+
 class ToolSelection(RunContractModel):
+    skill_ids: list[str] = Field(
+        default_factory=list,
+        alias="skillIds",
+        max_length=2,
+        json_schema_extra={"uniqueItems": True},
+    )
     packs: list[Literal["long_task", "workflow_pack", "semantic_govern", "python_sandbox"]] = Field(
         default_factory=list, max_length=4
     )
@@ -593,6 +611,11 @@ class ToolSelection(RunContractModel):
     @model_validator(mode="after")
     def selection_limit(self):
         # 一个连接可含多个工具，展开后由组装器再次限制实际槽位。
+        from compass_agent.skills.package import canonical
+
+        self.skill_ids[:] = [canonical(value) for value in self.skill_ids]
+        if len(set(self.skill_ids)) != len(self.skill_ids):
+            raise ValueError("duplicate skill")
         fields = (self.packs, self.workflow_ids, self.mcp_server_ids)
         if any(len(set(items)) != len(items) for items in fields) or sum(map(len, fields[1:])) > 12:
             raise ValueError("invalid tool selection")
@@ -762,9 +785,17 @@ AnalysisFile = Annotated[
 
 
 class RunArtifact(RunContractModel):
+    sha256: str | None = Field(default_factory=lambda: None, pattern=r"^[0-9a-f]{64}$")
+    title: str | None = Field(default_factory=lambda: None)
+    artifact_role: str | None = Field(default_factory=lambda: None, alias="artifactRole")
+    skill_id: str | None = Field(default_factory=lambda: None, alias="skillId")
+    skill_title: str | None = Field(default_factory=lambda: None, alias="skillTitle")
+    skill_generation: int | None = Field(default_factory=lambda: None, alias="skillGeneration")
     id: RunUUID
-    name: Literal["chart.png"]
-    media_type: Literal["image/png"] = Field(alias="mediaType")
+    name: str = Field(min_length=1, max_length=160)
+    media_type: Literal["image/png", "text/markdown", "text/csv", "application/json"] = Field(
+        alias="mediaType"
+    )
     byte_size: int = Field(alias="byteSize", ge=1, le=512 * 1024)
     step_id: RunUUID = Field(alias="stepId")
     tool_call_id: RunToolId = Field(alias="toolCallId")
@@ -1842,6 +1873,11 @@ class DashboardDocumentV1(RunContractModel):
 
 
 class PublicArtifact(RunContractModel):
+    title: str | None = Field(default_factory=lambda: None)
+    artifact_role: str | None = Field(default_factory=lambda: None, alias="artifactRole")
+    skill_id: str | None = Field(default_factory=lambda: None, alias="skillId")
+    skill_title: str | None = Field(default_factory=lambda: None, alias="skillTitle")
+    skill_generation: int | None = Field(default_factory=lambda: None, alias="skillGeneration")
     id: RunUUID
     name: str = Field(min_length=1, max_length=160)
     media_type: Literal["image/png", "text/csv", "application/json", "text/markdown"] = Field(
@@ -2537,6 +2573,7 @@ class ChildTrace(RunContractModel):
 
 # ContextOps 对外只给定型投影，正文只允许从单独审计的快照接口取得。
 class ContextFilters(StrictModel):
+    skill_id: str | None = Field(default=None, max_length=80)
     window: Literal["24h", "7d", "30d"] = "24h"
     actor_id: UUID | None = None
     session_id: UUID | None = None
@@ -2593,7 +2630,9 @@ class ContextRuns(StrictModel):
 class AssemblyItem(StrictModel):
     name: str
     label: str
-    channel: Literal["always_on", "scene_routed", "user_selected", "tool_search_activated"]
+    channel: Literal[
+        "always_on", "scene_routed", "user_selected", "tool_search_activated", "skill_activated"
+    ]
     pack: str
 
 
@@ -2623,7 +2662,55 @@ class ToolAssemblyTrace(StrictModel):
     excluded: list[AssemblyExclusion]
 
 
+class SkillTrace(StrictModel):
+    eligible: list[str]
+    excluded: dict[str, str]
+    active: list[str]
+    generation: int
+    triggerMode: str
+    source: str
+    readRefs: list[str]
+    unlockedTools: list[str]
+    completionRetried: bool
+    completion: str
+    artifacts: int
+    layerBytes: list[int]
+    layerTokens: list[int]
+
+
+class SkillStat(StrictModel):
+    id: str
+    runs: int
+    avgMs: float
+    avgSteps: float
+    avgTokens: float
+    cacheRate: float
+    retries: int
+    artifacts: int
+
+
+class SkillIssue(StrictModel):
+    runId: str
+    scene: str
+    reason: str
+    stepId: str
+
+
+class ContextSkillsOverview(StrictModel):
+    avgSkillTokenRate: float
+    firstPassRate: float
+    artifactCount: int
+    activations: int
+    triggers: dict[str, int]
+    funnel: list[int]
+    layerTokens: list[int]
+    layerBytes: list[int]
+    skills: list[SkillStat]
+    issues: list[SkillIssue]
+
+
 class ContextNode(StrictModel):
+    skill_trace: SkillTrace | None = Field(default_factory=lambda: None, alias="skillTrace")
     phase: str | None = None
     exposed_tools: list[str] = Field(default_factory=list)
     tool_assembly: ToolAssemblyTrace | None = Field(None, alias="toolAssembly")

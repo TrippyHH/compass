@@ -112,6 +112,9 @@ def nodes_for(run, steps, records):
                     decisions=decision_items(row),
                     phase=row.phase,
                     exposed_tools=[display(n) for n in (receipt or {}).get("tools", [])],
+                    skillTrace=row.decisions_json.get("skillTrace")
+                    if isinstance(row.decisions_json, dict)
+                    else None,
                     toolAssembly=ToolAssemblyTrace.model_validate(assembly) if assembly else None,
                     funnel=row.funnel_json,
                     sources={k: v["selected"] for k, v in row.source_breakdown_json.items()},
@@ -310,6 +313,8 @@ def flow(tx, ctx, q, run_id):
 def query(tx, ctx, q, section):
     data = dataset(tx, ctx, q)
     runs = [view for view, _, _ in data]
+    if section == "skills":
+        return skill_overview(data, q)
     if section == "runs":
         end = q.cursor + q.limit
         return dict(
@@ -412,4 +417,102 @@ def query(tx, ctx, q, section):
         actors=sorted({r.actor_id for r in runs}) if admin(ctx) else [],
         scenes=sorted({r.scene_id for r in runs if r.policy_digest}),
         policies=sorted({r.policy_digest for r in runs if r.policy_digest}),
+    )
+
+
+def skill_overview(data, q):
+    # dataset 已经按租户、工作区和本人权限过滤。每个 Run 只取最后一份累积快照。
+    groups = defaultdict(list)
+    triggers = Counter()
+    funnel = [0] * 4
+    tokens = [0] * 3
+    sizes = [0] * 3
+    issues = []
+    rates = []
+    passed = artifacts = 0
+    for run, nodes, rows in data:
+        steps = [n for n in nodes if n.skill_trace]
+        skill = steps[-1].skill_trace if steps else None
+        if q.skill_id and (not skill or q.skill_id not in skill.eligible):
+            continue
+        active = skill.active if skill else []
+        if q.skill_id:
+            active = [key for key in active if key == q.skill_id]
+        for key in active or ["none"]:
+            groups[key].append((run, skill, rows))
+        if not skill:
+            continue
+        funnel[0] += int(bool(skill.eligible))
+        funnel[1] += int(bool(active))
+        funnel[2] += int(bool(active and skill.readRefs))
+        funnel[3] += int(
+            bool(
+                active
+                and skill.readRefs
+                and skill.completion == "passed"
+                and not skill.completionRetried
+            )
+        )
+        if active:
+            triggers[skill.triggerMode] += len(active)
+            # 聚合时每条运行只计一次，不能将同一上下文中重复出现的激活状态多次相加。
+            artifacts += skill.artifacts
+            passed += int(skill.completion == "passed" and not skill.completionRetried)
+            rates.append(min(1, sum(r.skill_tokens for r in rows) / max(run.tokens, 1)))
+        for i in range(3):
+            tokens[i] += skill.layerTokens[i]
+            sizes[i] += skill.layerBytes[i]
+        if active:
+            for reason, flag in (
+                ("补证", skill.completionRetried),
+                (
+                    "误触发",
+                    run.scene_id in {"SC-01", "SC-33", "SC-37", "SC-39"}
+                    and skill.triggerMode == "model_auto",
+                ),
+                ("超步数", run.outcome == "max_steps" or "max_steps" in run.failures),
+                ("异常", run.status in {"failed", "blocked"}),
+            ):
+                if flag:
+                    step = next(
+                        (n for n in steps if n.skill_trace and n.skill_trace.completionRetried),
+                        steps[-1],
+                    )
+                    issues.append(
+                        dict(
+                            runId=str(run.run_id),
+                            scene=run.scene_id,
+                            reason=reason,
+                            stepId=str(step.step_id),
+                        )
+                    )
+    stats = []
+    for key, group in groups.items():
+        stats.append(
+            dict(
+                id=key,
+                runs=len(group),
+                avgMs=mean(r.duration_ms for r, _, _ in group),
+                avgSteps=mean(r.step_count for r, _, _ in group),
+                avgTokens=mean(r.tokens for r, _, _ in group),
+                cacheRate=ratio(
+                    sum(x.cache_hit_tokens or 0 for _, _, rows in group for x in rows),
+                    sum(r.tokens for r, _, _ in group),
+                )
+                or 0,
+                retries=sum(1 for _, s, _ in group if s and s.completionRetried),
+                artifacts=sum(s.artifacts for _, s, _ in group if s),
+            )
+        )
+    return dict(
+        avgSkillTokenRate=mean(rates) if rates else 0,
+        firstPassRate=ratio(passed, len(rates)) or 0,
+        artifactCount=artifacts,
+        activations=sum(triggers.values()),
+        triggers=dict(triggers),
+        funnel=funnel,
+        layerTokens=tokens,
+        layerBytes=sizes,
+        skills=stats,
+        issues=issues[: q.limit],
     )

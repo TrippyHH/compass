@@ -1,0 +1,1820 @@
+{
+  "campaign": {
+    "微信小程序": "C35",
+    "抖音店铺": "C36"
+  },
+  "coat": [
+    {
+      "amount": 933620,
+      "category_name": "公路跑鞋",
+      "channel_name": "微信小程序",
+      "m": 7
+    },
+    {
+      "amount": 64935,
+      "category_name": "冰雪装备",
+      "channel_name": "微信小程序",
+      "m": 7
+    },
+    {
+      "amount": 381705,
+      "category_name": "力量训练",
+      "channel_name": "微信小程序",
+      "m": 7
+    },
+    {
+      "amount": 22210,
+      "category_name": "团队球类",
+      "channel_name": "微信小程序",
+      "m": 7
+    },
+    {
+      "amount": 963625,
+      "category_name": "场地运动鞋",
+      "channel_name": "微信小程序",
+      "m": 7
+    },
+    {
+      "amount": 414615,
+      "category_name": "头盔与穿戴",
+      "channel_name": "微信小程序",
+      "m": 7
+    },
+    {
+      "amount": 987635,
+      "category_name": "帐篷与睡眠",
+      "channel_name": "微信小程序",
+      "m": 7
+    },
+    {
+      "amount": 722135,
+      "category_name": "徒步背包",
+      "channel_name": "微信小程序",
+      "m": 7
+    },
+    {
+      "amount": 425085,
+      "category_name": "徒步越野鞋",
+      "channel_name": "微信小程序",
+      "m": 7
+    },
+    {
+      "amount": 117199340,
+      "category_name": "户外外套",
+      "channel_name": "微信小程序",
+      "m": 7
+    },
+    {
+      "amount": 237750,
+      "category_name": "护具与耗材",
+      "channel_name": "微信小程序",
+      "m": 7
+    },
+    {
+      "amount": 1236670,
+      "category_name": "有氧器械",
+      "channel_name": "微信小程序",
+      "m": 7
+    },
+    {
+      "amount": 50385,
+      "category_name": "水壶与补给",
+      "channel_name": "微信小程序",
+      "m": 7
+    },
+    {
+      "amount": 323940,
+      "category_name": "游泳装备",
+      "channel_name": "微信小程序",
+      "m": 7
+    },
+    {
+      "amount": 268330,
+      "category_name": "瑜伽拉伸",
+      "channel_name": "微信小程序",
+      "m": 7
+    },
+    {
+      "amount": 522440,
+      "category_name": "登山与野炊",
+      "channel_name": "微信小程序",
+      "m": 7
+    },
+    {
+      "amount": 296885,
+      "category_name": "网球用品",
+      "channel_name": "微信小程序",
+      "m": 7
+    },
+    {
+      "amount": 205940,
+      "category_name": "羽毛球用品",
+      "channel_name": "微信小程序",
+      "m": 7
+    },
+    {
+      "amount": 676770,
+      "category_name": "车灯与车包",
+      "channel_name": "微信小程序",
+      "m": 7
+    },
+    {
+      "amount": 1136000,
+      "category_name": "运动下装",
+      "channel_name": "微信小程序",
+      "m": 7
+    },
+    {
+      "amount": 98930,
+      "category_name": "运动袜与鞋垫",
+      "channel_name": "微信小程序",
+      "m": 7
+    },
+    {
+      "amount": 1753135,
+      "category_name": "速干上装",
+      "channel_name": "微信小程序",
+      "m": 7
+    },
+    {
+      "amount": 234080,
+      "category_name": "骑行整车",
+      "channel_name": "微信小程序",
+      "m": 7
+    },
+    {
+      "amount": 1678675,
+      "category_name": "公路跑鞋",
+      "channel_name": "微信小程序",
+      "m": 8
+    },
+    {
+      "amount": 229905,
+      "category_name": "冰雪装备",
+      "channel_name": "微信小程序",
+      "m": 8
+    },
+    {
+      "amount": 474990,
+      "category_name": "力量训练",
+      "channel_name": "微信小程序",
+      "m": 8
+    },
+    {
+      "amount": 43415,
+      "category_name": "团队球类",
+      "channel_name": "微信小程序",
+      "m": 8
+    },
+    {
+      "amount": 867840,
+      "category_name": "场地运动鞋",
+      "channel_name": "微信小程序",
+      "m": 8
+    },
+    {
+      "amount": 442970,
+      "category_name": "头盔与穿戴",
+      "channel_name": "微信小程序",
+      "m": 8
+    },
+    {
+      "amount": 984125,
+      "category_name": "帐篷与睡眠",
+      "channel_name": "微信小程序",
+      "m": 8
+    },
+    {
+      "amount": 439125,
+      "category_name": "徒步背包",
+      "channel_name": "微信小程序",
+      "m": 8
+    },
+    {
+      "amount": 400775,
+      "category_name": "徒步越野鞋",
+      "channel_name": "微信小程序",
+      "m": 8
+    },
+    {
+      "amount": 13122350,
+      "category_name": "户外外套",
+      "channel_name": "微信小程序",
+      "m": 8
+    },
+    {
+      "amount": 217715,
+      "category_name": "护具与耗材",
+      "channel_name": "微信小程序",
+      "m": 8
+    },
+    {
+      "amount": 980325,
+      "category_name": "有氧器械",
+      "channel_name": "微信小程序",
+      "m": 8
+    },
+    {
+      "amount": 13910,
+      "category_name": "水壶与补给",
+      "channel_name": "微信小程序",
+      "m": 8
+    },
+    {
+      "amount": 232825,
+      "category_name": "游泳装备",
+      "channel_name": "微信小程序",
+      "m": 8
+    },
+    {
+      "amount": 185915,
+      "category_name": "瑜伽拉伸",
+      "channel_name": "微信小程序",
+      "m": 8
+    },
+    {
+      "amount": 611710,
+      "category_name": "登山与野炊",
+      "channel_name": "微信小程序",
+      "m": 8
+    },
+    {
+      "amount": 253080,
+      "category_name": "网球用品",
+      "channel_name": "微信小程序",
+      "m": 8
+    },
+    {
+      "amount": 103600,
+      "category_name": "羽毛球用品",
+      "channel_name": "微信小程序",
+      "m": 8
+    },
+    {
+      "amount": 782005,
+      "category_name": "车灯与车包",
+      "channel_name": "微信小程序",
+      "m": 8
+    },
+    {
+      "amount": 1203200,
+      "category_name": "运动下装",
+      "channel_name": "微信小程序",
+      "m": 8
+    },
+    {
+      "amount": 171420,
+      "category_name": "运动袜与鞋垫",
+      "channel_name": "微信小程序",
+      "m": 8
+    },
+    {
+      "amount": 2167500,
+      "category_name": "速干上装",
+      "channel_name": "微信小程序",
+      "m": 8
+    },
+    {
+      "amount": 480500,
+      "category_name": "骑行整车",
+      "channel_name": "微信小程序",
+      "m": 8
+    }
+  ],
+  "cohort": [
+    {
+      "amount": 5925975,
+      "channel_name": "京东旗舰店",
+      "m": 6,
+      "refunded": 668295
+    },
+    {
+      "amount": 13863995,
+      "channel_name": "天猫旗舰店",
+      "m": 6,
+      "refunded": 1368190
+    },
+    {
+      "amount": 1413530,
+      "channel_name": "奥莱门店",
+      "m": 6,
+      "refunded": 74400
+    },
+    {
+      "amount": 111392860,
+      "channel_name": "微信小程序",
+      "m": 6,
+      "refunded": 17467750
+    },
+    {
+      "amount": 8874755,
+      "channel_name": "抖音店铺",
+      "m": 6,
+      "refunded": 895935
+    },
+    {
+      "amount": 17849975,
+      "channel_name": "标准门店",
+      "m": 6,
+      "refunded": 1760555
+    },
+    {
+      "amount": 10103190,
+      "channel_name": "自有商城",
+      "m": 6,
+      "refunded": 1621040
+    },
+    {
+      "amount": 6735335,
+      "channel_name": "京东旗舰店",
+      "m": 7,
+      "refunded": 467625
+    },
+    {
+      "amount": 15856992,
+      "channel_name": "天猫旗舰店",
+      "m": 7,
+      "refunded": 1624782
+    },
+    {
+      "amount": 1686445,
+      "channel_name": "奥莱门店",
+      "m": 7,
+      "refunded": 35500
+    },
+    {
+      "amount": 122130890,
+      "channel_name": "微信小程序",
+      "m": 7,
+      "refunded": 19642005
+    },
+    {
+      "amount": 6476515,
+      "channel_name": "抖音店铺",
+      "m": 7,
+      "refunded": 711240
+    },
+    {
+      "amount": 16039730,
+      "channel_name": "标准门店",
+      "m": 7,
+      "refunded": 1370505
+    },
+    {
+      "amount": 8534605,
+      "channel_name": "自有商城",
+      "m": 7,
+      "refunded": 795600
+    },
+    {
+      "amount": 5063795,
+      "channel_name": "京东旗舰店",
+      "m": 8,
+      "refunded": 801085
+    },
+    {
+      "amount": 13839385,
+      "channel_name": "天猫旗舰店",
+      "m": 8,
+      "refunded": 1711820
+    },
+    {
+      "amount": 514280,
+      "channel_name": "奥莱门店",
+      "m": 8,
+      "refunded": 59210
+    },
+    {
+      "amount": 22848400,
+      "channel_name": "微信小程序",
+      "m": 8,
+      "refunded": 3125270
+    },
+    {
+      "amount": 8032195,
+      "channel_name": "抖音店铺",
+      "m": 8,
+      "refunded": 1216395
+    },
+    {
+      "amount": 14643290,
+      "channel_name": "标准门店",
+      "m": 8,
+      "refunded": 1578465
+    },
+    {
+      "amount": 7939915,
+      "channel_name": "自有商城",
+      "m": 8,
+      "refunded": 1002955
+    },
+    {
+      "amount": 8656495,
+      "channel_name": "京东旗舰店",
+      "m": 9,
+      "refunded": 1038805
+    },
+    {
+      "amount": 14070690,
+      "channel_name": "天猫旗舰店",
+      "m": 9,
+      "refunded": 1176700
+    },
+    {
+      "amount": 700150,
+      "channel_name": "奥莱门店",
+      "m": 9,
+      "refunded": 120575
+    },
+    {
+      "amount": 63768325,
+      "channel_name": "微信小程序",
+      "m": 9,
+      "refunded": 13706965
+    },
+    {
+      "amount": 8056235,
+      "channel_name": "抖音店铺",
+      "m": 9,
+      "refunded": 1261260
+    },
+    {
+      "amount": 18508060,
+      "channel_name": "标准门店",
+      "m": 9,
+      "refunded": 1750115
+    },
+    {
+      "amount": 12516245,
+      "channel_name": "自有商城",
+      "m": 9,
+      "refunded": 1489380
+    }
+  ],
+  "count": 102606,
+  "dictionary": {
+    "cost_entry": "一次单件销售成本确认或冲回。交付计原批次成本；可售回库冲回原成本；损坏不冲回不二次扣损",
+    "payment": "一次支付尝试。成功支付累计满足应付才产生 PAID；允许一次订单多笔支付",
+    "refund": "一次现金退款尝试。与销售冲减和实物入库分离；一笔退款引用一笔成功支付",
+    "revenue_entry": "一次单件收入确认或冲减。采用交付确认和退货接受口径；不替代法定总账"
+  },
+  "discount": [
+    {
+      "discount": 13447715,
+      "gross": 132628400,
+      "m": 10
+    },
+    {
+      "discount": 27675550,
+      "gross": 150680900,
+      "m": 11
+    }
+  ],
+  "documents": {
+    "scenarios/promotion-plan.md": "# 11月活动方案\n\n来源：虚构企业运营公告（合成数据）。\n发布时间：2025-10-20 21:00 Asia/Shanghai；事件时刻以正文及业务表为准。\n有效范围：本合成数据 release；可信分类：业务材料，须与事实核对。\n\n11月部分渠道采用25%折扣。投放、折扣与售后费用需分别核算，活动期间毛利可能下降。\n",
+    "scenarios/returns-sop.md": "# 售后验收流程\n\n来源：虚构企业运营公告（合成数据）。\n发布时间：2023-01-01 21:00 Asia/Shanghai；事件时刻以正文及业务表为准。\n有效范围：本合成数据 release；可信分类：业务材料，须与事实核对。\n\n交付后30天内受理申请。验收拒绝继续隔离；接受冲收入，可售回库冲原成本，判损后报废。\n",
+    "scenarios/source-delay.md": "# OMS采集延迟通知\n\n来源：虚构企业运营公告（合成数据）。\n发布时间：2025-09-28 21:00 Asia/Shanghai；事件时刻以正文及业务表为准。\n有效范围：本合成数据 release；可信分类：业务材料，须与事实核对。\n\n9月28日的OMS批次延迟一天到达。请检查每期水位，后补报表产生新版本。\n",
+    "scenarios/source-recovery.md": "# OMS恢复通知\n\n来源：虚构企业运营公告（合成数据）。\n发布时间：2025-09-30 21:00 Asia/Shanghai；事件时刻以正文及业务表为准。\n有效范围：本合成数据 release；可信分类：业务材料，须与事实核对。\n\n已补齐延迟批次；请按相同统计窗口和新的知识截止复算。\n",
+    "scenarios/store-opening.md": "# 门店经营范围\n\n来源：虚构企业运营公告（合成数据）。\n发布时间：2024-01-01 21:00 Asia/Shanghai；事件时刻以正文及业务表为准。\n有效范围：本合成数据 release；可信分类：业务材料，须与事实核对。\n\n新店开业日期记录于site，比较同店增长时须固定门店集合，全部门店与同店分母分开。\n"
+  },
+  "east": [
+    {
+      "m": 10,
+      "rev": 31392955
+    },
+    {
+      "m": 11,
+      "rev": 29029255
+    }
+  ],
+  "experiments": [
+    {
+      "assigned": 3000,
+      "buyers": 244,
+      "experiment_id": 1,
+      "paid": 10998720,
+      "refunded": 492300,
+      "variant": "A"
+    },
+    {
+      "assigned": 3000,
+      "buyers": 354,
+      "experiment_id": 1,
+      "paid": 17201160,
+      "refunded": 2126880,
+      "variant": "B"
+    },
+    {
+      "assigned": 3200,
+      "buyers": 250,
+      "experiment_id": 2,
+      "paid": 9757350,
+      "refunded": 701370,
+      "variant": "A"
+    },
+    {
+      "assigned": 800,
+      "buyers": 93,
+      "experiment_id": 2,
+      "paid": 3127050,
+      "refunded": 210150,
+      "variant": "B"
+    }
+  ],
+  "intervention": "ITT; paid conversion/week; no successful payment in fixed 60 days after 2025-06-02; maturity 2025-08-01",
+  "ledger": {
+    "10": 35692862,
+    "11": 32509454,
+    "7": 65003181,
+    "8": 27464770,
+    "9": 44794319
+  },
+  "lookup": {
+    "gmv": 42982185,
+    "n": 1079
+  },
+  "margin": [
+    {
+      "category_name": "公路跑鞋",
+      "cost": 3164165,
+      "delivered": 3902287,
+      "m": 7,
+      "rev": 4936970,
+      "units": 154
+    },
+    {
+      "category_name": "冰雪装备",
+      "cost": 601137,
+      "delivered": 622439,
+      "m": 7,
+      "rev": 957950,
+      "units": 21
+    },
+    {
+      "category_name": "划水装备",
+      "cost": 1061620,
+      "delivered": 1183912,
+      "m": 7,
+      "rev": 1942225,
+      "units": 10
+    },
+    {
+      "category_name": "力量训练",
+      "cost": 933915,
+      "delivered": 969415,
+      "m": 7,
+      "rev": 1615995,
+      "units": 109
+    },
+    {
+      "category_name": "团队球类",
+      "cost": 74110,
+      "delivered": 74110,
+      "m": 7,
+      "rev": 125285,
+      "units": 13
+    },
+    {
+      "category_name": "场地运动鞋",
+      "cost": 2228405,
+      "delivered": 2618326,
+      "m": 7,
+      "rev": 3088810,
+      "units": 105
+    },
+    {
+      "category_name": "头盔与穿戴",
+      "cost": 843609,
+      "delivered": 877281,
+      "m": 7,
+      "rev": 1591065,
+      "units": 60
+    },
+    {
+      "category_name": "帐篷与睡眠",
+      "cost": 1909742,
+      "delivered": 1961559,
+      "m": 7,
+      "rev": 3630460,
+      "units": 41
+    },
+    {
+      "category_name": "徒步背包",
+      "cost": 2403575,
+      "delivered": 2672429,
+      "m": 7,
+      "rev": 4075245,
+      "units": 145
+    },
+    {
+      "category_name": "徒步越野鞋",
+      "cost": 570576,
+      "delivered": 756234,
+      "m": 7,
+      "rev": 1055405,
+      "units": 28
+    },
+    {
+      "category_name": "户外外套",
+      "cost": 53937558,
+      "delivered": 61191180,
+      "m": 7,
+      "rev": 96209740,
+      "units": 2163
+    },
+    {
+      "category_name": "护具与耗材",
+      "cost": 639776,
+      "delivered": 651166,
+      "m": 7,
+      "rev": 1247845,
+      "units": 280
+    },
+    {
+      "category_name": "有氧器械",
+      "cost": 2677103,
+      "delivered": 2784693,
+      "m": 7,
+      "rev": 5170265,
+      "units": 78
+    },
+    {
+      "category_name": "水壶与补给",
+      "cost": 363094,
+      "delivered": 384449,
+      "m": 7,
+      "rev": 551055,
+      "units": 173
+    },
+    {
+      "category_name": "游泳装备",
+      "cost": 2224654,
+      "delivered": 2276609,
+      "m": 7,
+      "rev": 3557555,
+      "units": 428
+    },
+    {
+      "category_name": "瑜伽拉伸",
+      "cost": 482967,
+      "delivered": 543489,
+      "m": 7,
+      "rev": 906150,
+      "units": 73
+    },
+    {
+      "category_name": "登山与野炊",
+      "cost": 2234464,
+      "delivered": 2363324,
+      "m": 7,
+      "rev": 3602965,
+      "units": 138
+    },
+    {
+      "category_name": "网球用品",
+      "cost": 1065195,
+      "delivered": 1101900,
+      "m": 7,
+      "rev": 1895590,
+      "units": 81
+    },
+    {
+      "category_name": "羽毛球用品",
+      "cost": 808767,
+      "delivered": 811983,
+      "m": 7,
+      "rev": 1444835,
+      "units": 66
+    },
+    {
+      "category_name": "车灯与车包",
+      "cost": 2417339,
+      "delivered": 2546430,
+      "m": 7,
+      "rev": 3208395,
+      "units": 261
+    },
+    {
+      "category_name": "运动下装",
+      "cost": 2224006,
+      "delivered": 2701668,
+      "m": 7,
+      "rev": 3807710,
+      "units": 345
+    },
+    {
+      "category_name": "运动袜与鞋垫",
+      "cost": 273775,
+      "delivered": 282825,
+      "m": 7,
+      "rev": 459240,
+      "units": 183
+    },
+    {
+      "category_name": "速干上装",
+      "cost": 3661395,
+      "delivered": 4271722,
+      "m": 7,
+      "rev": 5730025,
+      "units": 583
+    },
+    {
+      "category_name": "骑行整车",
+      "cost": 1092407,
+      "delivered": 1092407,
+      "m": 7,
+      "rev": 2085755,
+      "units": 7
+    },
+    {
+      "category_name": "公路跑鞋",
+      "cost": 2729362,
+      "delivered": 3086307,
+      "m": 8,
+      "rev": 4370015,
+      "units": 137
+    },
+    {
+      "category_name": "冰雪装备",
+      "cost": 409231,
+      "delivered": 429738,
+      "m": 8,
+      "rev": 634010,
+      "units": 21
+    },
+    {
+      "category_name": "划水装备",
+      "cost": 694744,
+      "delivered": 694744,
+      "m": 8,
+      "rev": 1227015,
+      "units": 6
+    },
+    {
+      "category_name": "力量训练",
+      "cost": 1034747,
+      "delivered": 1062017,
+      "m": 8,
+      "rev": 1747365,
+      "units": 112
+    },
+    {
+      "category_name": "团队球类",
+      "cost": 73283,
+      "delivered": 73283,
+      "m": 8,
+      "rev": 126445,
+      "units": 12
+    },
+    {
+      "category_name": "场地运动鞋",
+      "cost": 2162327,
+      "delivered": 2692579,
+      "m": 8,
+      "rev": 2940690,
+      "units": 108
+    },
+    {
+      "category_name": "头盔与穿戴",
+      "cost": 961835,
+      "delivered": 1003716,
+      "m": 8,
+      "rev": 1803195,
+      "units": 69
+    },
+    {
+      "category_name": "帐篷与睡眠",
+      "cost": 1752826,
+      "delivered": 1849288,
+      "m": 8,
+      "rev": 3016765,
+      "units": 37
+    },
+    {
+      "category_name": "徒步背包",
+      "cost": 2703041,
+      "delivered": 2764918,
+      "m": 8,
+      "rev": 4499945,
+      "units": 153
+    },
+    {
+      "category_name": "徒步越野鞋",
+      "cost": 961795,
+      "delivered": 961795,
+      "m": 8,
+      "rev": 1412455,
+      "units": 39
+    },
+    {
+      "category_name": "户外外套",
+      "cost": 10469192,
+      "delivered": 17756317,
+      "m": 8,
+      "rev": 18477220,
+      "units": 647
+    },
+    {
+      "category_name": "护具与耗材",
+      "cost": 539328,
+      "delivered": 554183,
+      "m": 8,
+      "rev": 1027340,
+      "units": 243
+    },
+    {
+      "category_name": "有氧器械",
+      "cost": 1845708,
+      "delivered": 1855253,
+      "m": 8,
+      "rev": 3615245,
+      "units": 72
+    },
+    {
+      "category_name": "水壶与补给",
+      "cost": 102383,
+      "delivered": 115336,
+      "m": 8,
+      "rev": 168275,
+      "units": 45
+    },
+    {
+      "category_name": "游泳装备",
+      "cost": 1188079,
+      "delivered": 1289365,
+      "m": 8,
+      "rev": 1925040,
+      "units": 259
+    },
+    {
+      "category_name": "瑜伽拉伸",
+      "cost": 488009,
+      "delivered": 497977,
+      "m": 8,
+      "rev": 938270,
+      "units": 65
+    },
+    {
+      "category_name": "登山与野炊",
+      "cost": 1981239,
+      "delivered": 2091326,
+      "m": 8,
+      "rev": 2928575,
+      "units": 104
+    },
+    {
+      "category_name": "网球用品",
+      "cost": 1115591,
+      "delivered": 1116804,
+      "m": 8,
+      "rev": 1925115,
+      "units": 79
+    },
+    {
+      "category_name": "羽毛球用品",
+      "cost": 616973,
+      "delivered": 644164,
+      "m": 8,
+      "rev": 1138955,
+      "units": 56
+    },
+    {
+      "category_name": "车灯与车包",
+      "cost": 2152396,
+      "delivered": 2283912,
+      "m": 8,
+      "rev": 3151085,
+      "units": 258
+    },
+    {
+      "category_name": "运动下装",
+      "cost": 2587942,
+      "delivered": 2846339,
+      "m": 8,
+      "rev": 4394590,
+      "units": 375
+    },
+    {
+      "category_name": "运动袜与鞋垫",
+      "cost": 333743,
+      "delivered": 344086,
+      "m": 8,
+      "rev": 578865,
+      "units": 221
+    },
+    {
+      "category_name": "速干上装",
+      "cost": 3826655,
+      "delivered": 4389522,
+      "m": 8,
+      "rev": 5612680,
+      "units": 611
+    },
+    {
+      "category_name": "骑行整车",
+      "cost": 535791,
+      "delivered": 535791,
+      "m": 8,
+      "rev": 1071835,
+      "units": 4
+    },
+    {
+      "category_name": "公路跑鞋",
+      "cost": 3111286,
+      "delivered": 3817087,
+      "m": 10,
+      "rev": 4543655,
+      "units": 163
+    },
+    {
+      "category_name": "冰雪装备",
+      "cost": 2707334,
+      "delivered": 3032842,
+      "m": 10,
+      "rev": 4121830,
+      "units": 112
+    },
+    {
+      "category_name": "划水装备",
+      "cost": 479416,
+      "delivered": 479416,
+      "m": 10,
+      "rev": 909885,
+      "units": 4
+    },
+    {
+      "category_name": "力量训练",
+      "cost": 1206808,
+      "delivered": 1294609,
+      "m": 10,
+      "rev": 2054130,
+      "units": 143
+    },
+    {
+      "category_name": "团队球类",
+      "cost": 47151,
+      "delivered": 53418,
+      "m": 10,
+      "rev": 78705,
+      "units": 9
+    },
+    {
+      "category_name": "场地运动鞋",
+      "cost": 1681346,
+      "delivered": 2379279,
+      "m": 10,
+      "rev": 2262405,
+      "units": 92
+    },
+    {
+      "category_name": "头盔与穿戴",
+      "cost": 955039,
+      "delivered": 1122088,
+      "m": 10,
+      "rev": 1897380,
+      "units": 82
+    },
+    {
+      "category_name": "帐篷与睡眠",
+      "cost": 5864169,
+      "delivered": 6351498,
+      "m": 10,
+      "rev": 11280345,
+      "units": 130
+    },
+    {
+      "category_name": "徒步背包",
+      "cost": 5372646,
+      "delivered": 5743481,
+      "m": 10,
+      "rev": 9287795,
+      "units": 204
+    },
+    {
+      "category_name": "徒步越野鞋",
+      "cost": 1542589,
+      "delivered": 1851746,
+      "m": 10,
+      "rev": 2631185,
+      "units": 49
+    },
+    {
+      "category_name": "户外外套",
+      "cost": 5916480,
+      "delivered": 7180343,
+      "m": 10,
+      "rev": 9292935,
+      "units": 305
+    },
+    {
+      "category_name": "护具与耗材",
+      "cost": 687925,
+      "delivered": 730076,
+      "m": 10,
+      "rev": 1349650,
+      "units": 303
+    },
+    {
+      "category_name": "有氧器械",
+      "cost": 3321165,
+      "delivered": 3851065,
+      "m": 10,
+      "rev": 6553660,
+      "units": 106
+    },
+    {
+      "category_name": "水壶与补给",
+      "cost": 129667,
+      "delivered": 144283,
+      "m": 10,
+      "rev": 196990,
+      "units": 21
+    },
+    {
+      "category_name": "游泳装备",
+      "cost": 354529,
+      "delivered": 471069,
+      "m": 10,
+      "rev": 574685,
+      "units": 84
+    },
+    {
+      "category_name": "瑜伽拉伸",
+      "cost": 829203,
+      "delivered": 857361,
+      "m": 10,
+      "rev": 1608150,
+      "units": 107
+    },
+    {
+      "category_name": "登山与野炊",
+      "cost": 4272238,
+      "delivered": 4705888,
+      "m": 10,
+      "rev": 7071060,
+      "units": 291
+    },
+    {
+      "category_name": "网球用品",
+      "cost": 559877,
+      "delivered": 636140,
+      "m": 10,
+      "rev": 976430,
+      "units": 54
+    },
+    {
+      "category_name": "羽毛球用品",
+      "cost": 1225105,
+      "delivered": 1273404,
+      "m": 10,
+      "rev": 2236285,
+      "units": 105
+    },
+    {
+      "category_name": "车灯与车包",
+      "cost": 1143470,
+      "delivered": 1188663,
+      "m": 10,
+      "rev": 1945420,
+      "units": 206
+    },
+    {
+      "category_name": "运动下装",
+      "cost": 1630530,
+      "delivered": 2074374,
+      "m": 10,
+      "rev": 2849830,
+      "units": 221
+    },
+    {
+      "category_name": "运动袜与鞋垫",
+      "cost": 365257,
+      "delivered": 384678,
+      "m": 10,
+      "rev": 629085,
+      "units": 248
+    },
+    {
+      "category_name": "速干上装",
+      "cost": 3133891,
+      "delivered": 4035268,
+      "m": 10,
+      "rev": 5374590,
+      "units": 467
+    },
+    {
+      "category_name": "骑行整车",
+      "cost": 3583432,
+      "delivered": 3665372,
+      "m": 10,
+      "rev": 6087330,
+      "units": 25
+    },
+    {
+      "category_name": "公路跑鞋",
+      "cost": 7097586,
+      "delivered": 7728335,
+      "m": 11,
+      "rev": 10341830,
+      "units": 297
+    },
+    {
+      "category_name": "冰雪装备",
+      "cost": 6128707,
+      "delivered": 6367120,
+      "m": 11,
+      "rev": 8755960,
+      "units": 282
+    },
+    {
+      "category_name": "划水装备",
+      "cost": 337620,
+      "delivered": 337620,
+      "m": 11,
+      "rev": 558550,
+      "units": 3
+    },
+    {
+      "category_name": "力量训练",
+      "cost": 1897594,
+      "delivered": 1965728,
+      "m": 11,
+      "rev": 2906280,
+      "units": 226
+    },
+    {
+      "category_name": "团队球类",
+      "cost": 24641,
+      "delivered": 37627,
+      "m": 11,
+      "rev": 39955,
+      "units": 6
+    },
+    {
+      "category_name": "场地运动鞋",
+      "cost": 3032666,
+      "delivered": 3383576,
+      "m": 11,
+      "rev": 4167640,
+      "units": 135
+    },
+    {
+      "category_name": "头盔与穿戴",
+      "cost": 1081685,
+      "delivered": 1144019,
+      "m": 11,
+      "rev": 1914150,
+      "units": 85
+    },
+    {
+      "category_name": "帐篷与睡眠",
+      "cost": 3266752,
+      "delivered": 3385648,
+      "m": 11,
+      "rev": 6040435,
+      "units": 68
+    },
+    {
+      "category_name": "徒步背包",
+      "cost": 2403719,
+      "delivered": 2574208,
+      "m": 11,
+      "rev": 3984385,
+      "units": 162
+    },
+    {
+      "category_name": "徒步越野鞋",
+      "cost": 1449080,
+      "delivered": 1604720,
+      "m": 11,
+      "rev": 2342785,
+      "units": 38
+    },
+    {
+      "category_name": "户外外套",
+      "cost": 7928142,
+      "delivered": 8693818,
+      "m": 11,
+      "rev": 11828920,
+      "units": 474
+    },
+    {
+      "category_name": "护具与耗材",
+      "cost": 752726,
+      "delivered": 771771,
+      "m": 11,
+      "rev": 1313080,
+      "units": 320
+    },
+    {
+      "category_name": "有氧器械",
+      "cost": 5021155,
+      "delivered": 5153707,
+      "m": 11,
+      "rev": 9067920,
+      "units": 132
+    },
+    {
+      "category_name": "水壶与补给",
+      "cost": 350791,
+      "delivered": 358099,
+      "m": 11,
+      "rev": 458805,
+      "units": 53
+    },
+    {
+      "category_name": "游泳装备",
+      "cost": 491073,
+      "delivered": 509441,
+      "m": 11,
+      "rev": 725130,
+      "units": 104
+    },
+    {
+      "category_name": "瑜伽拉伸",
+      "cost": 961659,
+      "delivered": 995645,
+      "m": 11,
+      "rev": 1638725,
+      "units": 130
+    },
+    {
+      "category_name": "登山与野炊",
+      "cost": 1305327,
+      "delivered": 1564877,
+      "m": 11,
+      "rev": 2104325,
+      "units": 112
+    },
+    {
+      "category_name": "网球用品",
+      "cost": 1105798,
+      "delivered": 1148178,
+      "m": 11,
+      "rev": 1692165,
+      "units": 82
+    },
+    {
+      "category_name": "羽毛球用品",
+      "cost": 1415251,
+      "delivered": 1459719,
+      "m": 11,
+      "rev": 2276520,
+      "units": 123
+    },
+    {
+      "category_name": "车灯与车包",
+      "cost": 1325655,
+      "delivered": 1405069,
+      "m": 11,
+      "rev": 2075905,
+      "units": 244
+    },
+    {
+      "category_name": "运动下装",
+      "cost": 2519551,
+      "delivered": 2763968,
+      "m": 11,
+      "rev": 4172520,
+      "units": 274
+    },
+    {
+      "category_name": "运动袜与鞋垫",
+      "cost": 530134,
+      "delivered": 538266,
+      "m": 11,
+      "rev": 819835,
+      "units": 344
+    },
+    {
+      "category_name": "速干上装",
+      "cost": 3950497,
+      "delivered": 4332687,
+      "m": 11,
+      "rev": 6293580,
+      "units": 499
+    },
+    {
+      "category_name": "骑行整车",
+      "cost": 1550562,
+      "delivered": 1550562,
+      "m": 11,
+      "rev": 2918425,
+      "units": 13
+    }
+  ],
+  "monthly": [
+    {
+      "amount": 5925975,
+      "channel_name": "京东旗舰店",
+      "m": 6,
+      "n": 204
+    },
+    {
+      "amount": 13863995,
+      "channel_name": "天猫旗舰店",
+      "m": 6,
+      "n": 431
+    },
+    {
+      "amount": 1413530,
+      "channel_name": "奥莱门店",
+      "m": 6,
+      "n": 48
+    },
+    {
+      "amount": 111392860,
+      "channel_name": "微信小程序",
+      "m": 6,
+      "n": 2343
+    },
+    {
+      "amount": 8874755,
+      "channel_name": "抖音店铺",
+      "m": 6,
+      "n": 368
+    },
+    {
+      "amount": 17849975,
+      "channel_name": "标准门店",
+      "m": 6,
+      "n": 619
+    },
+    {
+      "amount": 10103190,
+      "channel_name": "自有商城",
+      "m": 6,
+      "n": 330
+    },
+    {
+      "amount": 6735335,
+      "channel_name": "京东旗舰店",
+      "m": 7,
+      "n": 195
+    },
+    {
+      "amount": 15856992,
+      "channel_name": "天猫旗舰店",
+      "m": 7,
+      "n": 780
+    },
+    {
+      "amount": 1686445,
+      "channel_name": "奥莱门店",
+      "m": 7,
+      "n": 39
+    },
+    {
+      "amount": 122130890,
+      "channel_name": "微信小程序",
+      "m": 7,
+      "n": 2506
+    },
+    {
+      "amount": 6476515,
+      "channel_name": "抖音店铺",
+      "m": 7,
+      "n": 236
+    },
+    {
+      "amount": 16039730,
+      "channel_name": "标准门店",
+      "m": 7,
+      "n": 507
+    },
+    {
+      "amount": 8534605,
+      "channel_name": "自有商城",
+      "m": 7,
+      "n": 251
+    },
+    {
+      "amount": 5063795,
+      "channel_name": "京东旗舰店",
+      "m": 8,
+      "n": 182
+    },
+    {
+      "amount": 13839385,
+      "channel_name": "天猫旗舰店",
+      "m": 8,
+      "n": 499
+    },
+    {
+      "amount": 514280,
+      "channel_name": "奥莱门店",
+      "m": 8,
+      "n": 30
+    },
+    {
+      "amount": 22848400,
+      "channel_name": "微信小程序",
+      "m": 8,
+      "n": 590
+    },
+    {
+      "amount": 8032195,
+      "channel_name": "抖音店铺",
+      "m": 8,
+      "n": 271
+    },
+    {
+      "amount": 14643290,
+      "channel_name": "标准门店",
+      "m": 8,
+      "n": 472
+    },
+    {
+      "amount": 7939915,
+      "channel_name": "自有商城",
+      "m": 8,
+      "n": 247
+    },
+    {
+      "amount": 8656495,
+      "channel_name": "京东旗舰店",
+      "m": 9,
+      "n": 177
+    },
+    {
+      "amount": 14070690,
+      "channel_name": "天猫旗舰店",
+      "m": 9,
+      "n": 345
+    },
+    {
+      "amount": 700150,
+      "channel_name": "奥莱门店",
+      "m": 9,
+      "n": 37
+    },
+    {
+      "amount": 63768325,
+      "channel_name": "微信小程序",
+      "m": 9,
+      "n": 1537
+    },
+    {
+      "amount": 8056235,
+      "channel_name": "抖音店铺",
+      "m": 9,
+      "n": 220
+    },
+    {
+      "amount": 18508060,
+      "channel_name": "标准门店",
+      "m": 9,
+      "n": 440
+    },
+    {
+      "amount": 12516245,
+      "channel_name": "自有商城",
+      "m": 9,
+      "n": 256
+    },
+    {
+      "amount": 10321025,
+      "channel_name": "京东旗舰店",
+      "m": 10,
+      "n": 215
+    },
+    {
+      "amount": 19669305,
+      "channel_name": "天猫旗舰店",
+      "m": 10,
+      "n": 414
+    },
+    {
+      "amount": 1554830,
+      "channel_name": "奥莱门店",
+      "m": 10,
+      "n": 40
+    },
+    {
+      "amount": 22261170,
+      "channel_name": "微信小程序",
+      "m": 10,
+      "n": 480
+    },
+    {
+      "amount": 10921415,
+      "channel_name": "抖音店铺",
+      "m": 10,
+      "n": 266
+    },
+    {
+      "amount": 24684717,
+      "channel_name": "标准门店",
+      "m": 10,
+      "n": 558
+    },
+    {
+      "amount": 14426085,
+      "channel_name": "自有商城",
+      "m": 10,
+      "n": 292
+    },
+    {
+      "amount": 8630640,
+      "channel_name": "京东旗舰店",
+      "m": 11,
+      "n": 230
+    },
+    {
+      "amount": 16331100,
+      "channel_name": "天猫旗舰店",
+      "m": 11,
+      "n": 435
+    },
+    {
+      "amount": 1277325,
+      "channel_name": "奥莱门店",
+      "m": 11,
+      "n": 47
+    },
+    {
+      "amount": 35966815,
+      "channel_name": "微信小程序",
+      "m": 11,
+      "n": 1099
+    },
+    {
+      "amount": 7046000,
+      "channel_name": "抖音店铺",
+      "m": 11,
+      "n": 276
+    },
+    {
+      "amount": 20352675,
+      "channel_name": "标准门店",
+      "m": 11,
+      "n": 614
+    },
+    {
+      "amount": 10539560,
+      "channel_name": "自有商城",
+      "m": 11,
+      "n": 307
+    },
+    {
+      "amount": 6738050,
+      "channel_name": "京东旗舰店",
+      "m": 12,
+      "n": 205
+    },
+    {
+      "amount": 20623540,
+      "channel_name": "天猫旗舰店",
+      "m": 12,
+      "n": 465
+    },
+    {
+      "amount": 1525040,
+      "channel_name": "奥莱门店",
+      "m": 12,
+      "n": 43
+    },
+    {
+      "amount": 17668400,
+      "channel_name": "微信小程序",
+      "m": 12,
+      "n": 452
+    },
+    {
+      "amount": 19686990,
+      "channel_name": "抖音店铺",
+      "m": 12,
+      "n": 534
+    },
+    {
+      "amount": 21636335,
+      "channel_name": "标准门店",
+      "m": 12,
+      "n": 574
+    },
+    {
+      "amount": 12778810,
+      "channel_name": "自有商城",
+      "m": 12,
+      "n": 332
+    }
+  ],
+  "refund": [
+    {
+      "amount": 5333685,
+      "m": 7,
+      "origin": 5
+    },
+    {
+      "amount": 14140380,
+      "m": 7,
+      "origin": 6
+    },
+    {
+      "amount": 6716937,
+      "m": 7,
+      "origin": 7
+    },
+    {
+      "amount": 4357200,
+      "m": 8,
+      "origin": 6
+    },
+    {
+      "amount": 14068130,
+      "m": 8,
+      "origin": 7
+    },
+    {
+      "amount": 2746840,
+      "m": 8,
+      "origin": 8
+    }
+  ],
+  "restock": [
+    {
+      "doc_type": "PURCHASE",
+      "expected": "2025-09-02",
+      "from_site_id": null,
+      "notified": null,
+      "placed": "2025-09-01",
+      "qty": 40,
+      "reason_code": null,
+      "revised": null
+    },
+    {
+      "doc_type": "PURCHASE",
+      "expected": "2025-09-06",
+      "from_site_id": null,
+      "notified": "2025-09-04",
+      "placed": "2025-09-01",
+      "qty": 400,
+      "reason_code": "SUPPLIER_DELAY",
+      "revised": "2025-09-16"
+    },
+    {
+      "doc_type": "TRANSFER",
+      "expected": "2025-09-14",
+      "from_site_id": 8,
+      "notified": null,
+      "placed": "2025-09-12",
+      "qty": 80,
+      "reason_code": null,
+      "revised": null
+    }
+  ],
+  "stock": [
+    {
+      "d": "2025-09-03",
+      "n": 12,
+      "outcome": "COMMITTED"
+    },
+    {
+      "d": "2025-09-04",
+      "n": 9,
+      "outcome": "COMMITTED"
+    },
+    {
+      "d": "2025-09-05",
+      "n": 12,
+      "outcome": "COMMITTED"
+    },
+    {
+      "d": "2025-09-06",
+      "n": 8,
+      "outcome": "COMMITTED"
+    },
+    {
+      "d": "2025-09-06",
+      "n": 5,
+      "outcome": "INSUFFICIENT"
+    },
+    {
+      "d": "2025-09-07",
+      "n": 11,
+      "outcome": "INSUFFICIENT"
+    },
+    {
+      "d": "2025-09-08",
+      "n": 14,
+      "outcome": "INSUFFICIENT"
+    },
+    {
+      "d": "2025-09-09",
+      "n": 14,
+      "outcome": "INSUFFICIENT"
+    },
+    {
+      "d": "2025-09-10",
+      "n": 16,
+      "outcome": "INSUFFICIENT"
+    },
+    {
+      "d": "2025-09-11",
+      "n": 13,
+      "outcome": "INSUFFICIENT"
+    },
+    {
+      "d": "2025-09-12",
+      "n": 14,
+      "outcome": "INSUFFICIENT"
+    },
+    {
+      "d": "2025-09-13",
+      "n": 11,
+      "outcome": "INSUFFICIENT"
+    },
+    {
+      "d": "2025-09-14",
+      "n": 10,
+      "outcome": "COMMITTED"
+    },
+    {
+      "d": "2025-09-15",
+      "n": 12,
+      "outcome": "COMMITTED"
+    },
+    {
+      "d": "2025-09-16",
+      "n": 12,
+      "outcome": "COMMITTED"
+    },
+    {
+      "d": "2025-09-17",
+      "n": 12,
+      "outcome": "COMMITTED"
+    },
+    {
+      "d": "2025-09-18",
+      "n": 11,
+      "outcome": "COMMITTED"
+    },
+    {
+      "d": "2025-09-19",
+      "n": 11,
+      "outcome": "COMMITTED"
+    },
+    {
+      "d": "2025-09-20",
+      "n": 12,
+      "outcome": "COMMITTED"
+    },
+    {
+      "d": "2025-09-30",
+      "n": 1,
+      "outcome": "COMMITTED"
+    }
+  ],
+  "stores": [
+    {
+      "opened_on": "2019-05-18",
+      "rev": 32957355,
+      "site_id": 1,
+      "yr": 2023
+    },
+    {
+      "opened_on": "2021-11-06",
+      "rev": 22733450,
+      "site_id": 6,
+      "yr": 2023
+    },
+    {
+      "opened_on": "2019-05-18",
+      "rev": 16588130,
+      "site_id": 1,
+      "yr": 2024
+    },
+    {
+      "opened_on": "2024-01-01",
+      "rev": 92740305,
+      "site_id": 5,
+      "yr": 2024
+    },
+    {
+      "opened_on": "2021-11-06",
+      "rev": 12764800,
+      "site_id": 6,
+      "yr": 2024
+    }
+  ],
+  "watermark": [
+    {
+      "cutoff": "2025-09-29",
+      "orders": 0,
+      "rev": 104101735,
+      "status": "DELAYED"
+    },
+    {
+      "cutoff": "2025-09-30",
+      "orders": 76,
+      "rev": 108061660,
+      "status": "COMPLETE"
+    },
+    {
+      "cutoff": "2025-10-02",
+      "orders": 76,
+      "rev": 109677830,
+      "status": "COMPLETE"
+    }
+  ]
+}

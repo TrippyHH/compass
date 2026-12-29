@@ -1,6 +1,8 @@
 # Agent / main 数据库
 
-Owner 为 `agent/main`，PostgreSQL 17。迁移唯一源为 [Alembic revisions](../../migrations/versions/)，受管工具为 [database.py](../../scripts/database.py)。当前版本 `0020`：保留 `0001` 的演示数据，0002 增加 `model_provider`、`model_change`、`model_call`，0003 将已有 `aliyun_decision` 绑定迁移为通用 `systemone_decision`，保持 ID、型号、凭据、配置版本和历史记录。0004 为调用表追加可空 `execution` JSON，记录至多两次尝试的安全摘要；旧行保持 null。0005 新增每个工作区一行的 `retail_connection`，配置密码加密，更新按 revision 比较。0006 将旧 Retail 记录复制为工作区默认连接，保留密码密文和 revision，再移除原表。新 `data_connection` 同时支持普通 PostgreSQL 与 MySQL。0007 追加 `workflow_asset`，保存工作区个人的 JS 源码、摘要与运行契约。0008 增加 MCP 配置和 Sandbox 租约。0009 增加持久运行实体及物理模型尝试，扩展调用表的加密输入/输出。0010 增加运行调度。`0011` 增加会话标题状态、任务领取信息与软删除时间。0012 给工作流资产增加工具说明和参数 JSON Schema。0013 为 Provider 增加可空的模型容量元数据和生成默认值。0014 新增工作流软删除。0015 新增计划、触发、角色控制及回收和发布租约。0016 保存 PromptOps 代次与运行上下文。Run 快照保存 Registry 发布引用；0018 核对清单与摘要并清理重复存储。Provider 凭据与 Runtime 内容使用不同用途的密文。
+Owner 为 `agent/main`，PostgreSQL 17。迁移唯一源为 [Alembic revisions](../../migrations/versions/)，受管工具为 [database.py](../../scripts/database.py)。当前版本 `0023`：保留 `0001` 的演示数据，0002 增加 `model_provider`、`model_change`、`model_call`，0003 将已有 `aliyun_decision` 绑定迁移为通用 `systemone_decision`，保持 ID、型号、凭据、配置版本和历史记录。0004 为调用表追加可空 `execution` JSON，记录至多两次尝试的安全摘要；旧行保持 null。0005 新增每个工作区一行的 `retail_connection`，配置密码加密，更新按 revision 比较。0006 将旧 Retail 记录复制为工作区默认连接，保留密码密文和 revision，再移除原表。新 `data_connection` 同时支持普通 PostgreSQL 与 MySQL。0007 追加 `workflow_asset`，保存工作区个人的 JS 源码、摘要与运行契约。0008 增加 MCP 配置和 Sandbox 租约。0009 增加持久运行实体及物理模型尝试，扩展调用表的加密输入/输出。0010 增加运行调度。`0011` 增加会话标题状态、任务领取信息与软删除时间。0012 给工作流资产增加工具说明和参数 JSON Schema。0013 为 Provider 增加可空的模型容量元数据和生成默认值。0014 新增工作流软删除。0015 新增计划、触发、角色控制及回收和发布租约。0016 保存 PromptOps 代次与运行上下文。Run 快照保存 Registry 发布引用；0018 核对清单与摘要并清理重复存储。Provider 凭据与 Runtime 内容使用不同用途的密文。
+
+0022 引入插件目录。0023 为 ContextOps 增加技能摘要、筛选索引与格式约束。升级时须先停止旧版工作进程，升级后由新版服务重新登记执行协议。旧观测记录按无技能处理。回退时请恢复升级前的备份并配套使用旧版应用。
 
 ## 配置与执行
 

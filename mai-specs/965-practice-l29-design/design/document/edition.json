@@ -1,0 +1,54 @@
+{
+  "lesson": 29,
+  "title": "内置场景 Skill 渐进式加载、NAS/Sandbox 同步与观测方案",
+  "subtitle": "基于 PromptOps 不可变代次构建 L1–L3 渐进加载、Ganesha NFS 只读共享、四维触发、多模态产物闭环与 ContextOps 技能观测。",
+  "brand": "Compass",
+  "label": "课程技术方案 · 设计示意",
+  "topics": [
+    "三级渐进加载",
+    "NAS/Sandbox 原子同步",
+    "多维路由与斜杠指定",
+    "多模态产物持久化",
+    "ContextOps 技能观测"
+  ],
+  "source": "../TECH_DESIGN.md",
+  "guide": "guide.md",
+  "output": "../TECH_DESIGN.html",
+  "code": {
+    "bundle-sync": {
+      "file": "../CODE_DESIGN.md",
+      "contains": "class SkillBundleSyncer:",
+      "language": "python"
+    },
+    "ganesha-ro": {
+      "file": "../CODE_DESIGN.md",
+      "contains": "Export_Id = 900",
+      "language": "python"
+    },
+    "skill-runtime": {
+      "file": "../CODE_DESIGN.md",
+      "contains": "def resolve_eligible_skills(",
+      "language": "python"
+    },
+    "completion-check": {
+      "file": "../CODE_DESIGN.md",
+      "contains": "def verify_skill_completion(",
+      "language": "python"
+    },
+    "artifact-collector": {
+      "file": "../CODE_DESIGN.md",
+      "contains": "def collect_named_artifacts(",
+      "language": "python"
+    },
+    "slash-commands": {
+      "file": "../CODE_DESIGN.md",
+      "contains": "export function filterSlashOptions(",
+      "language": "typescript"
+    },
+    "contextops-skills": {
+      "file": "../CODE_DESIGN.md",
+      "contains": "def skills_overview(",
+      "language": "python"
+    }
+  }
+}

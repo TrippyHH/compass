@@ -94,7 +94,10 @@ services:
     # 同一会话可能被其他 Worker 接管，原件仅挂载到 Agent 服务。
     volumes:
       - agent-tool-results:/var/lib/compass/tool-results
+      - skills-bundles:/var/lib/compass/skills
     environment:
+      COMPASS_SKILLS_BUNDLE_ROOT: /var/lib/compass/skills
+      COMPASS_SANDBOX_SKILLS_VOLUME: ${COMPASS_SANDBOX_SKILLS_VOLUME-compass-skills-ro}
       COMPASS_TOOL_RESULT_DIR: /var/lib/compass/tool-results
       COMPASS_REDIS_URL: redis://redis:6379/0
       COMPASS_REDIS_PASSWORD: ${COMPASS_REDIS_PASSWORD:-compass_redis_local_only}
@@ -266,6 +269,8 @@ services:
       timeout: 4s
       retries: 20
 volumes:
+  skills-bundles:
+    name: compass-skills-bundles
   agent-tool-results:
   documents-pins:
   redis-data:

@@ -31,6 +31,7 @@ from compass_agent.tools.contracts import preview
 
 ACTIVE = {"preparing", "running"}
 TITLES = {
+    "load_skill": "加载技能规程",
     "tool_search": "检索按需工具",
     "database_query": "查询数据库",
     "todo_write": "更新任务计划",

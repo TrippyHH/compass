@@ -47,6 +47,12 @@ def overview(runtime: Runtime, ctx: Viewer, q: Filters):
         return queries.query(tx, ctx, q, "overview")
 
 
+@router.get("/skills", response_model=dto.ContextSkillsOverview)
+def skills(runtime: Runtime, ctx: Viewer, q: Filters):
+    with Session(runtime.store.engine) as tx:
+        return queries.query(tx, ctx, q, "skills")
+
+
 @router.get("/intents", response_model=dto.ContextIntents)
 def intents(runtime: Runtime, ctx: Viewer, q: Filters):
     with Session(runtime.store.engine) as tx:

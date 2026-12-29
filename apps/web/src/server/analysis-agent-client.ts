@@ -386,6 +386,7 @@ export async function analysisArtifactAgent(
     });
     if (!upstream.ok) throw domainError(await boundedJson(upstream), upstream.status);
     const media = upstream.headers.get("content-type") ?? "";
+    const skill = upstream.headers.get("x-compass-artifact") === "skill";
     const csv = media === "text/csv; charset=utf-8";
     const dashboard = media === "application/json";
     const report = media === "text/markdown; charset=utf-8";
@@ -412,8 +413,13 @@ export async function analysisArtifactAgent(
       (data.length < 8 || data.subarray(0, 8).toString("hex") !== "89504e470d0a1a0a")
     )
       throw protocolError();
-    if (dashboard && !isModelContract("DashboardDocumentV1", JSON.parse(data.toString("utf8"))))
+    if (
+      dashboard &&
+      !skill &&
+      !isModelContract("DashboardDocumentV1", JSON.parse(data.toString("utf8")))
+    )
       throw protocolError();
+    if (dashboard && skill) JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(data));
     if (report) new TextDecoder("utf-8", { fatal: true }).decode(data);
     return new Response(data, {
       headers: {
@@ -421,9 +427,14 @@ export async function analysisArtifactAgent(
         "Content-Type": media,
         "X-Content-Type-Options": "nosniff",
         "Content-Disposition":
-          media === "image/png"
-            ? 'inline; filename="chart.png"'
-            : `attachment; filename="${dashboard ? "dashboard.json" : report ? "report.md" : "analysis.csv"}"`,
+          skill &&
+          /^attachment; filename="[a-zA-Z0-9_-]{1,80}\.(?:md|png|json|csv)"$/.test(
+            upstream.headers.get("content-disposition") ?? "",
+          )
+            ? upstream.headers.get("content-disposition")!
+            : media === "image/png"
+              ? 'inline; filename="chart.png"'
+              : `attachment; filename="${dashboard ? "dashboard.json" : report ? "report.md" : "analysis.csv"}"`,
         "X-Compass-View-Revision": options.revision,
       },
     });

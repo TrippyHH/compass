@@ -74,6 +74,12 @@ def bundled() -> dict[str, str]:
     visit(files("compass_agent").joinpath("prompts"), "")
     if not result:
         raise PromptError("empty_package", "当前安装包没有提示词文件。", 503)
+    from compass_agent.skills.package import parse_packages
+
+    try:
+        parse_packages(result)
+    except ValueError as exc:
+        raise PromptError("invalid_package", str(exc)) from None
     return result
 
 
@@ -171,6 +177,10 @@ def member_usages(version=None):
     for path in ("shared/fragments/tool-limit.md", "shared/fragments/workflow.md"):
         allowed[path] = {"tool_limit"}
     allowed[PREFIX + SAVED_WORKFLOW] = {"workflow_name"}
+    for path in bundled():
+        if path.startswith("skills/"):
+            refs[path] = {"内置场景技能"}
+            allowed[path] = set()
     return refs, allowed
 
 

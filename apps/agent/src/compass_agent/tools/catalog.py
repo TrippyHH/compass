@@ -4,6 +4,9 @@ from compass_agent.tools.builtin.create_workflow import SPEC as CREATE_WORKFLOW
 from compass_agent.tools.builtin.database_query import SPEC as DATABASE_QUERY
 from compass_agent.tools.builtin.final_answer import SPEC as FINAL
 from compass_agent.tools.builtin.goal import SPEC as GOAL
+
+# 依赖运行级授权快照的元工具不能在进程启动时绑定会话。
+from compass_agent.tools.builtin.load_skill import registration as skill_registration
 from compass_agent.tools.builtin.python_analysis import SPEC as PYTHON_ANALYSIS
 from compass_agent.tools.builtin.read_tool_result import SPEC as READ_TOOL_RESULT
 from compass_agent.tools.builtin.report_to_parent import SPEC as REPORT
@@ -11,6 +14,7 @@ from compass_agent.tools.builtin.schedule_read import SPEC as SCHEDULE_READ
 from compass_agent.tools.builtin.schedule_write import SPEC as SCHEDULE_WRITE
 from compass_agent.tools.builtin.sub_agent import SPEC as SUB_AGENT
 from compass_agent.tools.builtin.todo_write import SPEC as TODO_WRITE
+from compass_agent.tools.builtin.tool_search import registration as search_registration
 from compass_agent.tools.business.discover_semantic_candidates import (
     SPEC as DISCOVER_SEMANTIC_CANDIDATES,
 )
@@ -23,6 +27,8 @@ from compass_agent.tools.business.search_documents import SPEC as SEARCH_DOCUMEN
 from compass_agent.tools.business.search_semantics import SPEC as SEARCH_SEMANTICS
 from compass_agent.tools.business.submit_semantic_change import SPEC as SUBMIT_SEMANTIC_CHANGE
 from compass_agent.tools.catalog_contracts import CatalogContext, ToolSpec
+
+RUNTIME_TOOLS = {"load_skill": skill_registration, "tool_search": search_registration}
 
 TOOLS: tuple[ToolSpec, ...] = (
     FINAL,

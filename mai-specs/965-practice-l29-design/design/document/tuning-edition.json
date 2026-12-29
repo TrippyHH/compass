@@ -1,0 +1,24 @@
+{
+  "lesson": 29,
+  "title": "经营异动归因：业务拆解、内置 Skill 资产与评测调优规程",
+  "subtitle": "拆解零售归因数学模型与五步 SOP，构建 12 例高区分度评测集与效果、性能、成本三维十项量化调优闭环。",
+  "brand": "Compass",
+  "label": "课程专题方案 · 评测与调优",
+  "topics": [
+    "商业归因数学拆解",
+    "辛普森悖论分离",
+    "SKILL.md 分层资产",
+    "12 Case 评测基准",
+    "三维十项调优闭环"
+  ],
+  "source": "../SKILL_SOP_AND_TUNING.md",
+  "guide": "tuning-guide.md",
+  "output": "../SKILL_SOP_AND_TUNING.html",
+  "code": {
+    "skill-md": {
+      "file": "../SKILL_SOP_AND_TUNING.md",
+      "contains": "id: anomaly_attribution",
+      "language": "markdown"
+    }
+  }
+}

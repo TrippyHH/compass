@@ -18,6 +18,14 @@ raw = Path("/workspace/input.json").read_bytes()
 if len(raw) > 128 * 1024:
     raise ValueError("input limit")
 namespace = {"__name__": "__main__", "data": json.loads(raw), "result": None}
+artifacts = Path("/workspace/artifacts")
+artifacts.mkdir(exist_ok=True)
+marker = Path("/workspace/skill.txt")
+namespace.update(
+    artifacts_dir=str(artifacts),
+    skill_dir=marker.read_text() if marker.exists() else "",
+    chart_path="/workspace/chart.png",
+)
 with open("/workspace/stdout.log", "w") as log:
     sys.stdout = sys.stderr = log
     exec(compile(source, "/workspace/source.py", "exec"), namespace)

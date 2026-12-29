@@ -8,15 +8,20 @@ parser = argparse.ArgumentParser()
 parser.add_argument("--nas-address", default="172.29.18.2")
 parser.add_argument("--slots", type=int, default=16)
 parser.add_argument("--prefix", default="compass-sandbox-slot")
+parser.add_argument("--skills-volume", default="compass-skills-ro")
 args = parser.parse_args()
 if not 1 <= args.slots <= 256:
     raise SystemExit("slots must be between 1 and 256")
-for slot in range(args.slots):
-    name = f"{args.prefix}{slot:03d}"
+volumes = [
+    (f"{args.prefix}{slot:03d}", f":/slots/slot{slot:03d}", "rw") for slot in range(args.slots)
+]
+if args.skills_volume:
+    volumes.append((args.skills_volume, ":/skills", "ro"))
+for name, device, mode in volumes:
     expected = {
         "type": "nfs",
-        "o": f"addr={args.nas_address},nfsvers=4,rw,hard,timeo=50,retrans=2",
-        "device": f":/slots/slot{slot:03d}",
+        "o": f"addr={args.nas_address},nfsvers=4,{mode},hard,timeo=50,retrans=2",
+        "device": device,
     }
     inspected = subprocess.run(["docker", "volume", "inspect", name], capture_output=True)
     if inspected.returncode == 0:

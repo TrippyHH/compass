@@ -157,6 +157,11 @@ class RunToolBindings:
         from compass_agent.execution_context import current_execution
         from compass_agent.tools.builtin.tool_search import registration as search_registration
 
+        self.skills = getattr(current_execution.get(), "skill_session", None)
+        if self.skills and self.skills.packages:
+            from compass_agent.tools.catalog import skill_registration
+
+            entries.append(skill_registration(self.skills))
         self.pool = getattr(current_execution.get(), "plugin_pool", None)
         if self.pool and self.pool.items:
             entries.append(search_registration(self.pool))
@@ -415,7 +420,7 @@ class RunToolBindings:
                     ).decode()
                 if (
                     not self.search
-                    and value.tool_name != "tool_search"
+                    and value.tool_name not in {"tool_search", "load_skill"}
                     and not isinstance(binding, McpBinding)
                 ):
                     fields["detail"] = trace.tool_detail(identifier, output_json=output)
@@ -427,6 +432,19 @@ class RunToolBindings:
                     "canceled": "canceled",
                 }.get(value.status, "failed")
                 summary = "执行环境清理未确认" if value.cleanup == "unconfirmed" else None
+                if value.tool_name == "load_skill" and output:
+                    import json
+
+                    data = json.loads(output)
+                    if data.get("skillId"):
+                        fields["title"] = (
+                            "查阅技能参考：" + data["refTitle"]
+                            if data.get("path")
+                            else "已加载内置技能：" + data["title"]
+                        )[:150]
+                        summary = f"代次 g{data['generation']} · 联动工具 " + "、".join(
+                            data["unlockedTools"]
+                        )
                 if value.tool_name == "tool_search" and output:
                     import json
 
@@ -469,6 +487,7 @@ class RunToolBindings:
             self.budget,
             visible,
             sources=runtime.sources,
+            skills=self.skills,
             emit=event,
             on_start=started,
             search_dispatch=self.search_dispatch.invoke if self.search_dispatch else None,
@@ -505,8 +524,14 @@ class RunToolBindings:
             self.artifacts.extend(
                 RunArtifact(
                     id=ref.id,
-                    name="chart.png",
-                    mediaType="image/png",
+                    name=ref.name,
+                    mediaType=ref.media_type,
+                    sha256=ref.sha256 if ref.skill else None,
+                    skillId=ref.skill.get("skill_id"),
+                    skillTitle=ref.skill.get("skill_title"),
+                    skillGeneration=ref.skill.get("skill_generation"),
+                    title=ref.skill.get("title"),
+                    artifactRole=ref.skill.get("artifact_role"),
                     byteSize=ref.byte_size,
                     stepId=str(ref.step_id),
                     toolCallId=ref.tool_call_id,
@@ -545,6 +570,16 @@ class RunToolBindings:
                 )
             ):
                 self.pool.restore(payload)
+            if self.skills and result.status in {"ok", "empty"}:
+                action = next(c.function.name for c in step.tool_calls if c.id == result.call_id)
+                if action == "load_skill" and isinstance(payload, dict):
+                    self.skills.restore(payload)
+                elif not isinstance(payload, dict) or payload.get("status") not in {
+                    "error",
+                    "rejected",
+                }:
+                    self.skills.evidence.add(action)
+                self.skills.artifact_count += len(result.artifacts)
             observation = json_bytes(payload).decode()
             self.state.record_tool_result(
                 step,

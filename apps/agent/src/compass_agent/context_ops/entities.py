@@ -5,6 +5,7 @@ from uuid import UUID, uuid4
 
 from sqlalchemy import (
     Boolean,
+    CheckConstraint,
     DateTime,
     ForeignKey,
     Index,
@@ -24,6 +25,17 @@ from compass_agent.runtime.entities import DOCUMENT
 class DecisionSummary(Base):
     __tablename__ = "context_decision_summary"
     __table_args__ = (
+        Index(
+            "idx_ctx_summary_tenant_skill",
+            "tenant_id",
+            "workspace_id",
+            "created_at",
+            "skill_trigger_mode",
+        ),
+        CheckConstraint(
+            "skill_trigger_mode IN ('none','slash_manual','scene_hinted','model_auto')",
+            name="ck_context_skill_mode",
+        ),
         Index("idx_ctx_summary_tenant_created", "tenant_id", "workspace_id", "created_at"),
         Index("idx_ctx_summary_run_step", "tenant_id", "run_id", "created_at"),
         Index(
@@ -57,6 +69,9 @@ class DecisionSummary(Base):
     redacted_count: Mapped[int] = mapped_column(Integer, nullable=False)
     compaction_applied: Mapped[bool] = mapped_column(Boolean, nullable=False)
     status: Mapped[str] = mapped_column(String(32), nullable=False)
+    skill_trigger_mode: Mapped[str] = mapped_column(String(24), default="none")
+    active_skill_ids: Mapped[list] = mapped_column(DOCUMENT, default=list)
+    skill_tokens: Mapped[int] = mapped_column(Integer, default=0)
     error_code: Mapped[str | None] = mapped_column(String(64))
     source_breakdown_json: Mapped[dict] = mapped_column(DOCUMENT, nullable=False)
     funnel_json: Mapped[dict] = mapped_column(DOCUMENT, nullable=False)

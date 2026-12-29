@@ -73,19 +73,53 @@ def validate_png(content: bytes) -> None:
         raise ToolRejected("artifact_invalid") from error
 
 
+def validate_file(name, content):
+    import csv
+    import io
+    import json
+    import re
+
+    if not re.fullmatch(r"[a-zA-Z0-9_-]{1,80}\.(?:png|md|csv|json)", name) or not content:
+        raise ToolRejected("artifact_invalid")
+    ext = name.split(".")[-1]
+    if ext == "png":
+        validate_png(content)
+        return "image/png"
+    if len(content) > 256 * 1024:
+        raise ToolRejected("artifact_limit")
+    try:
+        text = content.decode("utf-8-sig")
+        if not text.strip() or "\0" in text:
+            raise ValueError
+        if ext == "json":
+            if not isinstance(json.loads(text), (dict, list)):
+                raise ValueError
+            json.dumps(json.loads(text), allow_nan=False)
+        if ext == "csv":
+            rows = csv.reader(io.StringIO(text), strict=True)
+            header = next(rows, [])
+            if not header or any(len(r) != len(header) for r in rows):
+                raise ValueError
+    except (ValueError, csv.Error, RecursionError):
+        raise ToolRejected("artifact_invalid") from None
+    return {"md": "text/markdown", "csv": "text/csv", "json": "application/json"}[ext]
+
+
 class ArtifactStore:
     def __init__(self):
         self._files: dict[str, StoredArtifact] = {}
         self._bytes: dict[UUID, int] = {}
         self._expires: dict[UUID, float] = {}
 
-    def register(self, content: bytes, context: ToolExecutionContext) -> ArtifactRef:
+    def register(
+        self, content: bytes, context: ToolExecutionContext, name="chart.png", skill=None
+    ) -> ArtifactRef:
         context.require_running()
         self.expire()
         if context.run_id not in self._bytes and len(self._bytes) >= 64:
             raise ToolRejected("artifact_capacity")
-        validate_png(content)
-        identifier = str(uuid5(context.run_id, f"{context.step_id}/{context.call_id}/chart.png"))
+        media = validate_file(name, content)
+        identifier = str(uuid5(context.run_id, f"{context.step_id}/{context.call_id}/{name}"))
         digest = hashlib.sha256(content).hexdigest()
         previous = self._files.get(identifier)
         if previous:
@@ -97,13 +131,14 @@ class ArtifactStore:
             raise ToolRejected("artifact_limit")
         ref = ArtifactRef(
             identifier,
-            "chart.png",
-            "image/png",
+            name,
+            media,
             context.run_id,
             context.step_id,
             context.call_id,
             len(content),
             digest,
+            skill or {},
         )
         if journal := current_execution.get():
             journal.artifact(ref, content)

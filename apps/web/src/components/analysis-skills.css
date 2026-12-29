@@ -1,0 +1,110 @@
+.analysis-composer {
+  position: relative;
+}
+.analysis-command-menu {
+  position: absolute;
+  z-index: 6;
+  inset-inline: 0;
+  bottom: calc(100% + 8px);
+  max-height: min(300px, 40vh);
+  overflow: auto;
+  padding: 6px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  box-shadow: 0 8px 24px #133d2824;
+}
+.analysis-command-menu button {
+  display: flex;
+  width: 100%;
+  min-height: 48px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  background: transparent;
+  border: 1px solid transparent;
+  padding: 10px 12px;
+  border-radius: 8px;
+  white-space: normal;
+  text-align: left;
+  color: var(--ink);
+}
+.analysis-command-menu button[aria-selected="true"],
+.analysis-command-menu button:hover {
+  background: #ecf6ef;
+  border-color: var(--primary);
+}
+.analysis-command-menu small,
+.skill-file small {
+  display: block;
+  color: var(--muted);
+  font-size: 12px;
+}
+.analysis-command-menu span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.analysis-command-menu kbd {
+  flex-shrink: 0;
+  font: 12px monospace;
+  color: var(--primary);
+  padding: 4px;
+  border-radius: 4px;
+  background: var(--surface);
+}
+.skill-chips,
+.skill-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  grid-column: 1/-1;
+}
+.skill-chips button,
+.skill-actions button {
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  background: #ecf6ef;
+  color: var(--primary);
+  border-radius: 10px;
+  min-height: 44px;
+}
+.skill-file {
+  margin: 12px 0;
+  padding: 16px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface);
+}
+.skill-file strong {
+  display: block;
+  margin: 6px 0;
+}
+.skill-file img,
+.skill-preview img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  margin: 10px auto;
+}
+.skill-preview {
+  overflow: auto;
+  max-width: 100%;
+  max-height: 65vh;
+}
+.skill-preview input {
+  width: 100%;
+  min-height: 44px;
+  padding: 8px;
+}
+.skill-preview table {
+  width: 100%;
+  min-width: 0;
+}
+.skill-preview td {
+  padding: 8px;
+  max-width: 360px;
+  overflow-wrap: anywhere;
+  border-bottom: 1px solid var(--line);
+}

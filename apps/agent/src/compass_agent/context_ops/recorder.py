@@ -233,7 +233,11 @@ def project(store, ctx, run_id, call_id, receipt, checked, duration, root):
                 )
             },
         )
+    skill = receipt.get("skillTrace") or {}
     report = dict(
+        skill_trigger_mode=skill.get("triggerMode", "none"),
+        active_skill_ids=skill.get("active", []),
+        skill_tokens=sum(skill.get("layerTokens", [])),
         call_id=call_id,
         trace_id=trace,
         snapshot_ref=ref,
@@ -258,7 +262,9 @@ def project(store, ctx, run_id, call_id, receipt, checked, duration, root):
         source_breakdown_json=breakdown,
         funnel_json=funnel,
         # 新旧摘要共用 JSON 列，历史数组无需迁移。
-        decisions_json={"items": decisions, "toolAssembly": assembly} if assembly else decisions,
+        decisions_json={"items": decisions, "toolAssembly": assembly, "skillTrace": skill or None}
+        if assembly or skill
+        else decisions,
     )
     trust, access = derive_lineage([item for item, _ in pairs])
     refs = list(opt.get("sourceDeps", []))

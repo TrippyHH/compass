@@ -66,6 +66,22 @@ class RuntimeResources:
                 )
                 or 0
             )
+            if (
+                ref.skill
+                and (
+                    tx.scalar(
+                        select(func.count())
+                        .select_from(AgentArtifact)
+                        .where(AgentArtifact.run_id == run.id)
+                    )
+                    or 0
+                )
+                >= 8
+            ):
+                raise ModelError("artifact_limit", 409)
+            from compass_agent.context_runtime.source_access import assistant_message
+
+            message = assistant_message(tx, run.id) if ref.skill else None
             if used + len(content) > 2097152:
                 raise ModelError("artifact_limit", 409)
             attempt_id = journal.active_attempt.get() or journal.last_attempt
@@ -90,6 +106,15 @@ class RuntimeResources:
                     sha256=ref.sha256,
                     content=content,
                     scope={
+                        **(
+                            {
+                                "origin": "skill",
+                                "source_refs": (message.source_refs or []) if message else [],
+                                **ref.skill,
+                            }
+                            if ref.skill
+                            else {}
+                        ),
                         "tenant": str(session.tenant_id),
                         "workspace": str(session.workspace_id),
                         "owner": str(session.owner_user_id),
@@ -98,6 +123,17 @@ class RuntimeResources:
                 )
             )
             value = {
+                **(
+                    dict(
+                        skillId=ref.skill["skill_id"],
+                        skillTitle=ref.skill["skill_title"],
+                        skillGeneration=ref.skill["skill_generation"],
+                        artifactRole=ref.skill["artifact_role"],
+                        title=ref.skill["title"],
+                    )
+                    if ref.skill
+                    else {}
+                ),
                 "id": ref.id,
                 "name": ref.name,
                 "mediaType": ref.media_type,

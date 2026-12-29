@@ -387,7 +387,7 @@ class ToolDispatcher:
             return await self._invoke_live(prepared, context)
         # 检索会改变下一轮可见声明，回放必须复用已提交结果（含原始耗时）。
         if (
-            prepared.tool.name == "tool_search"
+            prepared.tool.name in {"tool_search", "load_skill"}
             or not isinstance(prepared.tool.binding, InProcessBinding)
             or prepared.tool.policy.effect in {"external_write", "unknown"}
         ):
@@ -398,6 +398,7 @@ class ToolDispatcher:
                 receipt = await self._invoke_live(prepared, context)
                 value = asdict(receipt)
                 value["file"] = base64.b64encode(receipt.file).decode() if receipt.file else None
+                value["files"] = {k: base64.b64encode(v).decode() for k, v in receipt.files.items()}
                 return value
 
             value = await recorded(
@@ -424,6 +425,9 @@ class ToolDispatcher:
             value["file"] = (
                 base64.b64decode(value["file"], validate=True) if value["file"] else None
             )
+            value["files"] = {
+                k: base64.b64decode(v, validate=True) for k, v in value.get("files", {}).items()
+            }
             return ExecutionReceipt(**value)
         return await self._invoke_live(prepared, context)
 
@@ -471,7 +475,7 @@ class ToolDispatcher:
                 span.complete("canceled" if receipt.status == "canceled" else "failed")
             return receipt
 
-    def _receive(self, prepared, receipt, context):
+    def _receive(self, prepared, receipt, context) -> ToolExecutionResult:
         try:
             payload = (
                 prepared.tool.validate_payload(receipt.payload)
@@ -491,7 +495,43 @@ class ToolDispatcher:
                 payload=payload,
             )
         refs, artifact_status = (), "none"
-        if receipt.file is not None:
+        if receipt.files and context.skills and context.skills.active:
+            from compass_agent.tools.artifacts import validate_file
+
+            try:
+                skills = context.skills
+                key = skills.active[-1]
+                spec = skills.packages[key].meta
+                roles = {a.filename: a.role for a in spec.artifact_specs}
+                if (
+                    len(receipt.files) > 4
+                    or len(receipt.files) + skills.artifact_count > 8
+                    or sum(map(len, receipt.files.values())) + len(receipt.file or b"")
+                    > 6 * 1024 * 1024 // 5
+                ):
+                    raise ToolRejected("artifact_limit")
+                # 先验证整批内容，避免伪造扩展名使前半批文件提前发布。
+                for name, content in receipt.files.items():
+                    validate_file(name, content)
+                refs = tuple(
+                    self.artifacts.register(
+                        content,
+                        context,
+                        name,
+                        dict(
+                            skill_id=key,
+                            skill_generation=skills.generation,
+                            skill_title=spec.title,
+                            artifact_role=roles.get(name, "attachment"),
+                            title=name,
+                        ),
+                    )
+                    for name, content in receipt.files.items()
+                )
+                artifact_status = "ready"
+            except ToolRejected as error:
+                artifact_status = error.code
+        elif receipt.file is not None:
             try:
                 refs = (self.artifacts.register(receipt.file, context),)
                 artifact_status = "ready"

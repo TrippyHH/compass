@@ -115,6 +115,7 @@ EVENT_FIELDS = {
 
 META = "langfuse.observation.metadata."
 TOOL_LABELS = {
+    "load_skill",
     "tool_search",
     "todo_write",
     "database_query",

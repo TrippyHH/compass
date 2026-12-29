@@ -108,6 +108,128 @@ function Overview({ data }: { data: S["ContextOverview"] }) {
   );
 }
 
+function SkillPanel({
+  api,
+  filters,
+  drill,
+}: {
+  api: Api;
+  filters: Filters;
+  drill: (run: string, step: string) => void;
+}) {
+  const [reason, setReason] = useState("");
+  const [skill, setSkill] = useState("");
+  const list = useData<S["ContextSkillsOverview"]>(api, "skills", filters);
+  const filtered = useData<S["ContextSkillsOverview"]>(api, skill ? "skills" : "", {
+    ...filters,
+    skill_id: skill,
+  });
+  const { data, error } = skill ? filtered : list;
+  if (!data) return <Empty error={error} loading />;
+  return (
+    <section className="cx-panel cx-skills">
+      <div className="cx-row">
+        <h3>Skill 观测</h3>
+        <select aria-label="筛选技能" value={skill} onChange={(e) => setSkill(e.target.value)}>
+          <option value="">全部技能</option>
+          {list.data?.skills
+            .filter((s) => s.id !== "none")
+            .map((s) => (
+              <option key={s.id}>{s.id}</option>
+            ))}
+        </select>
+      </div>
+      <div className="cx-kpis">
+        {[
+          ["Skill 激活总次数", data.activations],
+          ["平均技能上下文 Token 占比", percent(data.avgSkillTokenRate)],
+          ["完成度一次核验通过率", percent(data.firstPassRate)],
+          ["关联产物生成数", data.artifactCount],
+        ].map(([name, value]) => (
+          <article key={name}>
+            <span>{name}</span>
+            <strong>{value}</strong>
+          </article>
+        ))}
+      </div>
+      {!data.activations && (
+        <p>
+          所选时间范围内暂无内置 Skill 激活记录。可在分析空间通过 /
+          指定或发起复杂归因问题后查看统计。
+        </p>
+      )}
+      <div className="cx-split">
+        <section>
+          <h4>渐进加载漏斗</h4>
+          {["L1 曝光", "L2 激活", "L3 深读", "首次核验通过"].map((title, i) => (
+            <div className="cx-row" key={title}>
+              <span>{title}</span>
+              <progress aria-label={title} max={data.funnel[0] || 1} value={data.funnel[i]} />
+              <b>{data.funnel[i]}</b>
+            </div>
+          ))}
+        </section>
+        <section>
+          <h4>触发来源 · {data.activations} 次</h4>
+          <div className="skill-sources" role="img" aria-label="触发来源占比">
+            {["slash_manual", "scene_hinted", "model_auto"].map((k, i) => (
+              <span
+                key={k}
+                style={{
+                  width: percent((data.triggers[k] ?? 0) / (data.activations || 1)),
+                  background: ["var(--primary)", "#5889c6", "#cc9041"][i],
+                }}
+              />
+            ))}
+          </div>
+          <p>
+            手动指定 {data.triggers.slash_manual ?? 0} · 场景引导 {data.triggers.scene_hinted ?? 0}{" "}
+            · 模型自主 {data.triggers.model_auto ?? 0}
+          </p>
+          {data.layerTokens.map((v, i) => (
+            <p key={i}>
+              L{i + 1}　{v} Token · {data.layerBytes[i]} 字节 ·{" "}
+              {percent(v / (data.layerTokens.reduce((a, b) => a + b, 0) || 1))}
+            </p>
+          ))}
+        </section>
+      </div>
+      <h4>运行对比</h4>
+      {data.skills.map((s) => (
+        <section key={s.id}>
+          <strong>
+            {s.id === "none" ? "未激活技能" : s.id} · {s.runs} 次
+          </strong>
+          <p>
+            平均 {s.avgMs.toFixed(0)} ms · {s.avgSteps.toFixed(1)} 步 · {s.avgTokens.toFixed(0)}{" "}
+            Token · 缓存命中 {percent(s.cacheRate)} · 补证 {percent(s.retries / s.runs)} · 产物{" "}
+            {s.artifacts} 份
+          </p>
+        </section>
+      ))}
+      <h4>异常运行与补证</h4>
+      <div className="cx-row">
+        {["", "补证", "误触发", "超步数", "异常"].map((r) => (
+          <button key={r} aria-pressed={reason === r} onClick={() => setReason(r)}>
+            {r || "全部"}
+          </button>
+        ))}
+      </div>
+      {data.issues
+        .filter((item) => !reason || item.reason === reason)
+        .map((item) => (
+          <button
+            className="cx-line"
+            key={item.runId + item.reason}
+            onClick={() => drill(item.runId, item.stepId)}
+          >
+            {item.scene} · {item.reason} · {item.runId.slice(0, 8)}　定位步骤 ↗
+          </button>
+        ))}
+    </section>
+  );
+}
+
 function Insights({
   api,
   filters,
@@ -220,6 +342,7 @@ export function ContextOpsPage({
   const [initial, run] = useState(
     () => new URL(payload.viewKey, "https://compass.local").searchParams.get("run") ?? "",
   );
+  const [skillStep, setSkillStep] = useState("");
   const [failure, stage] = useState("");
   const { data, error } = useData<S["ContextOverview"]>(api, "overview", filters, refresh);
   const options = useData<S["ContextOverview"]>(
@@ -278,6 +401,9 @@ export function ContextOpsPage({
             {v}
           </button>
         ))}
+        <button aria-pressed={tab === 5} onClick={() => pick(5)}>
+          Skill 观测
+        </button>
       </nav>
       <div key={JSON.stringify(filters) + refresh}>
         {tab === 0 ? (
@@ -288,10 +414,22 @@ export function ContextOpsPage({
               api={api}
               filters={{ ...filters, failed_stage: failure }}
               initial={initial}
+              initialStep={skillStep}
               admin={admin}
               saved={() => pick(4)}
             />
           </>
+        ) : tab === 5 ? (
+          <SkillPanel
+            api={api}
+            filters={filters}
+            drill={(id, step) => {
+              run(id);
+              setSkillStep(step);
+              stage("");
+              pick(0);
+            }}
+          />
         ) : tab < 3 ? (
           <Insights
             api={api}

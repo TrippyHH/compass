@@ -125,6 +125,8 @@ class Settings(BaseSettings):
     compass_sandbox_image: str = "compass-sandbox-python:lesson18"
     compass_sandbox_host_id: str = "lesson18-local"
     compass_sandbox_volume_prefix: str = "compass-sandbox-slot"
+    compass_skills_bundle_root: str = "work/skills-bundles"
+    compass_sandbox_skills_volume: str = ""
     compass_sandbox_slots: int = Field(default=16, ge=1, le=256)
     compass_mcp_enforce_allowlist: bool = False
     compass_mcp_allow_private_network: bool = True

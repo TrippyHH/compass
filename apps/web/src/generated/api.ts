@@ -554,6 +554,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/analysis/skills": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Skills */
+        get: operations["skills_v1_analysis_skills_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/analysis/workflows": {
         parameters: {
             query?: never;
@@ -804,6 +821,23 @@ export interface paths {
         };
         /** Events */
         get: operations["events_v1_contextops_security_events_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/contextops/skills": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Skills */
+        get: operations["skills_v1_contextops_skills_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1880,7 +1914,7 @@ export interface components {
              * Channel
              * @enum {string}
              */
-            channel: "always_on" | "scene_routed" | "user_selected" | "tool_search_activated";
+            channel: "always_on" | "scene_routed" | "user_selected" | "tool_search_activated" | "skill_activated";
             /** Label */
             label: string;
             /** Name */
@@ -1987,6 +2021,24 @@ export interface components {
         AvailableModels: {
             /** Items */
             items: components["schemas"]["AvailableModel"][];
+        };
+        /** AvailableSkill */
+        AvailableSkill: {
+            /** Id */
+            id: string;
+            /** Recommendedtools */
+            recommendedTools: string[];
+            /** Slashcommand */
+            slashCommand: string;
+            /** Summary */
+            summary: string;
+            /** Title */
+            title: string;
+        };
+        /** AvailableSkillList */
+        AvailableSkillList: {
+            /** Items */
+            items: components["schemas"]["AvailableSkill"][];
         };
         /** BindingTrial */
         BindingTrial: {
@@ -2654,6 +2706,11 @@ export interface components {
              */
             session_id: string | null;
             /**
+             * Skill Id
+             * @default null
+             */
+            skill_id: string | null;
+            /**
              * Status
              * @default null
              */
@@ -2731,6 +2788,7 @@ export interface components {
             redacted: number;
             /** Semantic Version */
             semantic_version: string | null;
+            skillTrace?: components["schemas"]["SkillTrace"] | null;
             /** Snapshot Ref */
             snapshot_ref: string | null;
             /** Sources */
@@ -2969,6 +3027,31 @@ export interface components {
             runs: components["schemas"]["ContextRun"][];
             /** Total */
             total: number;
+        };
+        /** ContextSkillsOverview */
+        ContextSkillsOverview: {
+            /** Activations */
+            activations: number;
+            /** Artifactcount */
+            artifactCount: number;
+            /** Avgskilltokenrate */
+            avgSkillTokenRate: number;
+            /** Firstpassrate */
+            firstPassRate: number;
+            /** Funnel */
+            funnel: number[];
+            /** Issues */
+            issues: components["schemas"]["SkillIssue"][];
+            /** Layerbytes */
+            layerBytes: number[];
+            /** Layertokens */
+            layerTokens: number[];
+            /** Skills */
+            skills: components["schemas"]["SkillStat"][];
+            /** Triggers */
+            triggers: {
+                [key: string]: number;
+            };
         };
         /** ContextSnapshotView */
         ContextSnapshotView: {
@@ -5336,6 +5419,8 @@ export interface components {
         };
         /** PublicArtifact */
         PublicArtifact: {
+            /** Artifactrole */
+            artifactRole?: string | null;
             /** Bytesize */
             byteSize: number;
             /** Id */
@@ -5349,8 +5434,16 @@ export interface components {
             name: string;
             /** Sha256 */
             sha256: string;
+            /** Skillgeneration */
+            skillGeneration?: number | null;
+            /** Skillid */
+            skillId?: string | null;
+            /** Skilltitle */
+            skillTitle?: string | null;
             /** Stepid */
             stepId: string;
+            /** Title */
+            title?: string | null;
             /** Toolcallid */
             toolCallId: string;
         };
@@ -5582,22 +5675,31 @@ export interface components {
         };
         /** RunArtifact */
         RunArtifact: {
+            /** Artifactrole */
+            artifactRole?: string | null;
             /** Bytesize */
             byteSize: number;
             /** Id */
             id: string;
             /**
              * Mediatype
-             * @constant
+             * @enum {string}
              */
-            mediaType: "image/png";
-            /**
-             * Name
-             * @constant
-             */
-            name: "chart.png";
+            mediaType: "image/png" | "text/markdown" | "text/csv" | "application/json";
+            /** Name */
+            name: string;
+            /** Sha256 */
+            sha256?: string | null;
+            /** Skillgeneration */
+            skillGeneration?: number | null;
+            /** Skillid */
+            skillId?: string | null;
+            /** Skilltitle */
+            skillTitle?: string | null;
             /** Stepid */
             stepId: string;
+            /** Title */
+            title?: string | null;
             /** Toolcallid */
             toolCallId: string;
         };
@@ -6752,6 +6854,67 @@ export interface components {
              */
             type: "start";
         };
+        /** SkillIssue */
+        SkillIssue: {
+            /** Reason */
+            reason: string;
+            /** Runid */
+            runId: string;
+            /** Scene */
+            scene: string;
+            /** Stepid */
+            stepId: string;
+        };
+        /** SkillStat */
+        SkillStat: {
+            /** Artifacts */
+            artifacts: number;
+            /** Avgms */
+            avgMs: number;
+            /** Avgsteps */
+            avgSteps: number;
+            /** Avgtokens */
+            avgTokens: number;
+            /** Cacherate */
+            cacheRate: number;
+            /** Id */
+            id: string;
+            /** Retries */
+            retries: number;
+            /** Runs */
+            runs: number;
+        };
+        /** SkillTrace */
+        SkillTrace: {
+            /** Active */
+            active: string[];
+            /** Artifacts */
+            artifacts: number;
+            /** Completion */
+            completion: string;
+            /** Completionretried */
+            completionRetried: boolean;
+            /** Eligible */
+            eligible: string[];
+            /** Excluded */
+            excluded: {
+                [key: string]: string;
+            };
+            /** Generation */
+            generation: number;
+            /** Layerbytes */
+            layerBytes: number[];
+            /** Layertokens */
+            layerTokens: number[];
+            /** Readrefs */
+            readRefs: string[];
+            /** Source */
+            source: string;
+            /** Triggermode */
+            triggerMode: string;
+            /** Unlockedtools */
+            unlockedTools: string[];
+        };
         /** StartEvent */
         StartEvent: {
             /**
@@ -7217,6 +7380,8 @@ export interface components {
             mcpServerIds?: string[];
             /** Packs */
             packs?: ("long_task" | "workflow_pack" | "semantic_govern" | "python_sandbox")[];
+            /** Skillids */
+            skillIds?: string[];
             /** Workflowids */
             workflowIds?: string[];
         };
@@ -9169,6 +9334,38 @@ export interface operations {
             };
         };
     };
+    skills_v1_analysis_skills_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-compass-context"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AvailableSkillList"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_assets_v1_analysis_workflows_get: {
         parameters: {
             query?: {
@@ -9386,6 +9583,7 @@ export interface operations {
     anomalies_v1_contextops_anomalies_get: {
         parameters: {
             query?: {
+                skill_id?: string | null;
                 window?: "24h" | "7d" | "30d";
                 actor_id?: string | null;
                 session_id?: string | null;
@@ -9432,6 +9630,7 @@ export interface operations {
     badcases_v1_contextops_badcases_get: {
         parameters: {
             query?: {
+                skill_id?: string | null;
                 window?: "24h" | "7d" | "30d";
                 actor_id?: string | null;
                 session_id?: string | null;
@@ -9552,6 +9751,7 @@ export interface operations {
     intents_v1_contextops_intents_get: {
         parameters: {
             query?: {
+                skill_id?: string | null;
                 window?: "24h" | "7d" | "30d";
                 actor_id?: string | null;
                 session_id?: string | null;
@@ -9663,6 +9863,7 @@ export interface operations {
     overview_v1_contextops_overview_get: {
         parameters: {
             query?: {
+                skill_id?: string | null;
                 window?: "24h" | "7d" | "30d";
                 actor_id?: string | null;
                 session_id?: string | null;
@@ -9709,6 +9910,7 @@ export interface operations {
     runs_v1_contextops_runs_get: {
         parameters: {
             query?: {
+                skill_id?: string | null;
                 window?: "24h" | "7d" | "30d";
                 actor_id?: string | null;
                 session_id?: string | null;
@@ -9821,6 +10023,7 @@ export interface operations {
     events_v1_contextops_security_events_get: {
         parameters: {
             query?: {
+                skill_id?: string | null;
                 window?: "24h" | "7d" | "30d";
                 actor_id?: string | null;
                 session_id?: string | null;
@@ -9851,6 +10054,53 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ContextEvents"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    skills_v1_contextops_skills_get: {
+        parameters: {
+            query?: {
+                skill_id?: string | null;
+                window?: "24h" | "7d" | "30d";
+                actor_id?: string | null;
+                session_id?: string | null;
+                scene_id?: string | null;
+                policy_digest?: string | null;
+                status?: string | null;
+                failed_stage?: string | null;
+                has_security_event?: boolean | null;
+                event_type?: string | null;
+                action?: string | null;
+                root_cause_category?: string | null;
+                limit?: number;
+                cursor?: number;
+            };
+            header?: {
+                authorization?: string | null;
+                "x-compass-context"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContextSkillsOverview"];
                 };
             };
             /** @description Validation Error */

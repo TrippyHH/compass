@@ -35,9 +35,11 @@ def test_every_shipped_tool_has_one_named_directory_and_one_registration():
         for path in (ROOT / category).iterdir()
         if path.is_dir() and path.name != "__pycache__"
     }
-    # 仅运行时存在授权的延迟池时才注册搜索元工具，不写入静态提示目录。
+    from compass_agent.tools.catalog import RUNTIME_TOOLS
+
+    assert set(RUNTIME_TOOLS) == {"load_skill", "tool_search"}
     assert directories == {(spec.category, spec.name) for spec in TOOLS} | {
-        ("builtin", "tool_search")
+        ("builtin", name) for name in RUNTIME_TOOLS
     }
     for spec in TOOLS:
         module = ROOT / spec.category / spec.name / "__init__.py"

@@ -337,6 +337,7 @@ async def call_model(journal, executor, step, draft, route, trusted, control, bu
                 selection=getattr(journal, "tool_selection", {}),
                 assets=getattr(journal, "tool_assets", {}),
                 defaults=getattr(journal, "default_mcp_server_ids", ()),
+                skills=getattr(journal, "skill_session", None),
                 plugin_pool=getattr(journal, "plugin_pool", None),
                 phase="work" if child else getattr(journal, "tool_phase", None) or phase,
                 scheduled=getattr(journal, "scheduled", False),
@@ -401,6 +402,9 @@ async def call_model(journal, executor, step, draft, route, trusted, control, bu
                 else None,
             },
             "continuation": continuation,
+            "skillAllowed": sorted(selected_skills.allowed)
+            if not child and (selected_skills := tool_context.get("skills"))
+            else [],
             "receipt": value.receipt,
         }
 
@@ -424,6 +428,16 @@ async def call_model(journal, executor, step, draft, route, trusted, control, bu
             # PostgreSQL JSONB 不保留对象字段顺序。新帧和恢复帧使用相同的规范序列化。
             request = {**request, "tools": json.loads(canonical(request.get("tools", [])))}
         step.prepared_request = GenerateInput.model_validate(request)
+        # 重放已提交的模型帧时不会再次进入 prepare_input，必须先复原手选技能和前缀顺序。
+        if (
+            not child
+            and existed
+            and value.get("skillAllowed")
+            and (skills := getattr(journal, "skill_session", None))
+        ):
+            skills.freeze(ctx.scene, ctx.task, value["skillAllowed"])
+            if value["receipt"].get("toolPhase") == "work":
+                skills.order = [t.function.name for t in step.prepared_request.tools]
         if not child and (pool := getattr(journal, "plugin_pool", None)):
             pool.observe(step.prepared_request.tools)
 
@@ -453,6 +467,11 @@ async def call_model(journal, executor, step, draft, route, trusted, control, bu
                 )
                 and not now.get("plugins")
             )
+        ):
+            raise ModelError("forbidden", 403)
+        if (active := receipt.get("skillTrace", {}).get("active")) and not (
+            (session := getattr(journal, "skill_session", None))
+            and session.still_allowed(now, keys=active)
         ):
             raise ModelError("forbidden", 403)
         # 同一个存活执行 epoch 内因 BoundaryYield 回放已接受步骤时，

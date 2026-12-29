@@ -43,6 +43,17 @@ for slot in range(slots):
     config += f'''EXPORT {{ Export_Id = {slot + 1}; Path = "{mount}"; Pseudo = "/slots/{name}";
  Access_Type = RW; Squash = All_Squash; Anonymous_uid = 1000; Anonymous_gid = 1000;
  Protocols = 4; Transports = TCP; SecType = sys; FSAL {{ Name = VFS; }} }}\n'''
+# 技能卷与临时工作卷分离，导出端和容器挂载端均限制为只读。
+root = Path("/var/lib/compass/skills")
+for folder in (root, root / "builtin"):
+    # 对齐 Agent 容器的非特权账户。沙箱匿名用户只有目录遍历与读取权限。
+    folder.mkdir(parents=True, exist_ok=True)
+    os.chown(folder, 10001, 10001, follow_symlinks=False)
+    os.chmod(folder, 0o755, follow_symlinks=False)
+config += """EXPORT { Export_Id = 300; Path = "/var/lib/compass/skills"; Pseudo = "/skills";
+ Access_Type = RO; Squash = All_Squash; Anonymous_uid = 1000; Anonymous_gid = 1000;
+ Protocols = 4; Transports = TCP; SecType = sys; FSAL { Name = VFS; } }
+"""
 Path("/etc/ganesha/ganesha.conf").write_text(config)
 Path("/run/dbus").mkdir(exist_ok=True)
 Path("/run/dbus/pid").unlink(missing_ok=True)

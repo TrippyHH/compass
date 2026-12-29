@@ -26,6 +26,7 @@ coverage/
 # Local work and generated output.
 /work/
 /apps/agent/work/tool-results/
+/apps/agent/work/skills-bundles/
 .next-export/
 out/
 

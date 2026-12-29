@@ -511,7 +511,8 @@
             "always_on",
             "scene_routed",
             "user_selected",
-            "tool_search_activated"
+            "tool_search_activated",
+            "skill_activated"
           ],
           "title": "Channel",
           "type": "string"
@@ -749,6 +750,60 @@
         "items"
       ],
       "title": "AvailableModels",
+      "type": "object"
+    },
+    "AvailableSkill": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "recommendedTools": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Recommendedtools",
+          "type": "array"
+        },
+        "slashCommand": {
+          "title": "Slashcommand",
+          "type": "string"
+        },
+        "summary": {
+          "title": "Summary",
+          "type": "string"
+        },
+        "title": {
+          "title": "Title",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "title",
+        "slashCommand",
+        "summary",
+        "recommendedTools"
+      ],
+      "title": "AvailableSkill",
+      "type": "object"
+    },
+    "AvailableSkillList": {
+      "additionalProperties": false,
+      "properties": {
+        "items": {
+          "items": {
+            "$ref": "#/$defs/AvailableSkill"
+          },
+          "title": "Items",
+          "type": "array"
+        }
+      },
+      "required": [
+        "items"
+      ],
+      "title": "AvailableSkillList",
       "type": "object"
     },
     "BudgetProposal": {
@@ -2321,6 +2376,19 @@
           "default": null,
           "title": "Session Id"
         },
+        "skill_id": {
+          "anyOf": [
+            {
+              "maxLength": 80,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Skill Id"
+        },
         "status": {
           "anyOf": [
             {
@@ -2535,6 +2603,16 @@
             }
           ],
           "title": "Semantic Version"
+        },
+        "skillTrace": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SkillTrace"
+            },
+            {
+              "type": "null"
+            }
+          ]
         },
         "snapshot_ref": {
           "anyOf": [
@@ -3210,6 +3288,83 @@
         "next_cursor"
       ],
       "title": "ContextRuns",
+      "type": "object"
+    },
+    "ContextSkillsOverview": {
+      "additionalProperties": false,
+      "properties": {
+        "activations": {
+          "title": "Activations",
+          "type": "integer"
+        },
+        "artifactCount": {
+          "title": "Artifactcount",
+          "type": "integer"
+        },
+        "avgSkillTokenRate": {
+          "title": "Avgskilltokenrate",
+          "type": "number"
+        },
+        "firstPassRate": {
+          "title": "Firstpassrate",
+          "type": "number"
+        },
+        "funnel": {
+          "items": {
+            "type": "integer"
+          },
+          "title": "Funnel",
+          "type": "array"
+        },
+        "issues": {
+          "items": {
+            "$ref": "#/$defs/SkillIssue"
+          },
+          "title": "Issues",
+          "type": "array"
+        },
+        "layerBytes": {
+          "items": {
+            "type": "integer"
+          },
+          "title": "Layerbytes",
+          "type": "array"
+        },
+        "layerTokens": {
+          "items": {
+            "type": "integer"
+          },
+          "title": "Layertokens",
+          "type": "array"
+        },
+        "skills": {
+          "items": {
+            "$ref": "#/$defs/SkillStat"
+          },
+          "title": "Skills",
+          "type": "array"
+        },
+        "triggers": {
+          "additionalProperties": {
+            "type": "integer"
+          },
+          "title": "Triggers",
+          "type": "object"
+        }
+      },
+      "required": [
+        "avgSkillTokenRate",
+        "firstPassRate",
+        "artifactCount",
+        "activations",
+        "triggers",
+        "funnel",
+        "layerTokens",
+        "layerBytes",
+        "skills",
+        "issues"
+      ],
+      "title": "ContextSkillsOverview",
       "type": "object"
     },
     "ContextSnapshotView": {
@@ -9410,6 +9565,17 @@
     "PublicArtifact": {
       "additionalProperties": false,
       "properties": {
+        "artifactRole": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Artifactrole"
+        },
         "byteSize": {
           "maximum": 2097152,
           "minimum": 1,
@@ -9442,10 +9608,54 @@
           "title": "Sha256",
           "type": "string"
         },
+        "skillGeneration": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Skillgeneration"
+        },
+        "skillId": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Skillid"
+        },
+        "skillTitle": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Skilltitle"
+        },
         "stepId": {
           "pattern": "^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$",
           "title": "Stepid",
           "type": "string"
+        },
+        "title": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Title"
         },
         "toolCallId": {
           "maxLength": 200,
@@ -10059,6 +10269,17 @@
     "RunArtifact": {
       "additionalProperties": false,
       "properties": {
+        "artifactRole": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Artifactrole"
+        },
         "byteSize": {
           "maximum": 524288,
           "minimum": 1,
@@ -10071,19 +10292,81 @@
           "type": "string"
         },
         "mediaType": {
-          "const": "image/png",
+          "enum": [
+            "image/png",
+            "text/markdown",
+            "text/csv",
+            "application/json"
+          ],
           "title": "Mediatype",
           "type": "string"
         },
         "name": {
-          "const": "chart.png",
+          "maxLength": 160,
+          "minLength": 1,
           "title": "Name",
           "type": "string"
+        },
+        "sha256": {
+          "anyOf": [
+            {
+              "pattern": "^[0-9a-f]{64}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Sha256"
+        },
+        "skillGeneration": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Skillgeneration"
+        },
+        "skillId": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Skillid"
+        },
+        "skillTitle": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Skilltitle"
         },
         "stepId": {
           "pattern": "^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$",
           "title": "Stepid",
           "type": "string"
+        },
+        "title": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Title"
         },
         "toolCallId": {
           "maxLength": 200,
@@ -13371,6 +13654,179 @@
       "title": "ShowcaseStart",
       "type": "object"
     },
+    "SkillIssue": {
+      "additionalProperties": false,
+      "properties": {
+        "reason": {
+          "title": "Reason",
+          "type": "string"
+        },
+        "runId": {
+          "title": "Runid",
+          "type": "string"
+        },
+        "scene": {
+          "title": "Scene",
+          "type": "string"
+        },
+        "stepId": {
+          "title": "Stepid",
+          "type": "string"
+        }
+      },
+      "required": [
+        "runId",
+        "scene",
+        "reason",
+        "stepId"
+      ],
+      "title": "SkillIssue",
+      "type": "object"
+    },
+    "SkillStat": {
+      "additionalProperties": false,
+      "properties": {
+        "artifacts": {
+          "title": "Artifacts",
+          "type": "integer"
+        },
+        "avgMs": {
+          "title": "Avgms",
+          "type": "number"
+        },
+        "avgSteps": {
+          "title": "Avgsteps",
+          "type": "number"
+        },
+        "avgTokens": {
+          "title": "Avgtokens",
+          "type": "number"
+        },
+        "cacheRate": {
+          "title": "Cacherate",
+          "type": "number"
+        },
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "retries": {
+          "title": "Retries",
+          "type": "integer"
+        },
+        "runs": {
+          "title": "Runs",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "id",
+        "runs",
+        "avgMs",
+        "avgSteps",
+        "avgTokens",
+        "cacheRate",
+        "retries",
+        "artifacts"
+      ],
+      "title": "SkillStat",
+      "type": "object"
+    },
+    "SkillTrace": {
+      "additionalProperties": false,
+      "properties": {
+        "active": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Active",
+          "type": "array"
+        },
+        "artifacts": {
+          "title": "Artifacts",
+          "type": "integer"
+        },
+        "completion": {
+          "title": "Completion",
+          "type": "string"
+        },
+        "completionRetried": {
+          "title": "Completionretried",
+          "type": "boolean"
+        },
+        "eligible": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Eligible",
+          "type": "array"
+        },
+        "excluded": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "title": "Excluded",
+          "type": "object"
+        },
+        "generation": {
+          "title": "Generation",
+          "type": "integer"
+        },
+        "layerBytes": {
+          "items": {
+            "type": "integer"
+          },
+          "title": "Layerbytes",
+          "type": "array"
+        },
+        "layerTokens": {
+          "items": {
+            "type": "integer"
+          },
+          "title": "Layertokens",
+          "type": "array"
+        },
+        "readRefs": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Readrefs",
+          "type": "array"
+        },
+        "source": {
+          "title": "Source",
+          "type": "string"
+        },
+        "triggerMode": {
+          "title": "Triggermode",
+          "type": "string"
+        },
+        "unlockedTools": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Unlockedtools",
+          "type": "array"
+        }
+      },
+      "required": [
+        "eligible",
+        "excluded",
+        "active",
+        "generation",
+        "triggerMode",
+        "source",
+        "readRefs",
+        "unlockedTools",
+        "completionRetried",
+        "completion",
+        "artifacts",
+        "layerBytes",
+        "layerTokens"
+      ],
+      "title": "SkillTrace",
+      "type": "object"
+    },
     "StartEvent": {
       "additionalProperties": false,
       "properties": {
@@ -14544,6 +15000,15 @@
           "maxItems": 4,
           "title": "Packs",
           "type": "array"
+        },
+        "skillIds": {
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 2,
+          "title": "Skillids",
+          "type": "array",
+          "uniqueItems": true
         },
         "workflowIds": {
           "items": {

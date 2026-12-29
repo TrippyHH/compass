@@ -20,6 +20,7 @@ from compass_agent.runtime.session_management import update_session
 from compass_agent.runtime.store import TERMINAL
 from compass_agent.schemas import (
     AgentResponse,
+    AvailableSkillList,
     CitationDetail,
     ControlCommand,
     ControlReceipt,
@@ -53,6 +54,35 @@ def runtime(request: Request) -> DurableRuntime:
 
 
 Runtime = Annotated[DurableRuntime, Depends(runtime)]
+
+
+@router.get("/skills", response_model=AvailableSkillList)
+async def skills(context: RunContext, service: Runtime, response: Response):
+    from sqlalchemy.orm import Session
+
+    from compass_agent.context_runtime.pipeline import pin
+    from compass_agent.skills.runtime import eligible
+
+    response.headers["Cache-Control"] = "private, no-store"
+    await service.access.check(context)
+    grants = await service.access.capabilities(context)
+    with Session(service.store.engine) as tx:
+        binding = pin(tx, context, service.store)
+        packages, _, _ = eligible(
+            tx, context.scope, binding["scopeProfile"], binding["generation"], grants
+        )
+    return {
+        "items": [
+            dict(
+                id=k,
+                title=s.meta.title,
+                summary=s.meta.summary,
+                slashCommand=s.meta.slash_command,
+                recommendedTools=s.meta.recommended_tools,
+            )
+            for k, s in packages.items()
+        ]
+    }
 
 
 @router.get("/runs/{run_id}/citations", response_model=RunCitations)

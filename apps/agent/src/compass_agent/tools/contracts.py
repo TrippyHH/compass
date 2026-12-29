@@ -128,6 +128,7 @@ class ArtifactRef:
     tool_call_id: str
     byte_size: int
     sha256: str
+    skill: dict = field(default_factory=dict)
 
 
 @dataclass(frozen=True, slots=True)
@@ -138,6 +139,7 @@ class ExecutionReceipt:
     payload: object = field(default=None, repr=False)
     reason_code: str | None = None
     file: bytes | None = field(default=None, repr=False)
+    files: dict[str, bytes] = field(default_factory=dict, repr=False)
     environment_id: str | None = None
     # 每次调用独立提供权限依据，缺失时只能在原 Run 的当前租约内读取。
     source_deps: tuple[dict, ...] = ()
@@ -195,6 +197,7 @@ class ToolExecutionContext:
     call_id: str = ""
     on_start: Callable[[PreparedToolCall], None] = field(default=lambda _: None, repr=False)
     observation: Observation | None = field(default=None, repr=False)
+    skills: Any = field(default=None, repr=False)
     search_dispatch: Callable[..., Awaitable[ExecutionReceipt]] | None = field(
         default=None, repr=False
     )

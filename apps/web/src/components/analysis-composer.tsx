@@ -29,6 +29,7 @@ import { AnalysisTodoPanel, planResolved } from "./analysis-todo-panel";
 import { useDocumentSession } from "./shell/session-boundary";
 
 import "./context-insight.css";
+import "./analysis-skills.css";
 import { ToolPicker } from "./tool-picker";
 import { useStarters, type StarterCards } from "@/features/promptops/use-starters";
 import { isModelContract } from "@/contracts/model-contract";
@@ -96,6 +97,66 @@ export function AnalysisComposer({
   const [formError, setFormError] = useState("");
   const allowed = payload.session.capabilities.includes("models.invoke");
   const { tenantId, workspaceId } = payload.session.scope;
+  const [menu, setMenu] = useState({ index: 0, closed: false, ime: false });
+  const [catalog, setCatalog] = useState<{
+    scope: string;
+    items: components["schemas"]["AvailableSkill"][];
+    error?: boolean;
+  }>();
+  const scopeKey =
+    allowed && tenantId && workspaceId
+      ? new URLSearchParams({ tenantId, workspaceId }).toString()
+      : "";
+  useEffect(() => {
+    if (!scopeKey) return;
+    const controller = new AbortController();
+    api
+      .request<components["schemas"]["AvailableSkillList"]>(
+        "analysis/skills?" + scopeKey,
+        "GET",
+        undefined,
+        { signal: controller.signal, retainOnNotFound: true },
+      )
+      .then(({ items }) => {
+        if (!controller.signal.aborted) setCatalog({ scope: scopeKey, items });
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setCatalog({ scope: scopeKey, items: [], error: true });
+      });
+    return () => controller.abort();
+  }, [api, scopeKey, retry]);
+  const visible = catalog?.scope === scopeKey ? catalog.items : [];
+  const chosen = constraints?.toolSelection?.skillIds ?? [];
+  const options = [
+    { id: "goal", title: "设置长期目标", slashCommand: "/goal", summary: "持续跟进目标与进度" },
+    ...visible,
+  ].filter(
+    (item) =>
+      !chosen.includes(item.id) &&
+      (item.id === "goal" || chosen.length < 2) &&
+      (item.slashCommand.startsWith(question.toLowerCase()) ||
+        item.title.includes(question.slice(1))),
+  );
+  const showMenu =
+    !menu.closed && !menu.ime && !entry.workflowAssetRef && /^\/[^\s/]*$/.test(question);
+  const active = menu.index % Math.max(1, options.length);
+  function changeSkills(ids: string[]) {
+    // 与工具包、MCP 和工作流合并，移除最后一项时不发送空约束。
+    const next = { ...constraints };
+    const selection = { ...next.toolSelection };
+    if (ids.length) selection.skillIds = ids;
+    else delete selection.skillIds;
+    if (Object.values(selection).some((v) => v?.length)) next.toolSelection = selection;
+    else delete next.toolSelection;
+    setEntry(Object.keys(next).length ? { constraints: next } : {});
+    input.current?.focus();
+  }
+  function choose(id: string) {
+    if (id !== "goal") changeSkills([...chosen, id]);
+    setQuestion(id === "goal" ? "/goal " : "");
+    setMenu({ index: 0, closed: true, ime: false });
+    input.current?.focus();
+  }
   const starters = useStarters(
     allowed && tenantId && workspaceId
       ? "analysis/prompt-starters?" + new URLSearchParams({ tenantId, workspaceId })
@@ -534,8 +595,70 @@ export function AnalysisComposer({
             disabled={!allowed || busy}
           />
           <AnalysisAttachments items={attachments} disabled={busy} onRemove={removeAttachment} />
+          {showMenu && (
+            <div className="analysis-command-menu">
+              {options.length > 0 ? (
+                <div id="analysis-commands" role="listbox" aria-label="分析命令">
+                  {options.map((item, index) => (
+                    <button
+                      key={item.id}
+                      type="button"
+                      role="option"
+                      id={"analysis-cmd-" + index}
+                      aria-selected={index === active}
+                      tabIndex={-1}
+                      onMouseDown={(event) => event.preventDefault()}
+                      onClick={() => choose(item.id)}
+                    >
+                      <span>
+                        <strong>{item.title}</strong>
+                        <small>{item.summary}</small>
+                      </span>
+                      <kbd>{item.slashCommand}</kbd>
+                    </button>
+                  ))}
+                </div>
+              ) : (
+                <div role="status">
+                  {catalog?.scope !== scopeKey
+                    ? "正在读取可用技能…"
+                    : catalog?.error
+                      ? "技能读取失败，请重试。"
+                      : "没有匹配的命令"}
+                </div>
+              )}
+            </div>
+          )}
+          {!!chosen.length && (
+            <div className="skill-chips">
+              {chosen.map((id) => {
+                const title = visible.find((s) => s.id === id)?.title ?? id;
+                return (
+                  <button
+                    type="button"
+                    key={id}
+                    disabled={busy}
+                    aria-label={"移除已选技能：" + title}
+                    onClick={() => changeSkills(chosen.filter((s) => s !== id))}
+                    onKeyDown={(e) => {
+                      if (e.key === "Delete" || e.key === "Backspace")
+                        changeSkills(chosen.filter((s) => s !== id));
+                    }}
+                  >
+                    {title} ×
+                  </button>
+                );
+              })}
+            </div>
+          )}
           <textarea
             ref={input}
+            aria-controls={showMenu && options.length ? "analysis-commands" : undefined}
+            aria-activedescendant={
+              showMenu && options.length ? "analysis-cmd-" + active : undefined
+            }
+            onCompositionStart={() => setMenu((s) => ({ ...s, ime: true }))}
+            onCompositionEnd={() => setMenu({ index: 0, closed: false, ime: false })}
             aria-label="分析问题"
             aria-keyshortcuts="Enter"
             aria-describedby={attachments.length ? "analysis-attachment-notice" : undefined}
@@ -548,10 +671,40 @@ export function AnalysisComposer({
             }
             value={question}
             onChange={(event) => {
+              setMenu((s) => ({ ...s, index: 0, closed: false }));
               setQuestion(event.target.value);
               setFormError("");
             }}
             onKeyDown={(event) => {
+              // IME 确认键由输入法接管，避免误选或提交未完成的中文。
+              if (menu.ime || event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229)
+                return;
+              if (showMenu) {
+                if (event.key === "Escape") {
+                  event.preventDefault();
+                  setMenu({ ...menu, closed: true });
+                  return;
+                }
+                if (options.length && ["ArrowUp", "ArrowDown"].includes(event.key)) {
+                  event.preventDefault();
+                  const index =
+                    (active + (event.key === "ArrowUp" ? -1 : 1) + options.length) % options.length;
+                  setMenu({ ...menu, index });
+                  document
+                    .getElementById("analysis-cmd-" + index)
+                    ?.scrollIntoView({ block: "nearest" });
+                  return;
+                }
+                if (
+                  options.length &&
+                  (event.key === "Tab" || event.key === "Enter") &&
+                  !event.shiftKey
+                ) {
+                  event.preventDefault();
+                  choose(options[active].id);
+                  return;
+                }
+              }
               if (
                 event.key === "Enter" &&
                 !event.shiftKey &&
@@ -592,7 +745,8 @@ export function AnalysisComposer({
                 selection={constraints?.toolSelection}
                 onChange={(toolSelection) => {
                   const next = { ...constraints };
-                  if (toolSelection) next.toolSelection = toolSelection;
+                  if (chosen.length) next.toolSelection = { ...toolSelection, skillIds: chosen };
+                  else if (toolSelection) next.toolSelection = toolSelection;
                   else delete next.toolSelection;
                   setEntry(Object.keys(next).length ? { constraints: next } : {});
                 }}

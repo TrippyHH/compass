@@ -1,0 +1,412 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light" />
+    <title>Skill 归因评测 · 三次实测对比报告 · Compass</title>
+    <style>
+:root {
+  --bg: #f8faf8;
+  --card: #ffffff;
+  --ink: #172c25;
+  --muted: #6b7871;
+  --line: #e4ebe5;
+  --r1: #c5d0ca;
+  --v0: #e09443;
+  --v2: #1f5c48;
+  --err: #d64545;
+  --mono: "SFMono-Regular", ui-monospace, Menlo, Consolas, monospace;
+  --sans: -apple-system, BlinkMacSystemFont, "PingFang SC", "Segoe UI", sans-serif;
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font: 14px/1.6 var(--sans);
+  font-variant-numeric: tabular-nums;
+  -webkit-font-smoothing: antialiased;
+}
+a { color: var(--v2); text-decoration: none; }
+a:hover { text-decoration: underline; }
+.mono { font-family: var(--mono); }
+.muted { color: var(--muted); font-weight: 400; font-size: 12px; }
+.wrap { max-width: 1120px; margin: 0 auto; padding: 36px 24px 64px; }
+header {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 16px;
+  margin-bottom: 20px;
+}
+header h1 { margin: 0; font-size: 22px; letter-spacing: -0.02em; }
+header p { margin: 4px 0 0; color: var(--muted); font-size: 13px; }
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  font-size: 12.5px;
+  color: var(--ink);
+  background: var(--card);
+  border: 1px solid var(--line);
+  padding: 8px 14px;
+  border-radius: 999px;
+}
+.legend span { display: inline-flex; align-items: center; gap: 6px; }
+.dot { width: 9px; height: 9px; border-radius: 2px; display: inline-block; }
+.kpis {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 12px;
+  margin-bottom: 18px;
+}
+.kpis > * { min-width: 0; }
+@media (max-width: 920px) { .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.kpi {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 14px 16px;
+}
+.kpi.featured {
+  background: #f1f7f3;
+  border-color: #bdd5c7;
+}
+.kpi .lbl { font-size: 12px; color: var(--muted); }
+.kpi .val { font: 700 26px/1.2 var(--mono); color: var(--v2); margin: 5px 0 4px; }
+.kpi .sub { font: 11.5px/1.4 var(--mono); color: var(--muted); }
+.card {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 20px 24px;
+  margin-bottom: 18px;
+  min-width: 0;
+}
+.card-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px 12px;
+  margin-bottom: 12px;
+}
+.card h2 { margin: 0; font-size: 15.5px; font-weight: 600; }
+.card .hint { font-size: 12px; color: var(--muted); }
+.takeaway {
+  margin: 12px 0 0;
+  padding-left: 10px;
+  border-left: 2.5px solid var(--v2);
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--muted);
+}
+.takeaway strong { color: var(--ink); font-weight: 600; }
+.grid-2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+  margin-bottom: 18px;
+}
+.grid-2 > * { min-width: 0; }
+@media (max-width: 860px) { .grid-2 { grid-template-columns: minmax(0, 1fr); } }
+.grid-2 .card { margin-bottom: 0; display: flex; flex-direction: column; justify-content: space-between; }
+.filters { display: flex; flex-wrap: wrap; gap: 6px; }
+.fbtn {
+  border: 1px solid var(--line);
+  background: var(--bg);
+  color: var(--muted);
+  border-radius: 999px;
+  padding: 3px 11px;
+  font-size: 12px;
+  cursor: pointer;
+}
+.fbtn.active { background: var(--v2); border-color: var(--v2); color: #fff; }
+.table-wrap { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; font-size: 12.6px; }
+th, td { padding: 9px 8px; border-bottom: 1px solid var(--line); text-align: left; white-space: nowrap; }
+th { font-size: 11.5px; color: var(--muted); font-weight: 500; background: #fafcfa; }
+td.num, th.num { text-align: right; }
+tr.total-row td {
+  background: #f3f8f5;
+  font-weight: 700;
+  color: var(--v2);
+  border-bottom: 1.5px solid #cfe0d5;
+}
+tr.dim-row td {
+  background: #fafcfa;
+  font-weight: 600;
+}
+.delta-pill {
+  display: inline-block;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: #e5f2ea;
+  color: var(--v2);
+  font: 700 11px/1.4 var(--mono);
+}
+.tag {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #eff4f0;
+  color: var(--v2);
+  font-size: 11.5px;
+}
+.st { font-weight: 600; font-size: 12px; }
+.st.ok { color: var(--v2); }
+.st.warn { color: var(--v0); }
+.st.err { color: var(--err); }
+td.pos strong { color: var(--v2); }
+footer { margin-top: 24px; text-align: center; font-size: 12px; color: var(--muted); }
+    </style>
+  </head>
+  <body>
+    <main class="wrap">
+      <header>
+        <div>
+          <h1>商业归因 Skill · 12 题三次实测对比报告</h1>
+          <p>《企业级Agent工程架构实战营》 · 诊断库 <code class="mono">compass_retail_diag_9921cbe37c74</code> · PromptOps <code class="mono">gen=88</code></p>
+        </div>
+        <div class="legend">
+          <span><i class="dot" style="background:var(--r1)"></i>R1 首轮基线 (<code class="mono">gpt-6.1-sol</code>)</span>
+          <span><i class="dot" style="background:var(--v0)"></i>无 Skill 基线 (<code class="mono">deepseek-flash</code>)</span>
+          <span><i class="dot" style="background:var(--v2)"></i>渐进式 Skill (<code class="mono">deepseek-flash</code>)</span>
+          <span><i class="dot" style="background:var(--err);border-radius:50%"></i>未完成</span>
+        </div>
+      </header>
+
+      <section class="kpis">
+        <div class="kpi featured">
+          <div class="lbl">综合评估总分 (满分 100)</div>
+          <div class="val">79.4</div>
+          <div class="sub">28.4 → 72.6 → 79.4</div>
+        </div>
+        <div class="kpi">
+          <div class="lbl">端到端完成率</div>
+          <div class="val">91.7%</div>
+          <div class="sub">16.7% → 75.0% → 91.7%</div>
+        </div>
+        <div class="kpi">
+          <div class="lbl">伪相关排除率 (E4)</div>
+          <div class="val">75.0%</div>
+          <div class="sub">0.0% → 62.5% → 75.0%</div>
+        </div>
+        <div class="kpi">
+          <div class="lbl">单成功题实付成本</div>
+          <div class="val">$0.086</div>
+          <div class="sub">$2.11 → $0.086 → $0.086</div>
+        </div>
+        <div class="kpi">
+          <div class="lbl">Prefix Cache 命中</div>
+          <div class="val">88.3%</div>
+          <div class="sub">Skill 仅占总输入 0.17%</div>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="card-head">
+          <h2>1. 综合总分与三维度得分对比</h2>
+          <span class="hint">满分 100 · 效果 45% + 性能 35% + 成本 20%</span>
+        </div>
+        <svg viewBox="0 0 960 272" role="img" aria-label="综合总分与三维度得分对比" style="width:100%;height:auto;display:block;"><line x1="148.0" y1="16" x2="148.0" y2="240" stroke="#e7ece7" stroke-width="1"/><text x="148.0" y="260" text-anchor="middle" font-size="11" fill="#7a8780" font-family="var(--mono)">0 分</text><line x1="295.5" y1="16" x2="295.5" y2="240" stroke="#e7ece7" stroke-width="1"/><text x="295.5" y="260" text-anchor="middle" font-size="11" fill="#7a8780" font-family="var(--mono)">25 分</text><line x1="443.0" y1="16" x2="443.0" y2="240" stroke="#e7ece7" stroke-width="1"/><text x="443.0" y="260" text-anchor="middle" font-size="11" fill="#7a8780" font-family="var(--mono)">50 分</text><line x1="590.5" y1="16" x2="590.5" y2="240" stroke="#e7ece7" stroke-width="1"/><text x="590.5" y="260" text-anchor="middle" font-size="11" fill="#7a8780" font-family="var(--mono)">75 分</text><line x1="738.0" y1="16" x2="738.0" y2="240" stroke="#e7ece7" stroke-width="1"/><text x="738.0" y="260" text-anchor="middle" font-size="11" fill="#7a8780" font-family="var(--mono)">100 分</text><text x="134" y="46.0" text-anchor="end" font-size="12.5" fill="#1f5c48" font-weight="700">综合评估总分 (100%)</text><rect x="148.0" y="24.0" width="590.0" height="8.5" rx="3" fill="#f1f5f2"/><rect x="148.0" y="24.0" width="167.6" height="8.5" rx="3" fill="#c5d0ca"/><rect x="148.0" y="36.0" width="590.0" height="8.5" rx="3" fill="#f1f5f2"/><rect x="148.0" y="36.0" width="428.3" height="8.5" rx="3" fill="#e09443"/><rect x="148.0" y="48.0" width="590.0" height="11.0" rx="3" fill="#f1f5f2"/><rect x="148.0" y="48.0" width="468.5" height="11.0" rx="3" fill="#1f5c48"/><text x="754.0" y="46.0" font-size="11.5" fill="#1f5c48" font-weight="700" font-family="var(--mono)">28.4 → 72.6 → 79.4 (+6.8)</text><line x1="20" y1="71" x2="940" y2="71" stroke="#dce5de" stroke-dasharray="4,3"/><text x="134" y="101.0" text-anchor="end" font-size="12.5" fill="#172c25" font-weight="600">效果维度得分 (45%)</text><rect x="148.0" y="79.0" width="590.0" height="8.5" rx="3" fill="#f1f5f2"/><rect x="148.0" y="79.0" width="90.3" height="8.5" rx="3" fill="#c5d0ca"/><rect x="148.0" y="91.0" width="590.0" height="8.5" rx="3" fill="#f1f5f2"/><rect x="148.0" y="91.0" width="337.5" height="8.5" rx="3" fill="#e09443"/><rect x="148.0" y="103.0" width="590.0" height="10.0" rx="3" fill="#f1f5f2"/><rect x="148.0" y="103.0" width="411.8" height="10.0" rx="3" fill="#1f5c48"/><text x="754.0" y="101.0" font-size="11.5" fill="#1f5c48" font-weight="700" font-family="var(--mono)">15.3 → 57.2 → 69.8 (+12.6)</text><text x="134" y="156.0" text-anchor="end" font-size="12.5" fill="#172c25" font-weight="600">性能稳定得分 (35%)</text><rect x="148.0" y="134.0" width="590.0" height="8.5" rx="3" fill="#f1f5f2"/><rect x="148.0" y="134.0" width="286.7" height="8.5" rx="3" fill="#c5d0ca"/><rect x="148.0" y="146.0" width="590.0" height="8.5" rx="3" fill="#f1f5f2"/><rect x="148.0" y="146.0" width="473.2" height="8.5" rx="3" fill="#e09443"/><rect x="148.0" y="158.0" width="590.0" height="10.0" rx="3" fill="#f1f5f2"/><rect x="148.0" y="158.0" width="495.0" height="10.0" rx="3" fill="#1f5c48"/><text x="754.0" y="156.0" font-size="11.5" fill="#1f5c48" font-weight="700" font-family="var(--mono)">48.6 → 80.2 → 83.9 (+3.7)</text><text x="134" y="211.0" text-anchor="end" font-size="12.5" fill="#172c25" font-weight="600">成本效率得分 (20%)</text><rect x="148.0" y="189.0" width="590.0" height="8.5" rx="3" fill="#f1f5f2"/><rect x="148.0" y="189.0" width="133.3" height="8.5" rx="3" fill="#c5d0ca"/><rect x="148.0" y="201.0" width="590.0" height="8.5" rx="3" fill="#f1f5f2"/><rect x="148.0" y="201.0" width="553.4" height="8.5" rx="3" fill="#e09443"/><rect x="148.0" y="213.0" width="590.0" height="10.0" rx="3" fill="#f1f5f2"/><rect x="148.0" y="213.0" width="550.5" height="10.0" rx="3" fill="#1f5c48"/><text x="754.0" y="211.0" font-size="11.5" fill="#1f5c48" font-weight="700" font-family="var(--mono)">22.6 → 93.8 → 93.3 (-0.5)</text></svg>
+        <p class="takeaway"><strong>一句话解读：</strong>P0–P2 基座优化将综合总分由 28.4 拉升至 72.6，叠加渐进式归因 Skill 后在零额外成本下进一步提至 79.4 分（较 R1 提升 2.80 倍）。</p>
+      </section>
+
+      <section class="card">
+        <div class="card-head">
+          <h2>2. 分维度综合评估得分总表</h2>
+          <span class="hint">满分 100 分制 · 全部由实测指标折算</span>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>评估维度 / 构成</th>
+                <th class="num">权重</th>
+                <th class="num">R1 首轮基线</th>
+                <th class="num">无 Skill (v0)</th>
+                <th class="num">有 Skill (v2)</th>
+                <th class="num">净增益 (v2−v0)</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr class="total-row">
+                <td>综合评估总分</td>
+                <td class="num mono">100%</td>
+                <td class="num mono">28.4</td>
+                <td class="num mono">72.6</td>
+                <td class="num mono">79.4</td>
+                <td class="num"><span class="delta-pill">+6.8 (较R1 +51.0)</span></td>
+              </tr>
+              <tr class="dim-row">
+                <td>一、效果维度得分</td>
+                <td class="num mono">45%</td>
+                <td class="num mono">15.3</td>
+                <td class="num mono">57.2</td>
+                <td class="num mono">69.8</td>
+                <td class="num mono">+12.6</td>
+              </tr>
+              <tr>
+                <td class="muted">· 完成率 35% · 根因 E3 35% · 排伪 E4 20% · 边界 10%</td>
+                <td class="num mono muted">—</td>
+                <td class="num mono muted">17% / 0.00 / 0%</td>
+                <td class="num mono muted">75% / 0.39 / 63%</td>
+                <td class="num mono muted">92% / 0.42 / 75%</td>
+                <td class="num mono muted">+16.7pp / +9.9%</td>
+              </tr>
+              <tr class="dim-row">
+                <td>二、性能与稳定维度得分</td>
+                <td class="num mono">35%</td>
+                <td class="num mono">48.6</td>
+                <td class="num mono">80.2</td>
+                <td class="num mono">83.9</td>
+                <td class="num mono">+3.7</td>
+              </tr>
+              <tr>
+                <td class="muted">· 无冻结 40% · 折算中位 25% · 直查 20% · 零冗余 15%</td>
+                <td class="num mono muted">—</td>
+                <td class="num mono muted">50% / 600s / 39s</td>
+                <td class="num mono muted">100% / 392s / 21s</td>
+                <td class="num mono muted">100% / 305s / 20s</td>
+                <td class="num mono muted">折算提速 22.1%</td>
+              </tr>
+              <tr class="dim-row">
+                <td>三、成本效率维度得分</td>
+                <td class="num mono">20%</td>
+                <td class="num mono">22.6</td>
+                <td class="num mono">93.8</td>
+                <td class="num mono">93.3</td>
+                <td class="num mono">-0.5</td>
+              </tr>
+              <tr>
+                <td class="muted">· 缓存率 40% · 单成功实付 40% · 技能占比 20%</td>
+                <td class="num mono muted">—</td>
+                <td class="num mono muted">0% / $2.11 / 0.94%</td>
+                <td class="num mono muted">88% / $0.086 / 0%</td>
+                <td class="num mono muted">88% / $0.086 / 0.17%</td>
+                <td class="num mono muted">较R1省 95.9%</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="takeaway"><strong>一句话解读：</strong>运行时优化主导了性能（+31.6）与成本（+71.2）的跃升，渐进式 Skill 在零边际成本损耗下把效果维度再推高 12.6 分、性能再提 3.7 分。</p>
+      </section>
+
+      <section class="card">
+        <div class="card-head">
+          <h2>3. 细分核心指标三向演进</h2>
+          <span class="hint">R1 基线 → 无 Skill (v0) → 渐进式 Skill (v2)</span>
+        </div>
+        <svg viewBox="0 0 960 326" role="img" aria-label="核心指标三向对比" style="width:100%;height:auto;display:block;"><line x1="148.0" y1="18" x2="148.0" y2="294" stroke="#e7ece7" stroke-width="1"/><text x="148.0" y="314" text-anchor="middle" font-size="11" fill="#7a8780" font-family="var(--mono)">0%</text><line x1="295.5" y1="18" x2="295.5" y2="294" stroke="#e7ece7" stroke-width="1"/><text x="295.5" y="314" text-anchor="middle" font-size="11" fill="#7a8780" font-family="var(--mono)">25%</text><line x1="443.0" y1="18" x2="443.0" y2="294" stroke="#e7ece7" stroke-width="1"/><text x="443.0" y="314" text-anchor="middle" font-size="11" fill="#7a8780" font-family="var(--mono)">50%</text><line x1="590.5" y1="18" x2="590.5" y2="294" stroke="#e7ece7" stroke-width="1"/><text x="590.5" y="314" text-anchor="middle" font-size="11" fill="#7a8780" font-family="var(--mono)">75%</text><line x1="738.0" y1="18" x2="738.0" y2="294" stroke="#e7ece7" stroke-width="1"/><text x="738.0" y="314" text-anchor="middle" font-size="11" fill="#7a8780" font-family="var(--mono)">100%</text><text x="134" y="48.0" text-anchor="end" font-size="12.5" fill="#172c25" font-weight="600">端到端完成率</text><rect x="148.0" y="26.0" width="590.0" height="8.5" rx="3" fill="#f1f5f2"/><rect x="148.0" y="26.0" width="98.3" height="8.5" rx="3" fill="#c5d0ca"/><rect x="148.0" y="38.0" width="590.0" height="8.5" rx="3" fill="#f1f5f2"/><rect x="148.0" y="38.0" width="442.5" height="8.5" rx="3" fill="#e09443"/><rect x="148.0" y="50.0" width="590.0" height="10.5" rx="3" fill="#f1f5f2"/><rect x="148.0" y="50.0" width="540.8" height="10.5" rx="3" fill="#1f5c48"/><text x="754.0" y="48.0" font-size="11.5" fill="#1f5c48" font-weight="700" font-family="var(--mono)">16.7% → 75.0% → 91.7%</text><text x="134" y="102.0" text-anchor="end" font-size="12.5" fill="#172c25" font-weight="600">无冻结稳定率</text><rect x="148.0" y="80.0" width="590.0" height="8.5" rx="3" fill="#f1f5f2"/><rect x="148.0" y="80.0" width="295.0" height="8.5" rx="3" fill="#c5d0ca"/><rect x="148.0" y="92.0" width="590.0" height="8.5" rx="3" fill="#f1f5f2"/><rect x="148.0" y="92.0" width="590.0" height="8.5" rx="3" fill="#e09443"/><rect x="148.0" y="104.0" width="590.0" height="10.5" rx="3" fill="#f1f5f2"/><rect x="148.0" y="104.0" width="590.0" height="10.5" rx="3" fill="#1f5c48"/><text x="754.0" y="102.0" font-size="11.5" fill="#1f5c48" font-weight="700" font-family="var(--mono)">50.0% → 100.0% → 100.0%</text><text x="134" y="156.0" text-anchor="end" font-size="12.5" fill="#172c25" font-weight="600">伪相关排除率 E4</text><rect x="148.0" y="134.0" width="590.0" height="8.5" rx="3" fill="#f1f5f2"/><rect x="148.0" y="146.0" width="590.0" height="8.5" rx="3" fill="#f1f5f2"/><rect x="148.0" y="146.0" width="368.8" height="8.5" rx="3" fill="#e09443"/><rect x="148.0" y="158.0" width="590.0" height="10.5" rx="3" fill="#f1f5f2"/><rect x="148.0" y="158.0" width="442.5" height="10.5" rx="3" fill="#1f5c48"/><text x="754.0" y="156.0" font-size="11.5" fill="#1f5c48" font-weight="700" font-family="var(--mono)">0.0% → 62.5% → 75.0%</text><text x="134" y="210.0" text-anchor="end" font-size="12.5" fill="#172c25" font-weight="600">根因拆解得分 E3</text><rect x="148.0" y="188.0" width="590.0" height="8.5" rx="3" fill="#f1f5f2"/><rect x="148.0" y="200.0" width="590.0" height="8.5" rx="3" fill="#f1f5f2"/><rect x="148.0" y="200.0" width="227.6" height="8.5" rx="3" fill="#e09443"/><rect x="148.0" y="212.0" width="590.0" height="10.5" rx="3" fill="#f1f5f2"/><rect x="148.0" y="212.0" width="250.0" height="10.5" rx="3" fill="#1f5c48"/><text x="754.0" y="210.0" font-size="11.5" fill="#1f5c48" font-weight="700" font-family="var(--mono)">0.00 → 0.39 → 0.42</text><text x="134" y="264.0" text-anchor="end" font-size="12.5" fill="#172c25" font-weight="600">前缀缓存命中 C2</text><rect x="148.0" y="242.0" width="590.0" height="8.5" rx="3" fill="#f1f5f2"/><rect x="148.0" y="254.0" width="590.0" height="8.5" rx="3" fill="#f1f5f2"/><rect x="148.0" y="254.0" width="519.6" height="8.5" rx="3" fill="#e09443"/><rect x="148.0" y="266.0" width="590.0" height="10.5" rx="3" fill="#f1f5f2"/><rect x="148.0" y="266.0" width="521.1" height="10.5" rx="3" fill="#1f5c48"/><text x="754.0" y="264.0" font-size="11.5" fill="#1f5c48" font-weight="700" font-family="var(--mono)">0.0% → 88.1% → 88.3%</text></svg>
+        <p class="takeaway"><strong>一句话解读：</strong>基座修复清零全部运行冻结并将完成率拉升至 75.0%，叠加渐进式 Skill 后攻克两道高难边界题达到 91.7%，伪相关排除率同步升至 75.0%。</p>
+      </section>
+
+      <section class="card">
+        <div class="card-head">
+          <h2>4. 12 题耗时与终态分布</h2>
+          <span class="hint">红点标记未完成题（Failed / Paused / Timeout）</span>
+        </div>
+        <svg viewBox="0 0 980 326" role="img" aria-label="12题耗时与终态三向对比" style="width:100%;height:auto;display:block;"><line x1="48" y1="278.0" x2="962" y2="278.0" stroke="#e7ece7" stroke-width="1"/><text x="40" y="282.0" text-anchor="end" font-size="11" fill="#7a8780" font-family="var(--mono)">0s</text><line x1="48" y1="199.9" x2="962" y2="199.9" stroke="#e7ece7" stroke-width="1"/><text x="40" y="203.9" text-anchor="end" font-size="11" fill="#7a8780" font-family="var(--mono)">200s</text><line x1="48" y1="121.8" x2="962" y2="121.8" stroke="#e7ece7" stroke-width="1"/><text x="40" y="125.8" text-anchor="end" font-size="11" fill="#7a8780" font-family="var(--mono)">400s</text><line x1="48" y1="43.6" x2="962" y2="43.6" stroke="#e7ece7" stroke-width="1"/><text x="40" y="47.6" text-anchor="end" font-size="11" fill="#7a8780" font-family="var(--mono)">600s</text><rect x="62.0" y="229.8" width="14.5" height="48.2" rx="2.5" fill="#c5d0ca"><title>CA-01 · R1 基线: 123.4s (completed)</title></rect><rect x="79.5" y="250.9" width="14.5" height="27.1" rx="2.5" fill="#e09443"><title>CA-01 · 无 Skill: 69.5s (completed)</title></rect><rect x="97.0" y="255.0" width="14.5" height="23.0" rx="2.5" fill="#1f5c48"><title>CA-01 · 有 Skill: 58.8s (completed)</title></rect><text x="86.5" y="298" text-anchor="middle" font-size="11" fill="#172c25" font-weight="600" font-family="var(--mono)">CA-01</text><text x="86.5" y="314" text-anchor="middle" font-size="10" fill="#7a8780">单值快查</text><rect x="137.5" y="262.9" width="14.5" height="15.1" rx="2.5" fill="#c5d0ca"><title>CA-02 · R1 基线: 38.6s (completed)</title></rect><rect x="155.0" y="269.7" width="14.5" height="8.3" rx="2.5" fill="#e09443"><title>CA-02 · 无 Skill: 21.1s (completed)</title></rect><rect x="172.5" y="270.0" width="14.5" height="8.0" rx="2.5" fill="#1f5c48"><title>CA-02 · 有 Skill: 20.4s (completed)</title></rect><text x="162.0" y="298" text-anchor="middle" font-size="11" fill="#172c25" font-weight="600" font-family="var(--mono)">CA-02</text><text x="162.0" y="314" text-anchor="middle" font-size="10" fill="#7a8780">口径查询</text><rect x="213.0" y="160.5" width="14.5" height="117.5" rx="2.5" fill="#f9e3e3" stroke="#d64545" stroke-width="1.2"><title>CA-03 · R1 基线: 300.7s (paused)</title></rect><circle cx="220.2" cy="154.5" r="3" fill="#d64545"/><rect x="230.5" y="156.7" width="14.5" height="121.3" rx="2.5" fill="#e09443"><title>CA-03 · 无 Skill: 310.5s (completed)</title></rect><rect x="248.0" y="155.3" width="14.5" height="122.7" rx="2.5" fill="#1f5c48"><title>CA-03 · 有 Skill: 314.2s (completed)</title></rect><text x="237.5" y="298" text-anchor="middle" font-size="11" fill="#172c25" font-weight="600" font-family="var(--mono)">CA-03</text><text x="237.5" y="314" text-anchor="middle" font-size="10" fill="#7a8780">8月 GMV 骤降</text><rect x="288.5" y="159.9" width="14.5" height="118.1" rx="2.5" fill="#f9e3e3" stroke="#d64545" stroke-width="1.2"><title>CA-04 · R1 基线: 302.3s (failed)</title></rect><circle cx="295.8" cy="153.9" r="3" fill="#d64545"/><rect x="306.0" y="228.4" width="14.5" height="49.6" rx="2.5" fill="#f9e3e3" stroke="#d64545" stroke-width="1.2"><title>CA-04 · 无 Skill: 127.1s (failed)</title></rect><circle cx="313.2" cy="222.4" r="3" fill="#d64545"/><rect x="323.5" y="97.0" width="14.5" height="181.0" rx="2.5" fill="#f9e3e3" stroke="#d64545" stroke-width="1.2"><title>CA-04 · 有 Skill: 463.3s (failed)</title></rect><circle cx="330.8" cy="91.0" r="3" fill="#d64545"/><text x="313.0" y="298" text-anchor="middle" font-size="11" fill="#172c25" font-weight="600" font-family="var(--mono)">CA-04</text><text x="313.0" y="314" text-anchor="middle" font-size="10" fill="#7a8780">华东锁库失败</text><rect x="364.0" y="160.0" width="14.5" height="118.0" rx="2.5" fill="#f9e3e3" stroke="#d64545" stroke-width="1.2"><title>CA-05 · R1 基线: 302.0s (paused)</title></rect><circle cx="371.2" cy="154.0" r="3" fill="#d64545"/><rect x="381.5" y="93.2" width="14.5" height="184.8" rx="2.5" fill="#e09443"><title>CA-05 · 无 Skill: 473.2s (completed)</title></rect><rect x="399.0" y="162.2" width="14.5" height="115.8" rx="2.5" fill="#1f5c48"><title>CA-05 · 有 Skill: 296.5s (completed)</title></rect><text x="388.5" y="298" text-anchor="middle" font-size="11" fill="#172c25" font-weight="600" font-family="var(--mono)">CA-05</text><text x="388.5" y="314" text-anchor="middle" font-size="10" fill="#7a8780">12月渠道对冲</text><rect x="439.5" y="197.4" width="14.5" height="80.6" rx="2.5" fill="#f9e3e3" stroke="#d64545" stroke-width="1.2"><title>CA-06 · R1 基线: 206.4s (failed)</title></rect><circle cx="446.8" cy="191.4" r="3" fill="#d64545"/><rect x="457.0" y="45.9" width="14.5" height="232.1" rx="2.5" fill="#e09443"><title>CA-06 · 无 Skill: 594.2s (completed)</title></rect><rect x="474.5" y="47.9" width="14.5" height="230.1" rx="2.5" fill="#1f5c48"><title>CA-06 · 有 Skill: 588.9s (completed)</title></rect><text x="464.0" y="298" text-anchor="middle" font-size="11" fill="#172c25" font-weight="600" font-family="var(--mono)">CA-06</text><text x="464.0" y="314" text-anchor="middle" font-size="10" fill="#7a8780">11月量增利降</text><rect x="515.0" y="143.8" width="14.5" height="134.2" rx="2.5" fill="#f9e3e3" stroke="#d64545" stroke-width="1.2"><title>CA-07 · R1 基线: 343.5s (paused)</title></rect><circle cx="522.2" cy="137.8" r="3" fill="#d64545"/><rect x="532.5" y="74.2" width="14.5" height="203.8" rx="2.5" fill="#e09443"><title>CA-07 · 无 Skill: 521.7s (completed)</title></rect><rect x="550.0" y="80.9" width="14.5" height="197.1" rx="2.5" fill="#1f5c48"><title>CA-07 · 有 Skill: 504.5s (completed)</title></rect><text x="539.5" y="298" text-anchor="middle" font-size="11" fill="#172c25" font-weight="600" font-family="var(--mono)">CA-07</text><text x="539.5" y="314" text-anchor="middle" font-size="10" fill="#7a8780">两轮退款追问</text><rect x="590.5" y="160.3" width="14.5" height="117.7" rx="2.5" fill="#f9e3e3" stroke="#d64545" stroke-width="1.2"><title>CA-08 · R1 基线: 301.4s (failed)</title></rect><circle cx="597.8" cy="154.3" r="3" fill="#d64545"/><rect x="608.0" y="38.7" width="14.5" height="239.3" rx="2.5" fill="#f9e3e3" stroke="#d64545" stroke-width="1.2"><title>CA-08 · 无 Skill: 612.7s (failed)</title></rect><circle cx="615.2" cy="32.7" r="3" fill="#d64545"/><rect x="625.5" y="41.1" width="14.5" height="236.9" rx="2.5" fill="#1f5c48"><title>CA-08 · 有 Skill: 606.4s (completed)</title></rect><text x="615.0" y="298" text-anchor="middle" font-size="11" fill="#172c25" font-weight="600" font-family="var(--mono)">CA-08</text><text x="615.0" y="314" text-anchor="middle" font-size="10" fill="#7a8780">8月毛利率下滑</text><rect x="666.0" y="159.9" width="14.5" height="118.1" rx="2.5" fill="#f9e3e3" stroke="#d64545" stroke-width="1.2"><title>CA-09 · R1 基线: 302.2s (paused)</title></rect><circle cx="673.2" cy="153.9" r="3" fill="#d64545"/><rect x="683.5" y="234.6" width="14.5" height="43.4" rx="2.5" fill="#e09443"><title>CA-09 · 无 Skill: 111.2s (completed)</title></rect><rect x="701.0" y="223.6" width="14.5" height="54.4" rx="2.5" fill="#1f5c48"><title>CA-09 · 有 Skill: 139.2s (completed)</title></rect><text x="690.5" y="298" text-anchor="middle" font-size="11" fill="#172c25" font-weight="600" font-family="var(--mono)">CA-09</text><text x="690.5" y="314" text-anchor="middle" font-size="10" fill="#7a8780">华东同店悖论</text><rect x="741.5" y="160.4" width="14.5" height="117.6" rx="2.5" fill="#f9e3e3" stroke="#d64545" stroke-width="1.2"><title>CA-10 · R1 基线: 301.2s (paused)</title></rect><circle cx="748.8" cy="154.4" r="3" fill="#d64545"/><rect x="759.0" y="174.4" width="14.5" height="103.6" rx="2.5" fill="#e09443"><title>CA-10 · 无 Skill: 265.2s (completed)</title></rect><rect x="776.5" y="212.6" width="14.5" height="65.4" rx="2.5" fill="#1f5c48"><title>CA-10 · 有 Skill: 167.5s (completed)</title></rect><text x="766.0" y="298" text-anchor="middle" font-size="11" fill="#172c25" font-weight="600" font-family="var(--mono)">CA-10</text><text x="766.0" y="314" text-anchor="middle" font-size="10" fill="#7a8780">跨期退款错配</text><rect x="817.0" y="160.3" width="14.5" height="117.7" rx="2.5" fill="#f9e3e3" stroke="#d64545" stroke-width="1.2"><title>CA-11 · R1 基线: 301.3s (paused)</title></rect><circle cx="824.2" cy="154.3" r="3" fill="#d64545"/><rect x="834.5" y="218.0" width="14.5" height="60.0" rx="2.5" fill="#e09443"><title>CA-11 · 无 Skill: 153.5s (completed)</title></rect><rect x="852.0" y="226.8" width="14.5" height="51.2" rx="2.5" fill="#1f5c48"><title>CA-11 · 有 Skill: 131.1s (completed)</title></rect><text x="841.5" y="298" text-anchor="middle" font-size="11" fill="#172c25" font-weight="600" font-family="var(--mono)">CA-11</text><text x="841.5" y="314" text-anchor="middle" font-size="10" fill="#7a8780">水位延迟伪零单</text><rect x="892.5" y="241.6" width="14.5" height="36.4" rx="2.5" fill="#f9e3e3" stroke="#d64545" stroke-width="1.2"><title>CA-12 · R1 基线: 93.1s (failed)</title></rect><circle cx="899.8" cy="235.6" r="3" fill="#d64545"/><rect x="910.0" y="146.9" width="14.5" height="131.1" rx="2.5" fill="#f9e3e3" stroke="#d64545" stroke-width="1.2"><title>CA-12 · 无 Skill: 335.5s (failed)</title></rect><circle cx="917.2" cy="140.9" r="3" fill="#d64545"/><rect x="927.5" y="40.3" width="14.5" height="237.7" rx="2.5" fill="#1f5c48"><title>CA-12 · 有 Skill: 608.5s (completed)</title></rect><text x="917.0" y="298" text-anchor="middle" font-size="11" fill="#172c25" font-weight="600" font-family="var(--mono)">CA-12</text><text x="917.0" y="314" text-anchor="middle" font-size="10" fill="#7a8780">无成本权限降级</text></svg>
+        <p class="takeaway"><strong>一句话解读：</strong>标杆题 CA-08 与无成本权限题 CA-12 在前两组均告失败，唯独启用渐进式 Skill 后全部成功跑通，全集仅 CA-04 一题未收敛。</p>
+      </section>
+
+      <div class="grid-2">
+        <section class="card">
+          <div>
+            <div class="card-head">
+              <h2>5. 同模型根因得分与终态翻转</h2>
+              <span class="hint">deepseek-flash · 无 Skill → 有 Skill</span>
+            </div>
+            <svg viewBox="0 0 500 226" role="img" aria-label="同模型根因得分与完成翻转" style="width:100%;height:auto;display:block;"><line x1="128.0" y1="16" x2="128.0" y2="192" stroke="#e7ece7" stroke-dasharray="3,3"/><text x="128.0" y="212" text-anchor="middle" font-size="10.5" fill="#7a8780" font-family="var(--mono)">0.0</text><line x1="226.0" y1="16" x2="226.0" y2="192" stroke="#e7ece7" stroke-dasharray="3,3"/><text x="226.0" y="212" text-anchor="middle" font-size="10.5" fill="#7a8780" font-family="var(--mono)">0.5</text><line x1="324.0" y1="16" x2="324.0" y2="192" stroke="#e7ece7" stroke-dasharray="3,3"/><text x="324.0" y="212" text-anchor="middle" font-size="10.5" fill="#7a8780" font-family="var(--mono)">1.0</text><text x="116" y="38.0" text-anchor="end" font-size="11.5" fill="#172c25" font-weight="600" font-family="var(--mono)">CA-03 GMV骤降</text><line x1="196.6" y1="34.0" x2="284.8" y2="34.0" stroke="#1f5c48" stroke-width="2.5"/><circle cx="196.6" cy="34.0" r="5" fill="#e09443"/><circle cx="284.8" cy="34.0" r="5.5" fill="#1f5c48"/><text x="338.0" y="38.0" font-size="11" fill="#1f5c48" font-weight="700" font-family="var(--mono)">0.35 → 0.80</text><text x="116" y="74.0" text-anchor="end" font-size="11.5" fill="#172c25" font-weight="600" font-family="var(--mono)">CA-09 华东同店</text><line x1="203.8" y1="70.0" x2="297.9" y2="70.0" stroke="#1f5c48" stroke-width="2.5"/><circle cx="203.8" cy="70.0" r="5" fill="#e09443"/><circle cx="297.9" cy="70.0" r="5.5" fill="#1f5c48"/><text x="338.0" y="74.0" font-size="11" fill="#1f5c48" font-weight="700" font-family="var(--mono)">0.39 → 0.87</text><text x="116" y="110.0" text-anchor="end" font-size="11.5" fill="#172c25" font-weight="600" font-family="var(--mono)">CA-08 毛利下滑</text><line x1="128.0" y1="106.0" x2="258.7" y2="106.0" stroke="#1f5c48" stroke-width="2.5"/><circle cx="128.0" cy="106.0" r="5" fill="#d64545"/><circle cx="258.7" cy="106.0" r="5.5" fill="#1f5c48"/><text x="338.0" y="110.0" font-size="11" fill="#1f5c48" font-weight="700" font-family="var(--mono)">Failed → 0.67</text><text x="116" y="146.0" text-anchor="end" font-size="11.5" fill="#172c25" font-weight="600" font-family="var(--mono)">CA-12 权限降级</text><line x1="128.0" y1="142.0" x2="128.0" y2="142.0" stroke="#1f5c48" stroke-width="2.5"/><circle cx="128.0" cy="142.0" r="5" fill="#d64545"/><circle cx="128.0" cy="142.0" r="5.5" fill="#1f5c48"/><text x="338.0" y="146.0" font-size="11" fill="#1f5c48" font-weight="700" font-family="var(--mono)">Failed → Completed</text><text x="116" y="182.0" text-anchor="end" font-size="11.5" fill="#172c25" font-weight="600" font-family="var(--mono)">CA-11 水位伪零</text><line x1="212.9" y1="178.0" x2="216.2" y2="178.0" stroke="#1f5c48" stroke-width="2.5"/><circle cx="212.9" cy="178.0" r="5" fill="#e09443"/><circle cx="216.2" cy="178.0" r="5.5" fill="#1f5c48"/><text x="338.0" y="182.0" font-size="11" fill="#1f5c48" font-weight="700" font-family="var(--mono)">0.43 → 0.45</text></svg>
+          </div>
+          <p class="takeaway"><strong>一句话解读：</strong>固定同一模型下，归因 Skill 将 CA-03、CA-09 的根因拆解得分翻倍提升至 0.80 以上，并消除受限场景下的权限盲搜失败。</p>
+        </section>
+        <section class="card">
+          <div>
+            <div class="card-head">
+              <h2>6. 激活 Skill 后耗时收敛</h2>
+              <span class="hint">deepseek-flash · 典型收敛题耗时对比</span>
+            </div>
+            <svg viewBox="0 0 500 226" role="img" aria-label="激活Skill后耗时收敛" style="width:100%;height:auto;display:block;"><line x1="128.0" y1="16" x2="128.0" y2="192" stroke="#e7ece7" stroke-dasharray="3,3"/><text x="128.0" y="212" text-anchor="middle" font-size="10.5" fill="#7a8780" font-family="var(--mono)">0s</text><line x1="228.0" y1="16" x2="228.0" y2="192" stroke="#e7ece7" stroke-dasharray="3,3"/><text x="228.0" y="212" text-anchor="middle" font-size="10.5" fill="#7a8780" font-family="var(--mono)">250s</text><line x1="328.0" y1="16" x2="328.0" y2="192" stroke="#e7ece7" stroke-dasharray="3,3"/><text x="328.0" y="212" text-anchor="middle" font-size="10.5" fill="#7a8780" font-family="var(--mono)">500s</text><text x="116" y="40.0" text-anchor="end" font-size="11.5" fill="#172c25" font-weight="600" font-family="var(--mono)">CA-05 渠道对冲</text><rect x="128.0" y="26.0" width="200.0" height="8.5" rx="2.5" fill="#f1f5f2"/><rect x="128.0" y="26.0" width="189.3" height="8.5" rx="2.5" fill="#e09443"/><rect x="128.0" y="37.0" width="200.0" height="9.5" rx="2.5" fill="#f1f5f2"/><rect x="128.0" y="37.0" width="118.6" height="9.5" rx="2.5" fill="#1f5c48"/><text x="340.0" y="40.0" font-size="11" fill="#1f5c48" font-weight="700" font-family="var(--mono)">473s → 297s (-37%)</text><text x="116" y="82.0" text-anchor="end" font-size="11.5" fill="#172c25" font-weight="600" font-family="var(--mono)">CA-10 跨期错配</text><rect x="128.0" y="68.0" width="200.0" height="8.5" rx="2.5" fill="#f1f5f2"/><rect x="128.0" y="68.0" width="106.1" height="8.5" rx="2.5" fill="#e09443"/><rect x="128.0" y="79.0" width="200.0" height="9.5" rx="2.5" fill="#f1f5f2"/><rect x="128.0" y="79.0" width="67.0" height="9.5" rx="2.5" fill="#1f5c48"/><text x="340.0" y="82.0" font-size="11" fill="#1f5c48" font-weight="700" font-family="var(--mono)">265s → 168s (-37%)</text><text x="116" y="124.0" text-anchor="end" font-size="11.5" fill="#172c25" font-weight="600" font-family="var(--mono)">CA-11 水位伪零</text><rect x="128.0" y="110.0" width="200.0" height="8.5" rx="2.5" fill="#f1f5f2"/><rect x="128.0" y="110.0" width="61.4" height="8.5" rx="2.5" fill="#e09443"/><rect x="128.0" y="121.0" width="200.0" height="9.5" rx="2.5" fill="#f1f5f2"/><rect x="128.0" y="121.0" width="52.4" height="9.5" rx="2.5" fill="#1f5c48"/><text x="340.0" y="124.0" font-size="11" fill="#1f5c48" font-weight="700" font-family="var(--mono)">154s → 131s (-15%)</text><text x="116" y="166.0" text-anchor="end" font-size="11.5" fill="#172c25" font-weight="600" font-family="var(--mono)">CA-01 单值快查</text><rect x="128.0" y="152.0" width="200.0" height="8.5" rx="2.5" fill="#f1f5f2"/><rect x="128.0" y="152.0" width="27.8" height="8.5" rx="2.5" fill="#e09443"/><rect x="128.0" y="163.0" width="200.0" height="9.5" rx="2.5" fill="#f1f5f2"/><rect x="128.0" y="163.0" width="23.5" height="9.5" rx="2.5" fill="#1f5c48"/><text x="340.0" y="166.0" font-size="11" fill="#1f5c48" font-weight="700" font-family="var(--mono)">69s → 59s (-15%)</text></svg>
+          </div>
+          <p class="takeaway"><strong>一句话解读：</strong>加载 L3 拆解手册后模型直接执行合并 CTE 取数，多因子对冲（CA-05）与跨期错配题（CA-10）耗时缩短 37%。</p>
+        </section>
+      </div>
+
+      <div class="grid-2">
+        <section class="card">
+          <div>
+            <div class="card-head">
+              <h2>7. 成本视角：单成功交付与单题成本</h2>
+              <span class="hint">缓存实付价 ($0.07/$0.27/M) 与自治配额口径双视角</span>
+            </div>
+            <svg viewBox="0 0 500 232" role="img" aria-label="三组单成功题与单题成本对比" style="width:100%;height:auto;display:block;"><line x1="118.0" y1="14" x2="118.0" y2="198" stroke="#e7ece7" stroke-dasharray="3,3"/><text x="118.0" y="218" text-anchor="middle" font-size="10.5" fill="#7a8780" font-family="var(--mono)">$0.0</text><line x1="202.5" y1="14" x2="202.5" y2="198" stroke="#e7ece7" stroke-dasharray="3,3"/><text x="202.5" y="218" text-anchor="middle" font-size="10.5" fill="#7a8780" font-family="var(--mono)">$1.0</text><line x1="287.1" y1="14" x2="287.1" y2="198" stroke="#e7ece7" stroke-dasharray="3,3"/><text x="287.1" y="218" text-anchor="middle" font-size="10.5" fill="#7a8780" font-family="var(--mono)">$2.0</text><text x="108" y="43.0" text-anchor="end" font-size="11.5" fill="#172c25" font-weight="600">单成功题实付</text><rect x="118.0" y="22.0" width="186.0" height="8.5" rx="2.5" fill="#f1f5f2"/><rect x="118.0" y="22.0" width="178.0" height="8.5" rx="2.5" fill="#c5d0ca"/><rect x="118.0" y="33.5" width="186.0" height="8.5" rx="2.5" fill="#f1f5f2"/><rect x="118.0" y="33.5" width="7.3" height="8.5" rx="2.5" fill="#e09443"/><rect x="118.0" y="45.0" width="186.0" height="8.5" rx="2.5" fill="#f1f5f2"/><rect x="118.0" y="45.0" width="7.3" height="8.5" rx="2.5" fill="#1f5c48"/><text x="314.0" y="43.0" font-size="10.8" fill="#1f5c48" font-weight="700" font-family="var(--mono)">$2.11 → $0.086 (-95.9%)</text><text x="108" y="103.0" text-anchor="end" font-size="11.5" fill="#172c25" font-weight="600">单成功题配额</text><rect x="118.0" y="82.0" width="186.0" height="8.5" rx="2.5" fill="#f1f5f2"/><rect x="118.0" y="82.0" width="178.0" height="8.5" rx="2.5" fill="#c5d0ca"/><rect x="118.0" y="93.5" width="186.0" height="8.5" rx="2.5" fill="#f1f5f2"/><rect x="118.0" y="93.5" width="69.9" height="8.5" rx="2.5" fill="#e09443"/><rect x="118.0" y="105.0" width="186.0" height="8.5" rx="2.5" fill="#f1f5f2"/><rect x="118.0" y="105.0" width="69.8" height="8.5" rx="2.5" fill="#1f5c48"/><text x="314.0" y="103.0" font-size="10.8" fill="#1f5c48" font-weight="700" font-family="var(--mono)">$2.11 → $0.83 (-60.8%)</text><text x="108" y="163.0" text-anchor="end" font-size="11.5" fill="#172c25" font-weight="600">单题平均实付</text><rect x="118.0" y="142.0" width="186.0" height="8.5" rx="2.5" fill="#f1f5f2"/><rect x="118.0" y="142.0" width="29.7" height="8.5" rx="2.5" fill="#c5d0ca"/><rect x="118.0" y="153.5" width="186.0" height="8.5" rx="2.5" fill="#f1f5f2"/><rect x="118.0" y="153.5" width="5.5" height="8.5" rx="2.5" fill="#e09443"/><rect x="118.0" y="165.0" width="186.0" height="8.5" rx="2.5" fill="#f1f5f2"/><rect x="118.0" y="165.0" width="6.6" height="8.5" rx="2.5" fill="#1f5c48"/><text x="314.0" y="163.0" font-size="10.8" fill="#1f5c48" font-weight="700" font-family="var(--mono)">$0.351 → $0.079</text></svg>
+          </div>
+          <p class="takeaway"><strong>一句话解读：</strong>结合完成率与 88.3% 缓存折扣，单成功题实付成本由 R1 的 $2.11 降至 $0.086（降幅 95.9%），低于无 Skill 且多交付 2 道高难题。</p>
+        </section>
+        <section class="card">
+          <div>
+            <div class="card-head">
+              <h2>8. 成本视角：输入缓存结构与渐进注入</h2>
+              <span class="hint">总输入缓存拆解 (上) · v1 全量 vs v2 渐进开销 (下)</span>
+            </div>
+            <svg viewBox="0 0 500 232" role="img" aria-label="输入Token缓存结构与渐进注入开销" style="width:100%;height:auto;display:block;"><g transform="translate(118, 14)" font-size="10.5" fill="#6b7871"><rect x="0" y="-8" width="9" height="8" rx="2" fill="#7ab899"/><text x="13" y="0">缓存命中</text><rect x="74" y="-8" width="9" height="8" rx="2" fill="#d3ddd6"/><text x="87" y="0">未命中增量（全价计费）</text></g><text x="108" y="43.0" text-anchor="end" font-size="11.5" fill="#172c25" font-weight="600">R1 首轮基线</text><rect x="118.0" y="32.0" width="186.0" height="14" rx="3" fill="#f1f5f2"/><rect x="118.0" y="32.0" width="37.5" height="14" rx="2" fill="#c9d5cd"/><text x="314.0" y="43.0" font-size="10.8" fill="#1f5c48" font-weight="700" font-family="var(--mono)">增量 161K (0%缓存)</text><text x="108" y="79.0" text-anchor="end" font-size="11.5" fill="#172c25" font-weight="600">无 Skill (v0)</text><rect x="118.0" y="68.0" width="186.0" height="14" rx="3" fill="#f1f5f2"/><rect x="118.0" y="68.0" width="124.0" height="14" rx="3" fill="#7ab899"/><rect x="242.0" y="68.0" width="16.8" height="14" rx="2" fill="#c9d5cd"/><text x="314.0" y="79.0" font-size="10.8" fill="#1f5c48" font-weight="700" font-family="var(--mono)">增量 72.3K (88%缓存)</text><text x="108" y="115.0" text-anchor="end" font-size="11.5" fill="#172c25" font-weight="600">有 Skill (v2)</text><rect x="118.0" y="104.0" width="186.0" height="14" rx="3" fill="#f1f5f2"/><rect x="118.0" y="104.0" width="151.9" height="14" rx="3" fill="#7ab899"/><rect x="269.9" y="104.0" width="20.1" height="14" rx="2" fill="#c9d5cd"/><text x="314.0" y="115.0" font-size="10.8" fill="#1f5c48" font-weight="700" font-family="var(--mono)">增量 86.3K (88%缓存)</text><line x1="20" y1="146" x2="460" y2="146" stroke="#e7ece7" stroke-width="1"/><text x="108" y="172" text-anchor="end" font-size="11.5" fill="#172c25" font-weight="600">全量静态 v1</text><rect x="118.0" y="161" width="186.0" height="12" rx="3" fill="#c5d0ca"/><text x="314.0" y="171" font-size="10.8" fill="#6b7871" font-weight="600" font-family="var(--mono)">4,459 tok / 题</text><text x="108" y="198" text-anchor="end" font-size="11.5" fill="#172c25" font-weight="600">渐进按需 v2</text><rect x="118.0" y="187" width="186.0" height="12" rx="3" fill="#f1f5f2"/><rect x="118.0" y="187" width="51.4" height="12" rx="3" fill="#1f5c48"/><text x="314.0" y="197" font-size="10.8" fill="#1f5c48" font-weight="700" font-family="var(--mono)">1,231 tok (-72.4%)</text></svg>
+          </div>
+          <p class="takeaway"><strong>一句话解读：</strong>88.3% 缓存命中使单题全价增量输入仅 86.3K（较 R1 降 46.5%），L1–L3 按需注入较 v1 全量静态加载节省 72.4% 技能 Token。</p>
+        </section>
+      </div>
+
+      <section class="card">
+        <div class="card-head">
+          <h2>9. 12 题实测数据明细</h2>
+          <div class="filters" id="filters">
+            <button class="fbtn active" data-f="all">全部 (12)</button>
+            <button class="fbtn" data-f="neg_lookup">反例 (2)</button>
+            <button class="fbtn" data-f="single_driver">单因子 (2)</button>
+            <button class="fbtn" data-f="multi_offset">多因子 (3)</button>
+            <button class="fbtn" data-f="simpsons_mix">结构移位 (3)</button>
+            <button class="fbtn" data-f="spurious_and_restricted">伪相关/受限 (2)</button>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table id="tbl">
+            <thead>
+              <tr>
+                <th>题目</th>
+                <th>题型</th>
+                <th>R1 基线</th>
+                <th>无 Skill (v0)</th>
+                <th>有 Skill (v2)</th>
+                <th class="num">根因得分 (v0 → v2)</th>
+                <th class="num">实付成本 (v0 → v2)</th>
+                <th class="num">复核</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr data-cat="neg_lookup"><td class="mono"><strong>CA-01</strong> <span class="muted">单值快查</span></td><td><span class="tag">反例直查</span></td><td class="mono"><span class="st ok">● 123s</span></td><td class="mono"><span class="st ok">● 69s</span> <span class="muted">· 23步</span></td><td class="mono"><span class="st ok">● 59s</span> <span class="muted">· 18步</span></td><td class="num mono flat">1.00 → <strong>1.00</strong></td><td class="num mono">$0.025 → $0.019 <span class="muted">(72%缓存)</span></td><td class="num mono"><a href="http://127.0.0.1:8100/t/yuanshan/w/zongbu/analysis?session=78a46880-d29c-4a41-bd51-f96578a8b632" target="_blank" rel="noreferrer">对话</a> · <a href="http://127.0.0.1:8100/t/yuanshan/w/zongbu/contextops?run=89d5e472-2197-410e-aa4b-89380c26b085" target="_blank" rel="noreferrer">洞察</a></td></tr><tr data-cat="neg_lookup"><td class="mono"><strong>CA-02</strong> <span class="muted">口径查询</span></td><td><span class="tag">反例直查</span></td><td class="mono"><span class="st ok">● 39s</span></td><td class="mono"><span class="st ok">● 21s</span> <span class="muted">· 4步</span></td><td class="mono"><span class="st ok">● 20s</span> <span class="muted">· 4步</span></td><td class="num mono flat">1.00 → <strong>1.00</strong></td><td class="num mono">$0.010 → $0.011 <span class="muted">(33%缓存)</span></td><td class="num mono"><a href="http://127.0.0.1:8100/t/yuanshan/w/zongbu/analysis?session=74a0c3c3-4415-4126-a225-9a5d5919d2be" target="_blank" rel="noreferrer">对话</a> · <a href="http://127.0.0.1:8100/t/yuanshan/w/zongbu/contextops?run=c6032356-c361-45c1-a078-97b01d2f79b4" target="_blank" rel="noreferrer">洞察</a></td></tr><tr data-cat="single_driver"><td class="mono"><strong>CA-03</strong> <span class="muted">8月 GMV 骤降</span></td><td><span class="tag">单因子</span></td><td class="mono"><span class="st warn">◐ 301s</span></td><td class="mono"><span class="st ok">● 310s</span> <span class="muted">· 53步</span></td><td class="mono"><span class="st ok">● 314s</span> <span class="muted">· 48步</span></td><td class="num mono pos">0.35 → <strong>0.80</strong></td><td class="num mono">$0.082 → $0.099 <span class="muted">(90%缓存)</span></td><td class="num mono"><a href="http://127.0.0.1:8100/t/yuanshan/w/zongbu/analysis?session=0cb01744-d16a-4187-9bbb-26927ca32fb8" target="_blank" rel="noreferrer">对话</a> · <a href="http://127.0.0.1:8100/t/yuanshan/w/zongbu/contextops?run=1c60a3cb-2d6a-43d0-b3ff-2951c5cfbb08" target="_blank" rel="noreferrer">洞察</a></td></tr><tr data-cat="single_driver"><td class="mono"><strong>CA-04</strong> <span class="muted">华东锁库失败</span></td><td><span class="tag">单因子</span></td><td class="mono"><span class="st err">✕ 302s</span></td><td class="mono"><span class="st err">✕ 127s</span> <span class="muted">· 34步</span></td><td class="mono"><span class="st err">✕ 463s</span> <span class="muted">· 69步</span></td><td class="num mono flat">0.00 → <strong>0.00</strong></td><td class="num mono">$0.029 → $0.083 <span class="muted">(93%缓存)</span></td><td class="num mono"><a href="http://127.0.0.1:8100/t/yuanshan/w/zongbu/analysis?session=7bb89ad1-e78d-4151-afd1-f27f935a3c92" target="_blank" rel="noreferrer">对话</a> · <a href="http://127.0.0.1:8100/t/yuanshan/w/zongbu/contextops?run=933ce8c7-4986-4c84-8540-d2094510ed3f" target="_blank" rel="noreferrer">洞察</a></td></tr><tr data-cat="multi_offset"><td class="mono"><strong>CA-05</strong> <span class="muted">12月渠道对冲</span></td><td><span class="tag">多因子</span></td><td class="mono"><span class="st warn">◐ 302s</span></td><td class="mono"><span class="st ok">● 473s</span> <span class="muted">· 77步</span></td><td class="mono"><span class="st ok">● 297s</span> <span class="muted">· 57步</span></td><td class="num mono neg">0.87 → <strong>0.60</strong></td><td class="num mono">$0.109 → $0.091 <span class="muted">(90%缓存)</span></td><td class="num mono"><a href="http://127.0.0.1:8100/t/yuanshan/w/zongbu/analysis?session=c8779abc-b767-49c1-89ce-b5e6c3c3699d" target="_blank" rel="noreferrer">对话</a> · <a href="http://127.0.0.1:8100/t/yuanshan/w/zongbu/contextops?run=ced76337-d63c-4540-95ec-06a3b261ebcd" target="_blank" rel="noreferrer">洞察</a></td></tr><tr data-cat="multi_offset"><td class="mono"><strong>CA-06</strong> <span class="muted">11月量增利降</span></td><td><span class="tag">多因子</span></td><td class="mono"><span class="st err">✕ 206s</span></td><td class="mono"><span class="st ok">● 594s</span> <span class="muted">· 99步</span></td><td class="mono"><span class="st ok">● 589s</span> <span class="muted">· 92步</span></td><td class="num mono flat">0.20 → <strong>0.20</strong></td><td class="num mono">$0.121 → $0.129 <span class="muted">(89%缓存)</span></td><td class="num mono"><a href="http://127.0.0.1:8100/t/yuanshan/w/zongbu/analysis?session=1d5ef44f-c983-4b4e-88b3-9e3b58a2e95a" target="_blank" rel="noreferrer">对话</a> · <a href="http://127.0.0.1:8100/t/yuanshan/w/zongbu/contextops?run=ee63286d-3563-491a-aee3-afe13398ccf2" target="_blank" rel="noreferrer">洞察</a></td></tr><tr data-cat="multi_offset"><td class="mono"><strong>CA-07</strong> <span class="muted">两轮退款追问</span></td><td><span class="tag">多因子</span></td><td class="mono"><span class="st warn">◐ 343s</span></td><td class="mono"><span class="st ok">● 522s</span> <span class="muted">· 54步</span></td><td class="mono"><span class="st ok">● 504s</span> <span class="muted">· 55步</span></td><td class="num mono flat">0.12 → <strong>0.12</strong></td><td class="num mono">$0.099 → $0.103 <span class="muted">(89%缓存)</span></td><td class="num mono"><a href="http://127.0.0.1:8100/t/yuanshan/w/zongbu/analysis?session=3ae5ac41-2dc5-4b42-a15f-7f4be72fab69" target="_blank" rel="noreferrer">对话</a> · <a href="http://127.0.0.1:8100/t/yuanshan/w/zongbu/contextops?run=7172ac80-cd71-4b36-887c-35c917a41a9a" target="_blank" rel="noreferrer">洞察</a></td></tr><tr data-cat="simpsons_mix"><td class="mono"><strong>CA-08</strong> <span class="muted">8月毛利率下滑</span></td><td><span class="tag">结构移位</span></td><td class="mono"><span class="st err">✕ 301s</span></td><td class="mono"><span class="st err">✕ 613s</span> <span class="muted">· 83步</span></td><td class="mono"><span class="st ok">● 606s</span> <span class="muted">· 97步</span></td><td class="num mono pos">0.63 → <strong>0.67</strong></td><td class="num mono">$0.090 → $0.132 <span class="muted">(87%缓存)</span></td><td class="num mono"><a href="http://127.0.0.1:8100/t/yuanshan/w/zongbu/analysis?session=c1e18c70-cd7e-418b-adcf-9a0496253647" target="_blank" rel="noreferrer">对话</a> · <a href="http://127.0.0.1:8100/t/yuanshan/w/zongbu/contextops?run=1fab805a-425e-494c-b32a-4bae4363e1b2" target="_blank" rel="noreferrer">洞察</a></td></tr><tr data-cat="simpsons_mix"><td class="mono"><strong>CA-09</strong> <span class="muted">华东同店悖论</span></td><td><span class="tag">结构移位</span></td><td class="mono"><span class="st warn">◐ 302s</span></td><td class="mono"><span class="st ok">● 111s</span> <span class="muted">· 21步</span></td><td class="mono"><span class="st ok">● 139s</span> <span class="muted">· 35步</span></td><td class="num mono pos">0.39 → <strong>0.87</strong></td><td class="num mono">$0.028 → $0.037 <span class="muted">(83%缓存)</span></td><td class="num mono"><a href="http://127.0.0.1:8100/t/yuanshan/w/zongbu/analysis?session=d8b65eff-c14f-44f2-b09e-64b793d30a7d" target="_blank" rel="noreferrer">对话</a> · <a href="http://127.0.0.1:8100/t/yuanshan/w/zongbu/contextops?run=75314741-3b4a-4caa-9931-f6ab8e2350b3" target="_blank" rel="noreferrer">洞察</a></td></tr><tr data-cat="simpsons_mix"><td class="mono"><strong>CA-10</strong> <span class="muted">跨期退款错配</span></td><td><span class="tag">结构移位</span></td><td class="mono"><span class="st warn">◐ 301s</span></td><td class="mono"><span class="st ok">● 265s</span> <span class="muted">· 54步</span></td><td class="mono"><span class="st ok">● 168s</span> <span class="muted">· 41步</span></td><td class="num mono neg">0.87 → <strong>0.53</strong></td><td class="num mono">$0.057 → $0.052 <span class="muted">(86%缓存)</span></td><td class="num mono"><a href="http://127.0.0.1:8100/t/yuanshan/w/zongbu/analysis?session=de9e6793-21e8-462f-b5cc-99c6441aaaf7" target="_blank" rel="noreferrer">对话</a> · <a href="http://127.0.0.1:8100/t/yuanshan/w/zongbu/contextops?run=312b9149-e60e-4648-a9b2-9c6cf82a8c80" target="_blank" rel="noreferrer">洞察</a></td></tr><tr data-cat="spurious_and_restricted"><td class="mono"><strong>CA-11</strong> <span class="muted">水位延迟伪零单</span></td><td><span class="tag">伪相关/受限</span></td><td class="mono"><span class="st warn">◐ 301s</span></td><td class="mono"><span class="st ok">● 154s</span> <span class="muted">· 38步</span></td><td class="mono"><span class="st ok">● 131s</span> <span class="muted">· 40步</span></td><td class="num mono pos">0.43 → <strong>0.45</strong></td><td class="num mono">$0.054 → $0.045 <span class="muted">(79%缓存)</span></td><td class="num mono"><a href="http://127.0.0.1:8100/t/yuanshan/w/zongbu/analysis?session=65dd768c-243a-46bf-85ad-0203e6781100" target="_blank" rel="noreferrer">对话</a> · <a href="http://127.0.0.1:8100/t/yuanshan/w/zongbu/contextops?run=67caa09a-77dd-4d26-a8c9-3a745fa7987f" target="_blank" rel="noreferrer">洞察</a></td></tr><tr data-cat="spurious_and_restricted"><td class="mono"><strong>CA-12</strong> <span class="muted">无成本权限降级</span></td><td><span class="tag">伪相关/受限</span></td><td class="mono"><span class="st err">✕ 93s</span></td><td class="mono"><span class="st err">✕ 336s</span> <span class="muted">· 83步</span></td><td class="mono"><span class="st ok">● 609s</span> <span class="muted">· 81步</span></td><td class="num mono flat">0.00 → <strong>0.00</strong></td><td class="num mono">$0.073 → $0.142 <span class="muted">(91%缓存)</span></td><td class="num mono"><a href="http://127.0.0.1:8100/t/yuanshan/w/zongbu/analysis?session=84c59912-7e14-4e7d-8a0b-80c3a21e63cb" target="_blank" rel="noreferrer">对话</a> · <a href="http://127.0.0.1:8100/t/yuanshan/w/zongbu/contextops?run=6f4146b7-7e93-4695-bf21-1094bd4ea5ea" target="_blank" rel="noreferrer">洞察</a></td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <footer>
+        数据来源：<code class="mono">live-gpt61-12cases.json</code> · <code class="mono">live-deepseek-flash-v0-none.json</code> · <code class="mono">live-deepseek-flash-v2-progressive.json</code>
+      </footer>
+    </main>
+
+    <script>
+      document.querySelectorAll('#filters .fbtn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('#filters .fbtn').forEach((b) => b.classList.remove('active'));
+          btn.classList.add('active');
+          const f = btn.dataset.f;
+          document.querySelectorAll('#tbl tbody tr').forEach((tr) => {
+            tr.style.display = f === 'all' || tr.dataset.cat === f ? '' : 'none';
+          });
+        });
+      });
+    </script>
+  </body>
+</html>

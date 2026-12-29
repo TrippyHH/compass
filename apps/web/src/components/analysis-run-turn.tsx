@@ -13,6 +13,7 @@ import type {
 } from "@/client/analysis-run";
 import type { RunView } from "@/contracts/agent-response";
 import { CitedAnswer } from "./cited-answer";
+import { SkillArtifact } from "./skill-artifact";
 import { DurableRunActions } from "./durable-run-actions";
 import { WorkflowSaveCard } from "./workflow-save-card";
 import { withDatabaseQuerySummary } from "./ui/database-query-summary";
@@ -506,6 +507,15 @@ export const AnalysisRunTurn = memo(function AnalysisRunTurn({
                 workspaceId: scope.workspaceId,
               });
               const url = `/api/web/v1/analysis/runs/${turn.runId}/artifacts/${artifact.id}?${query}`;
+              // 旧的 PNG 没有摘要，技能附件则使用和持久会话相同的校验与预览。
+              if (artifact.skillId && artifact.sha256)
+                return (
+                  <SkillArtifact
+                    key={artifact.id}
+                    href={url}
+                    file={{ ...artifact, sha256: artifact.sha256 }}
+                  />
+                );
               return (
                 <figure className="analysis-chart" key={artifact.id}>
                   <Image src={url} unoptimized width={768} height={512} alt="Python 分析图表" />

@@ -560,6 +560,7 @@ def release_plan(tx, pointer, data):
     for path in sorted(required - manifest.keys()):
         errors.append(f"缺少必要文件 {path}。")
     # Publication and restore validate the exact candidate versions, including shared paths.
+    skill_files = {}
     for p, num in manifest.items():
         try:
             if p in updates:
@@ -572,9 +573,17 @@ def release_plan(tx, pointer, data):
             validate_template(
                 p, body, catalog.member_usages()[1] if not p.endswith(".json") else allowed
             )
+            if p.startswith("skills/"):
+                skill_files[p] = body
             validate_starter(p, body)
         except (PromptError, ValueError) as exc:
             errors.append(f"{p} · {exc.message if isinstance(exc, PromptError) else str(exc)}")
+    from compass_agent.skills.package import parse_packages
+
+    try:
+        parse_packages(skill_files)
+    except ValueError as exc:
+        errors.append(str(exc))
     baseline = latest.manifest if latest else {}
     if data.action == "file":
         target = catalog.normalize_path(data.path)
@@ -673,6 +682,9 @@ def commit_release(tx, pointer, actor, data):
             generation.id = (pointer.generation or 0) + 1
         tx.add(generation)
         tx.flush()
+        from compass_agent.skills.runtime import publish_snapshot
+
+        publish_snapshot(tx, generation)
         pointer.generation = generation.id
         if snapshot_no is not None:
             pointer.last_snapshot_no = snapshot_no

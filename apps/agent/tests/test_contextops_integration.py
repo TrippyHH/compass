@@ -86,7 +86,7 @@ async def test_install_and_resume(targets, mode, start):
                 upgraded.context_enabled = False
                 upgraded.ready = True
                 assert goal_service.view(upgraded, sid, owner) == expected
-            assert tx.scalar(text("SELECT version_num FROM alembic_version")) == "0022"
+            assert tx.scalar(text("SELECT version_num FROM alembic_version")) == "0023"
             with pytest.raises(ProgrammingError):
                 tx.execute(text("DELETE FROM context_security_event"))
     finally:

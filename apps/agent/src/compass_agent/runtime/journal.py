@@ -889,6 +889,18 @@ class ExecutionJournal:
                 "prefix": pool.digest,
             }
             private["states"]["tools/v3/discovered/root"] = list(pool.activated)
+        if skills := getattr(self, "skill_session", None):
+            private["states"]["skills/v1/work-entry/root"] = {
+                "eligible_skill_ids": list(skills.packages),
+                "l1_catalog_block": skills.block,
+                "scene_hint_skill_ids": skills.hints,
+                "slash_preloaded_skill_ids": skills.manual,
+            }
+            private["states"]["skills/v1/activated/root"] = {
+                "activated": skills.active,
+                "read_refs": skills.read,
+                "completion_retried": skills.retried,
+            }
         checkpoint = AgentCheckpoint(
             run_id=run.id,
             number=number,

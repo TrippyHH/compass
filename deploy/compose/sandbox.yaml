@@ -26,6 +26,7 @@ services:
     privileged: true
     volumes:
       - nas-data:/data
+      - skills-bundles:/var/lib/compass/skills
     networks:
       control:
         ipv4_address: 172.29.18.2
@@ -53,4 +54,6 @@ networks:
       config:
         - subnet: 172.29.18.0/24
 volumes:
+  skills-bundles:
+    name: compass-skills-bundles
   nas-data:

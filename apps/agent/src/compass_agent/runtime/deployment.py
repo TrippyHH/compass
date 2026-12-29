@@ -8,7 +8,7 @@ from compass_agent.models.errors import ModelError
 from compass_agent.runtime.private_state import digest
 from compass_agent.scheduler.entities import RuntimeControl
 
-REVISION = "0022"
+REVISION = "0023"
 MODE_LOCK = 985002
 LEGACY_OWNER_LOCK = 985001
 

@@ -95,6 +95,7 @@ class ToolAssembler:
         permission_count=0,
         defaults=(),
         plugin_pool=None,
+        skills=None,
     ):
         selection, flags, assets = selection or {}, flags or {}, assets or {}
         packs = set(selection.get("packs", ()))
@@ -143,8 +144,8 @@ class ToolAssembler:
             if active and plugin_pool and name in plugin_pool.items:
                 continue
             rule = (
-                ToolGovernance("always_on", "tool_search")
-                if name == "tool_search"
+                ToolGovernance("always_on", name)
+                if name in {"load_skill", "tool_search"}
                 else RULES.get(name)
             )
             reason = "scene"
@@ -187,25 +188,36 @@ class ToolAssembler:
             buckets["tool_search_activated"] = [
                 (n, "mcp") for n in plugin_pool.activated if n in pool
             ]
+        if skills and "load_skill" in pool and phase == "work":
+            # 两种延迟能力按首次可见的先后追加，避免交错调用时改变已有工具前缀。
+            already = {n for group in buckets.values() for n, _ in group}
+            extra = [n for n in skills.unlocked if n in pool and n not in already]
+            excluded = [e for e in excluded if e["name"] not in extra]
+            buckets["skill_activated"] = [(n, "skill_recommended") for n in extra]
         visible = []
         exposed = []
         size = 2
         extension_count = 0
-        for channel, group in buckets.items():
-            for name, pack in group:
-                # 分别计算声明与分隔符，避免每加入一项就重新编码全部前缀。
-                delta = len(json_bytes(pool[name].model_dump())) + bool(visible)
-                if (
-                    len(visible) >= 32
-                    or size + delta > 65536
-                    or (pack == "user_extension" and extension_count >= 12)
-                ):
-                    excluded.append({"name": name, "reason": "budget"})
-                    continue
-                extension_count += int(pack == "user_extension")
-                size += delta
-                visible.append(pool[name])
-                exposed.append(dict(name=name, label=name, channel=channel, pack=pack))
+        ordered = [(c, n, p) for c, group in buckets.items() for n, p in group]
+        if skills and skills.order:
+            positions = {n: i for i, n in enumerate(skills.order)}
+            ordered.sort(key=lambda e: positions.get(e[1], len(positions)))
+        for channel, name, pack in ordered:
+            # 分别计算声明与分隔符，避免每加入一项就重新编码全部前缀。
+            delta = len(json_bytes(pool[name].model_dump())) + bool(visible)
+            if (
+                len(visible) >= 32
+                or size + delta > 65536
+                or (pack == "user_extension" and extension_count >= 12)
+            ):
+                excluded.append({"name": name, "reason": "budget"})
+                continue
+            extension_count += int(pack == "user_extension")
+            size += delta
+            visible.append(pool[name])
+            exposed.append(dict(name=name, label=name, channel=channel, pack=pack))
+        if skills and phase == "work":
+            skills.order = [e["name"] for e in exposed]
         loaded = {e["name"] for e in exposed}
         deferred = tuple(n for n in order if n not in loaded)
         reasons = {e["name"] for e in excluded}

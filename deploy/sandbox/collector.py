@@ -7,8 +7,12 @@ import stat
 import sys
 
 
-def read(name, limit):
-    descriptor = os.open("/workspace/" + name, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+def read(name, limit, parent=None):
+    descriptor = os.open(
+        name if parent is not None else "/workspace/" + name,
+        os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK,
+        dir_fd=parent,
+    )
     try:
         info = os.fstat(descriptor)
         if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1 or info.st_size > limit:
@@ -48,4 +52,28 @@ else:
         pass
     except (OSError, ValueError):
         result["chartRejected"] = True
+    # 分别锁定目录和文件描述符，拒绝中间目录软链接，不能跳出工作卷。
+    try:
+        parent = os.open("/workspace/artifacts", os.O_DIRECTORY | os.O_NOFOLLOW | os.O_RDONLY)
+    except FileNotFoundError:
+        pass
+    else:
+        import re
+
+        try:
+            names = os.listdir(parent)
+            if len(names) > 4:
+                raise ValueError("artifact count")
+            total = len(base64.b64decode(result["chart"] or ""))
+            result["artifacts"] = {}
+            for name in sorted(names):
+                if not re.fullmatch(r"[\w-]{1,80}\.(?:png|md|csv|json)", name):
+                    raise ValueError("artifact name")
+                data = read(name, (512 if name.endswith(".png") else 256) * 1024, parent)
+                total += len(data)
+                if total > 6 * 1024 * 1024 // 5:
+                    raise ValueError("artifact total")
+                result["artifacts"][name] = base64.b64encode(data).decode()
+        finally:
+            os.close(parent)
     print(json.dumps(result, ensure_ascii=False, allow_nan=False))

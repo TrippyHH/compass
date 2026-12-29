@@ -11,6 +11,7 @@ import { useDocumentSession } from "./shell/session-boundary";
 import { parseModelContract } from "@/contracts/model-contract";
 import type { components } from "@/generated/api";
 import { AnalysisMarkdown } from "./analysis-markdown";
+import { SkillArtifact } from "./skill-artifact";
 import { DeliveryAttachment } from "./delivery-attachment";
 import { UiButton } from "./ui/button";
 import { UiExecutionTimeline } from "./ui/execution-timeline";
@@ -413,6 +414,8 @@ export function DurableRunActions({
         .filter((o) => o.kind === "artifact")
         .map(({ value: artifact }) => {
           const href = `/api/web/v1/analysis/runs/${run.runId}/artifacts/${artifact.id}?${new URLSearchParams(scope)}`;
+          if (artifact.skillId)
+            return <SkillArtifact key={artifact.id} href={href} file={artifact} />;
           if (artifact.mediaType === "application/json" || artifact.mediaType === "text/markdown") {
             return (
               <DeliveryAttachment

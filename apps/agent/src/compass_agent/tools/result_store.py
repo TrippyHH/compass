@@ -160,7 +160,8 @@ def _externalize(index, context, receipt, raw):
 
 async def govern(receipt, context, name):
     # 数据库已经在游标层处理，读页自身也有预算，避免反复生成“引用的引用”。
-    if receipt.status not in {"ok", "empty"} or name == "read_tool_result":
+    # 技能规程已经由发布门禁限制长度。截成原件摘要会丢失正文、分支与恢复标识。
+    if receipt.status not in {"ok", "empty"} or name in {"read_tool_result", "load_skill"}:
         return receipt
     # 检索协议的资料与指标先经过各自的证据核验，禁止在验签前丢掉字段。
     if context.search_dispatch and name != "database_query":

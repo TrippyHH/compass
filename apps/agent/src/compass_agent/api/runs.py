@@ -444,13 +444,17 @@ async def read_artifact(run_id: UUID, artifact_id: UUID, request: Request, conte
     if service is not None and service.store.private.key:
         await service.access.check(context)
         item = await asyncio.to_thread(service.store.artifact, run_id, artifact_id, context)
+        disposition = (
+            "inline" if request.query_params.get("disposition") == "inline" else "attachment"
+        )
         return Response(
             item.content,
             media_type=item.media_type,
             headers={
                 "Cache-Control": "private, no-store",
                 "X-Content-Type-Options": "nosniff",
-                "Content-Disposition": f'attachment; filename="{item.name}"',
+                "X-Compass-Artifact": "skill" if item.scope.get("skill_id") else "delivery",
+                "Content-Disposition": f'{disposition}; filename="{item.name}"',
             },
         )
     try:
@@ -461,11 +465,12 @@ async def read_artifact(run_id: UUID, artifact_id: UUID, request: Request, conte
         raise ModelError("not_found", 404) from None
     return Response(
         item.content,
-        media_type="image/png",
+        media_type=item.ref.media_type,
         headers={
             "Cache-Control": "private, no-store",
             "X-Content-Type-Options": "nosniff",
-            "Content-Disposition": 'inline; filename="chart.png"',
+            "X-Compass-Artifact": "skill" if item.ref.skill else "delivery",
+            "Content-Disposition": f'inline; filename="{item.ref.name}"',
         },
     )
 

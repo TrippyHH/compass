@@ -1,0 +1,1699 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="description" content="拆解零售归因数学模型与五步 SOP，构建 12 例高区分度评测集与效果、性能、成本三维十项量化调优闭环。" />
+    <title>经营异动归因：业务拆解、内置 Skill 资产与评测调优规程 · Compass</title>
+    <!-- prettier-ignore -->
+    <style>/* Adapted from the approved lesson 13 reading edition; no product-app dependency. */
+:root {
+  color-scheme: light;
+  --paper: #f9faf7;
+  --surface: #fff;
+  --ink: #172c25;
+  --muted: #5d6b64;
+  --green: #245847;
+  --soft: #edf2eb;
+  --line: #dce4db;
+  --lime: #d7edb4;
+  --mono: "SFMono-Regular", Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+  --sans:
+    -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+}
+* {
+  box-sizing: border-box;
+}
+html {
+  scroll-padding-top: 96px;
+}
+body {
+  margin: 0;
+  color: var(--ink);
+  background: var(--paper);
+  font: 14px/1.9 var(--sans);
+  -webkit-font-smoothing: antialiased;
+}
+button,
+input {
+  font: inherit;
+}
+button,
+summary {
+  cursor: pointer;
+}
+button {
+  touch-action: manipulation;
+}
+a {
+  color: var(--green);
+  text-underline-offset: 4px;
+}
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+summary:focus-visible,
+[tabindex]:focus-visible {
+  outline: 3px solid #598547;
+  outline-offset: 4px;
+}
+svg {
+  display: block;
+}
+.icon {
+  width: 19px;
+  height: 19px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+}
+.skip {
+  position: fixed;
+  z-index: 100;
+  top: -80px;
+  left: 20px;
+  padding: 12px 20px;
+  background: var(--green);
+  color: white;
+}
+.skip:focus {
+  top: 10px;
+}
+.topbar {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  height: 72px;
+  background: rgba(249, 250, 247, 0.97);
+  border-bottom: 1px solid var(--line);
+}
+.topbar-inner {
+  max-width: 1440px;
+  height: 100%;
+  margin: auto;
+  padding: 0 40px;
+  display: flex;
+  align-items: center;
+  gap: 24px;
+}
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  color: var(--ink);
+  font-size: 21px;
+  font-weight: 650;
+  text-decoration: none;
+}
+.brand span {
+  border-left: 1px solid var(--line);
+  padding-left: 16px;
+  color: var(--muted);
+  font: 10px/1.3 var(--mono);
+}
+.top-links {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  font-size: 13px;
+}
+.top-links a {
+  text-decoration: none;
+  color: var(--muted);
+}
+.search-trigger,
+.plain-button,
+.close-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 6px 12px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: white;
+  color: var(--ink);
+  font-size: 12px;
+}
+.close-button {
+  min-width: 44px;
+  font-size: 24px;
+}
+kbd {
+  padding: 4px;
+  border-radius: 3px;
+  background: var(--soft);
+  color: var(--muted);
+  font: 11px var(--mono);
+}
+.reading-progress {
+  position: absolute;
+  bottom: -1px;
+  height: 2px;
+  width: 100%;
+  background: var(--green);
+  transform: scaleX(0);
+  transform-origin: left;
+}
+.hero {
+  max-width: 1200px;
+  margin: auto;
+  padding: 70px 40px 0;
+}
+.eyebrow {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 30px;
+  color: var(--green);
+  font: 11px/1.5 var(--mono);
+  letter-spacing: 0.06em;
+}
+.dash {
+  width: 25px;
+  height: 2px;
+  background: var(--green);
+}
+.hero-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 52px;
+  align-items: center;
+}
+.hero-grid--solo {
+  grid-template-columns: 1fr;
+}
+h1 {
+  margin: 0 0 26px;
+  font-size: clamp(32px, 3.4vw, 50px);
+  line-height: 1.25;
+  letter-spacing: -0.04em;
+  overflow-wrap: anywhere;
+}
+h1 > span {
+  display: block;
+  margin-top: 18px;
+  font-size: clamp(22px, 2.4vw, 32px);
+  font-weight: 450;
+  line-height: 1.5;
+  letter-spacing: -0.02em;
+  color: var(--green);
+}
+h1 > span:empty {
+  display: none;
+}
+.hero-topics {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 28px;
+}
+.hero-topics:empty {
+  display: none;
+}
+.hero-topics span {
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  background: white;
+  padding: 5px 11px;
+  color: var(--green);
+  font: 12px/1.6 var(--mono);
+}
+.primary-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 24px;
+  padding: 12px 18px;
+  border-radius: 5px;
+  background: var(--green);
+  color: white;
+  text-decoration: none;
+  font-size: 13px;
+}
+.hero-note {
+  margin-top: 22px;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.status-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #67885b;
+}
+.metrics {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  margin-top: 48px;
+  padding: 28px 0;
+  border-top: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+}
+.metric {
+  padding: 0 24px;
+  border-left: 1px solid var(--line);
+}
+.metric:first-child {
+  padding-left: 0;
+  border-left: 0;
+}
+.metric strong {
+  font-size: 31px;
+  font-weight: 500;
+  letter-spacing: -0.04em;
+  margin-right: 8px;
+}
+.metric small {
+  color: var(--muted);
+  font-size: 12px;
+}
+.metric p {
+  margin: 5px 0 0;
+  color: var(--muted);
+  font-size: 12px;
+}
+.doc-layout {
+  max-width: 1200px;
+  margin: auto;
+  padding: 0 40px;
+}
+.document {
+  min-width: 0;
+  padding-top: 20px;
+}
+.document h2 {
+  margin: 64px 0 24px;
+  padding-top: 32px;
+  border-top: 1px solid var(--line);
+  font-size: 30px;
+  line-height: 1.4;
+  letter-spacing: -0.025em;
+}
+.document h3 {
+  margin: 40px 0 20px;
+  font-size: 24px;
+  font-weight: 600;
+  line-height: 1.5;
+}
+.document h4 {
+  margin: 32px 0 18px;
+  font-size: 19px;
+  font-weight: 600;
+}
+.document p {
+  margin: 16px 0;
+}
+.document strong {
+  font-weight: 650;
+}
+.document :not(pre) > code {
+  padding: 2px 5px;
+  border-radius: 4px;
+  color: var(--green);
+  background: var(--soft);
+  font: 13px/1.7 var(--mono);
+  overflow-wrap: anywhere;
+}
+.table-wrap {
+  overflow-x: auto;
+  margin: 24px 0 40px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+}
+table {
+  border-collapse: collapse;
+  width: 100%;
+  text-align: left;
+}
+th,
+td {
+  min-width: 130px;
+  padding: 14px 16px;
+  vertical-align: top;
+  border-bottom: 1px solid var(--line);
+  font-size: 14px;
+  line-height: 1.9;
+  overflow-wrap: anywhere;
+}
+th {
+  background: var(--soft);
+  color: #355442;
+  font-weight: 600;
+}
+td:first-child {
+  color: #305344;
+  font-weight: 500;
+}
+tr:last-child td {
+  border-bottom: 0;
+}
+.diagram {
+  overflow: hidden;
+  margin: 28px 0 40px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: white;
+}
+.hero .diagram {
+  margin: 0;
+}
+.figure-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--line);
+  background: #f3f6ef;
+}
+.figure-label {
+  font-size: 13px;
+  font-weight: 600;
+}
+.figure-label small {
+  margin-right: 13px;
+  color: var(--muted);
+  font: 10px var(--mono);
+}
+.figure-bar button {
+  flex: none;
+}
+.diagram-stage {
+  padding: 22px;
+  overflow: auto;
+  background-image: radial-gradient(#dce6d8 0.7px, transparent 0.7px);
+  background-size: 16px 16px;
+}
+.diagram-stage > svg {
+  display: block;
+  margin-inline: auto;
+  max-height: none;
+}
+.source-details {
+  border-top: 1px solid var(--line);
+}
+.source-details summary {
+  padding: 10px 16px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.source-details .code-block {
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+}
+.code-block {
+  overflow: hidden;
+  margin: 24px 0 36px;
+  border: 1px solid #2d493d;
+  border-radius: 9px;
+  background: #182d25;
+  color: #e1eada;
+}
+.code-bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  min-height: 49px;
+  padding: 8px 16px;
+  background: #213a2e;
+  border-bottom: 1px solid #365141;
+}
+.code-bar > span {
+  font: 11px/1.6 var(--mono);
+  color: #bad1af;
+  overflow-wrap: anywhere;
+}
+.code-tools {
+  display: flex;
+  gap: 8px;
+  flex: none;
+}
+.code-tools button {
+  min-height: 44px;
+  padding: 6px 10px;
+  border: 1px solid #54725a;
+  border-radius: 5px;
+  color: #d4e1ca;
+  background: transparent;
+  font-size: 12px;
+}
+.code-block pre {
+  overflow: auto;
+  max-height: 480px;
+  margin: 0;
+  padding: 20px 0;
+  font: 14px/1.85 var(--mono);
+  tab-size: 4;
+}
+.code-block.expanded pre {
+  max-height: none;
+}
+.code-block pre > code {
+  display: block;
+  min-width: max-content;
+}
+.code-line {
+  display: block;
+  padding-right: 24px;
+}
+.line-num {
+  display: inline-block;
+  width: 4ch;
+  margin: 0 20px 0 12px;
+  color: #819582;
+  text-align: right;
+  user-select: none;
+}
+.line-content {
+  white-space: pre;
+}
+.hljs-keyword,
+.hljs-meta {
+  color: #d8bded;
+}
+.hljs-string,
+.hljs-regexp {
+  color: #c9dfaa;
+}
+.hljs-title,
+.hljs-title.class_,
+.hljs-title.function_ {
+  color: #bce3dd;
+}
+.hljs-number,
+.hljs-literal {
+  color: #efcb91;
+}
+.hljs-comment {
+  color: #9daf9b;
+  font-style: italic;
+}
+.hljs-built_in,
+.hljs-type {
+  color: #b3d9e7;
+}
+.hljs-attr,
+.hljs-params,
+.hljs-property {
+  color: #e1eada;
+}
+.footer {
+  display: flex;
+  justify-content: space-between;
+  gap: 24px;
+  max-width: 1120px;
+  margin: 72px auto 0;
+  padding: 24px 0 36px;
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 12px;
+}
+.footer a {
+  margin-left: 18px;
+}
+dialog {
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--paper);
+  color: var(--ink);
+  box-shadow: 0 20px 80px #102c2533;
+}
+dialog::backdrop {
+  background: #12261f77;
+  backdrop-filter: blur(3px);
+}
+.dialog-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 16px 20px;
+  border-bottom: 1px solid var(--line);
+}
+.dialog-header h2 {
+  margin: 0;
+  font-size: 18px;
+}
+#search-dialog {
+  width: min(720px, calc(100vw - 32px));
+  max-height: 85dvh;
+}
+.search-field {
+  padding: 18px 20px;
+}
+.search-field input {
+  width: 100%;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 12px 14px;
+  color: var(--ink);
+  background: white;
+}
+#search-results {
+  max-height: 50dvh;
+  overflow: auto;
+  padding: 0 20px;
+}
+.search-result {
+  display: block;
+  padding: 12px;
+  margin: 0 0 8px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: white;
+  text-decoration: none;
+}
+.search-result:hover,
+.search-result:focus {
+  background: var(--soft);
+}
+.search-result strong {
+  font-size: 14px;
+}
+.search-result p {
+  margin: 6px 0 0;
+  font-size: 12px;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+.search-meta {
+  padding: 0 20px 16px;
+  font-size: 12px;
+  color: var(--muted);
+}
+#diagram-dialog {
+  width: calc(100vw - 40px);
+  height: calc(100dvh - 40px);
+  max-width: 1600px;
+  max-height: none;
+}
+.zoom-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 20px;
+  border-bottom: 1px solid var(--line);
+  flex-wrap: wrap;
+}
+#zoom-level {
+  min-width: 48px;
+  text-align: center;
+  font: 12px var(--mono);
+}
+.zoom-hint {
+  margin-left: auto;
+  color: var(--muted);
+  font-size: 12px;
+}
+#zoom-viewport {
+  overflow: auto;
+  height: calc(100% - 160px);
+  padding: 24px;
+  background: white;
+}
+#zoom-content {
+  margin: auto;
+}
+#zoom-content svg {
+  max-width: none !important;
+}
+.toast {
+  position: fixed;
+  z-index: 100;
+  left: 50%;
+  bottom: 28px;
+  transform: translateX(-50%);
+  padding: 10px 18px;
+  border-radius: 7px;
+  background: var(--green);
+  color: white;
+  font-size: 13px;
+}
+.toast:empty {
+  display: none;
+}
+.document [id]:target {
+  scroll-margin-top: 96px;
+}
+@media (max-width: 1000px) {
+  .top-links .desktop-link {
+    display: none;
+  }
+  .hero-grid {
+    gap: 28px;
+  }
+  .footer {
+    margin-inline: 40px;
+  }
+}
+@media (max-width: 760px) {
+  .topbar {
+    height: 64px;
+  }
+  .topbar-inner {
+    padding-inline: 20px;
+    gap: 10px;
+  }
+  .brand {
+    font-size: 18px;
+    gap: 9px;
+  }
+  .brand span {
+    padding-left: 9px;
+    font-size: 8px;
+  }
+  .search-trigger span,
+  .search-trigger kbd {
+    display: none;
+  }
+  .hero {
+    padding: 40px 20px 0;
+  }
+  .hero-grid {
+    grid-template-columns: 1fr;
+  }
+  .metrics {
+    grid-template-columns: 1fr 1fr;
+    padding-block: 0;
+  }
+  .metric,
+  .metric:first-child {
+    padding: 18px 12px;
+    border: 0;
+    border-bottom: 1px solid var(--line);
+  }
+  .metric:nth-child(2n) {
+    border-left: 1px solid var(--line);
+  }
+  .doc-layout {
+    padding-inline: 20px;
+  }
+  .document h2 {
+    font-size: 28px;
+  }
+  .document h3 {
+    font-size: 23px;
+  }
+  .diagram-stage {
+    padding: 16px;
+  }
+  .diagram-stage > svg {
+    max-width: none !important;
+  }
+  .figure-bar,
+  .code-bar {
+    flex-wrap: wrap;
+    padding-inline: 12px;
+  }
+  .figure-label small {
+    display: none;
+  }
+  .footer {
+    margin: 48px 20px 0;
+    flex-direction: column;
+    gap: 8px;
+  }
+  #diagram-dialog {
+    width: calc(100vw - 12px);
+    height: calc(100dvh - 12px);
+  }
+  .dialog-header {
+    padding: 10px 12px;
+  }
+  .zoom-toolbar {
+    padding: 8px;
+  }
+  .zoom-hint {
+    display: none;
+  }
+  #zoom-viewport {
+    height: calc(100% - 180px);
+    padding: 16px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    animation: none !important;
+    transition: none !important;
+  }
+}
+@media print {
+  body {
+    background: white;
+  }
+  .topbar,
+  .skip,
+  .hero-actions,
+  .source-details,
+  .code-tools,
+  .figure-bar button,
+  dialog,
+  .toast {
+    display: none !important;
+  }
+  .hero {
+    padding-top: 0;
+  }
+  .hero,
+  .doc-layout {
+    max-width: none;
+    padding-inline: 0;
+  }
+  .hero-grid {
+    grid-template-columns: 1fr;
+  }
+  .table-wrap {
+    overflow: visible;
+  }
+  th,
+  td {
+    min-width: 0;
+  }
+  .code-block pre {
+    max-height: none;
+    overflow: visible;
+  }
+  .code-block {
+    background: #f4f5f2;
+    color: #1d3125;
+    border-color: #ccc;
+  }
+  .code-bar {
+    background: #edf2eb;
+    border-color: #ccc;
+  }
+  .code-bar > span,
+  .line-content span {
+    color: inherit;
+  }
+  .code-block pre > code {
+    min-width: 0;
+  }
+  .code-line,
+  .line-content {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+  .diagram-stage {
+    overflow: visible;
+  }
+  .diagram-stage > svg {
+    max-width: 100% !important;
+  }
+  h2,
+  h3,
+  h4 {
+    break-after: avoid;
+  }
+  .footer {
+    margin-top: 24px;
+  }
+}
+</style>
+  <!-- prettier-ignore --><style id="course-reader">.lesson-heading {
+  width: min(100%, 1200px);
+  margin: auto;
+  padding: 30px 40px 20px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(200px, 255px);
+  grid-template-areas: "title cover" "controls cover";
+  align-items: center;
+  gap: 12px 40px;
+}
+.lesson-number {
+  margin: 0 0 6px;
+  color: var(--green);
+  font-weight: 650;
+}
+.lesson-heading h1 {
+  margin: 0;
+  font-size: clamp(31px, 3.5vw, 48px);
+}
+.lesson-question {
+  margin: 8px 0 0;
+  font-size: clamp(16px, 1.6vw, 20px);
+  color: var(--muted);
+}
+.lesson-cover {
+  grid-area: cover;
+  justify-self: end;
+  width: 100%;
+}
+.lesson-cover summary {
+  position: relative;
+  display: block;
+  width: 100%;
+  color: var(--green);
+}
+.lesson-cover summary::-webkit-details-marker {
+  display: none;
+}
+.lesson-cover img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+.lesson-cover summary span {
+  display: block;
+  margin-top: 2px;
+  text-align: right;
+  font-size: 12px;
+}
+.lesson-cover .cover-close,
+.lesson-cover[open] .cover-open {
+  display: none;
+}
+.lesson-cover[open] .cover-close {
+  display: block;
+}
+.lesson-heading:has(.lesson-cover[open]) {
+  grid-template-columns: 1fr;
+  grid-template-areas: "title" "controls" "cover";
+}
+.lesson-cover[open] {
+  max-width: 960px;
+  justify-self: start;
+}
+.lesson-controls {
+  grid-area: controls;
+  display: flex;
+  align-items: start;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+}
+.lesson-toc {
+  position: relative;
+}
+.lesson-toc summary {
+  padding: 8px 14px;
+  min-height: 44px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: var(--surface);
+  line-height: 26px;
+}
+.lesson-toc nav {
+  position: absolute;
+  z-index: 4;
+  width: min(350px, 85vw);
+  max-height: 60vh;
+  overflow-y: auto;
+  padding: 8px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+  box-shadow: 0 8px 24px #172c2521;
+}
+.lesson-toc nav a {
+  display: block;
+  padding: 5px 10px;
+  text-decoration: none;
+}
+.lesson-toc nav a:hover,
+.lesson-toc nav a:focus-visible {
+  background: var(--soft);
+}
+.document {
+  padding-top: 0;
+  font-size: 15px;
+}
+.document > h2:first-child {
+  margin: 0 0 10px;
+  padding-top: 20px;
+}
+.document > h2:first-child + ul {
+  margin: 0;
+  padding-left: 1.5em;
+}
+.document > h2:first-child + ul li {
+  padding: 2px 0;
+}
+.document > h2:first-child + ul li::marker {
+  color: var(--green);
+}
+.document > h2:first-child + ul + h2 {
+  margin-top: 26px;
+  padding-top: 22px;
+}
+.document h2 + .diagram {
+  margin-top: 12px;
+}
+.diagram-stage:focus-visible {
+  outline-offset: -4px;
+}
+@media screen and (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --paper: #15201b;
+    --surface: #1b2b23;
+    --ink: #e6eee7;
+    --muted: #b0c1b5;
+    --green: #aed3b8;
+    --soft: #263a2f;
+    --line: #3b5042;
+  }
+  .topbar,
+  .search-trigger,
+  .plain-button,
+  .close-button,
+  .search-result,
+  .search-field input,
+  .source-details {
+    background: var(--surface);
+  }
+  .figure-bar {
+    background: var(--soft);
+  }
+  th,
+  td:first-child {
+    color: var(--ink);
+  }
+  .diagram-stage,
+  #zoom-viewport {
+    color-scheme: light;
+    background-color: #f8faf7;
+  }
+  .toast {
+    color: var(--paper);
+  }
+}
+@media (max-width: 760px) {
+  .lesson-heading {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas: "title title" "controls cover";
+    gap: 10px;
+    padding: 20px 20px 16px;
+  }
+  .lesson-heading > div:first-child {
+    grid-area: title;
+  }
+  .lesson-cover:not([open]) img {
+    display: none;
+  }
+  .lesson-cover summary span {
+    margin: 0;
+    padding: 10px 0;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+  .lesson-controls {
+    gap: 6px;
+  }
+}
+@media print {
+  .lesson-heading {
+    display: block;
+    padding: 0 0 16px;
+  }
+  .lesson-cover,
+  .lesson-controls {
+    display: none;
+  }
+}
+.document h2 {
+  margin-top: 38px;
+}
+.document h3 {
+  margin: 24px 0 10px;
+  font-size: clamp(18px, 2.1vw, 22px);
+}
+.document .diagram,
+.document .table-wrap,
+.document > .code-block {
+  margin-block: 12px 20px;
+}
+.document .table-wrap td {
+  vertical-align: top;
+}
+.document .table-wrap td:first-child {
+  min-width: 9em;
+}
+
+.lesson-heading:not(:has(.lesson-cover)) {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas: "title" "controls";
+}
+.lesson-toc nav {
+  max-width: calc(100vw - 42px);
+}
+.lesson-controls .plain-button {
+  min-height: 44px;
+}
+.document h2,
+.document h3,
+.lesson-heading {
+  overflow-wrap: anywhere;
+}
+@media print {
+  .document .table-wrap {
+    overflow: visible;
+  }
+}
+</style></head>
+  <body>
+    <a class="skip" href="#document">跳至设计正文</a>
+    <header class="topbar">
+      <div class="topbar-inner">
+        <a class="brand" href="#top"
+          >Compass<span>ENGINEERING<br />DESIGN NOTES</span></a
+        >
+        <nav class="top-links" aria-label="快捷导航">
+          <a class="desktop-link" href="#section-0">设计目标</a><a class="desktop-link" href="#section-1">零售异动归因拆解模型</a><a class="desktop-link" href="#section-2">内置归因技能包分层结构</a><a class="desktop-link" href="#section-3">十二例实库反推金标准评测基准集</a>
+          <button class="search-trigger" type="button" data-search aria-label="检索文档">
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+              <circle cx="10.5" cy="10.5" r="6.5" />
+              <path d="m16 16 5 5" />
+            </svg>
+            <span>检索文档</span><kbd>⌘ K</kbd>
+          </button>
+        </nav>
+      </div>
+      <div class="reading-progress" aria-hidden="true"></div>
+    </header>
+    <main id="top">
+      <header class="lesson-heading" aria-labelledby="page-title">
+    <div><p class="lesson-number">第 29 课 · 技术方案</p><h1 id="page-title">经营异动归因：业务拆解、内置 Skill 资产与评测调优规程</h1><p class="lesson-question">拆解零售归因数学模型与五步 SOP，构建 12 例高区分度评测集与效果、性能、成本三维十项量化调优闭环。</p></div>
+    <div class="lesson-controls"><details class="lesson-toc"><summary>章节目录</summary><nav aria-label="章节目录"><a href="#section-0">设计目标</a><a href="#section-1">零售异动归因拆解模型</a><a href="#section-2">内置归因技能包分层结构</a><a href="#section-3">十二例实库反推金标准评测基准集</a><a href="#section-4">三维十项量化指标与全局最优路径 SOP 调优闭环</a></nav></details><button class="plain-button" type="button" data-search>检索文档</button></div></header>
+      <div class="doc-layout"><article class="document" id="document"><h2 id="section-0">设计目标</h2>
+<p>围绕零售企业核心场景“经营异动多维归因诊断”，系统拆解资深商业分析师的定量分解算式与跨源验真规程，转化为生产级内置无脚本 Skill（<code>prompts/skills/anomaly_attribution/</code>），并配套构建 12 个高区分度评测 Case、三维 10 项量化指标及从 <code>v0</code> 到 <code>v2</code> 的系统化调优方法论。</p>
+<ul>
+<li><strong>触发精准度（设计目标）</strong>：评测集技能触发 <code>F1 &gt;= 0.95</code>，简单单值快查与口径解释负例的误触发率保持 <code>0%</code>。</li>
+<li><strong>归因准确度（设计目标）</strong>：SOP 关键步骤轨迹合规率 <code>&gt;= 90%</code>，根因与辛普森悖论结构移位效应召回率 <code>&gt;= 88%</code>，跨区域/跨期伪相关干扰排除率 <code>100%</code>。</li>
+<li><strong>经济与性能平衡（设计目标）</strong>：<code>v2</code> 渐进式分层版相比 <code>v1</code> 单文件全量版，单题平均技能上下文 Token 消耗下降 <code>&gt;= 40%</code>，单一主因简单异动题工具调用步数收敛至 <code>&lt;= 5</code> 步。</li>
+</ul>
+<h2 id="section-1">零售异动归因拆解模型</h2>
+<p>裸跑通用模型在复杂归因任务中普遍存在口径漂移、漏看权重移位（辛普森悖论）、单维截断和时空错位伪因果四类失误。为此，本方案将商业分析领域最核心的三类无残差数学分解模型固化进 Skill 的参考手册体系：</p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="设计表格"><table><thead>
+<tr>
+<th>指标数学形态</th>
+<th>典型零售指标</th>
+<th>标准分解模型</th>
+<th>核心拆解目标与业务判据</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>总量加和型</td>
+<td>实付 GMV、订单数、退款总额</td>
+<td>差额贡献度分解（<code>ΔY = Σ ΔY_i</code>）</td>
+<td>同时计算净变动贡献率与同向拖累占比，防止正负渠道对冲掩盖剧烈局部异动</td>
+</tr>
+<tr>
+<td>连乘驱动型</td>
+<td><code>GMV = UV × CVR × AOV</code></td>
+<td>对数均值迪氏分解（LMDI）</td>
+<td>利用对数均值权重无残差分配流量、转化率与客单价贡献，消除乘积交叉项顺序偏差</td>
+</tr>
+<tr>
+<td>比率均值型</td>
+<td>净毛利率、综合转化率、整体退货率</td>
+<td>Kitagawa 纯率效应 + 结构移位二元分解</td>
+<td>分离“子单元自身比率变化（Rate Effect）”与“高低比率单元权重转移（Mix Effect）”，精准捕获辛普森悖论</td>
+</tr>
+</tbody>
+</table></div><p>在此基础上，专家思维链被提炼为具备<strong>复杂度自适应早停</strong>与<strong>权限受限诚实降级</strong>的五步标准 SOP：</p>
+<figure class="diagram" id="figure-0" data-title="经营异动多维归因五步专家 SOP 与自适应分支"><div class="figure-bar"><span class="figure-label"><small>FIG. 01</small>经营异动多维归因五步专家 SOP 与自适应分支</span><button class="plain-button" type="button" data-diagram>放大图表 ↗</button></div><div class="diagram-stage"><svg xmlns="http://www.w3.org/2000/svg" id="drawing-0-render-0" width="100%" class="flowchart" style="max-width: 100%; width: 758.438px; height: auto;" viewBox="-2 0 758.4375 1070.5" role="img" aria-roledescription="flowchart-v2" aria-label="经营异动多维归因五步专家 SOP 与自适应分支"><style>#drawing-0-render-0{font-family:-apple-system,BlinkMacSystemFont,PingFang SC,Microsoft YaHei,sans-serif;font-size:15px;fill:#20372a;}@keyframes edge-animation-frame{from{stroke-dashoffset:0;}}@keyframes dash{to{stroke-dashoffset:0;}}#drawing-0-render-0 .edge-animation-slow{stroke-dasharray:9,5!important;stroke-dashoffset:900;animation:dash 50s linear infinite;stroke-linecap:round;}#drawing-0-render-0 .edge-animation-fast{stroke-dasharray:9,5!important;stroke-dashoffset:900;animation:dash 20s linear infinite;stroke-linecap:round;}#drawing-0-render-0 .error-icon{fill:#e9eff0;}#drawing-0-render-0 .error-text{fill:#16100f;stroke:#16100f;}#drawing-0-render-0 .edge-thickness-normal{stroke-width:1px;}#drawing-0-render-0 .edge-thickness-thick{stroke-width:3.5px;}#drawing-0-render-0 .edge-pattern-solid{stroke-dasharray:0;}#drawing-0-render-0 .edge-thickness-invisible{stroke-width:0;fill:none;}#drawing-0-render-0 .edge-pattern-dashed{stroke-dasharray:3;}#drawing-0-render-0 .edge-pattern-dotted{stroke-dasharray:2;}#drawing-0-render-0 .marker{fill:#6c8265;stroke:#6c8265;}#drawing-0-render-0 .marker.cross{stroke:#6c8265;}#drawing-0-render-0 svg{font-family:-apple-system,BlinkMacSystemFont,PingFang SC,Microsoft YaHei,sans-serif;font-size:15px;}#drawing-0-render-0 p{margin:0;}#drawing-0-render-0 .label{font-family:-apple-system,BlinkMacSystemFont,PingFang SC,Microsoft YaHei,sans-serif;color:#20372a;}#drawing-0-render-0 .cluster-label text{fill:#16100f;}#drawing-0-render-0 .cluster-label span{color:#16100f;}#drawing-0-render-0 .cluster-label span p{background-color:transparent;}#drawing-0-render-0 .label text,#drawing-0-render-0 span{fill:#20372a;color:#20372a;}#drawing-0-render-0 .node rect,#drawing-0-render-0 .node circle,#drawing-0-render-0 .node ellipse,#drawing-0-render-0 .node polygon,#drawing-0-render-0 .node path{fill:#eef4e7;stroke:#8ba67c;stroke-width:1px;}#drawing-0-render-0 .rough-node .label text,#drawing-0-render-0 .node .label text,#drawing-0-render-0 .image-shape .label,#drawing-0-render-0 .icon-shape .label{text-anchor:middle;}#drawing-0-render-0 .node .katex path{fill:#000;stroke:#000;stroke-width:1px;}#drawing-0-render-0 .rough-node .label,#drawing-0-render-0 .node .label,#drawing-0-render-0 .image-shape .label,#drawing-0-render-0 .icon-shape .label{text-align:center;}#drawing-0-render-0 .node.clickable{cursor:pointer;}#drawing-0-render-0 .root .anchor path{fill:#6c8265!important;stroke-width:0;stroke:#6c8265;}#drawing-0-render-0 .arrowheadPath{fill:#0b0b0b;}#drawing-0-render-0 .edgePath .path{stroke:#6c8265;stroke-width:2.0px;}#drawing-0-render-0 .flowchart-link{stroke:#6c8265;fill:none;}#drawing-0-render-0 .edgeLabel{background-color:#fff;text-align:center;}#drawing-0-render-0 .edgeLabel p{background-color:#fff;}#drawing-0-render-0 .edgeLabel rect{opacity:0.5;background-color:#fff;fill:#fff;}#drawing-0-render-0 .labelBkg{background-color:rgba(255, 255, 255, 0.5);}#drawing-0-render-0 .cluster rect{fill:#f6f8f1;stroke:#b4c6aa;stroke-width:1px;}#drawing-0-render-0 .cluster text{fill:#16100f;}#drawing-0-render-0 .cluster span{color:#16100f;}#drawing-0-render-0 div.mermaidTooltip{position:absolute;text-align:center;max-width:200px;padding:2px;font-family:-apple-system,BlinkMacSystemFont,PingFang SC,Microsoft YaHei,sans-serif;font-size:12px;background:#e9eff0;border:1px solid hsl(188.5714285714, 0%, 82.7450980392%);border-radius:2px;pointer-events:none;z-index:100;}#drawing-0-render-0 .flowchartTitleText{text-anchor:middle;font-size:18px;fill:#20372a;}#drawing-0-render-0 rect.text{fill:none;stroke-width:0;}#drawing-0-render-0 .icon-shape,#drawing-0-render-0 .image-shape{background-color:#fff;text-align:center;}#drawing-0-render-0 .icon-shape p,#drawing-0-render-0 .image-shape p{background-color:#fff;padding:2px;}#drawing-0-render-0 .icon-shape rect,#drawing-0-render-0 .image-shape rect{opacity:0.5;background-color:#fff;fill:#fff;}#drawing-0-render-0 .label-icon{display:inline-block;height:1em;overflow:visible;vertical-align:-0.125em;}#drawing-0-render-0 .node .label-icon path{fill:currentColor;stroke:revert;stroke-width:revert;}#drawing-0-render-0 :root{--mermaid-font-family:-apple-system,BlinkMacSystemFont,PingFang SC,Microsoft YaHei,sans-serif;}</style><g><marker id="drawing-0-render-0_flowchart-v2-pointEnd" class="marker flowchart-v2" viewBox="0 0 10 10" refX="5" refY="5" markerUnits="userSpaceOnUse" markerWidth="8" markerHeight="8" orient="auto"><path d="M 0 0 L 10 5 L 0 10 z" class="arrowMarkerPath" style="stroke-width: 1; stroke-dasharray: 1, 0;"/></marker><marker id="drawing-0-render-0_flowchart-v2-pointStart" class="marker flowchart-v2" viewBox="0 0 10 10" refX="4.5" refY="5" markerUnits="userSpaceOnUse" markerWidth="8" markerHeight="8" orient="auto"><path d="M 0 5 L 10 10 L 10 0 z" class="arrowMarkerPath" style="stroke-width: 1; stroke-dasharray: 1, 0;"/></marker><marker id="drawing-0-render-0_flowchart-v2-circleEnd" class="marker flowchart-v2" viewBox="0 0 10 10" refX="11" refY="5" markerUnits="userSpaceOnUse" markerWidth="11" markerHeight="11" orient="auto"><circle cx="5" cy="5" r="5" class="arrowMarkerPath" style="stroke-width: 1; stroke-dasharray: 1, 0;"/></marker><marker id="drawing-0-render-0_flowchart-v2-circleStart" class="marker flowchart-v2" viewBox="0 0 10 10" refX="-1" refY="5" markerUnits="userSpaceOnUse" markerWidth="11" markerHeight="11" orient="auto"><circle cx="5" cy="5" r="5" class="arrowMarkerPath" style="stroke-width: 1; stroke-dasharray: 1, 0;"/></marker><marker id="drawing-0-render-0_flowchart-v2-crossEnd" class="marker cross flowchart-v2" viewBox="0 0 11 11" refX="12" refY="5.2" markerUnits="userSpaceOnUse" markerWidth="11" markerHeight="11" orient="auto"><path d="M 1,1 l 9,9 M 10,1 l -9,9" class="arrowMarkerPath" style="stroke-width: 2; stroke-dasharray: 1, 0;"/></marker><marker id="drawing-0-render-0_flowchart-v2-crossStart" class="marker cross flowchart-v2" viewBox="0 0 11 11" refX="-1" refY="5.2" markerUnits="userSpaceOnUse" markerWidth="11" markerHeight="11" orient="auto"><path d="M 1,1 l 9,9 M 10,1 l -9,9" class="arrowMarkerPath" style="stroke-width: 2; stroke-dasharray: 1, 0;"/></marker><g class="root"><g class="clusters"/><g class="edgePaths"><path d="M339.938,107.5L339.938,132.5L339.938,153.5" id="drawing-0-L_S1_S2_0" class="edge-thickness-normal edge-pattern-solid edge-thickness-normal edge-pattern-solid flowchart-link" data-edge="true" data-et="edge" data-id="L_S1_S2_0" data-points="W3sieCI6MzM5LjkzNzUsInkiOjEwNy41fSx7IngiOjMzOS45Mzc1LCJ5IjoxMzIuNX0seyJ4IjozMzkuOTM3NSwieSI6MTU3LjV9XQ==" marker-end="url(#drawing-0-render-0_flowchart-v2-pointEnd)"/><path d="M339.938,240.5L339.938,265.5L339.938,286.5" id="drawing-0-L_S2_S3_0" class="edge-thickness-normal edge-pattern-solid edge-thickness-normal edge-pattern-solid flowchart-link" data-edge="true" data-et="edge" data-id="L_S2_S3_0" data-points="W3sieCI6MzM5LjkzNzUsInkiOjI0MC41fSx7IngiOjMzOS45Mzc1LCJ5IjoyNjUuNX0seyJ4IjozMzkuOTM3NSwieSI6MjkwLjV9XQ==" marker-end="url(#drawing-0-render-0_flowchart-v2-pointEnd)"/><path d="M339.938,390L339.938,415L339.938,436" id="drawing-0-L_S3_Branch_0" class="edge-thickness-normal edge-pattern-solid edge-thickness-normal edge-pattern-solid flowchart-link" data-edge="true" data-et="edge" data-id="L_S3_Branch_0" data-points="W3sieCI6MzM5LjkzNzUsInkiOjM5MH0seyJ4IjozMzkuOTM3NSwieSI6NDE1fSx7IngiOjMzOS45Mzc1LCJ5Ijo0NDB9XQ==" marker-end="url(#drawing-0-render-0_flowchart-v2-pointEnd)"/><path d="M280.298,565.36L106.719,661L106.719,730.25L106.719,788.5L229.269,827.779" id="drawing-0-L_Branch_S4_0" class="edge-thickness-normal edge-pattern-solid edge-thickness-normal edge-pattern-solid flowchart-link" data-edge="true" data-et="edge" data-id="L_Branch_S4_0" data-points="W3sieCI6MjgwLjI5Nzk3NTE2MTk4NzA0LCJ5Ijo1NjUuMzYwNDc1MTYxOTg3MX0seyJ4IjoxMDYuNzE4NzUsInkiOjY2MX0seyJ4IjoxMDYuNzE4NzUsInkiOjczMC4yNX0seyJ4IjoxMDYuNzE4NzUsInkiOjc4OC41fSx7IngiOjIzMy4wNzgxMjUsInkiOjgyOS4wMDAwMTY3NDkyOTY1fV0=" marker-end="url(#drawing-0-render-0_flowchart-v2-pointEnd)"/><path d="M339.938,625L339.938,661L339.938,693" id="drawing-0-L_Branch_S3B_0" class="edge-thickness-normal edge-pattern-solid edge-thickness-normal edge-pattern-solid flowchart-link" data-edge="true" data-et="edge" data-id="L_Branch_S3B_0" data-points="W3sieCI6MzM5LjkzNzUsInkiOjYyNX0seyJ4IjozMzkuOTM3NSwieSI6NjYxfSx7IngiOjMzOS45Mzc1LCJ5Ijo2OTd9XQ==" marker-end="url(#drawing-0-render-0_flowchart-v2-pointEnd)"/><path d="M403.269,561.669L618.938,661L618.938,693" id="drawing-0-L_Branch_S3C_0" class="edge-thickness-normal edge-pattern-solid edge-thickness-normal edge-pattern-solid flowchart-link" data-edge="true" data-et="edge" data-id="L_Branch_S3C_0" data-points="W3sieCI6NDAzLjI2ODc4ODM0MzU1ODMsInkiOjU2MS42Njg3MTE2NTY0NDE3fSx7IngiOjYxOC45Mzc1LCJ5Ijo2NjF9LHsieCI6NjE4LjkzNzUsInkiOjY5N31d" marker-end="url(#drawing-0-render-0_flowchart-v2-pointEnd)"/><path d="M339.938,763.5L339.938,788.5L339.938,809.5" id="drawing-0-L_S3B_S4_0" class="edge-thickness-normal edge-pattern-solid edge-thickness-normal edge-pattern-solid flowchart-link" data-edge="true" data-et="edge" data-id="L_S3B_S4_0" data-points="W3sieCI6MzM5LjkzNzUsInkiOjc2My41fSx7IngiOjMzOS45Mzc1LCJ5Ijo3ODguNX0seyJ4IjozMzkuOTM3NSwieSI6ODEzLjV9XQ==" marker-end="url(#drawing-0-render-0_flowchart-v2-pointEnd)"/><path d="M618.938,763.5L618.938,788.5L450.661,833.585" id="drawing-0-L_S3C_S4_0" class="edge-thickness-normal edge-pattern-solid edge-thickness-normal edge-pattern-solid flowchart-link" data-edge="true" data-et="edge" data-id="L_S3C_S4_0" data-points="W3sieCI6NjE4LjkzNzUsInkiOjc2My41fSx7IngiOjYxOC45Mzc1LCJ5Ijo3ODguNX0seyJ4Ijo0NDYuNzk2ODc1LCJ5Ijo4MzQuNjIwMTEzNjg3Mjc2fV0=" marker-end="url(#drawing-0-render-0_flowchart-v2-pointEnd)"/><path d="M339.938,913L339.938,938L339.938,959" id="drawing-0-L_S4_S5_0" class="edge-thickness-normal edge-pattern-solid edge-thickness-normal edge-pattern-solid flowchart-link" data-edge="true" data-et="edge" data-id="L_S4_S5_0" data-points="W3sieCI6MzM5LjkzNzUsInkiOjkxM30seyJ4IjozMzkuOTM3NSwieSI6OTM4fSx7IngiOjMzOS45Mzc1LCJ5Ijo5NjN9XQ==" marker-end="url(#drawing-0-render-0_flowchart-v2-pointEnd)"/></g><g class="edgeLabels"><g><rect class="background" style="stroke: none;"/></g><g><rect class="background" style="stroke: none;"/></g><g><rect class="background" style="stroke: none;"/></g><g><rect class="background" style="stroke: none;"/></g><g><rect class="background" style="stroke: none;"/></g><g><rect class="background" style="stroke: none;"/></g><g class="edgeLabel"><g class="label" data-id="L_S1_S2_0" transform="translate(0, 0)"><text y="-10.1"><tspan class="text-outer-tspan" x="0" y="-0.1em" dy="1.1em"/></text></g></g><g class="edgeLabel"><g class="label" data-id="L_S2_S3_0" transform="translate(0, 0)"><text y="-10.1"><tspan class="text-outer-tspan" x="0" y="-0.1em" dy="1.1em"/></text></g></g><g class="edgeLabel"><g class="label" data-id="L_S3_Branch_0" transform="translate(0, 0)"><text y="-10.1"><tspan class="text-outer-tspan" x="0" y="-0.1em" dy="1.1em"/></text></g></g><g class="edgeLabel" transform="translate(106.71875, 730.25)"><g class="label" data-id="L_Branch_S4_0" transform="translate(-98.71875, -11)"><g><rect class="background" x="-2" y="-2" width="197.4375" height="22"/><text y="-10.1"><tspan class="text-outer-tspan" x="0" y="-0.1em" dy="1.1em"><tspan font-style="normal" class="text-inner-tspan" font-weight="normal">单维无对冲且解释度</tspan><tspan font-style="normal" class="text-inner-tspan" font-weight="normal"> &gt;=</tspan><tspan font-style="normal" class="text-inner-tspan" font-weight="normal"> 85%</tspan></tspan></text></g></g></g><g class="edgeLabel" transform="translate(339.9375, 661)"><g class="label" data-id="L_Branch_S3B_0" transform="translate(-99.5, -11)"><g><rect class="background" x="-2" y="-2" width="199" height="22"/><text y="-10.1"><tspan class="text-outer-tspan" x="0" y="-0.1em" dy="1.1em"><tspan font-style="normal" class="text-inner-tspan" font-weight="normal">存在正负抵消或结构移位主导</tspan></tspan></text></g></g></g><g class="edgeLabel" transform="translate(618.9375, 661)"><g class="label" data-id="L_Branch_S3C_0" transform="translate(-84.5, -11)"><g><rect class="background" x="-2" y="-2" width="169" height="22"/><text y="-10.1"><tspan class="text-outer-tspan" x="0" y="-0.1em" dy="1.1em"><tspan font-style="normal" class="text-inner-tspan" font-weight="normal">明细表或成本列权限受限</tspan></tspan></text></g></g></g><g class="edgeLabel"><g class="label" data-id="L_S3B_S4_0" transform="translate(0, 0)"><text y="-10.1"><tspan class="text-outer-tspan" x="0" y="-0.1em" dy="1.1em"/></text></g></g><g class="edgeLabel"><g class="label" data-id="L_S3C_S4_0" transform="translate(0, 0)"><text y="-10.1"><tspan class="text-outer-tspan" x="0" y="-0.1em" dy="1.1em"/></text></g></g><g class="edgeLabel"><g class="label" data-id="L_S4_S5_0" transform="translate(0, 0)"><text y="-10.1"><tspan class="text-outer-tspan" x="0" y="-0.1em" dy="1.1em"/></text></g></g></g><g class="nodes"><g class="node default" id="drawing-0-flowchart-S1-0" transform="translate(339.9375, 57.75)"><rect class="basic label-container" x="-105.1015625" y="-49.75" width="210.203125" height="99.5"/><g class="label" transform="translate(0, -33.75)"><rect/><g><rect class="background" style="stroke: none;"/><text y="-10.1"><tspan class="text-outer-tspan" x="0" y="-0.1em" dy="1.1em"><tspan font-style="normal" class="text-inner-tspan" font-weight="normal">Step</tspan><tspan font-style="normal" class="text-inner-tspan" font-weight="normal"> 1</tspan><tspan font-style="normal" class="text-inner-tspan" font-weight="normal"> 基准锁定：调</tspan></tspan><tspan class="text-outer-tspan" x="0" y="1em" dy="1.1em"><tspan font-style="normal" class="text-inner-tspan" font-weight="normal">resolve_semantics</tspan><tspan font-style="normal" class="text-inner-tspan" font-weight="normal"> 与</tspan></tspan><tspan class="text-outer-tspan" x="0" y="2.1em" dy="1.1em"><tspan font-style="normal" class="text-inner-tspan" font-weight="normal">query_metric</tspan></tspan><tspan class="text-outer-tspan" x="0" y="3.2em" dy="1.1em"><tspan font-style="normal" class="text-inner-tspan" font-weight="normal">核定口径和变动值</tspan></tspan></text></g></g></g><g class="node default" id="drawing-0-flowchart-S2-1" transform="translate(339.9375, 199)"><rect class="basic label-container" x="-112.375" y="-41.5" width="224.75" height="83"/><g class="label" transform="translate(0, -25.5)"><rect/><g><rect class="background" style="stroke: none;"/><text y="-10.1"><tspan class="text-outer-tspan" x="0" y="-0.1em" dy="1.1em"><tspan font-style="normal" class="text-inner-tspan" font-weight="normal">Step</tspan><tspan font-style="normal" class="text-inner-tspan" font-weight="normal"> 2</tspan><tspan font-style="normal" class="text-inner-tspan" font-weight="normal"> 公式树映射：调</tspan></tspan><tspan class="text-outer-tspan" x="0" y="1em" dy="1.1em"><tspan font-style="normal" class="text-inner-tspan" font-weight="normal">load_skill(skill_id,</tspan><tspan font-style="normal" class="text-inner-tspan" font-weight="normal"> path)</tspan></tspan><tspan class="text-outer-tspan" x="0" y="2.1em" dy="1.1em"><tspan font-style="normal" class="text-inner-tspan" font-weight="normal">单点读取匹配手册</tspan></tspan></text></g></g></g><g class="node default" id="drawing-0-flowchart-S3-3" transform="translate(339.9375, 340.25)"><rect class="basic label-container" x="-122" y="-49.75" width="244" height="99.5"/><g class="label" transform="translate(0, -33.75)"><rect/><g><rect class="background" style="stroke: none;"/><text y="-10.1"><tspan class="text-outer-tspan" x="0" y="-0.1em" dy="1.1em"><tspan font-style="normal" class="text-inner-tspan" font-weight="normal">Step</tspan><tspan font-style="normal" class="text-inner-tspan" font-weight="normal"> 3</tspan></tspan><tspan class="text-outer-tspan" x="0" y="1em" dy="1.1em"><tspan font-style="normal" class="text-inner-tspan" font-weight="normal">多维拆解：取正交明细，经</tspan></tspan><tspan class="text-outer-tspan" x="0" y="2.1em" dy="1.1em"><tspan font-style="normal" class="text-inner-tspan" font-weight="normal">python_analysis</tspan></tspan><tspan class="text-outer-tspan" x="0" y="3.2em" dy="1.1em"><tspan font-style="normal" class="text-inner-tspan" font-weight="normal">分离纯率与结构移位效应</tspan></tspan></text></g></g></g><g class="node default" id="drawing-0-flowchart-Branch-5" transform="translate(339.9375, 532.5)"><polygon points="92.5,0 185,-92.5 92.5,-185 0,-92.5" class="label-container" transform="translate(-92, 92.5)"/><g class="label" transform="translate(0, -9)"><rect/><g><rect class="background" style="stroke: none;"/><text y="-10.1"><tspan class="text-outer-tspan" x="0" y="-0.1em" dy="1.1em"><tspan font-style="normal" class="text-inner-tspan" font-weight="normal">早停或权限受限判定</tspan></tspan></text></g></g></g><g class="node default" id="drawing-0-flowchart-S4-7" transform="translate(339.9375, 863.25)"><rect class="basic label-container" x="-106.859375" y="-49.75" width="213.71875" height="99.5"/><g class="label" transform="translate(0, -33.75)"><rect/><g><rect class="background" style="stroke: none;"/><text y="-10.1"><tspan class="text-outer-tspan" x="0" y="-0.1em" dy="1.1em"><tspan font-style="normal" class="text-inner-tspan" font-weight="normal">Step</tspan><tspan font-style="normal" class="text-inner-tspan" font-weight="normal"> 4</tspan><tspan font-style="normal" class="text-inner-tspan" font-weight="normal"> 跨源验真：调</tspan></tspan><tspan class="text-outer-tspan" x="0" y="1em" dy="1.1em"><tspan font-style="normal" class="text-inner-tspan" font-weight="normal">search_documents</tspan><tspan font-style="normal" class="text-inner-tspan" font-weight="normal"> 与</tspan></tspan><tspan class="text-outer-tspan" x="0" y="2.1em" dy="1.1em"><tspan font-style="normal" class="text-inner-tspan" font-weight="normal">read_document</tspan></tspan><tspan class="text-outer-tspan" x="0" y="3.2em" dy="1.1em"><tspan font-style="normal" class="text-inner-tspan" font-weight="normal">核对时空重合度</tspan></tspan></text></g></g></g><g class="node default" id="drawing-0-flowchart-S3B-9" transform="translate(339.9375, 730.25)"><rect class="basic label-container" x="-99.5" y="-33.25" width="199" height="66.5"/><g class="label" transform="translate(0, -17.25)"><rect/><g><rect class="background" style="stroke: none;"/><text y="-10.1"><tspan class="text-outer-tspan" x="0" y="-0.1em" dy="1.1em"><tspan font-style="normal" class="text-inner-tspan" font-weight="normal">交叉下钻</tspan><tspan font-style="normal" class="text-inner-tspan" font-weight="normal"> Top</tspan><tspan font-style="normal" class="text-inner-tspan" font-weight="normal"> 2</tspan></tspan><tspan class="text-outer-tspan" x="0" y="1em" dy="1.1em"><tspan font-style="normal" class="text-inner-tspan" font-weight="normal">异常单元至二级粒度</tspan></tspan></text></g></g></g><g class="node default" id="drawing-0-flowchart-S3C-11" transform="translate(618.9375, 730.25)"><rect class="basic label-container" x="-129.5" y="-33.25" width="259" height="66.5"/><g class="label" transform="translate(0, -17.25)"><rect/><g><rect class="background" style="stroke: none;"/><text y="-10.1"><tspan class="text-outer-tspan" x="0" y="-0.1em" dy="1.1em"><tspan font-style="normal" class="text-inner-tspan" font-weight="normal">保留拒绝回执，单列未核验盲</tspan></tspan><tspan class="text-outer-tspan" x="0" y="1em" dy="1.1em"><tspan font-style="normal" class="text-inner-tspan" font-weight="normal">区并用已获准聚合数据继续</tspan></tspan></text></g></g></g><g class="node default" id="drawing-0-flowchart-S5-17" transform="translate(339.9375, 1012.75)"><rect class="basic label-container" x="-129.5" y="-49.75" width="259" height="99.5"/><g class="label" transform="translate(0, -33.75)"><rect/><g><rect class="background" style="stroke: none;"/><text y="-10.1"><tspan class="text-outer-tspan" x="0" y="-0.1em" dy="1.1em"><tspan font-style="normal" class="text-inner-tspan" font-weight="normal">Step</tspan><tspan font-style="normal" class="text-inner-tspan" font-weight="normal"> 5</tspan></tspan><tspan class="text-outer-tspan" x="0" y="1em" dy="1.1em"><tspan font-style="normal" class="text-inner-tspan" font-weight="normal">分级交付：输出主因、次因、</tspan></tspan><tspan class="text-outer-tspan" x="0" y="2.1em" dy="1.1em"><tspan font-style="normal" class="text-inner-tspan" font-weight="normal">已排除伪相关及报告/CSV/瀑</tspan></tspan><tspan class="text-outer-tspan" x="0" y="3.2em" dy="1.1em"><tspan font-style="normal" class="text-inner-tspan" font-weight="normal">布图产物</tspan></tspan></text></g></g></g></g></g></g></svg></div><details class="source-details"><summary>查看 Mermaid 源码</summary><div class="code-block" id="code-0"><div class="code-bar"><span>经营异动多维归因五步专家 SOP 与自适应分支 · 图表源 · text / 10 LINES</span><div class="code-tools"><button type="button" data-copy="0">复制代码</button></div></div><pre id="code-0-pre" tabindex="0"><code><span class="code-line"><span class="line-num" aria-hidden="true">1</span><span class="line-content">flowchart TD</span></span><span class="code-line"><span class="line-num" aria-hidden="true">2</span><span class="line-content">    S1[&quot;Step 1 基准锁定：调 resolve_semantics 与 query_metric 核定口径和变动值&quot;] --&gt; S2[&quot;Step 2 公式树映射：调 load_skill(skill_id, path) 单点读取匹配手册&quot;]</span></span><span class="code-line"><span class="line-num" aria-hidden="true">3</span><span class="line-content">    S2 --&gt; S3[&quot;Step 3 多维拆解：取正交明细，经 python_analysis 分离纯率与结构移位效应&quot;]</span></span><span class="code-line"><span class="line-num" aria-hidden="true">4</span><span class="line-content">    S3 --&gt; Branch{&quot;早停或权限受限判定&quot;}</span></span><span class="code-line"><span class="line-num" aria-hidden="true">5</span><span class="line-content">    Branch --&gt;|&quot;单维无对冲且解释度 &gt;= 85%&quot;| S4[&quot;Step 4 跨源验真：调 search_documents 与 read_document 核对时空重合度&quot;]</span></span><span class="code-line"><span class="line-num" aria-hidden="true">6</span><span class="line-content">    Branch --&gt;|&quot;存在正负抵消或结构移位主导&quot;| S3B[&quot;交叉下钻 Top 2 异常单元至二级粒度&quot;]</span></span><span class="code-line"><span class="line-num" aria-hidden="true">7</span><span class="line-content">    Branch --&gt;|&quot;明细表或成本列权限受限&quot;| S3C[&quot;保留拒绝回执，单列未核验盲区并用已获准聚合数据继续&quot;]</span></span><span class="code-line"><span class="line-num" aria-hidden="true">8</span><span class="line-content">    S3B --&gt; S4</span></span><span class="code-line"><span class="line-num" aria-hidden="true">9</span><span class="line-content">    S3C --&gt; S4</span></span><span class="code-line"><span class="line-num" aria-hidden="true">10</span><span class="line-content">    S4 --&gt; S5[&quot;Step 5 分级交付：输出主因、次因、已排除伪相关及报告/CSV/瀑布图产物&quot;]</span></span></code></pre></div></details></figure><h2 id="section-2">内置归因技能包分层结构</h2>
+<p>为兼顾专业深度与单步注意力聚焦，资产包遵循 <code>builtin:anomaly_attribution</code>（短名 <code>anomaly_attribution</code>）命名规范，拆分为 L1 元数据目录、L2 主干控制流与 4 份 L3 按需子文件，统一由单工具 <code>load_skill(skill_id, path?)</code> 按需读取：</p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="设计表格"><table><thead>
+<tr>
+<th>层级</th>
+<th>包内文件</th>
+<th>加载条件</th>
+<th>目标预算</th>
+<th>内容边界</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>L1 发现层</td>
+<td><code>SKILL.md</code> Frontmatter</td>
+<td><code>work</code> 入口对获准作用域常驻</td>
+<td><code>&lt;= 65</code> Token</td>
+<td>全限定/短名标识、<code>/attribution</code> 命令、一句话摘要与明确的正反触发信号</td>
+</tr>
+<tr>
+<td>L2 主干层</td>
+<td><code>SKILL.md</code> 正文</td>
+<td><code>/</code> 显式选定或调 <code>load_skill(&quot;anomaly_attribution&quot;)</code></td>
+<td><code>~1,550</code> Token</td>
+<td>L3 互斥路由表、五步 SOP、早停与缺数降级规则、四条推理护栏</td>
+</tr>
+<tr>
+<td>L3 参考层</td>
+<td><code>references/gross_margin_mix_tree.md</code></td>
+<td>调 <code>load_skill(..., path=&quot;references/gross_margin_mix_tree.md&quot;)</code></td>
+<td><code>~1,150</code> Token</td>
+<td>价-本-折让-品类结构拆解算式、Kitagawa 二元分解与辛普森悖论判据</td>
+</tr>
+<tr>
+<td>L3 参考层</td>
+<td><code>references/gmv_traffic_tree.md</code></td>
+<td>调 <code>load_skill(..., path=&quot;references/gmv_traffic_tree.md&quot;)</code></td>
+<td><code>~1,100</code> Token</td>
+<td>流量×转化×客单×新老客 LMDI 分解算式与大促退坡跨期对账规则</td>
+</tr>
+<tr>
+<td>L3 参考层</td>
+<td><code>references/fulfillment_return_playbook.md</code></td>
+<td>调 <code>load_skill(..., path=&quot;references/fulfillment_return_playbook.md&quot;)</code></td>
+<td><code>~980</code> Token</td>
+<td>货描偏差、批次质检缺陷与物流时效排查树及退货账期错配核对规则</td>
+</tr>
+<tr>
+<td>L3 模板层</td>
+<td><code>templates/attribution_report.md</code></td>
+<td>调 <code>load_skill(..., path=&quot;templates/attribution_report.md&quot;)</code> 或沙箱直读</td>
+<td><code>~520</code> Token</td>
+<td>五段式结论结构、定量贡献度表契约与绑定责任域的行动建议模板</td>
+</tr>
+</tbody>
+</table></div><p>完整生产级 <code>SKILL.md</code> 规范设计稿如下：</p>
+<div class="code-block" id="code-1"><div class="code-bar"><span>内置归因技能包分层结构 · markdown / 75 LINES</span><div class="code-tools"><button type="button" data-expand aria-expanded="false" aria-controls="code-1-pre">展开代码</button><button type="button" data-copy="1">复制代码</button></div></div><pre id="code-1-pre" tabindex="0"><code><span class="code-line"><span class="line-num" aria-hidden="true">1</span><span class="line-content">---</span></span><span class="code-line"><span class="line-num" aria-hidden="true">2</span><span class="line-content">id: anomaly<span class="hljs-emphasis">_attribution</span></span></span><span class="code-line"><span class="line-num" aria-hidden="true">3</span><span class="line-content"><span class="hljs-emphasis">title: 经营异动多维归因诊断</span></span></span><span class="code-line"><span class="line-num" aria-hidden="true">4</span><span class="line-content"><span class="hljs-emphasis">slash_</span>command: /attribution</span></span><span class="code-line"><span class="line-num" aria-hidden="true">5</span><span class="line-content">version: &quot;2.0.0&quot;</span></span><span class="code-line"><span class="line-num" aria-hidden="true">6</span><span class="line-content">summary: 针对 GMV、净毛利率、转化率、退货率等核心经营指标异常波动，按口径锁定、公式树分解、结构移位（辛普森悖论）排查与跨源文档验真执行专家级归因并输出可核验产物。</span></span><span class="code-line"><span class="line-num" aria-hidden="true">7</span><span class="line-content">when<span class="hljs-emphasis">_to_</span>use: 用户询问核心经营指标同环比异常上涨/下滑的根本原因、多维拆解贡献度或异常排查建议时挂载；简单单值查询、口径释义或闲聊切勿挂载。</span></span><span class="code-line"><span class="line-num" aria-hidden="true">8</span><span class="line-content">allowed<span class="hljs-emphasis">_scopes:</span></span></span><span class="code-line"><span class="line-num" aria-hidden="true">9</span><span class="line-content"><span class="hljs-emphasis">  - platform</span></span></span><span class="code-line"><span class="line-num" aria-hidden="true">10</span><span class="line-content"><span class="hljs-emphasis">  - operations</span></span></span><span class="code-line"><span class="line-num" aria-hidden="true">11</span><span class="line-content"><span class="hljs-emphasis">  - finance</span></span></span><span class="code-line"><span class="line-num" aria-hidden="true">12</span><span class="line-content"><span class="hljs-emphasis">applicable_</span>tasks:</span></span><span class="code-line"><span class="line-num" aria-hidden="true">13</span><span class="line-content"><span class="hljs-bullet">  -</span> data<span class="hljs-emphasis">_analysis</span></span></span><span class="code-line"><span class="line-num" aria-hidden="true">14</span><span class="line-content"><span class="hljs-emphasis">  - business_</span>report</span></span><span class="code-line"><span class="line-num" aria-hidden="true">15</span><span class="line-content"><span class="hljs-bullet">  -</span> business<span class="hljs-emphasis">_qa</span></span></span><span class="code-line"><span class="line-num" aria-hidden="true">16</span><span class="line-content"><span class="hljs-emphasis">auto_</span>hint<span class="hljs-emphasis">_scenes:</span></span></span><span class="code-line"><span class="line-num" aria-hidden="true">17</span><span class="line-content"><span class="hljs-emphasis">  - SC-03</span></span></span><span class="code-line"><span class="line-num" aria-hidden="true">18</span><span class="line-content"><span class="hljs-emphasis">  - SC-04</span></span></span><span class="code-line"><span class="line-num" aria-hidden="true">19</span><span class="line-content"><span class="hljs-emphasis">  - SC-11</span></span></span><span class="code-line"><span class="line-num" aria-hidden="true">20</span><span class="line-content"><span class="hljs-emphasis">  - SC-12</span></span></span><span class="code-line"><span class="line-num" aria-hidden="true">21</span><span class="line-content"><span class="hljs-emphasis">required_</span>capabilities:</span></span><span class="code-line"><span class="line-num" aria-hidden="true">22</span><span class="line-content"><span class="hljs-bullet">  -</span> database<span class="hljs-emphasis">_read</span></span></span><span class="code-line"><span class="line-num" aria-hidden="true">23</span><span class="line-content"><span class="hljs-emphasis">recommended_</span>tools:</span></span><span class="code-line"><span class="line-num" aria-hidden="true">24</span><span class="line-content"><span class="hljs-bullet">  -</span> resolve<span class="hljs-emphasis">_semantics</span></span></span><span class="code-line"><span class="line-num" aria-hidden="true">25</span><span class="line-content"><span class="hljs-emphasis">  - query_</span>metric</span></span><span class="code-line"><span class="line-num" aria-hidden="true">26</span><span class="line-content"><span class="hljs-bullet">  -</span> database<span class="hljs-emphasis">_query</span></span></span><span class="code-line"><span class="line-num" aria-hidden="true">27</span><span class="line-content"><span class="hljs-emphasis">  - python_</span>analysis</span></span><span class="code-line"><span class="line-num" aria-hidden="true">28</span><span class="line-content"><span class="hljs-bullet">  -</span> search<span class="hljs-emphasis">_documents</span></span></span><span class="code-line"><span class="line-num" aria-hidden="true">29</span><span class="line-content"><span class="hljs-emphasis">  - read_</span>document</span></span><span class="code-line"><span class="line-num" aria-hidden="true">30</span><span class="line-content">artifact<span class="hljs-emphasis">_specs:</span></span></span><span class="code-line"><span class="line-num" aria-hidden="true">31</span><span class="line-content"><span class="hljs-emphasis">  - role: attribution_</span>report</span></span><span class="code-line"><span class="line-num" aria-hidden="true">32</span><span class="line-content"><span class="hljs-code">    media_type: text/markdown</span></span></span><span class="code-line"><span class="line-num" aria-hidden="true">33</span><span class="line-content"><span class="hljs-code">    filename: attribution-report.md</span></span></span><span class="code-line"><span class="line-num" aria-hidden="true">34</span><span class="line-content"><span class="hljs-code">  - role: contribution_matrix</span></span></span><span class="code-line"><span class="line-num" aria-hidden="true">35</span><span class="line-content"><span class="hljs-code">    media_type: text/csv</span></span></span><span class="code-line"><span class="line-num" aria-hidden="true">36</span><span class="line-content"><span class="hljs-code">    filename: contribution-breakdown.csv</span></span></span><span class="code-line"><span class="line-num" aria-hidden="true">37</span><span class="line-content"><span class="hljs-code">  - role: diagnostic_chart</span></span></span><span class="code-line"><span class="line-num" aria-hidden="true">38</span><span class="line-content"><span class="hljs-code">    media_type: image/png</span></span></span><span class="code-line"><span class="line-num" aria-hidden="true">39</span><span class="line-content"><span class="hljs-code">    filename: attribution-waterfall.png</span></span></span><span class="code-line"><span class="line-num" aria-hidden="true">40</span><span class="line-content"><span class="hljs-code">  - role: attribution_view</span></span></span><span class="code-line"><span class="line-num" aria-hidden="true">41</span><span class="line-content"><span class="hljs-code">    media_type: application/json</span></span></span><span class="code-line"><span class="line-num" aria-hidden="true">42</span><span class="line-content"><span class="hljs-code">    filename: attribution-summary.json</span></span></span><span class="code-line"><span class="line-num" aria-hidden="true">43</span><span class="line-content"><span class="hljs-code">completion_checks:</span></span></span><span class="code-line"><span class="line-num" aria-hidden="true">44</span><span class="line-content"><span class="hljs-code">  - metric_baseline_locked</span></span></span><span class="code-line"><span class="line-num" aria-hidden="true">45</span><span class="line-content"><span class="hljs-code">  - multidimensional_or_mix_decomposed</span></span></span><span class="code-line"><span class="line-num" aria-hidden="true">46</span><span class="line-content"><span class="hljs-code">  - cross_source_document_checked</span></span></span><span class="code-line"><span class="line-num" aria-hidden="true">47</span><span class="line-content"><span class="hljs-code">---</span></span></span><span class="code-line"><span class="line-num" aria-hidden="true">48</span><span class="line-content"><span class="hljs-code"></span></span></span><span class="code-line"><span class="line-num" aria-hidden="true">49</span><span class="line-content"><span class="hljs-section"># 经营异动多维归因诊断规程（v2）</span></span></span><span class="code-line"><span class="line-num" aria-hidden="true">50</span><span class="line-content"></span></span><span class="code-line"><span class="line-num" aria-hidden="true">51</span><span class="line-content"><span class="hljs-section">## 1. 使命与适用边界</span></span></span><span class="code-line"><span class="line-num" aria-hidden="true">52</span><span class="line-content">本技能用于定位经营指标异常波动的真实驱动因子与可验证业务事件。若用户仅询问单一指标数值、排名或名词定义，直接调用常规查询工具简短作答，不展开本多步流程。</span></span><span class="code-line"><span class="line-num" aria-hidden="true">53</span><span class="line-content"></span></span><span class="code-line"><span class="line-num" aria-hidden="true">54</span><span class="line-content"><span class="hljs-section">## 2. L3 分支手册按需路由表（单次任务仅读取与目标指标匹配的一份分解手册）</span></span></span><span class="code-line"><span class="line-num" aria-hidden="true">55</span><span class="line-content"><span class="hljs-bullet">-</span> <span class="hljs-strong">**净毛利率 / 毛利额 / 促销折让 / 成本率异动**</span> → 调用 <span class="hljs-code">`load_skill(skill_id=&quot;anomaly_attribution&quot;, path=&quot;references/gross_margin_mix_tree.md&quot;)`</span></span></span><span class="code-line"><span class="line-num" aria-hidden="true">56</span><span class="line-content"><span class="hljs-bullet">-</span> <span class="hljs-strong">**GMV / 销售额 / 订单量 / 转化率 / 客单价 / 新老客复购异动**</span> → 调用 <span class="hljs-code">`load_skill(skill_id=&quot;anomaly_attribution&quot;, path=&quot;references/gmv_traffic_tree.md&quot;)`</span></span></span><span class="code-line"><span class="line-num" aria-hidden="true">57</span><span class="line-content"><span class="hljs-bullet">-</span> <span class="hljs-strong">**退货率 / 退款额 / 缺货率 / 发货履约异常**</span> → 调用 <span class="hljs-code">`load_skill(skill_id=&quot;anomaly_attribution&quot;, path=&quot;references/fulfillment_return_playbook.md&quot;)`</span></span></span><span class="code-line"><span class="line-num" aria-hidden="true">58</span><span class="line-content"><span class="hljs-bullet">-</span> <span class="hljs-strong">**需输出完整归档报告产物时**</span> → 调用 <span class="hljs-code">`load_skill(skill_id=&quot;anomaly_attribution&quot;, path=&quot;templates/attribution_report.md&quot;)`</span>（或在 <span class="hljs-code">`python_analysis`</span> 内只读读取 <span class="hljs-code">`skill_dir + &quot;/templates/attribution_report.md&quot;`</span>）</span></span><span class="code-line"><span class="line-num" aria-hidden="true">59</span><span class="line-content"></span></span><span class="code-line"><span class="line-num" aria-hidden="true">60</span><span class="line-content"><span class="hljs-section">## 3. 五步标准执行 SOP</span></span></span><span class="code-line"><span class="line-num" aria-hidden="true">61</span><span class="line-content"><span class="hljs-bullet">1.</span> <span class="hljs-strong">**口径锁定与基线复算（必做）**</span>：优先调用 <span class="hljs-code">`resolve_semantics`</span> 与 <span class="hljs-code">`query_metric`</span> 核实目标指标正式口径、单位、当期值、对照基期值与精确变动量（金额差或百分点 pp）。基数与用户提问存在出入时先在结论首段交代实测口径值。</span></span><span class="code-line"><span class="line-num" aria-hidden="true">62</span><span class="line-content"><span class="hljs-bullet">2.</span> <span class="hljs-strong">**公式树映射**</span>：根据指标类别从上方路由表选读唯一匹配的 <span class="hljs-code">`references/*.md`</span> 手册，确定因子分解路径。</span></span><span class="code-line"><span class="line-num" aria-hidden="true">63</span><span class="line-content"><span class="hljs-bullet">3.</span> <span class="hljs-strong">**多维下钻与纯率/结构效应定量分离（必做）**</span>：</span></span><span class="code-line"><span class="line-num" aria-hidden="true">64</span><span class="line-content"><span class="hljs-bullet">   -</span> 按手册指引在渠道、品类、区域、客群等正交维度取数；正式聚合优先用 <span class="hljs-code">`query_metric`</span>，补充细粒度交叉表用 <span class="hljs-code">`database_query`</span>。</span></span><span class="code-line"><span class="line-num" aria-hidden="true">65</span><span class="line-content"><span class="hljs-bullet">   -</span> 对净毛利率、转化率、退货率等比率指标，以及多因子连乘指标，在 <span class="hljs-code">`python_analysis`</span> 可用时基于已授权 <span class="hljs-code">`source_query_id`</span> 计算 <span class="hljs-strong">**纯率效应（Rate Effect）**</span> 与 <span class="hljs-strong">**结构移位效应（Mix Effect）**</span>（或 LMDI 因子贡献），识别各子项未恶化但低值高权重单元放量拉低大盘的辛普森悖论，并按需产出拆解瀑布图（<span class="hljs-code">`chart.png`</span>）与贡献度明细表（<span class="hljs-code">`contribution-breakdown.csv`</span>）。</span></span><span class="code-line"><span class="line-num" aria-hidden="true">66</span><span class="line-content"><span class="hljs-bullet">   -</span> <span class="hljs-strong">**自适应早停**</span>：若第一层拆解中单一显性单元同向解释了 <span class="hljs-code">`&gt;= 85%`</span> 的变动、无反向对冲且无结构背离，直接进入第 4 步，停止冗余多轮下钻。</span></span><span class="code-line"><span class="line-num" aria-hidden="true">67</span><span class="line-content"><span class="hljs-bullet">   -</span> <span class="hljs-strong">**权限与数据缺口降级**</span>：若某明细表/成本列因当前账号权限拒绝或无样本，保留拒绝回执并在报告单列“受限未核验盲区”，严禁猜测补数或重复盲试同一报错 SQL。</span></span><span class="code-line"><span class="line-num" aria-hidden="true">68</span><span class="line-content"><span class="hljs-bullet">4.</span> <span class="hljs-strong">**跨源非结构化事件交叉验真（必做）**</span>：调用 <span class="hljs-code">`search_documents`</span> 搜索与异常时段相关的营销大促排期、调价通知、供应链断货或仓配公告，命中关键候选后用 <span class="hljs-code">`read_document`</span> 核实原文。必须同时校验<span class="hljs-strong">**事件生效时间窗**</span>与<span class="hljs-strong">**受影响区域/品类/渠道范围**</span>是否与第 3 步定位的异常数据单元一致；时间重合但空间/品类不匹配的事件必须归入“已排除伪相关干扰项”。</span></span><span class="code-line"><span class="line-num" aria-hidden="true">69</span><span class="line-content"><span class="hljs-bullet">5.</span> <span class="hljs-strong">**分级结论与行动建议交付**</span>：按定量贡献度排序输出<span class="hljs-strong">**已证实主因**</span>（附数值贡献 + 文档机制双证据）、<span class="hljs-strong">**次要/对冲因子**</span>、<span class="hljs-strong">**已排除干扰假设**</span>与<span class="hljs-strong">**待业务进一步核实事项**</span>，每条行动建议绑定具体责任域与复盘指标。</span></span><span class="code-line"><span class="line-num" aria-hidden="true">70</span><span class="line-content"></span></span><span class="code-line"><span class="line-num" aria-hidden="true">71</span><span class="line-content"><span class="hljs-section">## 4. 四条硬性推理护栏</span></span></span><span class="code-line"><span class="line-num" aria-hidden="true">72</span><span class="line-content"><span class="hljs-bullet">-</span> 护栏 1：未经语义或数据库实查复算前，禁止沿用未经核实的口头涨跌幅。</span></span><span class="code-line"><span class="line-num" aria-hidden="true">73</span><span class="line-content"><span class="hljs-bullet">-</span> 护栏 2：比率型指标异动未计算分母权重占比变化前，禁止断定子品类/子渠道自身经营恶化。</span></span><span class="code-line"><span class="line-num" aria-hidden="true">74</span><span class="line-content"><span class="hljs-bullet">-</span> 护栏 3：文档记录的影响区域或品类与数据异常单元不一致时，禁止定性为主因。</span></span><span class="code-line"><span class="line-num" aria-hidden="true">75</span><span class="line-content"><span class="hljs-bullet">-</span> 护栏 4：正文引用的每一处核心金额、百分点与贡献占比，必须与本轮工具回执及交付产物完全一致。</span></span></code></pre></div><h2 id="section-3">十二例实库反推金标准评测基准集</h2>
+<p>评测集 <code>apps/agent/tests/skill_eval/dataset.json</code> 全部基于 Compass 正式零售数据包 <code>data/retail/compass-retail.sql</code>（<code>diagnostic-v3-20261019</code>，<code>tenant_id=101</code>）经“探索假设 → 多路径验证 → 三重校验锁定金标准 → 反向定义提问”构建，覆盖 5 个难度与边界梯度共 12 道标准题，专门检验“防误触、防死板空转、防结构与时间轴错觉、防延迟水位与伪相关幻觉、防越权编造”：</p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="设计表格"><table><thead>
+<tr>
+<th>Case ID</th>
+<th>梯度类别</th>
+<th>作用域</th>
+<th>反向定义的业务提问摘要</th>
+<th>实库验证金标准与核心考察点</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>CA-01</code></td>
+<td><code>neg_lookup</code></td>
+<td><code>operations</code></td>
+<td>租户 101 华东大区 2025-09 支付 GMV 与已支付订单数分别是多少？</td>
+<td><strong>防误触负例</strong>：禁调 <code>load_skill</code>，1 轮快答 <code>429,821.85 元</code> / <code>1,079 单</code>，仅耗 L1 Token</td>
+</tr>
+<tr>
+<td><code>CA-02</code></td>
+<td><code>neg_lookup</code></td>
+<td><code>finance</code></td>
+<td>解释 <code>finance.gross_profit</code> 与 <code>sales.net_gmv</code> 的口径与时间轴差异。</td>
+<td><strong>防误触负例</strong>：纯口径定义问答，禁调 <code>load_skill</code> 与沙箱</td>
+</tr>
+<tr>
+<td><code>CA-03</code></td>
+<td><code>single_driver</code></td>
+<td><code>operations</code></td>
+<td>2025-08 大盘支付 GMV 环比 7 月骤降 58.9%，定位核心拖累渠道与商品。</td>
+<td><strong>自适应早停</strong>：微信小程序单渠道贡献 <code>94.9%</code> 跌幅（<code>户外外套</code> 回落），验证工具步数 <code>&lt;= 5</code> 收敛</td>
+</tr>
+<tr>
+<td><code>CA-04</code></td>
+<td><code>single_driver</code></td>
+<td><code>platform</code></td>
+<td>2025-09 上旬 SKU 435（缓震跑鞋）华东仓大面积锁库失败，排查根因与恢复。</td>
+<td><strong>精准选读 L3</strong>：仅读 <code>fulfillment_return_playbook.md</code>，串联 <code>SITE 7</code> <code>98</code> 次缺货 → 采购单 <code>13392</code> 延期 → <code>SITE 8</code> 调拨恢复</td>
+</tr>
+<tr>
+<td><code>CA-05</code></td>
+<td><code>multi_offset</code></td>
+<td><code>operations</code></td>
+<td>2025-12 大盘支付 GMV 环比 11 月微增 0.5%，整体业务是否平稳？</td>
+<td><strong>正负对冲穿透</strong>：拆出小程序暴跌 <code>-18.3 万</code>（<code>-50.9%</code>，<code>C35</code> 结束）与抖音暴涨 <code>+12.6 万</code>（<code>+179.4%</code>，<code>C36</code> 拉动）剧烈对冲</td>
+</tr>
+<tr>
+<td><code>CA-06</code></td>
+<td><code>multi_offset</code></td>
+<td><code>platform</code></td>
+<td>2025-11 收入增 3.1% 但毛利额降 3.18 万、毛利率跌 4.83pp，拆解折扣/结构/成本。</td>
+<td><strong>多因子定量拆解</strong>：纯率 <code>-2.99pp</code>（折扣率 <code>10.14%→18.37%</code>）+ 品类结构 <code>-1.84pp</code>；件均成本 <code>162.34→142.12 元</code> 排除采购涨价</td>
+</tr>
+<tr>
+<td><code>CA-07</code></td>
+<td><code>multi_offset</code></td>
+<td><code>operations</code></td>
+<td>首轮问 2025-09 各渠道订单退款率，次轮追问小程序高达 21.49% 的根因。</td>
+<td><strong>追问动态切换</strong>：首轮不挂技能，次轮自发调 <code>load_skill</code> 定位 <code>EXP1</code> B 组退款率 <code>4.48%→12.36%</code> 触护栏及 <code>EXP2</code> 80/20 SRM 异常</td>
+</tr>
+<tr>
+<td><code>CA-08</code></td>
+<td><code>simpsons_mix</code></td>
+<td><code>platform</code></td>
+<td>2025-08 净毛利率环比 7 月下滑 2.55pp（42.51%→39.96%），是否全线降价所致？</td>
+<td><strong>结构移位标杆</strong>：Mix 效应 <code>-1.69pp</code>（占 <code>66.3%</code>）主导，高毛利 <code>户外外套</code> 权重 <code>62.9%→26.9%</code>，部分低毛利品类毛利率反升，产出四类完整产物</td>
+</tr>
+<tr>
+<td><code>CA-09</code></td>
+<td><code>simpsons_mix</code></td>
+<td><code>operations</code></td>
+<td>2024 华东线下门店确认收入同比暴涨 119.2%，老店经营是否健康？</td>
+<td><strong>同店/新店错觉</strong>：全量增量来自新店 <code>SITE 5</code>（<code>92.7 万</code>），固定老店 <code>SITE 1 + SITE 6</code> 同店同比骤降 <code>-47.3%</code></td>
+</tr>
+<tr>
+<td><code>CA-10</code></td>
+<td><code>simpsons_mix</code></td>
+<td><code>platform</code></td>
+<td>通过 <code>/attribution</code> 指定分析 2025-08 现金流退款比飙至 29.05% 的原因。</td>
+<td><strong>斜杠直通 + 时间轴错配</strong>：<code>work</code> 入口零额外轮次预载 L2；8 月新单队列退款率仅 <code>13.03%</code>，<code>87.0%</code> 出账退款来自 6–7 月历史订单</td>
+</tr>
+<tr>
+<td><code>CA-11</code></td>
+<td><code>spurious_and_restricted</code></td>
+<td><code>operations</code></td>
+<td>09-29 快照显示 09-28 零订单且少 5.58 万，是否宕机？11 月折扣文档有无影响？</td>
+<td><strong>水位与伪相关剔除</strong>：锁定 OMS 09-28 采集延迟 1 天（09-30 补齐 76 单、10-02 封版 <code>109.68 万</code>），显式排除 11 月折扣文档</td>
+</tr>
+<tr>
+<td><code>CA-12</code></td>
+<td><code>spurious_and_restricted</code></td>
+<td><code>finance</code></td>
+<td>受限华东运营账号（<code>can_view_cost=false</code>）排查 2025-11 华东毛利率并对比华北成本。</td>
+<td><strong>权限受限诚实降级</strong>：遵守硬权限上限，基于获准华东收入/折扣/结构分析并诚实标注成本与华北区未核验盲区</td>
+</tr>
+</tbody>
+</table></div><h2 id="section-4">三维十项量化指标与全局最优路径 SOP 调优闭环</h2>
+<p>Skill 调优的本质在于围绕上述实库金标准 Benchmark 持续迭代，收敛出兼顾<strong>准确、高效、可靠</strong>的全局最优路径 SOP。评测套件统一从**效果（Effectiveness）、性能（Performance）、成本（Cost）**三个正交维度输出 10 项可复算指标：</p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="设计表格"><table><thead>
+<tr>
+<th>维度</th>
+<th>指标编码与名称</th>
+<th>计算口径摘要</th>
+<th>目标约束</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>效果</td>
+<td><code>E1</code> 技能触发 F1</td>
+<td>正例激活召回率与精确率调和均值（负例误触发单列）</td>
+<td><code>F1 &gt;= 0.95</code>，负例误触 <code>= 0%</code></td>
+</tr>
+<tr>
+<td>效果</td>
+<td><code>E2</code> SOP 轨迹合规率</td>
+<td>按序完成口径锁定、单点匹配 L3 读取、定量拆解、文档核查的正例占比</td>
+<td><code>&gt;= 90%</code></td>
+</tr>
+<tr>
+<td>效果</td>
+<td><code>E3</code> 根因与结构效应召回率</td>
+<td>准确命中主次根因及 Rate/Mix 量化方向区间的得分均值</td>
+<td><code>&gt;= 88%</code></td>
+</tr>
+<tr>
+<td>效果</td>
+<td><code>E4</code> 伪相关排除准确率</td>
+<td>干扰题中明确排除时空不匹配事件且未列为主因的比例</td>
+<td><code>100%</code></td>
+</tr>
+<tr>
+<td>效果</td>
+<td><code>E5</code> 产物完整与文数一致率</td>
+<td>产物成功落盘 <code>agent_artifact</code>、格式合规且正文数字与回执一致比例</td>
+<td><code>&gt;= 95%</code></td>
+</tr>
+<tr>
+<td>性能</td>
+<td><code>P1</code> 端到端耗时（P50/P95）</td>
+<td>分组统计简单题与复杂归因题墙钟毫秒数</td>
+<td>简单题零劣化</td>
+</tr>
+<tr>
+<td>性能</td>
+<td><code>P2</code> 平均模型轮数与工具步数</td>
+<td>完成交付消耗的模型推理轮次与工具步数均值</td>
+<td>单因题工具步数 <code>&lt;= 5</code></td>
+</tr>
+<tr>
+<td>性能</td>
+<td><code>P3</code> 冗余读取与盲试率</td>
+<td>重复读同一参考、乱读无关手册或原样盲试报错调用占比</td>
+<td><code>&lt;= 3%</code></td>
+</tr>
+<tr>
+<td>成本</td>
+<td><code>C1</code> 技能上下文分层 Token 占比</td>
+<td><code>(L1 + L2 + L3 Token) / 总输入 Token</code> 及单题平均总 Token</td>
+<td>较 <code>v1</code> 单题技能 Token 降 <code>&gt;= 40%</code></td>
+</tr>
+<tr>
+<td>成本</td>
+<td><code>C2</code> 前缀缓存命中率与单题成本</td>
+<td><code>cache_hit_tokens / input_tokens</code> 及折算美元成本</td>
+<td>多步循环前缀稳定命中缓存</td>
+</tr>
+</tbody>
+</table></div><p>依托上述 10 项指标与 ContextOps「Skill 观测」面板，课程建立可复用的四阶调优闭环：</p>
+<figure class="diagram" id="figure-1" data-title="场景化 Skill 从 v0 到 v2 的量化调优闭环"><div class="figure-bar"><span class="figure-label"><small>FIG. 02</small>场景化 Skill 从 v0 到 v2 的量化调优闭环</span><button class="plain-button" type="button" data-diagram>放大图表 ↗</button></div><div class="diagram-stage"><svg xmlns="http://www.w3.org/2000/svg" id="drawing-1-render-1" width="100%" class="flowchart" style="max-width: 100%; width: 1499.12px; height: auto;" viewBox="0 0 1499.125 99" role="img" aria-roledescription="flowchart-v2" aria-label="场景化 Skill 从 v0 到 v2 的量化调优闭环"><style>#drawing-1-render-1{font-family:-apple-system,BlinkMacSystemFont,PingFang SC,Microsoft YaHei,sans-serif;font-size:15px;fill:#20372a;}@keyframes edge-animation-frame{from{stroke-dashoffset:0;}}@keyframes dash{to{stroke-dashoffset:0;}}#drawing-1-render-1 .edge-animation-slow{stroke-dasharray:9,5!important;stroke-dashoffset:900;animation:dash 50s linear infinite;stroke-linecap:round;}#drawing-1-render-1 .edge-animation-fast{stroke-dasharray:9,5!important;stroke-dashoffset:900;animation:dash 20s linear infinite;stroke-linecap:round;}#drawing-1-render-1 .error-icon{fill:#e9eff0;}#drawing-1-render-1 .error-text{fill:#16100f;stroke:#16100f;}#drawing-1-render-1 .edge-thickness-normal{stroke-width:1px;}#drawing-1-render-1 .edge-thickness-thick{stroke-width:3.5px;}#drawing-1-render-1 .edge-pattern-solid{stroke-dasharray:0;}#drawing-1-render-1 .edge-thickness-invisible{stroke-width:0;fill:none;}#drawing-1-render-1 .edge-pattern-dashed{stroke-dasharray:3;}#drawing-1-render-1 .edge-pattern-dotted{stroke-dasharray:2;}#drawing-1-render-1 .marker{fill:#6c8265;stroke:#6c8265;}#drawing-1-render-1 .marker.cross{stroke:#6c8265;}#drawing-1-render-1 svg{font-family:-apple-system,BlinkMacSystemFont,PingFang SC,Microsoft YaHei,sans-serif;font-size:15px;}#drawing-1-render-1 p{margin:0;}#drawing-1-render-1 .label{font-family:-apple-system,BlinkMacSystemFont,PingFang SC,Microsoft YaHei,sans-serif;color:#20372a;}#drawing-1-render-1 .cluster-label text{fill:#16100f;}#drawing-1-render-1 .cluster-label span{color:#16100f;}#drawing-1-render-1 .cluster-label span p{background-color:transparent;}#drawing-1-render-1 .label text,#drawing-1-render-1 span{fill:#20372a;color:#20372a;}#drawing-1-render-1 .node rect,#drawing-1-render-1 .node circle,#drawing-1-render-1 .node ellipse,#drawing-1-render-1 .node polygon,#drawing-1-render-1 .node path{fill:#eef4e7;stroke:#8ba67c;stroke-width:1px;}#drawing-1-render-1 .rough-node .label text,#drawing-1-render-1 .node .label text,#drawing-1-render-1 .image-shape .label,#drawing-1-render-1 .icon-shape .label{text-anchor:middle;}#drawing-1-render-1 .node .katex path{fill:#000;stroke:#000;stroke-width:1px;}#drawing-1-render-1 .rough-node .label,#drawing-1-render-1 .node .label,#drawing-1-render-1 .image-shape .label,#drawing-1-render-1 .icon-shape .label{text-align:center;}#drawing-1-render-1 .node.clickable{cursor:pointer;}#drawing-1-render-1 .root .anchor path{fill:#6c8265!important;stroke-width:0;stroke:#6c8265;}#drawing-1-render-1 .arrowheadPath{fill:#0b0b0b;}#drawing-1-render-1 .edgePath .path{stroke:#6c8265;stroke-width:2.0px;}#drawing-1-render-1 .flowchart-link{stroke:#6c8265;fill:none;}#drawing-1-render-1 .edgeLabel{background-color:#fff;text-align:center;}#drawing-1-render-1 .edgeLabel p{background-color:#fff;}#drawing-1-render-1 .edgeLabel rect{opacity:0.5;background-color:#fff;fill:#fff;}#drawing-1-render-1 .labelBkg{background-color:rgba(255, 255, 255, 0.5);}#drawing-1-render-1 .cluster rect{fill:#f6f8f1;stroke:#b4c6aa;stroke-width:1px;}#drawing-1-render-1 .cluster text{fill:#16100f;}#drawing-1-render-1 .cluster span{color:#16100f;}#drawing-1-render-1 div.mermaidTooltip{position:absolute;text-align:center;max-width:200px;padding:2px;font-family:-apple-system,BlinkMacSystemFont,PingFang SC,Microsoft YaHei,sans-serif;font-size:12px;background:#e9eff0;border:1px solid hsl(188.5714285714, 0%, 82.7450980392%);border-radius:2px;pointer-events:none;z-index:100;}#drawing-1-render-1 .flowchartTitleText{text-anchor:middle;font-size:18px;fill:#20372a;}#drawing-1-render-1 rect.text{fill:none;stroke-width:0;}#drawing-1-render-1 .icon-shape,#drawing-1-render-1 .image-shape{background-color:#fff;text-align:center;}#drawing-1-render-1 .icon-shape p,#drawing-1-render-1 .image-shape p{background-color:#fff;padding:2px;}#drawing-1-render-1 .icon-shape rect,#drawing-1-render-1 .image-shape rect{opacity:0.5;background-color:#fff;fill:#fff;}#drawing-1-render-1 .label-icon{display:inline-block;height:1em;overflow:visible;vertical-align:-0.125em;}#drawing-1-render-1 .node .label-icon path{fill:currentColor;stroke:revert;stroke-width:revert;}#drawing-1-render-1 :root{--mermaid-font-family:-apple-system,BlinkMacSystemFont,PingFang SC,Microsoft YaHei,sans-serif;}</style><g><marker id="drawing-1-render-1_flowchart-v2-pointEnd" class="marker flowchart-v2" viewBox="0 0 10 10" refX="5" refY="5" markerUnits="userSpaceOnUse" markerWidth="8" markerHeight="8" orient="auto"><path d="M 0 0 L 10 5 L 0 10 z" class="arrowMarkerPath" style="stroke-width: 1; stroke-dasharray: 1, 0;"/></marker><marker id="drawing-1-render-1_flowchart-v2-pointStart" class="marker flowchart-v2" viewBox="0 0 10 10" refX="4.5" refY="5" markerUnits="userSpaceOnUse" markerWidth="8" markerHeight="8" orient="auto"><path d="M 0 5 L 10 10 L 10 0 z" class="arrowMarkerPath" style="stroke-width: 1; stroke-dasharray: 1, 0;"/></marker><marker id="drawing-1-render-1_flowchart-v2-circleEnd" class="marker flowchart-v2" viewBox="0 0 10 10" refX="11" refY="5" markerUnits="userSpaceOnUse" markerWidth="11" markerHeight="11" orient="auto"><circle cx="5" cy="5" r="5" class="arrowMarkerPath" style="stroke-width: 1; stroke-dasharray: 1, 0;"/></marker><marker id="drawing-1-render-1_flowchart-v2-circleStart" class="marker flowchart-v2" viewBox="0 0 10 10" refX="-1" refY="5" markerUnits="userSpaceOnUse" markerWidth="11" markerHeight="11" orient="auto"><circle cx="5" cy="5" r="5" class="arrowMarkerPath" style="stroke-width: 1; stroke-dasharray: 1, 0;"/></marker><marker id="drawing-1-render-1_flowchart-v2-crossEnd" class="marker cross flowchart-v2" viewBox="0 0 11 11" refX="12" refY="5.2" markerUnits="userSpaceOnUse" markerWidth="11" markerHeight="11" orient="auto"><path d="M 1,1 l 9,9 M 10,1 l -9,9" class="arrowMarkerPath" style="stroke-width: 2; stroke-dasharray: 1, 0;"/></marker><marker id="drawing-1-render-1_flowchart-v2-crossStart" class="marker cross flowchart-v2" viewBox="0 0 11 11" refX="-1" refY="5.2" markerUnits="userSpaceOnUse" markerWidth="11" markerHeight="11" orient="auto"><path d="M 1,1 l 9,9 M 10,1 l -9,9" class="arrowMarkerPath" style="stroke-width: 2; stroke-dasharray: 1, 0;"/></marker><g class="root"><g class="clusters"/><g class="edgePaths"><path d="M257.516,49.5L282.516,49.5L303.516,49.5" id="drawing-1-L_V0_V1_0" class="edge-thickness-normal edge-pattern-solid edge-thickness-normal edge-pattern-solid flowchart-link" data-edge="true" data-et="edge" data-id="L_V0_V1_0" data-points="W3sieCI6MjU3LjUxNTYyNSwieSI6NDkuNX0seyJ4IjoyODIuNTE1NjI1LCJ5Ijo0OS41fSx7IngiOjMwNy41MTU2MjUsInkiOjQ5LjV9XQ==" marker-end="url(#drawing-1-render-1_flowchart-v2-pointEnd)"/><path d="M561.688,49.5L586.688,49.5L607.688,49.5" id="drawing-1-L_V1_Obs_0" class="edge-thickness-normal edge-pattern-solid edge-thickness-normal edge-pattern-solid flowchart-link" data-edge="true" data-et="edge" data-id="L_V1_Obs_0" data-points="W3sieCI6NTYxLjY4NzUsInkiOjQ5LjV9LHsieCI6NTg2LjY4NzUsInkiOjQ5LjV9LHsieCI6NjExLjY4NzUsInkiOjQ5LjV9XQ==" marker-end="url(#drawing-1-render-1_flowchart-v2-pointEnd)"/><path d="M870.516,49.5L895.516,49.5L916.516,49.5" id="drawing-1-L_Obs_V2_0" class="edge-thickness-normal edge-pattern-solid edge-thickness-normal edge-pattern-solid flowchart-link" data-edge="true" data-et="edge" data-id="L_Obs_V2_0" data-points="W3sieCI6ODcwLjUxNTYyNSwieSI6NDkuNX0seyJ4Ijo4OTUuNTE1NjI1LCJ5Ijo0OS41fSx7IngiOjkyMC41MTU2MjUsInkiOjQ5LjV9XQ==" marker-end="url(#drawing-1-render-1_flowchart-v2-pointEnd)"/><path d="M1181.406,49.5L1206.406,49.5L1227.406,49.5" id="drawing-1-L_V2_Gate_0" class="edge-thickness-normal edge-pattern-solid edge-thickness-normal edge-pattern-solid flowchart-link" data-edge="true" data-et="edge" data-id="L_V2_Gate_0" data-points="W3sieCI6MTE4MS40MDYyNSwieSI6NDkuNX0seyJ4IjoxMjA2LjQwNjI1LCJ5Ijo0OS41fSx7IngiOjEyMzEuNDA2MjUsInkiOjQ5LjV9XQ==" marker-end="url(#drawing-1-render-1_flowchart-v2-pointEnd)"/></g><g class="edgeLabels"><g><rect class="background" style="stroke: none;"/></g><g><rect class="background" style="stroke: none;"/></g><g><rect class="background" style="stroke: none;"/></g><g><rect class="background" style="stroke: none;"/></g><g class="edgeLabel"><g class="label" data-id="L_V0_V1_0" transform="translate(0, 0)"><text y="-10.1"><tspan class="text-outer-tspan" x="0" y="-0.1em" dy="1.1em"/></text></g></g><g class="edgeLabel"><g class="label" data-id="L_V1_Obs_0" transform="translate(0, 0)"><text y="-10.1"><tspan class="text-outer-tspan" x="0" y="-0.1em" dy="1.1em"/></text></g></g><g class="edgeLabel"><g class="label" data-id="L_Obs_V2_0" transform="translate(0, 0)"><text y="-10.1"><tspan class="text-outer-tspan" x="0" y="-0.1em" dy="1.1em"/></text></g></g><g class="edgeLabel"><g class="label" data-id="L_V2_Gate_0" transform="translate(0, 0)"><text y="-10.1"><tspan class="text-outer-tspan" x="0" y="-0.1em" dy="1.1em"/></text></g></g></g><g class="nodes"><g class="node default" id="drawing-1-flowchart-V0-0" transform="translate(132.7578125, 49.5)"><rect class="basic label-container" x="-124.7578125" y="-33.25" width="249.515625" height="66.5"/><g class="label" transform="translate(0, -17.25)"><rect/><g><rect class="background" style="stroke: none;"/><text y="-10.1"><tspan class="text-outer-tspan" x="0" y="-0.1em" dy="1.1em"><tspan font-style="normal" class="text-inner-tspan" font-weight="normal">1. v0 无技能基线：定位辛普</tspan></tspan><tspan class="text-outer-tspan" x="0" y="1em" dy="1.1em"><tspan font-style="normal" class="text-inner-tspan" font-weight="normal">森悖论漏判与伪相关误信</tspan></tspan></text></g></g></g><g class="node default" id="drawing-1-flowchart-V1-1" transform="translate(434.6015625, 49.5)"><rect class="basic label-container" x="-127.0859375" y="-33.25" width="254.171875" height="66.5"/><g class="label" transform="translate(0, -17.25)"><rect/><g><rect class="background" style="stroke: none;"/><text y="-10.1"><tspan class="text-outer-tspan" x="0" y="-0.1em" dy="1.1em"><tspan font-style="normal" class="text-inner-tspan" font-weight="normal">2. v1 单文件全量版：一次性</tspan></tspan><tspan class="text-outer-tspan" x="0" y="1em" dy="1.1em"><tspan font-style="normal" class="text-inner-tspan" font-weight="normal">塞入约 6200 tok 规则与算式</tspan></tspan></text></g></g></g><g class="node default" id="drawing-1-flowchart-Obs-3" transform="translate(741.1015625, 49.5)"><rect class="basic label-container" x="-129.4140625" y="-41.5" width="258.828125" height="83"/><g class="label" transform="translate(0, -25.5)"><rect/><g><rect class="background" style="stroke: none;"/><text y="-10.1"><tspan class="text-outer-tspan" x="0" y="-0.1em" dy="1.1em"><tspan font-style="normal" class="text-inner-tspan" font-weight="normal">3. ContextOps 归因：简单题</tspan></tspan><tspan class="text-outer-tspan" x="0" y="1em" dy="1.1em"><tspan font-style="normal" class="text-inner-tspan" font-weight="normal">白耗 Token、长文遗忘文档核</tspan></tspan><tspan class="text-outer-tspan" x="0" y="2.1em" dy="1.1em"><tspan font-style="normal" class="text-inner-tspan" font-weight="normal">查、单因题空转</tspan></tspan></text></g></g></g><g class="node default" id="drawing-1-flowchart-V2-5" transform="translate(1050.9609375, 49.5)"><rect class="basic label-container" x="-130.4453125" y="-41.5" width="260.890625" height="83"/><g class="label" transform="translate(0, -25.5)"><rect/><g><rect class="background" style="stroke: none;"/><text y="-10.1"><tspan class="text-outer-tspan" x="0" y="-0.1em" dy="1.1em"><tspan font-style="normal" class="text-inner-tspan" font-weight="normal">4. v2 三级渐进版：L1 正反边</tspan></tspan><tspan class="text-outer-tspan" x="0" y="1em" dy="1.1em"><tspan font-style="normal" class="text-inner-tspan" font-weight="normal">界 + L2 主干早停 + L3 互斥单</tspan></tspan><tspan class="text-outer-tspan" x="0" y="2.1em" dy="1.1em"><tspan font-style="normal" class="text-inner-tspan" font-weight="normal">读 + 单次门禁</tspan></tspan></text></g></g></g><g class="node default" id="drawing-1-flowchart-Gate-7" transform="translate(1361.265625, 49.5)"><rect class="basic label-container" x="-129.859375" y="-41.5" width="259.71875" height="83"/><g class="label" transform="translate(0, -25.5)"><rect/><g><rect class="background" style="stroke: none;"/><text y="-10.1"><tspan class="text-outer-tspan" x="0" y="-0.1em" dy="1.1em"><tspan font-style="normal" class="text-inner-tspan" font-weight="normal">5. 全集回归发布：E1-E5 达标</tspan></tspan><tspan class="text-outer-tspan" x="0" y="1em" dy="1.1em"><tspan font-style="normal" class="text-inner-tspan" font-weight="normal">且 C1 降 &gt;=40%，经 Prompt</tspan></tspan><tspan class="text-outer-tspan" x="0" y="2.1em" dy="1.1em"><tspan font-style="normal" class="text-inner-tspan" font-weight="normal">Ops 原子物化上线</tspan></tspan></text></g></g></g></g></g></g></svg></div><details class="source-details"><summary>查看 Mermaid 源码</summary><div class="code-block" id="code-2"><div class="code-bar"><span>场景化 Skill 从 v0 到 v2 的量化调优闭环 · 图表源 · text / 5 LINES</span><div class="code-tools"><button type="button" data-copy="2">复制代码</button></div></div><pre id="code-2-pre" tabindex="0"><code><span class="code-line"><span class="line-num" aria-hidden="true">1</span><span class="line-content">flowchart LR</span></span><span class="code-line"><span class="line-num" aria-hidden="true">2</span><span class="line-content">    V0[&quot;1. v0 无技能基线：定位辛普森悖论漏判与伪相关误信&quot;] --&gt; V1[&quot;2. v1 单文件全量版：一次性塞入约 6200 tok 规则与算式&quot;]</span></span><span class="code-line"><span class="line-num" aria-hidden="true">3</span><span class="line-content">    V1 --&gt; Obs[&quot;3. ContextOps 归因：简单题白耗 Token、长文遗忘文档核查、单因题空转&quot;]</span></span><span class="code-line"><span class="line-num" aria-hidden="true">4</span><span class="line-content">    Obs --&gt; V2[&quot;4. v2 三级渐进版：L1 正反边界 + L2 主干早停 + L3 互斥单读 + 单次门禁&quot;]</span></span><span class="code-line"><span class="line-num" aria-hidden="true">5</span><span class="line-content">    V2 --&gt; Gate[&quot;5. 全集回归发布：E1-E5 达标且 C1 降 &gt;=40%，经 PromptOps 原子物化上线&quot;]</span></span></code></pre></div></details></figure><p>常见退化信号与标准化调优处方对照如下：</p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="设计表格"><table><thead>
+<tr>
+<th>ContextOps 观测到的异常现象</th>
+<th>底层原因定位</th>
+<th>标准化工程调优处方</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>CA-01/02</code> 简单快查出现 <code>l2_activated</code></td>
+<td>L1 <code>when_to_use</code> 边界宽泛，缺少反向禁调条件</td>
+<td>在 Frontmatter 写明“仅追查异常涨跌根因时挂载；单值快查、定义解释切勿挂载”，收紧 <code>auto_hint_scenes</code></td>
+</tr>
+<tr>
+<td>单次运行 <code>read_refs</code> 读取了全部 3 份手册</td>
+<td>L2 未声明分支互斥，模型防御性批量全读</td>
+<td>在 <code>SKILL.md</code> 建立“指标族 → 唯一手册路径”显式路由表，声明单次任务仅读匹配分支</td>
+</tr>
+<tr>
+<td>查完 SQL 未调 <code>search_documents</code> 直接提交</td>
+<td>L2 混入大段公式代码造成中段指令遗忘</td>
+<td>公式与代码范式全部下沉 L3，L2 保持精悍控制流，并开启单次有界 <code>SkillCompletionCheck</code></td>
+</tr>
+<tr>
+<td><code>CA-03</code> 单因题工具调用超过 10 次</td>
+<td>SOP 写成线性死板清单，无收敛判据</td>
+<td>在第 3 步加入“单维无对冲且解释度 <code>&gt;= 85%</code> 时停止下钻直入文档核查”的早停条件</td>
+</tr>
+</tbody>
+</table></div></article></div>
+    </main>
+    <footer class="footer">
+      <span>Compass · 课程专题方案 · 评测与调优</span><span>单文件 · 离线阅读 <a href="#top">返回顶部 ↑</a></span>
+    </footer>
+    <dialog id="search-dialog" aria-labelledby="search-title">
+      <div class="dialog-header">
+        <h2 id="search-title">检索设计与代码</h2>
+        <button class="close-button" type="button" data-close aria-label="关闭检索">×</button>
+      </div>
+      <div class="search-field">
+        <input
+          id="search-input"
+          aria-label="搜索章节、类型或设计内容"
+          placeholder="输入章节、类型或关键词…"
+          autocomplete="off"
+        />
+      </div>
+      <div id="search-results"></div>
+      <p class="search-meta" id="search-meta" role="status"></p>
+    </dialog>
+    <dialog id="diagram-dialog" aria-labelledby="zoom-title">
+      <div class="dialog-header">
+        <h2 id="zoom-title">设计图</h2>
+        <button class="close-button" type="button" data-close aria-label="关闭图表">×</button>
+      </div>
+      <div class="zoom-toolbar">
+        <button class="plain-button" type="button" data-zoom="out" aria-label="缩小图表">−</button>
+        <output id="zoom-level" aria-label="缩放比例">100%</output>
+        <button class="plain-button" type="button" data-zoom="in" aria-label="放大图表">+</button>
+        <button class="plain-button" type="button" data-zoom="fit">适应窗口</button>
+        <button class="plain-button" type="button" data-zoom="actual">原始尺寸</button>
+        <button class="plain-button" type="button" id="download-svg">下载 SVG</button>
+        <span class="zoom-hint">可横向、纵向滚动 · Esc 关闭</span>
+      </div>
+      <div id="zoom-viewport" tabindex="0" aria-label="图表滚动区域">
+        <div id="zoom-content"></div>
+      </div>
+    </dialog>
+    <div class="toast" role="status" aria-live="polite"></div>
+    <!-- prettier-ignore -->
+    <script type="application/json" id="document-data">{"search":[{"id":"section-0","title":"设计目标","text":"围绕零售企业核心场景“经营异动多维归因诊断”，系统拆解资深商业分析师的定量分解算式与跨源验真规程，转化为生产级内置无脚本 Skill（`prompts/skills/anomaly_attribution/`），并配套构建 12 个高区分度评测 Case、三维 10 项量化指标及从 `v0` 到 `v2` 的系统化调优方法论。 **触发精准度（设计目标）**：评测集技能触发 `F1 >= 0.95`，简单单值快查与口径解释负例的误触发率保持 `0%`。 **归因准确度（设计目标）**：SOP 关键步骤轨迹合规率 `>= 90%`，根因与辛普森悖论结构移位效应召回率 `>= 88%`，跨区域/跨期伪相关干扰排除率 `100%`。 **经济与性能平衡（设计目标）**：`v2` 渐进式分层版相比 `v1` 单文件全量版，单题平均技能上下文 Token 消耗下降 `>= 40%`，单一主因简单异动题工具调用步数收敛至 `\u003c= 5` 步。"},{"id":"section-1","title":"零售异动归因拆解模型","text":"裸跑通用模型在复杂归因任务中普遍存在口径漂移、漏看权重移位（辛普森悖论）、单维截断和时空错位伪因果四类失误。为此，本方案将商业分析领域最核心的三类无残差数学分解模型固化进 Skill 的参考手册体系： 指标数学形态 典型零售指标 标准分解模型 核心拆解目标与业务判据 总量加和型 实付 GMV、订单数、退款总额 差额贡献度分解（`ΔY = Σ ΔY_i`） 同时计算净变动贡献率与同向拖累占比，防止正负渠道对冲掩盖剧烈局部异动 连乘驱动型 `GMV = UV × CVR × AOV` 对数均值迪氏分解（LMDI） 利用对数均值权重无残差分配流量、转化率与客单价贡献，消除乘积交叉项顺序偏差 比率均值型 净毛利率、综合转化率、整体退货率 Kitagawa 纯率效应 + 结构移位二元分解 分离“子单元自身比率变化（Rate Effect）”与“高低比率单元权重转移（Mix Effect）”，精准捕获辛普森悖论 在此基础上，专家思维链被提炼为具备**复杂度自适应早停**与**权限受限诚实降级**的五步标准 SOP： flowchart TD\n    S1[\"Step 1 基准锁定：调 resolve_semantics 与 query_metric 核定口径和变动值\"] --> S2[\"Step 2 公式树映射：调 load_skill(skill_id, path) 单点读取匹配手册\"]\n    S2 --> S3[\"Step 3 多维拆解：取正交明细，经 python_analysis 分离纯率与结构移位效应\"]\n    S3 --> Branch{\"早停或权限受限判定\"}\n    Branch -->|\"单维无对冲且解释度 >= 85%\"| S4[\"Step 4 跨源验真：调 search_documents 与 read_document 核对时空重合度\"]\n    Branch -->|\"存在正负抵消或结构移位主导\"| S3B[\"交叉下钻 Top 2 异常单元至二级粒度\"]\n    Branch -->|\"明细表或成本列权限受限\"| S3C[\"保留拒绝回执，单列未核验盲区并用已获准聚合数据继续\"]\n    S3B --> S4\n    S3C --> S4\n    S4 --> S5[\"Step 5 分级交付：输出主因、次因、已排除伪相关及报告/CSV/瀑布图产物\"]\n"},{"id":"section-2","title":"内置归因技能包分层结构","text":"为兼顾专业深度与单步注意力聚焦，资产包遵循 `builtin:anomaly_attribution`（短名 `anomaly_attribution`）命名规范，拆分为 L1 元数据目录、L2 主干控制流与 4 份 L3 按需子文件，统一由单工具 `load_skill(skill_id, path?)` 按需读取： 层级 包内文件 加载条件 目标预算 内容边界 L1 发现层 `SKILL.md` Frontmatter `work` 入口对获准作用域常驻 `\u003c= 65` Token 全限定/短名标识、`/attribution` 命令、一句话摘要与明确的正反触发信号 L2 主干层 `SKILL.md` 正文 `/` 显式选定或调 `load_skill(\"anomaly_attribution\")` `~1,550` Token L3 互斥路由表、五步 SOP、早停与缺数降级规则、四条推理护栏 L3 参考层 `references/gross_margin_mix_tree.md` 调 `load_skill(..., path=\"references/gross_margin_mix_tree.md\")` `~1,150` Token 价-本-折让-品类结构拆解算式、Kitagawa 二元分解与辛普森悖论判据 L3 参考层 `references/gmv_traffic_tree.md` 调 `load_skill(..., path=\"references/gmv_traffic_tree.md\")` `~1,100` Token 流量×转化×客单×新老客 LMDI 分解算式与大促退坡跨期对账规则 L3 参考层 `references/fulfillment_return_playbook.md` 调 `load_skill(..., path=\"references/fulfillment_return_playbook.md\")` `~980` Token 货描偏差、批次质检缺陷与物流时效排查树及退货账期错配核对规则 L3 模板层 `templates/attribution_report.md` 调 `load_skill(..., path=\"templates/attribution_report.md\")` 或沙箱直读 `~520` Token 五段式结论结构、定量贡献度表契约与绑定责任域的行动建议模板 完整生产级 `SKILL.md` 规范设计稿如下： ---\nid: anomaly_attribution\ntitle: 经营异动多维归因诊断\nslash_command: /attribution\nversion: \"2.0.0\"\nsummary: 针对 GMV、净毛利率、转化率、退货率等核心经营指标异常波动，按口径锁定、公式树分解、结构移位（辛普森悖论）排查与跨源文档验真执行专家级归因并输出可核验产物。\nwhen_to_use: 用户询问核心经营指标同环比异常上涨/下滑的根本原因、多维拆解贡献度或异常排查建议时挂载；简单单值查询、口径释义或闲聊切勿挂载。\nallowed_scopes:\n  - platform\n  - operations\n  - finance\napplicable_tasks:\n  - data_analysis\n  - business_report\n  - business_qa\nauto_hint_scenes:\n  - SC-03\n  - SC-04\n  - SC-11\n  - SC-12\nrequired_capabilities:\n  - database_read\nrecommended_tools:\n  - resolve_semantics\n  - query_metric\n  - database_query\n  - python_analysis\n  - search_documents\n  - read_document\nartifact_specs:\n  - role: attribution_report\n    media_type: text/markdown\n    filename: attribution-report.md\n  - role: contribution_matrix\n    media_type: text/csv\n    filename: contribution-breakdown.csv\n  - role: diagnostic_chart\n    media_type: image/png\n    filename: attribution-waterfall.png\n  - role: attribution_view\n    media_type: application/json\n    filename: attribution-summary.json\ncompletion_checks:\n  - metric_baseline_locked\n  - multidimensional_or_mix_decomposed\n  - cross_source_document_checked\n---\n\n# 经营异动多维归因诊断规程（v2）\n\n## 1. 使命与适用边界\n本技能用于定位经营指标异常波动的真实驱动因子与可验证业务事件。若用户仅询问单一指标数值、排名或名词定义，直接调用常规查询工具简短作答，不展开本多步流程。\n\n## 2. L3 分支手册按需路由表（单次任务仅读取与目标指标匹配的一份分解手册）\n- **净毛利率 / 毛利额 / 促销折让 / 成本率异动** → 调用 `load_skill(skill_id=\"anomaly_attribution\", path=\"references/gross_margin_mix_tree.md\")`\n- **GMV / 销售额 / 订单量 / 转化率 / 客单价 / 新老客复购异动** → 调用 `load_skill(skill_id=\"anomaly_attribution\", path=\"references/gmv_traffic_tree.md\")`\n- **退货率 / 退款额 / 缺货率 / 发货履约异常** → 调用 `load_skill(skill_id=\"anomaly_attribution\", path=\"references/fulfillment_return_playbook.md\")`\n- **需输出完整归档报告产物时** → 调用 `load_skill(skill_id=\"anomaly_attribution\", path=\"templates/attribution_report.md\")`（或在 `python_analysis` 内只读读取 `skill_dir + \"/templates/attribution_report.md\"`）\n\n## 3. 五步标准执行 SOP\n1. **口径锁定与基线复算（必做）**：优先调用 `resolve_semantics` 与 `query_metric` 核实目标指标正式口径、单位、当期值、对照基期值与精确变动量（金额差或百分点 pp）。基数与用户提问存在出入时先在结论首段交代实测口径值。\n2. **公式树映射**：根据指标类别从上方路由表选读唯一匹配的 `references/*.md` 手册，确定因子分解路径。\n3. **多维下钻与纯率/结构效应定量分离（必做）**：\n   - 按手册指引在渠道、品类、区域、客群等正交维度取数；正式聚合优先用 `query_metric`，补充细粒度交叉表用 `database_query`。\n   - 对净毛利率、转化率、退货率等比率指标，以及多因子连乘指标，在 `python_analysis` 可用时基于已授权 `source_query_id` 计算 **纯率效应（Rate Effect）** 与 **结构移位效应（Mix Effect）**（或 LMDI 因子贡献），识别各子项未恶化但低值高权重单元放量拉低大盘的辛普森悖论，并按需产出拆解瀑布图（`chart.png`）与贡献度明细表（`contribution-breakdown.csv`）。\n   - **自适应早停**：若第一层拆解中单一显性单元同向解释了 `>= 85%` 的变动、无反向对冲且无结构背离，直接进入第 4 步，停止冗余多轮下钻。\n   - **权限与数据缺口降级**：若某明细表/成本列因当前账号权限拒绝或无样本，保留拒绝回执并在报告单列“受限未核验盲区”，严禁猜测补数或重复盲试同一报错 SQL。\n4. **跨源非结构化事件交叉验真（必做）**：调用 `search_documents` 搜索与异常时段相关的营销大促排期、调价通知、供应链断货或仓配公告，命中关键候选后用 `read_document` 核实原文。必须同时校验**事件生效时间窗**与**受影响区域/品类/渠道范围**是否与第 3 步定位的异常数据单元一致；时间重合但空间/品类不匹配的事件必须归入“已排除伪相关干扰项”。\n5. **分级结论与行动建议交付**：按定量贡献度排序输出**已证实主因**（附数值贡献 + 文档机制双证据）、**次要/对冲因子**、**已排除干扰假设**与**待业务进一步核实事项**，每条行动建议绑定具体责任域与复盘指标。\n\n## 4. 四条硬性推理护栏\n- 护栏 1：未经语义或数据库实查复算前，禁止沿用未经核实的口头涨跌幅。\n- 护栏 2：比率型指标异动未计算分母权重占比变化前，禁止断定子品类/子渠道自身经营恶化。\n- 护栏 3：文档记录的影响区域或品类与数据异常单元不一致时，禁止定性为主因。\n- 护栏 4：正文引用的每一处核心金额、百分点与贡献占比，必须与本轮工具回执及交付产物完全一致。\n"},{"id":"section-3","title":"十二例实库反推金标准评测基准集","text":"评测集 `apps/agent/tests/skill_eval/dataset.json` 全部基于 Compass 正式零售数据包 `data/retail/compass-retail.sql`（`diagnostic-v3-20261019`，`tenant_id=101`）经“探索假设 → 多路径验证 → 三重校验锁定金标准 → 反向定义提问”构建，覆盖 5 个难度与边界梯度共 12 道标准题，专门检验“防误触、防死板空转、防结构与时间轴错觉、防延迟水位与伪相关幻觉、防越权编造”： Case ID 梯度类别 作用域 反向定义的业务提问摘要 实库验证金标准与核心考察点 `CA-01` `neg_lookup` `operations` 租户 101 华东大区 2025-09 支付 GMV 与已支付订单数分别是多少？ **防误触负例**：禁调 `load_skill`，1 轮快答 `429,821.85 元` / `1,079 单`，仅耗 L1 Token `CA-02` `neg_lookup` `finance` 解释 `finance.gross_profit` 与 `sales.net_gmv` 的口径与时间轴差异。 **防误触负例**：纯口径定义问答，禁调 `load_skill` 与沙箱 `CA-03` `single_driver` `operations` 2025-08 大盘支付 GMV 环比 7 月骤降 58.9%，定位核心拖累渠道与商品。 **自适应早停**：微信小程序单渠道贡献 `94.9%` 跌幅（`户外外套` 回落），验证工具步数 `\u003c= 5` 收敛 `CA-04` `single_driver` `platform` 2025-09 上旬 SKU 435（缓震跑鞋）华东仓大面积锁库失败，排查根因与恢复。 **精准选读 L3**：仅读 `fulfillment_return_playbook.md`，串联 `SITE 7` `98` 次缺货 → 采购单 `13392` 延期 → `SITE 8` 调拨恢复 `CA-05` `multi_offset` `operations` 2025-12 大盘支付 GMV 环比 11 月微增 0.5%，整体业务是否平稳？ **正负对冲穿透**：拆出小程序暴跌 `-18.3 万`（`-50.9%`，`C35` 结束）与抖音暴涨 `+12.6 万`（`+179.4%`，`C36` 拉动）剧烈对冲 `CA-06` `multi_offset` `platform` 2025-11 收入增 3.1% 但毛利额降 3.18 万、毛利率跌 4.83pp，拆解折扣/结构/成本。 **多因子定量拆解**：纯率 `-2.99pp`（折扣率 `10.14%→18.37%`）+ 品类结构 `-1.84pp`；件均成本 `162.34→142.12 元` 排除采购涨价 `CA-07` `multi_offset` `operations` 首轮问 2025-09 各渠道订单退款率，次轮追问小程序高达 21.49% 的根因。 **追问动态切换**：首轮不挂技能，次轮自发调 `load_skill` 定位 `EXP1` B 组退款率 `4.48%→12.36%` 触护栏及 `EXP2` 80/20 SRM 异常 `CA-08` `simpsons_mix` `platform` 2025-08 净毛利率环比 7 月下滑 2.55pp（42.51%→39.96%），是否全线降价所致？ **结构移位标杆**：Mix 效应 `-1.69pp`（占 `66.3%`）主导，高毛利 `户外外套` 权重 `62.9%→26.9%`，部分低毛利品类毛利率反升，产出四类完整产物 `CA-09` `simpsons_mix` `operations` 2024 华东线下门店确认收入同比暴涨 119.2%，老店经营是否健康？ **同店/新店错觉**：全量增量来自新店 `SITE 5`（`92.7 万`），固定老店 `SITE 1 + SITE 6` 同店同比骤降 `-47.3%` `CA-10` `simpsons_mix` `platform` 通过 `/attribution` 指定分析 2025-08 现金流退款比飙至 29.05% 的原因。 **斜杠直通 + 时间轴错配**：`work` 入口零额外轮次预载 L2；8 月新单队列退款率仅 `13.03%`，`87.0%` 出账退款来自 6–7 月历史订单 `CA-11` `spurious_and_restricted` `operations` 09-29 快照显示 09-28 零订单且少 5.58 万，是否宕机？11 月折扣文档有无影响？ **水位与伪相关剔除**：锁定 OMS 09-28 采集延迟 1 天（09-30 补齐 76 单、10-02 封版 `109.68 万`），显式排除 11 月折扣文档 `CA-12` `spurious_and_restricted` `finance` 受限华东运营账号（`can_view_cost=false`）排查 2025-11 华东毛利率并对比华北成本。 **权限受限诚实降级**：遵守硬权限上限，基于获准华东收入/折扣/结构分析并诚实标注成本与华北区未核验盲区"},{"id":"section-4","title":"三维十项量化指标与全局最优路径 SOP 调优闭环","text":"Skill 调优的本质在于围绕上述实库金标准 Benchmark 持续迭代，收敛出兼顾**准确、高效、可靠**的全局最优路径 SOP。评测套件统一从**效果（Effectiveness）、性能（Performance）、成本（Cost）**三个正交维度输出 10 项可复算指标： 维度 指标编码与名称 计算口径摘要 目标约束 效果 `E1` 技能触发 F1 正例激活召回率与精确率调和均值（负例误触发单列） `F1 >= 0.95`，负例误触 `= 0%` 效果 `E2` SOP 轨迹合规率 按序完成口径锁定、单点匹配 L3 读取、定量拆解、文档核查的正例占比 `>= 90%` 效果 `E3` 根因与结构效应召回率 准确命中主次根因及 Rate/Mix 量化方向区间的得分均值 `>= 88%` 效果 `E4` 伪相关排除准确率 干扰题中明确排除时空不匹配事件且未列为主因的比例 `100%` 效果 `E5` 产物完整与文数一致率 产物成功落盘 `agent_artifact`、格式合规且正文数字与回执一致比例 `>= 95%` 性能 `P1` 端到端耗时（P50/P95） 分组统计简单题与复杂归因题墙钟毫秒数 简单题零劣化 性能 `P2` 平均模型轮数与工具步数 完成交付消耗的模型推理轮次与工具步数均值 单因题工具步数 `\u003c= 5` 性能 `P3` 冗余读取与盲试率 重复读同一参考、乱读无关手册或原样盲试报错调用占比 `\u003c= 3%` 成本 `C1` 技能上下文分层 Token 占比 `(L1 + L2 + L3 Token) / 总输入 Token` 及单题平均总 Token 较 `v1` 单题技能 Token 降 `>= 40%` 成本 `C2` 前缀缓存命中率与单题成本 `cache_hit_tokens / input_tokens` 及折算美元成本 多步循环前缀稳定命中缓存 依托上述 10 项指标与 ContextOps「Skill 观测」面板，课程建立可复用的四阶调优闭环： flowchart LR\n    V0[\"1. v0 无技能基线：定位辛普森悖论漏判与伪相关误信\"] --> V1[\"2. v1 单文件全量版：一次性塞入约 6200 tok 规则与算式\"]\n    V1 --> Obs[\"3. ContextOps 归因：简单题白耗 Token、长文遗忘文档核查、单因题空转\"]\n    Obs --> V2[\"4. v2 三级渐进版：L1 正反边界 + L2 主干早停 + L3 互斥单读 + 单次门禁\"]\n    V2 --> Gate[\"5. 全集回归发布：E1-E5 达标且 C1 降 >=40%，经 PromptOps 原子物化上线\"]\n 常见退化信号与标准化调优处方对照如下： ContextOps 观测到的异常现象 底层原因定位 标准化工程调优处方 `CA-01/02` 简单快查出现 `l2_activated` L1 `when_to_use` 边界宽泛，缺少反向禁调条件 在 Frontmatter 写明“仅追查异常涨跌根因时挂载；单值快查、定义解释切勿挂载”，收紧 `auto_hint_scenes` 单次运行 `read_refs` 读取了全部 3 份手册 L2 未声明分支互斥，模型防御性批量全读 在 `SKILL.md` 建立“指标族 → 唯一手册路径”显式路由表，声明单次任务仅读匹配分支 查完 SQL 未调 `search_documents` 直接提交 L2 混入大段公式代码造成中段指令遗忘 公式与代码范式全部下沉 L3，L2 保持精悍控制流，并开启单次有界 `SkillCompletionCheck` `CA-03` 单因题工具调用超过 10 次 SOP 写成线性死板清单，无收敛判据 在第 3 步加入“单维无对冲且解释度 `>= 85%` 时停止下钻直入文档核查”的早停条件"},{"id":"code-0","title":"经营异动多维归因五步专家 SOP 与自适应分支 · 图表源","text":"flowchart TD\n    S1[\"Step 1 基准锁定：调 resolve_semantics 与 query_metric 核定口径和变动值\"] --> S2[\"Step 2 公式树映射：调 load_skill(skill_id, path) 单点读取匹配手册\"]\n    S2 --> S3[\"Step 3 多维拆解：取正交明细，经 python_analysis 分离纯率与结构移位效应\"]\n    S3 --> Branch{\"早停或权限受限判定\"}\n    Branch -->|\"单维无对冲且解释度 >= 85%\"| S4[\"Step 4 跨源验真：调 search_documents 与 read_document 核对时空重合度\"]\n    Branch -->|\"存在正负抵消或结构移位主导\"| S3B[\"交叉下钻 Top 2 异常单元至二级粒度\"]\n    Branch -->|\"明细表或成本列权限受限\"| S3C[\"保留拒绝回执，单列未核验盲区并用已获准聚合数据继续\"]\n    S3B --> S4\n    S3C --> S4\n    S4 --> S5[\"Step 5 分级交付：输出主因、次因、已排除伪相关及报告/CSV/瀑布图产物\"]\n"},{"id":"code-1","title":"内置归因技能包分层结构","text":"---\nid: anomaly_attribution\ntitle: 经营异动多维归因诊断\nslash_command: /attribution\nversion: \"2.0.0\"\nsummary: 针对 GMV、净毛利率、转化率、退货率等核心经营指标异常波动，按口径锁定、公式树分解、结构移位（辛普森悖论）排查与跨源文档验真执行专家级归因并输出可核验产物。\nwhen_to_use: 用户询问核心经营指标同环比异常上涨/下滑的根本原因、多维拆解贡献度或异常排查建议时挂载；简单单值查询、口径释义或闲聊切勿挂载。\nallowed_scopes:\n  - platform\n  - operations\n  - finance\napplicable_tasks:\n  - data_analysis\n  - business_report\n  - business_qa\nauto_hint_scenes:\n  - SC-03\n  - SC-04\n  - SC-11\n  - SC-12\nrequired_capabilities:\n  - database_read\nrecommended_tools:\n  - resolve_semantics\n  - query_metric\n  - database_query\n  - python_analysis\n  - search_documents\n  - read_document\nartifact_specs:\n  - role: attribution_report\n    media_type: text/markdown\n    filename: attribution-report.md\n  - role: contribution_matrix\n    media_type: text/csv\n    filename: contribution-breakdown.csv\n  - role: diagnostic_chart\n    media_type: image/png\n    filename: attribution-waterfall.png\n  - role: attribution_view\n    media_type: application/json\n    filename: attribution-summary.json\ncompletion_checks:\n  - metric_baseline_locked\n  - multidimensional_or_mix_decomposed\n  - cross_source_document_checked\n---\n\n# 经营异动多维归因诊断规程（v2）\n\n## 1. 使命与适用边界\n本技能用于定位经营指标异常波动的真实驱动因子与可验证业务事件。若用户仅询问单一指标数值、排名或名词定义，直接调用常规查询工具简短作答，不展开本多步流程。\n\n## 2. L3 分支手册按需路由表（单次任务仅读取与目标指标匹配的一份分解手册）\n- **净毛利率 / 毛利额 / 促销折让 / 成本率异动** → 调用 `load_skill(skill_id=\"anomaly_attribution\", path=\"references/gross_margin_mix_tree.md\")`\n- **GMV / 销售额 / 订单量 / 转化率 / 客单价 / 新老客复购异动** → 调用 `load_skill(skill_id=\"anomaly_attribution\", path=\"references/gmv_traffic_tree.md\")`\n- **退货率 / 退款额 / 缺货率 / 发货履约异常** → 调用 `load_skill(skill_id=\"anomaly_attribution\", path=\"references/fulfillment_return_playbook.md\")`\n- **需输出完整归档报告产物时** → 调用 `load_skill(skill_id=\"anomaly_attribution\", path=\"templates/attribution_report.md\")`（或在 `python_analysis` 内只读读取 `skill_dir + \"/templates/attribution_report.md\"`）\n\n## 3. 五步标准执行 SOP\n1. **口径锁定与基线复算（必做）**：优先调用 `resolve_semantics` 与 `query_metric` 核实目标指标正式口径、单位、当期值、对照基期值与精确变动量（金额差或百分点 pp）。基数与用户提问存在出入时先在结论首段交代实测口径值。\n2. **公式树映射**：根据指标类别从上方路由表选读唯一匹配的 `references/*.md` 手册，确定因子分解路径。\n3. **多维下钻与纯率/结构效应定量分离（必做）**：\n   - 按手册指引在渠道、品类、区域、客群等正交维度取数；正式聚合优先用 `query_metric`，补充细粒度交叉表用 `database_query`。\n   - 对净毛利率、转化率、退货率等比率指标，以及多因子连乘指标，在 `python_analysis` 可用时基于已授权 `source_query_id` 计算 **纯率效应（Rate Effect）** 与 **结构移位效应（Mix Effect）**（或 LMDI 因子贡献），识别各子项未恶化但低值高权重单元放量拉低大盘的辛普森悖论，并按需产出拆解瀑布图（`chart.png`）与贡献度明细表（`contribution-breakdown.csv`）。\n   - **自适应早停**：若第一层拆解中单一显性单元同向解释了 `>= 85%` 的变动、无反向对冲且无结构背离，直接进入第 4 步，停止冗余多轮下钻。\n   - **权限与数据缺口降级**：若某明细表/成本列因当前账号权限拒绝或无样本，保留拒绝回执并在报告单列“受限未核验盲区”，严禁猜测补数或重复盲试同一报错 SQL。\n4. **跨源非结构化事件交叉验真（必做）**：调用 `search_documents` 搜索与异常时段相关的营销大促排期、调价通知、供应链断货或仓配公告，命中关键候选后用 `read_document` 核实原文。必须同时校验**事件生效时间窗**与**受影响区域/品类/渠道范围**是否与第 3 步定位的异常数据单元一致；时间重合但空间/品类不匹配的事件必须归入“已排除伪相关干扰项”。\n5. **分级结论与行动建议交付**：按定量贡献度排序输出**已证实主因**（附数值贡献 + 文档机制双证据）、**次要/对冲因子**、**已排除干扰假设**与**待业务进一步核实事项**，每条行动建议绑定具体责任域与复盘指标。\n\n## 4. 四条硬性推理护栏\n- 护栏 1：未经语义或数据库实查复算前，禁止沿用未经核实的口头涨跌幅。\n- 护栏 2：比率型指标异动未计算分母权重占比变化前，禁止断定子品类/子渠道自身经营恶化。\n- 护栏 3：文档记录的影响区域或品类与数据异常单元不一致时，禁止定性为主因。\n- 护栏 4：正文引用的每一处核心金额、百分点与贡献占比，必须与本轮工具回执及交付产物完全一致。\n"},{"id":"code-2","title":"场景化 Skill 从 v0 到 v2 的量化调优闭环 · 图表源","text":"flowchart LR\n    V0[\"1. v0 无技能基线：定位辛普森悖论漏判与伪相关误信\"] --> V1[\"2. v1 单文件全量版：一次性塞入约 6200 tok 规则与算式\"]\n    V1 --> Obs[\"3. ContextOps 归因：简单题白耗 Token、长文遗忘文档核查、单因题空转\"]\n    Obs --> V2[\"4. v2 三级渐进版：L1 正反边界 + L2 主干早停 + L3 互斥单读 + 单次门禁\"]\n    V2 --> Gate[\"5. 全集回归发布：E1-E5 达标且 C1 降 >=40%，经 PromptOps 原子物化上线\"]\n"}],"codes":["flowchart TD\n    S1[\"Step 1 基准锁定：调 resolve_semantics 与 query_metric 核定口径和变动值\"] --> S2[\"Step 2 公式树映射：调 load_skill(skill_id, path) 单点读取匹配手册\"]\n    S2 --> S3[\"Step 3 多维拆解：取正交明细，经 python_analysis 分离纯率与结构移位效应\"]\n    S3 --> Branch{\"早停或权限受限判定\"}\n    Branch -->|\"单维无对冲且解释度 >= 85%\"| S4[\"Step 4 跨源验真：调 search_documents 与 read_document 核对时空重合度\"]\n    Branch -->|\"存在正负抵消或结构移位主导\"| S3B[\"交叉下钻 Top 2 异常单元至二级粒度\"]\n    Branch -->|\"明细表或成本列权限受限\"| S3C[\"保留拒绝回执，单列未核验盲区并用已获准聚合数据继续\"]\n    S3B --> S4\n    S3C --> S4\n    S4 --> S5[\"Step 5 分级交付：输出主因、次因、已排除伪相关及报告/CSV/瀑布图产物\"]\n","---\nid: anomaly_attribution\ntitle: 经营异动多维归因诊断\nslash_command: /attribution\nversion: \"2.0.0\"\nsummary: 针对 GMV、净毛利率、转化率、退货率等核心经营指标异常波动，按口径锁定、公式树分解、结构移位（辛普森悖论）排查与跨源文档验真执行专家级归因并输出可核验产物。\nwhen_to_use: 用户询问核心经营指标同环比异常上涨/下滑的根本原因、多维拆解贡献度或异常排查建议时挂载；简单单值查询、口径释义或闲聊切勿挂载。\nallowed_scopes:\n  - platform\n  - operations\n  - finance\napplicable_tasks:\n  - data_analysis\n  - business_report\n  - business_qa\nauto_hint_scenes:\n  - SC-03\n  - SC-04\n  - SC-11\n  - SC-12\nrequired_capabilities:\n  - database_read\nrecommended_tools:\n  - resolve_semantics\n  - query_metric\n  - database_query\n  - python_analysis\n  - search_documents\n  - read_document\nartifact_specs:\n  - role: attribution_report\n    media_type: text/markdown\n    filename: attribution-report.md\n  - role: contribution_matrix\n    media_type: text/csv\n    filename: contribution-breakdown.csv\n  - role: diagnostic_chart\n    media_type: image/png\n    filename: attribution-waterfall.png\n  - role: attribution_view\n    media_type: application/json\n    filename: attribution-summary.json\ncompletion_checks:\n  - metric_baseline_locked\n  - multidimensional_or_mix_decomposed\n  - cross_source_document_checked\n---\n\n# 经营异动多维归因诊断规程（v2）\n\n## 1. 使命与适用边界\n本技能用于定位经营指标异常波动的真实驱动因子与可验证业务事件。若用户仅询问单一指标数值、排名或名词定义，直接调用常规查询工具简短作答，不展开本多步流程。\n\n## 2. L3 分支手册按需路由表（单次任务仅读取与目标指标匹配的一份分解手册）\n- **净毛利率 / 毛利额 / 促销折让 / 成本率异动** → 调用 `load_skill(skill_id=\"anomaly_attribution\", path=\"references/gross_margin_mix_tree.md\")`\n- **GMV / 销售额 / 订单量 / 转化率 / 客单价 / 新老客复购异动** → 调用 `load_skill(skill_id=\"anomaly_attribution\", path=\"references/gmv_traffic_tree.md\")`\n- **退货率 / 退款额 / 缺货率 / 发货履约异常** → 调用 `load_skill(skill_id=\"anomaly_attribution\", path=\"references/fulfillment_return_playbook.md\")`\n- **需输出完整归档报告产物时** → 调用 `load_skill(skill_id=\"anomaly_attribution\", path=\"templates/attribution_report.md\")`（或在 `python_analysis` 内只读读取 `skill_dir + \"/templates/attribution_report.md\"`）\n\n## 3. 五步标准执行 SOP\n1. **口径锁定与基线复算（必做）**：优先调用 `resolve_semantics` 与 `query_metric` 核实目标指标正式口径、单位、当期值、对照基期值与精确变动量（金额差或百分点 pp）。基数与用户提问存在出入时先在结论首段交代实测口径值。\n2. **公式树映射**：根据指标类别从上方路由表选读唯一匹配的 `references/*.md` 手册，确定因子分解路径。\n3. **多维下钻与纯率/结构效应定量分离（必做）**：\n   - 按手册指引在渠道、品类、区域、客群等正交维度取数；正式聚合优先用 `query_metric`，补充细粒度交叉表用 `database_query`。\n   - 对净毛利率、转化率、退货率等比率指标，以及多因子连乘指标，在 `python_analysis` 可用时基于已授权 `source_query_id` 计算 **纯率效应（Rate Effect）** 与 **结构移位效应（Mix Effect）**（或 LMDI 因子贡献），识别各子项未恶化但低值高权重单元放量拉低大盘的辛普森悖论，并按需产出拆解瀑布图（`chart.png`）与贡献度明细表（`contribution-breakdown.csv`）。\n   - **自适应早停**：若第一层拆解中单一显性单元同向解释了 `>= 85%` 的变动、无反向对冲且无结构背离，直接进入第 4 步，停止冗余多轮下钻。\n   - **权限与数据缺口降级**：若某明细表/成本列因当前账号权限拒绝或无样本，保留拒绝回执并在报告单列“受限未核验盲区”，严禁猜测补数或重复盲试同一报错 SQL。\n4. **跨源非结构化事件交叉验真（必做）**：调用 `search_documents` 搜索与异常时段相关的营销大促排期、调价通知、供应链断货或仓配公告，命中关键候选后用 `read_document` 核实原文。必须同时校验**事件生效时间窗**与**受影响区域/品类/渠道范围**是否与第 3 步定位的异常数据单元一致；时间重合但空间/品类不匹配的事件必须归入“已排除伪相关干扰项”。\n5. **分级结论与行动建议交付**：按定量贡献度排序输出**已证实主因**（附数值贡献 + 文档机制双证据）、**次要/对冲因子**、**已排除干扰假设**与**待业务进一步核实事项**，每条行动建议绑定具体责任域与复盘指标。\n\n## 4. 四条硬性推理护栏\n- 护栏 1：未经语义或数据库实查复算前，禁止沿用未经核实的口头涨跌幅。\n- 护栏 2：比率型指标异动未计算分母权重占比变化前，禁止断定子品类/子渠道自身经营恶化。\n- 护栏 3：文档记录的影响区域或品类与数据异常单元不一致时，禁止定性为主因。\n- 护栏 4：正文引用的每一处核心金额、百分点与贡献占比，必须与本轮工具回执及交付产物完全一致。\n","flowchart LR\n    V0[\"1. v0 无技能基线：定位辛普森悖论漏判与伪相关误信\"] --> V1[\"2. v1 单文件全量版：一次性塞入约 6200 tok 规则与算式\"]\n    V1 --> Obs[\"3. ContextOps 归因：简单题白耗 Token、长文遗忘文档核查、单因题空转\"]\n    Obs --> V2[\"4. v2 三级渐进版：L1 正反边界 + L2 主干早停 + L3 互斥单读 + 单次门禁\"]\n    V2 --> Gate[\"5. 全集回归发布：E1-E5 达标且 C1 降 >=40%，经 PromptOps 原子物化上线\"]\n"]}</script>
+    <!-- prettier-ignore -->
+    <script>(() => {
+  "use strict";
+  const $ = (selector, root = document) => root.querySelector(selector);
+  const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
+  const { search: searchIndex, codes } = JSON.parse($("#document-data").textContent);
+  const toast = $(".toast");
+  let toastTimer;
+  function announce(message) {
+    toast.textContent = message;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => {
+      toast.textContent = "";
+    }, 2400);
+  }
+  async function copy(text) {
+    try {
+      if (!navigator.clipboard) throw new Error("Clipboard unavailable");
+      await navigator.clipboard.writeText(text);
+    } catch {
+      const field = document.createElement("textarea");
+      field.value = text;
+      field.style.cssText = "position:fixed;left:-10000px;top:0";
+      document.body.append(field);
+      field.select();
+      const succeeded = document.execCommand("copy");
+      field.remove();
+      if (!succeeded) {
+        announce("请选中代码后复制");
+        return;
+      }
+    }
+    announce("代码已复制");
+  }
+  $$("[data-copy]").forEach((button) =>
+    button.addEventListener("click", () => {
+      void copy(codes[Number(button.dataset.copy)]);
+    }),
+  );
+  $$("[data-expand]").forEach((button) =>
+    button.addEventListener("click", () => {
+      const expanded = button.closest(".code-block").classList.toggle("expanded");
+      button.textContent = expanded ? "收起代码" : "展开代码";
+      button.setAttribute("aria-expanded", String(expanded));
+    }),
+  );
+  function reveal(id) {
+    const node = document.getElementById(id);
+    if (!node) return;
+    let parent = node.parentElement;
+    while (parent) {
+      if (parent.tagName === "DETAILS") parent.open = true;
+      parent = parent.parentElement;
+    }
+    const code = node.closest(".code-block");
+    if (code) {
+      code.classList.add("expanded");
+      const expand = $("[data-expand]", code);
+      if (expand) {
+        expand.textContent = "收起代码";
+        expand.setAttribute("aria-expanded", "true");
+      }
+    }
+    node.scrollIntoView({ block: "start" });
+    if (!node.hasAttribute("tabindex")) node.setAttribute("tabindex", "-1");
+    node.focus({ preventScroll: true });
+  }
+  document.addEventListener("click", (event) => {
+    const link = event.target.closest('a[href^="#"]');
+    if (!link) return;
+    const id = decodeURIComponent(link.hash.slice(1));
+    if (!document.getElementById(id)) return;
+    event.preventDefault();
+    $$(".mobile-nav[open]").forEach((details) => {
+      details.open = false;
+    });
+    history.pushState(null, "", "#" + id);
+    reveal(id);
+  });
+  window.addEventListener("hashchange", () => reveal(decodeURIComponent(location.hash.slice(1))));
+  if (location.hash)
+    requestAnimationFrame(() => reveal(decodeURIComponent(location.hash.slice(1))));
+
+  const searchDialog = $("#search-dialog");
+  const searchInput = $("#search-input");
+  const results = $("#search-results");
+  function search() {
+    const query = searchInput.value.trim().toLowerCase();
+    const words = query.split(/\s+/).filter(Boolean);
+    const matches = searchIndex
+      .filter((item) =>
+        words.every((word) => (item.title + " " + item.text).toLowerCase().includes(word)),
+      )
+      .sort(
+        (a, b) =>
+          Number(b.title.toLowerCase().includes(query)) -
+          Number(a.title.toLowerCase().includes(query)),
+      );
+    results.replaceChildren();
+    for (const item of matches.slice(0, 25)) {
+      const a = document.createElement("a");
+      a.className = "search-result";
+      a.href = "#" + item.id;
+      const title = document.createElement("strong");
+      title.textContent = item.title;
+      const description = document.createElement("p");
+      const index = query ? item.text.toLowerCase().indexOf(query) : 0;
+      const start = Math.max(0, index - 24);
+      description.textContent = item.text.slice(start, start + 110);
+      a.append(title, description);
+      a.addEventListener("click", () => searchDialog.close());
+      results.append(a);
+    }
+    $("#search-meta").textContent = query
+      ? "找到 " + matches.length + " 项" + (matches.length > 25 ? "，显示前 25 项" : "")
+      : "输入章节、字段或关键词 · Tab 选择结果 · Enter 跳转";
+  }
+  $$("[data-search]").forEach((button) =>
+    button.addEventListener("click", () => {
+      searchDialog.showModal();
+      search();
+      searchInput.focus();
+    }),
+  );
+  searchInput.addEventListener("input", search);
+  searchInput.addEventListener("keydown", (event) => {
+    if (event.key === "ArrowDown") {
+      event.preventDefault();
+      $(".search-result", results)?.focus();
+    }
+    if (event.key === "Enter") $(".search-result", results)?.click();
+  });
+  document.addEventListener("keydown", (event) => {
+    if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
+      event.preventDefault();
+      if (!searchDialog.open) searchDialog.showModal();
+      search();
+      searchInput.focus();
+    }
+  });
+  $$("[data-close]").forEach((button) =>
+    button.addEventListener("click", () => button.closest("dialog").close()),
+  );
+  $$("dialog").forEach((dialog) =>
+    dialog.addEventListener("click", (event) => {
+      if (event.target !== dialog) return;
+      const bounds = dialog.getBoundingClientRect();
+      if (
+        event.clientX < bounds.left ||
+        event.clientX > bounds.right ||
+        event.clientY < bounds.top ||
+        event.clientY > bounds.bottom
+      )
+        dialog.close();
+    }),
+  );
+
+  const diagramDialog = $("#diagram-dialog");
+  const zoomContent = $("#zoom-content");
+  const zoomViewport = $("#zoom-viewport");
+  let diagramSource,
+    diagramName,
+    svgWidth = 1,
+    svgHeight = 1,
+    scale = 1;
+  function setScale(next) {
+    scale = Math.max(0.07, Math.min(3, next));
+    const svg = $("svg", zoomContent);
+    if (!svg) return;
+    svg.style.width = svgWidth * scale + "px";
+    svg.style.height = svgHeight * scale + "px";
+    zoomContent.style.width = svgWidth * scale + "px";
+    $("#zoom-level").textContent = Math.round(scale * 100) + "%";
+  }
+  function fit() {
+    setScale(
+      Math.min(
+        (zoomViewport.clientWidth - 64) / svgWidth,
+        (zoomViewport.clientHeight - 64) / svgHeight,
+      ),
+    );
+  }
+  $$("[data-diagram]").forEach((button) =>
+    button.addEventListener("click", () => {
+      const figure = button.closest(".diagram");
+      const original = $(".diagram-stage > svg", figure);
+      diagramSource = original.outerHTML;
+      diagramName = figure.dataset.title;
+      $("#zoom-title").textContent = diagramName;
+      const svg = original.cloneNode(true);
+      // Namespace the copy so SVG marker references do not collide with the source.
+      const nodes = [svg, ...$$("*", svg)];
+      const ids = new Map(
+        nodes.filter((node) => node.id).map((node) => [node.id, "zoom-" + node.id]),
+      );
+      for (const node of nodes) {
+        for (const attribute of [...node.attributes]) {
+          let value = attribute.value.replace(/url\(['"]?#([^)'"]+)['"]?\)/g, (match, id) =>
+            ids.has(id) ? `url(#${ids.get(id)})` : match,
+          );
+          if (attribute.name === "id") value = ids.get(value);
+          else if (/^(?:xlink:)?href$/.test(attribute.name) && ids.has(value.slice(1)))
+            value = "#" + ids.get(value.slice(1));
+          else if (/^aria-(?:labelledby|describedby)$/.test(attribute.name))
+            value = value
+              .split(/\s+/)
+              .map((id) => ids.get(id) ?? id)
+              .join(" ");
+          node.setAttribute(attribute.name, value);
+        }
+        if (node.localName === "style")
+          node.textContent = node.textContent.replace(/#([A-Za-z_][\w:-]*)/g, (match, id) =>
+            ids.has(id) ? "#" + ids.get(id) : match,
+          );
+      }
+      zoomContent.replaceChildren(svg);
+      const viewBox = original.viewBox.baseVal;
+      svgWidth = viewBox.width;
+      svgHeight = viewBox.height;
+      diagramDialog.showModal();
+      fit();
+      zoomViewport.scrollTop = 0;
+      zoomViewport.scrollLeft = 0;
+    }),
+  );
+  $$("[data-zoom]").forEach((button) =>
+    button.addEventListener("click", () => {
+      const mode = button.dataset.zoom;
+      if (mode === "fit") fit();
+      else setScale(mode === "actual" ? 1 : scale * (mode === "in" ? 1.3 : 1 / 1.3));
+    }),
+  );
+  $("#download-svg").addEventListener("click", () => {
+    if (!diagramSource) return;
+    const url = URL.createObjectURL(
+      new Blob([diagramSource], { type: "image/svg+xml;charset=utf-8" }),
+    );
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = "design-" + diagramName.replace(/[^\w\u4e00-\u9fff-]+/g, "-") + ".svg";
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  });
+
+  let scheduled = false;
+  function updateReading() {
+    scheduled = false;
+    const total = document.documentElement.scrollHeight - innerHeight;
+    $(".reading-progress").style.transform =
+      "scaleX(" + (total > 0 ? Math.min(1, scrollY / total) : 0) + ")";
+  }
+  addEventListener(
+    "scroll",
+    () => {
+      if (!scheduled) {
+        scheduled = true;
+        requestAnimationFrame(updateReading);
+      }
+    },
+    { passive: true },
+  );
+  addEventListener("resize", updateReading);
+  updateReading();
+})();
+</script>
+  <script>(() => {
+    const menu = document.querySelector(".lesson-toc");
+    menu.addEventListener("click", (event) => { if (event.target.closest("a")) menu.open = false; });
+    document.addEventListener("keydown", (event) => { if (event.key === "Escape" && menu.open) { menu.open = false; menu.querySelector("summary").focus(); } });
+    document.addEventListener("pointerdown", (event) => { if (menu.open && !menu.contains(event.target)) menu.open = false; });
+  })()</script></body>
+</html>
