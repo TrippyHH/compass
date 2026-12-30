@@ -96,6 +96,8 @@ services:
       - agent-tool-results:/var/lib/compass/tool-results
       - skills-bundles:/var/lib/compass/skills
     environment:
+      MEMORY_API_URL: http://memory:8103
+      MEMORY_INTERNAL_TOKEN: &memory-token ${MEMORY_INTERNAL_TOKEN:-compass_memory_local_only}
       COMPASS_SKILLS_BUNDLE_ROOT: /var/lib/compass/skills
       COMPASS_SANDBOX_SKILLS_VOLUME: ${COMPASS_SANDBOX_SKILLS_VOLUME-compass-skills-ro}
       COMPASS_TOOL_RESULT_DIR: /var/lib/compass/tool-results
@@ -215,11 +217,29 @@ services:
       interval: 5s
       timeout: 5s
       retries: 20
-  memory:
+  memory-migrate:
     profiles: [memory]
-    build:
+    build: &memory-build
       context: ../..
       dockerfile: deploy/containers/memory.Dockerfile
+    environment:
+      MEMORY_PROVISION_DATABASE_URL: postgresql://compass:compass_local_only@postgres:5432/compass
+      MEMORY_MIGRATION_DATABASE_URL: postgresql://compass_memory_migrator:compass_memory_migration_local_only@postgres:5432/compass_memory
+      MEMORY_DATABASE_URL: &memory-runtime postgresql://compass_memory_runtime:compass_memory_runtime_local_only@postgres:5432/compass_memory
+    depends_on:
+      postgres:
+        condition: service_healthy
+    command:
+      ["sh", "-ec", "python scripts/database.py provision && python scripts/database.py migrate"]
+  memory:
+    profiles: [memory]
+    build: *memory-build
+    environment:
+      MEMORY_DATABASE_URL: *memory-runtime
+      MEMORY_INTERNAL_TOKEN: *memory-token
+    depends_on:
+      memory-migrate:
+        condition: service_completed_successfully
     ports:
       - "127.0.0.1:8103:8103"
     healthcheck:

@@ -51,7 +51,10 @@ pnpm start -- --langfuse
 pnpm dev -F home       # 只启动官网，端口 8101；只需 Node.js 与 pnpm
 pnpm dev -F web        # 只启动 Web / BFF，仍加载根 .env
 pnpm dev -F agent      # 推理后台，需要 uv 与 Python 环境
-pnpm dev -F memory     # 记忆服务脚手架，端口 8103
+# 启用记忆前按 apps/memory/README.md 设置独立连接与服务令牌
+pnpm db:provision -F memory
+pnpm db:migrate -F memory
+pnpm dev -F memory     # 独立记忆服务，端口 8103
 pnpm build -F home     # 只构建官网，使用 Turbo 缓存
 pnpm typecheck -F home
 ```
@@ -103,7 +106,7 @@ pnpm deploy:down       # 停止整个 Compose 项目，保留数据卷与镜像
 | [apps/home](apps/home/README.md)     | 独立产品官网与课程指南，Next.js / React / TypeScript / shadcn/ui，端口 8101 |
 | [apps/web](apps/web/README.md)       | Next.js App Router、页面、BFF、生成类型与网络响应校验                       |
 | [apps/agent](apps/agent/README.md)   | FastAPI、运行相关数据、应用迁移及三天演示样本                               |
-| [apps/memory](apps/memory/README.md) | FastAPI 记忆服务脚手架，独立健康检查与构建                                  |
+| [apps/memory](apps/memory/README.md) | FastAPI 独立记忆服务，管理偏好、业务例外、检索和软删除                      |
 | [packages](packages/README.md)       | 共享包准入规则；达到两个 app 消费时才提取                                   |
 | [contracts](contracts/README.md)     | 从 API DTO 生成的版本化网络契约                                             |
 | [data](data/README.md)               | 已验收学员数据、Git LFS 压缩包与初始化说明                                  |

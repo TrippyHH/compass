@@ -38,7 +38,7 @@ CI 复用同一 `pnpm run deploy` 入口，之前执行 `pnpm check` 和 `pnpm b
 - `containers/home.Dockerfile`：消费部署入口生成的 public 素材，使用 standalone 构建；复制 static/public，非 root 运行。直接调用 Compose 构建 home 前，先执行 `node apps/home/scripts/prepare-assets.mjs`。
 - `containers/agent.Dockerfile`：uv 冻结安装当前 API 所需生产依赖；独立非 root 用户。
 - `containers/web.Dockerfile`：BuildKit 缓存依赖下载，pnpm 冻结安装，构建 Next.js standalone，运行时只复制追踪产物与 static，非 root 用户。
-- `containers/memory.Dockerfile` 安装 Memory 的 Python 生产依赖并提供健康检查。
+- `containers/memory.Dockerfile` 安装 Memory 的 Python 生产依赖。部署时先由 `memory-migrate` 供应专库并迁移，服务使用受限运行角色，`/readyz` 验证数据库、版本与扩展。
 - Python 迁移文件随 API 镜像交付；迁移任务先成功，API 再启动。生产部署需分离数据库迁移凭据。
 - Web 镜像消费已生成且通过 CI 校验的契约；本地修改 DTO 后先运行 `pnpm contracts`。
 

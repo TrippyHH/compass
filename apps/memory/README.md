@@ -1,23 +1,24 @@
-# Memory
+# Compass Memory
 
-独立 Python 记忆服务脚手架，使用 FastAPI / Uvicorn；分发包 `compass-memory`、导入包 `compass_memory`。从 Compass 根目录执行：
+Memory 独立管理用户偏好、阶段性例外、行动、决策、分析经验和别名。近期问题留在 Agent 的会话消息表。Agent 使用经过身份验证的租户、工作区和用户信息，通过内部 HTTP 接口访问中长期记忆。
 
-```bash
-pnpm dev -F memory       # http://127.0.0.1:8103/docs
-pnpm lint -F memory
-pnpm typecheck -F memory
-pnpm test -F memory
-pnpm build -F memory
+## 本地启动
+
+在仓库根目录参照 [.env.example](../../.env.example) 填写 `MEMORY_PROVISION_DATABASE_URL`、`MEMORY_MIGRATION_DATABASE_URL` 和 `MEMORY_DATABASE_URL`。三条连接指向同一个支持 pgvector 的 PostgreSQL 17 实例。为 Agent 和 Memory 设置相同的随机 `MEMORY_INTERNAL_TOKEN`，并为 Agent 指定 `MEMORY_API_URL=http://127.0.0.1:8103`。不要把真实令牌或角色密码提交到仓库。
+
+```sh
+pnpm db:provision -F memory
+pnpm db:migrate -F memory
+pnpm db:sql:check -F memory
+pnpm dev -F memory
 ```
 
-`/healthz` 与 `/readyz` 标明 `stage=scaffold`，只验证当前进程入口；无需数据库、agent、worker、模型密钥或 Temporal。根 `.env` 由统一任务入口加载，当前服务没有业务配置项。
+也可以运行 `docker compose -f deploy/compose/compose.yaml --profile memory up --build -d --wait memory`。一次性迁移容器完成后才启动服务。Compose 默认令牌和密码仅适合隔离的本机教学环境。生产环境分开注入三类凭据，服务进程只需要运行连接与内部令牌。
 
-本次提供 `src/compass_memory`、测试、独立 Python 构建、Turbo 任务与容器入口。记忆抽取、确认、持久化、检索、修改、删除和 Runtime 工具接口尚未实现；相关路由保持不存在，不返回模拟成功。启用持久化时，由本 app 管理独立 schema、账号及迁移，不读取其他 app 的数据库配置，按 [全项目数据库规范](../../docs/database-migrations.md)交付完整与增量 SQL。身份权限向 Web 核验，Run / Evidence 等来源向相应所有者核验；BFF 可直接调用记忆管理 API，Agent / Worker 通过 Runtime 工具使用记忆。
+## 契约和验证
 
-运行容器：`docker compose -f deploy/compose/compose.yaml --profile memory up --build -d --wait memory`。镜像只安装本服务生产依赖，默认以非 root 用户运行。
-
-业务边界与验收见 [Memory 服务设计](../../mai-specs/999-compass-product-course-landing-app/design/TECH_DESIGN.md#71-独立-memory-服务与-runtime-工具)。
-
-2026-10-25 目标职责补充：通用文件上传、原件与派生文件的存储/版本、正文/表格/元信息解析、OCR，以及用户主动发起的结构化字段/记忆候选抽取与确认，统一归 Memory。知识文档和记忆由 Memory 管理；Agent 保留报告、看板等业务对象，按文件 ID/版本引用内容。当前这些能力均未实现，存储、解析器、任务及接口随后续业务 Feature 设计。
-
-[Feature 995](../../mai-specs/995-web-management-foundation/spec/PRD.md)本期只交付 Web 工程基座与完整界面框架，对 Memory 仅登记职责；相关 Web 页面先为空页。995 不新增 Memory 业务代码、数据库或处理任务，也不以启动 Memory 作为 Web 基座验收前提。
+- `GET /healthz` 检查进程。`GET /readyz` 核对运行角色、业务表、迁移版本和向量扩展。就绪返回 `stage=foundation`，缺少依赖返回 503。
+- `/internal/v1/memory` 下有 `GET /preload`、`POST /search`、`POST /items` 和 `DELETE /items/{id}`。请求必须带 `X-Compass-Internal-Token`、`X-Compass-Tenant-Id`、`X-Compass-Workspace-Id` 和 `X-Compass-User-Id`。浏览器不持有这些服务凭据。
+- 默认仅本人可见。工作区级记录向同空间成员共享，仅创建者可遗忘。中期条目未指定有效天数时补 60 天。删除仅变更记忆状态，不会抹去既有会话历史。
+- `pnpm test -F memory` 可离线运行。集成测试只面向本机隔离测试库，设置 `MEMORY_ACCEPTANCE=true`、`MEMORY_TEST_API_URL`、服务令牌及指向同一测试库的运行与迁移连接，再运行 `pnpm test:integration -F memory`。
+- 启动 Web、Agent 和 Memory 并准备教学数据后运行 `pnpm smoke --memory`。数据库恢复与升级方法见[专库说明](db/main/README.md)。

@@ -132,6 +132,8 @@ class Settings(BaseSettings):
     compass_skills_bundle_root: str = "work/skills-bundles"
     compass_sandbox_skills_volume: str = ""
     compass_sandbox_slots: int = Field(default=16, ge=1, le=256)
+    memory_api_url: str = ""
+    memory_internal_token: str = Field(default="", repr=False)
     mcp_gateway_url: str = ""
     mcp_gateway_service_secret: str = Field(default="", repr=False)
     compass_mcp_enforce_allowlist: bool = False

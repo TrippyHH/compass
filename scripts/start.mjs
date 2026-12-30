@@ -47,6 +47,10 @@ const schedulerCommand = [
   "-m",
   "compass_agent.scheduler.main",
 ];
+// 端口占用检查与启动后就绪检查必须覆盖相同的服务。
+export function localPorts(env) {
+  return env.MEMORY_DATABASE_URL ? [8100, 8101, 8102, 8103] : [8100, 8101, 8102];
+}
 export async function main(args) {
   const { langfuse } = options(args);
   if (!existsSync(path.join(root, ".env"))) throw new Error("Create .env first; see README.md");
@@ -54,7 +58,7 @@ export async function main(args) {
   const env = { PYTHONUTF8: "1", ...readEnv(".env"), ...process.env };
   const agentArgs = agentCommand(env);
   // Never terminate an unrelated listener (the Web dev command otherwise replaces it).
-  for (const port of [8100, 8101, 8102, 8103]) {
+  for (const port of localPorts(env)) {
     await new Promise((resolve, reject) => {
       const server = net.createServer();
       server.once("error", () =>
@@ -153,9 +157,21 @@ export async function main(args) {
     env.COMPASS_OBSERVABILITY_ENABLED = String(langfuse);
     await run("pnpm", ["db:provision", "-F", "agent"]);
     await run("pnpm", ["db:migrate", "-F", "web", "-F", "agent"]);
-    background("pnpm", ["dev", "-F", "web", "-F", "home", "-F", "memory"]);
+    // 旧环境未配置独立记忆库时，保留原有对话服务，避免假就绪。
+    if (env.MEMORY_DATABASE_URL) {
+      if (env.MEMORY_PROVISION_DATABASE_URL) await run("pnpm", ["db:provision", "-F", "memory"]);
+      if (env.MEMORY_MIGRATION_DATABASE_URL) await run("pnpm", ["db:migrate", "-F", "memory"]);
+    }
+    background("pnpm", [
+      "dev",
+      "-F",
+      "web",
+      "-F",
+      "home",
+      ...(env.MEMORY_DATABASE_URL ? ["-F", "memory"] : []),
+    ]);
     background("uv", agentArgs);
-    for (const port of [8100, 8101, 8102, 8103]) {
+    for (const port of localPorts(env)) {
       const deadline = Date.now() + 120000;
       while (true) {
         if (stopping) return;

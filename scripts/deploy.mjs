@@ -50,6 +50,7 @@ export function deploymentPlan(selected) {
   const migrations = [
     ...(selected.includes("agent") ? ["migrate"] : []),
     ...(selected.includes("web") ? ["web-migrate"] : []),
+    ...(selected.includes("memory") ? ["memory-migrate"] : []),
   ];
   const running = [
     ...selected,

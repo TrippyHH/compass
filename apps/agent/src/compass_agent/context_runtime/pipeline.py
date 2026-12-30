@@ -345,6 +345,8 @@ def prepare_input(
         plugin_pool = (
             tool_context.get("plugin_pool") if not child and grants.get("plugins") else None
         )
+        if binding.get("memory") and not child and not tool_context.get("scheduled"):
+            permitted.update(("memory_save", "memory_forget", "memory_search"))
         permitted.discard("tool_search")
         if plugin_pool and plugin_pool.items.keys() <= permitted:
             if plugin_pool.items:
@@ -373,6 +375,7 @@ def prepare_input(
             skills=skills,
             flags={
                 **binding.get("toolFlags", {}),
+                "memory_recall": tool_context.get("memory_recall", False),
                 "requires_plan": tool_context.get("requires_plan", False),
             },
             assets=tool_context.get("assets"),
@@ -453,11 +456,24 @@ def prepare_input(
             sections.append(plugin_pool.hint)
         if "load_skill" in names and skills:
             sections.append(skills.block)
+        memory_block = tool_context.get("memory_block")
+        if memory_block and not child:
+            from compass_agent.context_runtime.memory_provider import POLICY
+
+            sections.append(POLICY)
         prompt = "\n\n".join(sections)
         messages = [
             ChatMessage(role="system", content=prompt),
             *(m for m in draft.messages if m.role != "system"),
         ]
+        # 与当前问题一起参与既有窗口计量，不新建假用户轮，也不改写会话原文。
+        if memory_block and not child:
+            for i in range(len(messages) - 1, 0, -1):
+                if messages[i].role == "user":
+                    messages[i] = messages[i].model_copy(
+                        update={"content": memory_block + "\n\n" + (messages[i].content or "")}
+                    )
+                    break
         dictionary = (
             None
             if child or search or binding.get("registry") or binding.get("registryIssue")

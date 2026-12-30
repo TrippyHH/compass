@@ -481,6 +481,17 @@ class RuntimeStore:
             from compass_agent.context_runtime.pipeline import pin
 
             config["contextRuntime"] = pin(tx, context, self)
+            # 固定是否启用，恢复旧 Run 时不改变已接受的工具目录。凭据只读进程配置。
+            settings = self.source_settings
+            if (
+                not schedule
+                and not goal_round
+                and context.purpose == "chat"
+                and config["contextRuntime"].get("answerProtocol") == 3
+                and settings.memory_api_url
+                and settings.memory_internal_token
+            ):
+                config["contextRuntime"]["memory"] = True
             from compass_agent.semantic.client import enabled, pin_manifest
 
             if search_enabled:
@@ -550,6 +561,10 @@ class RuntimeStore:
             )
             tx.add(message)
             messages.append({"type": "message.upsert", "payload": message_snapshot(message)})
+        if not schedule:
+            from compass_agent.memory.recent_prompts import invalidate_on_commit
+
+            invalidate_on_commit(tx, self.source_settings, context)
         if self.scheduler:
             messages.append(self.scheduler.enqueue(tx, session, run, initial=True))
         self.outbox(tx, session, run, messages, operation_id=command.request_id)

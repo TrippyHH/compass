@@ -166,6 +166,7 @@ class RunToolBindings:
                 from compass_agent.tools.catalog import script_registration
 
                 entries.append(script_registration(self.skills, self.loader.sandbox))
+        entries.extend(getattr(current_execution.get(), "memory_tools", ()))
         self.pool = getattr(current_execution.get(), "plugin_pool", None)
         if self.pool and self.pool.items:
             entries.append(search_registration(self.pool))

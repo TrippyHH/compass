@@ -37,7 +37,14 @@ def test_every_shipped_tool_has_one_named_directory_and_one_registration():
     }
     from compass_agent.tools.catalog import RUNTIME_TOOLS
 
-    assert set(RUNTIME_TOOLS) == {"load_skill", "tool_search", "run_skill_script"}
+    assert set(RUNTIME_TOOLS) == {
+        "load_skill",
+        "tool_search",
+        "run_skill_script",
+        "memory_save",
+        "memory_forget",
+        "memory_search",
+    }
     assert directories == {(spec.category, spec.name) for spec in TOOLS} | {
         ("builtin", name) for name in RUNTIME_TOOLS
     }

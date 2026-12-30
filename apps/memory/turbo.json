@@ -13,6 +13,16 @@
     },
     "test": {
       "env": ["PYTHON_TOOLCHAIN_ID"]
+    },
+    "test:integration": {
+      "cache": false,
+      "passThroughEnv": [
+        "MEMORY_DATABASE_URL",
+        "MEMORY_MIGRATION_DATABASE_URL",
+        "MEMORY_TEST_API_URL",
+        "MEMORY_ACCEPTANCE",
+        "MEMORY_INTERNAL_TOKEN"
+      ]
     }
   }
 }

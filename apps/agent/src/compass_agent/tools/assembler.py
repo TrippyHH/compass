@@ -44,6 +44,8 @@ RULES = {
         ),
         ("always_on", "subagent_base", ("report_to_parent",), "read_only", "none"),
         ("always_on", "doc_base", ("search_documents", "read_document"), "read_only", "none"),
+        ("always_on", "memory_base", ("memory_save", "memory_forget"), "local_artifact", "none"),
+        ("scene_routed", "memory_recall", ("memory_search",), "read_only", "none"),
         ("always_on", "schedule_base", ("schedule_read",), "read_only", "none"),
         ("always_on", "schedule_base", ("schedule_write",), "external_write", "required"),
         ("user_selected", "long_task", ("goal",), "read_only", "conditional"),
@@ -128,6 +130,7 @@ class ToolAssembler:
                     )
                 )
                 or (not child and name == "report_to_parent")
+                or (scheduled and name.startswith("memory_"))
                 or (scheduled and name in (*GOVERN, "schedule_write", "create_workflow", "goal"))
             ):
                 excluded.append({"name": name, "reason": "role"})
@@ -172,6 +175,8 @@ class ToolAssembler:
                     "SC-36",
                     "SC-38",
                 }
+                if name == "memory_search":
+                    selected = selected or bool(flags.get("memory_recall"))
                 if name == "todo_write":
                     selected = (
                         scene not in LIGHT

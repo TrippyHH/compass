@@ -15,29 +15,36 @@ function fixture(
   const ports = [];
   const config = {
     services: Object.fromEntries(
-      [...apps, "agent-gateway", "scheduler", "migrate", "web-migrate", "postgres", "redis"].map(
-        (app) => [
-          app,
-          {
-            build: [...apps, "migrate", "web-migrate"].includes(app),
-            ports: ["agent", "scheduler", "migrate", "web-migrate"].includes(app)
-              ? []
-              : [
-                  {
-                    host_ip: "127.0.0.1",
-                    published: {
-                      home: 8101,
-                      web: 8100,
-                      "agent-gateway": 8102,
-                      memory: 8103,
-                      postgres: 55432,
-                      redis: 56379,
-                    }[app],
-                  },
-                ],
-          },
-        ],
-      ),
+      [
+        ...apps,
+        "agent-gateway",
+        "scheduler",
+        "migrate",
+        "web-migrate",
+        "memory-migrate",
+        "postgres",
+        "redis",
+      ].map((app) => [
+        app,
+        {
+          build: [...apps, "migrate", "web-migrate", "memory-migrate"].includes(app),
+          ports: ["agent", "scheduler", "migrate", "web-migrate", "memory-migrate"].includes(app)
+            ? []
+            : [
+                {
+                  host_ip: "127.0.0.1",
+                  published: {
+                    home: 8101,
+                    web: 8100,
+                    "agent-gateway": 8102,
+                    memory: 8103,
+                    postgres: 55432,
+                    redis: 56379,
+                  }[app],
+                },
+              ],
+        },
+      ]),
     ),
   };
   return {
@@ -130,14 +137,14 @@ test("full deploy checks contracts, builds first, migrates on every run and veri
   assert.ok(index("--force-recreate") < index("scripts/smoke.mjs"));
   assert.equal(
     f.calls.filter((call) => call.args.includes("run") && call.args.includes("--rm")).length,
-    2,
+    3,
   );
   const smoke = f.calls.find((call) => call.args.includes("scripts/smoke.mjs"));
   assert.deepEqual(smoke.args.slice(-3), ["--local", "--apps", apps.join(",")]);
   await f.invoke(["up"]);
   assert.equal(
     f.calls.filter((call) => call.args.includes("run") && call.args.includes("--rm")).length,
-    4,
+    6,
   );
   assert.equal(existsSync(path.join(f.workspace, "work/local-deploy.lock")), false);
 });
@@ -162,7 +169,13 @@ for (const app of apps)
     );
     assert.deepEqual(
       migrations.map((call) => call.args.at(-1)),
-      app === "web" ? ["web-migrate"] : app === "agent" ? ["migrate"] : [],
+      app === "web"
+        ? ["web-migrate"]
+        : app === "agent"
+          ? ["migrate"]
+          : app === "memory"
+            ? ["memory-migrate"]
+            : [],
     );
     assert.equal(
       f.calls.some((call) => call.args.includes("contracts:check")),

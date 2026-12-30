@@ -63,9 +63,9 @@ if (selected?.includes("memory") || process.argv.includes("--memory")) {
   assert.deepEqual(await response.json(), {
     status: "ok",
     service: "compass-memory",
-    stage: "scaffold",
+    stage: "foundation",
   });
-  console.log("Smoke passed: Memory scaffold readiness.");
+  console.log("Smoke passed: Memory foundation readiness.");
 }
 if (selected?.includes("home")) {
   const home = (!local && process.env.COMPASS_HOME_URL) || "http://127.0.0.1:8101";

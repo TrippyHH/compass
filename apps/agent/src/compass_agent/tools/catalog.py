@@ -7,6 +7,9 @@ from compass_agent.tools.builtin.goal import SPEC as GOAL
 
 # 依赖运行级授权快照的元工具不能在进程启动时绑定会话。
 from compass_agent.tools.builtin.load_skill import registration as skill_registration
+from compass_agent.tools.builtin.memory_forget import registration as memory_forget
+from compass_agent.tools.builtin.memory_save import registration as memory_save
+from compass_agent.tools.builtin.memory_search import registration as memory_search
 from compass_agent.tools.builtin.python_analysis import SPEC as PYTHON_ANALYSIS
 from compass_agent.tools.builtin.read_tool_result import SPEC as READ_TOOL_RESULT
 from compass_agent.tools.builtin.report_to_parent import SPEC as REPORT
@@ -29,7 +32,14 @@ from compass_agent.tools.business.search_semantics import SPEC as SEARCH_SEMANTI
 from compass_agent.tools.business.submit_semantic_change import SPEC as SUBMIT_SEMANTIC_CHANGE
 from compass_agent.tools.catalog_contracts import CatalogContext, ToolSpec
 
+MEMORY_TOOLS = {
+    "memory_save": memory_save,
+    "memory_forget": memory_forget,
+    "memory_search": memory_search,
+}
+
 RUNTIME_TOOLS = {
+    **MEMORY_TOOLS,
     "run_skill_script": script_registration,
     "load_skill": skill_registration,
     "tool_search": search_registration,

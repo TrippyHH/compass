@@ -22,7 +22,7 @@ globalThis.fetch = async (url) => {
   let body = 'Compass';
   let status = path === '/api/web/v1/session' ? 401 : 200;
   if (path.includes('overview')) body = {source:'synthetic-fixture', revenue_minor:4000000, orders:397, days:3};
-  if (url.includes(':8103/')) body = {status:'ok',service:'compass-memory',stage:'scaffold'};
+  if (url.includes(':8103/')) body = {status:'ok',service:'compass-memory',stage:'foundation'};
   if (path.endsWith('.json')) body = {domains:[]};
   if (${JSON.stringify(fail)} && url.includes(${JSON.stringify(fail)})) status = 503;
   return new Response(typeof body === 'string' ? body : JSON.stringify(body), {status, headers:{'cache-control': path === '/api/web/v1/session' ? 'private, no-store' : 'no-store'}});

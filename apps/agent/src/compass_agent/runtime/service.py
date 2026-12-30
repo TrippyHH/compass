@@ -574,6 +574,22 @@ class RunService(RuntimeTurn):
                             journal.skill_session, self.tool_loader.sandbox
                         ).definition
                     )
+        if binding.get("memory") and not getattr(journal, "scheduled", False):
+            from compass_agent.memory.client import MemoryClientScope, MemoryServiceClient
+            from compass_agent.tools.catalog import MEMORY_TOOLS
+
+            settings = journal.store.source_settings
+            journal.memory_client = MemoryServiceClient(
+                MemoryClientScope.from_context(context),
+                settings.memory_api_url,
+                settings.memory_internal_token,
+            )
+            journal.memory_tools = [
+                register(journal.memory_client, journal.user_question)
+                for name, register in MEMORY_TOOLS.items()
+                if snapshot is None or name in snapshot
+            ]
+            declarations.extend(t.definition for t in journal.memory_tools)
         if discovered:
             if binding.get("answerProtocol") == 3:
                 from compass_agent.settings import get_settings

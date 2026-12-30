@@ -82,6 +82,9 @@ def update_session(
                 from compass_agent.goal.controller import cancel_deleted
 
                 cancel_deleted(tx, session.id)
+                from compass_agent.memory.recent_prompts import invalidate_on_commit
+
+                invalidate_on_commit(tx, store.source_settings, context)
                 session.deleted_at = now()
                 session.version += 1
             receipt = {"sessionId": str(session.id)}

@@ -10,7 +10,7 @@ Web 和官网使用 Next.js，Agent 和 Memory 使用 Python 3.13。Agent 副本
 
 Web / BFF 直接实现账户、租户、权限及通用配置等工程 CRUD，并拥有相应数据库；Agent 负责 Agent Runtime 推理、工具执行、分析状态与运行相关配置；Memory 独立管理记忆。管理界面的所在 app 与数据 owner 分别判断。Scheduler 使用 Agent 主库内限权角色及内部受理 API。
 
-每个 app 可拥有独立实例或逻辑数据库，按 `<app>/<database-key>` 管理迁移历史与凭据；跨 app 通过契约访问，禁止直接访问对方业务表和跨库外键。目录、SQL 交付、现有入口与 SDD 验收统一见 [数据库规范](../docs/database-migrations.md)。Web 与 Agent 已接入各自数据库；Memory 提供健康检查。
+每个 app 可拥有独立实例或逻辑数据库，按 `<app>/<database-key>` 管理迁移历史与凭据；跨 app 通过契约访问，禁止直接访问对方业务表和跨库外键。目录、SQL 交付、现有入口与 SDD 验收统一见 [数据库规范](../docs/database-migrations.md)。Web、Agent 和 Memory 各有独立数据库。近期问题由 Agent 从自己的消息表读取。
 
 ## 新增应用准入规范
 

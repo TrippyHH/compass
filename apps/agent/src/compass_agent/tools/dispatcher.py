@@ -387,7 +387,8 @@ class ToolDispatcher:
             return await self._invoke_live(prepared, context)
         # 检索会改变下一轮可见声明，回放必须复用已提交结果（含原始耗时）。
         if (
-            prepared.tool.name in {"tool_search", "load_skill"}
+            prepared.tool.name
+            in {"tool_search", "load_skill", "memory_save", "memory_forget", "memory_search"}
             or not isinstance(prepared.tool.binding, InProcessBinding)
             or prepared.tool.policy.effect in {"external_write", "unknown"}
         ):

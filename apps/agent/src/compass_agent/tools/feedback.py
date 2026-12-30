@@ -48,6 +48,11 @@ def feedback(name, code, *, field=None, candidates=(), actual_bytes=None):
     ):
         category = "retry_transient"
     message, action = ACTIONS[category]
+    # 服务端可能已提交但响应丢失。L32 没有业务幂等键，不能把写超时当作可重试的读取。
+    if name in {"memory_save", "memory_forget"} and category == "retry_transient":
+        category = "clarify_with_user"
+        message = "记忆服务不可用，操作结果未确认。"
+        action = "不要自动重试或声称成功，告知用户稍后先核实记忆状态。"
     if name == "database_query" and category == "fix_arguments":
         field = "sql"
         message = "检查只读 SQL 的语法、限定表名和可见列名。"

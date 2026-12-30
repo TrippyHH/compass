@@ -232,6 +232,23 @@ async def call_model(journal, executor, step, draft, route, trusted, control, bu
     started = monotonic()
     projection = {}
     inputs = await finish_context_read(read_inputs())
+    memory_block = None
+    recall = False
+    # 已接受的模型帧沿用私有快照。新工作帧才读取，避免让子任务、路由或续写拿到额外上下文。
+    if (
+        inputs is not None
+        and path == "root"
+        and phase != "identify"
+        and binding.get("memory")
+        and (memory := getattr(journal, "memory_client", None))
+    ):
+        from compass_agent.context_runtime.memory_provider import MemoryContextProvider, analytical
+
+        recall = analytical(journal.user_question)
+        # 续写必须保留首次声明的工具前缀，但无需重复加载记忆。
+        if not draft.continuation_token:
+            provider = MemoryContextProvider(memory, journal.store, journal.run_id)
+            memory_block = await finish_context_read(provider.load(journal.user_question))
     previous = journal.context_receipts.get(path)
     anchor = None
     if inputs is not None and path == "root" and getattr(journal, "goal_bound", False):
@@ -333,6 +350,8 @@ async def call_model(journal, executor, step, draft, route, trusted, control, bu
         tool_context = {}
         if binding.get("answerProtocol") == 3:
             tool_context = dict(
+                memory_block=memory_block,
+                memory_recall=recall,
                 answer_mode=getattr(journal, "answer_mode", None),
                 selection=getattr(journal, "tool_selection", {}),
                 assets=getattr(journal, "tool_assets", {}),

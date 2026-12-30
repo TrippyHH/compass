@@ -97,10 +97,6 @@ group("security", "安全与审计", "tenant", "module.admin.security", [
 ]);
 group("memory", "记忆与资产", "workspace", "module.admin.memory", [
   ["memory-memories", "记忆治理", "admin/memory/memories"],
-  ["memory-artifacts", "产物与传播", "admin/memory/artifacts"],
-  ["memory-templates", "模板复用", "admin/memory/templates"],
-  ["memory-files", "文件", "admin/memory/files"],
-  ["memory-processing", "处理记录", "admin/memory/processing"],
   ["memory-candidates", "记忆候选", "admin/memory/candidates"],
 ]);
 group("organization", "组织设置", "tenant", "module.admin.organization", [
