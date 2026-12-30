@@ -13,6 +13,7 @@ export type CurrentAccess = {
   role: TenantRole;
   authzVersion: string;
   tenantPermissions: readonly Permission[];
+  workspaceRoles?: ReadonlyMap<string, string>;
   workspacePermissions: ReadonlyMap<string, readonly Permission[]>;
 };
 

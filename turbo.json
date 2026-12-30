@@ -69,7 +69,9 @@
         "COMPASS_LANGFUSE_BASE_URL",
         "COMPASS_LANGFUSE_PUBLIC_KEY",
         "COMPASS_LANGFUSE_SECRET_KEY",
-        "COMPASS_LANGFUSE_PROJECT_URL"
+        "COMPASS_LANGFUSE_PROJECT_URL",
+        "MCP_GATEWAY_URL",
+        "MCP_GATEWAY_SERVICE_SECRET"
       ]
     },
     "db:migrate": {
@@ -77,7 +79,9 @@
       "passThroughEnv": [
         "DATABASE_URL",
         "WEB_MIGRATION_DATABASE_URL",
-        "AGENT_MIGRATION_DATABASE_URL"
+        "AGENT_MIGRATION_DATABASE_URL",
+        "MCP_GATEWAY_DATABASE_URL",
+        "MCP_GATEWAY_MIGRATION_DATABASE_URL"
       ]
     },
     "seed": {
@@ -92,7 +96,12 @@
     },
     "db:apply-sql": {
       "cache": false,
-      "passThroughEnv": ["WEB_MIGRATION_DATABASE_URL", "AGENT_MIGRATION_DATABASE_URL"]
+      "passThroughEnv": [
+        "WEB_MIGRATION_DATABASE_URL",
+        "AGENT_MIGRATION_DATABASE_URL",
+        "MCP_GATEWAY_DATABASE_URL",
+        "MCP_GATEWAY_MIGRATION_DATABASE_URL"
+      ]
     },
     "db:manage": {
       "cache": false,
@@ -111,7 +120,10 @@
         "DATABASE_URL",
         "AGENT_MIGRATION_DATABASE_URL",
         "AGENT_PROVISION_DATABASE_URL",
-        "COMPASS_SCHEDULER_DATABASE_URL"
+        "COMPASS_SCHEDULER_DATABASE_URL",
+        "MCP_GATEWAY_DATABASE_URL",
+        "MCP_GATEWAY_PROVISION_DATABASE_URL",
+        "MCP_GATEWAY_MIGRATION_DATABASE_URL"
       ]
     },
     "test:integration": {
@@ -129,7 +141,9 @@
         "AGENT_RETAIL_TEST_DATABASE_URL",
         "AGENT_RETAIL_TEST_ADMIN_URL",
         "COMPASS_MODEL_ENCRYPTION_KEY",
-        "LITELLM_LOCAL_MODEL_COST_MAP"
+        "LITELLM_LOCAL_MODEL_COST_MAP",
+        "MCP_GATEWAY_URL",
+        "MCP_GATEWAY_SERVICE_SECRET"
       ]
     },
     "test:e2e": {
@@ -157,7 +171,10 @@
         "COMPASS_MODEL_ALLOWED_ORIGINS",
         "LITELLM_LOCAL_MODEL_COST_MAP",
         "COMPASS_LANGFUSE_PROJECT_URL",
-        "AGENT_API_URL"
+        "AGENT_API_URL",
+        "MCP_GATEWAY_URL",
+        "MCP_GATEWAY_SERVICE_SECRET",
+        "WEB_TEST_MCP_GATEWAY"
       ]
     },
     "test:setup": {

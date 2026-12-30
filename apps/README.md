@@ -4,6 +4,8 @@
 
 Web 和官网使用 Next.js，Agent 和 Memory 使用 Python 3.13。Agent 副本在各自进程内消费共享队列。同镜像的 Scheduler 角色负责到期计划交付。离线业务数据工具见 [tools/data-seed](../tools/data-seed/README.md)，队列和定时执行见 [第 20 课运行说明](../docs/lesson-20-production-runtime.md)。
 
+[MCP 工具网关](mcp-gateway/README.md) 在独立服务中管理工具准入、执行和审计。使用 `pnpm dev -F mcp-gateway` 单独启动。
+
 ## 数据与业务职责
 
 Web / BFF 直接实现账户、租户、权限及通用配置等工程 CRUD，并拥有相应数据库；Agent 负责 Agent Runtime 推理、工具执行、分析状态与运行相关配置；Memory 独立管理记忆。管理界面的所在 app 与数据 owner 分别判断。Scheduler 使用 Agent 主库内限权角色及内部受理 API。

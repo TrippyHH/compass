@@ -305,3 +305,24 @@ async def test_artifact_acceptance_requires_valid_png_and_full_owner():
         store.read(ref.id, (uuid4(), *c.owner[1:]), c.run_id)
     with pytest.raises(ToolRejected):
         store.register(png() + b"extra", replace(c, call_id="other"))
+
+
+@pytest.mark.anyio
+async def test_durable_yield_does_not_publish_false_batch_failure():
+    from compass_agent.execution_context import BoundaryYield
+
+    async def pause(args, ctx):
+        raise BoundaryYield()
+
+    events = []
+    ctx = replace(context("read"), emit=events.append)
+    with pytest.raises(BoundaryYield):
+        await dispatch_batch(
+            dispatcher(registration("read", pause)), (call("read"),), ctx, ToolBatchPolicy()
+        )
+    assert not events
+    (result,) = await dispatch_batch(
+        dispatcher(registration("read", ok)), (call("read"),), ctx, ToolBatchPolicy()
+    )
+    assert result.status == "ok"
+    assert [event.status for event in events] == ["ok"]

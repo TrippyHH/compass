@@ -15,6 +15,7 @@ import { AnalysisMarkdown } from "./analysis-markdown";
 import { SkillArtifact } from "./skill-artifact";
 import { DeliveryAttachment } from "./delivery-attachment";
 import { UiButton } from "./ui/button";
+import { GatewayCard } from "@/features/mcp-gateway/card";
 import { UiExecutionTimeline } from "./ui/execution-timeline";
 
 const reasons: Record<string, string> = {
@@ -168,6 +169,11 @@ export function DurableRunActions({
   return (
     <>
       <UiExecutionTimeline {...timeline} action={action} />
+      {Object.values(run.objects).map((o) =>
+        o.kind === "execution.node" && o.value.status === "completed" && o.value.mcpApp ? (
+          <GatewayCard key={o.value.id} card={o.value.mcpApp} scope={scope} />
+        ) : null,
+      )}
       {reason && <p className="analysis-run-control-note">{reason}</p>}
       {value?.status === "paused" && value.reasonCode && value.reasonCode !== "queued" && (
         <details className="analysis-run-control-note">

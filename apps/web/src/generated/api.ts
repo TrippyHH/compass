@@ -4423,6 +4423,21 @@ export interface components {
             /** Source Version */
             source_version: string;
         };
+        /** McpAppRef */
+        McpAppRef: {
+            /** Initialargs */
+            initialArgs: {
+                [key: string]: unknown;
+            };
+            /** Resourceuri */
+            resourceUri: string;
+            /** Serverslug */
+            serverSlug: string;
+            /** Title */
+            title: string;
+            /** Traceid */
+            traceId: string;
+        };
         /** McpConnectionDelete */
         McpConnectionDelete: {
             /** Revision */
@@ -6454,6 +6469,7 @@ export interface components {
              * @enum {string}
              */
             kind: "model" | "narration" | "tool" | "workflow" | "skill" | "subagent" | "group";
+            mcpApp?: components["schemas"]["McpAppRef"] | null;
             /** Modelcallid */
             modelCallId?: string | null;
             origin?: components["schemas"]["ExecutionOrigin"] | null;

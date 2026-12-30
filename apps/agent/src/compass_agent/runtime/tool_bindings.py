@@ -347,6 +347,7 @@ class RunToolBindings:
             raise AutonomyStopped("max_steps")
 
         search_queries = {}
+        app_refs = {}
 
         def server_name(binding):
             return self.discovered.sessions[binding.connection_id].config.name
@@ -372,6 +373,10 @@ class RunToolBindings:
                     identifier, input_json=json_bytes(prepared.args).decode()
                 )
             if isinstance(binding, McpBinding):
+                # 持久步骤回放时物理调用已结束，应用引用从同一冻结声明和参数重建。
+                gateway = getattr(self.discovered.sessions[binding.connection_id], "gateway", None)
+                if gateway and (card := gateway.app_ref(binding, prepared.args)):
+                    app_refs[prepared.call_id] = card
                 fields["origin"] = ExecutionOrigin(
                     kind="mcp",
                     toolName=binding.remote_name,
@@ -417,6 +422,8 @@ class RunToolBindings:
                         kind="sandbox", runtime="Python", environmentId=value.environment_id
                     )
                     fields["title"] = "执行 Python 分析"
+                if value.status == "ok" and (card := app_refs.get(value.tool_call_id)):
+                    fields["mcpApp"] = card
                 output = value.output_json
                 if output is None and value.reason_code:
                     output = json_bytes(

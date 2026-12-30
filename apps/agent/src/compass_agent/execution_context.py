@@ -11,6 +11,10 @@ current_execution: ContextVar[Any] = ContextVar("durable_execution", default=Non
 execution_path: ContextVar[str] = ContextVar("execution_path", default="root")
 
 
+class BoundaryYield(BaseException):
+    """A root call and its worker receipt committed; return at this recovery boundary."""
+
+
 def uuid4():
     journal = current_execution.get()
     return journal.identifier(execution_path.get()) if journal else random_uuid()

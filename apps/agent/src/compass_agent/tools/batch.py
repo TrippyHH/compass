@@ -3,6 +3,7 @@
 import asyncio
 from dataclasses import replace
 
+from compass_agent.execution_context import BoundaryYield
 from compass_agent.schemas import ToolCall
 from compass_agent.tools.contracts import (
     PhaseCanceled,
@@ -153,6 +154,10 @@ async def dispatch_batch(
             if not task.done() and not task.cancelling():
                 task.cancel()
         await settled_workers
+        # 已持久化的工具等待下一轮回放。此时伪造失败终态会抢占相同的节点版本，
+        # 导致真正的成功事件（包括 App 引用）被进度去重逻辑丢弃。
+        if isinstance(error, BoundaryYield):
+            raise
         for call, item, result in zip(calls, prepared, results, strict=True):
             if call.id not in emitted:
                 context.emit(

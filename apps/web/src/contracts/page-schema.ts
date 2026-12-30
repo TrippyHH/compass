@@ -70,6 +70,7 @@ export const pagePayloadSchema = z.strictObject({
     sessions: dto.listPage(dto.sessionDto).optional(),
     audit: auditPageSchema.optional(),
     canExportAudit: z.boolean().optional(),
+    canExportGatewayAudit: z.boolean().optional(),
     notifications: dto.listPage(dto.notificationDto).optional(),
     overview: overviewSchema.optional(),
     catalog: z.array(catalogEntrySchema).optional(),

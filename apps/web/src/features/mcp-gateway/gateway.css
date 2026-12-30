@@ -1,0 +1,158 @@
+.gw {
+  width: 100%;
+  max-width: 1240px;
+  margin: 0 auto;
+  min-width: 0;
+  color: #193932;
+  background: #fff;
+  overflow-y: auto;
+  overflow-wrap: anywhere;
+  line-height: 1.6;
+  font-size: 14px;
+  padding: clamp(14px, 2vw, 30px);
+}
+.gw * {
+  box-sizing: border-box;
+  min-width: 0;
+}
+.gw h2,
+.gw h3,
+.gw p {
+  margin: 0 0 8px;
+}
+.gw h2 {
+  font-size: 22px;
+  letter-spacing: -0.02em;
+}
+.gw h3 {
+  font-size: 16px;
+}
+.gw header,
+.gw nav,
+.gw footer {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  margin: 8px 0 20px;
+}
+.gw header {
+  justify-content: space-between;
+}
+.gw header span {
+  color: #45645b;
+}
+.gw nav {
+  padding-bottom: 12px;
+  border-bottom: 1px solid #d4e2db;
+}
+.gw button,
+.gw select,
+.gw input {
+  border: 1px solid #a2b6b1;
+  border-radius: 8px;
+  background: #fff;
+  color: #193932;
+  min-height: 40px;
+  max-width: 100%;
+  font: inherit;
+  padding: 7px 12px;
+}
+.gw button {
+  cursor: pointer;
+  font-weight: 600;
+  margin: 3px 4px 3px 0;
+}
+.gw button:hover {
+  background: #ebf5f1;
+}
+.gw button[aria-pressed="true"],
+.gw .gw-primary,
+.gw .gw-primary:hover {
+  color: #fff;
+  background: #086459;
+  border-color: #086459;
+}
+.gw :focus-visible {
+  outline: 3px solid #3061ae;
+  outline-offset: 2px;
+}
+.gw button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.gw label {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 12px;
+  font-weight: 500;
+}
+.gw select,
+.gw input:not([type="checkbox"]) {
+  width: 100%;
+}
+.gw input[type="checkbox"] {
+  width: 18px;
+  min-height: 18px;
+  accent-color: #086459;
+}
+.gw .gw-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+  gap: 0 12px;
+  margin: 12px 0;
+}
+.gw article,
+.gw code,
+.gw pre {
+  display: block;
+  white-space: pre-wrap;
+  border: 1px solid #dae6e1;
+  background: #f6faf8;
+  border-radius: 12px;
+  padding: 16px;
+  margin: 12px 0;
+}
+.gw code,
+.gw pre {
+  word-break: break-all;
+}
+.gw dialog {
+  color: inherit;
+  background: white;
+  border: 0;
+  border-radius: 16px;
+  padding: 22px;
+  width: min(540px, 94vw);
+  max-height: 88dvh;
+  overflow: auto;
+  overflow-wrap: anywhere;
+  margin: auto;
+}
+.gw dialog::backdrop {
+  background: rgba(9, 34, 28, 0.4);
+}
+.gw [role="alert"] {
+  color: #922621;
+}
+.gw-combined {
+  width: 100%;
+  max-height: 100%;
+  overflow-y: auto;
+  min-width: 0;
+}
+@media (max-width: 640px) {
+  .gw button,
+  .gw select,
+  .gw input {
+    min-height: 44px;
+  }
+  .gw nav {
+    gap: 4px;
+  }
+  .gw header {
+    margin-bottom: 12px;
+  }
+}

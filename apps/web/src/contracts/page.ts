@@ -43,6 +43,7 @@ export type PageData = {
   sessions?: ListPage<SessionDto>;
   audit?: AuditPage;
   canExportAudit?: boolean;
+  canExportGatewayAudit?: boolean;
   notifications?: ListPage<NotificationDto>;
   overview?: Overview;
   catalog?: {

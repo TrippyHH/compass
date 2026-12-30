@@ -209,6 +209,8 @@ class McpRun:
         session = self.sessions.get(binding.connection_id)
         if session is None or context.owner != self.owner:
             raise ToolRejected("mcp_scope_denied")
+        if gateway := getattr(session, "gateway", None):
+            return await gateway.execute(binding, args, context)
         if not await asyncio.to_thread(self.repository.current, session.config):
             raise ToolRejected("mcp_configuration_stale")
         remote = next((t for t in session.tools if t.name == binding.remote_name), None)

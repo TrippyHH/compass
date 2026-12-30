@@ -1,0 +1,49 @@
+{
+  "lesson": 31,
+  "title": "企业级 MCP 工具网关、默认数据场景接入与 MCP App 实战",
+  "subtitle": "以独立应用 apps/mcp-gateway 统一收口多 Agent 工具出口、六维安全质量治理、三个数据场景 MCP Server 与 Chat 沙箱交互微应用。",
+  "brand": "Compass",
+  "label": "技术方案阅读版 · 设计示意",
+  "topics": ["MCP Gateway", "RBAC/ABAC", "Schema 指纹锁", "持久 HITL", "MCP Apps"],
+  "source": "../TECH_DESIGN.md",
+  "guide": "guide.md",
+  "output": "../TECH_DESIGN.html",
+  "metrics": [
+    { "value": "≤ 15 ms", "label": "网关拦截 P95 目标", "detail": "单次鉴权、策略判定、指纹核验与先行审计自身预算" },
+    { "value": "3 / 10", "label": "预置服务 / 受管工具", "detail": "动态看板、数据探查下钻、全渠道营销与运维工单" },
+    { "value": "2 项", "label": "Chat 内嵌 MCP App", "detail": "指标异动下钻微应用与动态经营看板微应用" },
+    { "value": "100%", "label": "红队阻断与零密钥外泄", "detail": "覆盖跨租户、越权、ABAC、审批重放与 Rug Pull" }
+  ],
+  "code": {
+    "quality_scanner": {
+      "file": "../CODE_DESIGN.md",
+      "contains": "export function evaluateStaticToolQuality",
+      "language": "typescript"
+    },
+    "governance_pipeline": {
+      "file": "../CODE_DESIGN.md",
+      "contains": "export async function executeGovernedToolCall",
+      "language": "typescript"
+    },
+    "hitl_proposals": {
+      "file": "../CODE_DESIGN.md",
+      "contains": "export async function acquireOrCreateHitlProposal",
+      "language": "typescript"
+    },
+    "ssrf_policy": {
+      "file": "../CODE_DESIGN.md",
+      "contains": "export function createPinnedLookup",
+      "language": "typescript"
+    },
+    "gateway_sql": {
+      "file": "../CODE_DESIGN.md",
+      "contains": "CREATE TABLE gateway.tool_audit_log",
+      "language": "sql"
+    },
+    "mcp_app_host": {
+      "file": "../CODE_DESIGN.md",
+      "contains": "export function McpAppHostCard",
+      "language": "tsx"
+    }
+  }
+}

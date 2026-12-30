@@ -493,7 +493,10 @@ async def call_model(journal, executor, step, draft, route, trusted, control, bu
 
         def recheck():
             with Session(journal.store.engine) as tx:
-                require_tool_bindings(tx, journal.run_id, trusted, receipt["tools"])
+                live = getattr(journal, "gateway_bindings", {})
+                if live and getattr(journal, "gateway_roles", []) != now.get("actorRoles"):
+                    raise ModelError("context_access_changed", 403)
+                require_tool_bindings(tx, journal.run_id, trusted, receipt["tools"], live)
                 current = sources(tx, trusted.scope)
                 if any(current.get(k) != v for k, v in receipt["sources"].items()):
                     raise ModelError("context_access_changed", 403)

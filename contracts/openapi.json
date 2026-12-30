@@ -6642,6 +6642,45 @@
         "title": "Material",
         "type": "object"
       },
+      "McpAppRef": {
+        "additionalProperties": false,
+        "properties": {
+          "initialArgs": {
+            "additionalProperties": true,
+            "title": "Initialargs",
+            "type": "object"
+          },
+          "resourceUri": {
+            "maxLength": 160,
+            "title": "Resourceuri",
+            "type": "string"
+          },
+          "serverSlug": {
+            "maxLength": 80,
+            "title": "Serverslug",
+            "type": "string"
+          },
+          "title": {
+            "maxLength": 100,
+            "title": "Title",
+            "type": "string"
+          },
+          "traceId": {
+            "maxLength": 100,
+            "title": "Traceid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "serverSlug",
+          "resourceUri",
+          "title",
+          "initialArgs",
+          "traceId"
+        ],
+        "title": "McpAppRef",
+        "type": "object"
+      },
       "McpConnectionDelete": {
         "additionalProperties": false,
         "properties": {
@@ -12050,6 +12089,16 @@
             ],
             "title": "Kind",
             "type": "string"
+          },
+          "mcpApp": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/McpAppRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "modelCallId": {
             "anyOf": [

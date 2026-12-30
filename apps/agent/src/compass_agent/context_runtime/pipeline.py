@@ -699,7 +699,7 @@ def prepare_input(
     return PreparedContext(value, receipt, selections, transforms, checked=checked)
 
 
-def require_tool_bindings(tx, run_id, trusted, tool_names):
+def require_tool_bindings(tx, run_id, trusted, tool_names, gateway_bindings=None):
     """Recheck frozen user asset identities before exposing or replaying their declarations."""
     from uuid import UUID
 
@@ -738,6 +738,13 @@ def require_tool_bindings(tx, run_id, trusted, tool_names):
     for name in names:
         if name.startswith("mcp_"):
             frozen = bindings.get(name)
+            # 网关由服务端委托发现。只有当前授权目录与冻结的完整绑定一致，才不查询个人连接。
+            if frozen and gateway_bindings and name in gateway_bindings:
+                if {
+                    k: v for k, v in frozen.binding.items() if k != "catalogOrdinal"
+                } != gateway_bindings[name]:
+                    raise ModelError("context_access_changed", 403)
+                continue
             conn = connections.get(frozen.config_ref) if frozen and frozen.config_ref else None
             if (
                 not frozen

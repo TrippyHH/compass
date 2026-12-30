@@ -122,7 +122,11 @@ class CurrentAccess:
                             "semantic_read",
                             "semantic_query",
                         )
-                    }
+                    } | (
+                        {"actorRoles": grants["actorRoles"]}
+                        if isinstance(grants.get("actorRoles"), list)
+                        else {}
+                    )
         except (httpx.HTTPError, ValueError):
             raise ModelError("authorization_unavailable", 503) from None
 

@@ -11,6 +11,7 @@ import { AutomationsPage } from "@/features/automations/page";
 import { KnowledgePage } from "@/features/knowledge/page";
 import { SemanticPage } from "@/features/semantic/page";
 import { PluginsPage } from "@/features/plugins/page";
+import { GatewayPage } from "@/features/mcp-gateway/page";
 import { AssetPage } from "@/features/dashboards/page";
 import { ContextOpsPage } from "@/features/contextops/page";
 import { PromptOpsPage } from "@/features/promptops/page";
@@ -39,6 +40,21 @@ function workflowSelection(viewKey: string) {
 export function ProductContent({ payload }: { payload: PagePayload }) {
   const { page, session } = payload;
   const { tenantId, workspaceId } = session.scope;
+  if (tenantId && workspaceId) {
+    if (["capabilities-mcp", "security-alerts"].includes(page.id))
+      return <GatewayPage key={payload.viewKey} payload={payload} />;
+    if (
+      page.id === "security-audit" ||
+      (page.id === "security-policies" &&
+        (session.isPlatformAdmin || session.tenantCapabilities.includes("members.write")))
+    )
+      return (
+        <div className="gw-combined">
+          <GatewayPage key={payload.viewKey} payload={payload} />
+          <GovernancePages payload={payload} />
+        </div>
+      );
+  }
   const content =
     (page.section === "boards" || page.section === "reports") && tenantId && workspaceId ? (
       <AssetPage key={payload.viewKey} payload={payload} scope={{ tenantId, workspaceId }} />

@@ -1,0 +1,37 @@
+{
+  "name": "@compass/mcp-gateway",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "node --watch src/index.ts",
+    "start": "node dist/index.js",
+    "build": "tsc -p tsconfig.json",
+    "lint": "eslint . --max-warnings 0",
+    "typecheck": "tsc --noEmit",
+    "test": "node --test --test-concurrency=1 tests/*.test.ts",
+    "test:integration": "node --test --test-concurrency=1 tests/*.test.ts",
+    "db:provision": "node src/database.ts provision",
+    "db:migrate": "node src/database.ts migrate",
+    "db:sql": "node src/database.ts sql",
+    "db:sql:check": "node src/database.ts sql:check",
+    "db:apply-sql": "node src/database.ts apply-sql"
+  },
+  "dependencies": {
+    "@hono/node-server": "2.1.5",
+    "@modelcontextprotocol/sdk": "1.32.1",
+    "ajv": "8.20.0",
+    "hono": "4.13.13",
+    "pg": "8.23.1",
+    "undici": "7.30.1",
+    "ipaddr.js": "1.9.1",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "24.10.1",
+    "@types/pg": "8.23.1",
+    "eslint": "9.39.1",
+    "typescript-eslint": "8.71.2",
+    "typescript": "5.9.3"
+  }
+}

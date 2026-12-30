@@ -418,6 +418,10 @@ async def decide(
         response.status_code = 409
     elif command.decision == "approve":
         service.schedule(run_id, executor, context)
+    elif command.decision == "reject":
+        from compass_agent.runtime.hitl import sync_rejection
+
+        await sync_rejection(service, run_id, command.wait_id, context)
     response.headers["Cache-Control"] = "no-store"
     return receipt
 

@@ -418,6 +418,7 @@ def project_sources(store, response, context, *, live_since=None):
     denied_status = {}
     unavailable = set()
     search_runs = set()
+    transient_only = set()
     visible = []
     with Session(store.engine) as tx:
         for packet in value["packets"]:
@@ -432,6 +433,8 @@ def project_sources(store, response, context, *, live_since=None):
                     statuses[identifier] = run.public_view["run"]
                     message = assistant_message(tx, identifier)
                     refs = (message.source_refs if message else None) or []
+                    if refs and all(r.get("kind") == "transient" for r in refs):
+                        transient_only.add(identifier)
                     try:
                         decisions[identifier] = allows(
                             store, context, refs, live_since=live_since, raise_unavailable=True
@@ -511,6 +514,19 @@ def project_sources(store, response, context, *, live_since=None):
 
                         hydrated = search_event(hydrated)
                     packet["event"] = hydrated
+                elif (
+                    not allowed
+                    and identifier in transient_only
+                    and identifier not in unavailable
+                    and event["type"] == "view.upsert"
+                    and payload["kind"] == "execution.node"
+                    and payload["value"].get("mcpApp")
+                    and payload["value"]["status"] == "completed"
+                ):
+                    # 临时结果过期只保留安全的卡片入口。每次打开重新鉴权，不补取节点明细和历史结果。
+                    from compass_agent.runtime.public_visibility import public_event
+
+                    packet["event"] = public_event(event, details=False)
                 elif not allowed and event["type"] not in {"run.upsert", "message.upsert"}:
                     if response.mode == "snapshot":
                         continue

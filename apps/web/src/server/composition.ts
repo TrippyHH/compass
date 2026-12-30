@@ -113,6 +113,41 @@ function bindUseCases(client: SqlClient) {
     }),
     access: createAccessService({ ...direct, newId: randomUUID }),
     models: { authorize: createModelAuthorizer(context) },
+    // 网关委托只从数据库的当前成员与工作区授权派生，浏览器不能自报角色。
+    authorizeGateway: async (
+      token: string,
+      scope: { tenantId: string; workspaceId: string },
+      mode: "audit" | "export" | "manage" | "app",
+      board: boolean,
+    ) => {
+      const actor = await context.identity.requireActor(token);
+      const current = await context.access.current(actor, scope.tenantId);
+      const space = await context.access.workspace(scope.tenantId, scope.workspaceId);
+      if (space.status !== "active" || space.tenantId !== scope.tenantId)
+        throw new ApplicationError("forbidden", "工作区不可用");
+      const admin = current.role === "admin";
+      if (mode === "app") {
+        requirePermission(current, "module.analysis", scope);
+        requirePermission(current, "module.plugins", scope);
+        if (board) requirePermission(current, "module.boards", scope);
+      } else if (mode === "manage") {
+        requirePermission(current, "module.admin.capabilities", scope);
+        if (!admin) throw new ApplicationError("forbidden", "仅管理员可治理网关");
+      } else {
+        requirePermission(current, "module.admin.security", scope);
+        requirePermission(current, "audit.read", scope);
+        // 网关审计员可以导出本空间网关日志。Web 审计仍单独检查 audit.export。
+        if (mode === "export" && current.workspaceRoles?.get(scope.workspaceId) !== "auditor")
+          requirePermission(current, "audit.export", scope);
+      }
+      return {
+        ...scope,
+        userId: actor.userId,
+        roles: [admin ? "admin" : (current.workspaceRoles?.get(scope.workspaceId) ?? "viewer")],
+        scopes:
+          mode === "app" ? ["tools"] : mode === "manage" ? ["tools", "manage", "audit"] : ["audit"],
+      };
+    },
     queries,
     db: client,
   };
@@ -194,6 +229,15 @@ export async function authorizeRuntime(
       ...(capabilityGrants
         ? {
             capabilityGrants: {
+              ...(process.env.MCP_GATEWAY_URL
+                ? {
+                    actorRoles: [
+                      current.role === "admin"
+                        ? "admin"
+                        : (current.workspaceRoles?.get(scope.workspaceId) ?? "viewer"),
+                    ],
+                  }
+                : {}),
               analysis: allowed(current, "module.analysis", scope),
               boards: allowed(current, "module.boards", scope),
               reports: allowed(current, "module.reports", scope),

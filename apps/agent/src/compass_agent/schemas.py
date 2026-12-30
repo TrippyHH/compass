@@ -1112,6 +1112,14 @@ class ExecutionDetail(RunContractModel):
     output: str | None = Field(default_factory=lambda: None, max_length=32 * 1024)
 
 
+class McpAppRef(RunContractModel):
+    server_slug: str = Field(alias="serverSlug", max_length=80)
+    resource_uri: str = Field(alias="resourceUri", max_length=160)
+    title: str = Field(max_length=100)
+    initial_args: dict[str, Any] = Field(alias="initialArgs")
+    trace_id: str = Field(alias="traceId", max_length=100)
+
+
 class RunExecutionNode(RunContractModel):
     """Execution snapshot with optional detail for currently authorized viewers."""
 
@@ -1137,6 +1145,7 @@ class RunExecutionNode(RunContractModel):
     scheduling: Literal["sequential", "parallel"] | None = Field(default_factory=lambda: None)
     depends_on: list[RunUUID] = Field(default_factory=list, alias="dependsOn", max_length=16)
     display: ExecutionDisplay = Field(default_factory=ExecutionDisplay)
+    mcp_app: McpAppRef | None = Field(default_factory=lambda: None, alias="mcpApp")
     detail: ExecutionDetail | None = Field(default_factory=lambda: None)
 
     @model_validator(mode="after")

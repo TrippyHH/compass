@@ -13,6 +13,7 @@ from pydantic import TypeAdapter
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from compass_agent.execution_context import BoundaryYield as BoundaryYield
 from compass_agent.execution_context import execution_scope
 from compass_agent.models.errors import ModelError
 from compass_agent.runtime.entities import (
@@ -34,10 +35,6 @@ if TYPE_CHECKING:
     from compass_agent.context_runtime.optimizer import Optimizer
 
 logger = logging.getLogger(__name__)
-
-
-class BoundaryYield(BaseException):
-    """A root call and its worker receipt committed; return at this recovery boundary."""
 
 
 class RecoveryStop(BaseException):

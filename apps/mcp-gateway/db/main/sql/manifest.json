@@ -1,0 +1,7 @@
+{
+  "version": "0002",
+  "files": {
+    "bootstrap.sql": "eea0ef906ccfd7e2b1a6318c4e7e88c0b84756c8211db80a601995929d5d24e7",
+    "upgrades/0001__0002.sql": "ed5f593b8dc0952260879e6bbdd65e991945fe4cd18f30f84c7ddbfbf26650db"
+  }
+}

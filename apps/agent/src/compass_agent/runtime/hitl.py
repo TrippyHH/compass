@@ -620,3 +620,28 @@ class HumanDecisions:
                 tx, context, command.request_id, "reconcile", payload, session.id, run.id, result
             )
             return result
+
+
+# 只在本地已提交拒绝决定后通知网关。重复投递仍须使用同一条加密提案。
+async def sync_rejection(service, run_id, wait_id, context):
+    import asyncio
+
+    from compass_agent.settings import get_settings
+    from compass_agent.tools.mcp.gateway_bridge import Gateway
+
+    def load():
+        with Session(service.store.engine) as tx:
+            wait = tx.get(AgentWait, wait_id)
+            if wait and wait.run_id == run_id and wait.status == "rejected":
+                return service.store.private.open(run_id, "proposal", wait.private_proposal).get(
+                    "gatewayApproval"
+                )
+
+    if not get_settings().mcp_gateway_url or not (item := await asyncio.to_thread(load)):
+        return
+    grants = await service.access.capabilities(context)
+    gateway = Gateway(context, run_id, grants.get("actorRoles", []))
+    try:
+        await gateway.send(f"/internal/v1/approvals/{item['id']}/decide", {"decision": "rejected"})
+    finally:
+        await gateway.close()

@@ -1,0 +1,9 @@
+{
+  "extends": ["//"],
+  "tasks": {
+    "dev": {
+      "passThroughEnv": ["MCP_GATEWAY_*", "AGENT_API_URL", "COMPASS_AGENT_SERVICE_TOKEN", "PORT"]
+    },
+    "test:integration": { "passThroughEnv": ["MCP_GATEWAY_*"] }
+  }
+}

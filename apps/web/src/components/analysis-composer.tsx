@@ -74,6 +74,14 @@ export function AnalysisComposer({
   const [attachments, setAttachments] = useState<ComposerAttachment[]>([]);
   const [attachmentError, setAttachmentError] = useState("");
   const [question, setQuestion] = useState("");
+  useEffect(() => {
+    const append = (e: Event) => {
+      const note = (e as CustomEvent<string>).detail;
+      setQuestion((previous) => [previous, note].filter(Boolean).join("\n"));
+    };
+    window.addEventListener("compass:gateway-note", append);
+    return () => window.removeEventListener("compass:gateway-note", append);
+  }, []);
   const workflowPrefilled = useRef(false);
   const workflowName = workflow?.name;
   const prefillWorkflow = useCallback(

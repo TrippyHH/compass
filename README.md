@@ -74,7 +74,7 @@ pnpm test:tooling    # 验证任务转发、工具链隔离与 Turbo 依赖图
 
 完整工程初次安装后先运行 `pnpm setup`；只开发 home 无需此步骤。数据库相关任务和网络 smoke 不缓存；构建和静态测试缓存包含实际工具链版本，Python 版本指纹仅影响三个 Python app、数据准备工具与契约任务。开发任务使用 `.env`，缓存任务不加载 `.env`。Web 的 build / typecheck 通过 Turbo 依赖根 contracts 任务；home 不触发契约生成。契约生成无需数据库、模型密钥或运行中的 API。
 
-数据归属与 SQL 迁移遵循 [全项目规范](docs/database-migrations.md)：Web / BFF 负责账户、权限与通用配置等工程 CRUD；Agent 负责推理运行及相关状态；各 app 按逻辑数据库独立管理迁移、完整 SQL 与增量交付。Web 与 Agent 分别使用独立迁移、运行角色和 SQL 交付，见 [web/main](apps/web/db/main/README.md) 与 [agent/main](apps/agent/db/main/README.md)。`pnpm db:migrate` 会运行 Web 与 Agent 已登记迁移；用 `-F web` 或 `-F agent` 明确选择目标。
+数据归属与 SQL 迁移遵循 [全项目规范](docs/database-migrations.md)：Web / BFF 负责账户、权限与通用配置等工程 CRUD；Agent 负责推理运行及相关状态；各 app 按逻辑数据库独立管理迁移、完整 SQL 与增量交付。Web 与 Agent 分别使用独立迁移、运行角色和 SQL 交付，见 [web/main](apps/web/db/main/README.md) 与 [agent/main](apps/agent/db/main/README.md)。`pnpm db:migrate` 会运行 Web、Agent 和已配置的 [MCP 网关](apps/mcp-gateway/README.md) 迁移。用 `-F web`、`-F agent` 或 `-F mcp-gateway` 明确选择目标。
 
 编码风格与排除范围见 [编码规范](docs/coding-style.md)：前端使用 ESLint + Prettier，Python 使用 Ruff，跨编辑器使用 EditorConfig。以 Compass 根目录打开 VS Code / Cursor 并安装推荐扩展后，保存时自动格式化；仅开发前端可使用 `pnpm format:frontend`，无需 Python。
 

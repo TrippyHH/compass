@@ -1,0 +1,48 @@
+{
+  "lesson": 31,
+  "title": "第 31 课代码设计附录：网关拦截管道、只追加审计 DDL 与 MCP App 宿主",
+  "subtitle": "供架构评审核对的四组核心代码骨架：静态质量与防投毒扫描、七步治理管道、L3 行锁防重放状态机、Agent OBO 桥接与 Web 沙箱宿主。",
+  "brand": "Compass",
+  "label": "代码设计附录 · 设计示意",
+  "topics": ["TypeScript 骨架", "PostgreSQL 权限", "Python 桥接", "React 沙箱宿主"],
+  "source": "../CODE_DESIGN.md",
+  "guide": "code-guide.md",
+  "output": "../CODE_DESIGN.html",
+  "code": {
+    "quality_scanner": {
+      "file": "../CODE_DESIGN.md",
+      "contains": "export function evaluateStaticToolQuality",
+      "language": "typescript"
+    },
+    "governance_pipeline": {
+      "file": "../CODE_DESIGN.md",
+      "contains": "export async function executeGovernedToolCall",
+      "language": "typescript"
+    },
+    "hitl_proposals": {
+      "file": "../CODE_DESIGN.md",
+      "contains": "export async function acquireOrCreateHitlProposal",
+      "language": "typescript"
+    },
+    "ssrf_policy": {
+      "file": "../CODE_DESIGN.md",
+      "contains": "export function createPinnedLookup",
+      "language": "typescript"
+    },
+    "gateway_sql": {
+      "file": "../CODE_DESIGN.md",
+      "contains": "CREATE TABLE gateway.tool_audit_log",
+      "language": "sql"
+    },
+    "agent_bridge": {
+      "file": "../CODE_DESIGN.md",
+      "contains": "def sign_gateway_obo_token",
+      "language": "python"
+    },
+    "mcp_app_host": {
+      "file": "../CODE_DESIGN.md",
+      "contains": "export function McpAppHostCard",
+      "language": "tsx"
+    }
+  }
+}

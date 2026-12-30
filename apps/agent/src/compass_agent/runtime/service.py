@@ -418,6 +418,7 @@ class RunService(RuntimeTurn):
             journal.model_selection = command.selection.model_dump(mode="json", by_alias=True)
 
     async def _discover_tools(self, context, control, journal):
+        grants = {}
         binding = getattr(journal, "context_binding", None)
         if binding:
             grants = await journal.capabilities() if journal.capabilities else {}
@@ -431,9 +432,14 @@ class RunService(RuntimeTurn):
                 return None
         if binding and binding.get("answerProtocol") == 3:
             selected = set(journal.tool_selection.get("mcpServerIds", []))
-            if journal.scheduled:
-                return None
+            from compass_agent.settings import get_settings
             from compass_agent.tools.mcp.repository import owner_key
+
+            gateway = bool(
+                not selected and get_settings().mcp_gateway_url and grants.get("actorRoles")
+            )
+            if journal.scheduled and not gateway:
+                return None
 
             # 默认集合只影响工具发现，不能冒充显式选择而阻断闲聊直出。
             repo = getattr(self.tool_loader, "repository", None)
@@ -441,19 +447,31 @@ class RunService(RuntimeTurn):
                 repo = repo()
             modes = (
                 await asyncio.to_thread(load_modes, owner_key(context))
-                if (load_modes := getattr(repo, "load_enabled_modes", None))
+                if not journal.scheduled
+                and (load_modes := getattr(repo, "load_enabled_modes", None))
                 else {}
             )
             journal.mcp_loading_modes = modes
             journal.default_mcp_server_ids = set(modes) if not selected else set()
             selected = selected or journal.default_mcp_server_ids
-            if not selected:
+            if not selected and not gateway:
                 return None
-            return await control.perform(
+            run = await control.perform(
                 lambda: self.tool_loader.discover(
                     context, control, defer_catalog_limit=True, selected_connections=selected
                 )
             )
+            if gateway and run:
+                from compass_agent.tools.mcp.gateway_bridge import attach
+
+                try:
+                    await control.perform(
+                        lambda: attach(run, context, journal, grants["actorRoles"])
+                    )
+                except BaseException:
+                    await run.close()
+                    raise
+            return run
         options = (
             {"defer_catalog_limit": True}
             if self.schedules and journal and journal.schedule_tools

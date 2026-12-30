@@ -468,6 +468,14 @@ export function createQueryService({ context: ctx, digest, newId }: Dependencies
           const access = await ctx.access.current(actor, tenantId!);
           const exportIds = allowedWorkspaceIds(access, ["audit.read", "audit.export"]);
           pageData.canExportAudit = exportIds === null || exportIds.length > 0;
+          if (pageScope.workspaceId) {
+            pageData.canExportGatewayAudit =
+              access.workspaceRoles?.get(pageScope.workspaceId) === "auditor" ||
+              allowed(access, "audit.export", {
+                tenantId: tenantId!,
+                workspaceId: pageScope.workspaceId,
+              });
+          }
           break;
         }
       }
