@@ -37,9 +37,24 @@ NEGATIVE = re.compile(
 
 async def execute(name, client, ctx, args):
     if name == "memory_save":
-        item = await client.save(ctx.run_id, **args)
+        from compass_agent.execution_context import current_execution
+
+        # 回放时也使用首次受理时间。来源和时间由日志提供，模型无权构造。
+        journal = current_execution.get()
+        origin = {}
+        if journal and journal.run_id == ctx.run_id:
+            origin = {
+                "source_session_id": str(journal.session_id),
+                "reference_time": journal.accepted_at.isoformat(),
+            }
+        item = await client.save(ctx.run_id, **origin, **args)
+        operation = item.get("operation", "ADD")
         return {
-            "saved": True,
+            "saved": operation != "NOOP",
+            "operation": operation,
+            "version": item.get("version", 1),
+            "superseded_id": item.get("superseded_id"),
+            "rejected_reason": item.get("rejected_reason"),
             "memory_id": str(UUID(item["id"])),
             "valid_to": item.get("valid_to") or "",
         }
@@ -68,7 +83,7 @@ async def execute(name, client, ctx, args):
         identifier = choices[0]["id"]
     result = await client.forget(identifier)
     ids = [identifier] if result.get("deleted") is True else []
-    return {"deleted_count": len(ids), "deleted_ids": ids}
+    return {"deleted_count": len(ids), "deleted_ids": ids, "restored_id": result.get("restored_id")}
 
 
 def build(name, description, properties, required, client, question):
@@ -105,6 +120,8 @@ def build(name, description, properties, required, client, question):
         if ctx.caller != "model" or MemoryClientScope.from_context(ctx.trusted) != client.scope:
             raise ToolRejected("permission_denied")
         if writing:
+            if args.get("scope_level", "user") != "user":
+                raise ToolRejected("permission_denied")
             rule = SAVE if name == "memory_save" else FORGET
             if not rule.search(question) or NEGATIVE.search(question):
                 raise ToolRejected("permission_denied")
@@ -112,9 +129,12 @@ def build(name, description, properties, required, client, question):
                 # 弱召回不能扩大用户实际指定的删除范围。
                 if args["query"].strip().casefold() not in question.casefold():
                     raise ToolRejected("permission_denied")
-            if args.get("scope_level") == "workspace" and not re.search(
-                "工作区|共享|团队", question
-            ):
+            from compass_agent.execution_context import current_execution
+
+            if getattr(current_execution.get(), "memory_response_mode", None) in {
+                "refuse",
+                "handoff",
+            }:
                 raise ToolRejected("permission_denied")
 
     async def invoke(args, ctx):

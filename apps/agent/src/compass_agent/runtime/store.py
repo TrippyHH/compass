@@ -485,13 +485,21 @@ class RuntimeStore:
             settings = self.source_settings
             if (
                 not schedule
-                and not goal_round
                 and context.purpose == "chat"
                 and config["contextRuntime"].get("answerProtocol") == 3
                 and settings.memory_api_url
                 and settings.memory_internal_token
             ):
-                config["contextRuntime"]["memory"] = True
+                from compass_agent.promptops.reader import PromptReader
+
+                binding = config["contextRuntime"]
+                # 自动轮只允许验收完成后归档。不能把系统的“继续推进”视作本人授权写入。
+                binding["memoryGoal" if goal_round else "memory"] = True
+                published = PromptReader.published_paths(tx, binding["generation"])
+                binding["memoryPrompts"] = {
+                    "support/memory/extract-run.md",
+                    "shared/fragments/memory-policy.md",
+                }.issubset(published)
             from compass_agent.semantic.client import enabled, pin_manifest
 
             if search_enabled:
@@ -974,6 +982,9 @@ class RuntimeStore:
                 for v in tx.scalars(select(AgentArtifact.id).where(AgentArtifact.run_id == run.id))
             ]
             self.outbox(tx, session, run, [*events, {"type": "message.upsert", "payload": value}])
+
+        # 取消可能在模型完成和提交之间到达，调用方必须使用最终提交状态。
+        return status
 
     def record_active_time(self, run_id, epoch, duration_ms):
         with self.transaction() as tx:

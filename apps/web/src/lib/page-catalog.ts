@@ -109,7 +109,7 @@ group("personal", "个人设置", "self", undefined, [
   ["profile", "个人信息", "settings/profile", "implemented"],
   ["sessions", "本人会话", "settings/sessions", "implemented"],
   ["notifications", "通知与偏好", "settings/notifications", "implemented"],
-  ["my-memory", "我的记忆", "settings/memory"],
+  ["my-memory", "我的记忆", "settings/memory", "implemented"],
 ]);
 group("guide", "体验指南", "self", undefined, [
   ["guide", "设计体系与体验指南", "guide", "implemented"],

@@ -14,11 +14,15 @@ from sqlalchemy import create_engine
 from sqlalchemy.engine import URL, make_url
 
 ROOT = Path(__file__).resolve().parents[1] / "db/main"
-HEAD = "0001_memory_foundation"
+BASE = "0001_memory_foundation"
+HEAD = "0002_write_pipeline_evolution"
 MIGRATOR = "compass_memory_migrator"
 RUNTIME = "compass_memory_runtime"
 MARK = "compass:memory/main"
-FILES = [ROOT / "sql/bootstrap.sql", ROOT / f"sql/upgrades/0000__{HEAD}.sql"]
+FILES = {
+    "0000": ROOT / "sql/bootstrap.sql",
+    BASE: ROOT / f"sql/upgrades/{BASE}__{HEAD}.sql",
+}
 
 
 def connection(name: str) -> URL:
@@ -95,20 +99,20 @@ def config() -> Config:
     return cfg
 
 
-def delivery(write=False) -> str:
+def delivery(start="0000", write=False) -> str:
     cfg = config()
-    command.upgrade(cfg, HEAD, sql=True)
+    command.upgrade(cfg, HEAD if start == "0000" else f"{start}:{HEAD}", sql=True)
     assert isinstance(cfg.output_buffer, io.StringIO)
     script = (
         "\n".join(line.rstrip() for line in cfg.output_buffer.getvalue().strip().splitlines())
         + "\n"
     )
-    for file in FILES:
-        if write:
-            file.parent.mkdir(parents=True, exist_ok=True)
-            file.write_text(script, encoding="utf8", newline="\n")
-        elif not file.exists() or file.read_text(encoding="utf8") != script:
-            raise ValueError("Memory SQL 交付漂移，请运行 db:sql")
+    file = FILES[start]
+    if write:
+        file.parent.mkdir(parents=True, exist_ok=True)
+        file.write_text(script, encoding="utf8", newline="\n")
+    elif not file.exists() or file.read_text(encoding="utf8") != script:
+        raise ValueError("Memory SQL 交付漂移，请运行 db:sql")
     return script
 
 
@@ -121,7 +125,8 @@ def run() -> None:
     parser.add_argument("--to")
     args = parser.parse_args()
     if args.action in {"sql", "sql:check"}:
-        delivery(args.action == "sql")
+        for start in FILES:
+            delivery(start, args.action == "sql")
         return
     url = target()
     if args.action == "provision":
@@ -140,19 +145,23 @@ def run() -> None:
         if args.action == "migrate":
             command.upgrade(cfg, HEAD)
         elif args.action == "downgrade":
-            if args.to != "base":
-                raise ValueError("降级需要显式指定 --to base")
-            command.downgrade(cfg, "base")
+            if args.to not in {"base", BASE}:
+                raise ValueError("请明确指定需要回退的版本")
+            command.downgrade(cfg, args.to)
         else:
-            if args.start not in {"empty", "0000"} or args.to != HEAD:
+            start = {"empty": "0000", "0001": BASE}.get(args.start, args.start)
+            if start not in FILES or args.to != HEAD:
                 raise ValueError("无此迁移区间")
-            script = delivery()
+            script = delivery(start)
+            current = ["0000"]
             if db.exec_driver_sql("SELECT to_regclass('public.alembic_version')").scalar():
-                if db.exec_driver_sql(
-                    "SELECT version_num FROM public.alembic_version"
-                ).scalars().all() == [HEAD]:
-                    print("already_applied")
-                    return
+                current = list(
+                    db.exec_driver_sql("SELECT version_num FROM public.alembic_version").scalars()
+                )
+            if current == [HEAD]:
+                print("already_applied")
+                return
+            if current != [start]:
                 raise ValueError("起始版本不匹配")
             # 外层已在事务锁内，剥除离线脚本自己的事务边界，避免提前释放锁。
             db.exec_driver_sql(script.strip().removeprefix("BEGIN;").removesuffix("COMMIT;"))

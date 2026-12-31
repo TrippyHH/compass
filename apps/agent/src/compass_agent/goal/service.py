@@ -102,6 +102,9 @@ def apply(journal, context, request, grant):
                     entries,
                     ledger.visible(store, context.trusted, entries, journal.epoch),
                 )
+                if result["accepted"]:
+                    # 记录真正通过验收的轮次。慢任务即使晚于终轮执行，也不能把中间结果当作结论。
+                    goal.runtime_state = {**goal.runtime_state, "completedRunId": str(run.id)}
             else:
                 controller.transition(goal, "blocked", "needs_user_decision")
                 goal.runtime_state = {**goal.runtime_state, "reason": request.reason}
@@ -113,6 +116,7 @@ def apply(journal, context, request, grant):
         )
         save_private(store, tx, run, token, result, None)
     journal.goal_bound = True
+    journal.memory_goal_id = UUID(result["goalId"])
     return result
 
 

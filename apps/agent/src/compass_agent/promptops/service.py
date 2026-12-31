@@ -553,6 +553,10 @@ def release_plan(tx, pointer, data):
         from compass_agent.promptops.layout import asset_path
         from compass_agent.promptops.starter_catalog import starter_usages
 
+        # 旧代次尚无记忆提示词。读取时有内置策略兜底，恢复历史发布不应被新增文件阻塞。
+        required.difference_update(
+            {"shared/fragments/memory-policy.md", "support/memory/extract-run.md"}
+        )
         optional = optional_showcase_paths()
         required_starters = {asset_path(p) for p in starter_usages() if p not in optional}
         required.difference_update({asset_path(p) for p in optional} - required_starters)

@@ -45,8 +45,35 @@
   {
     "title": "第 24 课 · 动态上下文选择与压缩",
     "suggestions": [
-      { "label": "一万行渠道日报，先看前五行", "path": "analysis/channel-daily-preview.md" },
-      { "label": "两班退款记录，怎么交给下一班？", "path": "analysis/refund-handover.md" }
+      {
+        "label": "一万行渠道日报，先看前五行",
+        "path": "analysis/channel-daily-preview.md"
+      },
+      {
+        "label": "两班退款记录，怎么交给下一班？",
+        "path": "analysis/refund-handover.md"
+      }
+    ]
+  },
+  {
+    "title": "第 33 课 · 分层记忆抽取与存储架构",
+    "suggestions": [
+      {
+        "label": "记住初始偏好与年底前例外",
+        "path": "analysis/lesson33-save-v1.md"
+      },
+      {
+        "label": "变更汇报偏好并查看撤销入口",
+        "path": "analysis/lesson33-supersede-v2.md"
+      },
+      {
+        "label": "查证华东毛利变化的原因",
+        "path": "analysis/lesson33-async-extract.md"
+      },
+      {
+        "label": "这次看全国大盘",
+        "path": "analysis/lesson33-priority-guard.md"
+      }
     ]
   }
 ]

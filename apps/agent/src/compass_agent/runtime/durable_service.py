@@ -238,6 +238,7 @@ class DurableRuntime:
             )
         self.owner = None
         self.tasks: dict[UUID, asyncio.Task] = {}
+        self.memory_tasks: set[asyncio.Task] = set()
         self.pending_starts = {}
         self.controls = {}
         self.sinks: dict[UUID, ProgressSink] = {}
@@ -673,6 +674,7 @@ class DurableRuntime:
                 )
                 await asyncio.to_thread(journal.artifact, ref, content)
             await sink.flush()
+            committed = None
             if result.status == "waiting":
                 await asyncio.to_thread(
                     self.hitl.wait,
@@ -715,7 +717,7 @@ class DurableRuntime:
                             answer, citations = partial.final_answer, partial._citations
                         except (ValueError, ModelError):
                             answer = None
-                await asyncio.to_thread(
+                committed = await asyncio.to_thread(
                     self.store.finish,
                     run_id,
                     epoch,
@@ -727,6 +729,14 @@ class DurableRuntime:
                     citations=citations,
                 )
             await self.publisher.flush(run_id)
+            if committed == "completed" and journal.memory_inputs and not self.closing:
+                from compass_agent.memory.extractor import capture, dispatch
+
+                selected, route, state = journal.memory_inputs
+                event = capture(selected, route, state, result, journal)
+                journal.memory_inputs = None
+                if event:
+                    dispatch(self, executor.models, context, journal.memory_client, event)
         except BoundaryYield:
             pass
         except RecoveryStop as stop:
@@ -846,6 +856,10 @@ class DurableRuntime:
             for task in pending:
                 task.cancel()
             await asyncio.gather(*pending, return_exceptions=True)
+        # 后台任务不延长关机，也不能在数据库连接池关闭后继续写入。
+        for job in self.memory_tasks:
+            job.cancel()
+        await asyncio.gather(*self.memory_tasks, return_exceptions=True)
         await self.streams.close()
         if self.owner is not None:
             if not self.owner.invalidated:

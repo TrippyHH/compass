@@ -106,7 +106,7 @@ pnpm deploy:down       # 停止整个 Compose 项目，保留数据卷与镜像
 | [apps/home](apps/home/README.md)     | 独立产品官网与课程指南，Next.js / React / TypeScript / shadcn/ui，端口 8101 |
 | [apps/web](apps/web/README.md)       | Next.js App Router、页面、BFF、生成类型与网络响应校验                       |
 | [apps/agent](apps/agent/README.md)   | FastAPI、运行相关数据、应用迁移及三天演示样本                               |
-| [apps/memory](apps/memory/README.md) | FastAPI 独立记忆服务，管理偏好、业务例外、检索和软删除                      |
+| [apps/memory](apps/memory/README.md) | FastAPI 独立记忆服务，个人记忆写入、检索、版本撤销与提炼设置                |
 | [packages](packages/README.md)       | 共享包准入规则；达到两个 app 消费时才提取                                   |
 | [contracts](contracts/README.md)     | 从 API DTO 生成的版本化网络契约                                             |
 | [data](data/README.md)               | 已验收学员数据、Git LFS 压缩包与初始化说明                                  |

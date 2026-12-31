@@ -2,21 +2,28 @@
 
 import os
 import re
-from datetime import timedelta
+from datetime import UTC, datetime
 from uuid import UUID
 
 import psycopg
+from fastapi import HTTPException
 from psycopg.rows import dict_row
 from psycopg.types.json import Jsonb
 
-from .contracts import MID_TERM, Item, Preload, Results, Saved, Search, Write
+from .contracts import MID_TERM, Edit, Filters, Item, Preload, Results, Saved, Search, Write
+from .pipeline import conflict_candidates, content_hash, decide_conflict, normalize_tags, window
 
 COLUMNS = """id, memory_type, memory_tier, scope_level, content, entity_tags,
-source_run_id, valid_from, valid_to, status"""
-# 每一种召回路径（包括最近兜底）都从同一授权集合出发。时间窗取左闭右开。
-VISIBLE = """tenant_id=%(tenant)s AND workspace_id=%(workspace)s
- AND (scope_level='workspace' OR user_id=%(user)s)
- AND status='active' AND valid_from<=now() AND (valid_to IS NULL OR now()<valid_to)"""
+source_run_id, source_session_id, valid_from, valid_to, status,version,source_type,confidence,
+evidence_snippet,updated_at"""
+OWNER = """tenant_id=%(tenant)s AND workspace_id=%(workspace)s AND
+    user_id=%(user)s AND scope_level='user'"""
+SETTINGS = """tenant_id=%(tenant)s AND workspace_id=%(workspace)s AND user_id=%(user)s"""
+# 每种召回都用左闭右开的有效窗。排队等锁的事务可能早于前一版生效。
+# 使用取得锁之后的语句时钟，避免 transaction_timestamp() 让刚提交的新版本“不可见”。
+ACTIVE = """status='active' AND valid_from<=statement_timestamp()
+    AND (valid_to IS NULL OR statement_timestamp()<valid_to)"""
+VISIBLE = OWNER + " AND " + ACTIVE
 
 
 def connect():
@@ -34,39 +41,161 @@ def ready() -> bool:
           SELECT current_user='compass_memory_runtime'
           AND EXISTS(SELECT 1 FROM pg_extension WHERE extname='vector')
           AND to_regclass('public.memory_items') IS NOT NULL
+          AND to_regclass('public.memory_user_settings') IS NOT NULL
           AND (SELECT array_agg(version_num::text) FROM public.alembic_version)
-            = ARRAY['0001_memory_foundation'] AS ready
+            = ARRAY['0002_write_pipeline_evolution'] AS ready
         """).fetchone()
         return bool(result and result["ready"])
 
 
-def save(scope: dict[str, str], body: Write) -> Saved:
-    mid = body.memory_type in MID_TERM
-    defaulted = mid and not body.valid_days
-    days = 60 if defaulted else body.valid_days
+def lock_owner(db, scope):
+    # 所有入口统一按主体串行化。否则两个同时到达的请求都可能看不到彼此的新版本。
+    db.execute(
+        "SELECT pg_advisory_xact_lock(hashtextextended(%s,0))",
+        (str((scope["tenant"], scope["workspace"], scope["user"])),),
+    )
+
+
+def settings(scope, enabled=None):
     with connect() as db:
+        if enabled is not None:
+            lock_owner(db, scope)
+            db.execute(
+                """
+            INSERT INTO public.memory_user_settings(tenant_id,
+                workspace_id,user_id,auto_extract_enabled)
+            VALUES(%(tenant)s,%(workspace)s,%(user)s,%(enabled)s)
+            ON CONFLICT(tenant_id,workspace_id,user_id) DO UPDATE SET
+            auto_extract_enabled=excluded.auto_extract_enabled,updated_at=statement_timestamp()
+            """,
+                {**scope, "enabled": enabled},
+            )
+        return read_settings(db, scope)
+
+
+def read_settings(db, scope):
+    return db.execute(
+        f"""SELECT auto_extract_enabled,updated_at FROM
+            public.memory_user_settings WHERE {SETTINGS}""",
+        scope,
+    ).fetchone() or {"auto_extract_enabled": True, "updated_at": None}
+
+
+def receipt(row, operation, defaulted=False, previous=None, reason=None):
+    return Saved(
+        **{k: row[k] for k in Item.model_fields},
+        operation=operation,
+        superseded_id=previous,
+        default_ttl_applied=defaulted,
+        rejected_reason=reason,
+    )
+
+
+def save(scope: dict[str, str], body: Write) -> Saved:
+    digest = content_hash(body.content)
+    key = body.idempotency_key
+    if not key and body.source_run_id:
+        key = content_hash(
+            str(
+                (
+                    scope["tenant"],
+                    scope["workspace"],
+                    scope["user"],
+                    body.source_run_id,
+                    body.memory_type,
+                    digest,
+                )
+            )
+        )
+    implicit = body.source_type.startswith("implicit")
+    args = {**scope, "key": key, "digest": digest, "kind": body.memory_type}
+    with connect() as db:
+        lock_owner(db, scope)
+        if key:
+            # 键在租户内唯一。不同用户碰巧使用同一键时不返回对方历史数据。
+            db.execute(
+                "SELECT pg_advisory_xact_lock(hashtextextended(%s,1))",
+                (scope["tenant"] + ":" + key,),
+            )
+            existing = db.execute(
+                f"""SELECT {COLUMNS},({OWNER}) AS owned FROM public.memory_items
+                WHERE tenant_id=%(tenant)s AND idempotency_key=%(key)s""",
+                args,
+            ).fetchone()
+            if existing:
+                if not existing["owned"]:
+                    raise HTTPException(403, "forbidden")
+                return receipt(existing, "NOOP", reason="idempotent_replay")
+        if implicit:
+            if not read_settings(db, scope)["auto_extract_enabled"]:
+                raise HTTPException(409, "auto_extract_disabled")
+            blocked = db.execute(
+                f"""SELECT {COLUMNS} FROM public.memory_items WHERE {OWNER}
+                AND content_hash=%(digest)s AND status='deleted'
+                AND invalidated_at>statement_timestamp()-interval '90 days'
+                ORDER BY invalidated_at DESC LIMIT 1""",
+                args,
+            ).fetchone()
+            if blocked:
+                return receipt(blocked, "NOOP", reason="revoked_by_user")
+        # 同文去重优先。非精确命中时按标签与主题匹配决定版本归属。
+        with db.cursor(name="memory_candidates") as cursor:
+            cursor.itersize = 64
+            cursor.execute(
+                f"""SELECT {COLUMNS},content_hash FROM public.memory_items
+                WHERE {VISIBLE} AND memory_type=%(kind)s
+                  AND (%(kind)s<>'decision_trace' OR content_hash=%(digest)s)
+                ORDER BY updated_at DESC,id""",
+                args,
+            )
+            rows = conflict_candidates(body, cursor, digest)
+        operation, previous, why = decide_conflict(body, rows, digest)
+        if operation == "NOOP":
+            return receipt(previous, operation, reason=why)
+        if implicit and (
+            body.confidence < 0.85
+            or body.memory_type not in {"entity_alias", "user_preference", "decision_trace"}
+        ):
+            raise HTTPException(422, "invalid_extraction")
+        try:
+            clock = db.execute("SELECT statement_timestamp() AS instant").fetchone()
+            assert clock
+            start, end, defaulted = window(body, clock["instant"])
+        except (ValueError, OverflowError):
+            raise HTTPException(422, "invalid_window") from None
+        args.update(
+            content=body.content,
+            tier="mid_term" if body.memory_type in MID_TERM else "long_term",
+            start=start,
+            end=end,
+            tags=Jsonb(normalize_tags(body.entity_tags)),
+            run=body.source_run_id,
+            session=body.source_session_id,
+            source=body.source_type,
+            confidence=body.confidence if implicit else 1.0,
+            evidence=body.evidence_snippet,
+            version=previous["version"] + 1 if previous else 1,
+        )
         row = db.execute(
             f"""
-          INSERT INTO public.memory_items (tenant_id,workspace_id,user_id,scope_level,
-              memory_tier,memory_type,content,entity_tags,source_run_id,valid_to)
-          VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,now()+%s::interval) RETURNING {COLUMNS}
-        """,
-            (
-                scope["tenant"],
-                scope["workspace"],
-                scope["user"],
-                body.scope_level,
-                "mid_term" if mid else "long_term",
-                body.memory_type,
-                body.content,
-                Jsonb(body.entity_tags),
-                body.source_run_id,
-                timedelta(days=days) if days else None,
-            ),
+            INSERT INTO public.memory_items (tenant_id,workspace_id,user_id,scope_level,
+              memory_type,memory_tier,content,entity_tags,source_run_id,source_session_id,valid_from,valid_to,
+              source_type,confidence,evidence_snippet,idempotency_key,content_hash,version)
+            VALUES (%(tenant)s,%(workspace)s,%(user)s,'user',%(kind)s,%(tier)s,%(content)s,%(tags)s,
+              %(run)s,%(session)s,%(start)s,%(end)s,%(source)s,%(confidence)s,
+                  %(evidence)s,%(key)s,%(digest)s,%(version)s)
+            RETURNING {COLUMNS}""",
+            args,
         ).fetchone()
-        if not row:
-            raise psycopg.DatabaseError("missing receipt")
-        return Saved(**row, default_ttl_applied=defaulted)
+        assert row
+        if previous:
+            db.execute(
+                f"""UPDATE public.memory_items SET status='superseded',superseded_by=%(new)s,
+                updated_at=statement_timestamp(),invalidated_at=statement_timestamp()
+              WHERE {OWNER} AND id=%(old)s""",
+                {**scope, "new": row["id"], "old": previous["id"]},
+            )
+        return receipt(row, operation, defaulted, previous["id"] if previous else None)
 
 
 def preload(scope: dict[str, str]) -> Preload:
@@ -138,13 +267,138 @@ def search(scope: dict[str, str], body: Search) -> Results:
     return Results(items=[Item(**r) for r in rows])
 
 
-def forget(scope: dict[str, str], item_id: UUID) -> bool:
+def list_items(scope, filters: Filters):
+    params = {**scope, **filters.model_dump()}
+    group = (
+        "status='expired' OR (status='active' AND valid_to<=statement_timestamp())"
+        if filters.status_group == "expired"
+        else ACTIVE
+    )
     with connect() as db:
-        row = db.execute(
+        rows = db.execute(
             f"""
-          UPDATE public.memory_items SET status='deleted', updated_at=now()
-          WHERE {VISIBLE} AND id=%(id)s AND user_id=%(user)s RETURNING id
-        """,
-            {**scope, "id": item_id},
+            SELECT {COLUMNS} FROM public.memory_items WHERE {OWNER} AND ({group})
+            AND (%(memory_type)s='' OR memory_type=%(memory_type)s)
+            AND (%(source_type)s='' OR source_type=%(source_type)s OR
+                 (%(source_type)s='implicit' AND source_type IN ('implicit_run','implicit_goal')))
+            AND (%(tag)s='' OR entity_tags ? %(tag)s)
+            AND (%(q)s='' OR strpos(lower(content),lower(%(q)s))>0)
+            AND (%(source_run_id)s='' OR source_run_id=%(source_run_id)s)
+            ORDER BY updated_at DESC,id LIMIT %(limit)s""",
+            params,
+        ).fetchall()
+        if filters.status_group == "expired":
+            for row in rows:
+                row["status"] = "expired"
+        return Results(items=[Item(**r) for r in rows])
+
+
+def owned(db, scope, item_id):
+    lock_owner(db, scope)
+    row = db.execute(
+        f"""SELECT {COLUMNS} FROM public.memory_items WHERE {OWNER}
+        AND id=%(id)s FOR UPDATE""",
+        {**scope, "id": item_id},
+    ).fetchone()
+    if not row:
+        raise HTTPException(403, "forbidden")
+    if row["status"] in {"superseded", "deleted"}:
+        raise HTTPException(404, "memory_not_found")
+    return row
+
+
+def update_item(scope, item_id, body: Edit):
+    with connect() as db:
+        old = owned(db, scope, item_id)
+        now = datetime.now(UTC)
+        expired = old["status"] == "expired" or (old["valid_to"] and old["valid_to"] <= now)
+        end = body.valid_to if "valid_to" in body.model_fields_set else old["valid_to"]
+        if body.reactivate:
+            if not expired or old["memory_type"] not in MID_TERM or not end or end <= now:
+                raise HTTPException(422, "invalid_renewal")
+        elif expired:
+            raise HTTPException(409, "renew_first")
+        if (end and (end <= now or end <= old["valid_from"])) or (
+            (body.memory_type or old["memory_type"]) in MID_TERM and not end
+        ):
+            raise HTTPException(422, "invalid_window")
+        if not body.model_fields_set.intersection(
+            {"content", "valid_to", "memory_type", "entity_tags"}
+        ):
+            raise HTTPException(422, "empty_edit")
+        content = body.content or old["content"]
+        tags = (
+            normalize_tags(body.entity_tags) if body.entity_tags is not None else old["entity_tags"]
+        )
+        if any("\x00" in tag for tag in tags):
+            raise HTTPException(422, "invalid_tag")
+        params = {
+            **scope,
+            "id": item_id,
+            "content": content,
+            "digest": content_hash(content),
+            "tags": Jsonb(tags),
+            "end": end,
+        }
+        if body.memory_type and body.memory_type != old["memory_type"]:
+            # 类型决定存储层，运行账号不能直接修改类型。改类使用追加版本的同一事务。
+            params.update(run=old["source_run_id"], session=old["source_session_id"])
+            row = db.execute(
+                f"""INSERT INTO public.memory_items(tenant_id,
+                    workspace_id,user_id,scope_level,memory_type,
+                memory_tier,content,content_hash,entity_tags,valid_to,source_type,version,
+                source_run_id,source_session_id)
+                VALUES(%(tenant)s,%(workspace)s,%(user)s,'user',
+                    %(kind)s,%(tier)s,%(content)s,%(digest)s,
+                  %(tags)s,%(end)s,'manual_ui',%(version)s,%(run)s,%(session)s)
+                  RETURNING {COLUMNS}""",
+                {
+                    **params,
+                    "kind": body.memory_type,
+                    "tier": "mid_term" if body.memory_type in MID_TERM else "long_term",
+                    "version": old["version"] + 1,
+                },
+            ).fetchone()
+            assert row
+            db.execute(
+                f"""UPDATE public.memory_items SET status='superseded',superseded_by=%(new)s,
+              updated_at=statement_timestamp(),invalidated_at=statement_timestamp()
+              WHERE {OWNER} AND id=%(id)s""",
+                {**params, "new": row["id"]},
+            )
+        else:
+            row = db.execute(
+                f"""UPDATE public.memory_items SET content=%(content)s,content_hash=%(digest)s,
+              entity_tags=%(tags)s,valid_to=%(end)s,status='active',
+                  source_type='manual_ui',confidence=1,
+              updated_at=statement_timestamp(),invalidated_at=NULL WHERE {OWNER}
+                  AND id=%(id)s RETURNING {COLUMNS}""",
+                params,
+            ).fetchone()
+            assert row
+        return receipt(row, "UPDATE")
+
+
+def forget(scope: dict[str, str], item_id: UUID):
+    with connect() as db:
+        owned(db, scope, item_id)
+        args = {**scope, "id": item_id}
+        db.execute(
+            f"""UPDATE public.memory_items SET status='deleted',
+                invalidated_at=statement_timestamp(),updated_at=statement_timestamp()
+            WHERE {OWNER} AND id=%(id)s""",
+            args,
+        )
+        # 只恢复直接前驱。仍处于过去有效窗的旧条目不会重新进入预加载。
+        prior = db.execute(
+            f"""UPDATE public.memory_items SET status='active',superseded_by=NULL,
+              invalidated_at=NULL,updated_at=statement_timestamp() WHERE {OWNER}
+                  AND status='superseded' AND superseded_by=%(id)s RETURNING id""",
+            args,
         ).fetchone()
-        return row is not None
+        return {
+            "deleted": True,
+            "deleted_ids": [item_id],
+            "deleted_count": 1,
+            "restored_id": prior["id"] if prior else None,
+        }

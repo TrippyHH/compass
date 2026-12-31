@@ -19,14 +19,14 @@ def registration(client, question):
             },
             "scope_level": {
                 "type": "string",
-                "enum": ["user", "workspace"],
-                "description": "默认个人，明确要求共享才使用工作区",
+                "enum": ["user"],
+                "description": "只保存为本人的个人记忆",
             },
             "valid_days": {
                 "type": "integer",
                 "minimum": 0,
                 "maximum": 3650,
-                "description": "有效天数，中期默认 60 天，长期可填 0",
+                "description": "仅用户明确指定天数时填写。季度或年底等相对时间保留在正文中",
             },
             "entity_tags": {
                 "type": "array",

@@ -20,9 +20,9 @@ import type { WorkflowAssetRef } from "@/client/analysis-run";
 import { isModelContract } from "@/contracts/model-contract";
 
 // 记忆按使用者与开放时间区分，已由知识库等模块承接的资产不再重复展示。
+import { MemoryListPage } from "@/features/memory";
 const memoryPreview: Record<string, string> = {
-  "my-memory": "第 33 课（L33）开放个人偏好和业务背景的查看与管理。",
-  "memory-candidates": "第 33 课（L33）开放候选记忆的查看与确认。",
+  "memory-candidates": "个人记忆已在第 33 课（L33）开放，团队候选审批暂未开放。",
   "memory-memories": "第 35 课（L35）开放工作区记忆的审计与治理。",
 };
 
@@ -62,6 +62,7 @@ export function ProductContent({ payload }: { payload: PagePayload }) {
         </div>
       );
   }
+  if (page.id === "my-memory") return <MemoryListPage key={payload.viewKey} />;
   const content =
     (page.section === "boards" || page.section === "reports") && tenantId && workspaceId ? (
       <AssetPage key={payload.viewKey} payload={payload} scope={{ tenantId, workspaceId }} />

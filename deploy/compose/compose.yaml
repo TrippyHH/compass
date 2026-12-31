@@ -96,6 +96,9 @@ services:
       - agent-tool-results:/var/lib/compass/tool-results
       - skills-bundles:/var/lib/compass/skills
     environment:
+      COMPASS_MEMORY_ASYNC_EXTRACT_ENABLED: ${COMPASS_MEMORY_ASYNC_EXTRACT_ENABLED:-true}
+      COMPASS_MEMORY_EXTRACT_MIN_CONFIDENCE: ${COMPASS_MEMORY_EXTRACT_MIN_CONFIDENCE:-0.85}
+      COMPASS_MEMORY_EXTRACT_MAX_ITEMS: ${COMPASS_MEMORY_EXTRACT_MAX_ITEMS:-2}
       MEMORY_API_URL: http://memory:8103
       MEMORY_INTERNAL_TOKEN: &memory-token ${MEMORY_INTERNAL_TOKEN:-compass_memory_local_only}
       COMPASS_SKILLS_BUNDLE_ROOT: /var/lib/compass/skills
@@ -189,6 +192,8 @@ services:
         COMPASS_NPM_REGISTRY: ${COMPASS_NPM_REGISTRY:-https://registry.npmjs.org/}
     environment:
       AGENT_API_URL: http://agent-gateway:8102
+      MEMORY_API_URL: http://memory:8103
+      MEMORY_INTERNAL_TOKEN: *memory-token
       COMPASS_AGENT_SERVICE_TOKEN: ${COMPASS_AGENT_SERVICE_TOKEN:-}
       COMPASS_DEMO_ENABLED: "true"
       WEB_DATABASE_URL: postgresql://compass_web_runtime:compass_web_runtime_local_only@postgres:5432/compass_web

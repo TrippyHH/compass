@@ -1,0 +1,1668 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="description" content="从用户交代偏好到后台归档，查看业务规则、个人记忆页面和四组验收场景。" />
+    <title>个人记忆写入与管理 · 产品设计 · Compass</title>
+    <!-- prettier-ignore -->
+    <style>/* Adapted from the approved lesson 13 reading edition; no product-app dependency. */
+:root {
+  color-scheme: light;
+  --paper: #f9faf7;
+  --surface: #fff;
+  --ink: #172c25;
+  --muted: #5d6b64;
+  --green: #245847;
+  --soft: #edf2eb;
+  --line: #dce4db;
+  --lime: #d7edb4;
+  --mono: "SFMono-Regular", Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+  --sans:
+    -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+}
+* {
+  box-sizing: border-box;
+}
+html {
+  scroll-padding-top: 96px;
+}
+body {
+  margin: 0;
+  color: var(--ink);
+  background: var(--paper);
+  font: 14px/1.9 var(--sans);
+  -webkit-font-smoothing: antialiased;
+}
+button,
+input {
+  font: inherit;
+}
+button,
+summary {
+  cursor: pointer;
+}
+button {
+  touch-action: manipulation;
+}
+a {
+  color: var(--green);
+  text-underline-offset: 4px;
+}
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+summary:focus-visible,
+[tabindex]:focus-visible {
+  outline: 3px solid #598547;
+  outline-offset: 4px;
+}
+svg {
+  display: block;
+}
+.icon {
+  width: 19px;
+  height: 19px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+}
+.skip {
+  position: fixed;
+  z-index: 100;
+  top: -80px;
+  left: 20px;
+  padding: 12px 20px;
+  background: var(--green);
+  color: white;
+}
+.skip:focus {
+  top: 10px;
+}
+.topbar {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  height: 72px;
+  background: rgba(249, 250, 247, 0.97);
+  border-bottom: 1px solid var(--line);
+}
+.topbar-inner {
+  max-width: 1440px;
+  height: 100%;
+  margin: auto;
+  padding: 0 40px;
+  display: flex;
+  align-items: center;
+  gap: 24px;
+}
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  color: var(--ink);
+  font-size: 21px;
+  font-weight: 650;
+  text-decoration: none;
+}
+.brand span {
+  border-left: 1px solid var(--line);
+  padding-left: 16px;
+  color: var(--muted);
+  font: 10px/1.3 var(--mono);
+}
+.top-links {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  font-size: 13px;
+}
+.top-links a {
+  text-decoration: none;
+  color: var(--muted);
+}
+.search-trigger,
+.plain-button,
+.close-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 6px 12px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: white;
+  color: var(--ink);
+  font-size: 12px;
+}
+.close-button {
+  min-width: 44px;
+  font-size: 24px;
+}
+kbd {
+  padding: 4px;
+  border-radius: 3px;
+  background: var(--soft);
+  color: var(--muted);
+  font: 11px var(--mono);
+}
+.reading-progress {
+  position: absolute;
+  bottom: -1px;
+  height: 2px;
+  width: 100%;
+  background: var(--green);
+  transform: scaleX(0);
+  transform-origin: left;
+}
+.hero {
+  max-width: 1200px;
+  margin: auto;
+  padding: 70px 40px 0;
+}
+.eyebrow {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 30px;
+  color: var(--green);
+  font: 11px/1.5 var(--mono);
+  letter-spacing: 0.06em;
+}
+.dash {
+  width: 25px;
+  height: 2px;
+  background: var(--green);
+}
+.hero-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 52px;
+  align-items: center;
+}
+.hero-grid--solo {
+  grid-template-columns: 1fr;
+}
+h1 {
+  margin: 0 0 26px;
+  font-size: clamp(32px, 3.4vw, 50px);
+  line-height: 1.25;
+  letter-spacing: -0.04em;
+  overflow-wrap: anywhere;
+}
+h1 > span {
+  display: block;
+  margin-top: 18px;
+  font-size: clamp(22px, 2.4vw, 32px);
+  font-weight: 450;
+  line-height: 1.5;
+  letter-spacing: -0.02em;
+  color: var(--green);
+}
+h1 > span:empty {
+  display: none;
+}
+.hero-topics {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 28px;
+}
+.hero-topics:empty {
+  display: none;
+}
+.hero-topics span {
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  background: white;
+  padding: 5px 11px;
+  color: var(--green);
+  font: 12px/1.6 var(--mono);
+}
+.primary-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 24px;
+  padding: 12px 18px;
+  border-radius: 5px;
+  background: var(--green);
+  color: white;
+  text-decoration: none;
+  font-size: 13px;
+}
+.hero-note {
+  margin-top: 22px;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.status-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #67885b;
+}
+.metrics {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  margin-top: 48px;
+  padding: 28px 0;
+  border-top: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+}
+.metric {
+  padding: 0 24px;
+  border-left: 1px solid var(--line);
+}
+.metric:first-child {
+  padding-left: 0;
+  border-left: 0;
+}
+.metric strong {
+  font-size: 31px;
+  font-weight: 500;
+  letter-spacing: -0.04em;
+  margin-right: 8px;
+}
+.metric small {
+  color: var(--muted);
+  font-size: 12px;
+}
+.metric p {
+  margin: 5px 0 0;
+  color: var(--muted);
+  font-size: 12px;
+}
+.doc-layout {
+  max-width: 1200px;
+  margin: auto;
+  padding: 0 40px;
+}
+.document {
+  min-width: 0;
+  padding-top: 20px;
+}
+.document h2 {
+  margin: 64px 0 24px;
+  padding-top: 32px;
+  border-top: 1px solid var(--line);
+  font-size: 30px;
+  line-height: 1.4;
+  letter-spacing: -0.025em;
+}
+.document h3 {
+  margin: 40px 0 20px;
+  font-size: 24px;
+  font-weight: 600;
+  line-height: 1.5;
+}
+.document h4 {
+  margin: 32px 0 18px;
+  font-size: 19px;
+  font-weight: 600;
+}
+.document p {
+  margin: 16px 0;
+}
+.document strong {
+  font-weight: 650;
+}
+.document :not(pre) > code {
+  padding: 2px 5px;
+  border-radius: 4px;
+  color: var(--green);
+  background: var(--soft);
+  font: 13px/1.7 var(--mono);
+  overflow-wrap: anywhere;
+}
+.table-wrap {
+  overflow-x: auto;
+  margin: 24px 0 40px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+}
+table {
+  border-collapse: collapse;
+  width: 100%;
+  text-align: left;
+}
+th,
+td {
+  min-width: 130px;
+  padding: 14px 16px;
+  vertical-align: top;
+  border-bottom: 1px solid var(--line);
+  font-size: 14px;
+  line-height: 1.9;
+  overflow-wrap: anywhere;
+}
+th {
+  background: var(--soft);
+  color: #355442;
+  font-weight: 600;
+}
+td:first-child {
+  color: #305344;
+  font-weight: 500;
+}
+tr:last-child td {
+  border-bottom: 0;
+}
+.diagram {
+  overflow: hidden;
+  margin: 28px 0 40px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: white;
+}
+.hero .diagram {
+  margin: 0;
+}
+.figure-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--line);
+  background: #f3f6ef;
+}
+.figure-label {
+  font-size: 13px;
+  font-weight: 600;
+}
+.figure-label small {
+  margin-right: 13px;
+  color: var(--muted);
+  font: 10px var(--mono);
+}
+.figure-bar button {
+  flex: none;
+}
+.diagram-stage {
+  padding: 22px;
+  overflow: auto;
+  background-image: radial-gradient(#dce6d8 0.7px, transparent 0.7px);
+  background-size: 16px 16px;
+}
+.diagram-stage > svg {
+  display: block;
+  margin-inline: auto;
+  max-height: none;
+}
+.source-details {
+  border-top: 1px solid var(--line);
+}
+.source-details summary {
+  padding: 10px 16px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.source-details .code-block {
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+}
+.code-block {
+  overflow: hidden;
+  margin: 24px 0 36px;
+  border: 1px solid #2d493d;
+  border-radius: 9px;
+  background: #182d25;
+  color: #e1eada;
+}
+.code-bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  min-height: 49px;
+  padding: 8px 16px;
+  background: #213a2e;
+  border-bottom: 1px solid #365141;
+}
+.code-bar > span {
+  font: 11px/1.6 var(--mono);
+  color: #bad1af;
+  overflow-wrap: anywhere;
+}
+.code-tools {
+  display: flex;
+  gap: 8px;
+  flex: none;
+}
+.code-tools button {
+  min-height: 44px;
+  padding: 6px 10px;
+  border: 1px solid #54725a;
+  border-radius: 5px;
+  color: #d4e1ca;
+  background: transparent;
+  font-size: 12px;
+}
+.code-block pre {
+  overflow: auto;
+  max-height: 480px;
+  margin: 0;
+  padding: 20px 0;
+  font: 14px/1.85 var(--mono);
+  tab-size: 4;
+}
+.code-block.expanded pre {
+  max-height: none;
+}
+.code-block pre > code {
+  display: block;
+  min-width: max-content;
+}
+.code-line {
+  display: block;
+  padding-right: 24px;
+}
+.line-num {
+  display: inline-block;
+  width: 4ch;
+  margin: 0 20px 0 12px;
+  color: #819582;
+  text-align: right;
+  user-select: none;
+}
+.line-content {
+  white-space: pre;
+}
+.hljs-keyword,
+.hljs-meta {
+  color: #d8bded;
+}
+.hljs-string,
+.hljs-regexp {
+  color: #c9dfaa;
+}
+.hljs-title,
+.hljs-title.class_,
+.hljs-title.function_ {
+  color: #bce3dd;
+}
+.hljs-number,
+.hljs-literal {
+  color: #efcb91;
+}
+.hljs-comment {
+  color: #9daf9b;
+  font-style: italic;
+}
+.hljs-built_in,
+.hljs-type {
+  color: #b3d9e7;
+}
+.hljs-attr,
+.hljs-params,
+.hljs-property {
+  color: #e1eada;
+}
+.footer {
+  display: flex;
+  justify-content: space-between;
+  gap: 24px;
+  max-width: 1120px;
+  margin: 72px auto 0;
+  padding: 24px 0 36px;
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 12px;
+}
+.footer a {
+  margin-left: 18px;
+}
+dialog {
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--paper);
+  color: var(--ink);
+  box-shadow: 0 20px 80px #102c2533;
+}
+dialog::backdrop {
+  background: #12261f77;
+  backdrop-filter: blur(3px);
+}
+.dialog-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 16px 20px;
+  border-bottom: 1px solid var(--line);
+}
+.dialog-header h2 {
+  margin: 0;
+  font-size: 18px;
+}
+#search-dialog {
+  width: min(720px, calc(100vw - 32px));
+  max-height: 85dvh;
+}
+.search-field {
+  padding: 18px 20px;
+}
+.search-field input {
+  width: 100%;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 12px 14px;
+  color: var(--ink);
+  background: white;
+}
+#search-results {
+  max-height: 50dvh;
+  overflow: auto;
+  padding: 0 20px;
+}
+.search-result {
+  display: block;
+  padding: 12px;
+  margin: 0 0 8px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: white;
+  text-decoration: none;
+}
+.search-result:hover,
+.search-result:focus {
+  background: var(--soft);
+}
+.search-result strong {
+  font-size: 14px;
+}
+.search-result p {
+  margin: 6px 0 0;
+  font-size: 12px;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+.search-meta {
+  padding: 0 20px 16px;
+  font-size: 12px;
+  color: var(--muted);
+}
+#diagram-dialog {
+  width: calc(100vw - 40px);
+  height: calc(100dvh - 40px);
+  max-width: 1600px;
+  max-height: none;
+}
+.zoom-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 20px;
+  border-bottom: 1px solid var(--line);
+  flex-wrap: wrap;
+}
+#zoom-level {
+  min-width: 48px;
+  text-align: center;
+  font: 12px var(--mono);
+}
+.zoom-hint {
+  margin-left: auto;
+  color: var(--muted);
+  font-size: 12px;
+}
+#zoom-viewport {
+  overflow: auto;
+  height: calc(100% - 160px);
+  padding: 24px;
+  background: white;
+}
+#zoom-content {
+  margin: auto;
+}
+#zoom-content svg {
+  max-width: none !important;
+}
+.toast {
+  position: fixed;
+  z-index: 100;
+  left: 50%;
+  bottom: 28px;
+  transform: translateX(-50%);
+  padding: 10px 18px;
+  border-radius: 7px;
+  background: var(--green);
+  color: white;
+  font-size: 13px;
+}
+.toast:empty {
+  display: none;
+}
+.document [id]:target {
+  scroll-margin-top: 96px;
+}
+@media (max-width: 1000px) {
+  .top-links .desktop-link {
+    display: none;
+  }
+  .hero-grid {
+    gap: 28px;
+  }
+  .footer {
+    margin-inline: 40px;
+  }
+}
+@media (max-width: 760px) {
+  .topbar {
+    height: 64px;
+  }
+  .topbar-inner {
+    padding-inline: 20px;
+    gap: 10px;
+  }
+  .brand {
+    font-size: 18px;
+    gap: 9px;
+  }
+  .brand span {
+    padding-left: 9px;
+    font-size: 8px;
+  }
+  .search-trigger span,
+  .search-trigger kbd {
+    display: none;
+  }
+  .hero {
+    padding: 40px 20px 0;
+  }
+  .hero-grid {
+    grid-template-columns: 1fr;
+  }
+  .metrics {
+    grid-template-columns: 1fr 1fr;
+    padding-block: 0;
+  }
+  .metric,
+  .metric:first-child {
+    padding: 18px 12px;
+    border: 0;
+    border-bottom: 1px solid var(--line);
+  }
+  .metric:nth-child(2n) {
+    border-left: 1px solid var(--line);
+  }
+  .doc-layout {
+    padding-inline: 20px;
+  }
+  .document h2 {
+    font-size: 28px;
+  }
+  .document h3 {
+    font-size: 23px;
+  }
+  .diagram-stage {
+    padding: 16px;
+  }
+  .diagram-stage > svg {
+    max-width: none !important;
+  }
+  .figure-bar,
+  .code-bar {
+    flex-wrap: wrap;
+    padding-inline: 12px;
+  }
+  .figure-label small {
+    display: none;
+  }
+  .footer {
+    margin: 48px 20px 0;
+    flex-direction: column;
+    gap: 8px;
+  }
+  #diagram-dialog {
+    width: calc(100vw - 12px);
+    height: calc(100dvh - 12px);
+  }
+  .dialog-header {
+    padding: 10px 12px;
+  }
+  .zoom-toolbar {
+    padding: 8px;
+  }
+  .zoom-hint {
+    display: none;
+  }
+  #zoom-viewport {
+    height: calc(100% - 180px);
+    padding: 16px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    animation: none !important;
+    transition: none !important;
+  }
+}
+@media print {
+  body {
+    background: white;
+  }
+  .topbar,
+  .skip,
+  .hero-actions,
+  .source-details,
+  .code-tools,
+  .figure-bar button,
+  dialog,
+  .toast {
+    display: none !important;
+  }
+  .hero {
+    padding-top: 0;
+  }
+  .hero,
+  .doc-layout {
+    max-width: none;
+    padding-inline: 0;
+  }
+  .hero-grid {
+    grid-template-columns: 1fr;
+  }
+  .table-wrap {
+    overflow: visible;
+  }
+  th,
+  td {
+    min-width: 0;
+  }
+  .code-block pre {
+    max-height: none;
+    overflow: visible;
+  }
+  .code-block {
+    background: #f4f5f2;
+    color: #1d3125;
+    border-color: #ccc;
+  }
+  .code-bar {
+    background: #edf2eb;
+    border-color: #ccc;
+  }
+  .code-bar > span,
+  .line-content span {
+    color: inherit;
+  }
+  .code-block pre > code {
+    min-width: 0;
+  }
+  .code-line,
+  .line-content {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+  .diagram-stage {
+    overflow: visible;
+  }
+  .diagram-stage > svg {
+    max-width: 100% !important;
+  }
+  h2,
+  h3,
+  h4 {
+    break-after: avoid;
+  }
+  .footer {
+    margin-top: 24px;
+  }
+}
+</style>
+  <!-- prettier-ignore --><style id="course-reader">.lesson-heading {
+  width: min(100%, 1200px);
+  margin: auto;
+  padding: 30px 40px 20px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(200px, 255px);
+  grid-template-areas: "title cover" "controls cover";
+  align-items: center;
+  gap: 12px 40px;
+}
+.lesson-number {
+  margin: 0 0 6px;
+  color: var(--green);
+  font-weight: 650;
+}
+.lesson-heading h1 {
+  margin: 0;
+  font-size: clamp(31px, 3.5vw, 48px);
+}
+.lesson-question {
+  margin: 8px 0 0;
+  font-size: clamp(16px, 1.6vw, 20px);
+  color: var(--muted);
+}
+.lesson-cover {
+  grid-area: cover;
+  justify-self: end;
+  width: 100%;
+}
+.lesson-cover summary {
+  position: relative;
+  display: block;
+  width: 100%;
+  color: var(--green);
+}
+.lesson-cover summary::-webkit-details-marker {
+  display: none;
+}
+.lesson-cover img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+.lesson-cover summary span {
+  display: block;
+  margin-top: 2px;
+  text-align: right;
+  font-size: 12px;
+}
+.lesson-cover .cover-close,
+.lesson-cover[open] .cover-open {
+  display: none;
+}
+.lesson-cover[open] .cover-close {
+  display: block;
+}
+.lesson-heading:has(.lesson-cover[open]) {
+  grid-template-columns: 1fr;
+  grid-template-areas: "title" "controls" "cover";
+}
+.lesson-cover[open] {
+  max-width: 960px;
+  justify-self: start;
+}
+.lesson-controls {
+  grid-area: controls;
+  display: flex;
+  align-items: start;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+}
+.lesson-toc {
+  position: relative;
+}
+.lesson-toc summary {
+  padding: 8px 14px;
+  min-height: 44px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: var(--surface);
+  line-height: 26px;
+}
+.lesson-toc nav {
+  position: absolute;
+  z-index: 4;
+  width: min(350px, 85vw);
+  max-height: 60vh;
+  overflow-y: auto;
+  padding: 8px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+  box-shadow: 0 8px 24px #172c2521;
+}
+.lesson-toc nav a {
+  display: block;
+  padding: 5px 10px;
+  text-decoration: none;
+}
+.lesson-toc nav a:hover,
+.lesson-toc nav a:focus-visible {
+  background: var(--soft);
+}
+.document {
+  padding-top: 0;
+  font-size: 15px;
+}
+.document > h2:first-child {
+  margin: 0 0 10px;
+  padding-top: 20px;
+}
+.document > h2:first-child + ul {
+  margin: 0;
+  padding-left: 1.5em;
+}
+.document > h2:first-child + ul li {
+  padding: 2px 0;
+}
+.document > h2:first-child + ul li::marker {
+  color: var(--green);
+}
+.document > h2:first-child + ul + h2 {
+  margin-top: 26px;
+  padding-top: 22px;
+}
+.document h2 + .diagram {
+  margin-top: 12px;
+}
+.diagram-stage:focus-visible {
+  outline-offset: -4px;
+}
+@media screen and (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --paper: #15201b;
+    --surface: #1b2b23;
+    --ink: #e6eee7;
+    --muted: #b0c1b5;
+    --green: #aed3b8;
+    --soft: #263a2f;
+    --line: #3b5042;
+  }
+  .topbar,
+  .search-trigger,
+  .plain-button,
+  .close-button,
+  .search-result,
+  .search-field input,
+  .source-details {
+    background: var(--surface);
+  }
+  .figure-bar {
+    background: var(--soft);
+  }
+  th,
+  td:first-child {
+    color: var(--ink);
+  }
+  .diagram-stage,
+  #zoom-viewport {
+    color-scheme: light;
+    background-color: #f8faf7;
+  }
+  .toast {
+    color: var(--paper);
+  }
+}
+@media (max-width: 760px) {
+  .lesson-heading {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas: "title title" "controls cover";
+    gap: 10px;
+    padding: 20px 20px 16px;
+  }
+  .lesson-heading > div:first-child {
+    grid-area: title;
+  }
+  .lesson-cover:not([open]) img {
+    display: none;
+  }
+  .lesson-cover summary span {
+    margin: 0;
+    padding: 10px 0;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+  .lesson-controls {
+    gap: 6px;
+  }
+}
+@media print {
+  .lesson-heading {
+    display: block;
+    padding: 0 0 16px;
+  }
+  .lesson-cover,
+  .lesson-controls {
+    display: none;
+  }
+}
+.document h2 {
+  margin-top: 38px;
+}
+.document h3 {
+  margin: 24px 0 10px;
+  font-size: clamp(18px, 2.1vw, 22px);
+}
+.document .diagram,
+.document .table-wrap,
+.document > .code-block {
+  margin-block: 12px 20px;
+}
+.document .table-wrap td {
+  vertical-align: top;
+}
+.document .table-wrap td:first-child {
+  min-width: 9em;
+}
+
+.lesson-heading:not(:has(.lesson-cover)) {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas: "title" "controls";
+}
+.lesson-toc nav {
+  max-width: calc(100vw - 42px);
+}
+.lesson-controls .plain-button {
+  min-height: 44px;
+}
+.document h2,
+.document h3,
+.lesson-heading {
+  overflow-wrap: anywhere;
+}
+@media print {
+  .document .table-wrap {
+    overflow: visible;
+  }
+}
+</style></head>
+  <body>
+    <a class="skip" href="#document">跳至设计正文</a>
+    <header class="topbar">
+      <div class="topbar-inner">
+        <a class="brand" href="#top"
+          >Compass<span>ENGINEERING<br />DESIGN NOTES</span></a
+        >
+        <nav class="top-links" aria-label="快捷导航">
+          <a class="desktop-link" href="#section-0">1. 背景与目标（Why）</a><a class="desktop-link" href="#section-1">2. 用户与场景（Who / When）</a><a class="desktop-link" href="#section-2">3. 总体业务流程</a><a class="desktop-link" href="#section-4">4. 功能需求（What）</a>
+          <button class="search-trigger" type="button" data-search aria-label="检索文档">
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+              <circle cx="10.5" cy="10.5" r="6.5" />
+              <path d="m16 16 5 5" />
+            </svg>
+            <span>检索文档</span><kbd>⌘ K</kbd>
+          </button>
+        </nav>
+      </div>
+      <div class="reading-progress" aria-hidden="true"></div>
+    </header>
+    <main id="top">
+      <header class="lesson-heading" aria-labelledby="page-title">
+    <div><p class="lesson-number">第 33 课 · 技术方案</p><h1 id="page-title">个人记忆写入与管理 · 产品设计</h1><p class="lesson-question">从用户交代偏好到后台归档，查看业务规则、个人记忆页面和四组验收场景。</p></div>
+    <div class="lesson-controls"><details class="lesson-toc"><summary>章节目录</summary><nav aria-label="章节目录"><a href="#section-0">1. 背景与目标（Why）</a><a href="#section-1">2. 用户与场景（Who / When）</a><a href="#section-2">3. 总体业务流程</a><a href="#section-4">4. 功能需求（What）</a><a href="#section-7">5. UI 视觉与交互（AI-Native 个人记忆管理 + Chat 轻反馈）</a><a href="#section-8">6. 业务规则与约束（Rules）</a><a href="#section-9">7. 范围与边界（Scope）</a><a href="#section-10">8. 验收标准（Acceptance Criteria）</a></nav></details><button class="plain-button" type="button" data-search>检索文档</button></div></header>
+      <div class="doc-layout"><article class="document" id="document"><blockquote>
+<p>状态：draft（v3 审慎收敛版） | 负责人：andy | 更新：2026-12-06</p>
+<p>配套规格：返回需求简报 · <a data-related-document href="memory-taxonomy.html">Compass 分层记忆体系与抽取规范（独立规格）</a> · <a data-related-document href="ui-prototype.html">静态交互原型</a></p>
+</blockquote>
+<h2 id="section-0">1. 背景与目标（Why）</h2>
+<ul>
+<li><strong>背景/痛点</strong>：第 32 课（964）已完成独立 <code>apps/memory</code> 服务的极简 1 表 Walking Skeleton 骨架（<code>memory_items</code>）、显式 <code>memory_save</code> 工具与短期近期提问 Redis 旁路缓存，但当时未定义清楚“到底抽什么记忆、按什么意图与节奏抽”，也未实现 Run/Goal 终态异步自动提炼、相对时间归一化、写入幂等与新旧偏好冲突版本演化，且 Web 端「个人设置 → 我的记忆」仍为空页。</li>
+<li><strong>产品边界收敛</strong>：① 当前 Compass Chat 为 1v1 个人分析场景，本课聚焦<strong>个人级（<code>user</code>）<strong>闭环，保留 <code>scope_level</code> 与 <code>workspace_id</code> 扩展字段；② 坚持</strong>“宁可漏抽，绝不错抽（Precision 远高于 Recall）”</strong>——显式 <code>memory_save</code> 承担绝大部分高可靠记忆写入，后台隐式抽取极度克制，仅做“漏调偏好/别名兜底补录 + 深度归因/报告有证归档”，彻底关闭易引发幻觉复盘或错误先验的隐式猜测（<code>action_tracking</code>、<code>analytical_heuristic</code>、<code>business_exception</code> 均不靠后台猜测）；③ <strong>写前不做内容级红线拦截</strong>（仅保留基础字段非空、长度上限、枚举与身份隔离校验），避免过早正则或规则误伤正常记忆写入，红队与强治理规则留待第 35 课。</li>
+<li><strong>目标</strong>：以 <a data-related-document href="memory-taxonomy.html">MEMORY_TAXONOMY.md</a> 为抽取基准，在 L32 骨架之上打通企业级可信记忆写入全链路（双轨触发、意图分流抽取、四步 Write Pipeline、相对时间归一化、写入幂等、<code>ADD / UPDATE / SUPERSEDE / NOOP</code> 版本演化与撤销回滚），并点亮 Web「个人设置 → 我的记忆 (<code>settings/memory</code>)」与 Chat 端轻量写入反馈条。</li>
+<li><strong>成功指标</strong>：
+<ul>
+<li><code>refuse / handoff / clarify</code> 与 <code>L1 business_qa</code> 零无效异步抽取调用；单次高价值 Run 隐式抽取严格 ≤ 2 条（其中有证历史归因 <code>decision_trace</code> ≤ 1 条且置信度 ≥ 0.85），<code>action_tracking / analytical_heuristic / business_exception</code> 零隐式猜测写入；</li>
+<li>同一 Run 完成事件重复投递 3 次时零重复入库（幂等率 100%）；</li>
+<li>新旧冲突偏好自动 <code>SUPERSEDE</code> 生成新版本，旧版退出默认召回且版本血缘可追溯；点击「撤销」自动回滚旧版且防止后台重复抽取，同时不拦截用户主动重记；</li>
+<li>用户可在「我的记忆」完整完成查看（含生效中/已过期）、按类型/来源/<code>#标签</code>筛选、手动新增、编辑、续期、删除及控制“自动提炼记忆”开关。</li>
+</ul>
+</li>
+</ul>
+<h2 id="section-1">2. 用户与场景（Who / When）</h2>
+<div class="table-wrap" tabindex="0" role="region" aria-label="设计表格"><table><thead>
+<tr>
+<th>用户故事 ID</th>
+<th>目标用户</th>
+<th>触发场景</th>
+<th>用户故事：作为…我希望…以便…</th>
+<th>关联需求</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>US-01</td>
+<td>业务用户（如华东区负责人）</td>
+<td>对话中显式交代偏好/别名/例外，或深度归因/报告 Run 结束</td>
+<td>作为业务用户，我希望系统即时记住我明确交代的偏好并在回复旁提示可撤销，同时在深度分析或报告完成后自动帮我提炼高价值决策与动作追踪，而不会把普通查数问答洗成垃圾记忆。</td>
+<td>FR-01, FR-02, FR-05</td>
+</tr>
+<tr>
+<td>US-02</td>
+<td>业务用户</td>
+<td>岗位或偏好发生变化（如从看全国大盘改看华东）</td>
+<td>作为业务用户，我希望新偏好自动替代旧偏好并保留版本记录；若刚触发替代的写入我不满意，点「撤销」能直接恢复旧偏好，且后台不会反复把删掉的记忆再抽回来。</td>
+<td>FR-03, FR-04, FR-05</td>
+</tr>
+<tr>
+<td>US-03</td>
+<td>业务用户</td>
+<td>打开「我的记忆」检查、修正或管理过期记忆</td>
+<td>作为业务用户，我希望清楚看到每条记忆是“我主动交代”还是“对话自动提炼”，能按类型与 <code>#标签</code> 筛选、手动编辑（且编辑后不再被后台覆盖）、查看或续期已过期的中期记忆，并能按需开关自动提炼。</td>
+<td>FR-04, FR-05, FR-06</td>
+</tr>
+</tbody>
+</table></div><h2 id="section-2">3. 总体业务流程</h2>
+<h3 id="section-3">BF-01：双轨触发、意图分流与四步可信写入流水线</h3>
+<p><strong>参与者与起止</strong>：</p>
+<ul>
+<li><strong>热路径（显式轨道）</strong>：用户在对话中显式交代时，Agent 调 <code>memory_save</code> 即时写入。</li>
+<li><strong>冷路径（极克制事件驱动异步轨道）</strong>：仅当符合意图门槛的 Run / Goal 达到 <code>Completed &amp; Verified</code> 终态且用户开启自动提炼时，由后台异步执行两项高把握职责——① 兜底补录热路径漏调的明确偏好/别名（≤ 1 条），② 归档深度归因/报告的有证历史结论（<code>decision_trace</code> ≤ 1 条，单 Run 总计 ≤ 2 条，置信度 ≥ <code>0.85</code>）。</li>
+<li><strong>定时批处理边界</strong>：每日低峰期的跨会话高频隐性模式聚合与碎片整理留归第 35 课（Offline Consolidation），本课不引入定时扫描。</li>
+</ul>
+<figure class="diagram" id="figure-0" data-title="BF-01：双轨触发、意图分流与四步可信写入流水线"><div class="figure-bar"><span class="figure-label"><small>FIG. 01</small>BF-01：双轨触发、意图分流与四步可信写入流水线</span><button class="plain-button" type="button" data-diagram>放大图表 ↗</button></div><div class="diagram-stage"><svg xmlns="http://www.w3.org/2000/svg" id="drawing-0-render-0" width="100%" class="flowchart" style="max-width: 100%; width: 2440.33px; height: auto;" viewBox="0 0 2440.328125 367.40625" role="img" aria-roledescription="flowchart-v2" aria-label="BF-01：双轨触发、意图分流与四步可信写入流水线"><style>#drawing-0-render-0{font-family:-apple-system,BlinkMacSystemFont,PingFang SC,Microsoft YaHei,sans-serif;font-size:15px;fill:#20372a;}@keyframes edge-animation-frame{from{stroke-dashoffset:0;}}@keyframes dash{to{stroke-dashoffset:0;}}#drawing-0-render-0 .edge-animation-slow{stroke-dasharray:9,5!important;stroke-dashoffset:900;animation:dash 50s linear infinite;stroke-linecap:round;}#drawing-0-render-0 .edge-animation-fast{stroke-dasharray:9,5!important;stroke-dashoffset:900;animation:dash 20s linear infinite;stroke-linecap:round;}#drawing-0-render-0 .error-icon{fill:#e9eff0;}#drawing-0-render-0 .error-text{fill:#16100f;stroke:#16100f;}#drawing-0-render-0 .edge-thickness-normal{stroke-width:1px;}#drawing-0-render-0 .edge-thickness-thick{stroke-width:3.5px;}#drawing-0-render-0 .edge-pattern-solid{stroke-dasharray:0;}#drawing-0-render-0 .edge-thickness-invisible{stroke-width:0;fill:none;}#drawing-0-render-0 .edge-pattern-dashed{stroke-dasharray:3;}#drawing-0-render-0 .edge-pattern-dotted{stroke-dasharray:2;}#drawing-0-render-0 .marker{fill:#6c8265;stroke:#6c8265;}#drawing-0-render-0 .marker.cross{stroke:#6c8265;}#drawing-0-render-0 svg{font-family:-apple-system,BlinkMacSystemFont,PingFang SC,Microsoft YaHei,sans-serif;font-size:15px;}#drawing-0-render-0 p{margin:0;}#drawing-0-render-0 .label{font-family:-apple-system,BlinkMacSystemFont,PingFang SC,Microsoft YaHei,sans-serif;color:#20372a;}#drawing-0-render-0 .cluster-label text{fill:#16100f;}#drawing-0-render-0 .cluster-label span{color:#16100f;}#drawing-0-render-0 .cluster-label span p{background-color:transparent;}#drawing-0-render-0 .label text,#drawing-0-render-0 span{fill:#20372a;color:#20372a;}#drawing-0-render-0 .node rect,#drawing-0-render-0 .node circle,#drawing-0-render-0 .node ellipse,#drawing-0-render-0 .node polygon,#drawing-0-render-0 .node path{fill:#eef4e7;stroke:#8ba67c;stroke-width:1px;}#drawing-0-render-0 .rough-node .label text,#drawing-0-render-0 .node .label text,#drawing-0-render-0 .image-shape .label,#drawing-0-render-0 .icon-shape .label{text-anchor:middle;}#drawing-0-render-0 .node .katex path{fill:#000;stroke:#000;stroke-width:1px;}#drawing-0-render-0 .rough-node .label,#drawing-0-render-0 .node .label,#drawing-0-render-0 .image-shape .label,#drawing-0-render-0 .icon-shape .label{text-align:center;}#drawing-0-render-0 .node.clickable{cursor:pointer;}#drawing-0-render-0 .root .anchor path{fill:#6c8265!important;stroke-width:0;stroke:#6c8265;}#drawing-0-render-0 .arrowheadPath{fill:#0b0b0b;}#drawing-0-render-0 .edgePath .path{stroke:#6c8265;stroke-width:2.0px;}#drawing-0-render-0 .flowchart-link{stroke:#6c8265;fill:none;}#drawing-0-render-0 .edgeLabel{background-color:#fff;text-align:center;}#drawing-0-render-0 .edgeLabel p{background-color:#fff;}#drawing-0-render-0 .edgeLabel rect{opacity:0.5;background-color:#fff;fill:#fff;}#drawing-0-render-0 .labelBkg{background-color:rgba(255, 255, 255, 0.5);}#drawing-0-render-0 .cluster rect{fill:#f6f8f1;stroke:#b4c6aa;stroke-width:1px;}#drawing-0-render-0 .cluster text{fill:#16100f;}#drawing-0-render-0 .cluster span{color:#16100f;}#drawing-0-render-0 div.mermaidTooltip{position:absolute;text-align:center;max-width:200px;padding:2px;font-family:-apple-system,BlinkMacSystemFont,PingFang SC,Microsoft YaHei,sans-serif;font-size:12px;background:#e9eff0;border:1px solid hsl(188.5714285714, 0%, 82.7450980392%);border-radius:2px;pointer-events:none;z-index:100;}#drawing-0-render-0 .flowchartTitleText{text-anchor:middle;font-size:18px;fill:#20372a;}#drawing-0-render-0 rect.text{fill:none;stroke-width:0;}#drawing-0-render-0 .icon-shape,#drawing-0-render-0 .image-shape{background-color:#fff;text-align:center;}#drawing-0-render-0 .icon-shape p,#drawing-0-render-0 .image-shape p{background-color:#fff;padding:2px;}#drawing-0-render-0 .icon-shape rect,#drawing-0-render-0 .image-shape rect{opacity:0.5;background-color:#fff;fill:#fff;}#drawing-0-render-0 .label-icon{display:inline-block;height:1em;overflow:visible;vertical-align:-0.125em;}#drawing-0-render-0 .node .label-icon path{fill:currentColor;stroke:revert;stroke-width:revert;}#drawing-0-render-0 :root{--mermaid-font-family:-apple-system,BlinkMacSystemFont,PingFang SC,Microsoft YaHei,sans-serif;}</style><g><marker id="drawing-0-render-0_flowchart-v2-pointEnd" class="marker flowchart-v2" viewBox="0 0 10 10" refX="5" refY="5" markerUnits="userSpaceOnUse" markerWidth="8" markerHeight="8" orient="auto"><path d="M 0 0 L 10 5 L 0 10 z" class="arrowMarkerPath" style="stroke-width: 1; stroke-dasharray: 1, 0;"/></marker><marker id="drawing-0-render-0_flowchart-v2-pointStart" class="marker flowchart-v2" viewBox="0 0 10 10" refX="4.5" refY="5" markerUnits="userSpaceOnUse" markerWidth="8" markerHeight="8" orient="auto"><path d="M 0 5 L 10 10 L 10 0 z" class="arrowMarkerPath" style="stroke-width: 1; stroke-dasharray: 1, 0;"/></marker><marker id="drawing-0-render-0_flowchart-v2-circleEnd" class="marker flowchart-v2" viewBox="0 0 10 10" refX="11" refY="5" markerUnits="userSpaceOnUse" markerWidth="11" markerHeight="11" orient="auto"><circle cx="5" cy="5" r="5" class="arrowMarkerPath" style="stroke-width: 1; stroke-dasharray: 1, 0;"/></marker><marker id="drawing-0-render-0_flowchart-v2-circleStart" class="marker flowchart-v2" viewBox="0 0 10 10" refX="-1" refY="5" markerUnits="userSpaceOnUse" markerWidth="11" markerHeight="11" orient="auto"><circle cx="5" cy="5" r="5" class="arrowMarkerPath" style="stroke-width: 1; stroke-dasharray: 1, 0;"/></marker><marker id="drawing-0-render-0_flowchart-v2-crossEnd" class="marker cross flowchart-v2" viewBox="0 0 11 11" refX="12" refY="5.2" markerUnits="userSpaceOnUse" markerWidth="11" markerHeight="11" orient="auto"><path d="M 1,1 l 9,9 M 10,1 l -9,9" class="arrowMarkerPath" style="stroke-width: 2; stroke-dasharray: 1, 0;"/></marker><marker id="drawing-0-render-0_flowchart-v2-crossStart" class="marker cross flowchart-v2" viewBox="0 0 11 11" refX="-1" refY="5.2" markerUnits="userSpaceOnUse" markerWidth="11" markerHeight="11" orient="auto"><path d="M 1,1 l 9,9 M 10,1 l -9,9" class="arrowMarkerPath" style="stroke-width: 2; stroke-dasharray: 1, 0;"/></marker><g class="root"><g class="clusters"/><g class="edgePaths"><path d="M549.594,49.5L672.844,49.5L792.147,69.228" id="drawing-0-L_A1_P1_0" class="edge-thickness-normal edge-pattern-solid edge-thickness-normal edge-pattern-solid flowchart-link" data-edge="true" data-et="edge" data-id="L_A1_P1_0" data-points="W3sieCI6NTQ5LjU5Mzc1LCJ5Ijo0OS41fSx7IngiOjY3Mi44NDM3NSwieSI6NDkuNX0seyJ4Ijo3OTYuMDkzNzUsInkiOjY5Ljg4MDkzMzc1MDY1MjA2fV0=" marker-end="url(#drawing-0-render-0_flowchart-v2-pointEnd)"/><path d="M269.469,250.203L294.469,250.203L321.328,250.203" id="drawing-0-L_A2_G0_0" class="edge-thickness-normal edge-pattern-solid edge-thickness-normal edge-pattern-solid flowchart-link" data-edge="true" data-et="edge" data-id="L_A2_G0_0" data-points="W3sieCI6MjY5LjQ2ODc1LCJ5IjoyNTAuMjAzMTI1fSx7IngiOjI5NC40Njg3NSwieSI6MjUwLjIwMzEyNX0seyJ4IjozMjUuMzI4MTI1LCJ5IjoyNTAuMjAzMTI1fV0=" marker-end="url(#drawing-0-render-0_flowchart-v2-pointEnd)"/><path d="M528.887,265.051L672.844,287.703L831.453,287.703" id="drawing-0-L_G0_S0_0" class="edge-thickness-normal edge-pattern-solid edge-thickness-normal edge-pattern-solid flowchart-link" data-edge="true" data-et="edge" data-id="L_G0_S0_0" data-points="W3sieCI6NTI4Ljg4NjkwNzI5MDk1ODYsInkiOjI2NS4wNTA1OTI3MDkwNDE1fSx7IngiOjY3Mi44NDM3NSwieSI6Mjg3LjcwMzEyNX0seyJ4Ijo4MzUuNDUzMTI1LCJ5IjoyODcuNzAzMTI1fV0=" marker-end="url(#drawing-0-render-0_flowchart-v2-pointEnd)"/><path d="M522.285,228.754L672.844,191.953L818.434,134.568" id="drawing-0-L_G0_P1_0" class="edge-thickness-normal edge-pattern-solid edge-thickness-normal edge-pattern-solid flowchart-link" data-edge="true" data-et="edge" data-id="L_G0_P1_0" data-points="W3sieCI6NTIyLjI4NDk5NDA3MjcwODEsInkiOjIyOC43NTM3NDQwNzI3MDgxMn0seyJ4Ijo2NzIuODQzNzUsInkiOjE5MS45NTMxMjV9LHsieCI6ODIyLjE1NTgyMjQyNjA0MTMsInkiOjEzMy4xMDE1NjI1fV0=" marker-end="url(#drawing-0-render-0_flowchart-v2-pointEnd)"/><path d="M1058.797,91.602L1083.797,91.602L1104.797,91.602" id="drawing-0-L_P1_P2_0" class="edge-thickness-normal edge-pattern-solid edge-thickness-normal edge-pattern-solid flowchart-link" data-edge="true" data-et="edge" data-id="L_P1_P2_0" data-points="W3sieCI6MTA1OC43OTY4NzUsInkiOjkxLjYwMTU2MjV9LHsieCI6MTA4My43OTY4NzUsInkiOjkxLjYwMTU2MjV9LHsieCI6MTEwOC43OTY4NzUsInkiOjkxLjYwMTU2MjV9XQ==" marker-end="url(#drawing-0-render-0_flowchart-v2-pointEnd)"/><path d="M1369.656,91.602L1394.656,91.602L1415.656,91.602" id="drawing-0-L_P2_P3_0" class="edge-thickness-normal edge-pattern-solid edge-thickness-normal edge-pattern-solid flowchart-link" data-edge="true" data-et="edge" data-id="L_P2_P3_0" data-points="W3sieCI6MTM2OS42NTYyNSwieSI6OTEuNjAxNTYyNX0seyJ4IjoxMzk0LjY1NjI1LCJ5Ijo5MS42MDE1NjI1fSx7IngiOjE0MTkuNjU2MjUsInkiOjkxLjYwMTU2MjV9XQ==" marker-end="url(#drawing-0-render-0_flowchart-v2-pointEnd)"/><path d="M1682.703,60.106L1777.203,37.477L1920.672,37.477" id="drawing-0-L_P3_N_0" class="edge-thickness-normal edge-pattern-solid edge-thickness-normal edge-pattern-solid flowchart-link" data-edge="true" data-et="edge" data-id="L_P3_N_0" data-points="W3sieCI6MTY4Mi43MDMxMjUsInkiOjYwLjEwNjEyOTQwMDU1NjV9LHsieCI6MTc3Ny4yMDMxMjUsInkiOjM3LjQ3NjU2MjV9LHsieCI6MTkyNC42NzE4NzUsInkiOjM3LjQ3NjU2MjV9XQ==" marker-end="url(#drawing-0-render-0_flowchart-v2-pointEnd)"/><path d="M1682.703,123.097L1777.203,145.727L1867.703,145.727" id="drawing-0-L_P3_P4_0" class="edge-thickness-normal edge-pattern-solid edge-thickness-normal edge-pattern-solid flowchart-link" data-edge="true" data-et="edge" data-id="L_P3_P4_0" data-points="W3sieCI6MTY4Mi43MDMxMjUsInkiOjEyMy4wOTY5OTU1OTk0NDM1fSx7IngiOjE3NzcuMjAzMTI1LCJ5IjoxNDUuNzI2NTYyNX0seyJ4IjoxODcxLjcwMzEyNSwieSI6MTQ1LjcyNjU2MjV9XQ==" marker-end="url(#drawing-0-render-0_flowchart-v2-pointEnd)"/><path d="M2129.484,145.727L2154.484,145.727L2175.484,145.727" id="drawing-0-L_P4_C1_0" class="edge-thickness-normal edge-pattern-solid edge-thickness-normal edge-pattern-solid flowchart-link" data-edge="true" data-et="edge" data-id="L_P4_C1_0" data-points="W3sieCI6MjEyOS40ODQzNzUsInkiOjE0NS43MjY1NjI1fSx7IngiOjIxNTQuNDg0Mzc1LCJ5IjoxNDUuNzI2NTYyNX0seyJ4IjoyMTc5LjQ4NDM3NSwieSI6MTQ1LjcyNjU2MjV9XQ==" marker-end="url(#drawing-0-render-0_flowchart-v2-pointEnd)"/></g><g class="edgeLabels"><g><rect class="background" style="stroke: none;"/></g><g><rect class="background" style="stroke: none;"/></g><g><rect class="background" style="stroke: none;"/></g><g><rect class="background" style="stroke: none;"/></g><g><rect class="background" style="stroke: none;"/></g><g class="edgeLabel"><g class="label" data-id="L_A1_P1_0" transform="translate(0, 0)"><text y="-10.1"><tspan class="text-outer-tspan" x="0" y="-0.1em" dy="1.1em"/></text></g></g><g class="edgeLabel"><g class="label" data-id="L_A2_G0_0" transform="translate(0, 0)"><text y="-10.1"><tspan class="text-outer-tspan" x="0" y="-0.1em" dy="1.1em"/></text></g></g><g class="edgeLabel" transform="translate(672.84375, 287.703125)"><g class="label" data-id="L_G0_S0_0" transform="translate(-94.671875, -27.5)"><g><rect class="background" x="-2" y="-2" width="189.34375" height="55"/><text y="-10.1"><tspan class="text-outer-tspan" x="0" y="-0.1em" dy="1.1em"><tspan font-style="normal" class="text-inner-tspan" font-weight="normal">跳过:</tspan></tspan><tspan class="text-outer-tspan" x="0" y="1em" dy="1.1em"><tspan font-style="normal" class="text-inner-tspan" font-weight="normal">refuse/handoff/clarify/L1</tspan><tspan font-style="normal" class="text-inner-tspan" font-weight="normal"> qa</tspan></tspan><tspan class="text-outer-tspan" x="0" y="2.1em" dy="1.1em"><tspan font-style="normal" class="text-inner-tspan" font-weight="normal">或开关关闭</tspan></tspan></text></g></g></g><g class="edgeLabel" transform="translate(672.84375, 191.953125)"><g class="label" data-id="L_G0_P1_0" transform="translate(-98.25, -27.5)"><g><rect class="background" x="-2" y="-2" width="196.5" height="55"/><text y="-10.1"><tspan class="text-outer-tspan" x="0" y="-0.1em" dy="1.1em"><tspan font-style="normal" class="text-inner-tspan" font-weight="normal">命中:</tspan></tspan><tspan class="text-outer-tspan" x="0" y="1em" dy="1.1em"><tspan font-style="normal" class="text-inner-tspan" font-weight="normal">data_analysis/dashboard/bu</tspan></tspan><tspan class="text-outer-tspan" x="0" y="2.1em" dy="1.1em"><tspan font-style="normal" class="text-inner-tspan" font-weight="normal">siness_report</tspan></tspan></text></g></g></g><g class="edgeLabel"><g class="label" data-id="L_P1_P2_0" transform="translate(0, 0)"><text y="-10.1"><tspan class="text-outer-tspan" x="0" y="-0.1em" dy="1.1em"/></text></g></g><g class="edgeLabel"><g class="label" data-id="L_P2_P3_0" transform="translate(0, 0)"><text y="-10.1"><tspan class="text-outer-tspan" x="0" y="-0.1em" dy="1.1em"/></text></g></g><g class="edgeLabel" transform="translate(1777.203125, 37.4765625)"><g class="label" data-id="L_P3_N_0" transform="translate(-69.5, -11)"><g><rect class="background" x="-2" y="-2" width="139" height="22"/><text y="-10.1"><tspan class="text-outer-tspan" x="0" y="-0.1em" dy="1.1em"><tspan font-style="normal" class="text-inner-tspan" font-weight="normal">重复或命中已删指纹</tspan></tspan></text></g></g></g><g class="edgeLabel" transform="translate(1777.203125, 145.7265625)"><g class="label" data-id="L_P3_P4_0" transform="translate(-17, -11)"><g><rect class="background" x="-2" y="-2" width="34" height="22"/><text y="-10.1"><tspan class="text-outer-tspan" x="0" y="-0.1em" dy="1.1em"><tspan font-style="normal" class="text-inner-tspan" font-weight="normal">通过</tspan></tspan></text></g></g></g><g class="edgeLabel"><g class="label" data-id="L_P4_C1_0" transform="translate(0, 0)"><text y="-10.1"><tspan class="text-outer-tspan" x="0" y="-0.1em" dy="1.1em"/></text></g></g></g><g class="nodes"><g class="node default" id="drawing-0-flowchart-A1-0" transform="translate(434.53125, 49.5)"><rect class="basic label-container" x="-115.0625" y="-41.5" width="230.125" height="83"/><g class="label" transform="translate(0, -25.5)"><rect/><g><rect class="background" style="stroke: none;"/><text y="-10.1"><tspan class="text-outer-tspan" x="0" y="-0.1em" dy="1.1em"><tspan font-style="normal" class="text-inner-tspan" font-weight="normal">对话显式调用</tspan></tspan><tspan class="text-outer-tspan" x="0" y="1em" dy="1.1em"><tspan font-style="normal" class="text-inner-tspan" font-weight="normal">memory_save\n(热路径</tspan><tspan font-style="normal" class="text-inner-tspan" font-weight="normal"> ·</tspan></tspan><tspan class="text-outer-tspan" x="0" y="2.1em" dy="1.1em"><tspan font-style="normal" class="text-inner-tspan" font-weight="normal">即时)</tspan></tspan></text></g></g></g><g class="node default" id="drawing-0-flowchart-P1-1" transform="translate(927.4453125, 91.6015625)"><rect class="basic label-container" x="-131.3515625" y="-41.5" width="262.703125" height="83"/><g class="label" transform="translate(0, -25.5)"><rect/><g><rect class="background" style="stroke: none;"/><text y="-10.1"><tspan class="text-outer-tspan" x="0" y="-0.1em" dy="1.1em"><tspan font-style="normal" class="text-inner-tspan" font-weight="normal">1. Extract / 基础 Schema 校验</tspan></tspan><tspan class="text-outer-tspan" x="0" y="1em" dy="1.1em"><tspan font-style="normal" class="text-inner-tspan" font-weight="normal">\n(6类白名单 · user 级 · 不做</tspan></tspan><tspan class="text-outer-tspan" x="0" y="2.1em" dy="1.1em"><tspan font-style="normal" class="text-inner-tspan" font-weight="normal">内容拦截)</tspan></tspan></text></g></g></g><g class="node default" id="drawing-0-flowchart-A2-2" transform="translate(138.734375, 250.203125)"><rect class="basic label-container" x="-130.734375" y="-41.5" width="261.46875" height="83"/><g class="label" transform="translate(0, -25.5)"><rect/><g><rect class="background" style="stroke: none;"/><text y="-10.1"><tspan class="text-outer-tspan" x="0" y="-0.1em" dy="1.1em"><tspan font-style="normal" class="text-inner-tspan" font-weight="normal">Run</tspan><tspan font-style="normal" class="text-inner-tspan" font-weight="normal"> /</tspan><tspan font-style="normal" class="text-inner-tspan" font-weight="normal"> Goal</tspan><tspan font-style="normal" class="text-inner-tspan" font-weight="normal"> 终态事件\n(冷路径</tspan></tspan><tspan class="text-outer-tspan" x="0" y="1em" dy="1.1em"><tspan font-style="normal" class="text-inner-tspan" font-weight="normal">·</tspan><tspan font-style="normal" class="text-inner-tspan" font-weight="normal"> 按</tspan><tspan font-style="normal" class="text-inner-tspan" font-weight="normal"> response_mode</tspan><tspan font-style="normal" class="text-inner-tspan" font-weight="normal"> +</tspan></tspan><tspan class="text-outer-tspan" x="0" y="2.1em" dy="1.1em"><tspan font-style="normal" class="text-inner-tspan" font-weight="normal">deliverable</tspan><tspan font-style="normal" class="text-inner-tspan" font-weight="normal"> 分流)</tspan></tspan></text></g></g></g><g class="node default" id="drawing-0-flowchart-G0-3" transform="translate(434.53125, 250.203125)"><polygon points="109.203125,0 218.40625,-109.203125 109.203125,-218.40625 0,-109.203125" class="label-container" transform="translate(-108.703125, 109.203125)"/><g class="label" transform="translate(0, -9)"><rect/><g><rect class="background" style="stroke: none;"/><text y="-10.1"><tspan class="text-outer-tspan" x="0" y="-0.1em" dy="1.1em"><tspan font-style="normal" class="text-inner-tspan" font-weight="normal">意图门禁</tspan><tspan font-style="normal" class="text-inner-tspan" font-weight="normal"> &amp;</tspan><tspan font-style="normal" class="text-inner-tspan" font-weight="normal"> 自动提炼开关</tspan></tspan></text></g></g></g><g class="node default" id="drawing-0-flowchart-S0-5" transform="translate(927.4453125, 287.703125)"><rect class="basic label-container" x="-91.9921875" y="-25" width="183.984375" height="50"/><g class="label" transform="translate(0, -9)"><rect/><g><rect class="background" style="stroke: none;"/><text y="-10.1"><tspan class="text-outer-tspan" x="0" y="-0.1em" dy="1.1em"><tspan font-style="normal" class="text-inner-tspan" font-weight="normal">直接跳过</tspan><tspan font-style="normal" class="text-inner-tspan" font-weight="normal"> (零成本)</tspan></tspan></text></g></g></g><g class="node default" id="drawing-0-flowchart-P2-9" transform="translate(1239.2265625, 91.6015625)"><rect class="basic label-container" x="-130.4296875" y="-41.5" width="260.859375" height="83"/><g class="label" transform="translate(0, -25.5)"><rect/><g><rect class="background" style="stroke: none;"/><text y="-10.1"><tspan class="text-outer-tspan" x="0" y="-0.1em" dy="1.1em"><tspan font-style="normal" class="text-inner-tspan" font-weight="normal">2. Normalize\n相对时间转 val</tspan></tspan><tspan class="text-outer-tspan" x="0" y="1em" dy="1.1em"><tspan font-style="normal" class="text-inner-tspan" font-weight="normal">id_from/to + prefix:value 标</tspan></tspan><tspan class="text-outer-tspan" x="0" y="2.1em" dy="1.1em"><tspan font-style="normal" class="text-inner-tspan" font-weight="normal">签规范化</tspan></tspan></text></g></g></g><g class="node default" id="drawing-0-flowchart-P3-11" transform="translate(1551.1796875, 91.6015625)"><rect class="basic label-container" x="-131.5234375" y="-33.25" width="263.046875" height="66.5"/><g class="label" transform="translate(0, -17.25)"><rect/><g><rect class="background" style="stroke: none;"/><text y="-10.1"><tspan class="text-outer-tspan" x="0" y="-0.1em" dy="1.1em"><tspan font-style="normal" class="text-inner-tspan" font-weight="normal">3. 幂等键检查 + 隐式负反馈防</tspan></tspan><tspan class="text-outer-tspan" x="0" y="1em" dy="1.1em"><tspan font-style="normal" class="text-inner-tspan" font-weight="normal">重抽</tspan></tspan></text></g></g></g><g class="node default" id="drawing-0-flowchart-N-13" transform="translate(2000.59375, 37.4765625)"><rect class="basic label-container" x="-75.921875" y="-25" width="151.84375" height="50"/><g class="label" transform="translate(0, -9)"><rect/><g><rect class="background" style="stroke: none;"/><text y="-10.1"><tspan class="text-outer-tspan" x="0" y="-0.1em" dy="1.1em"><tspan font-style="normal" class="text-inner-tspan" font-weight="normal">跳过</tspan><tspan font-style="normal" class="text-inner-tspan" font-weight="normal"> (NOOP)</tspan></tspan></text></g></g></g><g class="node default" id="drawing-0-flowchart-P4-15" transform="translate(2000.59375, 145.7265625)"><rect class="basic label-container" x="-128.890625" y="-33.25" width="257.78125" height="66.5"/><g class="label" transform="translate(0, -17.25)"><rect/><g><rect class="background" style="stroke: none;"/><text y="-10.1"><tspan class="text-outer-tspan" x="0" y="-0.1em" dy="1.1em"><tspan font-style="normal" class="text-inner-tspan" font-weight="normal">4. 冲突裁决 ADD / UPDATE / </tspan></tspan><tspan class="text-outer-tspan" x="0" y="1em" dy="1.1em"><tspan font-style="normal" class="text-inner-tspan" font-weight="normal">SUPERSEDE / NOOP</tspan></tspan></text></g></g></g><g class="node default" id="drawing-0-flowchart-C1-17" transform="translate(2305.90625, 145.7265625)"><rect class="basic label-container" x="-126.421875" y="-41.5" width="252.84375" height="83"/><g class="label" transform="translate(0, -25.5)"><rect/><g><rect class="background" style="stroke: none;"/><text y="-10.1"><tspan class="text-outer-tspan" x="0" y="-0.1em" dy="1.1em"><tspan font-style="normal" class="text-inner-tspan" font-weight="normal">active</tspan><tspan font-style="normal" class="text-inner-tspan" font-weight="normal"> 生效</tspan></tspan><tspan class="text-outer-tspan" x="0" y="1em" dy="1.1em"><tspan font-style="normal" class="text-inner-tspan" font-weight="normal">(保留版本链)\n显式写入展示</tspan></tspan><tspan class="text-outer-tspan" x="0" y="2.1em" dy="1.1em"><tspan font-style="normal" class="text-inner-tspan" font-weight="normal">Chat</tspan><tspan font-style="normal" class="text-inner-tspan" font-weight="normal"> '已记住</tspan><tspan font-style="normal" class="text-inner-tspan" font-weight="normal"> ·</tspan><tspan font-style="normal" class="text-inner-tspan" font-weight="normal"> 撤销'</tspan><tspan font-style="normal" class="text-inner-tspan" font-weight="normal"> 轻提示</tspan></tspan></text></g></g></g></g></g></g></svg></div><details class="source-details"><summary>查看 Mermaid 源码</summary><div class="code-block" id="code-0"><div class="code-bar"><span>BF-01：双轨触发、意图分流与四步可信写入流水线 · 图表源 · text / 10 LINES</span><div class="code-tools"><button type="button" data-copy="0">复制代码</button></div></div><pre id="code-0-pre" tabindex="0"><code><span class="code-line"><span class="line-num" aria-hidden="true">1</span><span class="line-content">flowchart LR</span></span><span class="code-line"><span class="line-num" aria-hidden="true">2</span><span class="line-content">    A1[&quot;对话显式调用 memory_save\n(热路径 · 即时)&quot;] --&gt; P1[&quot;1. Extract / 基础 Schema 校验\n(6类白名单 · user 级 · 不做内容拦截)&quot;]</span></span><span class="code-line"><span class="line-num" aria-hidden="true">3</span><span class="line-content">    A2[&quot;Run / Goal 终态事件\n(冷路径 · 按 response_mode + deliverable 分流)&quot;] --&gt; G0{&quot;意图门禁 &amp; 自动提炼开关&quot;}</span></span><span class="code-line"><span class="line-num" aria-hidden="true">4</span><span class="line-content">    G0 --&gt;|跳过: refuse/handoff/clarify/L1 qa 或开关关闭| S0[&quot;直接跳过 (零成本)&quot;]</span></span><span class="code-line"><span class="line-num" aria-hidden="true">5</span><span class="line-content">    G0 --&gt;|命中: data_analysis/dashboard/business_report| P1</span></span><span class="code-line"><span class="line-num" aria-hidden="true">6</span><span class="line-content">    P1 --&gt; P2[&quot;2. Normalize\n相对时间转 valid_from/to + prefix:value 标签规范化&quot;]</span></span><span class="code-line"><span class="line-num" aria-hidden="true">7</span><span class="line-content">    P2 --&gt; P3[&quot;3. 幂等键检查 + 隐式负反馈防重抽&quot;]</span></span><span class="code-line"><span class="line-num" aria-hidden="true">8</span><span class="line-content">    P3 --&gt;|重复或命中已删指纹| N[&quot;跳过 (NOOP)&quot;]</span></span><span class="code-line"><span class="line-num" aria-hidden="true">9</span><span class="line-content">    P3 --&gt;|通过| P4[&quot;4. 冲突裁决 ADD / UPDATE / SUPERSEDE / NOOP&quot;]</span></span><span class="code-line"><span class="line-num" aria-hidden="true">10</span><span class="line-content">    P4 --&gt; C1[&quot;active 生效 (保留版本链)\n显式写入展示 Chat &#x27;已记住 · 撤销&#x27; 轻提示&quot;]</span></span></code></pre></div></details></figure><p><strong>流程说明</strong>：同步热路径仅承载显式 <code>memory_save</code> 与 UI 手动管理；隐式抽取全部在后台异步冷路径执行，零阻塞主对话（NFR-01）。</p>
+<h2 id="section-4">4. 功能需求（What）</h2>
+<h3 id="section-5">4.1 新增需求</h3>
+<div class="table-wrap" tabindex="0" role="region" aria-label="设计表格"><table><thead>
+<tr>
+<th>需求编号</th>
+<th>触发条件</th>
+<th>输入</th>
+<th>预期行为</th>
+<th>输出/结果</th>
+<th>关联规则</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>FR-01</td>
+<td>Run 或 L25 Goal 达到 <code>Completed &amp; Verified</code> 终态</td>
+<td><code>run_id</code>、<code>response_mode</code>、<code>deliverable</code>、<code>difficulty</code>、验证结论与轨迹摘要、用户自动提炼开关状态</td>
+<td>① <strong>意图分流门禁</strong>：按 <a data-related-document href="memory-taxonomy.html#section-21">MEMORY_TAXONOMY.md §5.2</a> 校验，<code>refuse / handoff / clarify</code>、<code>L1 business_qa</code>、失败/取消 Run 或用户关闭自动提炼开关时直接跳过；② <strong>极克制双职责抽取</strong>：仅允许抽取两类高把握内容——（a）兜底补录对话中用户用明确普适语气表达但热路径漏调 <code>memory_save</code> 的 <code>user_preference / entity_alias</code>（≤ 1 条），（b）从 <code>data_analysis / business_report</code> 终态归档带时间锚点与真实查证证据的 <code>decision_trace</code>（≤ 1 条，严禁进 <code>/preload</code>）；<strong>彻底关闭 <code>action_tracking</code>、<code>analytical_heuristic</code> 与 <code>business_exception</code> 的隐式猜测</strong>；单次 Run 最多抽取 <strong>2 条</strong>，置信度门槛 ≥ <code>0.85</code>，固定 <code>scope_level = 'user'</code>。</td>
+<td>高精度、低污染异步沉淀个人记忆，主对话延迟增量 0ms，低价值问答零 Token 浪费。</td>
+<td>BR-01, BR-05, BR-06</td>
+</tr>
+<tr>
+<td>FR-02</td>
+<td>任意候选记忆进入 <code>apps/memory</code> Write Pipeline（显式/隐式/手动 UI）</td>
+<td>候选正文、6 类 <code>memory_type</code>、会话基准时间、<code>entity_tags</code>、<code>source_type</code>、<code>source_run_id</code></td>
+<td>① <strong>基础 Schema 校验</strong>：校验正文非空与长度上限（≤ 500 字）、枚举白名单与身份归属，<strong>不做内容级红线拦截</strong>（不设正则或分类拦截器，避免误伤正常记忆）；② <strong>Normalize</strong>：锚定会话基准时间将“上个月 / Q4 / 年底前”归一化为精确 <code>valid_from / valid_to</code>（中期类型缺省兜底 60 天），规范化 <code>entity_tags</code>（≤ 8 个）。</td>
+<td>规范化后的候选平稳进入幂等与冲突阶段，零规则误杀。</td>
+<td>BR-02</td>
+</tr>
+<tr>
+<td>FR-03</td>
+<td>合规候选执行落盘前检查</td>
+<td><code>(tenant_id, source_run_id, memory_hash)</code>、<code>content_hash</code>、来源权威度与同用户既有有效记忆</td>
+<td>① <strong>写入幂等</strong>：通过租户内 <code>idempotency_key</code> 唯一约束抵御重试重复消费；② <strong>隐式负反馈防重抽</strong>：当 <code>source_type</code> 为隐式抽取时，检查近 90 天内同用户已撤销/删除的 <code>content_hash</code>，命中则 <code>NOOP</code>（<strong>不拦截用户显式交代或 UI 手动新增</strong>）；③ <strong>冲突裁决与版本演化</strong>：检索同用户、同类型高重叠既有有效记忆，执行 <code>ADD / UPDATE / SUPERSEDE / NOOP</code>；冲突时单事务创建新版本（<code>version + 1</code>）、旧版标为 <code>superseded</code> 并写入 <code>superseded_by</code>；高权威记忆（<code>explicit / manual_ui</code>）受保护，不被低权威隐式抽取自动覆盖。</td>
+<td>零重复入库，新旧偏好平滑演化且版本血缘可查，用户手动修正受保护。</td>
+<td>BR-03, BR-04</td>
+</tr>
+<tr>
+<td>FR-04</td>
+<td>用户在 Chat 点击「撤销」或在「我的记忆」编辑/删除/续期记忆</td>
+<td><code>memory_id</code>、操作类型（撤销 / 编辑 / 删除 / 续期）与当前登录用户上下文</td>
+<td>① <strong>撤销回滚</strong>：软删目标记录（<code>status='deleted'</code>）并保留 <code>content_hash</code> 供隐式防重抽；<strong>若该记录曾通过 <code>SUPERSEDE</code> 替代旧版 <code>v1</code>，同一事务内自动将 <code>v1</code> 恢复为 <code>active</code></strong>（清空 <code>superseded_by / invalidated_at</code>）；② <strong>手动编辑升格</strong>：用户编辑任意记忆（含自动提炼条目）时生成新版本或更新内容，并将 <code>source_type</code> 升格为 <code>manual_ui</code>、<code>confidence = 1.0</code>，受权威保护；③ <strong>过期续期</strong>：支持对 <code>expired</code> 中期记忆延长 <code>valid_to</code> 并恢复为 <code>active</code>。</td>
+<td>撤销真正可回滚、编辑后不被后台洗掉、过期中期记忆可按需复活。</td>
+<td>BR-03, BR-04</td>
+</tr>
+<tr>
+<td>FR-05</td>
+<td>业务用户打开「个人设置 → 我的记忆 (<code>settings/memory</code>)」或在 Chat 触发记忆写入</td>
+<td>用户登录态与 BFF <code>/api/memory/*</code> 请求</td>
+<td>① 点亮「我的记忆」页面：采用 AI-Native 极简单列表，顶部提供<strong>关键词搜索、6 类类型下拉、来源筛选（我主动交代 / 对话自动提炼 / 手动添加）、<code>#标签</code> 过滤胶囊、<code>生效中 / 已过期</code> 状态切换</strong>，以及**「自动提炼记忆」总开关**（默认开启）；每条卡片展示正文、来源徽章、有效窗、来源会话跳转与版本号，支持「新增记忆」「编辑」「续期（过期项）」「删除」；② Chat 触发显式 <code>memory_save</code> 成功时在回复底部展示紧凑「已记住 · 撤销」轻提示条。</td>
+<td>业务用户对个人记忆全程可见、可控、可一键回退。</td>
+<td>FR-03, FR-04</td>
+</tr>
+</tbody>
+</table></div><h3 id="section-6">4.2 变更需求</h3>
+<div class="table-wrap" tabindex="0" role="region" aria-label="设计表格"><table><thead>
+<tr>
+<th>需求编号</th>
+<th>触发条件</th>
+<th>输入</th>
+<th>预期行为</th>
+<th>输出/结果</th>
+<th>关联规则</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>FR-06</td>
+<td>L32 已建成的 <code>memory_items</code> 表增量迁移</td>
+<td><code>memory/main</code> 增量迁移 <code>0001 → 0002</code></td>
+<td>原行为：L32 精简三态（<code>active / expired / deleted</code>），无版本链、幂等键、来源权威度与负反馈指纹。&lt;br&gt;本次行为：增量扩展 <code>status</code> 支持 <code>superseded</code>，新增 <code>version</code>、<code>superseded_by</code>、<code>source_type</code>、<code>confidence</code>、<code>evidence_snippet</code>、<code>idempotency_key</code>、<code>content_hash</code>、<code>invalidated_at</code> 列及局部唯一/GIN 索引，保持 <code>scope_level</code> 与 <code>workspace_id</code> 扩展字段及 L32 既有记录完全兼容；同步按最小权限原则扩展 <code>compass_memory_runtime</code> 列级 <code>UPDATE</code> 权限。</td>
+<td><code>memory/main</code> 平滑升级至 <code>0002_write_pipeline_evolution</code>。</td>
+<td>BR-03</td>
+</tr>
+</tbody>
+</table></div><h2 id="section-7">5. UI 视觉与交互（AI-Native 个人记忆管理 + Chat 轻反馈）</h2>
+<ul>
+<li><strong>设计依据与静态交互原型</strong>：复用 Compass 原型基线（<code>mai-specs/_ui/PROTOTYPE_BASELINE.md</code>、<code>apps/web/src/app/ui-system.css</code>），参考 <a data-related-document href="ui-prototype.html">第 33 课静态交互原型</a>。</li>
+<li><strong>AI-Native 极简原则</strong>：本课聚焦个人记忆自治，不设重型人工候选审批台，也不开启团队记忆自动生成；写入规范化、幂等与冲突演化全部由后端 Pipeline 自动完成，界面只提供干净的个人记忆单列表管理、状态/来源筛选与轻反馈。</li>
+</ul>
+<div class="table-wrap" tabindex="0" role="region" aria-label="设计表格"><table><thead>
+<tr>
+<th>页面 / 区域</th>
+<th>变更类型</th>
+<th>原行为 → 本次行为</th>
+<th>核心交互与状态契约</th>
+<th>关联 FR</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>个人设置 → 我的记忆 (<code>settings/memory</code>)</td>
+<td>点亮（原空页）</td>
+<td>占位页 → 个人记忆单列表（增删改查 + 过期续期 + 过滤 + 自动提炼开关）</td>
+<td>顶部提供关键词搜索、6 类类型下拉、来源筛选、<code>#标签</code> 过滤胶囊、<code>生效中 / 已过期</code> Tab 与「自动提炼记忆」开关；卡片展示来源徽章、有效期与版本号；仅做字段非空/长度等基础表单校验</td>
+<td>FR-04, FR-05</td>
+</tr>
+<tr>
+<td>分析空间 Chat (<code>analysis</code>)</td>
+<td>局部增量</td>
+<td>纯文本回复 → 底部紧凑「已记住 · 撤销」轻提示条</td>
+<td>不弹窗打断对话；点击「撤销」软删当前条并自动恢复被替代的旧版，按钮即时置灰防重复点击</td>
+<td>FR-02, FR-04, FR-05</td>
+</tr>
+</tbody>
+</table></div><ul>
+<li><strong>核心文案契约</strong>：按钮统一“动词 + 对象”（<code>新增记忆</code>、<code>保存记忆</code>、<code>编辑</code>、<code>续期</code>、<code>删除</code>、<code>撤销</code>）。</li>
+</ul>
+<h2 id="section-8">6. 业务规则与约束（Rules）</h2>
+<div class="table-wrap" tabindex="0" role="region" aria-label="设计表格"><table><thead>
+<tr>
+<th>规则 ID</th>
+<th>业务规则、状态流转、权限或数据约束</th>
+<th>关联需求</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>BR-01</td>
+<td><strong>终态、意图与精度三门禁</strong>：隐式抽取仅消费 <code>Completed &amp; Verified</code> 且通过意图分流门禁的 Run / Goal；失败、取消、<code>refuse / handoff / clarify</code> 与 <code>L1 business_qa</code> 一律跳过；仅执行“漏调偏好/别名兜底 + 有证归因归档”双职责，关闭 <code>action_tracking / analytical_heuristic / business_exception</code> 隐式猜测；单次 Run 最多抽取 2 条，置信度 ≥ <code>0.85</code>。</td>
+<td>FR-01</td>
+</tr>
+<tr>
+<td>BR-02</td>
+<td><strong>写前放开内容拦截（防误伤）</strong>：本课 Write Pipeline 仅执行字段非空、长度上限、枚举白名单与身份隔离校验，不做任何内容级红线拦截；四类不建议沉淀的内容仅作为抽取 Prompt 软约束，强治理与红队防投毒留待第 35 课。</td>
+<td>FR-02</td>
+</tr>
+<tr>
+<td>BR-03</td>
+<td><strong>不可变版本链与权威优先级</strong>：冲突优先 <code>SUPERSEDE</code> 保留 <code>superseded_by</code>；<code>explicit</code> 与 <code>manual_ui</code> 记忆受保护，不被低权威隐式抽取自动覆盖；用户编辑自动提炼项后自动升格为 <code>manual_ui</code>。</td>
+<td>FR-03, FR-04, FR-06</td>
+</tr>
+<tr>
+<td>BR-04</td>
+<td><strong>撤销回滚与防重抽边界</strong>：撤销刚触发 <code>SUPERSEDE</code> 的记忆时自动恢复旧版 <code>v1</code> 为 <code>active</code>；删除/撤销记录的 <code>content_hash</code> 负反馈<strong>仅拦截后台隐式自动重抽</strong>，绝不拦截用户后续显式交代或 UI 手动新增。</td>
+<td>FR-03, FR-04</td>
+</tr>
+<tr>
+<td>BR-05</td>
+<td><strong>纯个人级边界与扩展预留</strong>：本课写入链路固定 <code>scope_level = 'user'</code>，数据模型保留 <code>scope_level</code> 与 <code>workspace_id</code> 扩展字段，待未来引入群聊/协作场景再启用团队共享记忆。</td>
+<td>FR-01, FR-06</td>
+</tr>
+<tr>
+<td>BR-06</td>
+<td><strong>防负向污染消费铁律</strong>：① 优先级恒为 <code>本轮显式指令 &gt; 默认全量口径 &gt; user_preference &gt; recent_user_focus</code>，绝不因记忆擅自缩窄查询范围；② <code>business_exception</code> 仅作排查对照假设，禁止跳过当期查证；③ <code>decision_trace</code> 严禁进入 <code>/preload</code>，召回仅作历史背景参考，禁止替代当期重新查数。</td>
+<td>FR-01, FR-05</td>
+</tr>
+</tbody>
+</table></div><div class="table-wrap" tabindex="0" role="region" aria-label="设计表格"><table><thead>
+<tr>
+<th>非功能 ID</th>
+<th>性能、可靠性、安全或可访问性要求</th>
+<th>适用条件与验证口径</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>NFR-01</td>
+<td>异步抽取完全运行在后台任务队列，对主对话响应 P95 延迟增量为 0ms；异步失败按有界重试（最多 3 次），最终失败仅记日志告警，不向用户弹窗报错。</td>
+<td>异步队列联调与故障注入测试。</td>
+</tr>
+<tr>
+<td>NFR-02</td>
+<td>BFF <code>/api/memory/*</code> 经 Web 服务端会话鉴权提取当前 <code>tenant_id / workspace_id / user_id</code>，严禁信任前端传入的身份或租户头，跨用户读写 100% 返回 <code>403</code>。</td>
+<td>Web + Memory 集成测试验证。</td>
+</tr>
+</tbody>
+</table></div><h2 id="section-9">7. 范围与边界（Scope）</h2>
+<ul>
+<li><strong>包含</strong>：<a data-related-document href="memory-taxonomy.html">MEMORY_TAXONOMY.md</a> 审慎版分层抽取规范落地、极克制意图驱动异步抽取流水线（单 Run ≤ 2 条、置信度 ≥ 0.85）、四步 Write Pipeline（放开内容级拦截）、相对时间归一化、写入幂等、<code>ADD / UPDATE / SUPERSEDE / NOOP</code> 冲突裁决、撤销回滚旧版与隐式防重抽、Web「我的记忆」页面（含过期查看/续期与自动提炼开关）、Chat 写入轻反馈条及 <code>memory/main</code> 增量迁移 <code>0002</code>。</li>
+<li><strong>不包含</strong>：团队/工作区共享记忆自动生成与人工审批台（保留数据库扩展字段，待群聊/协作场景启用）；写前内容级红线拦截与红队防投毒（留待第 35 课）；<code>pgvector</code> 多路混合召回与重排、Chat 思考面板「记忆命中卡片」（留待第 34 课）；每日定时批处理整理（Offline Consolidation）、独立审计台与级联真删除（留待第 35 课）。</li>
+<li><strong>依赖</strong>：依赖第 32 课（964）独立 <code>apps/memory</code> 与 <code>memory/main</code> 底座、线上路由字段（<code>response_mode</code> / <code>deliverable</code> / <code>difficulty</code>）及第 20 课异步执行底座。</li>
+</ul>
+<h2 id="section-10">8. 验收标准（Acceptance Criteria）</h2>
+<h3 id="section-11">AC-01：双轨写入、意图分流与写前零误伤</h3>
+<p><strong>关联</strong>：FR-01, FR-02, BR-01, BR-02</p>
+<ul>
+<li><strong>When</strong>：① 执行一次 <code>L1 business_qa</code> 简单问答与一次 <code>refuse</code> 边界请求；② 在对话中显式保存个人偏好（如“记住我关注扣除退款后的净毛利口径”），并完成一次 <code>data_analysis</code> 华东毛利归因 Run（对话中包含一句未确认的口头讨论“要不 11 月试试收紧满减”）。</li>
+<li><strong>Then</strong>：① <code>L1 business_qa</code> 与 <code>refuse</code> 零异步抽取调用；② 显式偏好无误伤直接落盘并展示可撤销提示条；归因 Run 仅沉淀 ≤ 2 条高置信度记忆（含最多 1 条带时间锚点的 <code>decision_trace</code> 且不进入 <code>/preload</code>），未确认的口头讨论不被误抽为 <code>action_tracking</code>。</li>
+</ul>
+<h3 id="section-12">AC-02：相对时间归一化与写入幂等</h3>
+<p><strong>关联</strong>：FR-02, FR-03</p>
+<ul>
+<li><strong>When</strong>：在 2026-10-15 提交“Q4 华南仓搬迁至年底前”，并对同一 <code>source_run_id</code> 重复投递 3 次异步抽取事件。</li>
+<li><strong>Then</strong>：<code>valid_to</code> 准确归一化为 <code>2026-12-31T23:59:59Z</code>；重复投递 3 次数据库仅存在 1 条记录。</li>
+</ul>
+<h3 id="section-13">AC-03：偏好冲突 <code>SUPERSEDE</code>、权威保护与撤销回滚</h3>
+<p><strong>关联</strong>：FR-03, FR-04, FR-06, BR-03, BR-04</p>
+<ul>
+<li><strong>When</strong>：① 用户先显式保存 <code>v1</code>（“汇报先看全国大盘”），随后改为 <code>v2</code>（“我只管华东区，先给动作清单”）；② 模拟低置信度隐式抽取试图改回“看全国大盘”；③ 用户点击 <code>v2</code> 旁的「撤销」，随后后台再次尝试隐式抽取 <code>v2</code> 文本；④ 最后用户再次显式交代 <code>v2</code>。</li>
+<li><strong>Then</strong>：① <code>v2</code> 生成且 <code>v1</code> 标为 <code>superseded</code>（<code>superseded_by=v2.id</code>），默认召回仅见 <code>v2</code>；② 低可信隐式抽取被权威保护拦截；③ 点击「撤销」后 <code>v2</code> 软删且 <code>v1</code> 自动恢复为 <code>active</code>，后台隐式重抽 <code>v2</code> 被负反馈拦截；④ 用户再次显式交代 <code>v2</code> 成功落盘，不被负反馈误拦。</li>
+</ul>
+<h3 id="section-14">AC-04：Web「我的记忆」完整交互闭环与隔离</h3>
+<p><strong>关联</strong>：FR-04, FR-05, BR-04, BR-05, NFR-02</p>
+<ul>
+<li><strong>When</strong>：用户在「我的记忆」页分别执行：按类型/来源/<code>#标签</code>筛选、编辑一条“对话自动提炼”记忆、切换至“已过期”Tab 对一条过期中期记忆点击「续期」、关闭「自动提炼记忆」开关后再完成一次 <code>data_analysis</code> Run；另用另一用户尝试越权访问该记忆接口。</li>
+<li><strong>Then</strong>：筛选准确；编辑后该条权威度升格为 <code>manual_ui</code>；续期后该中期记忆重新变为 <code>active</code> 进入召回；关闭开关后新 Run 不再触发隐式抽取；跨用户访问返回 <code>403</code>。</li>
+</ul>
+</article></div>
+    </main>
+    <footer class="footer">
+      <span>Compass · 人工阅读版 · 设计示意</span><span>单文件 · 离线阅读 <a href="#top">返回顶部 ↑</a></span>
+    </footer>
+    <dialog id="search-dialog" aria-labelledby="search-title">
+      <div class="dialog-header">
+        <h2 id="search-title">检索设计与代码</h2>
+        <button class="close-button" type="button" data-close aria-label="关闭检索">×</button>
+      </div>
+      <div class="search-field">
+        <input
+          id="search-input"
+          aria-label="搜索章节、类型或设计内容"
+          placeholder="输入章节、类型或关键词…"
+          autocomplete="off"
+        />
+      </div>
+      <div id="search-results"></div>
+      <p class="search-meta" id="search-meta" role="status"></p>
+    </dialog>
+    <dialog id="diagram-dialog" aria-labelledby="zoom-title">
+      <div class="dialog-header">
+        <h2 id="zoom-title">设计图</h2>
+        <button class="close-button" type="button" data-close aria-label="关闭图表">×</button>
+      </div>
+      <div class="zoom-toolbar">
+        <button class="plain-button" type="button" data-zoom="out" aria-label="缩小图表">−</button>
+        <output id="zoom-level" aria-label="缩放比例">100%</output>
+        <button class="plain-button" type="button" data-zoom="in" aria-label="放大图表">+</button>
+        <button class="plain-button" type="button" data-zoom="fit">适应窗口</button>
+        <button class="plain-button" type="button" data-zoom="actual">原始尺寸</button>
+        <button class="plain-button" type="button" id="download-svg">下载 SVG</button>
+        <span class="zoom-hint">可横向、纵向滚动 · Esc 关闭</span>
+      </div>
+      <div id="zoom-viewport" tabindex="0" aria-label="图表滚动区域">
+        <div id="zoom-content"></div>
+      </div>
+    </dialog>
+    <div class="toast" role="status" aria-live="polite"></div>
+    <!-- prettier-ignore -->
+    <script type="application/json" id="document-data">{"search":[{"id":"section-0","title":"1. 背景与目标（Why）","text":"**背景/痛点**：第 32 课（964）已完成独立 `apps/memory` 服务的极简 1 表 Walking Skeleton 骨架（`memory_items`）、显式 `memory_save` 工具与短期近期提问 Redis 旁路缓存，但当时未定义清楚“到底抽什么记忆、按什么意图与节奏抽”，也未实现 Run/Goal 终态异步自动提炼、相对时间归一化、写入幂等与新旧偏好冲突版本演化，且 Web 端「个人设置 → 我的记忆」仍为空页。 **产品边界收敛**：① 当前 Compass Chat 为 1v1 个人分析场景，本课聚焦**个人级（`user`）**闭环，保留 `scope_level` 与 `workspace_id` 扩展字段；② 坚持**“宁可漏抽，绝不错抽（Precision 远高于 Recall）”**——显式 `memory_save` 承担绝大部分高可靠记忆写入，后台隐式抽取极度克制，仅做“漏调偏好/别名兜底补录 + 深度归因/报告有证归档”，彻底关闭易引发幻觉复盘或错误先验的隐式猜测（`action_tracking`、`analytical_heuristic`、`business_exception` 均不靠后台猜测）；③ **写前不做内容级红线拦截**（仅保留基础字段非空、长度上限、枚举与身份隔离校验），避免过早正则或规则误伤正常记忆写入，红队与强治理规则留待第 35 课。 **目标**：以 [MEMORY_TAXONOMY.md](#related-doc-2) 为抽取基准，在 L32 骨架之上打通企业级可信记忆写入全链路（双轨触发、意图分流抽取、四步 Write Pipeline、相对时间归一化、写入幂等、`ADD / UPDATE / SUPERSEDE / NOOP` 版本演化与撤销回滚），并点亮 Web「个人设置 → 我的记忆 (`settings/memory`)」与 Chat 端轻量写入反馈条。 **成功指标**： `refuse / handoff / clarify` 与 `L1 business_qa` 零无效异步抽取调用；单次高价值 Run 隐式抽取严格 ≤ 2 条（其中有证历史归因 `decision_trace` ≤ 1 条且置信度 ≥ 0.85），`action_tracking / analytical_heuristic / business_exception` 零隐式猜测写入； 同一 Run 完成事件重复投递 3 次时零重复入库（幂等率 100%）； 新旧冲突偏好自动 `SUPERSEDE` 生成新版本，旧版退出默认召回且版本血缘可追溯；点击「撤销」自动回滚旧版且防止后台重复抽取，同时不拦截用户主动重记； 用户可在「我的记忆」完整完成查看（含生效中/已过期）、按类型/来源/`#标签`筛选、手动新增、编辑、续期、删除及控制“自动提炼记忆”开关。"},{"id":"section-1","title":"2. 用户与场景（Who / When）","text":"用户故事 ID 目标用户 触发场景 用户故事：作为…我希望…以便… 关联需求 US-01 业务用户（如华东区负责人） 对话中显式交代偏好/别名/例外，或深度归因/报告 Run 结束 作为业务用户，我希望系统即时记住我明确交代的偏好并在回复旁提示可撤销，同时在深度分析或报告完成后自动帮我提炼高价值决策与动作追踪，而不会把普通查数问答洗成垃圾记忆。 FR-01, FR-02, FR-05 US-02 业务用户 岗位或偏好发生变化（如从看全国大盘改看华东） 作为业务用户，我希望新偏好自动替代旧偏好并保留版本记录；若刚触发替代的写入我不满意，点「撤销」能直接恢复旧偏好，且后台不会反复把删掉的记忆再抽回来。 FR-03, FR-04, FR-05 US-03 业务用户 打开「我的记忆」检查、修正或管理过期记忆 作为业务用户，我希望清楚看到每条记忆是“我主动交代”还是“对话自动提炼”，能按类型与 `#标签` 筛选、手动编辑（且编辑后不再被后台覆盖）、查看或续期已过期的中期记忆，并能按需开关自动提炼。 FR-04, FR-05, FR-06"},{"id":"section-2","title":"3. 总体业务流程","text":""},{"id":"section-3","title":"BF-01：双轨触发、意图分流与四步可信写入流水线","text":"**参与者与起止**： **热路径（显式轨道）**：用户在对话中显式交代时，Agent 调 `memory_save` 即时写入。 **冷路径（极克制事件驱动异步轨道）**：仅当符合意图门槛的 Run / Goal 达到 `Completed & Verified` 终态且用户开启自动提炼时，由后台异步执行两项高把握职责——① 兜底补录热路径漏调的明确偏好/别名（≤ 1 条），② 归档深度归因/报告的有证历史结论（`decision_trace` ≤ 1 条，单 Run 总计 ≤ 2 条，置信度 ≥ `0.85`）。 **定时批处理边界**：每日低峰期的跨会话高频隐性模式聚合与碎片整理留归第 35 课（Offline Consolidation），本课不引入定时扫描。 flowchart LR\n    A1[\"对话显式调用 memory_save\\n(热路径 · 即时)\"] --> P1[\"1. Extract / 基础 Schema 校验\\n(6类白名单 · user 级 · 不做内容拦截)\"]\n    A2[\"Run / Goal 终态事件\\n(冷路径 · 按 response_mode + deliverable 分流)\"] --> G0{\"意图门禁 & 自动提炼开关\"}\n    G0 -->|跳过: refuse/handoff/clarify/L1 qa 或开关关闭| S0[\"直接跳过 (零成本)\"]\n    G0 -->|命中: data_analysis/dashboard/business_report| P1\n    P1 --> P2[\"2. Normalize\\n相对时间转 valid_from/to + prefix:value 标签规范化\"]\n    P2 --> P3[\"3. 幂等键检查 + 隐式负反馈防重抽\"]\n    P3 -->|重复或命中已删指纹| N[\"跳过 (NOOP)\"]\n    P3 -->|通过| P4[\"4. 冲突裁决 ADD / UPDATE / SUPERSEDE / NOOP\"]\n    P4 --> C1[\"active 生效 (保留版本链)\\n显式写入展示 Chat '已记住 · 撤销' 轻提示\"]\n **流程说明**：同步热路径仅承载显式 `memory_save` 与 UI 手动管理；隐式抽取全部在后台异步冷路径执行，零阻塞主对话（NFR-01）。"},{"id":"section-4","title":"4. 功能需求（What）","text":""},{"id":"section-5","title":"4.1 新增需求","text":"需求编号 触发条件 输入 预期行为 输出/结果 关联规则 FR-01 Run 或 L25 Goal 达到 `Completed & Verified` 终态 `run_id`、`response_mode`、`deliverable`、`difficulty`、验证结论与轨迹摘要、用户自动提炼开关状态 ① **意图分流门禁**：按 [MEMORY_TAXONOMY.md §5.2](#related-doc-3) 校验，`refuse / handoff / clarify`、`L1 business_qa`、失败/取消 Run 或用户关闭自动提炼开关时直接跳过；② **极克制双职责抽取**：仅允许抽取两类高把握内容——（a）兜底补录对话中用户用明确普适语气表达但热路径漏调 `memory_save` 的 `user_preference / entity_alias`（≤ 1 条），（b）从 `data_analysis / business_report` 终态归档带时间锚点与真实查证证据的 `decision_trace`（≤ 1 条，严禁进 `/preload`）；**彻底关闭 `action_tracking`、`analytical_heuristic` 与 `business_exception` 的隐式猜测**；单次 Run 最多抽取 **2 条**，置信度门槛 ≥ `0.85`，固定 `scope_level = 'user'`。 高精度、低污染异步沉淀个人记忆，主对话延迟增量 0ms，低价值问答零 Token 浪费。 BR-01, BR-05, BR-06 FR-02 任意候选记忆进入 `apps/memory` Write Pipeline（显式/隐式/手动 UI） 候选正文、6 类 `memory_type`、会话基准时间、`entity_tags`、`source_type`、`source_run_id` ① **基础 Schema 校验**：校验正文非空与长度上限（≤ 500 字）、枚举白名单与身份归属，**不做内容级红线拦截**（不设正则或分类拦截器，避免误伤正常记忆）；② **Normalize**：锚定会话基准时间将“上个月 / Q4 / 年底前”归一化为精确 `valid_from / valid_to`（中期类型缺省兜底 60 天），规范化 `entity_tags`（≤ 8 个）。 规范化后的候选平稳进入幂等与冲突阶段，零规则误杀。 BR-02 FR-03 合规候选执行落盘前检查 `(tenant_id, source_run_id, memory_hash)`、`content_hash`、来源权威度与同用户既有有效记忆 ① **写入幂等**：通过租户内 `idempotency_key` 唯一约束抵御重试重复消费；② **隐式负反馈防重抽**：当 `source_type` 为隐式抽取时，检查近 90 天内同用户已撤销/删除的 `content_hash`，命中则 `NOOP`（**不拦截用户显式交代或 UI 手动新增**）；③ **冲突裁决与版本演化**：检索同用户、同类型高重叠既有有效记忆，执行 `ADD / UPDATE / SUPERSEDE / NOOP`；冲突时单事务创建新版本（`version + 1`）、旧版标为 `superseded` 并写入 `superseded_by`；高权威记忆（`explicit / manual_ui`）受保护，不被低权威隐式抽取自动覆盖。 零重复入库，新旧偏好平滑演化且版本血缘可查，用户手动修正受保护。 BR-03, BR-04 FR-04 用户在 Chat 点击「撤销」或在「我的记忆」编辑/删除/续期记忆 `memory_id`、操作类型（撤销 / 编辑 / 删除 / 续期）与当前登录用户上下文 ① **撤销回滚**：软删目标记录（`status='deleted'`）并保留 `content_hash` 供隐式防重抽；**若该记录曾通过 `SUPERSEDE` 替代旧版 `v1`，同一事务内自动将 `v1` 恢复为 `active`**（清空 `superseded_by / invalidated_at`）；② **手动编辑升格**：用户编辑任意记忆（含自动提炼条目）时生成新版本或更新内容，并将 `source_type` 升格为 `manual_ui`、`confidence = 1.0`，受权威保护；③ **过期续期**：支持对 `expired` 中期记忆延长 `valid_to` 并恢复为 `active`。 撤销真正可回滚、编辑后不被后台洗掉、过期中期记忆可按需复活。 BR-03, BR-04 FR-05 业务用户打开「个人设置 → 我的记忆 (`settings/memory`)」或在 Chat 触发记忆写入 用户登录态与 BFF `/api/memory/*` 请求 ① 点亮「我的记忆」页面：采用 AI-Native 极简单列表，顶部提供**关键词搜索、6 类类型下拉、来源筛选（我主动交代 / 对话自动提炼 / 手动添加）、`#标签` 过滤胶囊、`生效中 / 已过期` 状态切换**，以及**「自动提炼记忆」总开关**（默认开启）；每条卡片展示正文、来源徽章、有效窗、来源会话跳转与版本号，支持「新增记忆」「编辑」「续期（过期项）」「删除」；② Chat 触发显式 `memory_save` 成功时在回复底部展示紧凑「已记住 · 撤销」轻提示条。 业务用户对个人记忆全程可见、可控、可一键回退。 FR-03, FR-04"},{"id":"section-6","title":"4.2 变更需求","text":"需求编号 触发条件 输入 预期行为 输出/结果 关联规则 FR-06 L32 已建成的 `memory_items` 表增量迁移 `memory/main` 增量迁移 `0001 → 0002` 原行为：L32 精简三态（`active / expired / deleted`），无版本链、幂等键、来源权威度与负反馈指纹。\u003cbr>本次行为：增量扩展 `status` 支持 `superseded`，新增 `version`、`superseded_by`、`source_type`、`confidence`、`evidence_snippet`、`idempotency_key`、`content_hash`、`invalidated_at` 列及局部唯一/GIN 索引，保持 `scope_level` 与 `workspace_id` 扩展字段及 L32 既有记录完全兼容；同步按最小权限原则扩展 `compass_memory_runtime` 列级 `UPDATE` 权限。 `memory/main` 平滑升级至 `0002_write_pipeline_evolution`。 BR-03"},{"id":"section-7","title":"5. UI 视觉与交互（AI-Native 个人记忆管理 + Chat 轻反馈）","text":"**设计依据与静态交互原型**：复用 Compass 原型基线（`mai-specs/_ui/PROTOTYPE_BASELINE.md`、`apps/web/src/app/ui-system.css`），参考 [第 33 课静态交互原型](#related-doc-4)。 **AI-Native 极简原则**：本课聚焦个人记忆自治，不设重型人工候选审批台，也不开启团队记忆自动生成；写入规范化、幂等与冲突演化全部由后端 Pipeline 自动完成，界面只提供干净的个人记忆单列表管理、状态/来源筛选与轻反馈。 页面 / 区域 变更类型 原行为 → 本次行为 核心交互与状态契约 关联 FR 个人设置 → 我的记忆 (`settings/memory`) 点亮（原空页） 占位页 → 个人记忆单列表（增删改查 + 过期续期 + 过滤 + 自动提炼开关） 顶部提供关键词搜索、6 类类型下拉、来源筛选、`#标签` 过滤胶囊、`生效中 / 已过期` Tab 与「自动提炼记忆」开关；卡片展示来源徽章、有效期与版本号；仅做字段非空/长度等基础表单校验 FR-04, FR-05 分析空间 Chat (`analysis`) 局部增量 纯文本回复 → 底部紧凑「已记住 · 撤销」轻提示条 不弹窗打断对话；点击「撤销」软删当前条并自动恢复被替代的旧版，按钮即时置灰防重复点击 FR-02, FR-04, FR-05 **核心文案契约**：按钮统一“动词 + 对象”（`新增记忆`、`保存记忆`、`编辑`、`续期`、`删除`、`撤销`）。"},{"id":"section-8","title":"6. 业务规则与约束（Rules）","text":"规则 ID 业务规则、状态流转、权限或数据约束 关联需求 BR-01 **终态、意图与精度三门禁**：隐式抽取仅消费 `Completed & Verified` 且通过意图分流门禁的 Run / Goal；失败、取消、`refuse / handoff / clarify` 与 `L1 business_qa` 一律跳过；仅执行“漏调偏好/别名兜底 + 有证归因归档”双职责，关闭 `action_tracking / analytical_heuristic / business_exception` 隐式猜测；单次 Run 最多抽取 2 条，置信度 ≥ `0.85`。 FR-01 BR-02 **写前放开内容拦截（防误伤）**：本课 Write Pipeline 仅执行字段非空、长度上限、枚举白名单与身份隔离校验，不做任何内容级红线拦截；四类不建议沉淀的内容仅作为抽取 Prompt 软约束，强治理与红队防投毒留待第 35 课。 FR-02 BR-03 **不可变版本链与权威优先级**：冲突优先 `SUPERSEDE` 保留 `superseded_by`；`explicit` 与 `manual_ui` 记忆受保护，不被低权威隐式抽取自动覆盖；用户编辑自动提炼项后自动升格为 `manual_ui`。 FR-03, FR-04, FR-06 BR-04 **撤销回滚与防重抽边界**：撤销刚触发 `SUPERSEDE` 的记忆时自动恢复旧版 `v1` 为 `active`；删除/撤销记录的 `content_hash` 负反馈**仅拦截后台隐式自动重抽**，绝不拦截用户后续显式交代或 UI 手动新增。 FR-03, FR-04 BR-05 **纯个人级边界与扩展预留**：本课写入链路固定 `scope_level = 'user'`，数据模型保留 `scope_level` 与 `workspace_id` 扩展字段，待未来引入群聊/协作场景再启用团队共享记忆。 FR-01, FR-06 BR-06 **防负向污染消费铁律**：① 优先级恒为 `本轮显式指令 > 默认全量口径 > user_preference > recent_user_focus`，绝不因记忆擅自缩窄查询范围；② `business_exception` 仅作排查对照假设，禁止跳过当期查证；③ `decision_trace` 严禁进入 `/preload`，召回仅作历史背景参考，禁止替代当期重新查数。 FR-01, FR-05 非功能 ID 性能、可靠性、安全或可访问性要求 适用条件与验证口径 NFR-01 异步抽取完全运行在后台任务队列，对主对话响应 P95 延迟增量为 0ms；异步失败按有界重试（最多 3 次），最终失败仅记日志告警，不向用户弹窗报错。 异步队列联调与故障注入测试。 NFR-02 BFF `/api/memory/*` 经 Web 服务端会话鉴权提取当前 `tenant_id / workspace_id / user_id`，严禁信任前端传入的身份或租户头，跨用户读写 100% 返回 `403`。 Web + Memory 集成测试验证。"},{"id":"section-9","title":"7. 范围与边界（Scope）","text":"**包含**：[MEMORY_TAXONOMY.md](#related-doc-5) 审慎版分层抽取规范落地、极克制意图驱动异步抽取流水线（单 Run ≤ 2 条、置信度 ≥ 0.85）、四步 Write Pipeline（放开内容级拦截）、相对时间归一化、写入幂等、`ADD / UPDATE / SUPERSEDE / NOOP` 冲突裁决、撤销回滚旧版与隐式防重抽、Web「我的记忆」页面（含过期查看/续期与自动提炼开关）、Chat 写入轻反馈条及 `memory/main` 增量迁移 `0002`。 **不包含**：团队/工作区共享记忆自动生成与人工审批台（保留数据库扩展字段，待群聊/协作场景启用）；写前内容级红线拦截与红队防投毒（留待第 35 课）；`pgvector` 多路混合召回与重排、Chat 思考面板「记忆命中卡片」（留待第 34 课）；每日定时批处理整理（Offline Consolidation）、独立审计台与级联真删除（留待第 35 课）。 **依赖**：依赖第 32 课（964）独立 `apps/memory` 与 `memory/main` 底座、线上路由字段（`response_mode` / `deliverable` / `difficulty`）及第 20 课异步执行底座。"},{"id":"section-10","title":"8. 验收标准（Acceptance Criteria）","text":""},{"id":"section-11","title":"AC-01：双轨写入、意图分流与写前零误伤","text":"**关联**：FR-01, FR-02, BR-01, BR-02 **When**：① 执行一次 `L1 business_qa` 简单问答与一次 `refuse` 边界请求；② 在对话中显式保存个人偏好（如“记住我关注扣除退款后的净毛利口径”），并完成一次 `data_analysis` 华东毛利归因 Run（对话中包含一句未确认的口头讨论“要不 11 月试试收紧满减”）。 **Then**：① `L1 business_qa` 与 `refuse` 零异步抽取调用；② 显式偏好无误伤直接落盘并展示可撤销提示条；归因 Run 仅沉淀 ≤ 2 条高置信度记忆（含最多 1 条带时间锚点的 `decision_trace` 且不进入 `/preload`），未确认的口头讨论不被误抽为 `action_tracking`。"},{"id":"section-12","title":"AC-02：相对时间归一化与写入幂等","text":"**关联**：FR-02, FR-03 **When**：在 2026-10-15 提交“Q4 华南仓搬迁至年底前”，并对同一 `source_run_id` 重复投递 3 次异步抽取事件。 **Then**：`valid_to` 准确归一化为 `2026-12-31T23:59:59Z`；重复投递 3 次数据库仅存在 1 条记录。"},{"id":"section-13","title":"AC-03：偏好冲突 `SUPERSEDE`、权威保护与撤销回滚","text":"**关联**：FR-03, FR-04, FR-06, BR-03, BR-04 **When**：① 用户先显式保存 `v1`（“汇报先看全国大盘”），随后改为 `v2`（“我只管华东区，先给动作清单”）；② 模拟低置信度隐式抽取试图改回“看全国大盘”；③ 用户点击 `v2` 旁的「撤销」，随后后台再次尝试隐式抽取 `v2` 文本；④ 最后用户再次显式交代 `v2`。 **Then**：① `v2` 生成且 `v1` 标为 `superseded`（`superseded_by=v2.id`），默认召回仅见 `v2`；② 低可信隐式抽取被权威保护拦截；③ 点击「撤销」后 `v2` 软删且 `v1` 自动恢复为 `active`，后台隐式重抽 `v2` 被负反馈拦截；④ 用户再次显式交代 `v2` 成功落盘，不被负反馈误拦。"},{"id":"section-14","title":"AC-04：Web「我的记忆」完整交互闭环与隔离","text":"**关联**：FR-04, FR-05, BR-04, BR-05, NFR-02 **When**：用户在「我的记忆」页分别执行：按类型/来源/`#标签`筛选、编辑一条“对话自动提炼”记忆、切换至“已过期”Tab 对一条过期中期记忆点击「续期」、关闭「自动提炼记忆」开关后再完成一次 `data_analysis` Run；另用另一用户尝试越权访问该记忆接口。 **Then**：筛选准确；编辑后该条权威度升格为 `manual_ui`；续期后该中期记忆重新变为 `active` 进入召回；关闭开关后新 Run 不再触发隐式抽取；跨用户访问返回 `403`。"},{"id":"code-0","title":"BF-01：双轨触发、意图分流与四步可信写入流水线 · 图表源","text":"flowchart LR\n    A1[\"对话显式调用 memory_save\\n(热路径 · 即时)\"] --> P1[\"1. Extract / 基础 Schema 校验\\n(6类白名单 · user 级 · 不做内容拦截)\"]\n    A2[\"Run / Goal 终态事件\\n(冷路径 · 按 response_mode + deliverable 分流)\"] --> G0{\"意图门禁 & 自动提炼开关\"}\n    G0 -->|跳过: refuse/handoff/clarify/L1 qa 或开关关闭| S0[\"直接跳过 (零成本)\"]\n    G0 -->|命中: data_analysis/dashboard/business_report| P1\n    P1 --> P2[\"2. Normalize\\n相对时间转 valid_from/to + prefix:value 标签规范化\"]\n    P2 --> P3[\"3. 幂等键检查 + 隐式负反馈防重抽\"]\n    P3 -->|重复或命中已删指纹| N[\"跳过 (NOOP)\"]\n    P3 -->|通过| P4[\"4. 冲突裁决 ADD / UPDATE / SUPERSEDE / NOOP\"]\n    P4 --> C1[\"active 生效 (保留版本链)\\n显式写入展示 Chat '已记住 · 撤销' 轻提示\"]\n"}],"codes":["flowchart LR\n    A1[\"对话显式调用 memory_save\\n(热路径 · 即时)\"] --> P1[\"1. Extract / 基础 Schema 校验\\n(6类白名单 · user 级 · 不做内容拦截)\"]\n    A2[\"Run / Goal 终态事件\\n(冷路径 · 按 response_mode + deliverable 分流)\"] --> G0{\"意图门禁 & 自动提炼开关\"}\n    G0 -->|跳过: refuse/handoff/clarify/L1 qa 或开关关闭| S0[\"直接跳过 (零成本)\"]\n    G0 -->|命中: data_analysis/dashboard/business_report| P1\n    P1 --> P2[\"2. Normalize\\n相对时间转 valid_from/to + prefix:value 标签规范化\"]\n    P2 --> P3[\"3. 幂等键检查 + 隐式负反馈防重抽\"]\n    P3 -->|重复或命中已删指纹| N[\"跳过 (NOOP)\"]\n    P3 -->|通过| P4[\"4. 冲突裁决 ADD / UPDATE / SUPERSEDE / NOOP\"]\n    P4 --> C1[\"active 生效 (保留版本链)\\n显式写入展示 Chat '已记住 · 撤销' 轻提示\"]\n"]}</script>
+    <!-- prettier-ignore -->
+    <script>(() => {
+  "use strict";
+  const $ = (selector, root = document) => root.querySelector(selector);
+  const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
+  const { search: searchIndex, codes } = JSON.parse($("#document-data").textContent);
+  const toast = $(".toast");
+  let toastTimer;
+  function announce(message) {
+    toast.textContent = message;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => {
+      toast.textContent = "";
+    }, 2400);
+  }
+  async function copy(text) {
+    try {
+      if (!navigator.clipboard) throw new Error("Clipboard unavailable");
+      await navigator.clipboard.writeText(text);
+    } catch {
+      const field = document.createElement("textarea");
+      field.value = text;
+      field.style.cssText = "position:fixed;left:-10000px;top:0";
+      document.body.append(field);
+      field.select();
+      const succeeded = document.execCommand("copy");
+      field.remove();
+      if (!succeeded) {
+        announce("请选中代码后复制");
+        return;
+      }
+    }
+    announce("代码已复制");
+  }
+  $$("[data-copy]").forEach((button) =>
+    button.addEventListener("click", () => {
+      void copy(codes[Number(button.dataset.copy)]);
+    }),
+  );
+  $$("[data-expand]").forEach((button) =>
+    button.addEventListener("click", () => {
+      const expanded = button.closest(".code-block").classList.toggle("expanded");
+      button.textContent = expanded ? "收起代码" : "展开代码";
+      button.setAttribute("aria-expanded", String(expanded));
+    }),
+  );
+  function reveal(id) {
+    const node = document.getElementById(id);
+    if (!node) return;
+    let parent = node.parentElement;
+    while (parent) {
+      if (parent.tagName === "DETAILS") parent.open = true;
+      parent = parent.parentElement;
+    }
+    const code = node.closest(".code-block");
+    if (code) {
+      code.classList.add("expanded");
+      const expand = $("[data-expand]", code);
+      if (expand) {
+        expand.textContent = "收起代码";
+        expand.setAttribute("aria-expanded", "true");
+      }
+    }
+    node.scrollIntoView({ block: "start" });
+    if (!node.hasAttribute("tabindex")) node.setAttribute("tabindex", "-1");
+    node.focus({ preventScroll: true });
+  }
+  document.addEventListener("click", (event) => {
+    const link = event.target.closest('a[href^="#"]');
+    if (!link) return;
+    const id = decodeURIComponent(link.hash.slice(1));
+    if (!document.getElementById(id)) return;
+    event.preventDefault();
+    $$(".mobile-nav[open]").forEach((details) => {
+      details.open = false;
+    });
+    history.pushState(null, "", "#" + id);
+    reveal(id);
+  });
+  window.addEventListener("hashchange", () => reveal(decodeURIComponent(location.hash.slice(1))));
+  if (location.hash)
+    requestAnimationFrame(() => reveal(decodeURIComponent(location.hash.slice(1))));
+
+  const searchDialog = $("#search-dialog");
+  const searchInput = $("#search-input");
+  const results = $("#search-results");
+  function search() {
+    const query = searchInput.value.trim().toLowerCase();
+    const words = query.split(/\s+/).filter(Boolean);
+    const matches = searchIndex
+      .filter((item) =>
+        words.every((word) => (item.title + " " + item.text).toLowerCase().includes(word)),
+      )
+      .sort(
+        (a, b) =>
+          Number(b.title.toLowerCase().includes(query)) -
+          Number(a.title.toLowerCase().includes(query)),
+      );
+    results.replaceChildren();
+    for (const item of matches.slice(0, 25)) {
+      const a = document.createElement("a");
+      a.className = "search-result";
+      a.href = "#" + item.id;
+      const title = document.createElement("strong");
+      title.textContent = item.title;
+      const description = document.createElement("p");
+      const index = query ? item.text.toLowerCase().indexOf(query) : 0;
+      const start = Math.max(0, index - 24);
+      description.textContent = item.text.slice(start, start + 110);
+      a.append(title, description);
+      a.addEventListener("click", () => searchDialog.close());
+      results.append(a);
+    }
+    $("#search-meta").textContent = query
+      ? "找到 " + matches.length + " 项" + (matches.length > 25 ? "，显示前 25 项" : "")
+      : "输入章节、字段或关键词 · Tab 选择结果 · Enter 跳转";
+  }
+  $$("[data-search]").forEach((button) =>
+    button.addEventListener("click", () => {
+      searchDialog.showModal();
+      search();
+      searchInput.focus();
+    }),
+  );
+  searchInput.addEventListener("input", search);
+  searchInput.addEventListener("keydown", (event) => {
+    if (event.key === "ArrowDown") {
+      event.preventDefault();
+      $(".search-result", results)?.focus();
+    }
+    if (event.key === "Enter") $(".search-result", results)?.click();
+  });
+  document.addEventListener("keydown", (event) => {
+    if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
+      event.preventDefault();
+      if (!searchDialog.open) searchDialog.showModal();
+      search();
+      searchInput.focus();
+    }
+  });
+  $$("[data-close]").forEach((button) =>
+    button.addEventListener("click", () => button.closest("dialog").close()),
+  );
+  $$("dialog").forEach((dialog) =>
+    dialog.addEventListener("click", (event) => {
+      if (event.target !== dialog) return;
+      const bounds = dialog.getBoundingClientRect();
+      if (
+        event.clientX < bounds.left ||
+        event.clientX > bounds.right ||
+        event.clientY < bounds.top ||
+        event.clientY > bounds.bottom
+      )
+        dialog.close();
+    }),
+  );
+
+  const diagramDialog = $("#diagram-dialog");
+  const zoomContent = $("#zoom-content");
+  const zoomViewport = $("#zoom-viewport");
+  let diagramSource,
+    diagramName,
+    svgWidth = 1,
+    svgHeight = 1,
+    scale = 1;
+  function setScale(next) {
+    scale = Math.max(0.07, Math.min(3, next));
+    const svg = $("svg", zoomContent);
+    if (!svg) return;
+    svg.style.width = svgWidth * scale + "px";
+    svg.style.height = svgHeight * scale + "px";
+    zoomContent.style.width = svgWidth * scale + "px";
+    $("#zoom-level").textContent = Math.round(scale * 100) + "%";
+  }
+  function fit() {
+    setScale(
+      Math.min(
+        (zoomViewport.clientWidth - 64) / svgWidth,
+        (zoomViewport.clientHeight - 64) / svgHeight,
+      ),
+    );
+  }
+  $$("[data-diagram]").forEach((button) =>
+    button.addEventListener("click", () => {
+      const figure = button.closest(".diagram");
+      const original = $(".diagram-stage > svg", figure);
+      diagramSource = original.outerHTML;
+      diagramName = figure.dataset.title;
+      $("#zoom-title").textContent = diagramName;
+      const svg = original.cloneNode(true);
+      // Namespace the copy so SVG marker references do not collide with the source.
+      const nodes = [svg, ...$$("*", svg)];
+      const ids = new Map(
+        nodes.filter((node) => node.id).map((node) => [node.id, "zoom-" + node.id]),
+      );
+      for (const node of nodes) {
+        for (const attribute of [...node.attributes]) {
+          let value = attribute.value.replace(/url\(['"]?#([^)'"]+)['"]?\)/g, (match, id) =>
+            ids.has(id) ? `url(#${ids.get(id)})` : match,
+          );
+          if (attribute.name === "id") value = ids.get(value);
+          else if (/^(?:xlink:)?href$/.test(attribute.name) && ids.has(value.slice(1)))
+            value = "#" + ids.get(value.slice(1));
+          else if (/^aria-(?:labelledby|describedby)$/.test(attribute.name))
+            value = value
+              .split(/\s+/)
+              .map((id) => ids.get(id) ?? id)
+              .join(" ");
+          node.setAttribute(attribute.name, value);
+        }
+        if (node.localName === "style")
+          node.textContent = node.textContent.replace(/#([A-Za-z_][\w:-]*)/g, (match, id) =>
+            ids.has(id) ? "#" + ids.get(id) : match,
+          );
+      }
+      zoomContent.replaceChildren(svg);
+      const viewBox = original.viewBox.baseVal;
+      svgWidth = viewBox.width;
+      svgHeight = viewBox.height;
+      diagramDialog.showModal();
+      fit();
+      zoomViewport.scrollTop = 0;
+      zoomViewport.scrollLeft = 0;
+    }),
+  );
+  $$("[data-zoom]").forEach((button) =>
+    button.addEventListener("click", () => {
+      const mode = button.dataset.zoom;
+      if (mode === "fit") fit();
+      else setScale(mode === "actual" ? 1 : scale * (mode === "in" ? 1.3 : 1 / 1.3));
+    }),
+  );
+  $("#download-svg").addEventListener("click", () => {
+    if (!diagramSource) return;
+    const url = URL.createObjectURL(
+      new Blob([diagramSource], { type: "image/svg+xml;charset=utf-8" }),
+    );
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = "design-" + diagramName.replace(/[^\w\u4e00-\u9fff-]+/g, "-") + ".svg";
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  });
+
+  let scheduled = false;
+  function updateReading() {
+    scheduled = false;
+    const total = document.documentElement.scrollHeight - innerHeight;
+    $(".reading-progress").style.transform =
+      "scaleX(" + (total > 0 ? Math.min(1, scrollY / total) : 0) + ")";
+  }
+  addEventListener(
+    "scroll",
+    () => {
+      if (!scheduled) {
+        scheduled = true;
+        requestAnimationFrame(updateReading);
+      }
+    },
+    { passive: true },
+  );
+  addEventListener("resize", updateReading);
+  updateReading();
+})();
+</script>
+  <script>(() => {
+    const menu = document.querySelector(".lesson-toc");
+    menu.addEventListener("click", (event) => { if (event.target.closest("a")) menu.open = false; });
+    document.addEventListener("keydown", (event) => { if (event.key === "Escape" && menu.open) { menu.open = false; menu.querySelector("summary").focus(); } });
+    document.addEventListener("pointerdown", (event) => { if (menu.open && !menu.contains(event.target)) menu.open = false; });
+  })()</script><script>
+        if (location.protocol === "file:" && location.pathname.split("/").pop().startsWith("Compass-L33-")) {
+          for (const link of document.querySelectorAll("a[data-related-document]"))
+            link.setAttribute("href", "Compass-L33-" + link.getAttribute("href"));
+        }
+      </script></body>
+</html>

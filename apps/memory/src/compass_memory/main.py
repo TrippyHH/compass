@@ -1,17 +1,17 @@
 import logging
 import os
 import secrets
-from typing import Literal
+from typing import Annotated, Literal
 from uuid import UUID
 
 import psycopg
-from fastapi import FastAPI, HTTPException, Request
+from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
 from . import repository
-from .contracts import Preload, Results, Saved, Search, Write
+from .contracts import Edit, Filters, Preferences, Preload, Results, Saved, Search, Write
 
 app = FastAPI(title="Compass Memory", version="0.1.0")
 PREFIX = "/internal/v1/memory"
@@ -92,9 +92,26 @@ def save(request: Request, body: Write) -> Saved:
     return repository.save(request.state.scope, body)
 
 
+@app.get(PREFIX + "/items")
+def items(request: Request, filters: Annotated[Filters, Query()]) -> Results:
+    return repository.list_items(request.state.scope, filters)
+
+
+@app.patch(PREFIX + "/items/{item_id}")
+def edit(request: Request, item_id: UUID, body: Edit) -> Saved:
+    return repository.update_item(request.state.scope, item_id, body)
+
+
 @app.delete(PREFIX + "/items/{item_id}")
-def forget(request: Request, item_id: UUID) -> dict[str, bool]:
-    if not repository.forget(request.state.scope, item_id):
-        raise HTTPException(404, "memory_not_found")
-    logger.info("memory_deleted item_id=%s", item_id)
-    return {"deleted": True}
+def forget(request: Request, item_id: UUID):
+    return repository.forget(request.state.scope, item_id)
+
+
+@app.get(PREFIX + "/settings")
+def settings(request: Request):
+    return repository.settings(request.state.scope)
+
+
+@app.put(PREFIX + "/settings")
+def toggle(request: Request, body: Preferences):
+    return repository.settings(request.state.scope, body.auto_extract_enabled)

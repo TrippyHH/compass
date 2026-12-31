@@ -4,7 +4,7 @@ Memory 独立管理用户偏好、阶段性例外、行动、决策、分析经�
 
 ## 本地启动
 
-在仓库根目录参照 [.env.example](../../.env.example) 填写 `MEMORY_PROVISION_DATABASE_URL`、`MEMORY_MIGRATION_DATABASE_URL` 和 `MEMORY_DATABASE_URL`。三条连接指向同一个支持 pgvector 的 PostgreSQL 17 实例。为 Agent 和 Memory 设置相同的随机 `MEMORY_INTERNAL_TOKEN`，并为 Agent 指定 `MEMORY_API_URL=http://127.0.0.1:8103`。不要把真实令牌或角色密码提交到仓库。
+在仓库根目录参照 [.env.example](../../.env.example) 填写 `MEMORY_PROVISION_DATABASE_URL`、`MEMORY_MIGRATION_DATABASE_URL` 和 `MEMORY_DATABASE_URL`。三条连接指向同一个支持 pgvector 的 PostgreSQL 17 实例。为 Agent、Web 和 Memory 设置相同的随机 `MEMORY_INTERNAL_TOKEN`，并为 Agent 和 Web 服务端指定 `MEMORY_API_URL=http://127.0.0.1:8103`。不要把真实令牌或角色密码提交到仓库。
 
 ```sh
 pnpm db:provision -F memory
@@ -18,7 +18,13 @@ pnpm dev -F memory
 ## 契约和验证
 
 - `GET /healthz` 检查进程。`GET /readyz` 核对运行角色、业务表、迁移版本和向量扩展。就绪返回 `stage=foundation`，缺少依赖返回 503。
-- `/internal/v1/memory` 下有 `GET /preload`、`POST /search`、`POST /items` 和 `DELETE /items/{id}`。请求必须带 `X-Compass-Internal-Token`、`X-Compass-Tenant-Id`、`X-Compass-Workspace-Id` 和 `X-Compass-User-Id`。浏览器不持有这些服务凭据。
-- 默认仅本人可见。工作区级记录向同空间成员共享，仅创建者可遗忘。中期条目未指定有效天数时补 60 天。删除仅变更记忆状态，不会抹去既有会话历史。
+- `/internal/v1/memory` 下有 `GET /preload`、`POST /search`、`GET /items`、`POST /items`、`PATCH /items/{id}`、`GET /settings`、`PUT /settings` 和 `DELETE /items/{id}`。请求必须带 `X-Compass-Internal-Token`、`X-Compass-Tenant-Id`、`X-Compass-Workspace-Id` 和 `X-Compass-User-Id`。浏览器不持有这些服务凭据。
+- 新写入仅本人可见，旧工作区数据保留并隔离。中期条目未指定有效天数时补 60 天。删除仅变更记忆状态，不会抹去既有会话历史。
 - `pnpm test -F memory` 可离线运行。集成测试只面向本机隔离测试库，设置 `MEMORY_ACCEPTANCE=true`、`MEMORY_TEST_API_URL`、服务令牌及指向同一测试库的运行与迁移连接，再运行 `pnpm test:integration -F memory`。
 - 启动 Web、Agent 和 Memory 并准备教学数据后运行 `pnpm smoke --memory`。数据库恢复与升级方法见[专库说明](db/main/README.md)。
+
+## 个人记忆
+
+从“个人设置 → 我的记忆”按来源、状态、标签和类型筛选。手动编辑自动记录后升级为用户确认。撤销新版本会恢复直接前驱，90 天内后台不能按相同正文重建。用户可主动重新保存。来源会话仍按原会话权限打开。
+
+Agent 在已验证的分析完成后才提炼，使用当前已授权的模型，可能产生额外模型费用。`COMPASS_MEMORY_ASYNC_EXTRACT_ENABLED=false` 全局停用，个人开关独立保存在当前工作区。`COMPASS_MEMORY_EXTRACT_MIN_CONFIDENCE` 最低 0.85，`COMPASS_MEMORY_EXTRACT_MAX_ITEMS` 取 1 或 2。后台任务随进程退出而止，写入失败最多重试 3 次。关闭提炼仍可手动添加或在对话中主动交代。

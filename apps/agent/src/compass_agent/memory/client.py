@@ -64,6 +64,9 @@ class MemoryServiceClient:
         except (httpx.HTTPError, ValueError, TimeoutError) as error:
             raise MemoryUnavailable from error
 
+    async def auto_extract_enabled(self):
+        return (await self.request("GET", "settings")).get("auto_extract_enabled") is True
+
     async def preload(self):
         return await self.request("GET", "preload")
 

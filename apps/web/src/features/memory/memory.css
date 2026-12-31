@@ -1,0 +1,220 @@
+.memo-page {
+  margin: 0 auto;
+  width: min(100%, 900px);
+  padding: 24px clamp(12px, 3vw, 32px) 64px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.memo-page :is(header, footer),
+.memo-config,
+.memo-views,
+.memo-tags,
+.memo-receipt {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.memo-page > header,
+.memo-config {
+  justify-content: space-between;
+}
+.memo-page h1 {
+  font-size: 24px;
+  margin: 0;
+}
+.memo-page p {
+  margin: 0;
+}
+.memo-page > header p,
+.memo-config p,
+.memo-page small,
+.memo-page article header {
+  color: var(--muted);
+  font-size: 13px;
+}
+.memo-page article,
+.memo-config {
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  padding: 18px 20px;
+  background: var(--surface);
+  margin: 12px 0;
+}
+.memo-config {
+  background: var(--primary-soft);
+  margin: 20px 0;
+}
+.memo-config > div {
+  flex: 1;
+  min-width: 160px;
+}
+.memo-config [role="switch"] {
+  border: 0;
+  min-height: 24px;
+  width: 42px;
+  justify-content: flex-start;
+  padding: 3px;
+  border-radius: 14px;
+  background: var(--muted);
+}
+.memo-config [role="switch"] span {
+  border-radius: 50%;
+  background: white;
+  height: 18px;
+  width: 18px;
+}
+.memo-config [aria-checked="true"] {
+  justify-content: flex-end;
+  background: var(--primary);
+}
+.memo-filters {
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  gap: 10px;
+}
+.memo-filters label {
+  margin: 0;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  position: relative;
+}
+.memo-filters svg {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  pointer-events: none;
+  left: 12px;
+  color: var(--muted);
+}
+.memo-page :is(input, select, textarea) {
+  display: block;
+  min-width: 0;
+  width: 100%;
+  padding: 9px 12px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: inherit;
+  border-radius: 8px;
+}
+.memo-filters input {
+  margin: 0;
+  padding-left: 36px;
+}
+.memo-views {
+  margin-top: 18px;
+  border-bottom: 1px solid var(--border);
+}
+.memo-views button,
+.memo-tags button,
+.memo-receipt button {
+  background: transparent;
+  color: var(--muted);
+  border: none;
+  padding: 6px 10px;
+}
+.memo-views button {
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+}
+.memo-views [aria-pressed="true"] {
+  color: var(--primary);
+  border-bottom-color: currentColor;
+  font-weight: 600;
+}
+.memo-page article header strong,
+.memo-tags button,
+.memo-receipt {
+  color: var(--primary);
+  background: var(--primary-soft);
+  border-radius: 6px;
+  padding: 3px 8px;
+  font-size: 12px;
+  min-height: 26px;
+}
+.memo-tags button {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  max-width: 100%;
+}
+.memo-tags button[aria-pressed="true"] {
+  background: var(--primary);
+  color: white;
+}
+.memo-page article header a {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+}
+.memo-page article p {
+  margin: 14px 0;
+  white-space: pre-wrap;
+  font-size: 15px;
+}
+.memo-page article footer {
+  margin-top: 12px;
+}
+.memo-page footer small {
+  margin-right: auto;
+}
+.memo-receipt {
+  margin-top: 12px;
+  width: fit-content;
+  overflow-wrap: anywhere;
+}
+.memo-receipt button {
+  min-height: 26px;
+  text-decoration: underline;
+  color: inherit;
+}
+.memo-dialog {
+  margin: auto;
+  padding: 24px;
+  width: min(460px, 92vw);
+  border: 0;
+  background: var(--surface);
+  color: inherit;
+  border-radius: 14px;
+}
+.memo-dialog::backdrop {
+  background: rgb(10 25 20 / 40%);
+}
+.memo-dialog h2 {
+  font-size: 18px;
+  margin: 0 0 14px;
+}
+.memo-dialog label {
+  display: block;
+  margin: 12px 0 4px;
+}
+.memo-dialog footer {
+  margin-top: 24px;
+  justify-content: flex-end;
+}
+.memo-page [role="alert"] {
+  color: #a12f1a;
+}
+.memo-empty {
+  padding: 52px 10px;
+  text-align: center;
+  color: var(--muted);
+}
+@media (max-width: 650px) {
+  .memo-filters {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+  .memo-filters label {
+    grid-column: 1/-1;
+  }
+  .memo-page article,
+  .memo-config {
+    padding: 14px;
+  }
+  .memo-page footer small {
+    width: 100%;
+  }
+  .memo-page > header p {
+    max-width: 19ch;
+  }
+}

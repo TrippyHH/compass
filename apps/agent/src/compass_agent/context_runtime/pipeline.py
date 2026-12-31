@@ -404,6 +404,8 @@ def prepare_input(
             paths = [f"support/answer/{mode}.md"]
         else:
             paths.append("support/answer/work.md")
+    if binding.get("memoryPrompts") and tool_context.get("memory_block") and not child:
+        paths.append("shared/fragments/memory-policy.md")
     files = exact(tx, binding, paths)
     receipts = [f.receipt() for f in files]
     definitions = [f"tools/{tool.name}.json" for tool in TOOLS if tool.name in names]
@@ -457,7 +459,7 @@ def prepare_input(
         if "load_skill" in names and skills:
             sections.append(skills.block)
         memory_block = tool_context.get("memory_block")
-        if memory_block and not child:
+        if memory_block and not child and not binding.get("memoryPrompts"):
             from compass_agent.context_runtime.memory_provider import POLICY
 
             sections.append(POLICY)

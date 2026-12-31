@@ -1,4 +1,4 @@
-"""L32 记忆业务验收。仅在显式开启的本机专库运行，通过真实 HTTP 边界核对。"""
+"""L32 已有契约回归与 L33 个人作用域验收。仅在显式开启的本机专库运行，通过真实 HTTP 边界核对。"""
 
 import os
 import re
@@ -101,13 +101,17 @@ def api():
 
 
 def test_authentication_precedes_business_validation(api):
-    # 认证和作用域检查覆盖四个接口，不能依赖客户端主动补齐。
+    # 认证和作用域检查覆盖全部接口，不能依赖客户端主动补齐。
     body = {"memory_type": PREFERENCE, "content": "仅用于本次隔离验收"}
     for method, path, data in (
         ("GET", "/preload", None),
         ("POST", "/search", {"query": "隔离"}),
         ("POST", "/items", body),
+        ("GET", "/items", None),
+        ("PATCH", "/items/" + nonce(), {"content": "改写测试"}),
         ("DELETE", "/items/" + nonce(), None),
+        ("GET", "/settings", None),
+        ("PUT", "/settings", {"auto_extract_enabled": False}),
     ):
         for missing in (TOKEN, TENANT, WORKSPACE, USER):
             incomplete = api.headers.copy()
@@ -119,31 +123,48 @@ def test_authentication_precedes_business_validation(api):
     api.call("POST", "/items", body | {"tenant_id": nonce()}, (400, 422))
 
 
-def test_tenant_workspace_user_and_shared_scope(api):
+def test_tenant_workspace_user_and_legacy_scope(api):
     private = api.save(PREFERENCE, "华东区个人偏好先给动作清单")
-    shared = api.save(EXCEPTION, "华东区共享仓库暂时关闭", scope_level="workspace")
-    assert ids(api.search("华东区")) == {private["id"], shared["id"]}
+    api.call(
+        "POST",
+        "/items",
+        {"memory_type": EXCEPTION, "content": "华东区共享仓库暂时关闭", "scope_level": "workspace"},
+        (422,),
+    )
+    # 仅用迁移角色模拟 L32 存量的共享行。L33 个人接口不可将旧共享数据当成本人的记录。
+    shared = api.fixture.execute(
+        """
+        INSERT INTO public.memory_items
+            (tenant_id,workspace_id,user_id,scope_level,memory_tier,memory_type,content,valid_to,content_hash)
+        VALUES (%s,%s,%s,'workspace','mid_term','business_exception',%s,
+                now()+interval '1 day',repeat('a',32))
+        RETURNING id
+        """,
+        (api.headers[TENANT], api.headers[WORKSPACE], api.headers[USER], "华东区旧共享仓库"),
+    ).fetchone()
+    assert shared
+    assert ids(api.search("华东区")) == {private["id"]}
+    assert api.preload()["active_business_context"] == []
+    assert ids(api.call("GET", "/items")["items"]) == {private["id"]}
     for key in (TENANT, WORKSPACE, USER):
         outsider = api.headers | {key: nonce()}
-        # 同工作区的另一位用户可以读共享条目，跨租户或工作区两类都看不到。
-        expected = {shared["id"]} if key == USER else set()
-        assert ids(api.search("华东区", outsider)) == expected
+        assert api.search("华东区", outsider) == []
+        assert api.call("GET", "/items", headers=outsider)["items"] == []
         preload = api.preload(outsider)
-        assert preload["user_preferences"] == []
-        assert ids(preload["active_business_context"]) == expected
-        api.forget(private, outsider, code=(404,))
-        api.forget(shared, outsider, code=(404,))
-    assert ids(api.search("华东区")) == {private["id"], shared["id"]}
+        assert preload["user_preferences"] == preload["active_business_context"] == []
+        api.call("PATCH", "/items/" + private["id"], {"content": "不应保存"}, (403,), outsider)
+        api.forget(private, outsider, code=(403,))
+    assert api.search("华东区")[0]["content"] == private["content"]
+    api.call("DELETE", "/items/" + str(shared[0]), code=(403, 404))
     api.forget(private)
     api.forget(private, code=(404,))
-    assert ids(api.search("华东区")) == {shared["id"]}
-    assert api.preload()["user_preferences"] == []
-    row = api.db.execute(
-        "select status from public.memory_items where id=%s", (private["id"],)
-    ).fetchone()
-    assert row == ("deleted",)
-    api.forget(shared)
     assert api.search("华东区") == []
+    assert api.preload()["user_preferences"] == []
+    rows = api.db.execute(
+        "SELECT scope_level, status FROM memory_items WHERE tenant_id=%s ORDER BY scope_level",
+        (api.headers[TENANT],),
+    ).fetchall()
+    assert rows == [("user", "deleted"), ("workspace", "active")]
 
 
 def test_allowed_types_and_validation(api):
@@ -181,8 +202,8 @@ def test_allowed_types_and_validation(api):
 
 
 def test_preload_sections_and_expiration(api):
-    preferences = [api.save(PREFERENCE, f"偏好样本 {i}") for i in range(10)]
-    exceptions = [api.save(EXCEPTION, f"事件样本 {i}") for i in range(10)]
+    preferences = [api.save(PREFERENCE, nonce(), entity_tags=[nonce()]) for _ in range(10)]
+    exceptions = [api.save(EXCEPTION, nonce(), entity_tags=[nonce()]) for _ in range(10)]
     api.save("entity_alias", "只供检索的别名")
     preload = api.preload()
     assert ids(preload["user_preferences"]) == ids(preferences[-8:])
@@ -206,13 +227,15 @@ def test_preload_sections_and_expiration(api):
     )
     remaining = ids(exceptions[:-3])
     assert ids(api.preload()["active_business_context"]) == remaining
-    assert ids(api.search("事件样本", limit=10)) == remaining
-    for item in (past, future, expired):
-        api.forget(item, code=(404,))
+    assert ids(api.search("事件样本", memory_type=EXCEPTION, limit=10)) == remaining
+    # L33 用户可清理已过期记忆，列表既覆盖时间自然到期，也覆盖显式 expired。
+    assert ids(api.call("GET", "/items?status_group=expired")["items"]) == ids([past, expired])
+    for item in (past, expired):
+        assert api.forget(item)["deleted_count"] == 1
 
 
 def test_default_ttl_and_ranked_search(api):
-    default = api.save(EXCEPTION, "Q4 华南仓搬迁")
+    default = api.save(EXCEPTION, "华南仓搬迁")
     custom = api.save("action_tracking", "春节前复盘履约", valid_days=21)
     for item, days in ((default, 60), (custom, 21)):
         span = datetime.fromisoformat(item["valid_to"]) - datetime.fromisoformat(item["valid_from"])
@@ -226,7 +249,7 @@ def test_default_ttl_and_ranked_search(api):
     assert preference["valid_to"] is None
     # 放入多个更新的干扰项。只断言有命中不足以证明真实检索有效。
     for i in range(6):
-        api.save("decision_trace", f"西南市场渠道变化背景 {i}")
+        api.save("decision_trace", nonce(), entity_tags=[f"channel:{i}"])
     for query in ("扣除退款后的净毛利", "核查 净毛利", "华东核算"):
         assert ids(api.search(query, limit=1)) == {preference["id"]}, query
     api.forget(default)

@@ -99,7 +99,12 @@ class ExecutionJournal:
         self.workspace_timezone = (run.config_snapshot.get("promptEnvironment") or {}).get(
             "timezone", "UTC"
         )
+        self.memory_client = None
+        self.memory_inputs: tuple | None = None
+        self.memory_response_mode = None
         self.goal_bound = "goal" in run.config_snapshot
+        goal_id = run.config_snapshot.get("goal", {}).get("goalId")
+        self.memory_goal_id = UUID(goal_id) if goal_id else None
         self.context_binding = run.config_snapshot.get("contextRuntime")
         self.scheduled = bool(run.config_snapshot.get("schedule"))
         self.tool_selection = {}

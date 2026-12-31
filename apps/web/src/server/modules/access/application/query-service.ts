@@ -152,6 +152,24 @@ export function createQueryService({ context: ctx, digest, newId }: Dependencies
     await ctx.identity.requireActor(token);
     return scope.tenantId ? ctx.access.resolveRoute(scope.tenantId, scope.workspaceId) : {};
   }
+  // 个人设置没有工作区路径。与登录跳转共用已授权的选择，拒绝浏览器指定用户。
+  async function preferredWorkspace(token: string) {
+    const actor = await ctx.identity.requireActor(token);
+    const user = await ctx.identity.profile(actor.userId);
+    const tenants = await ctx.access.tenants(actor, firstPage);
+    const preferred = user.preferences.lastTenantId;
+    const chosen = tenants.items.find((t) => t.id === preferred) ?? tenants.items[0];
+    if (!chosen) return { actor, chosen: null };
+    const access = await ctx.access.current(actor, chosen.id);
+    const spaces = await ctx.access.workspaces(
+      chosen.id,
+      allowedWorkspaceIds(access, ["workspaces.read"]),
+      firstPage,
+    );
+    const space =
+      spaces.items.find((w) => w.id === user.preferences.lastWorkspaceId) ?? spaces.items.at(0);
+    return { actor, chosen, space, access };
+  }
   async function resolveRedirect(token: string, returnPath?: string): Promise<string> {
     const valid = safeReturnPath(returnPath);
     if (valid) {
@@ -164,20 +182,8 @@ export function createQueryService({ context: ctx, digest, newId }: Dependencies
         if (!["forbidden", "not_found"].includes((error as { code: string }).code)) throw error;
       }
     }
-    const actor = await ctx.identity.requireActor(token);
-    const user = await ctx.identity.profile(actor.userId);
-    const tenants = await ctx.access.tenants(actor, firstPage);
-    const preferred = user.preferences.lastTenantId;
-    const chosen = tenants.items.find((t) => t.id === preferred) ?? tenants.items[0];
+    const { actor, chosen, space, access } = await preferredWorkspace(token);
     if (!chosen) return actor.isPlatformAdmin ? "/platform/tenants" : "/access";
-    const access = await ctx.access.current(actor, chosen.id);
-    const spaces = await ctx.access.workspaces(
-      chosen.id,
-      allowedWorkspaceIds(access, ["workspaces.read"]),
-      firstPage,
-    );
-    const space =
-      spaces.items.find((w) => w.id === user.preferences.lastWorkspaceId) ?? spaces.items[0];
     const scope = { tenantId: chosen.id, workspaceId: space?.id };
     if (!space && access.role === "admin") return `/t/${chosen.slug}/admin/organization/workspaces`;
     const view = await session(token, scope);
@@ -225,6 +231,18 @@ export function createQueryService({ context: ctx, digest, newId }: Dependencies
   }
   return {
     session,
+    async personalWorkspace(token: string) {
+      const { actor, chosen, space } = await preferredWorkspace(token);
+      if (!chosen || !space) reject("forbidden");
+      const scope = { tenantId: chosen.id, workspaceId: space.id };
+      const view = await session(token, scope);
+      return {
+        ...scope,
+        userId: actor.userId,
+        workspaceName: space.name,
+        analysisHref: view.navigation.find((p) => p.id === "analysis-new")?.href,
+      };
+    },
     async sessionForRoute(token: string, scope: PageScope) {
       return session(token, await routeScope(token, scope));
     },

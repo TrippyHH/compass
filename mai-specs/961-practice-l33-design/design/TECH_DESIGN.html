@@ -1,0 +1,439 @@
+<!doctype html>
+<html lang="zh-CN" data-generated-by="my-render-design-html">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>第 33 课｜可信记忆写入与演化 技术方案</title>
+  <link rel="stylesheet" href="../../_design/review-base.css">
+  <link rel="stylesheet" href="../../_design/project-theme.css">
+  <script defer src="../../_design/review-runtime.js"></script>
+  <style>
+    .dark-code-block {
+      background: #0f172a;
+      color: #e2e8f0;
+      border-color: #334155;
+    }
+    .dark-code-block .code-head {
+      background: #1e293b;
+      color: #cbd5e1;
+      border-bottom-color: #334155;
+    }
+    .dark-code-block .code-head strong {
+      color: #f8fafc;
+    }
+    .dark-code-block .code-head code {
+      background: #0f172a;
+      color: #93c5fd;
+      border-color: #334155;
+    }
+    .dark-code-block pre {
+      background: #0f172a;
+      color: #e2e8f0;
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+    }
+    .dark-code-block pre code,
+    .dark-code-block .hljs,
+    .dark-code-block .hljs * {
+      color: #e2e8f0 !important;
+      background: transparent !important;
+    }
+    .dark-code-block .hljs-emphasis {
+      color: #e2e8f0 !important;
+      font-style: normal !important;
+    }
+    .dark-code-block .hljs-tag,
+    .dark-code-block .hljs-name,
+    .dark-code-block .hljs-section,
+    .dark-code-block .hljs-strong {
+      color: #7dd3fc !important;
+    }
+    .dark-code-block .hljs-attr,
+    .dark-code-block .hljs-attribute,
+    .dark-code-block .hljs-bullet,
+    .dark-code-block .hljs-keyword {
+      color: #c4b5fd !important;
+    }
+    .dark-code-block .hljs-string,
+    .dark-code-block .hljs-code,
+    .dark-code-block .hljs-quote {
+      color: #86efac !important;
+    }
+    .dark-code-block .hljs-number,
+    .dark-code-block .hljs-literal {
+      color: #fcd34d !important;
+    }
+    .dark-code-block .hljs-comment {
+      color: #94a3b8 !important;
+    }
+  </style>
+</head>
+<body data-layout="pipeline">
+  <header class="doc-topbar">
+    <div class="brand-id">
+      <span>Compass · 技术方案审阅</span>
+    </div>
+    <div class="topbar-right">
+      <nav class="doc-nav" data-toc aria-label="章节导航">
+        <a href="#sec-arch">架构与原则</a>
+        <a href="#sec-data">数据结构</a>
+        <a href="#sec-flow">双轨数据流</a>
+        <a href="#sec-api">接口与首页 Showcase</a>
+        <a href="#sec-prompt">提示词·上下文·工具</a>
+        <a href="#sec-code">变更与核心代码</a>
+        <a href="#sec-summary">方案小结</a>
+      </nav>
+    </div>
+  </header>
+
+  <div class="doc-shell">
+    <main id="main-content">
+      <section class="hero" aria-labelledby="doc-title">
+        <div>
+          <h1 id="doc-title">第 33 课｜可信记忆写入与演化</h1>
+          <p class="hero-lead">坚持「宁可漏抽、绝不错抽」与写前零内容硬拦截：聚焦个人级（user）双轨触发、线上路由意图分流、四步 Write Pipeline、单事务 SUPERSEDE 与撤销自动回滚旧版，点亮 Web「我的记忆」与分析首页 Showcase 演示卡片。</p>
+        </div>
+        <figure class="hero-graphic">
+          <div class="svg-stage">
+            <svg viewBox="0 0 760 210" width="760" height="210" role="img" aria-label="双轨触发与四步写入演化流水线示意">
+              <defs>
+                <marker id="arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                  <path d="M 0 1 L 10 5 L 0 9 z" fill="var(--doc-brand)"></path>
+                </marker>
+              </defs>
+              <rect x="14" y="18" width="166" height="58" rx="10" fill="none" stroke="var(--doc-brand)" stroke-width="1.6"></rect>
+              <text x="97" y="42" text-anchor="middle" fill="var(--doc-text)" font-size="13" font-weight="600">显式热路径</text>
+              <text x="97" y="61" text-anchor="middle" fill="var(--doc-muted)" font-size="11">memory_save · 首页 Showcase</text>
+
+              <rect x="14" y="102" width="166" height="66" rx="10" fill="none" stroke="var(--doc-border)" stroke-width="1.5" stroke-dasharray="5 3"></rect>
+              <text x="97" y="126" text-anchor="middle" fill="var(--doc-text)" font-size="13" font-weight="600">极克制异步冷路径</text>
+              <text x="97" y="145" text-anchor="middle" fill="var(--doc-muted)" font-size="11">路由门禁 · &lt;=2条 · &gt;=0.85</text>
+
+              <rect x="228" y="42" width="144" height="96" rx="10" fill="none" stroke="var(--doc-brand)" stroke-width="1.6"></rect>
+              <text x="300" y="68" text-anchor="middle" fill="var(--doc-text)" font-size="13" font-weight="600">四步 Write Pipeline</text>
+              <text x="300" y="88" text-anchor="middle" fill="var(--doc-muted)" font-size="11">1. Schema (零内容硬拦)</text>
+              <text x="300" y="106" text-anchor="middle" fill="var(--doc-muted)" font-size="11">2. 相对时间 + 标签规范</text>
+              <text x="300" y="124" text-anchor="middle" fill="var(--doc-muted)" font-size="11">3. 幂等 + 隐式防重抽</text>
+
+              <rect x="414" y="42" width="146" height="96" rx="10" fill="none" stroke="var(--doc-brand)" stroke-width="1.6"></rect>
+              <text x="487" y="68" text-anchor="middle" fill="var(--doc-text)" font-size="13" font-weight="600">冲突演化与回滚</text>
+              <text x="487" y="88" text-anchor="middle" fill="var(--doc-muted)" font-size="11">单事务 SUPERSEDE</text>
+              <text x="487" y="106" text-anchor="middle" fill="var(--doc-muted)" font-size="11">高权威显式记忆保护</text>
+              <text x="487" y="124" text-anchor="middle" fill="var(--doc-muted)" font-size="11">撤销自动恢复旧版 v1</text>
+
+              <rect x="602" y="42" width="144" height="96" rx="10" fill="none" stroke="var(--doc-border)" stroke-width="1.6"></rect>
+              <text x="674" y="68" text-anchor="middle" fill="var(--doc-text)" font-size="13" font-weight="600">memory/main (0002)</text>
+              <text x="674" y="88" text-anchor="middle" fill="var(--doc-muted)" font-size="11">memory_items (user级)</text>
+              <text x="674" y="106" text-anchor="middle" fill="var(--doc-muted)" font-size="11">memory_user_settings</text>
+              <text x="674" y="124" text-anchor="middle" fill="var(--doc-muted)" font-size="11">我的记忆 + 轻提示条</text>
+
+              <line x1="180" y1="48" x2="224" y2="74" stroke="var(--doc-brand)" stroke-width="1.5" marker-end="url(#arr)"></line>
+              <line x1="180" y1="134" x2="224" y2="108" stroke="var(--doc-brand)" stroke-width="1.5" marker-end="url(#arr)"></line>
+              <line x1="372" y1="90" x2="410" y2="90" stroke="var(--doc-brand)" stroke-width="1.5" marker-end="url(#arr)"></line>
+              <line x1="560" y1="90" x2="598" y2="90" stroke="var(--doc-brand)" stroke-width="1.5" marker-end="url(#arr)"></line>
+              <text x="380" y="192" text-anchor="middle" fill="var(--doc-muted)" font-size="11">防负向污染铁律：本轮显式指令 &gt; 默认全量口径 &gt; user_preference &gt; recent_user_focus</text>
+            </svg>
+          </div>
+          <figcaption>双轨写入、四步流水线、单事务版本演化与撤销回滚全景</figcaption>
+        </figure>
+      </section>
+
+      <div class="sections-flow">
+        <section id="sec-arch" class="span-full" aria-labelledby="h-arch">
+          <h2 id="h-arch"><span data-icon="architecture" aria-hidden="true"></span>设计原则与整体架构</h2>
+          <ul>
+            <li><strong>宁可漏抽，绝不错抽（Precision &gt;&gt; Recall）</strong>：显式 <code>memory_save</code> 承担主力写入；后台异步抽取仅承担“漏调明确偏好/别名兜底（&le; 1 条）+ 深度归因/报告有证归档（&le; 1 条）”双职责，单 Run 总上限 &le; 2 条、置信度 &ge; 0.85，彻底关闭 <code>action_tracking / analytical_heuristic / business_exception</code> 隐式猜测。</li>
+            <li><strong>写前放开内容级拦截（防误伤）</strong>：Write Pipeline 仅执行非空、长度、枚举与租户/用户隔离等基础 Schema 校验，不设内容级红线正则拦截；四类不建议沉淀内容作为 Extractor Prompt 软约束，强防投毒留待第 35 课。</li>
+            <li><strong>纯个人级聚焦 + 扩展位预留</strong>：写入固定 <code>scope_level = 'user'</code>，取消团队审批台；保留 <code>scope_level</code> 与 <code>workspace_id</code> 列供未来群聊/协作场景复用。</li>
+            <li><strong>消费防负向污染铁律</strong>：<code>decision_trace</code> 严禁进 <code>/preload</code>；<code>business_exception</code> 仅作排查对照假设禁止跳过查数；<code>memory-policy.md</code> 固化本轮显式指令优先于个人偏好与近期窗口。</li>
+          </ul>
+          <figure class="diagram-card" data-diagram>
+            <div class="diagram-output" tabindex="0" hidden></div>
+            <figcaption>apps/agent、apps/web 与 apps/memory 协作边界</figcaption>
+            <details>
+              <summary>查看图源</summary>
+              <pre data-mermaid>flowchart LR
+    accTitle: 第33课整体架构图
+    subgraph Agent["apps/agent（热路径 + 极克制异步冷路径 + 首页 Showcase）"]
+        SC["analysis_showcases.json + lesson33-*.md"]
+        T1["memory_save 工具（显式热路径）"]
+        POL["memory-policy.md（防负向污染铁律）"]
+        RC["durable_service 终态钩子"] --&gt; GATE{"意图门禁 + 自动提炼开关"}
+        GATE --&gt;|跳过: refuse/handoff/clarify/L1 qa| SKIP["零成本跳过"]
+        GATE --&gt;|命中: data_analysis/report/dashboard| EX["MemoryExtractor（&lt;=2条 · &gt;=0.85）"]
+    end
+    subgraph WebBFF["apps/web（我的记忆 + Chat 轻反馈）"]
+        UI1["settings/memory 单列表"] --&gt; BFF["/api/memory/* BFF（会话鉴权）"]
+        UI2["Chat 底部 已记住 · 撤销"] --&gt; BFF
+    end
+    subgraph MemorySvc["apps/memory（四步 Write Pipeline）"]
+        API["/internal/v1/memory/*"] --&gt; P1["1. 基础 Schema"] --&gt; P2["2. Normalize"] --&gt; P3["3. 幂等 + 隐式防重抽"] --&gt; P4["4. 冲突裁决 + 撤销回滚"] --&gt; PG[("PostgreSQL memory/main")]
+    end
+    T1 --&gt; API
+    EX --&gt; API
+    BFF --&gt; API</pre>
+            </details>
+          </figure>
+        </section>
+
+        <section id="sec-data" class="span-full" aria-labelledby="h-data">
+          <h2 id="h-data"><span data-icon="database" aria-hidden="true"></span>数据结构与迁移（<code>memory/main</code> 0001 &rarr; 0002）</h2>
+          <p>唯一迁移源为 <code>apps/memory/db/main/migrations/versions/0002_write_pipeline_evolution.py</code>，同步刷新 <code>bootstrap.sql</code>、<code>upgrades/0001__0002_*.sql</code> 与 <code>manifest.json</code>。存量 L32 记录零停机兼容，运行账号 <code>compass_memory_runtime</code> 保持最小列级授权与零 DDL 权限。</p>
+          <figure class="diagram-card" data-diagram>
+            <div class="diagram-output" tabindex="0" hidden></div>
+            <figcaption>memory/main 增量模型（memory_items + memory_user_settings）</figcaption>
+            <details>
+              <summary>查看图源</summary>
+              <pre data-mermaid>erDiagram
+    accTitle: memory_main ER 图
+    memory_items {
+        uuid id PK
+        varchar tenant_id "租户ID (既有)"
+        varchar workspace_id "工作区ID (扩展保留)"
+        varchar user_id "用户ID (既有)"
+        text scope_level "user | workspace (本课固定 user)"
+        text memory_tier "mid_term | long_term"
+        text memory_type "6类白名单"
+        text status "active | superseded | expired | deleted"
+        text content "精炼正文 &lt;= 500字"
+        jsonb entity_tags "prefix:value 数组 &lt;= 8个"
+        varchar source_run_id "来源Run ID"
+        timestamptz valid_from "生效开始"
+        timestamptz valid_to "生效结束"
+        integer version "新增: 版本号 DEFAULT 1"
+        uuid superseded_by FK "新增: 指向替代新版ID"
+        text source_type "新增: explicit|implicit_run|implicit_goal|manual_ui"
+        real confidence "新增: 置信度 0.0~1.0"
+        text evidence_snippet "新增: 依据片段 &lt;= 300字"
+        varchar idempotency_key "新增: 租户内局部唯一幂等键"
+        varchar content_hash "新增: 规范化正文SHA-256前32位"
+        timestamptz invalidated_at "新增: 失效/撤销时间"
+    }
+    memory_user_settings {
+        varchar tenant_id PK
+        varchar workspace_id PK
+        varchar user_id PK
+        boolean auto_extract_enabled "自动提炼开关 DEFAULT true"
+        timestamptz updated_at "更新时间"
+    }
+    memory_items ||--o| memory_items : "superseded_by"</pre>
+            </details>
+          </figure>
+          <p><strong>核心索引与授权</strong>：局部唯一索引 <code>memory_tenant_idempotency_uk(tenant_id, idempotency_key)</code>；局部索引 <code>memory_deleted_hash_idx</code>（90 天隐式防重抽）与 <code>memory_superseded_by_idx</code>（撤销毫秒恢复旧版 <code>v1</code>）；GIN 索引 <code>memory_entity_tags_gin</code>；精确授予 <code>compass_memory_runtime</code> 所需列级 <code>UPDATE</code> 与 <code>memory_user_settings</code> 读写权限。</p>
+        </section>
+
+        <section id="sec-flow" class="span-full" aria-labelledby="h-flow">
+          <h2 id="h-flow"><span data-icon="flow" aria-hidden="true"></span>双轨数据流与撤销回滚</h2>
+          <figure class="diagram-card" data-diagram>
+            <div class="diagram-output" tabindex="0" hidden></div>
+            <figcaption>显式热路径、撤销自动恢复旧版与极克制异步冷路径时序</figcaption>
+            <details>
+              <summary>查看图源</summary>
+              <pre data-mermaid>sequenceDiagram
+    accTitle: 双轨写入与撤销回滚时序图
+    participant U as 业务用户
+    participant A as apps/agent
+    participant W as apps/web BFF
+    participant M as apps/memory
+    participant DB as memory/main
+
+    Note over U,DB: 轨道 A：显式热路径（零内容硬拦截）
+    U-&gt;&gt;A: “我只管华东区，先给动作清单”
+    A-&gt;&gt;M: POST /internal/v1/memory/items (source_type=explicit)
+    M-&gt;&gt;DB: 单事务 INSERT v2 + UPDATE v1(superseded, superseded_by=v2)
+    M--&gt;&gt;A: {operation: "SUPERSEDE", version: 2, superseded_id: v1}
+    A--&gt;&gt;U: 回复 + 底部轻提示条「已记住（v2 替代 v1）· 撤销」
+
+    Note over U,DB: 轨道 A-Undo：撤销自动恢复旧版 v1
+    U-&gt;&gt;W: DELETE /api/memory/items/{v2}
+    W-&gt;&gt;M: DELETE /internal/v1/memory/items/{v2}
+    M-&gt;&gt;DB: 单事务 UPDATE v2(deleted) + 恢复 v1(active, superseded_by=NULL)
+    M--&gt;&gt;W: {deleted_count: 1, restored_id: v1}
+
+    Note over A,DB: 轨道 B：Run 终态极克制异步抽取（零阻塞主对话）
+    A-&gt;&gt;A: 路由门禁（跳过 refuse/handoff/clarify/L1 qa）
+    A-&gt;&gt;M: GET /internal/v1/memory/settings
+    A-&gt;&gt;A: 抽取 &lt;=2 条（兜底 &lt;=1 + 有证归因 &lt;=1，&gt;=0.85）
+    A-&gt;&gt;M: POST /internal/v1/memory/items (idempotency_key, implicit_run)
+    M-&gt;&gt;DB: 幂等/负反馈/权威保护命中均返回 NOOP</pre>
+            </details>
+          </figure>
+        </section>
+
+        <section id="sec-api" class="span-full" aria-labelledby="h-api">
+          <h2 id="h-api"><span data-icon="module" aria-hidden="true"></span>接口契约与分析首页 Showcase</h2>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr><th>端点 / 模块</th><th>核心行为</th><th>权限与边界</th></tr>
+              </thead>
+              <tbody>
+                <tr><td><code>POST /internal/v1/memory/items</code></td><td>扩展 <code>source_type / confidence / evidence_snippet / idempotency_key / reference_time</code>；返回 <code>operation / version / superseded_id</code></td><td>固定 <code>user</code> 级；零内容级红线硬拦截；租户内幂等</td></tr>
+                <tr><td><code>GET /internal/v1/memory/items</code></td><td>支持 <code>status_group=active|expired</code>、6 类类型、来源、<code>#tag</code> 与关键词过滤</td><td>强制按当前 <code>user_id</code> 隔离</td></tr>
+                <tr><td><code>PATCH /internal/v1/memory/items/{id}</code></td><td>编辑自动升格 <code>source_type=manual_ui</code>；支持 <code>reactivate=true</code> 过期续期</td><td>仅本人可改，跨用户返回 403/404</td></tr>
+                <tr><td><code>DELETE /internal/v1/memory/items/{id}</code></td><td>单事务软删 + 自动恢复被其 <code>SUPERSEDE</code> 的旧版 <code>v1</code>；留存 90 天隐式防重抽指纹</td><td>仅拦 <code>implicit_*</code>，绝不拦用户显式重记</td></tr>
+                <tr><td><code>GET/PUT /internal/v1/memory/settings</code></td><td>读写用户个人「自动提炼记忆」总开关（默认 <code>true</code>）</td><td>Web BFF 与 Agent 共用单一真源</td></tr>
+                <tr><td><strong>分析首页 Showcase</strong></td><td>在 <code>analysis_showcases.json</code> 追加「第 33 课 · 分层记忆抽取与存储架构」4 张 Starter 卡片（<code>lesson33-save-v1 / supersede-v2 / async-extract / priority-guard</code>）</td><td>纯普通问题 Starter，零专用工具、零硬编码分支</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <section id="sec-prompt" class="span-full" aria-labelledby="h-prompt">
+          <h2 id="h-prompt"><span data-icon="module" aria-hidden="true"></span>提示词约束、上下文组装样例与工具变更核查</h2>
+
+          <h3>1. 消费侧记忆约束（增强）</h3>
+          <div class="code-panel dark-code-block">
+            <div class="code-head">
+              <span><strong>资产文件：</strong><code>apps/agent/src/compass_agent/prompts/shared/fragments/memory-policy.md</code></span>
+              <span><strong>组装位置：</strong>主对话 <code>role="system"</code>（<code>messages[0]</code> 静态系统提示词末尾，命中 Prefix Cache）</span>
+            </div>
+            <pre><code class="language-markdown">&lt;memory_policy&gt;
+
+**使用跨会话记忆**
+
+- 优先级铁律：本轮用户显式指令 &gt; 默认全量口径 &gt; 个人偏好 &gt; 近期关注；当用户本轮明确要求看全国大盘或其他区域/渠道时，严禁因个人偏好或近期关注擅自缩窄查询范围。
+- 在不违背本轮指令与权限的前提下，按用户偏好组织表达结构与已审批口径。
+- 有效期内的业务例外（business_exception）仅作为异常排查的对照假设之一，严禁拿它当借口跳过当期实时数据查证。
+- 历史归因摘要（decision_trace）仅作跨期背景参考，严禁替代当期重新查数或直接照搬旧归因结论。
+- 近期关注（recent_user_focus）仅作指代消解与回答末尾延展参考；保存与遗忘操作需要当前用户明确提出。
+
+&lt;/memory_policy&gt;</code></pre>
+          </div>
+
+          <h3>2. 后台异步抽取 Prompt（新增）</h3>
+          <div class="code-panel dark-code-block">
+            <div class="code-head">
+              <span><strong>资产文件：</strong><code>apps/agent/src/compass_agent/prompts/support/memory/extract-run.md</code></span>
+              <span><strong>组装位置：</strong>后台独立抽取调用 <code>role="system"</code>（<code>messages[0]</code>，不进入主对话消息流；<code>messages[1]</code> 传本轮结论与基准时间）</span>
+            </div>
+            <pre><code class="language-markdown">你是 Compass 经营分析系统的记忆抽取器。仅从已验证完成的分析对话中提炼高把握个人记忆，坚持「宁可漏抽，绝不错抽」，没有把握时返回空数组 []。
+
+允许抽取的 2 类职责（总计至多 2 条，置信度必须 &gt;= 0.85）：
+1. 兜底补录（至多 1 条，type 仅限 user_preference / entity_alias）：
+   - 仅当用户在对话中用明确普适语气（如“以后默认…”“每次都要…”“内部说的 XX 指 SKU_xxx”）表达偏好或口语别名，且本轮未调用 memory_save 时才抽取；
+   - 严禁从一次性查询条件（如“这次只看近 7 天抖音”）猜测长期偏好。
+2. 有证历史归因（至多 1 条，type 仅限 decision_trace，仅限深度分析或经营报告）：
+   - 仅当本轮有真实工具查证数据支撑且得出明确归因结论时抽取，正文须带发生时间锚点（如“[2026-10 历史归因] …”）。
+
+禁止抽取（软约束）：
+- 禁止抽取 action_tracking（口头讨论的想法不能当已落地动作）、analytical_heuristic、business_exception；
+- 禁止抽取静态实时数值快照（如“10 月 GMV 为 1200 万”）、未审批指标公式修改、敏感凭据/越权豁免、未查证猜测。
+
+严格输出 JSON 数组，每项含：memory_type、content（&lt;=500字）、entity_tags（&lt;=8个 prefix:value）、evidence_snippet（&lt;=300字原文依据）、confidence（0~1）。</code></pre>
+          </div>
+
+          <h3>3. 动态记忆上下文组装样例（结构保持不变，总预算 2800 Tokens）</h3>
+          <div class="code-panel dark-code-block">
+            <div class="code-head">
+              <span><strong>渲染资产：</strong><code>apps/agent/src/compass_agent/context_runtime/memory_provider.py</code></span>
+              <span><strong>组装位置：</strong>主对话独立 <code>role="user"</code> 消息，紧插在本轮用户原始提问 <code>user</code> 消息之前（保护 System 前缀缓存且紧贴当前问题）</span>
+            </div>
+            <pre><code class="language-xml">&lt;memory_context&gt;
+&lt;user_preferences&gt;
+- [id:8f2a... | user | user_preference | v2] 默认视角为华东区；默认选用已审批的扣除退款后净毛利口径；汇报开头先给 3 条可执行动作清单。
+&lt;/user_preferences&gt;
+&lt;active_business_context&gt;
+- [id:3c91... | user | business_exception | valid:2026-10-15..2026-12-31] 2026 年 Q4 华南仓搬迁，期间华南区发货时效与退货率异常需优先把搬仓因素单列对照。
+&lt;/active_business_context&gt;
+&lt;recent_user_focus&gt;
+- [2026-11-02] 对比一下华东美妆类目 10 月满减补贴占比
+- [2026-11-02] 拉一下上周华东退货率最高的 10 个 SKU
+&lt;/recent_user_focus&gt;
+&lt;recalled_memories&gt;
+- [id:7d40... | user | entity_alias] 内部简称“小金瓶”对应标准商品 SKU_1024（玻尿酸精华 50ml）。
+- [id:9e12... | user | decision_trace] [2026-10 历史归因] 华东美妆净毛利下滑 3.8pp，当期查证主因为店铺券与平台满减叠加穿透（占比 72%）。
+&lt;/recalled_memories&gt;
+&lt;/memory_context&gt;</code></pre>
+          </div>
+
+          <h3>4. 记忆工具变更核查（3 个既有工具）</h3>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr><th>工具名</th><th>是否有变更</th><th>入参 Schema</th><th>变更说明</th></tr>
+              </thead>
+              <tbody>
+                <tr><td><code>memory_save</code></td><td>有小变更</td><td>无变更（机械参数 <code>reference_time / source_type</code> 代码下沉）</td><td>描述收敛为个人 <code>user</code> 级写入；回执透传 <code>operation / version / superseded_id</code> 供 Chat 渲染轻提示条</td></tr>
+                <tr><td><code>memory_forget</code></td><td>有微调</td><td>无变更</td><td>回执透传 <code>restored_id</code>，若删除触发旧版 <code>v1</code> 恢复则明确反馈</td></tr>
+                <tr><td><code>memory_search</code></td><td>无变更</td><td>无变更</td><td>L33 不改动，向量混合检索留待第 34 课</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <section id="sec-code" class="span-full" aria-labelledby="h-code">
+          <h2 id="h-code"><span data-icon="code" aria-hidden="true"></span>变更文件与核心设计代码</h2>
+          <pre><code class="language-diff">+ apps/memory/db/main/migrations/versions/0002_write_pipeline_evolution.py  # 增量列、索引、memory_user_settings 与列级授权
++ apps/memory/src/compass_memory/pipeline.py                               # 相对时间归一化、权威保护与冲突裁决（无内容硬拦）
+! apps/memory/src/compass_memory/items.py                                  # 幂等、隐式防重抽、单事务 SUPERSEDE 与撤销恢复 v1
+! apps/memory/src/compass_memory/main.py                                   # items CRUD 与 settings 内部端点
++ apps/agent/src/compass_agent/memory/extractor.py                         # 路由意图门禁与双职责极克制异步抽取
+! apps/agent/src/compass_agent/prompts/shared/fragments/memory-policy.md   # 补强 BR-06 防负向污染消费铁律
++ apps/agent/src/compass_agent/prompts/support/starters/analysis/lesson33-*.md  # 首页 4 张第 33 课 Showcase 案例
+! apps/agent/src/compass_agent/promptops/analysis_showcases.json           # 注册第 33 课分析首页 Showcase 分组
++ apps/web/src/app/api/memory/{items/route.ts,items/[id]/route.ts,settings/route.ts}  # 个人记忆 BFF
++ apps/web/src/features/memory/memory-list-page.tsx                        # 我的记忆单列表（筛选、过期续期、自动提炼开关）
+! apps/web/src/components/analysis-run-turn.tsx                            # Chat 底部紧凑「已记住 · 撤销」轻提示条</code></pre>
+
+          <div data-tabs>
+            <div data-tab="意图门禁与双职责过滤（拟议代码）">
+              <pre><code class="language-python">IMPLICIT_FALLBACK_TYPES = {"user_preference", "entity_alias"}
+TRACE_DELIVERABLES = {"data_analysis", "business_report"}
+
+def allowed_implicit_types(response_mode: str, deliverable: str, difficulty: str) -&gt; set[str]:
+    if response_mode in {"refuse", "handoff", "clarify"} or deliverable == "clarify":
+        return set()
+    if deliverable == "business_qa" and difficulty == "L1":
+        return set()
+    if deliverable in TRACE_DELIVERABLES:
+        return IMPLICIT_FALLBACK_TYPES | {"decision_trace"}
+    if deliverable in {"dashboard", "existing"}:
+        return IMPLICIT_FALLBACK_TYPES
+    return set()
+
+def filter_candidates(candidates: list[dict], allowed: set[str], *, min_conf: float = 0.85) -&gt; list[dict]:
+    fallbacks, traces = [], []
+    for item in sorted(candidates, key=lambda x: x.get("confidence", 0.0), reverse=True):
+        mtype = item.get("memory_type")
+        if mtype not in allowed or item.get("confidence", 0.0) &lt; min_conf:
+            continue
+        if mtype == "decision_trace" and len(traces) &lt; 1:
+            traces.append(item)
+        elif mtype in IMPLICIT_FALLBACK_TYPES and len(fallbacks) &lt; 1:
+            fallbacks.append(item)
+    return (fallbacks + traces)[:2]</code></pre>
+            </div>
+            <div data-tab="撤销自动恢复旧版 v1（拟议代码）">
+              <pre><code class="language-python">def delete_item_with_rollback(scope: Scope, item_id: UUID):
+    with connect() as db:
+        deleted = db.execute(
+            """UPDATE memory_items SET status='deleted', invalidated_at=now(), updated_at=now()
+               WHERE id=%(id)s AND tenant_id=%(tenant)s AND workspace_id=%(workspace)s
+                 AND user_id=%(user)s AND status IN ('active', 'expired') RETURNING id""",
+            scope.params() | {"id": item_id},
+        ).fetchone()
+        restored_id = None
+        if deleted:
+            prev = db.execute(
+                """UPDATE memory_items SET status='active', superseded_by=NULL, invalidated_at=NULL, updated_at=now()
+                   WHERE superseded_by=%(id)s AND tenant_id=%(tenant)s AND user_id=%(user)s AND status='superseded'
+                   RETURNING id""",
+                scope.params() | {"id": item_id},
+            ).fetchone()
+            restored_id = prev["id"] if prev else None
+    return {"deleted_count": 1 if deleted else 0, "restored_id": restored_id}</code></pre>
+            </div>
+          </div>
+        </section>
+
+        <section id="sec-summary" class="span-full" aria-labelledby="h-summary">
+          <h2 id="h-summary"><span data-icon="summary" aria-hidden="true"></span>方案小结</h2>
+          <p>本方案在 L32 单表底座上以最小增量打通个人级可信记忆写入与演化闭环：写前放开内容级拦截防误伤，后台抽取绑定线上真实路由字段并严守「兜底 &le; 1 + 有证归因 &le; 1、置信度 &ge; 0.85」双职责边界，单事务保障 <code>SUPERSEDE</code> 与撤销回滚旧版原子一致，并同步补齐「我的记忆」页面与分析首页第 33 课 4 张 Showcase 演示卡片。</p>
+        </section>
+      </div>
+    </main>
+  </div>
+</body>
+</html>

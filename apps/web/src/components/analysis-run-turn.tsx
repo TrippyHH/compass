@@ -1,5 +1,6 @@
 "use client";
 
+import { MemoryReceipt } from "@/features/memory";
 import { sourceAccessNotice } from "@/contracts/source-access";
 import Image from "next/image";
 import { memo, useEffect, useLayoutEffect, useMemo, useState } from "react";
@@ -582,6 +583,9 @@ export const AnalysisRunTurn = memo(function AnalysisRunTurn({
             <UiExecutionTimeline {...timeline} />
             {answer}
           </>
+        )}
+        {completed && (durable?.run.runId ?? turn.runId) && (
+          <MemoryReceipt runId={durable?.run.runId ?? turn.runId!} />
         )}
         {insightHref && durable && !running && (
           <a className="context-insight-link" href={insightHref + "?run=" + durable.run.runId}>

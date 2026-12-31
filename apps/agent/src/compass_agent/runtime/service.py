@@ -210,6 +210,8 @@ class RunService(RuntimeTurn):
             )
             stage = "tool_setup"
             route, supported = self._model_route(selected, journal, command, search, declarations)
+            if journal:
+                journal.memory_response_mode = selected.features.response_mode
             state = TaskState(
                 initial_messages(self.definition, command, route, workflow=workflow and supported)
             )
@@ -282,6 +284,9 @@ class RunService(RuntimeTurn):
                 except VerificationRejected:
                     candidate = RunFailed(status="failed", errorCode="internal_error")
                     stop_reason = "verification_rejected"
+            if isinstance(candidate, RunCompleted) and getattr(journal, "memory_client", None):
+                # 这里只保留验证后的引用。解析工具回执、构造候选和读取开关均在发布后进行。
+                journal.memory_inputs = (selected, route, state)
         except StopRequested:
             self._close_open_step(state, "canceled", emit)
         except (AutonomyStopped, TimeoutError) as error:
@@ -574,7 +579,9 @@ class RunService(RuntimeTurn):
                             journal.skill_session, self.tool_loader.sandbox
                         ).definition
                     )
-        if binding.get("memory") and not getattr(journal, "scheduled", False):
+        if (binding.get("memory") or binding.get("memoryGoal")) and not getattr(
+            journal, "scheduled", False
+        ):
             from compass_agent.memory.client import MemoryClientScope, MemoryServiceClient
             from compass_agent.tools.catalog import MEMORY_TOOLS
 
@@ -587,7 +594,7 @@ class RunService(RuntimeTurn):
             journal.memory_tools = [
                 register(journal.memory_client, journal.user_question)
                 for name, register in MEMORY_TOOLS.items()
-                if snapshot is None or name in snapshot
+                if binding.get("memory") and (snapshot is None or name in snapshot)
             ]
             declarations.extend(t.definition for t in journal.memory_tools)
         if discovered:

@@ -513,7 +513,9 @@ export function AppShell({
           tabIndex={-1}
           aria-busy={busy}
         >
-          {!isPromptOps && page.id !== "guide" && <h1 className="sr-only">{page.title}</h1>}
+          {!isPromptOps && page.id !== "guide" && page.id !== "my-memory" && (
+            <h1 className="sr-only">{page.title}</h1>
+          )}
           {isAdmin && navigation.filter((entry) => entry.section === page.section).length > 1 && (
             <nav className="route-tabs" aria-label="管理页签">
               {navigation
