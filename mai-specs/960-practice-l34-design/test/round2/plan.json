@@ -1,0 +1,26 @@
+{
+  "baseline": "6283c984cd7d8c1e5890f276618c6d800374ddab",
+  "id": "L34-R2",
+  "reference_time": "2025-12-01T00:00:00Z",
+  "cases": ["C01", "C02", "C03", "C04", "C05a", "C05b", "C06", "C07", "C08", "C09a", "C09b", "C10"],
+  "generation": "baseline then treatment, each max 3 tool turns + 1 answer, temp 0",
+  "model": "deepseek-flash",
+  "cap": {
+    "requests": 120,
+    "rmb": 5
+  },
+  "scoring": "2 independent requests per pair. Reverse A/B in second pass. Equal-weight per dimension average of the two passes. Missing/invalid scores cannot be silently imputed. Re-request malformed scores only, preserve original. No new answer sampling.",
+  "criteria": ["fit", "evidence", "action", "restraint"],
+  "weights": [25, 30, 25, 20],
+  "positive": ["C01", "C02", "C03", "C04", ["C05a", "C05b"], "C06", "C09a", "C10"],
+  "control": ["C07", "C08", "C09b"],
+  "thresholds": {
+    "mean": 4.2,
+    "lift": 1.2,
+    "wins": 7,
+    "losses": 0,
+    "control_min_lift": 0
+  },
+  "assignment_sha256": "00522dfae19b7594eda5167f9797554ba15b077625a9898b4d313923ff7c9ae3",
+  "runner_sha256": "77e9ade0ad6ae00eb54bd53770afc510e647c3207b31668a9a81b34a58697e52"
+}

@@ -25,7 +25,8 @@
 
 - [素材索引](context/_INDEX.md) · [实现说明](IMPLEMENTATION.md)
 - [业务验收](test/ACCEPTANCE_REPORT.md) · [代码评审](review/code_review.md)
-- [匿名材料](test/BLIND_REVIEW.md) · [人工复核表](test/HUMAN_REVIEW.csv)
+- [第二轮盲测报告](test/round2/REPORT.md) · [匿名答卷](test/round2/BLIND.md) · [人工复核表](test/round2/human.csv) · [离线校验](test/round2/verify.py)
+- [首轮匿名材料](test/BLIND_REVIEW.md) · [首轮人工复核表](test/HUMAN_REVIEW.csv)
 
 工程验证和受控链路已完成。真实模型的回答质量未达到 PRD 门槛，人工盲评待完成。
 
