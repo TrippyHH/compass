@@ -221,11 +221,15 @@ async def extract(runtime, models, context, client, event):
     )
     raw = await propose(models, context, event, prompt)
     for item in candidates(event, raw, runtime.store.source_settings):
+        vector = {}
+        if getattr(client, "version", 1) == 2:
+            vector["embedding"], _ = await client.vector(item.content, 2)
         # 只重投同一已过滤的写请求。响应丢失也不会产生新模型费用或重复版本。
         for attempt in range(4):
             try:
                 await client.save(
                     event.run_id,
+                    **vector,
                     source_session_id=str(event.session_id),
                     scope_level="user",
                     source_type="implicit_goal" if event.goal_id else "implicit_run",

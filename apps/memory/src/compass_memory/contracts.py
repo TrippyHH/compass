@@ -1,8 +1,16 @@
-from datetime import datetime
+from datetime import UTC, datetime
 from typing import Annotated, Literal
 from uuid import UUID
 
-from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, StringConstraints, model_validator
+from pydantic import (
+    AfterValidator,
+    AwareDatetime,
+    BaseModel,
+    ConfigDict,
+    Field,
+    StringConstraints,
+    model_validator,
+)
 
 MemoryType = Literal[
     "user_preference",
@@ -21,7 +29,31 @@ class Contract(BaseModel):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
 
 
+def nonzero(values):
+    if not any(abs(value) >= 1e-18 for value in values):
+        raise ValueError("向量范数过小")
+    return values
+
+
+def historical(value: datetime) -> datetime:
+    instant = value.astimezone(UTC)
+    if instant > datetime.now(UTC) or any(
+        (instant.hour, instant.minute, instant.second, instant.microsecond)
+    ):
+        raise ValueError("仅支持非未来的 UTC 零点")
+    return instant
+
+
+# pgvector 采用 float32，异常分量不能进入数据库距离计算。
+Component = Annotated[float, Field(strict=True, allow_inf_nan=False, ge=-1e15, le=1e15)]
+Vector = Annotated[
+    list[Component], Field(min_length=1024, max_length=1024), AfterValidator(nonzero)
+]
+AsOf = Annotated[AwareDatetime, AfterValidator(historical)]
+
+
 class Write(Contract):
+    embedding: Vector | None = None
     memory_type: MemoryType
     scope_level: Literal["user"] = "user"
     source_type: Source = "explicit"
@@ -82,6 +114,22 @@ class Search(Contract):
     limit: int = Field(5, ge=1, le=10, strict=True)
     memory_type: MemoryType | Literal[""] = ""
     for_forget: bool = Field(False, strict=True)
+    mode: Literal["legacy", "hybrid"] = "legacy"
+    memory_types: list[MemoryType] | None = Field(None, min_length=1, max_length=6)
+    as_of: AsOf | None = None
+    embedding: Vector | None = None
+    include_trace: bool = Field(False, strict=True)
+    created_by_me: bool = Field(False, strict=True)
+
+    @model_validator(mode="after")
+    def consistent(self):
+        if self.memory_type and self.memory_types and set(self.memory_types) != {self.memory_type}:
+            raise ValueError("类型参数冲突")
+        if self.mode == "legacy" and (self.memory_types or self.as_of or self.embedding):
+            raise ValueError("请明确选择 hybrid 模式")
+        if self.for_forget and self.mode != "legacy":
+            raise ValueError("遗忘只接受原文检索")
+        return self
 
 
 class Item(Contract):
@@ -117,3 +165,15 @@ class Results(Contract):
 class Preload(Contract):
     user_preferences: list[Item]
     active_business_context: list[Item]
+
+
+class Matches(Results):
+    match_stage: Literal["hybrid", "lexical", "exact", "keywords", "recent", "none"]
+    degraded_reason: str = ""
+    trace: dict | None = None
+
+
+class Recall(Contract):
+    item: Item
+    previous: Item | None = None
+    following: Item | None = None

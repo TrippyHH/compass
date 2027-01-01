@@ -1,7 +1,9 @@
 """memory/main 供应、Alembic 迁移和可复现 SQL 交付入口。"""
 
 import argparse
+import hashlib
 import io
+import json
 import os
 import re
 from pathlib import Path
@@ -9,19 +11,24 @@ from pathlib import Path
 import psycopg
 from alembic import command
 from alembic.config import Config
+from compass_memory.schema import VECTOR_READY
 from psycopg import sql
 from sqlalchemy import create_engine
 from sqlalchemy.engine import URL, make_url
 
 ROOT = Path(__file__).resolve().parents[1] / "db/main"
 BASE = "0001_memory_foundation"
-HEAD = "0002_write_pipeline_evolution"
+PREVIOUS = "0002_write_pipeline_evolution"
+HEAD = "0003_hybrid_search_indexes"
+VERSIONS = ("0000", BASE, PREVIOUS, HEAD)
 MIGRATOR = "compass_memory_migrator"
 RUNTIME = "compass_memory_runtime"
 MARK = "compass:memory/main"
 FILES = {
-    "0000": ROOT / "sql/bootstrap.sql",
-    BASE: ROOT / f"sql/upgrades/{BASE}__{HEAD}.sql",
+    ("0000", HEAD): ROOT / "sql/bootstrap.sql",
+    ("0000", BASE): ROOT / f"sql/upgrades/0000__{BASE}.sql",
+    (BASE, PREVIOUS): ROOT / f"sql/upgrades/{BASE}__{PREVIOUS}.sql",
+    (PREVIOUS, HEAD): ROOT / f"sql/upgrades/0002__{HEAD}.sql",
 }
 
 
@@ -99,21 +106,66 @@ def config() -> Config:
     return cfg
 
 
-def delivery(start="0000", write=False) -> str:
+def delivery(start, end, write=False) -> str:
     cfg = config()
-    command.upgrade(cfg, HEAD if start == "0000" else f"{start}:{HEAD}", sql=True)
+    command.upgrade(cfg, end if start == "0000" else f"{start}:{end}", sql=True)
     assert isinstance(cfg.output_buffer, io.StringIO)
     script = (
         "\n".join(line.rstrip() for line in cfg.output_buffer.getvalue().strip().splitlines())
         + "\n"
     )
-    file = FILES[start]
-    if write:
+    file = FILES[start, end]
+    # 历史增量一经交付即冻结，重新生成时也只比较。
+    if write and end == HEAD:
         file.parent.mkdir(parents=True, exist_ok=True)
         file.write_text(script, encoding="utf8", newline="\n")
     elif not file.exists() or file.read_text(encoding="utf8") != script:
         raise ValueError("Memory SQL 交付漂移，请运行 db:sql")
     return script
+
+
+def verify_delivery(write=False):
+    hashes = {}
+    for (start, end), file in FILES.items():
+        delivery(start, end, write)
+        hashes[file.relative_to(ROOT).as_posix()] = hashlib.sha256(file.read_bytes()).hexdigest()
+    for revision in VERSIONS[1:]:
+        source = ROOT / f"migrations/versions/{revision}.py"
+        hashes[source.relative_to(ROOT).as_posix()] = hashlib.sha256(
+            source.read_text(encoding="utf8").encode()
+        ).hexdigest()
+    manifest = ROOT / "sql/manifest.json"
+    data = json.dumps({"head": HEAD, "sha256": hashes}, indent=2) + "\n"
+    if write:
+        manifest.write_text(data, encoding="utf8", newline="\n")
+    elif manifest.read_text(encoding="utf8") != data:
+        raise ValueError("Memory 交付摘要不一致")
+
+
+def check_revision(db, revision):
+    if revision == "0000":
+        return
+    objects = ["memory_items", "ix_memory_active_scope"]
+    if revision in (PREVIOUS, HEAD):
+        objects += [
+            "memory_user_settings",
+            "memory_entity_tags_gin",
+            "memory_superseded_by_idx",
+            "memory_tenant_idempotency_uk",
+            "memory_deleted_hash_idx",
+        ]
+    if revision == HEAD:
+        if not db.exec_driver_sql("SELECT " + VECTOR_READY).scalar():
+            raise ValueError("Memory 向量索引缺失或定义不正确")
+    for name in objects:
+        if not db.exec_driver_sql("SELECT to_regclass(%s)", ("public." + name,)).scalar():
+            raise ValueError("Memory 缺少对象 " + name)
+    dimension = db.exec_driver_sql(
+        "SELECT atttypmod FROM pg_attribute WHERE attrelid='public.memory_items'::regclass "
+        "AND attname='embedding'"
+    ).scalar()
+    if dimension != (1024 if revision == HEAD else 1536):
+        raise ValueError("Memory 向量维度与版本不符")
 
 
 def run() -> None:
@@ -125,8 +177,7 @@ def run() -> None:
     parser.add_argument("--to")
     args = parser.parse_args()
     if args.action in {"sql", "sql:check"}:
-        for start in FILES:
-            delivery(start, args.action == "sql")
+        verify_delivery(args.action == "sql")
         return
     url = target()
     if args.action == "provision":
@@ -142,29 +193,57 @@ def run() -> None:
             raise ValueError("请先供应独立 Memory 库")
         cfg = config()
         cfg.attributes["connection"] = db
+        verify_delivery()
+        current = "0000"
+
+        def read_version():
+            rows = list(
+                db.exec_driver_sql("SELECT version_num FROM public.alembic_version").scalars()
+            )
+            if len(rows) > 1 or (rows and rows[0] not in VERSIONS[1:]):
+                raise ValueError("未知迁移版本")
+            return rows[0] if rows else "0000"
+
+        if db.exec_driver_sql("SELECT to_regclass('public.alembic_version')").scalar():
+            current = read_version()
+        check_revision(db, current)
+        destination = args.to or HEAD
         if args.action == "migrate":
-            command.upgrade(cfg, HEAD)
+            if destination not in VERSIONS[1:] or VERSIONS.index(destination) < VERSIONS.index(
+                current
+            ):
+                raise ValueError("无效升级目标")
+            command.upgrade(cfg, destination)
         elif args.action == "downgrade":
-            if args.to not in {"base", BASE}:
+            if args.to not in {"base", BASE, PREVIOUS}:
                 raise ValueError("请明确指定需要回退的版本")
             command.downgrade(cfg, args.to)
+            destination = "0000" if args.to == "base" else args.to
         else:
-            start = {"empty": "0000", "0001": BASE}.get(args.start, args.start)
-            if start not in FILES or args.to != HEAD:
+            start = {"empty": "0000", "0001": BASE, "0002": PREVIOUS}.get(args.start, args.start)
+            if (
+                start not in VERSIONS
+                or args.to not in VERSIONS[1:]
+                or VERSIONS.index(start) >= VERSIONS.index(destination)
+            ):
                 raise ValueError("无此迁移区间")
-            script = delivery(start)
-            current = ["0000"]
-            if db.exec_driver_sql("SELECT to_regclass('public.alembic_version')").scalar():
-                current = list(
-                    db.exec_driver_sql("SELECT version_num FROM public.alembic_version").scalars()
-                )
-            if current == [HEAD]:
+            if current == destination:
                 print("already_applied")
                 return
-            if current != [start]:
+            if start != current:
                 raise ValueError("起始版本不匹配")
-            # 外层已在事务锁内，剥除离线脚本自己的事务边界，避免提前释放锁。
-            db.exec_driver_sql(script.strip().removeprefix("BEGIN;").removesuffix("COMMIT;"))
+            # 整段升级共用外层事务与迁移锁，各增量只跨一版。
+            while current != destination:
+                end = VERSIONS[VERSIONS.index(current) + 1]
+                script = delivery(current, end)
+                db.exec_driver_sql(script.strip().removeprefix("BEGIN;").removesuffix("COMMIT;"))
+                current = read_version()
+                if current != end:
+                    raise ValueError("增量未到达预期版本")
+                check_revision(db, current)
+        if read_version() != destination:
+            raise ValueError("迁移终点不匹配")
+        check_revision(db, destination)
     engine.dispose()
 
 

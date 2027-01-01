@@ -18,10 +18,16 @@ pnpm dev -F memory
 ## 契约和验证
 
 - `GET /healthz` 检查进程。`GET /readyz` 核对运行角色、业务表、迁移版本和向量扩展。就绪返回 `stage=foundation`，缺少依赖返回 503。
-- `/internal/v1/memory` 下有 `GET /preload`、`POST /search`、`GET /items`、`POST /items`、`PATCH /items/{id}`、`GET /settings`、`PUT /settings` 和 `DELETE /items/{id}`。请求必须带 `X-Compass-Internal-Token`、`X-Compass-Tenant-Id`、`X-Compass-Workspace-Id` 和 `X-Compass-User-Id`。浏览器不持有这些服务凭据。
+- `/internal/v1/memory` 下有 `GET /preload`、`POST /search`、`GET /recall/{id}`、`GET /items`、`POST /items`、`PATCH /items/{id}`、`GET /settings`、`PUT /settings` 和 `DELETE /items/{id}`。请求必须带 `X-Compass-Internal-Token`、`X-Compass-Tenant-Id`、`X-Compass-Workspace-Id` 和 `X-Compass-User-Id`。浏览器不持有这些服务凭据。
 - 新写入仅本人可见，旧工作区数据保留并隔离。中期条目未指定有效天数时补 60 天。删除仅变更记忆状态，不会抹去既有会话历史。
 - `pnpm test -F memory` 可离线运行。集成测试只面向本机隔离测试库，设置 `MEMORY_ACCEPTANCE=true`、`MEMORY_TEST_API_URL`、服务令牌及指向同一测试库的运行与迁移连接，再运行 `pnpm test:integration -F memory`。
 - 启动 Web、Agent 和 Memory 并准备教学数据后运行 `pnpm smoke --memory`。数据库恢复与升级方法见[专库说明](db/main/README.md)。
+
+## 跨会话检索
+
+Agent 在新 Run 中冻结工具协议和提示词代次。默认预加载仍只读取个人记忆，显式 `shared=true` 允许同工作区共享行。`POST /search` 选择 `mode=hybrid` 后按可见范围与时间窗执行词法、标签和向量三路检索。`GET /recall/{id}` 核验来源并返回可见的一跳版本。历史时点不能恢复已删除内容。管理和遗忘保持个人范围。
+
+查询向量由 Agent 生成，沿用文档 Embedding 配置与 1024 维表示。`COMPASS_MEMORY_EMBED_SEARCH_TIMEOUT_MS` 默认 250，写入期限为 2000 毫秒。无可用凭据或调用失败时回退到正文和标签，Memory 无需模型密钥。`COMPASS_MEMORY_PROACTIVE_EXTENSION_ENABLED=false` 可关闭新 Run 的回答延展。模型只接收经过转义的业务字段，分路名次和融合分保存在后端。
 
 ## 个人记忆
 

@@ -44,6 +44,7 @@ def test_every_shipped_tool_has_one_named_directory_and_one_registration():
         "memory_save",
         "memory_forget",
         "memory_search",
+        "memory_get",
     }
     assert directories == {(spec.category, spec.name) for spec in TOOLS} | {
         ("builtin", name) for name in RUNTIME_TOOLS

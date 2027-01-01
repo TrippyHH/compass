@@ -266,6 +266,14 @@ def project(store, ctx, run_id, call_id, receipt, checked, duration, root):
         if assembly or skill
         else decisions,
     )
+    # 决策分数仅留在后端摘要，不进入模型消息、外部指标或工具回执。
+    if memory := receipt.get("memoryTrace"):
+        report["decisions_json"] = {
+            "items": decisions,
+            "toolAssembly": assembly,
+            "skillTrace": skill or None,
+            "memoryTrace": memory,
+        }
     trust, access = derive_lineage([item for item, _ in pairs])
     refs = list(opt.get("sourceDeps", []))
     for dep in checked.dependencies:

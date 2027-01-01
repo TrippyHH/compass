@@ -36,6 +36,7 @@ def feedback(name, code, *, field=None, candidates=(), actual_bytes=None):
         category = "clarify_with_user"
     elif code in {
         "unknown_tool",
+        "memory_item_unavailable",
         "tool_unavailable",
         "no_binding",
         "unsupported_operation",

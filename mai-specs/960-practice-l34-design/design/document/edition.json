@@ -1,0 +1,20 @@
+{
+  "lesson": 34,
+  "title": "多源记忆的自适应检索与应用",
+  "subtitle": "在经营分析中按需读取历史记忆，控制可见范围、版本和检索成本。",
+  "brand": "Compass",
+  "source": "../TECH_DESIGN.md",
+  "guide": "guide.md",
+  "output": "../TECH_DESIGN.html",
+  "cover": {
+    "file": "../architecture-complete.png",
+    "alt": "主 Agent、Runtime 与 Memory 的双路径记忆搜索架构"
+  },
+  "code": {
+    "search-tool": {
+      "file": "../CODE_DESIGN.md",
+      "contains": "async def run_memory_search",
+      "language": "python"
+    }
+  }
+}

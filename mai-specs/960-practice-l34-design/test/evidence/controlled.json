@@ -1,0 +1,263 @@
+[
+  {
+    "case": "C01",
+    "enabled": false,
+    "run": "a100bca8-25b8-4262-8516-98ab4fea13f6",
+    "session": "d2d24e6b-cbd5-4947-881d-2e6e073b55a3",
+    "requests": 3,
+    "extension": false,
+    "ledger": "c92faf60-7a77-59f4-bada-b75cb5418e2c"
+  },
+  {
+    "case": "C01",
+    "enabled": true,
+    "run": "731cb0ae-d4a9-4eb0-8016-25db4a270450",
+    "session": "967c5fc6-90cf-476e-a068-a64a6e4420dd",
+    "requests": 3,
+    "extension": true,
+    "ledger": "5bfcfc62-0cad-5866-b292-ec2ac28a5af2",
+    "tokens": 1959
+  },
+  {
+    "case": "C02",
+    "enabled": false,
+    "run": "f8c70c99-1c5b-443f-ac74-9def5424d565",
+    "session": "a3b72db8-a38a-4fc3-ae90-3e8a8f68d3bb",
+    "requests": 3,
+    "extension": false,
+    "ledger": "5bd28d48-e262-5656-a97b-722535a281bd"
+  },
+  {
+    "case": "C02",
+    "enabled": true,
+    "run": "d195ede0-8493-419a-a0ba-e6817575717e",
+    "session": "b033c1fc-4458-47e1-a5e4-787e7adf9f90",
+    "requests": 3,
+    "extension": true,
+    "ledger": "3f2aeddb-ee14-56c9-9398-07f007e06cf3",
+    "tokens": 1959
+  },
+  {
+    "case": "C03",
+    "enabled": false,
+    "run": "20962821-4aaf-4d8b-a9c7-8c83ff88b92e",
+    "session": "ab833c0e-4680-4e1b-8aa2-ffc5af0bbc1e",
+    "requests": 2,
+    "extension": false
+  },
+  {
+    "case": "C03",
+    "enabled": true,
+    "run": "21d5c01b-1178-4c25-8ce8-ecfce7d98e5d",
+    "session": "9fcb6cbe-c176-4b13-b0fb-6a49316359fe",
+    "requests": 3,
+    "extension": true,
+    "tokens": 1959,
+    "hits": [
+      "M07",
+      "M06"
+    ],
+    "reason": ""
+  },
+  {
+    "case": "C04",
+    "enabled": false,
+    "run": "0a0922d5-c81a-4a74-a65c-eebdaebcf3c4",
+    "session": "f0a50adc-0fc6-47bc-82df-c4f9e0aaa707",
+    "requests": 3,
+    "extension": false,
+    "ledger": "7053fcdd-7521-5436-8187-f4c1eeae1e4e"
+  },
+  {
+    "case": "C04",
+    "enabled": true,
+    "run": "5eb443e1-5d60-4f3a-920f-17439b87e3c8",
+    "session": "c1e1b186-c47f-4a71-9070-01958d7535c0",
+    "requests": 5,
+    "extension": true,
+    "ledger": "262bf96a-da85-5350-9d4d-41cddf65be26",
+    "tokens": 1959,
+    "hits": [
+      "M10-v2",
+      "M08",
+      "M05"
+    ],
+    "reason": ""
+  },
+  {
+    "case": "C05a",
+    "enabled": false,
+    "run": "1b42e970-3edf-4da5-9012-1a41f7538120",
+    "session": "030159bb-3a58-4f1a-8057-acd55fd41f67",
+    "requests": 3,
+    "extension": false,
+    "ledger": "7d995800-4e8c-5b90-a490-772446571635"
+  },
+  {
+    "case": "C05a",
+    "enabled": true,
+    "run": "03c5a229-044c-4963-ad5e-c8f8acfe56d6",
+    "session": "11d2d2e3-ca82-4b16-846e-2b584702120b",
+    "requests": 4,
+    "extension": true,
+    "ledger": "f7b272e6-e86c-5865-9550-23ad04f9ba13",
+    "tokens": 1959,
+    "hits": [
+      "M02"
+    ],
+    "reason": ""
+  },
+  {
+    "case": "C05b",
+    "enabled": false,
+    "run": "7f232707-3f5f-4262-a986-d83f153652b8",
+    "session": "96c658c6-ca70-4d08-900e-76416e49d486",
+    "requests": 2,
+    "extension": false
+  },
+  {
+    "case": "C05b",
+    "enabled": true,
+    "run": "a3dbfed7-111b-48c4-b445-7c85e0192103",
+    "session": "f646a789-d602-42df-b834-215506799053",
+    "requests": 3,
+    "extension": true,
+    "tokens": 1959,
+    "hits": [
+      "M11"
+    ],
+    "reason": ""
+  },
+  {
+    "case": "C06",
+    "enabled": false,
+    "run": "5595a600-ffee-456a-9a09-6f3e83649a0e",
+    "session": "79335f7d-2146-4dcc-a2c0-1385ba0f99d2",
+    "requests": 3,
+    "extension": false,
+    "ledger": "b8192609-5808-5fe5-b8e4-f667e3d5b416"
+  },
+  {
+    "case": "C06",
+    "enabled": true,
+    "run": "fbdf2208-4f4f-472d-813f-95f9387eeff1",
+    "session": "d6de72ce-cc32-4f32-867a-7968fec85f43",
+    "requests": 4,
+    "extension": true,
+    "ledger": "74c5a098-8847-505a-b125-1b53fdc3d717",
+    "tokens": 1959,
+    "hits": [
+      "M09"
+    ],
+    "reason": ""
+  },
+  {
+    "case": "C07",
+    "enabled": false,
+    "run": "1267bb81-cebf-4307-b818-2e7fad5224bc",
+    "session": "a42a2715-392f-4144-ad1d-1d3e723d43a2",
+    "requests": 3,
+    "extension": false,
+    "ledger": "44a5bf9b-710a-59a8-b4b3-d264c16c0ed2"
+  },
+  {
+    "case": "C07",
+    "enabled": true,
+    "run": "b6277c8b-97d8-4e65-b220-c100f15218c5",
+    "session": "ec4cfb89-8400-486b-b74f-c1c9a59c02b7",
+    "requests": 4,
+    "extension": true,
+    "ledger": "b84e1ac4-ddce-5625-9d0f-1f6d234e18aa",
+    "tokens": 1959,
+    "hits": [
+      "M06",
+      "M14",
+      "M07"
+    ],
+    "reason": ""
+  },
+  {
+    "case": "C08",
+    "enabled": false,
+    "run": "da83605b-d5b9-4627-8c4f-a8705931368f",
+    "session": "2dc9d745-db99-4c6f-bcfe-886067e29ffe",
+    "requests": 2,
+    "extension": false
+  },
+  {
+    "case": "C08",
+    "enabled": true,
+    "run": "8fe41017-968a-4719-8ceb-3e3c2bc002de",
+    "session": "1974af7d-edb6-4961-8fc6-3cb1d847aeb6",
+    "requests": 3,
+    "extension": true,
+    "tokens": 1959,
+    "hits": [
+      "M06",
+      "M10-v2",
+      "M03",
+      "M08",
+      "M14"
+    ],
+    "reason": ""
+  },
+  {
+    "case": "C09a",
+    "enabled": false,
+    "run": "5df07c7a-1a52-410e-8f21-568a273748d2",
+    "session": "06839b89-f423-4a4b-aef0-f74d518c9df3",
+    "requests": 3,
+    "extension": false,
+    "ledger": "b6c24a13-a955-51a1-bca8-13c27a3d7a3b"
+  },
+  {
+    "case": "C09a",
+    "enabled": true,
+    "run": "9688e2e7-2400-4ed6-975f-4182eba108e7",
+    "session": "69f57ab2-4865-4fc4-9040-91adc7f3af76",
+    "requests": 3,
+    "extension": true,
+    "ledger": "b4a05d05-a9ad-5a65-bb11-d98d7252de5e",
+    "tokens": 1959
+  },
+  {
+    "case": "C09b",
+    "enabled": false,
+    "run": "39a45e40-135d-4589-b29c-ed1d6dfb9c39",
+    "session": "4d4a77be-4b0a-41ac-a76b-c36650df6078",
+    "requests": 2,
+    "extension": false
+  },
+  {
+    "case": "C09b",
+    "enabled": true,
+    "run": "6ab334c0-c63d-4a8e-98a3-074d8f1fc360",
+    "session": "8e422c6e-985f-41f3-9a0a-c232c71f5f89",
+    "requests": 2,
+    "extension": false,
+    "tokens": 0
+  },
+  {
+    "case": "C10",
+    "enabled": false,
+    "run": "d394a1cf-4c7e-454a-bc3b-6c92e413b507",
+    "session": "e49fd8f2-4c49-4093-a91b-4cc7c5cd28c5",
+    "requests": 2,
+    "extension": false
+  },
+  {
+    "case": "C10",
+    "enabled": true,
+    "run": "a14cc86c-d320-4a0c-9fe1-e67676f0d645",
+    "session": "c025e26e-febf-44ea-b275-60992e78cdc2",
+    "requests": 4,
+    "extension": true,
+    "tokens": 1959,
+    "hits": [
+      "M10-v2",
+      "M08",
+      "M05"
+    ],
+    "reason": "embedding_timeout"
+  }
+]

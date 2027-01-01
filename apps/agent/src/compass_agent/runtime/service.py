@@ -586,15 +586,26 @@ class RunService(RuntimeTurn):
             from compass_agent.tools.catalog import MEMORY_TOOLS
 
             settings = journal.store.source_settings
+            from compass_agent.documents.embeddings import embed
+
+            async def embedding(text):
+                return (await embed(journal.store.engine, settings, [text]))[0]
+
+            version = binding.get("memoryVersion", 1)
             journal.memory_client = MemoryServiceClient(
                 MemoryClientScope.from_context(context),
                 settings.memory_api_url,
                 settings.memory_internal_token,
+                version=version,
+                embed=embedding if version == 2 else None,
+                query_timeout=settings.compass_memory_embed_search_timeout_ms / 1000,
             )
             journal.memory_tools = [
                 register(journal.memory_client, journal.user_question)
                 for name, register in MEMORY_TOOLS.items()
-                if binding.get("memory") and (snapshot is None or name in snapshot)
+                if binding.get("memory")
+                and (snapshot is None or name in snapshot)
+                and (version == 2 or name != "memory_get")
             ]
             declarations.extend(t.definition for t in journal.memory_tools)
         if discovered:

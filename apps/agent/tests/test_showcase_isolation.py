@@ -129,6 +129,7 @@ def test_production_wheel_excludes_showcases(tmp_path):
         "tool_search",
         "memory_save",
         "memory_search",
+        "memory_get",
         "memory_forget",
         "final_answer",
         "report_to_parent",

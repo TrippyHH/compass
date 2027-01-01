@@ -11,7 +11,19 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
 from . import repository
-from .contracts import Edit, Filters, Preferences, Preload, Results, Saved, Search, Write
+from .contracts import (
+    AsOf,
+    Edit,
+    Filters,
+    Matches,
+    Preferences,
+    Preload,
+    Recall,
+    Results,
+    Saved,
+    Search,
+    Write,
+)
 
 app = FastAPI(title="Compass Memory", version="0.1.0")
 PREFIX = "/internal/v1/memory"
@@ -78,12 +90,12 @@ def readiness() -> Health:
 
 
 @app.get(PREFIX + "/preload")
-def preload(request: Request) -> Preload:
-    return repository.preload(request.state.scope)
+def preload(request: Request, shared: bool = False) -> Preload:
+    return repository.preload(request.state.scope, shared)
 
 
 @app.post(PREFIX + "/search")
-def search(request: Request, body: Search) -> Results:
+def search(request: Request, body: Search) -> Matches:
     return repository.search(request.state.scope, body)
 
 
@@ -115,3 +127,11 @@ def settings(request: Request):
 @app.put(PREFIX + "/settings")
 def toggle(request: Request, body: Preferences):
     return repository.settings(request.state.scope, body.auto_extract_enabled)
+
+
+@app.get(PREFIX + "/recall/{item_id}", response_model_exclude_none=True)
+def recall(request: Request, item_id: UUID, as_of: AsOf | None = None) -> Recall:
+    from .search import detail
+
+    with repository.connect() as db:
+        return detail(db, request.state.scope, item_id, as_of)

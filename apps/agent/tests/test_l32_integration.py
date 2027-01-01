@@ -56,6 +56,23 @@ def submit(runtime, actor, question, session=None):
     return UUID(result["runId"])
 
 
+def submit_legacy(runtime, actor, question):
+    from compass_agent.runtime.entities import AgentRun
+    from sqlalchemy.orm import Session
+
+    # 保留升级前尚未领取的 Run 形态，验证新 worker 仍按原冻结协议装配。
+    identifier = submit(runtime, actor, question)
+    with Session(runtime.store.engine) as tx, tx.begin():
+        run = tx.get(AgentRun, identifier)
+        assert run
+        config = run.config_snapshot
+        binding = dict(config["contextRuntime"])
+        assert binding.pop("memoryVersion") == 2
+        binding.pop("memoryExtension")
+        run.config_snapshot = {**config, "contextRuntime": binding}
+    return identifier
+
+
 def first(replay):
     return replay.requests[0][1]
 
@@ -97,7 +114,7 @@ def test_cross_session_memory(memory_case):
 
             async def turn(question, *actions):
                 replay = ContextReplay(runtime, *actions)
-                run = await advance(runtime, submit(runtime, actor, question), replay)
+                run = await advance(runtime, submit_legacy(runtime, actor, question), replay)
                 print(
                     "run", run.session_id, run.id, run.status, run.reason_code, len(replay.requests)
                 )
@@ -198,14 +215,14 @@ def test_unavailable_memory_does_not_break_run(memory_case, monkeypatch):
                 ("忘掉华南仓搬迁那条", tool("memory_forget", "offline", query="华南仓搬迁")),
             ]:
                 replay = Replay(runtime, (action,), FINISH, "记忆服务不可用，未确认操作成功。")
-                run = await advance(runtime, submit(runtime, actor, question), replay)
+                run = await advance(runtime, submit_legacy(runtime, actor, question), replay)
                 assert run.status == "completed"
                 feedback = reply(replay.requests[1][1], "offline")
                 print("不可用回执", feedback)
                 assert feedback["code"] == "memory_unavailable" and feedback["retryable"] is False
                 assert replay.live_text[-1] == "记忆服务不可用，未确认操作成功。"
             analysis = ContextReplay(runtime, FINISH, "按记忆回答")
-            run = await advance(runtime, submit(runtime, actor, "分析经营情况"), analysis)
+            run = await advance(runtime, submit_legacy(runtime, actor, "分析经营情况"), analysis)
             assert (
                 run.status == "completed"
                 and analysis.live_text[-1] == "本月概况：检查各区经营数据。"

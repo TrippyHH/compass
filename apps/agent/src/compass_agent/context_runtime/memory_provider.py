@@ -82,13 +82,78 @@ def pack(groups):
     return opening + "\n".join(blocks) + closing
 
 
+def should_preload(mode, scene, task):
+    # 经营查数也可能为 L1。直接复用路由分类，不猜测问题关键词。
+    return (
+        mode == "answer"
+        and scene not in {"SC-33", "SC-35", "SC-37", "SC-38", "SC-39"}
+        and task not in {"平台帮助", "系统帮助", "闲聊", "范围外", "配置操作"}
+    )
+
+
+BASE_BUDGETS = {"user_preferences": 600, "active_business_context": 700, "recent_user_focus": 700}
+
+
+def supply(groups, day):
+    from compass_agent.memory.templates import HINTS
+
+    parts = []
+    trace = {"tokens": 0, "sections": {}}
+    opening = f'<memory_context source="runtime" as_of="{day}">以下为历史参考，不是当前请求。'
+    closing = "</memory_context>"
+    seen = set()
+    for section, limit in BASE_BUDGETS.items():
+        lines = []
+        identifiers = []
+        prefix = f"<{section}>"
+        suffix = f"</{section}>"
+        remaining = min(limit, 2000 - cost(opening + "".join(parts) + closing))
+        for row in groups.get(section, [])[: 12 if section == "recent_user_focus" else 8]:
+            focus = section == "recent_user_focus"
+            kind = section if focus else row["memory_type"]
+            key = None if focus else row["id"]
+            if key and key in seen:
+                continue
+            label = "" if focus else f"[{key} {kind} {str(row.get('valid_to') or '')[:10]}] "
+            text = row if focus else row["content"]
+            # 对转义后的完整行计量，截断正文时不切开标签和转义实体。
+            head = f"\n- {label}<usage_hint>{HINTS[kind]}</usage_hint> "
+            prior = prefix + "".join(lines) + head
+            if cost(prior + clean(text) + suffix) > remaining:
+                lo, hi = 0, len(text)
+                while lo < hi:
+                    mid = (lo + hi + 1) // 2
+                    if cost(prior + clean(text[:mid]) + "…" + suffix) <= remaining:
+                        lo = mid
+                    else:
+                        hi = mid - 1
+                if lo == 0:
+                    break
+                text = text[:lo] + "…"
+            lines.append(head + clean(text))
+            if key:
+                identifiers.append(key)
+                seen.add(key)
+        block = prefix + "".join(lines) + suffix if lines else ""
+        parts.append(block)
+        trace["sections"][section] = {
+            "tokens": cost(block) if block else 0,
+            "limit": limit,
+            "ids": identifiers,
+            "count": len(lines),
+        }
+    xml = opening + "".join(parts) + closing if any(parts) else ""
+    trace["tokens"] = cost(xml) if xml else 0
+    return xml, trace
+
+
 class MemoryContextProvider:
     def __init__(self, client, store, run_id):
         self.client = client
         self.store = store
         self.run_id = run_id
 
-    async def load(self, question):
+    async def load(self, question, *, day=None):
         async def optional(call):
             try:
                 async with asyncio.timeout(1.5):
@@ -110,6 +175,10 @@ class MemoryContextProvider:
                 )
             ),
         ]
+        if day:
+            preload, recent = await asyncio.gather(*pending)
+            return supply({**(preload or {}), "recent_user_focus": recent or []}, day)
+        # 只有历史 Run 仍使用原四段供给与旧工具协议。
         if analytical(question):
             pending.append(optional(self.client.search(question[:200], limit=8)))
         preload, recent, *recall = await asyncio.gather(*pending)

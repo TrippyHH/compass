@@ -100,6 +100,7 @@ class ExecutionJournal:
             "timezone", "UTC"
         )
         self.memory_client = None
+        self.restored_memory = []
         self.memory_inputs: tuple | None = None
         self.memory_response_mode = None
         self.goal_bound = "goal" in run.config_snapshot
@@ -559,16 +560,32 @@ class ExecutionJournal:
                 raise RecoveryStop(error.code) from None
         self.publisher.require_owner()
 
+    def _pending_memory(self, tx, step):
+        # 只能替换从未发出的模型输入。已受理、结果未知或已派发的调用仍按原摘要恢复。
+        binding = self.context_binding or {}
+        if not (
+            step
+            and not step.accepted_attempt_id
+            and step.kind == "model"
+            and step.node_key.startswith("root/model:")
+            and binding.get("memory")
+            and binding.get("memoryVersion") == 2
+        ):
+            return None
+        attempt = tx.scalar(
+            select(AgentAttempt)
+            .where(AgentAttempt.step_id == step.id)
+            .order_by(AgentAttempt.number.desc())
+            .limit(1)
+        )
+        return attempt if attempt and attempt.status == "prepared" else None
+
     def has_step(self, key):
         with Session(self.store.engine) as tx:
-            return (
-                tx.scalar(
-                    select(AgentStep.id).where(
-                        AgentStep.run_id == self.run_id, AgentStep.node_key == key
-                    )
-                )
-                is not None
+            step = tx.scalar(
+                select(AgentStep).where(AgentStep.run_id == self.run_id, AgentStep.node_key == key)
             )
+            return step is not None and self._pending_memory(tx, step) is None
 
     def prepare(self, kind, key, inputs, definition, *, frame_factory=None, receive_frame=None):
         with self.store.transaction() as tx:
@@ -580,14 +597,22 @@ class ExecutionJournal:
             frame = None
             if frame_factory is not None:
                 assert receive_frame is not None
-                if step:
+                pending = self._pending_memory(tx, step)
+                if step and not pending:
                     if not step.prepared_context:
                         raise ModelError("checkpoint_corrupt", 409)
                     frame = self.store.private.open(run.id, "model-frame", step.prepared_context)
                 else:
                     frame = frame_factory(tx)
                 inputs = frame["input"]
-                receive_frame(frame, step is not None)
+                if pending and step:
+                    # 持有 Run 的 epoch 锁时原子更新加密帧、请求摘要和同一次尚未发送的尝试。
+                    step.prepared_context = self.store.private.seal(run.id, "model-frame", frame)
+                    step.input_sha256 = digest(inputs)
+                    self._record_model_input(
+                        tx, run, step, pending, inputs, step.input_sha256, definition
+                    )
+                receive_frame(frame, step is not None and pending is None)
             request_digest = digest(inputs)
             if step:
                 if step.input_sha256 != request_digest or step.definition_snapshot != (
@@ -698,48 +723,47 @@ class ExecutionJournal:
             tx.add(attempt)
             tx.flush()
             if kind == "model":
-                messages = inputs.get("request", {}).get("messages", [])
-                refs = []
-                ordinal = (
-                    tx.scalar(
-                        select(func.max(AgentMessage.ordinal)).where(AgentMessage.run_id == run.id)
-                    )
-                    or 0
-                )
-                for message in messages:
-                    identifier = uuid5(run.id, "context:" + digest(message))
-                    if tx.get(AgentMessage, identifier) is None:
-                        ordinal += 1
-                        tx.add(
-                            AgentMessage(
-                                id=identifier,
-                                run_id=run.id,
-                                step_id=step.id,
-                                attempt_id=attempt.id,
-                                ordinal=ordinal,
-                                channel="context",
-                                role=message["role"],
-                                status="completed",
-                                revision=1,
-                                private_content=self.store.private.seal(
-                                    run.id, "context-message", message
-                                ),
-                                created_at=now(),
-                                updated_at=now(),
-                            )
-                        )
-                    refs.append(str(identifier))
-                attempt.receipt = {"inputMessageRefs": refs}
-                attempt.input_content = self.store.private.seal(
-                    run.id,
-                    "attempt-input",
-                    {
-                        "requestDigest": request_digest,
-                        "inputMessageRefs": refs,
-                        "definition": definition or {},
-                    },
-                )
+                self._record_model_input(tx, run, step, attempt, inputs, request_digest, definition)
             return step.id, attempt.id, None
+
+    def _record_model_input(self, tx, run, step, attempt, inputs, request_digest, definition):
+        messages = inputs.get("request", {}).get("messages", [])
+        refs = []
+        ordinal = (
+            tx.scalar(select(func.max(AgentMessage.ordinal)).where(AgentMessage.run_id == run.id))
+            or 0
+        )
+        for message in messages:
+            identifier = uuid5(run.id, "context:" + digest(message))
+            if tx.get(AgentMessage, identifier) is None:
+                ordinal += 1
+                tx.add(
+                    AgentMessage(
+                        id=identifier,
+                        run_id=run.id,
+                        step_id=step.id,
+                        attempt_id=attempt.id,
+                        ordinal=ordinal,
+                        channel="context",
+                        role=message["role"],
+                        status="completed",
+                        revision=1,
+                        private_content=self.store.private.seal(run.id, "context-message", message),
+                        created_at=now(),
+                        updated_at=now(),
+                    )
+                )
+            refs.append(str(identifier))
+        attempt.receipt = {"inputMessageRefs": refs}
+        attempt.input_content = self.store.private.seal(
+            run.id,
+            "attempt-input",
+            {
+                "requestDigest": request_digest,
+                "inputMessageRefs": refs,
+                "definition": definition or {},
+            },
+        )
 
     def dispatched(self, attempt_id):
         self.invalidate_replay_checks()

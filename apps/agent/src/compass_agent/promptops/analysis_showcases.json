@@ -75,5 +75,26 @@
         "path": "analysis/lesson33-priority-guard.md"
       }
     ]
+  },
+  {
+    "title": "第 34 课 · 多源记忆的自适应检索与应用",
+    "suggestions": [
+      {
+        "label": "华南履约异常了吗？",
+        "path": "analysis/lesson34-warehouse.md"
+      },
+      {
+        "label": "滞销商品先查什么？",
+        "path": "analysis/lesson34-inventory.md"
+      },
+      {
+        "label": "华东满减怎么改的？",
+        "path": "analysis/lesson34-threshold.md"
+      },
+      {
+        "label": "定时任务能精确到秒吗？",
+        "path": "analysis/lesson34-cron.md"
+      }
+    ]
   }
 ]

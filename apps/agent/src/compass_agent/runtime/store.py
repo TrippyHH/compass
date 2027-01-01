@@ -495,7 +495,12 @@ class RuntimeStore:
                 binding = config["contextRuntime"]
                 # 自动轮只允许验收完成后归档。不能把系统的“继续推进”视作本人授权写入。
                 binding["memoryGoal" if goal_round else "memory"] = True
+                binding["memoryVersion"] = 2
                 published = PromptReader.published_paths(tx, binding["generation"])
+                binding["memoryExtension"] = (
+                    settings.compass_memory_proactive_extension_enabled
+                    and "shared/fragments/memory-extension.md" in published
+                )
                 binding["memoryPrompts"] = {
                     "support/memory/extract-run.md",
                     "shared/fragments/memory-policy.md",

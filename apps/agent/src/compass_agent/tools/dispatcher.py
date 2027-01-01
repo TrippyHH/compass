@@ -388,7 +388,14 @@ class ToolDispatcher:
         # 检索会改变下一轮可见声明，回放必须复用已提交结果（含原始耗时）。
         if (
             prepared.tool.name
-            in {"tool_search", "load_skill", "memory_save", "memory_forget", "memory_search"}
+            in {
+                "tool_search",
+                "load_skill",
+                "memory_save",
+                "memory_forget",
+                "memory_search",
+                "memory_get",
+            }
             or not isinstance(prepared.tool.binding, InProcessBinding)
             or prepared.tool.policy.effect in {"external_write", "unknown"}
         ):
@@ -398,6 +405,11 @@ class ToolDispatcher:
             async def invoke():
                 receipt = await self._invoke_live(prepared, context)
                 value = asdict(receipt)
+                # 私有物理步骤带回独立 Trace，模型回执和前端事件不含打分。
+                if prepared.tool.name in {"memory_search", "memory_get"}:
+                    client = getattr(current_execution.get(), "memory_client", None)
+                    if client and (trace := client.history.get(str(prepared.call_id))):
+                        value["_memory_trace"] = trace
                 value["file"] = base64.b64encode(receipt.file).decode() if receipt.file else None
                 value["files"] = {k: base64.b64encode(v).decode() for k, v in receipt.files.items()}
                 return value
@@ -423,6 +435,10 @@ class ToolDispatcher:
                 if current_execution.get()
                 else None,
             )
+            value = dict(value)
+            if trace := value.pop("_memory_trace", None):
+                if client := getattr(current_execution.get(), "memory_client", None):
+                    client.history[str(prepared.call_id)] = trace
             value["file"] = (
                 base64.b64decode(value["file"], validate=True) if value["file"] else None
             )

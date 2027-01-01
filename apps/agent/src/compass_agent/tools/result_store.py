@@ -163,6 +163,14 @@ async def govern(receipt, context, name):
     # 技能规程已经由发布门禁限制长度。截成原件摘要会丢失正文、分支与恢复标识。
     if receipt.status not in {"ok", "empty"} or name in {"read_tool_result", "load_skill"}:
         return receipt
+    # v2 记忆只含限长的白名单 XML。通用摘要会截断标签，也会把已删除的正文留在原件库。
+    # 旧版 items 回执沿用原策略，所有回执仍须通过 64 KiB 的统一校验。
+    if (
+        name in {"memory_search", "memory_get"}
+        and isinstance(receipt.payload, dict)
+        and set(receipt.payload) == {"xml"}
+    ):
+        return receipt
     # 检索协议的资料与指标先经过各自的证据核验，禁止在验签前丢掉字段。
     if context.search_dispatch and name != "database_query":
         return receipt

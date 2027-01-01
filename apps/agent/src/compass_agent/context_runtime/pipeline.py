@@ -346,7 +346,11 @@ def prepare_input(
             tool_context.get("plugin_pool") if not child and grants.get("plugins") else None
         )
         if binding.get("memory") and not child and not tool_context.get("scheduled"):
-            permitted.update(("memory_save", "memory_forget", "memory_search"))
+            permitted.update(("memory_save", "memory_forget"))
+            if binding.get("memoryVersion") != 2:
+                permitted.add("memory_search")
+            elif tool_context.get("memory_recall"):
+                permitted.update(("memory_search", "memory_get"))
         permitted.discard("tool_search")
         if plugin_pool and plugin_pool.items.keys() <= permitted:
             if plugin_pool.items:
@@ -404,7 +408,24 @@ def prepare_input(
             paths = [f"support/answer/{mode}.md"]
         else:
             paths.append("support/answer/work.md")
-    if binding.get("memoryPrompts") and tool_context.get("memory_block") and not child:
+    modern_memory = (
+        binding.get("memoryVersion") == 2
+        and binding.get("memory")
+        and not child
+        and ctx.phase != "identify"
+    )
+    if (
+        modern_memory
+        and binding.get("memoryExtension")
+        and actual_phase == "answer_stream"
+        and tool_context.get("memory_active")
+    ):
+        paths.append("shared/fragments/memory-extension.md")
+    if (
+        binding.get("memoryPrompts")
+        and (modern_memory or tool_context.get("memory_block"))
+        and not child
+    ):
         paths.append("shared/fragments/memory-policy.md")
     files = exact(tx, binding, paths)
     receipts = [f.receipt() for f in files]
@@ -459,7 +480,7 @@ def prepare_input(
         if "load_skill" in names and skills:
             sections.append(skills.block)
         memory_block = tool_context.get("memory_block")
-        if memory_block and not child and not binding.get("memoryPrompts"):
+        if (memory_block or modern_memory) and not child and not binding.get("memoryPrompts"):
             from compass_agent.context_runtime.memory_provider import POLICY
 
             sections.append(POLICY)
@@ -473,7 +494,17 @@ def prepare_input(
             for i in range(len(messages) - 1, 0, -1):
                 if messages[i].role == "user":
                     messages[i] = messages[i].model_copy(
-                        update={"content": memory_block + "\n\n" + (messages[i].content or "")}
+                        update={
+                            "content": memory_block
+                            + "\n\n"
+                            + (
+                                "<current_user_query>"
+                                + (messages[i].content or "")
+                                + "</current_user_query>"
+                                if modern_memory
+                                else (messages[i].content or "")
+                            )
+                        }
                     )
                     break
         dictionary = (

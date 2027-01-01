@@ -232,8 +232,11 @@ async def call_model(journal, executor, step, draft, route, trusted, control, bu
     started = monotonic()
     projection = {}
     inputs = await finish_context_read(read_inputs())
+    previous = journal.context_receipts.get(path)
     memory_block = None
     recall = False
+    memory_trace = {}
+    modern = binding.get("memoryVersion") == 2
     # 已接受的模型帧沿用私有快照。新工作帧才读取，避免让子任务、路由或续写拿到额外上下文。
     if (
         inputs is not None
@@ -242,14 +245,47 @@ async def call_model(journal, executor, step, draft, route, trusted, control, bu
         and binding.get("memory")
         and (memory := getattr(journal, "memory_client", None))
     ):
-        from compass_agent.context_runtime.memory_provider import MemoryContextProvider, analytical
+        from compass_agent.context_runtime.memory_provider import (
+            MemoryContextProvider,
+            analytical,
+            should_preload,
+        )
 
-        recall = analytical(journal.user_question)
+        recall = (
+            should_preload(journal.memory_response_mode, route.scene_id, route.task_type)
+            if modern
+            else analytical(journal.user_question)
+        )
         # 续写必须保留首次声明的工具前缀，但无需重复加载记忆。
-        if not draft.continuation_token:
-            provider = MemoryContextProvider(memory, journal.store, journal.run_id)
+        provider = MemoryContextProvider(memory, journal.store, journal.run_id)
+        if modern:
+            restored = journal.restored_memory
+            if restored:
+                if not await finish_context_read(memory.still_visible(restored)):
+                    # 撤回后只用原问题重新装配，丢弃旧消息、推理令牌和摘要。
+                    from compass_agent.schemas import ChatMessage
+
+                    draft = draft.model_copy(
+                        update={
+                            "messages": [ChatMessage(role="user", content=journal.user_question)],
+                            "continuation_token": None,
+                            "thinking": False,
+                            "reasoning_effort": None,
+                        }
+                    )
+                    previous = None
+                    if optimizer_state := getattr(journal, "optimizer", None):
+                        optimizer_state.summary = None
+                    memory.history.clear()
+                restored.clear()
+            preload_info = {"tokens": 0, "skipped": True}
+            if recall and not draft.continuation_token:
+                memory_block, preload_info = await finish_context_read(
+                    provider.load(journal.user_question, day=journal.accepted_at.date().isoformat())
+                )
+            memory_trace = {"preload": preload_info, "calls": dict(memory.history)}
+        elif not draft.continuation_token:
             memory_block = await finish_context_read(provider.load(journal.user_question))
-    previous = journal.context_receipts.get(path)
     anchor = None
     if inputs is not None and path == "root" and getattr(journal, "goal_bound", False):
         from compass_agent.goal.anchor import assemble
@@ -352,6 +388,13 @@ async def call_model(journal, executor, step, draft, route, trusted, control, bu
             tool_context = dict(
                 memory_block=memory_block,
                 memory_recall=recall,
+                memory_active=bool(
+                    memory_block
+                    or any(
+                        event.get("selected") and not event.get("historical")
+                        for event in memory_trace.get("calls", {}).values()
+                    )
+                ),
                 answer_mode=getattr(journal, "answer_mode", None),
                 selection=getattr(journal, "tool_selection", {}),
                 assets=getattr(journal, "tool_assets", {}),
@@ -410,6 +453,8 @@ async def call_model(journal, executor, step, draft, route, trusted, control, bu
             )
             if not value.request.continuation_token:
                 continuation = None
+        if memory_trace:
+            value.receipt["memoryTrace"] = memory_trace
         data = value.request.model_dump(mode="json", exclude={"continuation_token"})
         return {
             "input": {
@@ -421,6 +466,7 @@ async def call_model(journal, executor, step, draft, route, trusted, control, bu
                 else None,
             },
             "continuation": continuation,
+            "memoryEpoch": str(journal.epoch) if memory_trace else None,
             "skillAllowed": sorted(selected_skills.allowed)
             if not child and (selected_skills := tool_context.get("skills"))
             else [],
@@ -431,6 +477,12 @@ async def call_model(journal, executor, step, draft, route, trusted, control, bu
         nonlocal fresh
         fresh = not existed
         frame.update(value)
+        if (
+            existed
+            and value["receipt"].get("memoryTrace")
+            and value.get("memoryEpoch") != str(journal.epoch)
+        ):
+            journal.restored_memory.append(value["receipt"]["memoryTrace"])
         request_input = value["input"]
         if existed and optimizer and (info := value["receipt"].get("optimization")):
             optimizer.restore(info)

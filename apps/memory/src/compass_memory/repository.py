@@ -12,6 +12,7 @@ from psycopg.types.json import Jsonb
 
 from .contracts import MID_TERM, Edit, Filters, Item, Preload, Results, Saved, Search, Write
 from .pipeline import conflict_candidates, content_hash, decide_conflict, normalize_tags, window
+from .schema import VECTOR_READY
 
 COLUMNS = """id, memory_type, memory_tier, scope_level, content, entity_tags,
 source_run_id, source_session_id, valid_from, valid_to, status,version,source_type,confidence,
@@ -37,13 +38,14 @@ def connect():
 
 def ready() -> bool:
     with connect() as db:
-        result = db.execute("""
+        result = db.execute(f"""
           SELECT current_user='compass_memory_runtime'
           AND EXISTS(SELECT 1 FROM pg_extension WHERE extname='vector')
           AND to_regclass('public.memory_items') IS NOT NULL
           AND to_regclass('public.memory_user_settings') IS NOT NULL
           AND (SELECT array_agg(version_num::text) FROM public.alembic_version)
-            = ARRAY['0002_write_pipeline_evolution'] AS ready
+            = ARRAY['0003_hybrid_search_indexes']
+          AND {VECTOR_READY} AS ready
         """).fetchone()
         return bool(result and result["ready"])
 
@@ -164,6 +166,7 @@ def save(scope: dict[str, str], body: Write) -> Saved:
         except (ValueError, OverflowError):
             raise HTTPException(422, "invalid_window") from None
         args.update(
+            embedding=str(body.embedding) if body.embedding else None,
             content=body.content,
             tier="mid_term" if body.memory_type in MID_TERM else "long_term",
             start=start,
@@ -180,10 +183,10 @@ def save(scope: dict[str, str], body: Write) -> Saved:
             f"""
             INSERT INTO public.memory_items (tenant_id,workspace_id,user_id,scope_level,
               memory_type,memory_tier,content,entity_tags,source_run_id,source_session_id,valid_from,valid_to,
-              source_type,confidence,evidence_snippet,idempotency_key,content_hash,version)
+              source_type,confidence,evidence_snippet,idempotency_key,content_hash,version,embedding)
             VALUES (%(tenant)s,%(workspace)s,%(user)s,'user',%(kind)s,%(tier)s,%(content)s,%(tags)s,
               %(run)s,%(session)s,%(start)s,%(end)s,%(source)s,%(confidence)s,
-                  %(evidence)s,%(key)s,%(digest)s,%(version)s)
+                  %(evidence)s,%(key)s,%(digest)s,%(version)s,%(embedding)s::public.vector)
             RETURNING {COLUMNS}""",
             args,
         ).fetchone()
@@ -198,7 +201,10 @@ def save(scope: dict[str, str], body: Write) -> Saved:
         return receipt(row, operation, defaulted, previous["id"] if previous else None)
 
 
-def preload(scope: dict[str, str]) -> Preload:
+def preload(scope: dict[str, str], shared: bool = False) -> Preload:
+    from .search import CURRENT, SCOPE, read_clock
+
+    where = (SCOPE if shared else OWNER) + " AND " + CURRENT
     # 同一快照按层取最新八条，避免偏好挤掉短期内生效的例外。
     with connect() as db:
         rows = db.execute(
@@ -206,11 +212,11 @@ def preload(scope: dict[str, str]) -> Preload:
           SELECT {COLUMNS} FROM (
             SELECT *,row_number() OVER (
               PARTITION BY memory_tier ORDER BY created_at DESC,id) AS position
-            FROM public.memory_items WHERE {VISIBLE}
+            FROM public.memory_items WHERE {where}
             AND (memory_type='user_preference' OR memory_tier='mid_term')
           ) AS ranked WHERE position<=8 ORDER BY position
         """,
-            scope,
+            {**scope, "at": read_clock(db)},
         ).fetchall()
     return Preload(
         user_preferences=[Item(**r) for r in rows if r["memory_type"] == "user_preference"],
@@ -230,7 +236,12 @@ def keywords(query: str) -> list[str]:
     return list(dict.fromkeys(parts + pairs))[:64]
 
 
-def search(scope: dict[str, str], body: Search) -> Results:
+def search(scope: dict[str, str], body: Search):
+    if body.mode == "hybrid":
+        from .search import hybrid
+
+        with connect() as db:
+            return hybrid(db, scope, body, keywords(body.query))
     args = {
         **scope,
         "kind": body.memory_type,
@@ -258,13 +269,20 @@ def search(scope: dict[str, str], body: Search) -> Results:
             FROM public.memory_items WHERE {VISIBLE}
             AND (%(kind)s='' OR memory_type=%(kind)s)
             AND (NOT %(strict)s OR user_id=%(user)s)
-          ) SELECT {COLUMNS} FROM candidates
+          ) SELECT {COLUMNS},rank FROM candidates
             WHERE rank=(SELECT min(rank) FROM candidates) AND (NOT %(strict)s OR rank=0)
             ORDER BY created_at DESC,id LIMIT %(count)s
         """,
             args,
         ).fetchall()
-    return Results(items=[Item(**r) for r in rows])
+    from .contracts import Matches
+
+    return Matches(
+        items=[Item(**{k: r[k] for k in Item.model_fields}) for r in rows],
+        match_stage=(
+            "none" if not rows else ("exact", "keywords", "keywords", "recent")[rows[0]["rank"]]
+        ),
+    )
 
 
 def list_items(scope, filters: Filters):
@@ -340,43 +358,31 @@ def update_item(scope, item_id, body: Edit):
             "tags": Jsonb(tags),
             "end": end,
         }
-        if body.memory_type and body.memory_type != old["memory_type"]:
-            # 类型决定存储层，运行账号不能直接修改类型。改类使用追加版本的同一事务。
-            params.update(run=old["source_run_id"], session=old["source_session_id"])
-            row = db.execute(
-                f"""INSERT INTO public.memory_items(tenant_id,
-                    workspace_id,user_id,scope_level,memory_type,
-                memory_tier,content,content_hash,entity_tags,valid_to,source_type,version,
-                source_run_id,source_session_id)
-                VALUES(%(tenant)s,%(workspace)s,%(user)s,'user',
-                    %(kind)s,%(tier)s,%(content)s,%(digest)s,
-                  %(tags)s,%(end)s,'manual_ui',%(version)s,%(run)s,%(session)s)
-                  RETURNING {COLUMNS}""",
-                {
-                    **params,
-                    "kind": body.memory_type,
-                    "tier": "mid_term" if body.memory_type in MID_TERM else "long_term",
-                    "version": old["version"] + 1,
-                },
-            ).fetchone()
-            assert row
-            db.execute(
-                f"""UPDATE public.memory_items SET status='superseded',superseded_by=%(new)s,
+        # 任何编辑都追加版本，避免旧日期查询读到后来修正的正文。
+        # 仅同文复制向量，改写后等待调用方重新提供，不沿用旧语义。
+        kind = body.memory_type or old["memory_type"]
+        params.update(kind=kind, tier="mid_term" if kind in MID_TERM else "long_term")
+        row = db.execute(
+            f"""
+            INSERT INTO public.memory_items(tenant_id,workspace_id,user_id,scope_level,
+                memory_type,memory_tier,content,content_hash,entity_tags,valid_from,valid_to,
+                source_type,version,source_run_id,source_session_id,embedding,created_at)
+            SELECT tenant_id,workspace_id,user_id,scope_level,%(kind)s,%(tier)s,%(content)s,
+                %(digest)s,%(tags)s,valid_from,%(end)s,'manual_ui',version+1,source_run_id,
+                source_session_id,CASE WHEN content=%(content)s THEN embedding END,
+                statement_timestamp()
+            FROM public.memory_items WHERE {OWNER} AND id=%(id)s RETURNING {COLUMNS}
+        """,
+            params,
+        ).fetchone()
+        assert row
+        db.execute(
+            f"""UPDATE public.memory_items SET status='superseded',superseded_by=%(new)s,
               updated_at=statement_timestamp(),invalidated_at=statement_timestamp()
               WHERE {OWNER} AND id=%(id)s""",
-                {**params, "new": row["id"]},
-            )
-        else:
-            row = db.execute(
-                f"""UPDATE public.memory_items SET content=%(content)s,content_hash=%(digest)s,
-              entity_tags=%(tags)s,valid_to=%(end)s,status='active',
-                  source_type='manual_ui',confidence=1,
-              updated_at=statement_timestamp(),invalidated_at=NULL WHERE {OWNER}
-                  AND id=%(id)s RETURNING {COLUMNS}""",
-                params,
-            ).fetchone()
-            assert row
-        return receipt(row, "UPDATE")
+            {**params, "new": row["id"]},
+        )
+        return receipt(row, "UPDATE", previous=item_id)
 
 
 def forget(scope: dict[str, str], item_id: UUID):

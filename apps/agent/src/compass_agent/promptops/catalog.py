@@ -173,6 +173,7 @@ def member_usages(version=None):
                 "long-task",
                 "delegation",
                 "memory-policy",
+                "memory-extension",
             ),
         ),
         ("support/memory", "个人记忆提炼", ("extract-run",)),

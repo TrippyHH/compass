@@ -45,7 +45,7 @@ RULES = {
         ("always_on", "subagent_base", ("report_to_parent",), "read_only", "none"),
         ("always_on", "doc_base", ("search_documents", "read_document"), "read_only", "none"),
         ("always_on", "memory_base", ("memory_save", "memory_forget"), "local_artifact", "none"),
-        ("scene_routed", "memory_recall", ("memory_search",), "read_only", "none"),
+        ("scene_routed", "memory_recall", ("memory_search", "memory_get"), "read_only", "none"),
         ("always_on", "schedule_base", ("schedule_read",), "read_only", "none"),
         ("always_on", "schedule_base", ("schedule_write",), "external_write", "required"),
         ("user_selected", "long_task", ("goal",), "read_only", "conditional"),
@@ -175,7 +175,7 @@ class ToolAssembler:
                     "SC-36",
                     "SC-38",
                 }
-                if name == "memory_search":
+                if name in {"memory_search", "memory_get"}:
                     selected = selected or bool(flags.get("memory_recall"))
                 if name == "todo_write":
                     selected = (

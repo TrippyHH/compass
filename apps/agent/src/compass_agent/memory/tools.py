@@ -16,6 +16,11 @@ from compass_agent.tools.contracts import (
 )
 from compass_agent.tools.registry import bounded_payload, parse_arguments
 
+AS_OF = {
+    "type": "string",
+    "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+    "description": "仅在明确回溯历史时指定 YYYY-MM-DD，按 UTC 零点查询",
+}
 TYPES = [
     "user_preference",
     "business_exception",
@@ -58,6 +63,8 @@ async def execute(name, client, ctx, args):
             "memory_id": str(UUID(item["id"])),
             "valid_to": item.get("valid_to") or "",
         }
+    if name in {"memory_search", "memory_get"} and getattr(client, "version", 1) == 2:
+        return await client.retrieve(ctx.call_id, **args)
     if name == "memory_search":
         matches = (await client.search(**args))["items"]
         return {
@@ -97,12 +104,17 @@ def build(name, description, properties, required, client, question):
         function=ToolFunction(name=name, description=description, parameters=params)
     )
     validator = Draft202012Validator(params)
-    writing = name != "memory_search"
+    writing = name not in {"memory_search", "memory_get"}
 
     def parse(raw):
         args = parse_arguments(raw)
         if not isinstance(args, dict) or not validator.is_valid(args):
             raise ToolRejected("invalid_parameters")
+        if name == "memory_get":
+            try:
+                UUID(args["memory_id"])
+            except ValueError:
+                raise ToolRejected("invalid_parameters") from None
         if name == "memory_forget":
             if bool(args.get("memory_id")) == bool(args.get("query", "").strip()):
                 raise ToolRejected("invalid_parameters")

@@ -244,7 +244,7 @@ def test_settings_filters_manual_correction_and_renewal(case):
     )
     expiry = datetime.now(UTC) + timedelta(days=15)
     renewed = call("PATCH", path, {"reactivate": True, "valid_to": expiry.isoformat()})
-    assert renewed["status"] == "active"
+    assert renewed["status"] == "active" and renewed["superseded_id"] == temp["id"]
     assert datetime.fromisoformat(renewed["valid_to"]) == expiry
     assert [row["id"] for row in call("GET", "preload")["active_business_context"]] == [
         renewed["id"]

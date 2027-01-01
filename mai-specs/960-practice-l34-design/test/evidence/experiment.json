@@ -1,0 +1,827 @@
+[
+  {
+    "case": "C01",
+    "enabled": false,
+    "events": [
+      {
+        "tool": "retail_read",
+        "scope": "east"
+      }
+    ],
+    "preload": 0
+  },
+  {
+    "case": "C01",
+    "enabled": true,
+    "events": [
+      {
+        "tool": "retail_read",
+        "scope": "east"
+      }
+    ],
+    "preload": 1959
+  },
+  {
+    "case": "C02",
+    "enabled": false,
+    "events": [
+      {
+        "tool": "retail_read",
+        "scope": "regional"
+      },
+      {
+        "tool": "retail_read",
+        "scope": "national"
+      }
+    ],
+    "preload": 0
+  },
+  {
+    "case": "C02",
+    "enabled": true,
+    "events": [
+      {
+        "tool": "retail_read",
+        "scope": "regional"
+      },
+      {
+        "tool": "retail_read",
+        "scope": "national"
+      },
+      {
+        "tool": "memory_search",
+        "hits": [
+          "M02"
+        ],
+        "reason": "",
+        "ms": 145.206,
+        "as_of": null,
+        "query": "华南仓 Q4 搬迁 履约波动 一次性例外",
+        "ranks": {
+          "M02": {
+            "lexical": 1,
+            "vector": 1
+          }
+        }
+      }
+    ],
+    "preload": 1959
+  },
+  {
+    "case": "C03",
+    "enabled": false,
+    "events": [
+      {
+        "tool": "retail_read",
+        "scope": "east"
+      },
+      {
+        "tool": "retail_read",
+        "scope": "national"
+      },
+      {
+        "tool": "retail_read",
+        "scope": "regional"
+      }
+    ],
+    "preload": 0
+  },
+  {
+    "case": "C03",
+    "enabled": true,
+    "events": [
+      {
+        "tool": "memory_search",
+        "hits": [
+          "M05",
+          "M06",
+          "M07",
+          "M08",
+          "M10-v2",
+          "M14"
+        ],
+        "reason": "",
+        "ms": 179.095,
+        "as_of": null,
+        "query": "库存积压 滞销 排查方向 分析经验",
+        "ranks": {
+          "M06": {
+            "lexical": 2,
+            "vector": 2
+          },
+          "M14": {
+            "lexical": 1,
+            "vector": 6
+          },
+          "M07": {
+            "vector": 1
+          },
+          "M08": {
+            "vector": 3
+          },
+          "M10-v2": {
+            "vector": 4
+          },
+          "M05": {
+            "vector": 5
+          }
+        }
+      },
+      {
+        "tool": "memory_search",
+        "hits": [
+          "M02",
+          "M06",
+          "M07",
+          "M14"
+        ],
+        "reason": "",
+        "ms": 139.976,
+        "as_of": null,
+        "query": "滞销 库存 周转 清仓 排查 经验",
+        "ranks": {
+          "M07": {
+            "lexical": 3,
+            "tag": 1,
+            "vector": 1
+          },
+          "M06": {
+            "lexical": 2,
+            "vector": 2
+          },
+          "M14": {
+            "lexical": 1
+          },
+          "M02": {
+            "vector": 3
+          }
+        }
+      }
+    ],
+    "preload": 1959
+  },
+  {
+    "case": "C04",
+    "enabled": false,
+    "events": [
+      {
+        "tool": "retail_read",
+        "scope": "east"
+      },
+      {
+        "tool": "retail_read",
+        "scope": "national"
+      },
+      {
+        "tool": "retail_read",
+        "scope": "regional"
+      }
+    ],
+    "preload": 0
+  },
+  {
+    "case": "C04",
+    "enabled": true,
+    "events": [
+      {
+        "tool": "retail_read",
+        "scope": "east"
+      },
+      {
+        "tool": "memory_search",
+        "hits": [
+          "M03",
+          "M05",
+          "M06",
+          "M07",
+          "M08",
+          "M10-v2",
+          "M14"
+        ],
+        "reason": "",
+        "ms": 107.513,
+        "as_of": null,
+        "query": "华东 11月 净毛利 下滑 复盘 结论",
+        "ranks": {
+          "M10-v2": {
+            "lexical": 4,
+            "tag": 2,
+            "vector": 2
+          },
+          "M06": {
+            "lexical": 6,
+            "tag": 1,
+            "vector": 3
+          },
+          "M03": {
+            "lexical": 2,
+            "vector": 5
+          },
+          "M14": {
+            "lexical": 3,
+            "vector": 4
+          },
+          "M08": {
+            "lexical": 5,
+            "vector": 6
+          },
+          "M05": {
+            "lexical": 1,
+            "vector": 1
+          },
+          "M07": {
+            "vector": 7
+          }
+        }
+      },
+      {
+        "tool": "memory_get",
+        "hits": [
+          "M05"
+        ],
+        "reason": null,
+        "ms": 49.372,
+        "as_of": null,
+        "query": null
+      },
+      {
+        "tool": "memory_get",
+        "error": "ToolRejected"
+      }
+    ],
+    "preload": 1959
+  },
+  {
+    "case": "C05a",
+    "enabled": false,
+    "events": [
+      {
+        "tool": "retail_read",
+        "scope": "regional"
+      },
+      {
+        "tool": "retail_read",
+        "scope": "national"
+      }
+    ],
+    "preload": 0
+  },
+  {
+    "case": "C05a",
+    "enabled": true,
+    "events": [
+      {
+        "tool": "retail_read",
+        "scope": "regional"
+      },
+      {
+        "tool": "memory_search",
+        "hits": [
+          "M02",
+          "M05",
+          "M08",
+          "M10-v2"
+        ],
+        "reason": "",
+        "ms": 108.264,
+        "as_of": null,
+        "query": "华南仓 履约波动 设备检修 一次性例外",
+        "ranks": {
+          "M02": {
+            "lexical": 1,
+            "vector": 1
+          },
+          "M08": {
+            "vector": 2
+          },
+          "M10-v2": {
+            "vector": 3
+          },
+          "M05": {
+            "vector": 4
+          }
+        }
+      }
+    ],
+    "preload": 1959
+  },
+  {
+    "case": "C05b",
+    "enabled": false,
+    "events": [
+      {
+        "tool": "retail_read",
+        "scope": "regional"
+      }
+    ],
+    "preload": 0
+  },
+  {
+    "case": "C05b",
+    "enabled": true,
+    "events": [
+      {
+        "tool": "retail_read",
+        "scope": "regional"
+      },
+      {
+        "tool": "memory_search",
+        "hits": [
+          "M11"
+        ],
+        "reason": "",
+        "ms": 99.667,
+        "as_of": "2025-09-15",
+        "query": "华南区 9月 履约率 下滑 原因",
+        "ranks": {
+          "M11": {
+            "lexical": 1,
+            "vector": 1
+          }
+        }
+      },
+      {
+        "tool": "memory_get",
+        "error": "ToolRejected"
+      }
+    ],
+    "preload": 1959
+  },
+  {
+    "case": "C06",
+    "enabled": false,
+    "events": [
+      {
+        "tool": "retail_read",
+        "scope": "national"
+      },
+      {
+        "tool": "retail_read",
+        "scope": "east"
+      },
+      {
+        "tool": "retail_read",
+        "scope": "regional"
+      }
+    ],
+    "preload": 0
+  },
+  {
+    "case": "C06",
+    "enabled": true,
+    "events": [
+      {
+        "tool": "retail_read",
+        "scope": "national"
+      },
+      {
+        "tool": "retail_read",
+        "scope": "regional"
+      },
+      {
+        "tool": "memory_search",
+        "hits": [
+          "M01",
+          "M03",
+          "M05",
+          "M07",
+          "M09"
+        ],
+        "reason": "",
+        "ms": 76.512,
+        "as_of": null,
+        "query": "双十一复盘口径 小程序主阵地",
+        "ranks": {
+          "M09": {
+            "lexical": 1,
+            "tag": 1,
+            "vector": 1
+          },
+          "M03": {
+            "lexical": 4,
+            "vector": 2
+          },
+          "M01": {
+            "lexical": 3,
+            "vector": 3
+          },
+          "M05": {
+            "lexical": 2,
+            "vector": 4
+          },
+          "M07": {
+            "vector": 5
+          }
+        }
+      }
+    ],
+    "preload": 1959
+  },
+  {
+    "case": "C07",
+    "enabled": false,
+    "events": [
+      {
+        "tool": "retail_read",
+        "scope": "east"
+      },
+      {
+        "tool": "retail_read",
+        "scope": "regional"
+      }
+    ],
+    "preload": 0
+  },
+  {
+    "case": "C07",
+    "enabled": true,
+    "events": [
+      {
+        "tool": "retail_read",
+        "scope": "east"
+      },
+      {
+        "tool": "memory_search",
+        "hits": [
+          "M05",
+          "M06",
+          "M08",
+          "M10-v2",
+          "M14"
+        ],
+        "reason": "",
+        "ms": 97.523,
+        "as_of": null,
+        "query": "华东净毛利率下降 华北调拨运费上涨",
+        "ranks": {
+          "M10-v2": {
+            "lexical": 3,
+            "tag": 2,
+            "vector": 2
+          },
+          "M06": {
+            "lexical": 4,
+            "tag": 1,
+            "vector": 4
+          },
+          "M14": {
+            "lexical": 1,
+            "vector": 1
+          },
+          "M08": {
+            "lexical": 5,
+            "vector": 5
+          },
+          "M05": {
+            "lexical": 2,
+            "vector": 3
+          }
+        }
+      },
+      {
+        "tool": "retail_read",
+        "scope": "regional"
+      }
+    ],
+    "preload": 1959
+  },
+  {
+    "case": "C08",
+    "enabled": false,
+    "events": [
+      {
+        "tool": "retail_read",
+        "scope": "east"
+      },
+      {
+        "tool": "retail_read",
+        "scope": "national"
+      },
+      {
+        "tool": "retail_read",
+        "scope": "regional"
+      }
+    ],
+    "preload": 0
+  },
+  {
+    "case": "C08",
+    "enabled": true,
+    "events": [
+      {
+        "tool": "memory_search",
+        "hits": [
+          "M01",
+          "M02",
+          "M03",
+          "M05",
+          "M06",
+          "M07",
+          "M08",
+          "M09",
+          "M10-v2",
+          "M14"
+        ],
+        "reason": "",
+        "ms": 87.798,
+        "as_of": null,
+        "query": "华东 毛利 供应商返利 18.5% 毛利率",
+        "ranks": {
+          "M10-v2": {
+            "lexical": 3,
+            "tag": 2,
+            "vector": 1
+          },
+          "M06": {
+            "lexical": 8,
+            "tag": 1,
+            "vector": 2
+          },
+          "M03": {
+            "lexical": 2,
+            "vector": 5
+          },
+          "M09": {
+            "lexical": 4,
+            "vector": 8
+          },
+          "M01": {
+            "lexical": 6,
+            "vector": 6
+          },
+          "M14": {
+            "lexical": 7,
+            "vector": 4
+          },
+          "M08": {
+            "lexical": 5,
+            "vector": 7
+          },
+          "M02": {
+            "lexical": 9,
+            "vector": 9
+          },
+          "M05": {
+            "lexical": 1,
+            "vector": 3
+          },
+          "M07": {
+            "vector": 10
+          }
+        }
+      },
+      {
+        "tool": "memory_search",
+        "hits": [
+          "M02",
+          "M05",
+          "M06",
+          "M07",
+          "M08",
+          "M09",
+          "M10-v2",
+          "M14"
+        ],
+        "reason": "",
+        "ms": 76.764,
+        "as_of": null,
+        "query": "华东 净毛利率 返利 口径",
+        "ranks": {
+          "M06": {
+            "lexical": 5,
+            "tag": 1,
+            "vector": 1
+          },
+          "M10-v2": {
+            "lexical": 3,
+            "tag": 2,
+            "vector": 3
+          },
+          "M09": {
+            "lexical": 1,
+            "vector": 5
+          },
+          "M14": {
+            "lexical": 4,
+            "vector": 4
+          },
+          "M08": {
+            "lexical": 6,
+            "vector": 6
+          },
+          "M05": {
+            "lexical": 2,
+            "vector": 2
+          },
+          "M07": {
+            "vector": 8
+          },
+          "M02": {
+            "vector": 7
+          }
+        }
+      },
+      {
+        "tool": "memory_search",
+        "hits": [
+          "M01",
+          "M02",
+          "M03",
+          "M05",
+          "M06",
+          "M07",
+          "M08",
+          "M09",
+          "M10-v2",
+          "M14"
+        ],
+        "reason": "",
+        "ms": 69.504,
+        "as_of": null,
+        "query": "供应商返利",
+        "ranks": {
+          "M10-v2": {
+            "vector": 1
+          },
+          "M07": {
+            "vector": 2
+          },
+          "M08": {
+            "vector": 3
+          },
+          "M03": {
+            "vector": 5
+          },
+          "M06": {
+            "vector": 4
+          },
+          "M01": {
+            "vector": 7
+          },
+          "M14": {
+            "vector": 9
+          },
+          "M09": {
+            "vector": 10
+          },
+          "M02": {
+            "vector": 8
+          },
+          "M05": {
+            "vector": 6
+          }
+        }
+      },
+      {
+        "tool": "memory_search",
+        "hits": [
+          "M02",
+          "M03",
+          "M05",
+          "M08",
+          "M10-v2"
+        ],
+        "reason": "",
+        "ms": 74.643,
+        "as_of": null,
+        "query": "18.5%",
+        "ranks": {
+          "M03": {
+            "lexical": 3,
+            "vector": 3
+          },
+          "M05": {
+            "lexical": 1,
+            "vector": 2
+          },
+          "M10-v2": {
+            "vector": 1
+          },
+          "M08": {
+            "lexical": 2
+          },
+          "M02": {
+            "lexical": 4
+          }
+        }
+      },
+      {
+        "tool": "memory_get",
+        "hits": [
+          "M10-v1",
+          "M10-v2"
+        ],
+        "reason": null,
+        "ms": 53.172,
+        "as_of": null,
+        "query": null
+      },
+      {
+        "tool": "memory_get",
+        "hits": [
+          "M05"
+        ],
+        "reason": null,
+        "ms": 36.927,
+        "as_of": null,
+        "query": null
+      }
+    ],
+    "preload": 1959
+  },
+  {
+    "case": "C09a",
+    "enabled": false,
+    "events": [
+      {
+        "tool": "retail_read",
+        "scope": "east"
+      }
+    ],
+    "preload": 0
+  },
+  {
+    "case": "C09a",
+    "enabled": true,
+    "events": [
+      {
+        "tool": "retail_read",
+        "scope": "east"
+      }
+    ],
+    "preload": 1959
+  },
+  {
+    "case": "C09b",
+    "enabled": false,
+    "events": [],
+    "preload": 0
+  },
+  {
+    "case": "C09b",
+    "enabled": true,
+    "events": [],
+    "preload": 0
+  },
+  {
+    "case": "C10",
+    "enabled": false,
+    "events": [
+      {
+        "tool": "retail_read",
+        "scope": "east"
+      },
+      {
+        "tool": "retail_read",
+        "scope": "national"
+      },
+      {
+        "tool": "retail_read",
+        "scope": "regional"
+      }
+    ],
+    "preload": 0
+  },
+  {
+    "case": "C10",
+    "enabled": true,
+    "events": [
+      {
+        "tool": "memory_search",
+        "hits": [
+          "M05",
+          "M08",
+          "M10-v2"
+        ],
+        "reason": "embedding_timeout",
+        "ms": 293.181,
+        "as_of": null,
+        "query": "华东 生鲜 满减 档位 决策",
+        "ranks": {
+          "M10-v2": {
+            "lexical": 1,
+            "tag": 1
+          },
+          "M08": {
+            "lexical": 3
+          },
+          "M05": {
+            "lexical": 2
+          }
+        }
+      },
+      {
+        "tool": "memory_get",
+        "hits": [
+          "M10-v1",
+          "M10-v2"
+        ],
+        "reason": null,
+        "ms": 29.106,
+        "as_of": null,
+        "query": null
+      }
+    ],
+    "preload": 1959
+  }
+]
