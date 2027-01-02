@@ -1,0 +1,38 @@
+{
+  "run": "2bfb2a11-08b5-4ffd-8cae-7a77b0bbeaa9",
+  "admin_backfill": "closed",
+  "evidence": {
+    "new_id": "83bd0ddc-828a-47a8-a935-f10c9c7be177",
+    "old_ids": [
+      "83bd0ddc-828a-47a8-a935-f10c9c7be177"
+    ],
+    "fingerprint": "4375ae4e67982e2f6938f06a35b75bf9e8828f61251b7e196be7c999650576b6",
+    "was_missing": true,
+    "candidate_ids": [
+      "83bd0ddc-828a-47a8-a935-f10c9c7be177"
+    ]
+  },
+  "wrong_token": 403,
+  "wrong_workspace": 404,
+  "wrong_owner": 404,
+  "revocation_rollback": 503,
+  "changed_query": 409,
+  "second_run": "5374c4b0-5621-4149-aae2-ff66f8c6ab87",
+  "timeline": [
+    [
+      "extract",
+      "skipped",
+      "not_eligible"
+    ],
+    [
+      "apply",
+      "degraded",
+      "rule_fallback"
+    ],
+    [
+      "preload",
+      "ok",
+      null
+    ]
+  ]
+}

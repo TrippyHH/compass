@@ -1,0 +1,66 @@
+{
+  "lesson": 35,
+  "title": "MemoryOps：记忆可观测管理、评测调优、演化与遗忘",
+  "subtitle": "沿一次周报任务追踪记忆的供给、判别与写入，再看纠偏、整合和遗忘如何影响下一次回答。",
+  "brand": "Compass",
+  "source": "../TECH_DESIGN.md",
+  "guide": "guide.md",
+  "output": "../TECH_DESIGN.html",
+  "code": {
+    "observe-input": {
+      "file": "../TECH_DESIGN.md",
+      "contains": "\"injected_memories\"",
+      "language": "json"
+    },
+    "observe-answers": {
+      "file": "../TECH_DESIGN.md",
+      "contains": "\"ignored\": 0.91",
+      "language": "json"
+    },
+    "observe-event": {
+      "file": "../TECH_DESIGN.md",
+      "contains": "\"reason_code\": \"implicit_correction\"",
+      "language": "json"
+    },
+    "write-input": {
+      "file": "../TECH_DESIGN.md",
+      "contains": "\"candidate\": \"华东周报",
+      "language": "json"
+    },
+    "write-answers": {
+      "file": "../TECH_DESIGN.md",
+      "contains": "\"contradiction\": 0.91",
+      "language": "json"
+    },
+    "write-event": {
+      "file": "../TECH_DESIGN.md",
+      "contains": "\"proposal_content\":",
+      "language": "json"
+    },
+    "batch": {
+      "file": "../TECH_DESIGN.md",
+      "contains": "\"mdrr_failed\":",
+      "language": "json"
+    },
+    "wire": {
+      "file": "../TECH_DESIGN.md",
+      "contains": "access.spec.api_model",
+      "language": "python"
+    },
+    "rates": {
+      "file": "../TECH_DESIGN.md",
+      "contains": "corrected_runs / NULLIF",
+      "language": "sql"
+    },
+    "search-event": {
+      "file": "../TECH_DESIGN.md",
+      "contains": "\"event_type\": \"hybrid_search\"",
+      "language": "json"
+    },
+    "reporting": {
+      "file": "../TECH_DESIGN.md",
+      "contains": "participant Q as ContextOps 队列",
+      "language": "mermaid"
+    }
+  }
+}

@@ -1,0 +1,20 @@
+{
+  "version": "零售固定集 · Qwen3 1.7B · R3",
+  "history": {
+    "date": "2027-01-01T19:24:31.173118+00:00",
+    "mbvg": 50.0,
+    "mdrr": 8.333
+  },
+  "matched": [
+    "suite_kind",
+    "version_label",
+    "mdrr_total",
+    "mdrr_failed",
+    "mbvg_score",
+    "blind_distribution_json",
+    "blind_samples_json",
+    "stage_diagnostics_json",
+    "scorecard_json",
+    "redteam_results_json"
+  ]
+}

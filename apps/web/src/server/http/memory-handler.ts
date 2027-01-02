@@ -41,6 +41,15 @@ export async function handleMemory(request: Request, path: string[]) {
       reject("not_found");
     const params = new URL(request.url).searchParams;
     for (const key of params.keys()) {
+      // 误写回执显式撤销，普通遗忘仍走不可逆清零。
+      if (
+        individual &&
+        method === "DELETE" &&
+        key === "undo" &&
+        params.get(key) === "true" &&
+        params.getAll(key).length === 1
+      )
+        continue;
       if (writing || route !== "items" || !filters.has(key) || params.getAll(key).length !== 1)
         reject("forbidden");
     }

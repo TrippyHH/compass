@@ -18,3 +18,25 @@ VECTOR_READY = """
           AND idx.reloptions @> ARRAY['m=16','ef_construction=64']
     )
 """
+
+# 在线探针和迁移工具同时检查运行账号。表可读还不够，必须阻止篡改审计与回执。
+OPS_READY = """
+  (SELECT count(*)=4 FROM pg_attribute WHERE attrelid=to_regclass('public.memory_items')
+   AND NOT attisdropped AND attname IN
+     ('hit_count','last_hit_at','conflict_state','consolidation_run_id'))
+  AND to_regclass('public.memory_incidents_open_dedup_uk') IS NOT NULL
+  AND to_regclass('public.memory_event_once') IS NOT NULL
+  AND has_column_privilege('compass_memory_runtime','public.memory_items','embedding','UPDATE')
+  AND NOT has_table_privilege('compass_memory_runtime','public.memory_items','DELETE')
+  AND NOT EXISTS (
+    SELECT FROM unnest(ARRAY['memory_audit_events','memory_deletion_receipts',
+       'memory_eval_runs','memory_consolidation_runs','memory_ops_incidents']) AS t(name)
+    WHERE to_regclass('public.'||name) IS NULL
+       OR NOT has_table_privilege('compass_memory_runtime',to_regclass('public.'||name),'SELECT')
+       OR NOT has_table_privilege('compass_memory_runtime',to_regclass('public.'||name),'INSERT')
+       OR has_table_privilege('compass_memory_runtime',to_regclass('public.'||name),
+            'DELETE,TRUNCATE')
+       OR (name IN ('memory_audit_events','memory_deletion_receipts','memory_eval_runs')
+           AND has_any_column_privilege('compass_memory_runtime',
+             to_regclass('public.'||name),'UPDATE')))
+"""

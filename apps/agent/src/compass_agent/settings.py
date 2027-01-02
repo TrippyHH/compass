@@ -135,6 +135,8 @@ class Settings(BaseSettings):
     compass_memory_embed_search_timeout_ms: int = Field(default=250, ge=1, le=250)
     compass_memory_proactive_extension_enabled: bool = True
     compass_memory_async_extract_enabled: bool = True
+    compass_memory_jev_enabled: bool = True
+    compass_memory_jev_timeout_ms: int = Field(default=600, ge=1, le=6000)
     compass_memory_extract_min_confidence: float = Field(default=0.85, ge=0.85, le=1)
     compass_memory_extract_max_items: int = Field(default=2, ge=1, le=2)
     memory_api_url: str = ""

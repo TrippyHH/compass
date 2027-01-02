@@ -177,7 +177,10 @@ class MemoryContextProvider:
         ]
         if day:
             preload, recent = await asyncio.gather(*pending)
-            return supply({**(preload or {}), "recent_user_focus": recent or []}, day)
+            block, info = supply({**(preload or {}), "recent_user_focus": recent or []}, day)
+            if preload is None:
+                info["unavailable"] = True
+            return block, info
         # 只有历史 Run 仍使用原四段供给与旧工具协议。
         if analytical(question):
             pending.append(optional(self.client.search(question[:200], limit=8)))

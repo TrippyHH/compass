@@ -89,7 +89,8 @@ async def execute(name, client, ctx, args):
             return {"deleted_count": 0, "deleted_ids": []}
         identifier = choices[0]["id"]
     result = await client.forget(identifier)
-    ids = [identifier] if result.get("deleted") is True else []
+    # 真删可能同时清除前序版本和派生摘要。旧版服务只返回删除标志。
+    ids = result.get("deleted_ids", [identifier]) if result.get("deleted") is True else []
     return {"deleted_count": len(ids), "deleted_ids": ids, "restored_id": result.get("restored_id")}
 
 

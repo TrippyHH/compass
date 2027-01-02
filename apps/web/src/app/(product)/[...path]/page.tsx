@@ -73,6 +73,14 @@ export default async function Page({
         allowed.add("asset");
         if (search.asset !== undefined) uuid.parse(search.asset);
       }
+      if (pageId === "memory-trace") {
+        allowed.add("run");
+        if (
+          search.run !== undefined &&
+          (typeof search.run !== "string" || !/^[-\w]{1,128}$/.test(search.run))
+        )
+          throw new ApplicationError("validation_failed", "任务编号无效。");
+      }
       if (pageId === "admin-contextops" || pageId === "my-contextops") {
         allowed.add("run");
         if (search.run !== undefined) uuid.parse(search.run);

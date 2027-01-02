@@ -163,7 +163,11 @@ def hybrid(db, scope, body: Search, words: list[str]):
     trace = (
         {
             "filters": counts,
-            "channels": {k: len(v) for k, v in lanes.items()},
+            # 精确命中属于词法候选的子集，仅拆分观测计数，不重复参与融合排名。
+            "channels": {
+                **{k: len(v) for k, v in lanes.items()},
+                "exact": sum(bool(row["exact"]) for row in lanes["lexical"]),
+            },
             "candidates": ordered,
             "selected": [str(i.id) for i in items],
             "as_of": at.isoformat(),

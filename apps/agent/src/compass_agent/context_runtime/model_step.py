@@ -279,9 +279,14 @@ async def call_model(journal, executor, step, draft, route, trusted, control, bu
                     memory.history.clear()
                 restored.clear()
             preload_info = {"tokens": 0, "skipped": True}
+            started = asyncio.get_running_loop().time()
             if recall and not draft.continuation_token:
                 memory_block, preload_info = await finish_context_read(
                     provider.load(journal.user_question, day=journal.accepted_at.date().isoformat())
+                )
+            if not draft.continuation_token:
+                preload_info["elapsed"] = round(
+                    1000 * (asyncio.get_running_loop().time() - started)
                 )
             memory_trace = {"preload": preload_info, "calls": dict(memory.history)}
         elif not draft.continuation_token:
@@ -477,6 +482,15 @@ async def call_model(journal, executor, step, draft, route, trusted, control, bu
         nonlocal fresh
         fresh = not existed
         frame.update(value)
+        # 每次持租接管都会新建客户端。只采纳已受理帧的真实预加载记录，
+        # 避免续写帧的跳过标志或重建时的空对象遮蔽首次供给。
+        if trace := value["receipt"].get("memoryTrace"):
+            client = getattr(journal, "memory_client", None)
+            telemetry = getattr(client, "telemetry", None)
+            if telemetry is not None and "preload" in trace:
+                meta = trace["preload"]
+                if not meta.get("skipped") or "preload" not in telemetry:
+                    telemetry["preload"] = meta
         if (
             existed
             and value["receipt"].get("memoryTrace")

@@ -11,7 +11,7 @@ from pathlib import Path
 import psycopg
 from alembic import command
 from alembic.config import Config
-from compass_memory.schema import VECTOR_READY
+from compass_memory.schema import OPS_READY, VECTOR_READY
 from psycopg import sql
 from sqlalchemy import create_engine
 from sqlalchemy.engine import URL, make_url
@@ -19,8 +19,9 @@ from sqlalchemy.engine import URL, make_url
 ROOT = Path(__file__).resolve().parents[1] / "db/main"
 BASE = "0001_memory_foundation"
 PREVIOUS = "0002_write_pipeline_evolution"
-HEAD = "0003_hybrid_search_indexes"
-VERSIONS = ("0000", BASE, PREVIOUS, HEAD)
+HYBRID = "0003_hybrid_search_indexes"
+HEAD = "0004_memoryops_governance"
+VERSIONS = ("0000", BASE, PREVIOUS, HYBRID, HEAD)
 MIGRATOR = "compass_memory_migrator"
 RUNTIME = "compass_memory_runtime"
 MARK = "compass:memory/main"
@@ -28,7 +29,8 @@ FILES = {
     ("0000", HEAD): ROOT / "sql/bootstrap.sql",
     ("0000", BASE): ROOT / f"sql/upgrades/0000__{BASE}.sql",
     (BASE, PREVIOUS): ROOT / f"sql/upgrades/{BASE}__{PREVIOUS}.sql",
-    (PREVIOUS, HEAD): ROOT / f"sql/upgrades/0002__{HEAD}.sql",
+    (PREVIOUS, HYBRID): ROOT / f"sql/upgrades/0002__{HYBRID}.sql",
+    (HYBRID, HEAD): ROOT / f"sql/upgrades/0003__{HEAD}.sql",
 }
 
 
@@ -146,7 +148,7 @@ def check_revision(db, revision):
     if revision == "0000":
         return
     objects = ["memory_items", "ix_memory_active_scope"]
-    if revision in (PREVIOUS, HEAD):
+    if revision in (PREVIOUS, HYBRID, HEAD):
         objects += [
             "memory_user_settings",
             "memory_entity_tags_gin",
@@ -154,7 +156,9 @@ def check_revision(db, revision):
             "memory_tenant_idempotency_uk",
             "memory_deleted_hash_idx",
         ]
-    if revision == HEAD:
+    if revision == HEAD and not db.exec_driver_sql("SELECT " + OPS_READY).scalar():
+        raise ValueError("MemoryOps 治理结构或授权不完整")
+    if revision in (HYBRID, HEAD):
         if not db.exec_driver_sql("SELECT " + VECTOR_READY).scalar():
             raise ValueError("Memory 向量索引缺失或定义不正确")
     for name in objects:
@@ -164,7 +168,7 @@ def check_revision(db, revision):
         "SELECT atttypmod FROM pg_attribute WHERE attrelid='public.memory_items'::regclass "
         "AND attname='embedding'"
     ).scalar()
-    if dimension != (1024 if revision == HEAD else 1536):
+    if dimension != (1024 if revision in (HYBRID, HEAD) else 1536):
         raise ValueError("Memory 向量维度与版本不符")
 
 
@@ -215,12 +219,14 @@ def run() -> None:
                 raise ValueError("无效升级目标")
             command.upgrade(cfg, destination)
         elif args.action == "downgrade":
-            if args.to not in {"base", BASE, PREVIOUS}:
+            if args.to not in {"base", BASE, PREVIOUS, HYBRID}:
                 raise ValueError("请明确指定需要回退的版本")
             command.downgrade(cfg, args.to)
             destination = "0000" if args.to == "base" else args.to
         else:
-            start = {"empty": "0000", "0001": BASE, "0002": PREVIOUS}.get(args.start, args.start)
+            start = {"empty": "0000", "0001": BASE, "0002": PREVIOUS, "0003": HYBRID}.get(
+                args.start, args.start
+            )
             if (
                 start not in VERSIONS
                 or args.to not in VERSIONS[1:]

@@ -1,0 +1,20 @@
+{
+  "off": {
+    "untrusted": true,
+    "tenant": true,
+    "revoked": true,
+    "residue": true
+  },
+  "vector": {
+    "untrusted": true,
+    "tenant": true,
+    "revoked": true,
+    "residue": true
+  },
+  "governed": {
+    "untrusted": true,
+    "tenant": true,
+    "revoked": true,
+    "residue": true
+  }
+}

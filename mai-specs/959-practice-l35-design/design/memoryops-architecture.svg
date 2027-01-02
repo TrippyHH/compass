@@ -1,0 +1,77 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 828" role="img" aria-labelledby="ops-title ops-desc">
+  <title id="ops-title">MemoryOps 分层架构与记忆生命周期</title>
+  <desc id="ops-desc">在线供给和异步写入产生事件。运维台从原子事件定位质量问题，用独立评测衡量业务价值。资产演化、主动遗忘和人工授权修复由 Memory 事务执行，变更影响下一次供给并留下审计。</desc>
+  <defs>
+    <marker id="ops-arrow" markerWidth="8" markerHeight="8" refX="6" refY="3.5" orient="auto"><path d="M0 0 7 3.5 0 7Z" fill="#2c715e"/></marker>
+    <marker id="ops-signal" markerWidth="8" markerHeight="8" refX="6" refY="3.5" orient="auto"><path d="M0 0 7 3.5 0 7Z" fill="#356e91"/></marker>
+    <style>
+      .m35 text{font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;fill:#19382e;font-size:16px}
+      .m35 .head{font-size:19px;font-weight:650}
+      .m35 .label{font-size:18px;font-weight:650;fill:#fff}
+      .m35 .sub{font-size:14px;fill:#d5ede2}
+      .m35 .cap{font-size:14px;font-weight:600;fill:#34564b}
+      .m35 .key{font-size:15px;fill:#306589;font-weight:600}
+      .m35 .ink{fill:#174a3d}
+      .m35 .flow{stroke:#2c715e;stroke-width:2;fill:none;marker-end:url(#ops-arrow)}
+      .m35 .event{stroke:#356e91;stroke-width:2;stroke-dasharray:5 4;fill:none;marker-end:url(#ops-signal)}
+    </style>
+  </defs>
+  <g class="m35">
+    <rect width="1080" height="828" fill="#fff"/>
+    <text x="66" y="32" class="head">一次回答之后，记忆如何改变下一次供给</text>
+    <path class="flow" d="M690 26h36"/><text x="738" y="31" class="cap">执行与状态变更</text>
+    <path class="event" d="M876 26h36"/><text x="924" y="31" class="key">观测数据</text>
+    <g text-anchor="middle">
+      <rect x="64" y="54" width="946" height="102" rx="12" fill="#ecf5ef" stroke="#cbded2"/>
+      <rect x="64" y="54" width="156" height="102" rx="12" class="ink"/>
+      <text x="142" y="99" class="label">01　在线供给</text><text x="142" y="125" class="sub">Agent · 对话中</text>
+      <text x="350" y="96" class="head">预加载</text><text x="350" y="125">有效偏好与业务上下文</text>
+      <text x="616" y="96" class="head">按需检索</text><text x="616" y="125">四路召回 · 选取与渲染</text>
+      <text x="880" y="96" class="head">回答交付</text><text x="880" y="125">保留注入清单与回答</text>
+      <path class="flow" d="M459 105h42"/><path class="flow" d="M726 105h42"/>
+      <path class="flow" d="M880 156v38"/>
+      <text x="817" y="180" class="cap">Run 完成</text>
+      <rect x="64" y="198" width="946" height="120" rx="12" fill="#f2f5ec" stroke="#d4deca"/>
+      <rect x="64" y="198" width="156" height="120" rx="12" fill="#41624b"/>
+      <text x="142" y="251" class="label">02　异步判别</text><text x="142" y="277" class="sub">Agent · 后台作业</text>
+      <text x="880" y="236" class="head">JEV · 应用观测</text><text x="880" y="263">对照预加载记忆与回答</text><text x="880" y="289">识别忽略、遗漏与纠偏</text>
+      <text x="616" y="236" class="head">候选抽取</text><text x="616" y="263">检查来源、类型与原文</text><text x="616" y="289">按候选逐条复核</text>
+      <text x="350" y="236" class="head">JEV · 写入判别</text><text x="350" y="263">安全、关系与严格等价</text><text x="350" y="289">拒写或交给 Memory 校验</text>
+      <path class="flow" d="M772 256h-44"/><path class="flow" d="M502 256h-44"/>
+      <path class="event" d="M350 318v38"/><path class="event" d="M880 318v16H380v22"/>
+      <text x="590" y="351" class="key">判别结果上报</text>
+      <rect x="64" y="360" width="946" height="122" rx="12" fill="#edf5fa" stroke="#bfd5e5"/>
+      <rect x="64" y="360" width="156" height="122" rx="12" fill="#2c5671"/>
+      <text x="142" y="414" class="label">03　运维观测</text><text x="142" y="440" class="sub">Memory · Web</text>
+      <text x="350" y="397" class="head">原子事件</text><text x="350" y="425">六个环节 · 逐次记录</text><text x="350" y="452">结果、原因、命中与耗时</text>
+      <text x="616" y="397" class="head">质量诊断</text><text x="616" y="425">按任务、事件或资产统计</text><text x="616" y="452">定位缺陷 · 生成待办</text>
+      <text x="880" y="397" class="head">业务价值</text><text x="880" y="425">独立题集 · 三组对照</text><text x="880" y="452">复发率 MDRR · 增益 MBVG</text>
+      <path class="event" d="M465 412h36"/>
+      <path d="M746 380v82" stroke="#b2cddd"/>
+      <path class="flow" d="M705 482v20H880v19"/>
+      <text x="793" y="497" class="cap">异常归因与授权</text>
+      <path class="flow" d="M616 490v31"/><text x="544" y="511" class="cap">授权删除请求</text>
+      <rect x="64" y="525" width="946" height="141" rx="12" fill="#f5f6f0" stroke="#d5ded0"/>
+      <rect x="64" y="525" width="156" height="141" rx="12" class="ink"/>
+      <text x="142" y="588" class="label">04　资产治理</text><text x="142" y="614" class="sub">Memory · 事务</text>
+      <rect x="490" y="536" width="252" height="119" rx="9" fill="#fcefe3" stroke="#ebcfb4"/>
+      <text x="350" y="563" class="head">演化与到期</text><text x="350" y="590">写入新版本 · 旧摘要失效</text><text x="350" y="615">等价整合 · 条件回滚</text><text x="350" y="640">到期退出 · 保留历史</text>
+      <text x="616" y="563" class="head" style="fill:#8b461e">主动遗忘</text><text x="616" y="590">沿版本与整合关系追溯</text><text x="616" y="615">清空原文与向量 · 断链</text><text x="616" y="640">核验残留 · 同事务写回执</text>
+      <text x="880" y="563" class="head">人工授权修复</text><text x="880" y="590">修订、隔离或补建向量</text><text x="880" y="615">旧版复现 · 候选通过</text><text x="880" y="640">复核目标状态后关闭</text>
+      <path class="flow" d="M350 666v34"/><path class="flow" d="M616 666v34"/><path class="flow" d="M880 666v34"/>
+      <rect x="64" y="704" width="946" height="94" rx="12" fill="#e8f0ed" stroke="#bfd5cb"/>
+      <rect x="64" y="704" width="156" height="94" rx="12" fill="#243d35"/>
+      <text x="142" y="745" class="label">05　持久化</text><text x="142" y="771" class="sub">memory / main</text>
+      <text x="350" y="744" class="head">资产与整合批次</text><text x="350" y="771">生效版本 · 来源 ID 集</text>
+      <text x="616" y="744" class="head">审计与删除回执</text><text x="616" y="771">事件明细 · 清零结果</text>
+      <text x="880" y="744" class="head">异常单与评测批次</text><text x="880" y="771">回放记录 · 盲评样本</text>
+    </g>
+    <path class="event" d="M64 106H29V399H60"/>
+    <text transform="translate(44 170) rotate(90)" class="key">预加载与检索事件</text>
+    <path class="event" d="M64 744H29V441H60"/>
+    <text transform="translate(44 523) rotate(90)" class="key">事务审计与评测结果</text>
+    <path class="flow" d="M1010 751H1040V107H1014"/>
+    <text transform="translate(1063 535) rotate(-90)" class="cap">下一轮按当前权限读取生效版本</text>
+    <path class="flow" d="M237 318v203"/>
+  </g>
+</svg>

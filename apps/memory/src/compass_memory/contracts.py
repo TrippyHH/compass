@@ -56,7 +56,9 @@ class Write(Contract):
     embedding: Vector | None = None
     memory_type: MemoryType
     scope_level: Literal["user"] = "user"
-    source_type: Source = "explicit"
+    source_type: (
+        Source | Literal["tool", "external", "document", "untrusted_tool", "external_document"]
+    ) = "explicit"
     confidence: float = Field(1, ge=0, le=1, strict=True)
     evidence_snippet: str | None = Field(None, max_length=300)
     reference_time: AwareDatetime | None = None

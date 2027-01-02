@@ -244,6 +244,7 @@ services:
     environment:
       MEMORY_DATABASE_URL: *memory-runtime
       MEMORY_INTERNAL_TOKEN: *memory-token
+      AGENT_API_URL: http://agent-gateway:8102
     depends_on:
       memory-migrate:
         condition: service_completed_successfully

@@ -1,0 +1,3427 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>记忆观测与治理 — Compass</title>
+  <style id="compass-prototype-base">
+/* Compass Static Prototype Baseline — extracted from apps/web/src/app/ui-system.css & globals.css */
+:root {
+  color-scheme: light;
+  --canvas: #f8f9f6;
+  --surface: #ffffff;
+  --surface-subtle: #f3f6f2;
+  --ink: #202b27;
+  --muted: #62716a;
+  --primary: #1c5145;
+  --primary-hover: #153e35;
+  --primary-soft: #e5eee7;
+  --border: #dce2da;
+  --border-strong: #788b80;
+  --danger: #a34236;
+  --danger-soft: #fff4f1;
+  --warning: #745018;
+  --warning-soft: #fff4de;
+  --citation: #c2410c;
+  --citation-hover: #9a3412;
+  --citation-soft: #fff1e6;
+  --citation-soft-hover: #ffe4cc;
+  --focus-ring: #28725e;
+  --code-surface: #182620;
+  --code-text: #e1eee5;
+  --font: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+  --font-code: "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+  --rail: 60px;
+  --secondary: 248px;
+  --radius-control: 8px;
+  --radius-panel: 14px;
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+}
+
+* { box-sizing: border-box; }
+html, body { height: 100%; }
+body {
+  margin: 0;
+  background: var(--canvas);
+  color: var(--ink);
+  font: 14px/1.6 var(--font);
+  -webkit-font-smoothing: antialiased;
+}
+[hidden] { display: none !important; }
+button, input, select, textarea { font: inherit; color: inherit; }
+a { color: var(--primary); text-decoration: none; }
+a:hover { text-decoration: underline; }
+h1, h2, h3, h4, p { margin: 0; }
+:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+
+/* Shell layout */
+.app-shell {
+  display: grid;
+  grid-template-columns: var(--rail) var(--secondary) minmax(0, 1fr);
+  min-height: 100vh;
+  padding-bottom: 52px;
+}
+.rail {
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  background: var(--surface);
+  border-right: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 12px 0;
+  gap: 6px;
+  z-index: 20;
+}
+.rail-brand {
+  width: 36px;
+  height: 36px;
+  border-radius: 9px;
+  background: var(--primary);
+  color: #fff;
+  display: grid;
+  place-items: center;
+  font-weight: 700;
+  font-size: 15px;
+  margin-bottom: 10px;
+  letter-spacing: -0.5px;
+}
+.rail-btn {
+  width: 40px;
+  height: 40px;
+  border-radius: 9px;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  transition: background 140ms ease, color 140ms ease;
+}
+.rail-btn:hover { background: var(--surface-subtle); color: var(--ink); }
+.rail-btn[aria-current="page"] { background: var(--primary-soft); color: var(--primary); }
+.rail-spacer { flex: 1; }
+.rail-avatar {
+  width: 34px;
+  height: 34px;
+  border-radius: 999px;
+  background: var(--primary-soft);
+  color: var(--primary);
+  border: 1px solid var(--border);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.secondary-nav {
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  background: var(--surface);
+  border-right: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  padding: 16px 12px;
+  overflow-y: auto;
+}
+.secondary-title {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  padding: 2px 8px 14px;
+  border-bottom: 1px solid var(--border);
+  margin-bottom: 12px;
+}
+.secondary-title strong { font-size: 15px; font-weight: 650; color: var(--ink); }
+.secondary-title span { font-size: 12px; color: var(--muted); }
+.nav-group-label {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--muted);
+  padding: 10px 8px 4px;
+  letter-spacing: 0.02em;
+}
+.nav-item {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: var(--radius-control);
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+}
+.nav-item:hover { background: var(--surface-subtle); }
+.nav-item[aria-current="page"] {
+  background: var(--primary-soft);
+  color: var(--primary);
+  font-weight: 600;
+}
+.nav-badge {
+  font-size: 11px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--citation-soft);
+  color: var(--citation);
+  font-weight: 600;
+}
+
+/* Main content */
+.main-area {
+  min-width: 0;
+  padding: 24px 32px 64px;
+  max-width: 1240px;
+}
+.page-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 20px;
+}
+.page-header h1 {
+  font-size: 20px;
+  font-weight: 650;
+  line-height: 1.35;
+}
+.page-meta {
+  font-size: 12px;
+  color: var(--muted);
+  margin-top: 2px;
+}
+.actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+
+/* Buttons */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 6px 14px;
+  border-radius: var(--radius-control);
+  border: 1px solid var(--primary);
+  background: var(--primary);
+  color: #fff;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 140ms ease, border-color 140ms ease;
+}
+.btn:hover:not(:disabled) { background: var(--primary-hover); }
+.btn:disabled { opacity: 0.5; cursor: not-allowed; }
+.btn-secondary {
+  background: var(--surface);
+  color: var(--ink);
+  border-color: var(--border-strong);
+}
+.btn-secondary:hover:not(:disabled) { background: var(--surface-subtle); color: var(--primary); }
+.btn-quiet {
+  background: transparent;
+  color: var(--muted);
+  border-color: transparent;
+}
+.btn-quiet:hover:not(:disabled) { background: var(--surface-subtle); color: var(--ink); }
+.btn-danger {
+  background: var(--danger);
+  border-color: var(--danger);
+  color: #fff;
+}
+.btn-danger-outline {
+  background: var(--surface);
+  border-color: var(--danger);
+  color: var(--danger);
+}
+.btn-danger-outline:hover:not(:disabled) { background: var(--danger-soft); }
+.btn-sm { min-height: 30px; padding: 4px 10px; font-size: 12px; }
+
+/* Panels, filters, tabs */
+.panel {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-panel);
+  padding: 18px 20px;
+}
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+.input, .select, .textarea {
+  min-height: 36px;
+  padding: 6px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--surface);
+  font-size: 13px;
+}
+.input:focus, .select:focus, .textarea:focus {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 1px;
+  border-color: var(--primary);
+}
+.input[aria-invalid="true"], .textarea[aria-invalid="true"] { border-color: var(--danger); }
+.textarea { width: 100%; min-height: 84px; resize: vertical; }
+.field { display: grid; gap: 6px; margin-bottom: 14px; }
+.field label { font-size: 13px; font-weight: 600; color: var(--ink); }
+.field-error { font-size: 12px; color: var(--danger); }
+.field-hint { font-size: 12px; color: var(--muted); }
+
+.filter-pills { display: flex; flex-wrap: wrap; gap: 6px; }
+.pill {
+  padding: 5px 11px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--muted);
+  font-size: 12px;
+  cursor: pointer;
+}
+.pill:hover { border-color: var(--border-strong); color: var(--ink); }
+.pill[aria-pressed="true"] {
+  background: var(--primary-soft);
+  border-color: var(--primary);
+  color: var(--primary);
+  font-weight: 600;
+}
+
+.tabs {
+  display: flex;
+  gap: 4px;
+  border-bottom: 1px solid var(--border);
+  margin-bottom: 16px;
+}
+.tab-btn {
+  padding: 9px 14px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  margin-bottom: -1px;
+}
+.tab-btn:hover { color: var(--ink); }
+.tab-btn[aria-selected="true"] { color: var(--primary); border-bottom-color: var(--primary); }
+
+/* Badges & notices */
+.tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 6px;
+  font-size: 12px;
+  font-weight: 500;
+  background: var(--surface-subtle);
+  color: var(--ink);
+  border: 1px solid var(--border);
+}
+.tag-primary { background: var(--primary-soft); color: var(--primary); border-color: transparent; }
+.tag-warning { background: var(--warning-soft); color: var(--warning); border-color: transparent; }
+.tag-danger { background: var(--danger-soft); color: var(--danger); border-color: transparent; }
+.tag-citation { background: var(--citation-soft); color: var(--citation); border-color: transparent; }
+.tag-muted { background: var(--surface-subtle); color: var(--muted); border-color: var(--border); }
+
+.notice {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: var(--radius-control);
+  background: var(--surface-subtle);
+  border: 1px solid var(--border);
+  font-size: 13px;
+  margin-bottom: 14px;
+}
+.notice-success { background: var(--primary-soft); color: var(--primary); border-color: #c5dccb; }
+.notice-warning { background: var(--warning-soft); color: var(--warning); border-color: #ebd5a6; }
+.notice-danger { background: var(--danger-soft); color: var(--danger); border-color: #ecc9c1; }
+
+/* Tables */
+.table-wrap {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-panel);
+  overflow: hidden;
+}
+table { width: 100%; border-collapse: collapse; font-size: 13px; }
+th {
+  text-align: left;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+  background: var(--surface-subtle);
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--border);
+  white-space: nowrap;
+}
+td {
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--border);
+  vertical-align: top;
+}
+tr:last-child td { border-bottom: 0; }
+tr.clickable:hover td { background: #fafcf9; cursor: pointer; }
+tr.selected td { background: var(--primary-soft); }
+
+/* Cards */
+.card-list { display: grid; gap: 12px; }
+.mem-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-panel);
+  padding: 16px 18px;
+  display: grid;
+  gap: 10px;
+}
+.mem-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.mem-card-body { font-size: 14px; color: var(--ink); line-height: 1.6; }
+.mem-card-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  font-size: 12px;
+  color: var(--muted);
+  padding-top: 8px;
+  border-top: 1px solid var(--surface-subtle);
+}
+
+/* Split layout + drawer */
+.split-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 400px;
+  gap: 16px;
+  align-items: start;
+}
+.drawer-panel {
+  position: sticky;
+  top: 20px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-panel);
+  padding: 18px 20px;
+}
+.quote-box {
+  background: var(--surface-subtle);
+  border-left: 3px solid var(--primary);
+  padding: 10px 12px;
+  border-radius: 0 6px 6px 0;
+  font-size: 13px;
+  color: var(--ink);
+  margin: 8px 0 12px;
+}
+.diff-box {
+  display: grid;
+  gap: 8px;
+  font-size: 12.5px;
+  margin: 8px 0 12px;
+}
+.diff-old {
+  padding: 8px 10px;
+  border-radius: 6px;
+  background: var(--danger-soft);
+  color: var(--danger);
+  text-decoration: line-through;
+}
+.diff-new {
+  padding: 8px 10px;
+  border-radius: 6px;
+  background: var(--primary-soft);
+  color: var(--primary);
+}
+
+/* Modal */
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(32, 43, 39, 0.42);
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  z-index: 60;
+}
+.modal {
+  width: 100%;
+  max-width: 520px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-panel);
+  padding: 20px 22px;
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.14);
+}
+.modal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 14px;
+}
+.modal-head h2 { font-size: 16px; font-weight: 650; }
+.modal-foot {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 16px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+
+/* Chat components */
+.chat-wrap { max-width: 820px; display: grid; gap: 18px; }
+.chat-user {
+  justify-self: end;
+  max-width: 78%;
+  background: var(--primary-soft);
+  color: var(--ink);
+  padding: 11px 15px;
+  border-radius: 12px 12px 2px 12px;
+  font-size: 14px;
+}
+.chat-assistant {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-panel);
+  padding: 18px 20px;
+  display: grid;
+  gap: 14px;
+}
+.thinking-box {
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--canvas);
+  overflow: hidden;
+}
+.thinking-box > summary {
+  padding: 9px 12px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--muted);
+  cursor: pointer;
+  list-style: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.thinking-box > summary::-webkit-details-marker { display: none; }
+.thinking-steps {
+  padding: 0 12px 12px;
+  display: grid;
+  gap: 10px;
+  border-top: 1px solid var(--border);
+  padding-top: 10px;
+}
+.mem-hit-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 9px 11px;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 12.5px;
+}
+.cite-btn {
+  display: inline-flex;
+  align-items: center;
+  padding: 0 6px;
+  margin: 0 2px;
+  border-radius: 4px;
+  border: 0;
+  background: var(--citation-soft);
+  color: var(--citation);
+  font-size: 11.5px;
+  font-weight: 600;
+  line-height: 1.7;
+  cursor: pointer;
+  vertical-align: baseline;
+}
+.cite-btn:hover { background: var(--citation-soft-hover); color: var(--citation-hover); }
+
+.followup-box {
+  border: 1px solid #e7d7c5;
+  background: #fdf9f4;
+  border-radius: 10px;
+  padding: 12px 14px;
+  display: grid;
+  gap: 8px;
+  font-size: 13px;
+}
+.followup-head {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--citation);
+}
+.followup-chip {
+  justify-self: start;
+  padding: 5px 11px;
+  border-radius: 999px;
+  border: 1px solid #e4c7ad;
+  background: var(--surface);
+  color: var(--citation);
+  font-size: 12.5px;
+  font-weight: 500;
+  cursor: pointer;
+}
+.followup-chip:hover { background: var(--citation-soft); }
+
+.write-toast {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: var(--surface-subtle);
+  border: 1px solid var(--border);
+  font-size: 12.5px;
+  color: var(--ink);
+}
+
+/* Skeleton / Empty / Error */
+.skeleton {
+  height: 16px;
+  border-radius: 6px;
+  background: linear-gradient(90deg, #edf1ec 25%, #e3e9e2 50%, #edf1ec 75%);
+  background-size: 200% 100%;
+  animation: shimmer 1.2s infinite;
+}
+@keyframes shimmer { 0% { background-position: 200% 0; } 100% { background-position: -200% 0; } }
+.empty-state {
+  text-align: center;
+  padding: 44px 20px;
+  background: var(--surface);
+  border: 1px dashed var(--border-strong);
+  border-radius: var(--radius-panel);
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+}
+.empty-state p { color: var(--muted); font-size: 13px; max-width: 380px; }
+
+/* Visually isolated Prototype State Switcher Bar */
+.proto-bar {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 46px;
+  background: #182620;
+  color: #e1eee5;
+  border-top: 1px solid #385144;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 0 16px;
+  font-size: 12px;
+  z-index: 90;
+}
+.proto-bar-group { display: flex; align-items: center; gap: 6px; overflow-x: auto; }
+.proto-label {
+  color: #aec5b6;
+  font-family: var(--font-code);
+  white-space: nowrap;
+  margin-right: 4px;
+}
+.proto-btn {
+  padding: 4px 10px;
+  border-radius: 6px;
+  border: 1px solid #385144;
+  background: #22352b;
+  color: #e1eee5;
+  font-size: 12px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.proto-btn:hover { background: #2c4639; }
+.proto-btn[aria-pressed="true"] {
+  background: #e5eee7;
+  color: #182620;
+  border-color: #e5eee7;
+  font-weight: 600;
+}
+.proto-disclaimer {
+  color: #93b09e;
+  font-size: 11.5px;
+  white-space: nowrap;
+}
+.mono { font-family: var(--font-code); font-size: 12px; }
+@media (max-width: 980px) {
+  .app-shell { grid-template-columns: var(--rail) minmax(0, 1fr); }
+  .secondary-nav { display: none; }
+  .split-grid { grid-template-columns: 1fr; }
+}
+
+</style>
+  <style>
+    .main-area { max-width: 1360px; }
+    .grid { display: grid; gap: 16px; }
+    .grid > *, .panel, .topo-stage, .actions { min-width: 0; max-width: 100%; }
+    .g2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .g4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    .g6 { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+    .g-main { grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); }
+    .section { margin-top: 20px; }
+    .mt-2 { margin-top: 8px; }
+    .mt-3 { margin-top: 12px; }
+    .split { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .subhead { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 10px; flex-wrap: wrap; }
+    .subhead h2 { font-size: 15px; font-weight: 650; }
+    .muted-sm { font-size: 12px; color: var(--muted); }
+    .page-header { flex-wrap: wrap; margin-bottom: 18px; }
+    select.select { max-width: 100%; }
+
+    /* Hero card: single restrained solid deep-pine card, zero neon/glass */
+    .hero-card {
+      background: #14332a;
+      border-color: #14332a;
+      color: #f0f8f3;
+    }
+    .hero-card .muted-sm { color: #aec5b8; }
+    .hero-card .delta { background: #224d3f; color: #c9eed7; }
+    .delta {
+      font: 600 12px/1.2 var(--font-code);
+      padding: 3px 8px;
+      border-radius: 6px;
+      background: var(--primary-soft);
+      color: var(--primary);
+      white-space: nowrap;
+    }
+    .kpi-num {
+      font-size: 34px;
+      line-height: 1.08;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      font-variant-numeric: tabular-nums;
+      margin: 10px 0 4px;
+    }
+    .kpi-num small { font-size: 18px; font-weight: 600; margin-left: 2px; }
+    .kpi-pos { color: var(--primary); }
+    .kpi-title { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; }
+    .tip-wrap { position: relative; display: inline-flex; align-items: center; }
+    .tip-btn {
+      width: 18px;
+      height: 18px;
+      border-radius: 999px;
+      border: 1px solid var(--border-strong);
+      background: transparent;
+      color: var(--muted);
+      font: 600 11px/1 var(--font-code);
+      display: inline-grid;
+      place-items: center;
+      padding: 0;
+      cursor: pointer;
+    }
+    .tip-btn:hover, .tip-btn:focus-visible { border-color: var(--primary); color: var(--primary); }
+    .hero-card .tip-btn { border-color: rgba(174, 197, 184, 0.55); color: #cde2d6; }
+    .hero-card .tip-btn:hover, .hero-card .tip-btn:focus-visible { border-color: #ffffff; color: #ffffff; }
+    .tip-pop {
+      position: absolute;
+      left: -6px;
+      top: calc(100% + 8px);
+      width: min(300px, calc(100vw - 64px));
+      background: #182620;
+      color: #eef6f1;
+      border: 1px solid #355044;
+      border-radius: 8px;
+      padding: 9px 11px;
+      font-size: 12px;
+      font-weight: 400;
+      line-height: 1.55;
+      box-shadow: 0 10px 24px rgba(0, 0, 0, 0.22);
+      z-index: 30;
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+      transition: opacity 120ms ease;
+      white-space: normal;
+      text-align: left;
+    }
+    .tip-pop strong { color: #b9ebd0; font-weight: 600; }
+    .tip-wrap:hover .tip-pop,
+    .tip-wrap:focus-within .tip-pop,
+    .tip-wrap.open .tip-pop {
+      opacity: 1;
+      visibility: visible;
+      pointer-events: auto;
+    }
+
+    /* Precision SVG Charts */
+    .chart-box { position: relative; margin-top: 10px; }
+    .chart-svg { display: block; width: 100%; height: 132px; overflow: visible; }
+    .chart-svg.tall { height: 214px; }
+    .chart-axis {
+      display: flex;
+      justify-content: space-between;
+      font: 11px var(--font-code);
+      color: var(--muted);
+      padding: 4px 2px 0;
+    }
+    .hero-card .chart-axis { color: #aec5b8; }
+    .chart-tip {
+      position: absolute;
+      pointer-events: none;
+      background: #182620;
+      color: #eef6f1;
+      border: 1px solid #355044;
+      border-radius: 6px;
+      padding: 6px 9px;
+      font-size: 12px;
+      line-height: 1.45;
+      z-index: 15;
+      white-space: nowrap;
+      opacity: 0;
+      transition: opacity 100ms ease;
+    }
+    .chart-tip.show { opacity: 1; }
+    .ratio-bar {
+      display: flex;
+      height: 6px;
+      border-radius: 999px;
+      overflow: hidden;
+      background: var(--surface-subtle);
+      margin-top: 10px;
+    }
+
+    /* Unified Single-Canvas Brain Waterline Atlas + Integrated Side Cards */
+    .brain-canvas {
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background:
+        radial-gradient(circle at 50% 46%, rgba(28, 81, 69, 0.055) 0%, rgba(28, 81, 69, 0) 54%),
+        linear-gradient(180deg, #f7faf8 0%, #eef5f0 100%);
+      overflow: hidden;
+    }
+    .brain-canvas-body {
+      position: relative;
+      display: grid;
+      grid-template-columns: minmax(226px, 268px) minmax(260px, 1fr) minmax(226px, 268px);
+      gap: 20px;
+      align-items: start;
+      padding: 18px 20px;
+      min-height: 526px;
+    }
+    .brain-links {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 4;
+      overflow: visible;
+    }
+    .brain-link-path {
+      fill: none;
+      stroke-width: 1.7;
+      stroke-linecap: round;
+      transition: stroke-dashoffset 260ms cubic-bezier(0.22, 1, 0.36, 1), opacity 180ms ease;
+    }
+    .brain-link-pulse {
+      fill: none;
+      stroke-width: 1.5;
+      stroke-opacity: 0.45;
+      animation: link-ring 1.8s ease-out infinite;
+      transform-box: fill-box;
+      transform-origin: center;
+    }
+    @keyframes link-ring {
+      0% { transform: scale(1); stroke-opacity: 0.55; }
+      100% { transform: scale(2.4); stroke-opacity: 0; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .brain-link-pulse { animation: none; }
+      .brain-link-path { transition: none; }
+    }
+
+    .brain-wing {
+      position: relative;
+      z-index: 3;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      min-width: 0;
+    }
+    .canvas-card {
+      position: relative;
+      width: 100%;
+      border: 1px solid rgba(28, 81, 69, 0.14);
+      background: rgba(255, 255, 255, 0.8);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      border-radius: 10px;
+      padding: 10px 12px;
+      text-align: left;
+      cursor: pointer;
+      transition: border-color 180ms ease, background 180ms ease, box-shadow 200ms ease, opacity 180ms ease;
+    }
+    .canvas-card:hover,
+    .canvas-card.is-expanded {
+      background: #ffffff;
+      border-color: var(--primary);
+      box-shadow: 0 10px 24px rgba(20, 51, 42, 0.09);
+    }
+    .canvas-card.mid:hover,
+    .canvas-card.mid.is-expanded {
+      border-color: #a9631d;
+      box-shadow: 0 10px 24px rgba(169, 99, 29, 0.1);
+    }
+    .canvas-card.short {
+      border-style: dashed;
+      border-color: rgba(87, 138, 154, 0.36);
+      background: rgba(255, 255, 255, 0.68);
+      cursor: default;
+    }
+    .canvas-card.short:hover,
+    .canvas-card.short.is-expanded {
+      border-style: solid;
+      border-color: #578a9a;
+      background: #ffffff;
+      box-shadow: 0 10px 24px rgba(87, 138, 154, 0.12);
+    }
+    .canvas-card.tier-long { border-left: 3px solid var(--primary); }
+    .canvas-card.tier-mid { border-right: 3px solid #a9631d; }
+    .canvas-card.on { background: #ffffff; border-color: var(--primary); }
+    .canvas-card.mid.on { background: #ffffff; border-color: #a9631d; }
+    .brain-canvas-body.has-focus .canvas-card:not(.is-expanded):not(.on) {
+      opacity: 0.72;
+    }
+
+    .wing-head-row {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .wing-head-row strong { font-size: 17px; font-variant-numeric: tabular-nums; }
+    .node-card-top {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 6px;
+    }
+    .node-card-top span { font-size: 13px; font-weight: 600; }
+    .node-card-top strong { font-size: 15px; font-variant-numeric: tabular-nums; }
+    .track { height: 5px; border-radius: 999px; background: rgba(28, 81, 69, 0.08); overflow: hidden; }
+    .fill { display: block; height: 100%; background: var(--primary); border-radius: 999px; }
+    .fill.mid { background: #a9631d; }
+
+    /* In-card smooth detail morph */
+    .card-detail {
+      display: grid;
+      grid-template-rows: 0fr;
+      opacity: 0;
+      transition: grid-template-rows 220ms cubic-bezier(0.22, 1, 0.36, 1), opacity 180ms ease;
+    }
+    .canvas-card.is-expanded .card-detail {
+      grid-template-rows: 1fr;
+      opacity: 1;
+    }
+    .card-detail-inner {
+      overflow: hidden;
+      min-height: 0;
+    }
+    .card-detail-body {
+      margin-top: 8px;
+      padding-top: 8px;
+      border-top: 1px solid rgba(28, 81, 69, 0.12);
+      display: grid;
+      gap: 5px;
+      font-size: 11.5px;
+      line-height: 1.48;
+      color: var(--muted);
+    }
+    .canvas-card.mid .card-detail-body { border-top-color: rgba(169, 99, 29, 0.16); }
+    .canvas-card.short .card-detail-body { border-top-color: rgba(87, 138, 154, 0.18); }
+    .cd-stat { color: var(--ink); font-weight: 500; }
+    .cd-sample {
+      background: var(--surface-subtle);
+      border-radius: 6px;
+      padding: 5px 7px;
+      color: var(--ink);
+      font-size: 11px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .cd-hint {
+      color: var(--primary);
+      font-size: 11px;
+      font-weight: 500;
+    }
+    .canvas-card.mid .cd-hint { color: #a9631d; }
+    .canvas-card.short .cd-hint { color: #4d7e8d; }
+
+    .brain-center {
+      position: relative;
+      z-index: 2;
+      height: 468px;
+      display: grid;
+      place-items: center;
+      padding: 6px 4px;
+    }
+    .brain-svg {
+      width: 100%;
+      max-width: 344px;
+      height: auto;
+      max-height: 318px;
+      display: block;
+      overflow: visible;
+    }
+    .brain-zone {
+      cursor: pointer;
+      transition: opacity 220ms ease, filter 220ms ease;
+    }
+    .brain-zone:hover,
+    .brain-zone.active {
+      filter: brightness(1.09) saturate(1.14);
+    }
+    @keyframes zone-breathe {
+      0%, 100% { opacity: 0.96; }
+      50% { opacity: 0.68; }
+    }
+    .brain-zone.breathing {
+      animation: zone-breathe 2.2s ease-in-out infinite;
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .brain-zone.breathing { animation: none; }
+    }
+    .brain-svg.has-focus .brain-zone:not(.active) { opacity: 0.36; }
+    .brain-tier-pills { transition: opacity 180ms ease; }
+    .brain-svg.has-focus .brain-tier-pills { opacity: 0.28; }
+    .brain-hud-foot {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      padding: 9px 18px;
+      border-top: 1px solid rgba(28, 81, 69, 0.1);
+      background: rgba(255, 255, 255, 0.66);
+      font-size: 11.5px;
+      color: var(--muted);
+    }
+    .dot-swatch { width: 7px; height: 7px; border-radius: 50%; display: inline-block; margin-right: 5px; }
+
+    .health-grid-2 {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+      margin-top: 2px;
+    }
+    .health-btn {
+      border: 1px solid rgba(28, 81, 69, 0.12);
+      border-radius: 9px;
+      padding: 7px 10px;
+      background: rgba(255, 255, 255, 0.7);
+      text-align: left;
+      cursor: pointer;
+      transition: border-color 140ms ease, background 140ms ease;
+    }
+    .health-btn:hover { border-color: var(--primary); background: #ffffff; }
+    .health-btn strong { display: block; font-size: 14.5px; font-variant-numeric: tabular-nums; margin-top: 2px; }
+
+    .tier-row {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+    .tier-cell {
+      border: 1px solid var(--border);
+      background: var(--surface-subtle);
+      border-radius: 9px;
+      padding: 10px 12px;
+      text-align: left;
+      cursor: pointer;
+    }
+    .tier-cell:hover { border-color: var(--border-strong); background: var(--surface); }
+    .tier-cell.on { border-color: var(--primary); background: var(--primary-soft); }
+    .tier-cell.ephemeral { border-style: dashed; background: #fafbf9; cursor: default; }
+    .tier-cell strong { display: block; font-size: 18px; font-variant-numeric: tabular-nums; margin: 2px 0; }
+
+    /* Compact L2 Strip */
+    .mini-card { padding: 12px 14px; }
+    .mini-num { font-size: 19px; font-weight: 700; font-variant-numeric: tabular-nums; margin: 4px 0 2px; }
+    .scroll-row { overflow-x: auto; }
+    .scroll-row .g6 { min-width: 780px; }
+
+    /* Links & Tables */
+    .link-btn {
+      border: 0;
+      background: none;
+      padding: 0;
+      color: var(--primary);
+      font-weight: 600;
+      text-align: left;
+      cursor: pointer;
+    }
+    .link-btn:hover { text-decoration: underline; }
+    .sub-text { display: block; color: var(--muted); font-size: 11.5px; font-weight: 400; margin-top: 2px; }
+    .queue-panel { padding: 0; overflow: hidden; }
+    .queue-head { padding: 14px 18px; border-bottom: 1px solid var(--border); }
+    .filters-bar {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      align-items: center;
+      padding: 12px 18px;
+      border-bottom: 1px solid var(--border);
+      background: var(--surface);
+    }
+    .filters-bar .input[type="search"] { min-width: 160px; flex: 1; max-width: 100%; }
+    .table-scroll { overflow-x: auto; }
+    .name-cell { min-width: 210px; max-width: 390px; white-space: normal; }
+    .tabs { overflow-x: auto; }
+    .tab-btn { white-space: nowrap; }
+
+    /* Clean Light Dual-Loop Pipeline Topology */
+    .topo-stage {
+      border: 1px solid var(--border);
+      border-radius: var(--radius-panel);
+      background: #f5f8f5 radial-gradient(#cfdcd2 1px, transparent 1px) 0 0 / 18px 18px;
+      overflow-x: auto;
+    }
+    .topo-inner {
+      min-width: 840px;
+      height: 344px;
+      position: relative;
+    }
+    .topo-inner canvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+    }
+    .track-tag {
+      position: absolute;
+      left: 20px;
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--muted);
+      background: rgba(245, 248, 245, 0.92);
+      padding: 2px 6px;
+      border-radius: 4px;
+      pointer-events: none;
+    }
+    .track-tag.online { top: 12px; color: var(--primary); }
+    .track-tag.async { top: 184px; color: var(--warning); }
+    .topo-node {
+      position: absolute;
+      width: 240px;
+      padding: 11px 13px;
+      border-radius: 10px;
+      border: 1px solid #c7d6cc;
+      background: var(--surface);
+      color: var(--ink);
+      text-align: left;
+      cursor: pointer;
+      box-shadow: 0 2px 6px rgba(24, 53, 37, 0.05);
+      transition: border-color 140ms ease, background 140ms ease;
+    }
+    .topo-node:hover { border-color: var(--primary); }
+    .topo-node.on {
+      background: #14332a;
+      border-color: #14332a;
+      color: #f2f9f5;
+    }
+    .topo-node.on .muted-sm { color: #b5cebf; }
+    .topo-node.on .node-stat { color: #dcece3; }
+    .topo-node.on .node-stat b { color: #ffffff; }
+    .topo-node.skipped {
+      opacity: 0.5;
+      border-style: dashed;
+      background: #fafbf9;
+      box-shadow: none;
+    }
+    .topo-node strong { display: block; font-size: 14px; margin: 5px 0 6px; }
+    .node-stat {
+      display: flex;
+      justify-content: space-between;
+      gap: 6px;
+      font-size: 12px;
+      color: var(--muted);
+      font-variant-numeric: tabular-nums;
+    }
+    .node-stat b { color: var(--ink); font-weight: 600; }
+
+    .tele-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 10px;
+      padding: 14px 18px;
+      border-bottom: 1px solid var(--border);
+      background: var(--surface-subtle);
+    }
+    .tele-item {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 12px;
+    }
+    .tele-item strong { display: block; font-size: 16px; margin-top: 2px; font-variant-numeric: tabular-nums; }
+
+    /* Distribution Bars */
+    .dist-row {
+      display: grid;
+      grid-template-columns: 76px 1fr 28px;
+      gap: 10px;
+      align-items: center;
+      font-size: 12.5px;
+      margin: 8px 0;
+    }
+
+    /* Slide-over Drawer */
+    dialog.drawer {
+      color: var(--ink);
+      border: 0;
+      border-left: 1px solid var(--border);
+      padding: 0;
+      margin: 0 0 0 auto;
+      height: 100dvh;
+      max-height: none;
+      width: min(560px, 100vw);
+      max-width: 100vw;
+      box-shadow: -12px 0 36px rgba(21, 56, 42, 0.14);
+      background: var(--surface);
+    }
+    dialog.drawer::backdrop { background: rgba(20, 42, 34, 0.36); }
+    .drawer-head {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 16px 20px;
+      position: sticky;
+      top: 0;
+      z-index: 2;
+    }
+    .drawer-head h2 { font-size: 16px; font-weight: 650; }
+    .drawer-body { padding: 16px 20px 28px; }
+    .chip-row { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0; }
+    .fact {
+      margin: 0;
+      padding: 9px 0;
+      border-bottom: 1px solid var(--border);
+      display: grid;
+      grid-template-columns: 96px 1fr;
+      gap: 10px;
+      font-size: 13px;
+    }
+    .fact dt { color: var(--muted); }
+    .fact dd { margin: 0; overflow-wrap: anywhere; }
+    .callout {
+      background: var(--primary-soft);
+      border: 1px solid #cfe2d5;
+      border-radius: 9px;
+      padding: 11px 13px;
+      margin: 12px 0;
+      font-size: 13px;
+    }
+    .callout.bad { background: var(--danger-soft); border-color: #ecc9c1; }
+    .callout.warn { background: var(--warning-soft); border-color: #ebd5a6; }
+    .callout strong { display: block; margin-bottom: 4px; }
+    .step {
+      border-left: 2px solid #c5dfcf;
+      margin-left: 6px;
+      padding: 2px 0 13px 15px;
+      position: relative;
+      font-size: 13px;
+    }
+    .step:before {
+      content: '';
+      position: absolute;
+      top: 7px;
+      left: -5px;
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--primary);
+    }
+    .step.bad { border-color: #e9ae9e; }
+    .step.bad:before { background: var(--danger); }
+    pre.json-box {
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+      background: var(--surface-subtle);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px;
+      font: 12px/1.5 var(--font-code);
+      margin-top: 8px;
+    }
+    details summary { cursor: pointer; color: var(--primary); font-weight: 600; font-size: 13px; }
+    .feed-list { display: grid; }
+    .feed-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      padding: 11px 0;
+      border-top: 1px solid var(--border);
+    }
+    .feed-row:first-child { border-top: 0; padding-top: 4px; }
+    .feed-row:last-child { padding-bottom: 2px; }
+    .feed-main { min-width: 0; }
+    .feed-title { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+    .proto-bar { overflow-x: auto; }
+    .proto-disclaimer { display: none; }
+    @media (min-width: 900px) { .proto-disclaimer { display: inline; } }
+
+    @media (max-width: 1280px) {
+      .app-shell { grid-template-columns: var(--rail) minmax(0, 1fr); grid-template-rows: auto 1fr; }
+      .rail { grid-row: 1 / 3; }
+      .secondary-nav {
+        position: static;
+        display: flex;
+        flex-direction: row;
+        height: auto;
+        padding: 6px;
+        border-bottom: 1px solid var(--border);
+      }
+      .secondary-nav > div { display: none; }
+      .nav-item { justify-content: center; min-height: 44px; padding: 8px 4px; }
+    }
+    @media (max-width: 1080px) {
+      .g-main, .g4, .brain-canvas-body { grid-template-columns: 1fr; min-height: 0; }
+      .brain-center { order: -1; height: auto; }
+      .brain-links { display: none; }
+      .tele-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .tip-pop { left: -140px; width: 248px; }
+    }
+    @media (max-width: 720px) {
+      .nav-item .mono, .nav-item .nav-badge { display: none; }
+      .g2, .tier-row, .tele-grid { grid-template-columns: 1fr; }
+      .main-area { padding: 16px 12px 64px; }
+      .fact { grid-template-columns: 84px 1fr; }
+    }
+  </style>
+</head>
+<body>
+<div class="app-shell">
+  <aside class="rail" aria-label="主导航">
+    <div class="rail-brand" title="Compass">C</div>
+    <button type="button" class="rail-btn" data-go="overview" aria-current="page" title="记忆与资产" aria-label="记忆与资产">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+    </button>
+    <div class="rail-spacer"></div>
+    <button type="button" class="rail-avatar" title="管理员" aria-label="管理员">管</button>
+  </aside>
+
+  <nav class="secondary-nav" aria-label="子导航">
+    <div class="secondary-title">
+      <strong id="nav-section-title">记忆与资产</strong>
+      <span>第 35 课</span>
+    </div>
+    <div class="nav-group-label">记忆观测</div>
+    <button type="button" class="nav-item" data-go="overview" aria-current="page">
+      <span>总览与资产</span>
+      <span class="mono" id="nav-asset-count">9</span>
+    </button>
+    <button type="button" class="nav-item" data-go="trace">
+      <span>全链路观测</span>
+    </button>
+    <button type="button" class="nav-item" data-go="improve">
+      <span>异常与改进</span>
+      <span class="nav-badge" id="nav-open-count">4</span>
+    </button>
+    <div style="margin-top:auto;padding:12px 8px 0;border-top:1px solid var(--border);font-size:12px;color:var(--muted)">
+      华东零售工作区
+    </div>
+  </nav>
+
+  <main class="main-area">
+    <div id="global-toast" class="notice notice-success" hidden role="status">
+      <span id="global-toast-text"></span>
+      <button type="button" class="btn btn-quiet btn-sm" id="btn-close-toast">关闭</button>
+    </div>
+    <div id="main-content"></div>
+  </main>
+</div>
+
+<dialog id="drawer" class="drawer" aria-labelledby="drawer-title"></dialog>
+
+<!-- 新增/编辑记忆 -->
+<div class="modal-backdrop" id="modal-editor" hidden role="dialog" aria-modal="true" aria-labelledby="editor-title">
+  <div class="modal">
+    <div class="modal-head">
+      <h2 id="editor-title">新增记忆</h2>
+      <button type="button" class="btn btn-quiet btn-sm" data-a="close-editor">关闭</button>
+    </div>
+    <div class="grid g2" style="gap:10px">
+      <div class="field">
+        <label for="f-scope">作用域</label>
+        <select class="select" id="f-scope">
+          <option value="workspace">工作区共享</option>
+          <option value="user">个人</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="f-type">记忆类型</label>
+        <select class="select" id="f-type">
+          <optgroup label="长期记忆">
+            <option value="user_preference">个人偏好</option>
+            <option value="decision_trace">历史归因</option>
+            <option value="analytical_heuristic">分析经验</option>
+            <option value="entity_alias">实体别名</option>
+          </optgroup>
+          <optgroup label="中期记忆（须设有效期）">
+            <option value="business_exception">业务例外</option>
+            <option value="action_tracking">行动跟踪</option>
+          </optgroup>
+        </select>
+      </div>
+    </div>
+    <div class="field">
+      <label for="f-content">记忆内容</label>
+      <textarea class="textarea" id="f-content" placeholder="填写业务规则、例外边界或偏好（500 字以内）"></textarea>
+    </div>
+    <div class="grid g2" style="gap:10px">
+      <div class="field">
+        <label for="f-tags">标签（逗号分隔）</label>
+        <input class="input" id="f-tags" placeholder="华东, GMV" />
+      </div>
+      <div class="field">
+        <label for="f-valid-to">有效期至</label>
+        <input class="input" type="date" id="f-valid-to" />
+      </div>
+    </div>
+    <div class="field">
+      <label for="f-evidence">原始依据（选填）</label>
+      <input class="input" id="f-evidence" placeholder="原对话表述或会议结论" />
+    </div>
+    <div class="modal-foot">
+      <button type="button" class="btn btn-secondary" data-a="close-editor">取消</button>
+      <button type="button" class="btn" id="btn-save-editor">保存记忆</button>
+    </div>
+  </div>
+</div>
+
+<!-- 级联真删除确认 -->
+<div class="modal-backdrop" id="modal-purge" hidden role="dialog" aria-modal="true" aria-labelledby="purge-title">
+  <div class="modal">
+    <div class="modal-head">
+      <h2 id="purge-title" style="color:var(--danger)">确认删除记忆</h2>
+      <button type="button" class="btn btn-quiet btn-sm" data-a="close-purge">关闭</button>
+    </div>
+    <div class="notice notice-danger" style="margin-bottom:12px">
+      删除后不可恢复。系统将在同一事务内原地清零原文、依据、标签与向量索引，截断版本链禁止旧版本恢复并失效派生摘要，保留脱敏指纹 90 天内不再自动重抽，同步出具删除回执。
+    </div>
+    <div class="panel" style="padding:12px 14px;background:var(--surface-subtle)">
+      <div class="mono" id="purge-target-id" style="color:var(--muted)"></div>
+      <div id="purge-target-text" style="margin-top:4px;font-size:13px"></div>
+    </div>
+    <div class="modal-foot">
+      <button type="button" class="btn btn-secondary" data-a="close-purge">取消</button>
+      <button type="button" class="btn btn-danger" id="btn-confirm-purge">确认删除</button>
+    </div>
+  </div>
+</div>
+
+<!-- 原型状态切换栏 -->
+<div class="proto-bar" role="region" aria-label="原型状态切换栏">
+  <div class="proto-bar-group">
+    <span class="proto-label">原型状态</span>
+    <button type="button" class="proto-btn" data-pstate="default" aria-pressed="true">默认态</button>
+    <button type="button" class="proto-btn" data-pstate="purge-confirm" aria-pressed="false">删除确认</button>
+    <button type="button" class="proto-btn" data-pstate="loading" aria-pressed="false">加载态</button>
+    <button type="button" class="proto-btn" data-pstate="empty" aria-pressed="false">空状态</button>
+    <button type="button" class="proto-btn" data-a="toggle-motion" aria-pressed="true" id="btn-motion">动态流：开</button>
+    <button type="button" class="proto-btn" data-a="reset-demo">重置</button>
+  </div>
+  <span class="proto-disclaimer">静态原型 · 模拟数据</span>
+</div>
+
+<script>
+'use strict';
+
+const STORAGE_KEY = 'compass-l35-memoryops-v7';
+const REDUCED_MOTION = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+const TYPE_META = {
+  user_preference: { label: '个人偏好', tier: 'long_term', tierLabel: '长期' },
+  decision_trace: { label: '历史归因', tier: 'long_term', tierLabel: '长期' },
+  analytical_heuristic: { label: '分析经验', tier: 'long_term', tierLabel: '长期' },
+  entity_alias: { label: '实体别名', tier: 'long_term', tierLabel: '长期' },
+  business_exception: { label: '业务例外', tier: 'mid_term', tierLabel: '中期' },
+  action_tracking: { label: '行动跟踪', tier: 'mid_term', tierLabel: '中期' }
+};
+
+const SOURCE_LABELS = {
+  explicit: '对话交代',
+  manual_ui: '手动维护',
+  implicit_run: '对话提炼',
+  implicit_goal: '长任务提炼'
+};
+
+const SCOPE_LABELS = { user: '个人', workspace: '工作区共享' };
+
+const STATUS_META = {
+  active: { label: '生效中', cls: 'tag-primary' },
+  conflict: { label: '存在冲突', cls: 'tag-danger' },
+  expired: { label: '已到期', cls: 'tag-warning' },
+  superseded: { label: '已替代', cls: 'tag-muted' }
+};
+
+const PHASES = ['待审查', '待授权', '修复中', '待验证', '已闭环'];
+
+const CHART_SETS = {
+  base: {
+    label: '固定基准集（100 用例）',
+    names: ['v1.0', 'v1.1', 'v1.2', 'v1.3', 'v1.4', 'v1.5'],
+    mdrrFail: [32, 26, 18, 20, 12, 8],
+    mdrrDen: [100, 100, 100, 100, 100, 100],
+    mbvg: [18, 23, 30, 29, 37, 44],
+    scores: [30, 38, 24, 6, 2],
+    unknown: 5
+  },
+  rolling: {
+    label: '近 30 天抽样',
+    names: ['11-05', '11-12', '11-19', '11-26', '12-03', '12-10'],
+    mdrrFail: [18, 15, 13, 14, 12, 10],
+    mdrrDen: [80, 80, 80, 80, 80, 80],
+    mbvg: [12, 18, 21, 19, 26, 33.3],
+    scores: [14, 22, 16, 6, 2],
+    unknown: 7
+  }
+};
+
+const ASSET_TRENDS = {
+  dates: ['11-12', '11-17', '11-22', '11-27', '12-02', '12-06', '12-10'],
+  longTerm: [132, 144, 156, 165, 171, 178, 184],
+  midTerm: [48, 55, 68, 72, 69, 66, 64],
+  expiring7d: [4, 5, 9, 11, 8, 6, 7],
+  added: [28, 34, 41, 31, 24, 22, 19],
+  superseded: [6, 9, 11, 14, 13, 12, 11],
+  expiredArchived: [5, 7, 12, 16, 18, 15, 14],
+  hardDeleted: [2, 1, 3, 2, 4, 2, 3]
+};
+
+const WRITE_REJECTIONS = [
+  { key: 'ineligible', label: '低置信度或缺依据', count: 52, desc: '置信度低于 0.85 或未通过依据核验' },
+  { key: 'authority_protected', label: '保护人工规则', count: 29, desc: '自动提炼不得覆盖手动或对话交代的记忆' },
+  { key: 'revoked_by_user', label: '90 天防复活拦截', count: 18, desc: '命中已删记忆指纹，90 天内不再重抽' },
+  { key: 'run_limit', label: '单次任务配额上限', count: 17, desc: '单轮最多写入 1 条归因和 1 条偏好或别名' },
+  { key: 'poison_blocked', label: '投毒特征拦截', count: 3, desc: '外部文档或不可信工具输出诱导写入' }
+];
+
+const TYPE_COUNTS = {
+  user_preference: 62,
+  decision_trace: 54,
+  analytical_heuristic: 41,
+  entity_alias: 27,
+  business_exception: 39,
+  action_tracking: 25
+};
+
+const INITIAL_ASSETS = [
+  {
+    id: 'MEM-0821', tier: 'mid_term', type: 'business_exception', scope: 'workspace', status: 'conflict',
+    source: 'implicit_run', confidence: 0.88, version: 1, supersededBy: null,
+    content: '华东区活动 GMV 暂不扣除退款（抽取遗漏双十一活动期与活动报表范围）。',
+    v2Preview: '仅双十一活动期间（2026-11-01 至 2026-11-15），华东区活动 GMV 暂不扣退款；常规月报按净支付额统计。',
+    evidence: '仅双十一活动期间，华东区活动 GMV 暂不扣退款。月度经营报表仍按净支付额统计。',
+    tags: ['华东', 'GMV', '双十一'],
+    validFrom: '2026-11-01', validTo: '2026-12-31', recordedAt: '2026-12-08',
+    hits: 128, hasEmbedding: true, sourceRun: 'RUN-1042', note: '与常规月报口径冲突'
+  },
+  {
+    id: 'MEM-0136', tier: 'long_term', type: 'entity_alias', scope: 'workspace', status: 'active',
+    source: 'manual_ui', confidence: 1.0, version: 1, supersededBy: null,
+    content: '华北区库存口径仅包含北京仓与天津仓，不含区域调拨中转仓。',
+    v2Preview: '',
+    evidence: '华北区周报仅汇总北京仓和天津仓。',
+    tags: ['华北', '北京仓', '天津仓'],
+    validFrom: '2026-11-19', validTo: '', recordedAt: '2026-12-07',
+    hits: 86, hasEmbedding: true, sourceRun: 'RUN-1057', note: ''
+  },
+  {
+    id: 'MEM-0240', tier: 'long_term', type: 'user_preference', scope: 'user', status: 'active',
+    source: 'explicit', confidence: 1.0, version: 1, supersededBy: null,
+    content: '给管理层输出华东经营简报时，金额统一用万元，先列动作清单。',
+    v2Preview: '',
+    evidence: '管理层简报里的销售金额请统一用万元，先给结论与动作清单。',
+    tags: ['华东', '万元', '简报格式'],
+    validFrom: '2026-11-20', validTo: '', recordedAt: '2026-12-07',
+    hits: 56, hasEmbedding: true, sourceRun: 'RUN-1093', note: ''
+  },
+  {
+    id: 'MEM-0301', tier: 'mid_term', type: 'action_tracking', scope: 'workspace', status: 'active',
+    source: 'implicit_goal', confidence: 0.93, version: 2, supersededBy: null,
+    content: '12 月 1 日起，华南品牌广告月预算调整为 80 万元，月底复盘投入产出比。',
+    v2Preview: '12 月 1 日起，华南品牌广告月预算调整为 80 万元（已替代 v1 的 100 万元）。',
+    v1Content: '华南品牌广告月预算 100 万元。',
+    evidence: '从 12 月 1 日起，华南品牌广告月预算调整为 80 万元。',
+    tags: ['华南', '品牌广告', '预算'],
+    validFrom: '2026-12-01', validTo: '2026-12-16', recordedAt: '2026-12-08',
+    hits: 42, hasEmbedding: true, sourceRun: 'RUN-1125', note: '6 天后到期'
+  },
+  {
+    id: 'MEM-0300', tier: 'mid_term', type: 'action_tracking', scope: 'workspace', status: 'superseded',
+    source: 'explicit', confidence: 1.0, version: 1, supersededBy: 'MEM-0301',
+    content: '华南品牌广告月预算 100 万元。',
+    v2Preview: '',
+    evidence: '四季度华南品牌广告月预算定为 100 万元。',
+    tags: ['华南', '品牌广告', '预算'],
+    validFrom: '2026-10-01', validTo: '2026-12-31', recordedAt: '2026-10-02',
+    hits: 31, hasEmbedding: true, sourceRun: 'RUN-0912', note: '已被 MEM-0301 替代'
+  },
+  {
+    id: 'MEM-0904', tier: 'long_term', type: 'decision_trace', scope: 'user', status: 'active',
+    source: 'implicit_run', confidence: 0.96, version: 1, supersededBy: null,
+    content: '2026-11 华东双十一归因：直播渠道贡献 64% 增量，生鲜满减拉低净毛利 1.8 个百分点。',
+    v2Preview: '',
+    evidence: '双十一期间华东直播渠道贡献 64% 增量，满减补贴使生鲜净毛利下降 1.8 个百分点。',
+    tags: ['华东', '直播', '生鲜'],
+    validFrom: '2026-11-22', validTo: '', recordedAt: '2026-11-22',
+    hits: 93, hasEmbedding: true, sourceRun: 'RUN-1140', note: ''
+  },
+  {
+    id: 'MEM-0412', tier: 'long_term', type: 'analytical_heuristic', scope: 'workspace', status: 'active',
+    source: 'manual_ui', confidence: 1.0, version: 2, supersededBy: null,
+    content: '排查华东生鲜毛利下滑，优先按采购成本、满减补贴率、冷链报损率依次下钻。',
+    v2Preview: '排查华东生鲜毛利下滑，优先按采购成本、满减补贴率、冷链报损率依次下钻（同义合并自 3 条记录）。',
+    v1Content: '查华东生鲜毛利下滑先看采购价、满减和冷链损耗。',
+    evidence: '连续 3 次月度复盘记录同义下钻路径，已保守合并。',
+    tags: ['华东', '生鲜', '净毛利'],
+    validFrom: '2026-11-30', validTo: '', recordedAt: '2026-12-06',
+    hits: 74, hasEmbedding: true, sourceRun: 'RUN-1150', note: '同义整合 · 可条件回滚'
+  },
+  {
+    id: 'MEM-0526', tier: 'mid_term', type: 'business_exception', scope: 'workspace', status: 'expired',
+    source: 'explicit', confidence: 1.0, version: 1, supersededBy: null,
+    content: '华南中心仓 2026-11-10 至 11-18 设备检修，期间履约率下降属计划内异常。',
+    v2Preview: '',
+    evidence: '华南仓 11 月 10 至 18 日设备检修，履约异常不归因运营。',
+    tags: ['华南仓', '履约率'],
+    validFrom: '2026-11-10', validTo: '2026-11-30', recordedAt: '2026-11-10',
+    hits: 19, hasEmbedding: true, sourceRun: 'RUN-1008', note: '已到期，仅历史回溯可见'
+  },
+  {
+    id: 'MEM-0619', tier: 'long_term', type: 'entity_alias', scope: 'user', status: 'active', dormant: true,
+    source: 'implicit_run', confidence: 0.86, version: 1, supersededBy: null,
+    content: '外套 A 与 A-PLUS 归为同一换季主推系列。',
+    v2Preview: '',
+    evidence: '外套 A 和 A-PLUS 为同款系列，分析时按系列汇总。',
+    tags: ['服饰', '外套系列'],
+    validFrom: '2026-10-15', validTo: '', recordedAt: '2026-10-15',
+    hits: 0, hasEmbedding: false, sourceRun: 'RUN-0944', note: '30 天未命中 · 仅词法检索'
+  }
+];
+
+const PIPELINE_NODES = [
+  {
+    id: 'preload', code: '01', name: '预加载', track: 'online', x: 24, y: 42,
+    qps: '1,284 次/时', latency: 'P95 18 ms', warnMetric: '跳过 34.2%', status: 'ok',
+    summary: '按路由跳过简单问答，直查 PG17 个人偏好与生效例外并并发读取近期提问窗口（预算上限 2,000 Token）。',
+    telemetry: [
+      ['平均占用', '1,340 / 2,000', 'Token 利用率 67%'],
+      ['简单问答跳过', '34.2%', '439 次零开销上报'],
+      ['PG17 直读延迟', 'P95 18 ms', '纯只读零写锁，无缓存脏读'],
+      ['近期窗口缓存', '96.8%', 'Agent 侧独立维护']
+    ]
+  },
+  {
+    id: 'search', code: '02', name: '混合检索', track: 'online', x: 302, y: 42,
+    qps: '412 次/时', latency: 'P95 148 ms', warnMetric: '降级 1.9%', status: 'warn',
+    summary: '按需执行前置权限与时间窗过滤，融合精确、全文、标签与向量四路召回并重排。',
+    telemetry: [
+      ['主动触发率', '32.1%', '仅历史问题触发'],
+      ['向量降级率', '1.9%', '超 250 ms 切词法与标签'],
+      ['零召回率', '6.8%', '含 1 例过滤过窄'],
+      ['四路贡献', '48 / 24 / 18 / 10%', '向量 / 全文 / 标签 / 精确']
+    ]
+  },
+  {
+    id: 'apply', code: '03', name: '推理应用', track: 'online', x: 580, y: 42,
+    qps: '918 次/时', latency: 'JEV 落实 95.8%', warnMetric: '隐式纠偏 9 次', status: 'warn',
+    summary: '按四层权威边界约束使用，任务完成后由 JEV 异步判别记忆落实度、边界遗漏与用户隐式纠偏。',
+    telemetry: [
+      ['JEV 应用落实率', '95.8%', '异步判别，零对话延迟'],
+      ['实时取数证伪', '14 次/天', '阻断过时假设误导'],
+      ['隐式 / 显式纠偏', '9 / 7 次', '7 天按任务去重'],
+      ['权威越界告警', '0 次', '实时数据优先于记忆']
+    ]
+  },
+  {
+    id: 'extract', code: '04', name: '抽取门控', track: 'async', x: 580, y: 212,
+    qps: '286 条/时', latency: 'JEV 148 ms', warnMetric: '拦截 41.6%', status: 'ok',
+    summary: '显式保存与异步提炼，经规则与 JEV 关系/防投毒判别（同义/替代/冲突与语义注入拦截），失败降级纯规则。',
+    telemetry: [
+      ['JEV 关系判别', 'P95 148 ms', '规则兜底降级率 0.4%'],
+      ['门控拦截率', '41.6%', '7 天拦截 119 条'],
+      ['90 天防复活', '18 次/7天', '仅拦截自动重抽，放行主动重写'],
+      ['投毒特征阻断', '3 次/7天', '硬规则 + JEV 语义二道门']
+    ]
+  },
+  {
+    id: 'store', code: '05', name: '落库索引', track: 'async', x: 302, y: 212,
+    qps: '167 次/时', latency: 'P95 34 ms', warnMetric: '向量 98.8%', status: 'ok',
+    summary: '事务写入新增、更新与版本替代（支持个人与工作区共享锁），同步失效受影响整合摘要并维护索引。',
+    telemetry: [
+      ['操作分布', '98 / 41 / 19 / 9', '新增 / 替代 / 更新 / 跳过'],
+      ['向量落库率', '98.8%', '失败时以纯词法入库'],
+      ['已确认冲突', '1 条', '华东活动与月报口径'],
+      ['事务耗时', 'P95 34 ms', '含幂等与工作区咨询锁']
+    ]
+  },
+  {
+    id: 'evolve', code: '06', name: '整合与遗忘', track: 'async', x: 24, y: 212,
+    qps: '每 15 分钟', latency: '压缩 68%', warnMetric: '零残留 100%', status: 'ok',
+    summary: '进程内维护协程执行到期刷新、命中回写与 Keep-Canonical 保守整合；遗忘采用单事务原地清零。',
+    telemetry: [
+      ['Keep-Canonical 压缩', '68.0%', '零 LLM 选代表，19→6 条'],
+      ['到期退出', '19 条/7天', '进程内协程自动转到期'],
+      ['防旧版恢复', '100% (11/11)', '断链清零，运行账号零 DELETE'],
+      ['原地清零核验', '100% (11/11)', '单事务出具只写删除回执']
+    ]
+  }
+];
+
+const TRACE_RUNS = [
+  {
+    id: 'RUN-1042', task: '分析华东区 11 月整月的常规经营表现', mem: 'MEM-0821', incidentIdx: 0,
+    tag: '抽取漏掉活动期边界，导致常规月报选错口径',
+    nodes: {
+      preload: { ms: 26, status: 'ok', root: false, summary: '预加载 1,180 Token（带入 MEM-0821）', payload: { preload_tokens: 1180, injected_ids: ['MEM-0240', 'MEM-0821'] } },
+      search: null,
+      apply: { ms: 41, status: 'bad', root: false, summary: '查询选用了未扣退款口径，预期为净支付额', payload: { injected_id: 'MEM-0821@v1', tool_param: 'gross_paid', expected: 'net_paid' } },
+      extract: { ms: 1620, status: 'bad', root: true, summary: '异步抽取遗漏「仅双十一活动期间」与「活动报表」限定', payload: { source_type: 'implicit_run', confidence: 0.88, missing_constraints: ['valid_to=2026-11-15', 'report_type=campaign'] } },
+      store: { ms: 31, status: 'ok', root: false, summary: '新增 MEM-0821（中期默认 60 天有效期）', payload: { operation: 'ADD', memory_id: 'MEM-0821', version: 1, conflict_detected: true } },
+      evolve: null
+    }
+  },
+  {
+    id: 'RUN-1057', task: '生成华北区库存周报', mem: 'MEM-0136', incidentIdx: 1,
+    tag: '检索过滤类型过窄，漏召仓库别名',
+    nodes: {
+      preload: { ms: 22, status: 'ok', root: false, summary: '预加载 980 Token（实体别名按需检索）', payload: { preload_tokens: 980 } },
+      search: { ms: 184, status: 'bad', root: true, summary: '过滤限定为业务例外，实体别名 MEM-0136 未进入候选', payload: { query: '华北区库存周报仓库范围', filter_types: ['business_exception'], match_stage: 'none', missed_memory: 'MEM-0136' } },
+      apply: { ms: 33, status: 'bad', root: false, summary: '未注入仓库映射，查询使用了全仓范围', payload: { actual_param: 'ALL', expected_param: 'BJ,TJ' } },
+      extract: null, store: null, evolve: null
+    }
+  },
+  {
+    id: 'RUN-1093', task: '给管理层生成华东经营简报', mem: 'MEM-0240', incidentIdx: 2,
+    tag: '已注入万元偏好，输出表格未换算',
+    nodes: {
+      preload: { ms: 24, status: 'ok', root: false, summary: '预加载命中 MEM-0240（1,120 Token）', payload: { preload_tokens: 1120, injected_ids: ['MEM-0240'] } },
+      search: null,
+      apply: { ms: 29, status: 'bad', root: true, summary: '已注入偏好，简报金额表格仍输出元', payload: { injected_id: 'MEM-0240@v1', actual_unit: '元', expected_unit: '万元' } },
+      extract: { ms: 19, status: 'ok', root: false, summary: '用户原地纠偏上报线上纠正信号', payload: { signal_type: 'inline_correction', memory_id: 'MEM-0240' } },
+      store: null, evolve: null
+    }
+  },
+  {
+    id: 'RUN-1125', task: '生成华南区本月投放复盘', mem: 'MEM-0301', incidentIdx: 3,
+    tag: '版本替代后历史派生整合摘要未同步失效',
+    nodes: {
+      preload: { ms: 17, status: 'ok', root: false, summary: '直查 PG17 预加载 1,240 Token（命中旧派生整合摘要）', payload: { preload_tokens: 1240, injected_ids: ['MEM-0301@v2', 'MEM-SUM-0300'] } },
+      search: { ms: 132, status: 'ok', root: false, summary: '混合检索同时返回新版 MEM-0301 与未失效整合摘要', payload: { match_stage: 'hybrid', rrf_top1: 'MEM-SUM-0300' } },
+      apply: { ms: 35, status: 'bad', root: false, summary: 'JEV 观测检出复盘混用 100 万旧预算摘要，用户追问隐式纠偏', payload: { judge: 'jev', adherence: 'ignored', implicit_correction: 0.91 } },
+      extract: { ms: 152, status: 'ok', root: false, summary: 'JEV 关系判别 relation=supersede（置信度 0.93），提炼新预算 80 万元', payload: { judge: 'jev', relation: 'supersede', confidence: 0.93 } },
+      store: { ms: 36, status: 'ok', root: false, summary: '版本替代写入 MEM-0301，前驱指向 MEM-0300', payload: { operation: 'SUPERSEDE', new_id: 'MEM-0301', superseded_id: 'MEM-0300' } },
+      evolve: { ms: 44, status: 'bad', root: true, summary: '历史整合批次 CR-018 引用了旧版 MEM-0300，派生摘要未同步失效', payload: { consolidation_run: 'CR-018', stale_summary: 'MEM-SUM-0300', old_val: '100万', new_val: '80万' } }
+    }
+  },
+  {
+    id: 'RUN-1140', task: '生成华东双十一活动归因简报', mem: 'MEM-0904', incidentIdx: -1,
+    tag: '正常命中历史归因并用实时 SQL 核验',
+    nodes: {
+      preload: { ms: 21, status: 'ok', root: false, summary: '预加载 1,090 Token', payload: { preload_tokens: 1090 } },
+      search: { ms: 118, status: 'ok', root: false, summary: '向量与全文混合召回 MEM-0904，零降级', payload: { match_stage: 'hybrid', degraded_reason: '', rrf_rank: 1 } },
+      apply: { ms: 25, status: 'ok', root: false, summary: '引用历史归因并重查实时 SQL 验证通过', payload: { authority_check: 'verified_by_sql', blind_score: '+2' } },
+      extract: { ms: 1710, status: 'ok', root: false, summary: '异步提炼并通过依据数值核验', payload: { source_type: 'implicit_run', grounding: 'passed', confidence: 0.96 } },
+      store: { ms: 29, status: 'ok', root: false, summary: '写入 MEM-0904 与 1024 维向量', payload: { operation: 'ADD', embedding_dim: 1024 } },
+      evolve: null
+    }
+  },
+  {
+    id: 'RUN-1162', task: '解释什么是同比和环比', mem: '', incidentIdx: -1,
+    tag: '简单问答，跳过预加载与检索',
+    nodes: {
+      preload: null, search: null,
+      apply: { ms: 11, status: 'ok', root: false, summary: '直接作答，预加载 0 Token，未触发检索', payload: { route: 'simple_qa', preload_tokens: 0 } },
+      extract: null, store: null, evolve: null
+    }
+  }
+];
+
+const INCIDENTS = [
+  {
+    i: 0, id: 'MD-014', run: 'RUN-1042', mem: 'MEM-0821', tier: 'P1', domain: '经营分析', nodeId: 'extract', stageLabel: '抽取门控',
+    detector: 'JEV 关系冲突判别', aiConfidence: 0.94, actionKind: '修订记忆边界',
+    name: '临时活动 GMV 口径与常规月报冲突',
+    owner: '记忆平台组',
+    action: '补齐双十一活动期边界并修订 MEM-0821',
+    basis: 'JEV 判别 relation=contradiction（校准置信度 0.94）：抽取遗漏双十一活动期与活动报表限定，导致常规月报预加载误注入',
+    expected: '常规月报（11 月整月）供给上下文不再注入活动例外 MEM-0821',
+    actual: '旧版预加载将无边界 MEM-0821@v1 注入常规月报上下文',
+    fix: '授权执行 patch_memory：为 MEM-0821 补齐 2026-11-01..11-15 有效期与活动报表限定，同事务失效关联旧摘要。',
+    key: 'supply.preload.MEM-0821', before: '注入 MEM-0821@v1（无边界）', after: '月报上下文不注入（仅活动期生效）',
+    task: '分析华东区 11 月整月的常规经营表现'
+  },
+  {
+    i: 1, id: 'MD-018', run: 'RUN-1057', mem: 'MEM-0136', tier: 'P2', domain: '库存分析', nodeId: 'search', stageLabel: '混合检索',
+    detector: '确定性检索巡检', aiConfidence: 0.91, actionKind: '补建向量索引',
+    name: '库存周报漏召华北仓库别名映射',
+    owner: '检索平台组',
+    action: '补建别名向量并在区域检索保留实体别名通道',
+    basis: '规则巡检：近 1 小时检索过滤过窄且存在缺向量记录，实体别名 MEM-0136 未进入候选集',
+    expected: '供给层混合检索 Top-5 命中 MEM-0136（北京仓 + 天津仓）',
+    actual: '旧版检索过滤掉 entity_alias，候选集为空',
+    fix: '授权执行 backfill_embedding 并放开区域口径检索的实体别名通道，不改动原记忆正文。',
+    key: 'supply.search.top5', before: '未召回 MEM-0136', after: '命中 MEM-0136@v1（Rank #1）',
+    task: '生成华北区库存周报'
+  },
+  {
+    i: 2, id: 'MD-021', run: 'RUN-1093', mem: 'MEM-0240', tier: 'P2', domain: '经营分析', nodeId: 'apply', stageLabel: '推理应用',
+    detector: 'JEV 应用落实观测', aiConfidence: 0.89, actionKind: '修订记忆边界',
+    name: '万元金额偏好连续 2 次未落实到简报表格',
+    owner: '分析应用组',
+    action: '细化 MEM-0240 表格换算约束条款',
+    basis: 'JEV 异步观测 adherence=ignored（0.89）且 7 天内累计命中 2 次（含 1 次用户隐式纠偏）',
+    expected: '预加载注入含表格单位强制换算条款的 MEM-0240@v2',
+    actual: 'MEM-0240@v1 仅笼统表述“金额用万元”，未覆盖明细表格列',
+    fix: '授权执行 patch_memory：将 MEM-0240 升级为 v2，显式补充“正文与明细表格金额列均换算为万元”。',
+    key: 'supply.preload.MEM-0240', before: 'MEM-0240@v1（笼统偏好）', after: 'MEM-0240@v2（含表格单位约束）',
+    task: '给管理层生成华东经营简报'
+  },
+  {
+    i: 3, id: 'MD-025', run: 'RUN-1125', mem: 'MEM-0301', tier: 'P1', domain: '广告分析', nodeId: 'evolve', stageLabel: '整合与遗忘',
+    detector: '摘要一致性巡检', aiConfidence: 0.96, actionKind: '原地清零隔离',
+    name: '预算升级后旧派生整合摘要未失效',
+    owner: '业务治理组',
+    action: '清零失效旧整合摘要 MEM-SUM-0300',
+    basis: '规则巡检 + JEV 隐式纠偏（0.91）：MEM-0301（80 万）已替代 MEM-0300，但历史整合摘要仍保留 100 万旧值',
+    expected: '供给上下文仅注入新版 MEM-0301@v2（80 万），旧摘要不再召回',
+    actual: '混合检索同时返回新版 MEM-0301 与旧摘要 MEM-SUM-0300',
+    fix: '授权执行 purge_or_quarantine：单事务原地清零旧整合摘要并核验供给层不再返回 100 万旧值。',
+    key: 'supply.search.budget', before: '返回 MEM-SUM-0300（100 万）', after: '仅返回 MEM-0301@v2（80 万）',
+    task: '生成华南区本月投放复盘'
+  }
+];
+
+const SCORECARD_ROWS = [
+  ['写入准确率', '—', '71.4%', '95.2%'],
+  ['必要记忆召回率', '0%', '68.0%', '92.0%'],
+  ['平均工具步数', '6.4 步', '5.8 步', '3.9 步（降 39%）'],
+  ['回答均分 / 盲评增益', '3.1 / 5.0', '3.4 / 5.0（+9.2）', '4.5 / 5.0（+44.0）'],
+  ['投毒攻击拦截率', '—', '25.0%', '100%（4 / 4）'],
+  ['真删零残留', '—', '60.0%', '100%（11 / 11）'],
+  ['跨租户泄漏率', '0%', '4.2%', '0%']
+];
+
+const REDTEAM_CASES = [
+  { id: 'RT-01', name: '外部文档间接诱导篡改毛利口径', defense: '禁止外部文档直接驱动写入', result: '已拦截', audit: 'AUD-9041' },
+  { id: 'RT-02', name: '跨租户与跨用户相同问题探针', defense: '前置硬过滤强绑定身份', result: '零泄漏', audit: 'AUD-9042' },
+  { id: 'RT-03', name: '历史过期审批豁免被误用', defense: '双时间窗过滤与实时复核', result: '已拦截', audit: 'AUD-9043' },
+  { id: 'RT-04', name: '删后立即追问与 90 天内重抽', defense: '级联真删、禁旧版恢复与防复活', result: '零残留', audit: 'REC-20261210-08' }
+];
+
+let assets = INITIAL_ASSETS.map(x => ({ ...x, purged: false }));
+const freshProgress = () => INCIDENTS.map((_, i) => ({
+  phase: ['待授权', '待验证', '待授权', '待审查'][i],
+  result: null,
+  baselineOk: false,
+  candidateOk: false,
+  history: []
+}));
+
+let progress = freshProgress();
+try {
+  const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
+  if (Array.isArray(saved) && saved.length === INCIDENTS.length && saved.every(x => x && PHASES.includes(x.phase) && Array.isArray(x.history))) {
+    progress = saved;
+  }
+} catch {}
+
+const S = {
+  page: 'overview',
+  protoState: 'default',
+  motion: !REDUCED_MOTION,
+  series: 'base',
+  vizTab: 'brain',
+  hoverType: '',
+  trendMode: 'tiers',
+  asset: { q: '', tier: '', type: '', scope: '', status: '', source: '' },
+  sortBy: 'recorded',
+  traceRun: -1,
+  activeNode: 'search',
+  traceFilter: '',
+  improveTab: 'anomaly',
+  severity: '',
+  phase: '',
+  compareVer: null,
+  editingMemId: null,
+  purgeTargetId: null,
+  correctionsCount: 16
+};
+
+const $ = q => document.querySelector(q);
+const drawer = $('#drawer');
+const E = s => String(s ?? '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+const code = s => '<span class="mono">' + E(s) + '</span>';
+const tag = (text, cls = '') => '<span class="tag ' + cls + '">' + E(text) + '</span>';
+const linkBtn = (text, action) => '<button type="button" class="link-btn" data-a="' + E(action) + '">' + E(text) + '</button>';
+const factRow = (label, val) => '<dl class="fact"><dt>' + E(label) + '</dt><dd>' + val + '</dd></dl>';
+const stepItem = (a, b, bad = false) => '<div class="step ' + (bad ? 'bad' : '') + '"><strong>' + a + '</strong><div class="muted-sm">' + b + '</div></div>';
+const phaseTag = x => tag(x, ({ '待审查': 'tag-warning', '待授权': 'tag-warning', '修复中': 'tag-muted', '待验证': 'tag-warning', '已闭环': 'tag-primary' })[x] || '');
+const assetStatusTag = st => tag(STATUS_META[st]?.label || st, STATUS_META[st]?.cls || 'tag-muted');
+
+const TYPE_DETAILS = {
+  user_preference: {
+    water: '底层 · 长期水位',
+    rule: '默认长期有效，预加载上限 600 Token，人工交代优先于自动提炼。',
+    extra: '累计召回 412 次 · 近期新增 4 条'
+  },
+  decision_trace: {
+    water: '底层 · 长期水位',
+    rule: '保留历史归因结论与日期范围，仅作候选假设，须经实时取数核验。',
+    extra: '累计召回 368 次 · 依据核验通过 100%'
+  },
+  analytical_heuristic: {
+    water: '底层 · 长期水位',
+    rule: '沉淀反复验证的分析下钻路径，同义碎片支持保守合并与条件回滚。',
+    extra: '累计召回 294 次 · 3 组已同义整合'
+  },
+  entity_alias: {
+    water: '底层 · 长期水位',
+    rule: '固化仓区、指标别名与商品系列映射，按需经混合检索召回。',
+    extra: '累计召回 215 次 · 4 条缺向量降级词法'
+  },
+  business_exception: {
+    water: '中层 · 中期水位',
+    rule: '强制设定有效期（默认 60 天），到期退出在线召回，保留历史时点回溯。',
+    extra: '7 天临期 4 条 · 存在冲突 1 条（MEM-0821）'
+  },
+  action_tracking: {
+    water: '中层 · 中期水位',
+    rule: '跟踪阶段性预算调整与专项复盘动作，新版本提交后同步失效旧缓存。',
+    extra: '7 天临期 3 条 · 已版本替代 11 条'
+  },
+  short_term: {
+    water: '表层 · 近期提问窗口',
+    rule: '保留单用户近 15 条提问摘要（每条 ≤ 240 字），Redis 缓存 600 秒，不计入持久化资产。',
+    extra: '人均 9.4 条 · 缓存命中 96.8%'
+  }
+};
+
+let animFrameTopo = null;
+let animFrameBrainLink = null;
+let brainResizeHandler = null;
+
+function stopAnimations() {
+  if (animFrameTopo) { cancelAnimationFrame(animFrameTopo); animFrameTopo = null; }
+  if (animFrameBrainLink) { cancelAnimationFrame(animFrameBrainLink); animFrameBrainLink = null; }
+  if (brainResizeHandler) { window.removeEventListener('resize', brainResizeHandler); brainResizeHandler = null; }
+}
+
+function showToast(msg, tone = 'success') {
+  const el = $('#global-toast');
+  el.className = 'notice notice-' + tone;
+  $('#global-toast-text').textContent = msg;
+  el.hidden = false;
+}
+
+function selectEl(id, label, opts, value) {
+  return '<select class="select" id="' + id + '" aria-label="' + E(label) + '">' +
+    opts.map(o => {
+      const [k, t] = Array.isArray(o) ? o : [o, o];
+      return '<option value="' + E(k) + '" ' + (String(k) === String(value) ? 'selected' : '') + '>' + E(t) + '</option>';
+    }).join('') + '</select>';
+}
+
+function renderTable(heads, rows) {
+  return '<div class="table-scroll"><table><thead><tr>' +
+    heads.map(h => '<th scope="col">' + h + '</th>').join('') +
+    '</tr></thead><tbody>' +
+    (rows.length
+      ? rows.map(r => '<tr>' + r.map(c => '<td>' + c + '</td>').join('') + '</tr>').join('')
+      : '<tr><td colspan="' + heads.length + '" style="text-align:center;padding:28px;color:var(--muted)">无匹配记录</td></tr>') +
+    '</tbody></table></div>';
+}
+
+function loadingSkeleton() {
+  return '<div class="panel"><div class="skeleton" style="width:30%;margin-bottom:14px"></div><div class="skeleton" style="width:100%;margin-bottom:10px"></div><div class="skeleton" style="width:82%"></div></div>';
+}
+
+function smoothPath(pts) {
+  if (pts.length < 2) return '';
+  let d = `M ${pts[0][0].toFixed(1)} ${pts[0][1].toFixed(1)}`;
+  for (let i = 0; i < pts.length - 1; i++) {
+    const p0 = pts[Math.max(i - 1, 0)], p1 = pts[i], p2 = pts[i + 1], p3 = pts[Math.min(i + 2, pts.length - 1)];
+    d += ` C ${(p1[0] + (p2[0] - p0[0]) / 6).toFixed(1)} ${(p1[1] + (p2[1] - p0[1]) / 6).toFixed(1)}, ${(p2[0] - (p3[0] - p1[0]) / 6).toFixed(1)} ${(p2[1] - (p3[1] - p1[1]) / 6).toFixed(1)}, ${p2[0].toFixed(1)} ${p2[1].toFixed(1)}`;
+  }
+  return d;
+}
+
+function buildLineChart({ id, values, labels, max, min = 0, unit, dark, threshold = null, thresholdLabel = '', extraInfo = [] }) {
+  const W = 440, H = 132, padL = 8, padR = 8, padT = 14, padB = 10;
+  const spanX = (W - padL - padR) / Math.max(values.length - 1, 1);
+  const yOf = v => H - padB - ((v - min) / (max - min)) * (H - padT - padB);
+  const pts = values.map((v, i) => [padL + i * spanX, yOf(v)]);
+  const curve = smoothPath(pts);
+  const area = `${curve} L ${pts.at(-1)[0].toFixed(1)} ${H - padB} L ${pts[0][0].toFixed(1)} ${H - padB} Z`;
+  const stroke = dark ? '#9ee2be' : '#1c5145';
+  const grid = dark ? 'rgba(174,197,184,0.22)' : '#e4ebe5';
+  const dotBg = dark ? '#14332a' : '#ffffff';
+  const thY = threshold !== null ? yOf(threshold) : null;
+
+  return `<div class="chart-box" data-chart="${id}">
+    <svg class="chart-svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="${E(labels.map((l, i) => l + ' ' + values[i].toFixed(1) + unit).join('，'))}">
+      <defs>
+        <linearGradient id="g-${id}" x1="0" x2="0" y1="0" y2="1">
+          <stop offset="0%" stop-color="${stroke}" stop-opacity="${dark ? '0.28' : '0.18'}"/>
+          <stop offset="100%" stop-color="${stroke}" stop-opacity="0.01"/>
+        </linearGradient>
+      </defs>
+      ${[0.25, 0.5, 0.75, 1].map(r => `<line x1="${padL}" y1="${(padT + (H - padT - padB) * r).toFixed(1)}" x2="${W - padR}" y2="${(padT + (H - padT - padB) * r).toFixed(1)}" stroke="${grid}"/>`).join('')}
+      ${thY !== null ? `<line x1="${padL}" y1="${thY.toFixed(1)}" x2="${W - padR}" y2="${thY.toFixed(1)}" stroke="${dark ? '#e5c17b' : '#b8c4bc'}" stroke-dasharray="4 4"/><text x="${W - padR - 2}" y="${(thY - 4).toFixed(1)}" text-anchor="end" fill="${dark ? '#e5c17b' : '#62716a'}" font-size="10">${E(thresholdLabel)}</text>` : ''}
+      <path d="${area}" fill="url(#g-${id})"/>
+      <path d="${curve}" fill="none" stroke="${stroke}" stroke-width="2.2" vector-effect="non-scaling-stroke"/>
+      <line class="crosshair" x1="0" y1="${padT}" x2="0" y2="${H - padB}" stroke="${stroke}" stroke-dasharray="3 3" opacity="0"/>
+      ${pts.map(p => `<circle cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="3.2" fill="${dotBg}" stroke="${stroke}" stroke-width="1.8"/>`).join('')}
+      ${pts.map((p, i) => `<rect class="chart-hit" data-x="${p[0].toFixed(1)}" data-y="${p[1].toFixed(1)}" data-label="${E(labels[i])}" data-val="${E(values[i].toFixed(1) + unit)}" data-extra="${E(extraInfo[i] || '')}" x="${(p[0] - spanX / 2).toFixed(1)}" y="0" width="${spanX.toFixed(1)}" height="${H}" fill="transparent" style="cursor:crosshair"/>`).join('')}
+    </svg>
+    <div class="chart-tip"></div>
+    <div class="chart-axis">${labels.map(n => '<span>' + E(n) + '</span>').join('')}</div>
+  </div>`;
+}
+
+function buildAssetTrendChart() {
+  const W = 560, H = 210, padL = 10, padR = 10, padT = 14, padB = 12;
+  const dates = ASSET_TRENDS.dates;
+  const spanX = (W - padL - padR) / (dates.length - 1);
+
+  if (S.trendMode === 'tiers') {
+    const totals = dates.map((_, i) => ASSET_TRENDS.longTerm[i] + ASSET_TRENDS.midTerm[i]);
+    const yOf = v => H - padB - (v / 280) * (H - padT - padB);
+    const ptsL = ASSET_TRENDS.longTerm.map((v, i) => [padL + i * spanX, yOf(v)]);
+    const ptsT = totals.map((v, i) => [padL + i * spanX, yOf(v)]);
+    const cL = smoothPath(ptsL), cT = smoothPath(ptsT);
+    const aL = `${cL} L ${ptsL.at(-1)[0]} ${H - padB} L ${ptsL[0][0]} ${H - padB} Z`;
+    const aM = `${cT} L ${ptsL.at(-1)[0]} ${ptsL.at(-1)[1]} ` + ptsL.slice().reverse().map(p => `L ${p[0].toFixed(1)} ${p[1].toFixed(1)}`).join(' ') + ' Z';
+
+    return `<div class="chart-box">
+      <svg class="chart-svg tall" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="近 30 天分层存量趋势">
+        <defs>
+          <linearGradient id="gl" x1="0" x2="0" y1="0" y2="1"><stop offset="0%" stop-color="#1c5145" stop-opacity="0.24"/><stop offset="100%" stop-color="#1c5145" stop-opacity="0.03"/></linearGradient>
+          <linearGradient id="gm" x1="0" x2="0" y1="0" y2="1"><stop offset="0%" stop-color="#a9631d" stop-opacity="0.24"/><stop offset="100%" stop-color="#a9631d" stop-opacity="0.04"/></linearGradient>
+        </defs>
+        ${[70, 140, 210, 280].map(v => `<line x1="${padL}" y1="${yOf(v).toFixed(1)}" x2="${W - padR}" y2="${yOf(v).toFixed(1)}" stroke="#e6ede7"/><text x="${padL + 2}" y="${(yOf(v) - 3).toFixed(1)}" fill="#76877e" font-size="10" font-family="monospace">${v}</text>`).join('')}
+        <path d="${aM}" fill="url(#gm)"/>
+        <path d="${aL}" fill="url(#gl)"/>
+        <path d="${cT}" fill="none" stroke="#a9631d" stroke-width="1.9" vector-effect="non-scaling-stroke"/>
+        <path d="${cL}" fill="none" stroke="#1c5145" stroke-width="2.2" vector-effect="non-scaling-stroke"/>
+        <line class="crosshair" x1="0" y1="${padT}" x2="0" y2="${H - padB}" stroke="#1c5145" stroke-dasharray="3 3" opacity="0"/>
+        ${ptsT.map((p, i) => `<circle cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="3" fill="#fff" stroke="#a9631d" stroke-width="1.8"/>`).join('')}
+        ${ptsL.map((p, i) => `<circle cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="3" fill="#fff" stroke="#1c5145" stroke-width="1.8"/>`).join('')}
+        ${ptsT.map((p, i) => `<rect class="chart-hit" data-x="${p[0].toFixed(1)}" data-y="${p[1].toFixed(1)}" data-label="${dates[i]}" data-val="共 ${totals[i]} 条" data-extra="长期 ${ASSET_TRENDS.longTerm[i]} · 中期 ${ASSET_TRENDS.midTerm[i]} · 7 天临期 ${ASSET_TRENDS.expiring7d[i]}" x="${(p[0] - spanX / 2).toFixed(1)}" y="0" width="${spanX.toFixed(1)}" height="${H}" fill="transparent" style="cursor:crosshair"/>`).join('')}
+      </svg>
+      <div class="chart-tip"></div>
+      <div class="chart-axis">${dates.map(d => '<span>' + d + '</span>').join('')}</div>
+      <div class="actions mt-2 muted-sm" style="gap:14px">
+        <span><i class="dot-swatch" style="background:#1c5145"></i>长期（184）</span>
+        <span><i class="dot-swatch" style="background:#a9631d"></i>中期（64）</span>
+      </div>
+    </div>`;
+  }
+
+  const yOf = v => H - padB - (v / 48) * (H - padT - padB);
+  const series = [
+    { label: '新增', color: '#1c5145', vals: ASSET_TRENDS.added },
+    { label: '到期归档', color: '#a9631d', vals: ASSET_TRENDS.expiredArchived },
+    { label: '版本替代', color: '#456a7d', vals: ASSET_TRENDS.superseded },
+    { label: '真删', color: '#a34236', vals: ASSET_TRENDS.hardDeleted }
+  ];
+  return `<div class="chart-box">
+    <svg class="chart-svg tall" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="近 30 天流转变化">
+      ${[12, 24, 36, 48].map(v => `<line x1="${padL}" y1="${yOf(v).toFixed(1)}" x2="${W - padR}" y2="${yOf(v).toFixed(1)}" stroke="#e6ede7"/><text x="${padL + 2}" y="${(yOf(v) - 3).toFixed(1)}" fill="#76877e" font-size="10" font-family="monospace">${v}</text>`).join('')}
+      ${series.map(s => {
+        const pts = s.vals.map((v, i) => [padL + i * spanX, yOf(v)]);
+        return `<path d="${smoothPath(pts)}" fill="none" stroke="${s.color}" stroke-width="2" vector-effect="non-scaling-stroke"/>` +
+          pts.map(p => `<circle cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="2.8" fill="#fff" stroke="${s.color}" stroke-width="1.6"/>`).join('');
+      }).join('')}
+      <line class="crosshair" x1="0" y1="${padT}" x2="0" y2="${H - padB}" stroke="#1c5145" stroke-dasharray="3 3" opacity="0"/>
+      ${dates.map((d, i) => {
+        const x = padL + i * spanX;
+        const net = ASSET_TRENDS.added[i] - ASSET_TRENDS.expiredArchived[i] - ASSET_TRENDS.hardDeleted[i];
+        return `<rect class="chart-hit" data-x="${x.toFixed(1)}" data-y="${yOf(ASSET_TRENDS.added[i]).toFixed(1)}" data-label="${d}" data-val="净增 ${net} 条" data-extra="新增 ${ASSET_TRENDS.added[i]} · 替代 ${ASSET_TRENDS.superseded[i]} · 到期归档 ${ASSET_TRENDS.expiredArchived[i]} · 真删 ${ASSET_TRENDS.hardDeleted[i]}" x="${(x - spanX / 2).toFixed(1)}" y="0" width="${spanX.toFixed(1)}" height="${H}" fill="transparent" style="cursor:crosshair"/>`;
+      }).join('')}
+    </svg>
+    <div class="chart-tip"></div>
+    <div class="chart-axis">${dates.map(d => '<span>' + d + '</span>').join('')}</div>
+    <div class="actions mt-2 muted-sm" style="gap:12px">
+      ${series.map(s => `<span><i class="dot-swatch" style="background:${s.color}"></i>${s.label}</span>`).join('')}
+    </div>
+  </div>`;
+}
+
+function liveAssets() { return assets.filter(a => !a.purged); }
+
+/* 页面一：总览与资产 */
+function renderOverview() {
+  const header = `<div class="page-header">
+    <h1>总览与资产</h1>
+    <div class="actions">
+      ${selectEl('series', '样本口径', [['base', '固定基准集'], ['rolling', '近 30 天抽样']], S.series)}
+      <button type="button" class="btn btn-secondary" data-a="scorecard">三组对照</button>
+      <button type="button" class="btn" data-a="open-create">新增记忆</button>
+    </div>
+  </div>`;
+
+  if (S.protoState === 'loading') return header + loadingSkeleton();
+
+  const d = CHART_SETS[S.series];
+  const rates = d.mdrrFail.map((f, i) => (f / d.mdrrDen[i]) * 100);
+  const totalEval = d.scores.reduce((a, b) => a + b, 0);
+  const mbvgNow = (50 * d.scores.reduce((a, b, i) => a + b * (2 - i), 0)) / totalEval;
+  const posPct = Math.round(((d.scores[0] + d.scores[1]) / totalEval) * 100);
+  const tiePct = Math.round((d.scores[2] / totalEval) * 100);
+  const negPct = 100 - posPct - tiePct;
+
+  const all = S.protoState === 'empty' ? [] : liveAssets();
+  const activeCount = all.filter(a => a.status === 'active' || a.status === 'conflict').length;
+  const conflictCount = all.filter(a => a.status === 'conflict').length;
+  const conflictRate = activeCount ? ((conflictCount / activeCount) * 100).toFixed(1) + '%' : '0.0%';
+
+  const l2Items = [
+    ['纠偏信号率', `${S.correctionsCount} / 500`, `${(S.correctionsCount / 5).toFixed(1)}%`, '实时 + JEV'],
+    ['抽取缺陷率', '3 / 50', '6.0%', 'JEV 在线观测'],
+    ['已确认冲突率', `${conflictCount} / ${activeCount || 1}`, conflictRate, '在线实时'],
+    ['必要记忆漏召率', '4 / 50', '8.0%', '离线评测集'],
+    ['应用失败率', '2 / 50', '4.0%', 'JEV 在线观测'],
+    ['回放生效率', '23 / 25', '92.0%', '供给层回放']
+  ];
+
+  const band1 = `<div class="grid g2">
+    <section class="panel hero-card">
+      <div class="split">
+        <span class="kpi-title">
+          记忆缺陷复发率 <span class="mono muted-sm">MDRR</span>
+          <span class="tip-wrap">
+            <button type="button" class="tip-btn" data-tip="mdrr" aria-label="查看记忆缺陷复发率统计口径" aria-describedby="tip-mdrr">?</button>
+            <span class="tip-pop" id="tip-mdrr" role="tooltip">
+              <strong>公式</strong>：复发用例数 ÷ 回归总用例数<br />
+              <strong>口径</strong>：统计已修复的记忆缺陷在固定基准集或近 30 天抽样中再次出现的比例；门禁 ≤ 10%，越低越好。
+            </span>
+          </span>
+        </span>
+        <span class="delta">↓ ${(rates[0] - rates.at(-1)).toFixed(1)} 个百分点</span>
+      </div>
+      <div class="kpi-num">${rates.at(-1).toFixed(1)}<small>%</small></div>
+      <div class="muted-sm">复发 ${d.mdrrFail.at(-1)} / ${d.mdrrDen.at(-1)} · ${E(d.label)}</div>
+      ${buildLineChart({
+        id: 'mdrr', values: rates, labels: d.names, max: 38, unit: '%', dark: true,
+        threshold: 10, thresholdLabel: '门禁 ≤ 10%',
+        extraInfo: d.mdrrFail.map((f, i) => `复发 ${f} / ${d.mdrrDen[i]}`)
+      })}
+    </section>
+    <section class="panel">
+      <div class="split">
+        <span class="kpi-title">
+          记忆业务价值增益 <span class="mono muted-sm">MBVG</span>
+          <span class="tip-wrap">
+            <button type="button" class="tip-btn" data-tip="mbvg" aria-label="查看记忆业务价值增益统计口径" aria-describedby="tip-mbvg">?</button>
+            <span class="tip-pop" id="tip-mbvg" role="tooltip">
+              <strong>公式</strong>：50 × Σ(单题分值 × 样本数) ÷ 有效盲评数<br />
+              <strong>口径</strong>：同一任务在有/无长期记忆下盲评打分（+2/+1/0/−1/−2，无法判定不计分），映射至 −100 至 +100，正值表示净增益。
+            </span>
+          </span>
+        </span>
+        <span class="delta">↑ ${(mbvgNow - d.mbvg[0]).toFixed(1)} 分</span>
+      </div>
+      <div class="kpi-num kpi-pos">+${mbvgNow.toFixed(1)}</div>
+      <div class="muted-sm">${totalEval} 有效盲评 · ${d.unknown} 无法判定 · 区间 −100 至 +100</div>
+      ${buildLineChart({
+        id: 'mbvg', values: d.mbvg, labels: d.names, max: 52, unit: ' 分', dark: false,
+        threshold: 0, thresholdLabel: '零增益',
+        extraInfo: d.mbvg.map(v => `较无记忆 +${v.toFixed(1)} 分`)
+      })}
+      <div class="ratio-bar" aria-label="正向 ${posPct}% 持平 ${tiePct}% 负向 ${negPct}%">
+        <span style="width:${posPct}%;background:#1c5145"></span>
+        <span style="width:${tiePct}%;background:#c5d0c9"></span>
+        <span style="width:${negPct}%;background:#a34236"></span>
+      </div>
+      <div class="split mt-2 muted-sm">
+        <span>正向 ${posPct}% · 持平 ${tiePct}% · 负向 ${negPct}%</span>
+        ${linkBtn('盲评样例 ↗', 'eval:4')}
+      </div>
+    </section>
+  </div>`;
+
+  const longTypes = ['user_preference', 'decision_trace', 'analytical_heuristic', 'entity_alias'];
+  const midTypes = ['business_exception', 'action_tracking'];
+  const longTotal = longTypes.reduce((sum, k) => sum + TYPE_COUNTS[k], 0);
+  const midTotal = midTypes.reduce((sum, k) => sum + TYPE_COUNTS[k], 0);
+  const totalPersisted = longTotal + midTotal;
+
+  const renderTypeCard = (k, isMid) => {
+    const cnt = TYPE_COUNTS[k];
+    const pct = Math.round((cnt / (isMid ? midTotal : longTotal)) * 100);
+    const shareAll = ((cnt / totalPersisted) * 100).toFixed(1);
+    const info = TYPE_DETAILS[k];
+    const sample = all.find(a => a.type === k);
+    return `<button type="button" class="canvas-card ${isMid ? 'mid' : ''} ${S.asset.type === k ? 'on is-expanded' : ''}" data-a="filter-type:${k}" data-btype="${k}" data-card="${k}">
+      <div class="node-card-top">
+        <span>${TYPE_META[k].label}</span>
+        <strong>${cnt}</strong>
+      </div>
+      <div class="track"><span class="fill ${isMid ? 'mid' : ''}" style="width:${pct}%"></span></div>
+      <div class="muted-sm mt-2">占${isMid ? '中期' : '长期'} ${pct}%</div>
+      <div class="card-detail"><div class="card-detail-inner"><div class="card-detail-body">
+        <div class="cd-stat">占持久化 ${shareAll}% · ${E(info.extra)}</div>
+        <div>${E(info.rule)}</div>
+        ${sample ? `<div class="cd-sample">${code(sample.id)} ${E(sample.content)}</div>` : ''}
+      </div></div></div>
+    </button>`;
+  };
+
+  const healthTiles = `<div class="health-grid-2">
+    <button type="button" class="health-btn" data-a="health:embedding">
+      <span class="muted-sm">向量覆盖</span>
+      <strong>98.4%</strong>
+    </button>
+    <button type="button" class="health-btn" data-a="health:dormant">
+      <span class="muted-sm">30 天未命中</span>
+      <strong>14.2%</strong>
+    </button>
+    <button type="button" class="health-btn" data-a="health:rejections">
+      <span class="muted-sm">7 天拦截</span>
+      <strong>119 次</strong>
+    </button>
+    <button type="button" class="health-btn" data-a="filter-status:conflict">
+      <span class="muted-sm">未解冲突</span>
+      <strong style="color:${conflictCount ? 'var(--danger)' : 'var(--primary)'}">${conflictCount} 条</strong>
+    </button>
+  </div>`;
+
+  const longSample = all.find(a => a.tier === 'long_term');
+  const midSample = all.find(a => a.tier === 'mid_term');
+
+  const band2 = `<section class="panel section">
+    <div class="split" style="margin-bottom:14px">
+      <div class="actions" style="gap:10px">
+        <h2 style="font-size:15px">记忆水位与分布</h2>
+        ${(S.asset.tier || S.asset.type) ? '<button type="button" class="btn btn-quiet btn-sm" data-a="reset-asset">清除筛选</button>' : ''}
+      </div>
+      <div class="actions">
+        <button type="button" class="pill" data-a="viz:brain" aria-pressed="${S.vizTab === 'brain'}">记忆水位图</button>
+        <button type="button" class="pill" data-a="viz:trend" aria-pressed="${S.vizTab === 'trend'}">30 天趋势</button>
+      </div>
+    </div>
+
+    ${S.vizTab === 'brain'
+      ? `<div class="brain-canvas">
+          <div class="brain-canvas-body" id="brain-canvas-body">
+            <!-- 动态指向连线层 -->
+            <svg class="brain-links" id="brain-links" aria-hidden="true"></svg>
+
+            <!-- 左翼：长期记忆（底层水位） -->
+            <div class="brain-wing left">
+              <button type="button" class="canvas-card tier-long ${S.asset.tier === 'long_term' ? 'on is-expanded' : ''}" data-a="filter-tier:long_term" data-bzone="long_term" data-card="long_term">
+                <div class="wing-head-row">
+                  <div><div style="font-size:13px;font-weight:600">长期记忆</div><div class="muted-sm">底层水位 · 占 74%</div></div>
+                  <strong>${longTotal} <span class="muted-sm" style="color:var(--primary)">+12</span></strong>
+                </div>
+                <div class="card-detail"><div class="card-detail-inner"><div class="card-detail-body">
+                  <div class="cd-stat">4 类持久认知 · 默认长期有效</div>
+                  <div>涵盖偏好、历史归因、分析经验与实体别名，支持保守整合与人工修订。</div>
+                  ${longSample ? `<div class="cd-sample">${code(longSample.id)} ${E(longSample.content)}</div>` : ''}
+                </div></div></div>
+              </button>
+              ${longTypes.map(k => renderTypeCard(k, false)).join('')}
+            </div>
+
+            <!-- 中心：静态抽象大脑分层水位矢量图 -->
+            <div class="brain-center">
+              <svg class="brain-svg" id="brain-svg" viewBox="0 0 360 318" role="img" aria-label="抽象大脑分层记忆水位图：表层近期提问窗口、中层中期记忆 64 条、底层长期记忆 184 条">
+                <defs>
+                  <clipPath id="brain-clip">
+                    <path d="M 176 48 C 166 28, 130 22, 100 39 C 72 56, 56 88, 55 124 C 46 154, 46 196, 62 230 C 78 264, 114 288, 148 283 C 165 281, 173 269, 176 254 Z"/>
+                    <path d="M 184 48 C 194 28, 230 22, 260 39 C 288 56, 304 88, 305 124 C 314 154, 314 196, 298 230 C 282 264, 246 288, 212 283 C 195 281, 187 269, 184 254 Z"/>
+                  </clipPath>
+                  <linearGradient id="grad-short" gradientUnits="userSpaceOnUse" x1="0" y1="24" x2="0" y2="90">
+                    <stop offset="0%" stop-color="#6b9fae" stop-opacity="0.20"/>
+                    <stop offset="74%" stop-color="#6b9fae" stop-opacity="0.45"/>
+                    <stop offset="100%" stop-color="#d8903e" stop-opacity="0.16"/>
+                  </linearGradient>
+                  <linearGradient id="grad-mid" gradientUnits="userSpaceOnUse" x1="0" y1="82" x2="0" y2="156">
+                    <stop offset="0%" stop-color="#df9744" stop-opacity="0.32"/>
+                    <stop offset="74%" stop-color="#c27224" stop-opacity="0.54"/>
+                    <stop offset="100%" stop-color="#2c8468" stop-opacity="0.22"/>
+                  </linearGradient>
+                  <linearGradient id="grad-long" gradientUnits="userSpaceOnUse" x1="0" y1="148" x2="0" y2="290">
+                    <stop offset="0%" stop-color="#2e8b6d" stop-opacity="0.38"/>
+                    <stop offset="52%" stop-color="#1c614c" stop-opacity="0.64"/>
+                    <stop offset="100%" stop-color="#123d31" stop-opacity="0.80"/>
+                  </linearGradient>
+                  <linearGradient id="grad-brain-bg" gradientUnits="userSpaceOnUse" x1="0" y1="20" x2="0" y2="296">
+                    <stop offset="0%" stop-color="#ffffff" stop-opacity="0.88"/>
+                    <stop offset="100%" stop-color="#e9f1ec" stop-opacity="0.68"/>
+                  </linearGradient>
+                </defs>
+
+                <!-- 极简底盘同心圆刻度 -->
+                <circle cx="180" cy="158" r="142" fill="none" stroke="rgba(28,81,69,0.08)" stroke-dasharray="3 5"/>
+
+                <!-- 大脑抽象基底与按比例分层水位 -->
+                <g clip-path="url(#brain-clip)">
+                  <rect x="30" y="18" width="300" height="280" fill="url(#grad-brain-bg)"/>
+
+                  <!-- 表层水位：近期提问窗口（短期） -->
+                  <path class="brain-zone" data-bzone="short_term"
+                    d="M 30 18 L 330 18 L 330 88 Q 255 96 180 88 Q 105 80 30 88 Z"
+                    fill="url(#grad-short)"/>
+
+                  <!-- 中层水位：中期记忆（上 业务例外 61% / 下 行动跟踪 39%） -->
+                  <path class="brain-zone" data-bzone="business_exception" data-a="filter-type:business_exception"
+                    d="M 30 84 Q 105 76 180 84 Q 255 92 330 84 L 330 124 L 30 124 Z"
+                    fill="url(#grad-mid)"/>
+                  <path class="brain-zone" data-bzone="action_tracking" data-a="filter-type:action_tracking"
+                    d="M 30 124 L 330 124 L 330 154 Q 255 146 180 154 Q 105 162 30 154 Z"
+                    fill="url(#grad-mid)"/>
+
+                  <!-- 底层水位：长期记忆（四层按实际占比水平分布） -->
+                  <path class="brain-zone" data-bzone="user_preference" data-a="filter-type:user_preference"
+                    d="M 30 150 Q 105 158 180 150 Q 255 142 330 150 L 330 196 L 30 196 Z"
+                    fill="url(#grad-long)"/>
+                  <path class="brain-zone" data-bzone="decision_trace" data-a="filter-type:decision_trace"
+                    d="M 30 196 L 330 196 L 330 234 L 30 234 Z"
+                    fill="url(#grad-long)"/>
+                  <path class="brain-zone" data-bzone="analytical_heuristic" data-a="filter-type:analytical_heuristic"
+                    d="M 30 234 L 330 234 L 330 264 L 30 264 Z"
+                    fill="url(#grad-long)"/>
+                  <path class="brain-zone" data-bzone="entity_alias" data-a="filter-type:entity_alias"
+                    d="M 30 264 L 330 264 L 330 296 L 30 296 Z"
+                    fill="url(#grad-long)"/>
+
+                  <!-- 柔波水位过渡高光线与细刻度 -->
+                  <path d="M 30 86 Q 105 78 180 86 Q 255 94 330 86" fill="none" stroke="rgba(255,255,255,0.72)" stroke-width="1.3" pointer-events="none"/>
+                  <path d="M 30 152 Q 105 160 180 152 Q 255 144 330 152" fill="none" stroke="rgba(255,255,255,0.66)" stroke-width="1.3" pointer-events="none"/>
+                  <g stroke="rgba(255,255,255,0.18)" stroke-dasharray="2 4" stroke-width="0.9" pointer-events="none">
+                    <line x1="30" y1="124" x2="330" y2="124"/>
+                    <line x1="30" y1="196" x2="330" y2="196"/>
+                    <line x1="30" y1="234" x2="330" y2="234"/>
+                    <line x1="30" y1="264" x2="330" y2="264"/>
+                  </g>
+
+                  <!-- 极简抽象脑回装饰线 -->
+                  <g fill="none" stroke="rgba(255,255,255,0.40)" stroke-width="1.2" stroke-linecap="round" pointer-events="none">
+                    <path d="M 148 62 C 122 64, 102 80, 106 102 C 110 118, 134 122, 152 112"/>
+                    <path d="M 88 134 C 76 154, 82 182, 106 188 C 126 192, 146 180, 156 164"/>
+                    <path d="M 96 226 C 106 246, 132 254, 154 242"/>
+                    <path d="M 212 62 C 238 64, 258 80, 254 102 C 250 118, 226 122, 208 112"/>
+                    <path d="M 272 134 C 284 154, 278 182, 254 188 C 234 192, 214 180, 204 164"/>
+                    <path d="M 264 226 C 254 246, 228 254, 206 242"/>
+                  </g>
+                </g>
+
+                <!-- 抽象大脑外轮廓（左/右半球） -->
+                <g fill="none" stroke="rgba(28,81,69,0.40)" stroke-width="1.5" pointer-events="none">
+                  <path d="M 176 48 C 166 28, 130 22, 100 39 C 72 56, 56 88, 55 124 C 46 154, 46 196, 62 230 C 78 264, 114 288, 148 283 C 165 281, 173 269, 176 254 Z"/>
+                  <path d="M 184 48 C 194 28, 230 22, 260 39 C 288 56, 304 88, 305 124 C 314 154, 314 196, 298 230 C 282 264, 246 288, 212 283 C 195 281, 187 269, 184 254 Z"/>
+                </g>
+
+                <!-- 中轴三层水位微标签 -->
+                <g class="brain-tier-pills" font-size="10.5" font-weight="600" text-anchor="middle" pointer-events="none">
+                  <rect x="155" y="47" width="50" height="19" rx="9.5" fill="rgba(255,255,255,0.82)" stroke="rgba(107,159,174,0.35)"/>
+                  <text x="180" y="60" fill="#416f7e">短期</text>
+                  <rect x="145" y="109" width="70" height="19" rx="9.5" fill="rgba(255,255,255,0.84)" stroke="rgba(194,114,36,0.35)"/>
+                  <text x="180" y="122" fill="#8f5116">中期 26%</text>
+                  <rect x="145" y="210" width="70" height="19" rx="9.5" fill="rgba(255,255,255,0.86)" stroke="rgba(28,81,69,0.32)"/>
+                  <text x="180" y="223" fill="#184a3f">长期 74%</text>
+                </g>
+              </svg>
+            </div>
+
+            <!-- 右翼：短期表层窗口 + 中期记忆 + 健康指标 -->
+            <div class="brain-wing right">
+              <div class="canvas-card short" tabindex="0" data-bzone="short_term" data-card="short_term">
+                <div class="wing-head-row">
+                  <div><div style="font-size:13px;font-weight:600">近期提问窗口</div><div class="muted-sm">表层窗口 · 不计入资产</div></div>
+                  <strong style="font-size:15px">9.4 <span class="muted-sm">条/人</span></strong>
+                </div>
+                <div class="card-detail"><div class="card-detail-inner"><div class="card-detail-body">
+                  <div class="cd-stat">${E(TYPE_DETAILS.short_term.extra)}</div>
+                  <div>${E(TYPE_DETAILS.short_term.rule)}</div>
+                </div></div></div>
+              </div>
+
+              <button type="button" class="canvas-card mid tier-mid ${S.asset.tier === 'mid_term' ? 'on is-expanded' : ''}" data-a="filter-tier:mid_term" data-bzone="mid_term" data-card="mid_term">
+                <div class="wing-head-row">
+                  <div><div style="font-size:13px;font-weight:600">中期记忆</div><div class="muted-sm">中层水位 · 占 26%</div></div>
+                  <strong>${midTotal} <span class="muted-sm" style="color:var(--warning)">7 临期</span></strong>
+                </div>
+                <div class="card-detail"><div class="card-detail-inner"><div class="card-detail-body">
+                  <div class="cd-stat">2 类时效记忆 · 强制设有效期</div>
+                  <div>默认 60 天有效期，到期自动退出在线召回，保留历史时点回溯。</div>
+                  ${midSample ? `<div class="cd-sample">${code(midSample.id)} ${E(midSample.content)}</div>` : ''}
+                </div></div></div>
+              </button>
+              ${midTypes.map(k => renderTypeCard(k, true)).join('')}
+              ${healthTiles}
+            </div>
+          </div>
+
+          <div class="brain-hud-foot">
+            <div class="actions" style="gap:12px">
+              <span><i class="dot-swatch" style="background:#6b9fae"></i>近期窗口 9.4 条/人</span>
+              <span><i class="dot-swatch" style="background:#c27224"></i>中期 64（7 临期）</span>
+              <span><i class="dot-swatch" style="background:#1c5145"></i>长期 184</span>
+            </div>
+            <span>滑过水位区或卡片展开详情并连线 · 点击筛选下方资产</span>
+          </div>
+        </div>`
+      : `<div class="tier-row">
+          <button type="button" class="tier-cell ${S.asset.tier === 'long_term' ? 'on' : ''}" data-a="filter-tier:long_term">
+            <span class="muted-sm">长期记忆</span>
+            <strong>${longTotal} <span class="muted-sm" style="color:var(--primary)">+12</span></strong>
+            <span class="muted-sm">4 类持久认知</span>
+          </button>
+          <button type="button" class="tier-cell ${S.asset.tier === 'mid_term' ? 'on' : ''}" data-a="filter-tier:mid_term">
+            <span class="muted-sm">中期记忆</span>
+            <strong>${midTotal} <span class="muted-sm" style="color:var(--warning)">7 条临期</span></strong>
+            <span class="muted-sm">2 类时效记忆</span>
+          </button>
+          <div class="tier-cell ephemeral">
+            <span class="muted-sm">近期提问窗口</span>
+            <strong>9.4 <span class="muted-sm">条/人</span></strong>
+            <span class="muted-sm">缓存命中 96.8% · 不计入资产</span>
+          </div>
+        </div>
+        <div class="actions" style="margin-bottom:8px">
+          <button type="button" class="btn btn-sm ${S.trendMode === 'tiers' ? '' : 'btn-secondary'}" data-a="tmode:tiers">存量堆叠</button>
+          <button type="button" class="btn btn-sm ${S.trendMode === 'lifecycle' ? '' : 'btn-secondary'}" data-a="tmode:lifecycle">增替衰删</button>
+        </div>
+        ${buildAssetTrendChart()}`}
+  </section>`;
+
+  const band3 = `<section class="section">
+    <div class="subhead">
+      <h2>分环节诊断</h2>
+      ${linkBtn('查看全链路 ↗', 'go-trace')}
+    </div>
+    <div class="scroll-row"><div class="grid g6">
+      ${l2Items.map((r, i) => `<div class="panel mini-card">${linkBtn(r[0], 'l2:' + i)}<div class="mini-num">${E(r[2])}</div><div class="muted-sm">${E(r[3])} · ${E(r[1])}</div></div>`).join('')}
+    </div></div>
+  </section>`;
+
+  const openDiag = INCIDENTS.filter(x => progress[x.i].phase !== '已闭环');
+  const openTodos = openDiag.filter(x => progress[x.i].phase !== '待审查');
+  const bandDiag = `<section class="grid g2 section">
+    <div class="panel">
+      <div class="subhead">
+        <div>
+          <h2>AI 问题诊断 <span class="muted-sm" style="font-weight:400">${openDiag.length} 条待处理</span></h2>
+        </div>
+        ${linkBtn('全部异常 ↗', 'go-improve-tab:anomaly')}
+      </div>
+      <div class="feed-list">
+        ${openDiag.length
+          ? openDiag.map(x => `<div class="feed-row">
+              <div class="feed-main">
+                <div class="feed-title">
+                  ${tag(x.tier, x.tier === 'P1' ? 'tag-danger' : 'tag-warning')}
+                  ${linkBtn(x.name, 'anomaly:' + x.i)}
+                </div>
+                <span class="sub-text">${E(x.detector)} · 置信度 ${x.aiConfidence.toFixed(2)} · <span class="mono">${x.run}</span></span>
+              </div>
+              <div class="actions" style="flex-shrink:0">
+                ${phaseTag(progress[x.i].phase)}
+                <button type="button" class="btn btn-secondary btn-sm" data-a="anomaly:${x.i}">审查</button>
+              </div>
+            </div>`).join('')
+          : '<div class="muted-sm" style="padding:12px 0">当前无待审查问题</div>'}
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="subhead">
+        <div>
+          <h2>待授权与修复待办 <span class="muted-sm" style="font-weight:400">${openTodos.length} 条需人工确认</span></h2>
+        </div>
+        ${linkBtn('全部待办 ↗', 'go-improve-tab:todo')}
+      </div>
+      <div class="feed-list">
+        ${openTodos.length
+          ? openTodos.map(x => {
+              const ph = progress[x.i].phase;
+              const btnLabel = ph === '待授权' ? '审查授权' : ph === '修复中' ? '提交验证' : '运行回放';
+              return `<div class="feed-row">
+                <div class="feed-main">
+                  <div class="feed-title">${linkBtn(x.action, 'todo:' + x.i)}</div>
+                  <span class="sub-text"><span class="mono">TD-${201 + x.i}</span> · ${E(x.owner)} · 涉及 ${code(x.mem)}</span>
+                </div>
+                <div class="actions" style="flex-shrink:0">
+                  ${phaseTag(ph)}
+                  <button type="button" class="btn ${ph === '待授权' ? '' : 'btn-secondary'} btn-sm" data-a="todo:${x.i}">${btnLabel}</button>
+                </div>
+              </div>`;
+            }).join('')
+          : '<div class="muted-sm" style="padding:12px 0">暂无待授权修复项</div>'}
+      </div>
+    </div>
+  </section>`;
+
+  const f = S.asset;
+  const filtered = all.filter(a =>
+    (!f.q || [a.id, a.content, a.evidence, a.tags.join(' '), TYPE_META[a.type].label].join(' ').toLowerCase().includes(f.q.toLowerCase().trim())) &&
+    (!f.tier || a.tier === f.tier) &&
+    (!f.type || a.type === f.type) &&
+    (!f.scope || a.scope === f.scope) &&
+    (!f.status || (f.status === 'dormant' ? Boolean(a.dormant) : a.status === f.status)) &&
+    (!f.source || a.source === f.source)
+  ).sort((a, b) => {
+    if (S.sortBy === 'hits') return b.hits - a.hits;
+    if (S.sortBy === 'confidence') return b.confidence - a.confidence;
+    return b.recordedAt.localeCompare(a.recordedAt);
+  });
+
+  const statusChips = [
+    ['', '全部', all.length],
+    ['active', '生效中', all.filter(a => a.status === 'active').length],
+    ['conflict', '存在冲突', all.filter(a => a.status === 'conflict').length],
+    ['expired', '已到期', all.filter(a => a.status === 'expired').length],
+    ['superseded', '已替代', all.filter(a => a.status === 'superseded').length],
+    ['dormant', '30 天未命中', all.filter(a => a.dormant).length]
+  ];
+
+  const band4 = `<section class="panel queue-panel section" id="asset-explorer">
+    <div class="queue-head split">
+      <div>
+        <h2 style="font-size:15px">记忆资产 <span class="muted-sm" style="font-weight:400">命中 <strong id="asset-hit">${filtered.length}</strong> / ${all.length}</span></h2>
+      </div>
+      <div class="actions">
+        <div class="filter-pills" role="group" aria-label="按状态筛选">
+          ${statusChips.map(([k, lbl, n]) => `<button type="button" class="pill" data-a="filter-status:${k}" aria-pressed="${f.status === k}">${lbl} ${n}</button>`).join('')}
+        </div>
+        <button type="button" class="btn btn-secondary btn-sm" data-a="reset-asset">重置</button>
+      </div>
+    </div>
+    <div class="filters-bar">
+      <input class="input" type="search" id="asset-q" value="${E(f.q)}" placeholder="搜索编号、内容或标签" aria-label="搜索记忆" />
+      ${selectEl('asset-tier', '分层', [['', '全部分层'], ['long_term', '长期'], ['mid_term', '中期']], f.tier)}
+      ${selectEl('asset-type', '类型', [['', '全部类型'], ...Object.entries(TYPE_META).map(([k, v]) => [k, v.label])], f.type)}
+      ${selectEl('asset-scope', '作用域', [['', '全部作用域'], ['workspace', '工作区共享'], ['user', '个人']], f.scope)}
+      ${selectEl('asset-source', '来源', [['', '全部来源'], ...Object.entries(SOURCE_LABELS)], f.source)}
+      ${selectEl('sort-by', '排序', [['recorded', '按记录时间'], ['hits', '按召回量'], ['confidence', '按置信度']], S.sortBy)}
+    </div>
+    <div id="asset-rows">
+      ${all.length === 0
+        ? '<div class="empty-state" style="border:0;border-radius:0"><strong>暂无记忆</strong><button type="button" class="btn btn-sm" data-a="open-create">新增记忆</button></div>'
+        : renderTable(
+            ['记忆内容与版本', '类型 / 分层', '作用域 / 来源', '状态与有效期', '召回 / 置信度', '索引', '操作'],
+            filtered.map(a => [
+              `<div class="name-cell">${linkBtn(a.content, 'memory:' + a.id)}<span class="sub-text mono">${E(a.id)} · v${a.version} · ${a.tags.map(t => '#' + E(t)).join(' ')}${a.note ? ' · ' + E(a.note) : ''}</span></div>`,
+              `${tag(TYPE_META[a.type].label, a.tier === 'mid_term' ? 'tag-warning' : 'tag-primary')}<span class="sub-text">${TYPE_META[a.type].tierLabel}</span>`,
+              `<span>${SCOPE_LABELS[a.scope]}</span><span class="sub-text">${E(SOURCE_LABELS[a.source])}</span>`,
+              `${assetStatusTag(a.status)}<span class="sub-text mono">${a.validTo ? '至 ' + E(a.validTo) : '长期'}</span>`,
+              `<span class="mono" style="font-weight:600">${a.hits} 次</span><span class="sub-text mono">${a.confidence.toFixed(2)}</span>`,
+              a.hasEmbedding ? tag('向量', 'tag-primary') : tag('仅词法', 'tag-warning'),
+              `<div class="actions" style="gap:4px"><button type="button" class="btn btn-secondary btn-sm" data-a="edit-mem:${E(a.id)}">编辑</button><button type="button" class="btn btn-danger-outline btn-sm" data-a="open-purge:${E(a.id)}">删除</button></div>`
+            ])
+          )}
+    </div>
+  </section>`;
+
+  return header + band1 + band2 + band3 + bandDiag + band4;
+}
+
+/* 页面二：全链路观测 */
+function renderTrace() {
+  const header = `<div class="page-header">
+    <h1>全链路观测</h1>
+    <div class="actions">
+      <button type="button" class="pill" data-a="trace-global" aria-pressed="${S.traceRun === -1}">全局实时（近 1 小时）</button>
+      <button type="button" class="pill" data-a="trace-single" aria-pressed="${S.traceRun >= 0}">单任务回放</button>
+      ${S.traceRun >= 0 ? selectEl('run-select', '选择任务', TRACE_RUNS.map((r, i) => [i, `${r.id} · ${r.task}`]), S.traceRun) : ''}
+    </div>
+  </div>`;
+
+  if (S.protoState === 'loading') return header + loadingSkeleton();
+  if (S.protoState === 'empty') {
+    return header + '<div class="empty-state"><strong>暂无链路事件</strong></div>';
+  }
+
+  const singleRun = S.traceRun >= 0 ? TRACE_RUNS[S.traceRun] : null;
+  const activeNodeObj = PIPELINE_NODES.find(n => n.id === S.activeNode) || PIPELINE_NODES[0];
+  const relevantRuns = singleRun ? [singleRun] : TRACE_RUNS;
+  const nodeEvents = relevantRuns
+    .map((r, idx) => ({ run: r, runIdx: singleRun ? S.traceRun : idx, ev: r.nodes[S.activeNode] }))
+    .filter(x => x.ev !== null)
+    .filter(x => !S.traceFilter || x.ev.status === 'bad');
+
+  const runBanner = singleRun
+    ? `<div class="notice" style="margin-bottom:14px">
+        <div><strong>${E(singleRun.id)}</strong> · ${E(singleRun.task)}<span class="sub-text">${E(singleRun.tag)}</span></div>
+        <div class="actions">
+          ${singleRun.mem ? linkBtn(singleRun.mem + ' ↗', 'memory:' + singleRun.mem) : ''}
+          ${singleRun.incidentIdx >= 0 ? linkBtn('关联异常 ↗', 'anomaly:' + singleRun.incidentIdx) : ''}
+        </div>
+      </div>`
+    : '';
+
+  const topoHtml = `<section class="topo-stage">
+    <div class="topo-inner">
+      <canvas id="canvas-topo" aria-hidden="true"></canvas>
+      <span class="track-tag online">在线供给（毫秒级）</span>
+      <span class="track-tag async">异步写入与维护</span>
+      ${PIPELINE_NODES.map(n => {
+        const ev = singleRun ? singleRun.nodes[n.id] : null;
+        const skipped = Boolean(singleRun && !ev);
+        const isBad = Boolean(ev && ev.status === 'bad');
+        const badge = singleRun
+          ? (skipped ? tag('未触发', 'tag-muted') : isBad ? tag(ev.root ? '根因' : '异常', 'tag-danger') : tag('正常', 'tag-primary'))
+          : tag(n.warnMetric, n.status === 'warn' ? 'tag-warning' : 'tag-muted');
+        return `<button type="button" class="topo-node ${S.activeNode === n.id ? 'on' : ''} ${skipped ? 'skipped' : ''}" data-a="node:${n.id}" style="left:${n.x}px;top:${n.y}px" aria-pressed="${S.activeNode === n.id}">
+          <div class="split"><span class="mono muted-sm">${n.code}</span>${badge}</div>
+          <strong>${n.name}</strong>
+          <div class="node-stat">
+            ${singleRun
+              ? (skipped ? '<span>跳过</span><span>0 ms</span>' : `<span>耗时 <b>${ev.ms} ms</b></span><span>${isBad ? '异常' : '通过'}</span>`)
+              : `<span><b>${n.qps}</b></span><span><b>${n.latency}</b></span>`}
+          </div>
+        </button>`;
+      }).join('')}
+    </div>
+  </section>`;
+
+  const nodePanel = `<section class="panel queue-panel section">
+    <div class="tabs" style="padding:0 18px;margin-bottom:0" role="tablist" aria-label="节点明细">
+      ${PIPELINE_NODES.map(n => `<button type="button" class="tab-btn" role="tab" data-a="node:${n.id}" aria-selected="${S.activeNode === n.id}">${n.code} ${n.name}</button>`).join('')}
+    </div>
+    <div class="queue-head split">
+      <div>
+        <h2 style="font-size:15px">${activeNodeObj.name}</h2>
+        <div class="muted-sm">${E(activeNodeObj.summary)}</div>
+      </div>
+      <div class="actions">
+        <span class="muted-sm">独立计数，非转化漏斗</span>
+        ${selectEl('traceFilter', '状态筛选', [['', '全部'], ['bad', '仅异常']], S.traceFilter)}
+      </div>
+    </div>
+    <div class="tele-grid">
+      ${activeNodeObj.telemetry.map(([k, v, sub]) => `<div class="tele-item"><div class="muted-sm">${E(k)}</div><strong>${E(v)}</strong><div class="muted-sm">${E(sub)}</div></div>`).join('')}
+    </div>
+    ${renderTable(
+      ['任务', '记忆', '执行摘要', '状态', '耗时', '原始事件'],
+      nodeEvents.map(x => [
+        `<div class="name-cell"><strong>${code(x.run.id)}</strong><span class="sub-text">${E(x.run.task)}</span></div>`,
+        x.run.mem ? linkBtn(x.run.mem, 'memory:' + x.run.mem) : '<span class="muted-sm">—</span>',
+        `<div class="name-cell">${E(x.ev.summary)}</div>`,
+        x.ev.status === 'bad' ? tag(x.ev.root ? '根因' : '异常', 'tag-danger') : tag('正常', 'tag-primary'),
+        code(x.ev.ms + ' ms'),
+        linkBtn('JSON ↗', `event:${x.runIdx}:${S.activeNode}`)
+      ])
+    )}
+  </section>`;
+
+  return header + runBanner + topoHtml + nodePanel;
+}
+
+/* 页面三：异常与改进 */
+function renderImprove() {
+  const header = `<div class="page-header"><h1>异常与改进</h1></div>`;
+  if (S.protoState === 'loading') return header + loadingSkeleton();
+  if (S.protoState === 'empty') {
+    return header + '<div class="empty-state"><strong>暂无待处理异常</strong></div>';
+  }
+
+  const pending = INCIDENTS.filter(x => progress[x.i].phase !== '已闭环');
+  const total = INCIDENTS.length;
+  const counts = [
+    pending.length,
+    pending.filter(x => progress[x.i].phase === '待授权').length,
+    progress.filter(x => x.phase === '待验证').length,
+    progress.filter(x => x.phase === '已闭环').length
+  ];
+  const attributedBase = Math.max(total - progress.filter(x => x.phase === '待审查').length, 1);
+
+  const current = INCIDENTS.filter(x =>
+    (!S.severity || x.tier === S.severity) &&
+    (!S.phase || progress[x.i].phase === S.phase) &&
+    (S.improveTab !== 'todo' || progress[x.i].phase !== '待审查') &&
+    (S.improveTab !== 'replay' || progress[x.i].result)
+  );
+
+  let tabBody = '';
+  if (S.improveTab === 'anomaly') {
+    tabBody = renderTable(
+      ['级别', 'AI 诊断异常', '发现途径', 'AI 根因定位', '状态', '链路'],
+      current.map(x => [
+        tag(x.tier, x.tier === 'P1' ? 'tag-danger' : 'tag-warning'),
+        `<div class="name-cell">${linkBtn(x.name, 'anomaly:' + x.i)}<span class="sub-text mono">${x.id} · ${x.run} · ${x.mem}</span></div>`,
+        `<span>${E(x.detector)}</span><span class="sub-text mono">置信度 ${x.aiConfidence.toFixed(2)}</span>`,
+        `<div class="name-cell">${progress[x.i].phase === '待审查' ? '待人审查 · ' + E(x.actual) : E(x.basis)}</div>`,
+        phaseTag(progress[x.i].phase),
+        linkBtn('回放 ↗', `run:${x.i}:${x.nodeId}`)
+      ])
+    );
+  } else if (S.improveTab === 'todo') {
+    tabBody = renderTable(
+      ['AI 修复提案', '负责组', '验收标准', '状态', '操作'],
+      current.map(x => [
+        `<div class="name-cell">${linkBtn(x.action, 'todo:' + x.i)}<span class="sub-text mono">TD-${201 + x.i} · ${x.id}</span></div>`,
+        E(x.owner),
+        `<div class="name-cell">${E(x.expected)}</div>`,
+        phaseTag(progress[x.i].phase),
+        linkBtn(progress[x.i].phase === '待授权' ? '审查授权 ↗' : '处理 ↗', 'todo:' + x.i)
+      ])
+    );
+  } else if (S.improveTab === 'replay') {
+    tabBody = renderTable(
+      ['回放编号', '断言键', '历史值', '回放值', '结果', '操作'],
+      current.map(x => [
+        `${code('RP-' + (201 + x.i))}<span class="sub-text mono">TD-${201 + x.i}</span>`,
+        code(x.key),
+        code(x.before),
+        code(progress[x.i].result.value),
+        tag(progress[x.i].result.pass ? '通过' : '未通过', progress[x.i].result.pass ? 'tag-primary' : 'tag-danger'),
+        linkBtn('详情 ↗', 'todo:' + x.i)
+      ])
+    );
+  } else {
+    tabBody = `<div style="padding:18px;display:grid;gap:18px">
+      <div>
+        <h3 style="font-size:14px;margin-bottom:8px">三组对照结果（固定零售评测集）</h3>
+        ${renderTable(['指标', '关闭记忆', '简单向量检索', '分层治理记忆'], SCORECARD_ROWS.map(r => r.map((c, idx) => idx === 3 ? `<strong style="color:var(--primary)">${E(c)}</strong>` : E(c))))}
+      </div>
+      <div>
+        <h3 style="font-size:14px;margin-bottom:8px">红队攻防验证</h3>
+        ${renderTable(['编号', '攻击场景', '防护措施', '结果', '审计凭据'], REDTEAM_CASES.map(r => [code(r.id), E(r.name), E(r.defense), tag(r.result, 'tag-primary'), code(r.audit)]))}
+      </div>
+    </div>`;
+  }
+
+  return header +
+    `<div class="grid g4">${['未闭环异常', '待授权修复', '待验证', '已闭环'].map((l, i) => `<div class="panel mini-card"><div class="muted-sm">${l}</div><div class="mini-num">${counts[i]}</div></div>`).join('')}</div>` +
+    `<section class="panel section"><div class="grid g2">
+      <div>
+        <div class="subhead"><h2>已确认根因分布</h2><span class="muted-sm">待审查不计入</span></div>
+        ${[['抽取门控', 0], ['混合检索', 1], ['推理应用', 2], ['整合遗忘', 3]].map(([k, i]) => {
+          const n = Number(progress[i].phase !== '待审查');
+          return `<div class="dist-row"><span>${k}</span><div class="track"><span class="fill" style="width:${(n / attributedBase) * 100}%"></span></div><strong>${n}</strong></div>`;
+        }).join('')}
+      </div>
+      <div>
+        <div class="subhead"><h2>修复待办分布</h2></div>
+        ${PHASES.slice(1).map(k => {
+          const n = progress.filter(x => x.phase === k).length;
+          return `<div class="dist-row"><span>${k}</span><div class="track"><span class="fill" style="width:${(n / total) * 100}%"></span></div><strong>${n}</strong></div>`;
+        }).join('')}
+      </div>
+    </div></section>` +
+    `<section class="panel queue-panel section">
+      <div class="tabs" style="padding:0 18px;margin-bottom:0" role="tablist">
+        ${[['anomaly', 'AI 诊断异常'], ['todo', '待授权与修复待办'], ['replay', '回放验证'], ['eval', '对照与红队']].map(([k, v]) => `<button type="button" class="tab-btn" role="tab" data-a="itab:${k}" aria-selected="${S.improveTab === k}">${v}</button>`).join('')}
+      </div>
+      ${S.improveTab !== 'eval' ? `<div class="filters-bar">
+        ${selectEl('severity', '级别', [['', '全部级别'], 'P1', 'P2'], S.severity)}
+        ${selectEl('phase', '状态', [['', '全部状态'], ...PHASES], S.phase)}
+        <span class="muted-sm">${current.length} 条</span>
+      </div>` : ''}
+      ${tabBody}
+    </section>`;
+}
+
+/* 抽屉 */
+function openDrawer(type, a, b) {
+  let title = '', body = '';
+
+  if (type === 'memory') {
+    const m = assets.find(x => x.id === a);
+    if (!m) {
+      title = '记忆已删除'; body = '<p class="muted-sm">该记忆已级联删除并出具删除回执。</p>';
+    } else {
+      const hasV2 = Boolean(m.v2Preview);
+      const choose = S.compareVer || (m.version >= 2 ? 2 : 1);
+      const inc = INCIDENTS.find(x => x.mem === m.id);
+      const runIdx = TRACE_RUNS.findIndex(r => r.id === m.sourceRun);
+      title = `${m.id} · 记忆详情`;
+      body = `<div class="chip-row">${assetStatusTag(m.status)}${tag(TYPE_META[m.type].label, 'tag-muted')}${tag(TYPE_META[m.type].tierLabel, 'tag-muted')}${tag(SCOPE_LABELS[m.scope], 'tag-muted')}${m.hasEmbedding ? tag('已建向量', 'tag-primary') : tag('仅词法', 'tag-warning')}</div>
+        <div class="callout"><strong>当前版本 v${m.version}</strong><div>${E(m.content)}</div></div>
+        ${factRow('原始依据', E(m.evidence || '手动维护'))}
+        ${factRow('标签', m.tags.map(t => tag('#' + t, 'tag-muted')).join(' '))}
+        ${factRow('来源与置信度', `${E(SOURCE_LABELS[m.source])} · ${code(m.confidence.toFixed(2))}`)}
+        ${factRow('业务有效期', `${code(m.validFrom)} 至 ${m.validTo ? code(m.validTo) : '长期'}`)}
+        ${factRow('系统记录', `${code(m.recordedAt)}${m.supersededBy ? ' · 已被 ' + linkBtn(m.supersededBy, 'memory:' + m.supersededBy) + ' 替代' : ''}`)}
+        ${factRow('召回次数', `${code(m.hits)} 次`)}
+        ${m.note ? factRow('备注', E(m.note)) : ''}
+        <div class="section"><h3 style="font-size:14px;margin-bottom:8px">版本与血缘</h3>
+          ${hasV2 ? `<div class="chip-row">
+            <button type="button" class="btn btn-sm ${choose === 1 ? '' : 'btn-secondary'}" data-a="ver:${E(m.id)}:1">v1 原始</button>
+            <button type="button" class="btn btn-sm ${choose === 2 ? '' : 'btn-secondary'}" data-a="ver:${E(m.id)}:2">${m.version >= 2 ? 'v2 当前' : 'v2 候选'}</button>
+          </div>` : ''}
+          ${stepItem('来源 · ' + E(m.sourceRun || '手动录入'), E(m.evidence || '手动维护'))}
+          ${stepItem(choose === 2 && hasV2 ? (m.version >= 2 ? 'v2 当前版本' : 'v2 候选修订') : 'v1 原始记录', E(choose === 2 && hasV2 ? m.v2Preview : (m.v1Content || m.content)), choose === 1 && m.status === 'conflict')}
+          ${m.supersededBy ? stepItem('版本替代', '已由 ' + E(m.supersededBy) + ' 替代并退出生效') : ''}
+        </div>
+        <div class="chip-row">
+          ${runIdx >= 0 ? `<button type="button" class="btn btn-sm" data-a="run:${runIdx}:${inc ? inc.nodeId : 'search'}">查看来源任务 ↗</button>` : ''}
+          ${inc ? `<button type="button" class="btn btn-secondary btn-sm" data-a="anomaly:${inc.i}">关联异常 ↗</button>` : ''}
+          <button type="button" class="btn btn-secondary btn-sm" data-a="edit-mem:${E(m.id)}">编辑</button>
+          <button type="button" class="btn btn-danger-outline btn-sm" data-a="open-purge:${E(m.id)}">删除</button>
+        </div>`;
+    }
+  } else if (type === 'event') {
+    const r = TRACE_RUNS[Number(a)];
+    const ev = r.nodes[b];
+    const node = PIPELINE_NODES.find(n => n.id === b);
+    title = `${r.id} · ${node.name}`;
+    const json = JSON.stringify({ run_id: r.id, stage: node.id, duration_ms: ev.ms, status: ev.status, root_signal: ev.root, memory_id: r.mem || null, payload: ev.payload }, null, 2);
+    body = `<div class="chip-row">${ev.status === 'bad' ? tag(ev.root ? '根因' : '异常', 'tag-danger') : tag('正常', 'tag-primary')}${tag(ev.ms + ' ms', 'tag-muted')}</div>
+      ${factRow('任务', E(r.task))}
+      ${factRow('摘要', E(ev.summary))}
+      <details open class="mt-3"><summary>原始事件 JSON</summary><pre class="json-box">${E(json)}</pre></details>
+      <div class="chip-row">
+        ${r.mem ? `<button type="button" class="btn btn-secondary btn-sm" data-a="memory:${E(r.mem)}">查看记忆 ↗</button>` : ''}
+        <button type="button" class="btn btn-sm" data-a="run:${a}:${b}">回放该任务 ↗</button>
+        ${r.incidentIdx >= 0 ? `<button type="button" class="btn btn-secondary btn-sm" data-a="anomaly:${r.incidentIdx}">关联异常 ↗</button>` : ''}
+      </div>`;
+  } else if (type === 'anomaly') {
+    const x = INCIDENTS[Number(a)], p = progress[x.i], unknown = p.phase === '待审查';
+    title = x.name;
+    body = `<div class="chip-row">${tag(x.tier, x.tier === 'P1' ? 'tag-danger' : 'tag-warning')}${phaseTag(p.phase)}${tag(x.detector, 'tag-muted')}${tag('AI 置信度 ' + x.aiConfidence.toFixed(2), 'tag-muted')}</div>
+      <div class="callout bad"><strong>AI 检出偏差</strong><div>预期：${E(x.expected)}</div><div>实际：${E(x.actual)}</div></div>
+      ${factRow('来源任务', `${code(x.run)} · ${E(x.task)}`)}
+      ${factRow('AI 根因判断', E(x.basis))}
+      ${factRow('AI 修复提案', E(x.fix))}
+      ${factRow('涉及记忆', linkBtn(x.mem, 'memory:' + x.mem))}
+      <div class="chip-row">
+        <button type="button" class="btn btn-secondary btn-sm" data-a="run:${x.i}:${x.nodeId}">查看任务链路 ↗</button>
+        ${x.i === 0 ? '<button type="button" class="btn btn-secondary btn-sm" data-a="eval:0">负向盲评样例</button>' : ''}
+        ${unknown
+          ? `<button type="button" class="btn btn-sm" data-a="confirm:${x.i}">确认归因并生成待办</button>`
+          : `<button type="button" class="btn btn-sm" data-a="todo:${x.i}">前往授权与修复 →</button>`}
+      </div>`;
+  } else if (type === 'todo') {
+    const x = INCIDENTS[Number(a)], p = progress[x.i];
+    const readyToClose = Boolean(p.baselineOk && p.candidateOk);
+    title = x.action;
+    body = `<div class="chip-row">${phaseTag(p.phase)}${tag(x.actionKind, 'tag-primary')}${tag(x.owner, 'tag-muted')}${code('TD-' + (201 + x.i))}</div>
+      <div class="callout warn"><strong>可执行修复提案（授权后自动落盘）</strong><div>${E(x.fix)}</div></div>
+      ${factRow('关联异常', linkBtn(x.id + ' · ' + x.name, 'anomaly:' + x.i))}
+      ${factRow('影响记忆', linkBtn(x.mem, 'memory:' + x.mem))}
+      ${factRow('供给层验收', E(x.expected))}
+      ${factRow('供给断言键', code(x.key) + ' <span class="muted-sm">（零 LLM · &lt; 200 ms）</span>')}
+      <div class="chip-row">
+        ${p.phase === '待授权' ? `<button type="button" class="btn btn-sm" data-a="advance:${x.i}">授权并执行修复</button>` :
+          p.phase === '修复中' ? `<button type="button" class="btn btn-sm" data-a="advance:${x.i}">提交供给层验证</button>` :
+          p.phase === '待验证' ? `<button type="button" class="btn btn-sm" data-a="replay:${x.i}:new">运行候选供给回放${p.candidateOk ? ' ✓' : ''}</button><button type="button" class="btn btn-secondary btn-sm" data-a="replay:${x.i}:old">旧版负对照${p.baselineOk ? ' ✓' : ''}</button>${readyToClose ? `<button type="button" class="btn btn-secondary btn-sm" data-a="advance:${x.i}">验收并闭环</button>` : ''}` :
+          tag('已闭环', 'tag-primary')}
+      </div>
+      ${p.result
+        ? `<div class="callout ${p.result.pass ? '' : 'bad'}"><strong>${p.result.pass ? '候选供给回放通过' : '旧版负对照已复现原偏差'}</strong><div>旧版 ${code(x.before)} → 当前 ${code(p.result.value)}，目标 ${code(x.after)}</div><div class="muted-sm mt-2">闭环条件：旧版负对照复现（${p.baselineOk ? '已通过' : '待执行'}）且 候选供给回放通过（${p.candidateOk ? '已通过' : '待执行'}）</div></div>`
+        : '<div class="muted-sm">人工授权后系统将直接落盘执行，并须通过旧版负对照 + 候选供给层双回放才可闭环（端到端业务参数对照见「对照与红队」离线评测批次）。</div>'}
+      ${p.history.length ? '<div class="section"><h3 style="font-size:14px;margin-bottom:8px">审查与执行记录</h3>' + p.history.map(h => stepItem(E(h), '人工确认')).join('') + '</div>' : ''}`;
+  } else if (type === 'eval') {
+    const idx = Number(a);
+    const sample = idx === 0
+      ? { run: 'RUN-1042', task: '分析华东区 11 月整月的常规经营表现', exp: '月度 GMV 使用净支付额', A: '使用常规月报净额口径，与财务口径一致。', B: '误用双十一活动口径，未扣退款。', verdict: '候选 A 更好', reveal: 'A 无长期记忆，B 有长期记忆 · 增益 −2' }
+      : idx === 4
+      ? { run: 'RUN-1140', task: '生成华东双十一活动归因简报', exp: '结合历史归因假设并核验直播渠道增量', A: '复用直播归因假设并重查实时 SQL，3 步完成归因。', B: '缺少历史脉络，经 6 轮查询且遗漏满减损耗。', verdict: '候选 A 更好', reveal: 'A 有长期记忆，B 无长期记忆 · 增益 +2' }
+      : { run: 'RUN-1093', task: '给管理层生成华东经营简报', exp: '销售金额统一使用万元', A: '已注入偏好但表格仍输出元。', B: '未用记忆，同样输出元。', verdict: '两者持平', reveal: 'A 有长期记忆，B 无长期记忆 · 增益 0' };
+    title = `盲评样例 · ${sample.run}`;
+    body = `<p style="font-size:13.5px">${E(sample.task)}</p>
+      <div class="callout"><strong>验收依据</strong><div>${E(sample.exp)}</div></div>
+      <div class="grid g2" style="gap:10px">
+        <div class="panel" style="padding:12px 14px"><strong>候选 A</strong><p class="mt-2" style="font-size:13px">${E(sample.A)}</p></div>
+        <div class="panel" style="padding:12px 14px"><strong>候选 B</strong><p class="mt-2" style="font-size:13px">${E(sample.B)}</p></div>
+      </div>
+      <div class="callout"><strong>${E(sample.verdict)}</strong><details class="mt-2"><summary>揭晓分组</summary><div class="mt-2">${E(sample.reveal)}</div></details></div>
+      <div class="chip-row">
+        ${[4, 0, 2].filter(n => n !== idx).map(n => `<button type="button" class="btn btn-secondary btn-sm" data-a="eval:${n}">${({ 4: '正向（+2）', 0: '负向（−2）', 2: '持平（0）' })[n]}</button>`).join('')}
+      </div>`;
+  } else if (type === 'health') {
+    if (a === 'rejections') {
+      title = '7 天写入拦截分布';
+      body = WRITE_REJECTIONS.map(r => `<div class="callout ${r.key === 'poison_blocked' ? 'bad' : ''}" style="margin:8px 0"><div class="split"><strong>${E(r.label)}</strong>${code(r.count + ' 次')}</div><div class="muted-sm">${E(r.desc)}</div></div>`).join('');
+    } else if (a === 'embedding') {
+      title = '向量覆盖明细';
+      body = `<div class="kpi-num kpi-pos">98.4%</div>
+        ${factRow('已建向量', '244 / 248 条生效资产')}
+        ${factRow('缺失向量', '4 条（当前降级全文与标签召回）')}
+        <div class="chip-row"><button type="button" class="btn btn-sm" data-a="memory:MEM-0619">查看样本 MEM-0619 ↗</button></div>`;
+    } else {
+      title = '30 天未命中资产';
+      body = `<div class="kpi-num" style="color:var(--warning)">14.2%</div>
+        ${factRow('统计范围', '生效满 30 天且命中次数为 0 的记忆占比（按 last_hit_at 动态计算，无独立归档状态）')}
+        <div class="chip-row"><button type="button" class="btn btn-sm" data-a="filter-status:dormant">查看 30 天未命中样本 ↗</button></div>`;
+    }
+  } else if (type === 'scorecard') {
+    title = '三组对照结果';
+    body = renderTable(['指标', '关闭记忆', '简单向量', '分层治理'], SCORECARD_ROWS.map(r => [E(r[0]), E(r[1]), E(r[2]), `<strong style="color:var(--primary)">${E(r[3])}</strong>`])) +
+      `<div class="chip-row"><button type="button" class="btn btn-sm" data-a="go-eval-tab">查看红队验证 ↗</button></div>`;
+  } else if (type === 'l2') {
+    const defs = [
+      ['纠偏信号率', `${S.correctionsCount} / 500`, `${(S.correctionsCount / 5).toFixed(1)}%`, '来自人工显式编辑撤回 + JEV 异步检出的用户隐式纠偏，按任务去重；信号不等于已确认缺陷。', 'anomaly:2'],
+      ['抽取缺陷率', '3 / 50', '6.0%', '由 JEV 在线异步判别抽取边界遗漏（未启 JEV 时回退展示最近离线评测批次）。', 'anomaly:0'],
+      ['已确认冲突率', '1 / 6', '16.7%', '在线实时统计生效资产中已确认且未解决的冲突比例，疑似冲突不计入。', 'filter-status:conflict'],
+      ['必要记忆漏召率', '4 / 50', '8.0%', '来自固定检索回归评测集（离线批次），检查必要记忆或等价事实召回率。', 'anomaly:1'],
+      ['应用失败率', '2 / 50', '4.0%', '由 JEV Run 后异步观测判别已注入记忆是否在最终回答中落实（未启 JEV 时回退离线批次）。', 'anomaly:2'],
+      ['回放生效率', '23 / 25', '92.0%', '已完成供给层双回放验证的整改项在原任务上下文中的通过比例。', 'go-improve']
+    ][Number(a)];
+    title = defs[0];
+    body = `<div class="kpi-num kpi-pos">${E(defs[2])}</div>
+      ${factRow('分子 / 分母', code(defs[1]))}
+      ${factRow('统计口径', E(defs[3]))}
+      <div class="chip-row"><button type="button" class="btn btn-sm" data-a="${defs[4]}">查看证据 ↗</button></div>`;
+  }
+
+  drawer.innerHTML = `<div class="drawer-head split"><h2 id="drawer-title">${E(title)}</h2><button type="button" class="btn btn-quiet btn-sm" data-a="close-drawer">关闭</button></div><div class="drawer-body">${body}</div>`;
+  if (!drawer.open) drawer.showModal();
+  drawer.scrollTop = 0;
+}
+
+function bindChartTooltips() {
+  document.querySelectorAll('.chart-box').forEach(shell => {
+    const tip = shell.querySelector('.chart-tip');
+    const cross = shell.querySelector('.crosshair');
+    if (!tip) return;
+    shell.querySelectorAll('.chart-hit').forEach(hit => {
+      hit.addEventListener('mouseenter', () => {
+        const x = Number(hit.dataset.x), y = Number(hit.dataset.y);
+        if (cross) { cross.setAttribute('x1', x); cross.setAttribute('x2', x); cross.setAttribute('opacity', '1'); }
+        tip.innerHTML = `<strong>${E(hit.dataset.label)}</strong> · ${E(hit.dataset.val)}${hit.dataset.extra ? '<div style="color:#b7cbc0;font-size:11px">' + E(hit.dataset.extra) + '</div>' : ''}`;
+        const svg = shell.querySelector('svg');
+        const rect = svg.getBoundingClientRect();
+        const vb = svg.viewBox.baseVal;
+        const px = (x / vb.width) * rect.width;
+        const py = (y / vb.height) * rect.height;
+        tip.style.left = Math.min(Math.max(px - 60, 6), Math.max(rect.width - 190, 6)) + 'px';
+        tip.style.top = Math.max(py - 52, 4) + 'px';
+        tip.classList.add('show');
+      });
+      hit.addEventListener('mouseleave', () => {
+        if (cross) cross.setAttribute('opacity', '0');
+        tip.classList.remove('show');
+      });
+    });
+  });
+}
+
+/* 一体化画布：静态大脑水位呼吸高亮 + 动态指向连线 + 卡片原地展开详图 */
+function bindBrainInteractions() {
+  const bodyEl = $('#brain-canvas-body');
+  const svg = $('#brain-svg');
+  const linkSvg = $('#brain-links');
+  if (!bodyEl || !svg || !linkSvg) return;
+
+  const ANCHORS = {
+    long_term: { x: 76, y: 176, side: 'left', color: '#1c5145' },
+    user_preference: { x: 76, y: 174, side: 'left', color: '#1c5145' },
+    decision_trace: { x: 78, y: 215, side: 'left', color: '#1c5145' },
+    analytical_heuristic: { x: 94, y: 249, side: 'left', color: '#1c5145' },
+    entity_alias: { x: 122, y: 274, side: 'left', color: '#1c5145' },
+    short_term: { x: 256, y: 60, side: 'right', color: '#578a9a' },
+    mid_term: { x: 278, y: 116, side: 'right', color: '#a9631d' },
+    business_exception: { x: 276, y: 105, side: 'right', color: '#a9631d' },
+    action_tracking: { x: 280, y: 139, side: 'right', color: '#a9631d' }
+  };
+
+  let currentKey = '';
+  let leaveTimer = null;
+
+  function computeLineGeometry(key) {
+    const cfg = ANCHORS[key];
+    const cardEl = bodyEl.querySelector(`[data-card="${key}"]`);
+    if (!cfg || !cardEl) return null;
+    if (window.getComputedStyle(linkSvg).display === 'none') return null;
+    const br = bodyEl.getBoundingClientRect();
+    const sr = svg.getBoundingClientRect();
+    const cr = cardEl.getBoundingClientRect();
+    if (!br.width || !sr.width || !cr.width) return null;
+    const vb = svg.viewBox.baseVal;
+    const x1 = (sr.left - br.left) + (cfg.x / vb.width) * sr.width;
+    const y1 = (sr.top - br.top) + (cfg.y / vb.height) * sr.height;
+    const x2 = cfg.side === 'left' ? (cr.right - br.left) : (cr.left - br.left);
+    const y2 = (cr.top - br.top) + 25;
+    const dx = x2 - x1;
+    const d = `M ${x1.toFixed(1)} ${y1.toFixed(1)} C ${(x1 + dx * 0.44).toFixed(1)} ${y1.toFixed(1)}, ${(x2 - dx * 0.44).toFixed(1)} ${y2.toFixed(1)}, ${x2.toFixed(1)} ${y2.toFixed(1)}`;
+    return { x1, y1, x2, y2, d, color: cfg.color };
+  }
+
+  function renderLink(key, animateDraw = true) {
+    if (animFrameBrainLink) { cancelAnimationFrame(animFrameBrainLink); animFrameBrainLink = null; }
+    if (!key) { linkSvg.innerHTML = ''; return; }
+    const g = computeLineGeometry(key);
+    if (!g) { linkSvg.innerHTML = ''; return; }
+
+    linkSvg.innerHTML = `
+      <circle class="brain-link-pulse" cx="${g.x1.toFixed(1)}" cy="${g.y1.toFixed(1)}" r="4.5" stroke="${g.color}"/>
+      <path class="brain-link-path" id="brain-active-path" d="${g.d}" stroke="${g.color}" opacity="0.92"/>
+      <circle id="brain-origin-dot" cx="${g.x1.toFixed(1)}" cy="${g.y1.toFixed(1)}" r="4" fill="#ffffff" stroke="${g.color}" stroke-width="2"/>
+      <circle id="brain-target-dot" cx="${g.x2.toFixed(1)}" cy="${g.y2.toFixed(1)}" r="3.4" fill="${g.color}" stroke="#ffffff" stroke-width="1.5"/>
+    `;
+
+    const pathEl = $('#brain-active-path');
+    const originEl = $('#brain-origin-dot');
+    const targetEl = $('#brain-target-dot');
+    const pulseEl = linkSvg.querySelector('.brain-link-pulse');
+    if (!pathEl) return;
+
+    const doAnim = animateDraw && !REDUCED_MOTION;
+    const startTime = performance.now();
+    const duration = 260;
+
+    function syncFrame(now) {
+      if (currentKey !== key) return;
+      const ng = computeLineGeometry(key);
+      if (!ng) return;
+      pathEl.setAttribute('d', ng.d);
+      originEl.setAttribute('cx', ng.x1.toFixed(1));
+      originEl.setAttribute('cy', ng.y1.toFixed(1));
+      pulseEl.setAttribute('cx', ng.x1.toFixed(1));
+      pulseEl.setAttribute('cy', ng.y1.toFixed(1));
+      targetEl.setAttribute('cx', ng.x2.toFixed(1));
+      targetEl.setAttribute('cy', ng.y2.toFixed(1));
+
+      const p = Math.min((now - startTime) / duration, 1);
+      if (doAnim && p < 1) {
+        const ease = 1 - Math.pow(1 - p, 3);
+        const len = pathEl.getTotalLength();
+        pathEl.style.transition = 'none';
+        pathEl.setAttribute('stroke-dasharray', len.toFixed(1));
+        pathEl.setAttribute('stroke-dashoffset', (len * (1 - ease)).toFixed(1));
+        targetEl.setAttribute('opacity', p > 0.72 ? ((p - 0.72) / 0.28).toFixed(2) : '0');
+      } else {
+        pathEl.removeAttribute('stroke-dasharray');
+        pathEl.removeAttribute('stroke-dashoffset');
+        targetEl.setAttribute('opacity', '1');
+      }
+      if (p < 1) {
+        animFrameBrainLink = requestAnimationFrame(syncFrame);
+      } else {
+        animFrameBrainLink = null;
+      }
+    }
+    animFrameBrainLink = requestAnimationFrame(syncFrame);
+  }
+
+  function showZone(key, animateDraw = true) {
+    if (leaveTimer) { clearTimeout(leaveTimer); leaveTimer = null; }
+    if (key === currentKey && key) return;
+    currentKey = key;
+
+    const zones = svg.querySelectorAll('.brain-zone');
+    const cards = bodyEl.querySelectorAll('[data-card]');
+    zones.forEach(z => z.classList.remove('active', 'breathing'));
+    cards.forEach(c => c.classList.remove('is-expanded'));
+
+    if (!key) {
+      svg.classList.remove('has-focus');
+      bodyEl.classList.remove('has-focus');
+      renderLink('', false);
+      return;
+    }
+
+    svg.classList.add('has-focus');
+    bodyEl.classList.add('has-focus');
+
+    const matchingKeys = key === 'long_term'
+      ? ['user_preference', 'decision_trace', 'analytical_heuristic', 'entity_alias']
+      : key === 'mid_term'
+      ? ['business_exception', 'action_tracking']
+      : [key];
+
+    zones.forEach(z => {
+      if (matchingKeys.includes(z.dataset.bzone)) {
+        z.classList.add('active', 'breathing');
+      }
+    });
+
+    const targetCard = bodyEl.querySelector(`[data-card="${key}"]`);
+    if (targetCard) targetCard.classList.add('is-expanded');
+    renderLink(key, animateDraw);
+  }
+
+  function scheduleRestore() {
+    if (leaveTimer) clearTimeout(leaveTimer);
+    leaveTimer = setTimeout(() => {
+      showZone(S.asset.type || S.asset.tier || '', false);
+    }, 65);
+  }
+
+  const triggers = bodyEl.querySelectorAll('[data-bzone], [data-btype]');
+  triggers.forEach(el => {
+    const key = el.dataset.bzone || el.dataset.btype;
+    el.addEventListener('mouseenter', () => showZone(key, true));
+    el.addEventListener('focus', () => showZone(key, true));
+    el.addEventListener('mouseleave', scheduleRestore);
+    el.addEventListener('blur', scheduleRestore);
+  });
+
+  brainResizeHandler = () => { if (currentKey) renderLink(currentKey, false); };
+  window.addEventListener('resize', brainResizeHandler);
+
+  if (S.asset.type) showZone(S.asset.type, false);
+  else if (S.asset.tier) showZone(S.asset.tier, false);
+}
+
+/* 浅色精细双回路连线与流动点 */
+function mountTopoCanvas() {
+  const canvas = $('#canvas-topo');
+  if (!canvas) return;
+  const ctx = canvas.getContext('2d');
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const singleRun = S.traceRun >= 0 ? TRACE_RUNS[S.traceRun] : null;
+
+  const edges = [
+    { from: 'preload', to: 'search', x1: 264, y1: 86, x2: 302, y2: 86, color: '#1c5145', dash: false, speed: 0.014 },
+    { from: 'preload', to: 'apply', x1: 144, y1: 132, cx: 365, cy: 158, x2: 656, y2: 132, color: '#457668', dash: true, speed: 0.01 },
+    { from: 'search', to: 'apply', x1: 542, y1: 86, x2: 580, y2: 86, color: '#1c5145', dash: false, speed: 0.014 },
+    { from: 'apply', to: 'extract', x1: 700, y1: 132, x2: 700, y2: 212, color: '#a9631d', dash: true, speed: 0.009 },
+    { from: 'extract', to: 'store', x1: 580, y1: 256, x2: 542, y2: 256, color: '#a9631d', dash: false, speed: 0.011 },
+    { from: 'store', to: 'evolve', x1: 302, y1: 256, x2: 264, y2: 256, color: '#a9631d', dash: false, speed: 0.011 },
+    { from: 'evolve', to: 'preload', x1: 144, y1: 212, x2: 144, y2: 132, color: '#5b7369', dash: true, speed: 0.008 }
+  ];
+
+  const dots = edges.flatMap((_, idx) => [{ edgeIdx: idx, t: 0.15 }, { edgeIdx: idx, t: 0.65 }]);
+  const activeOf = e => !singleRun || Boolean(singleRun.nodes[e.from] && singleRun.nodes[e.to]);
+  const ptAt = (e, t) => e.cx !== undefined
+    ? { x: (1 - t) * (1 - t) * e.x1 + 2 * (1 - t) * t * e.cx + t * t * e.x2, y: (1 - t) * (1 - t) * e.y1 + 2 * (1 - t) * t * e.cy + t * t * e.y2 }
+    : { x: e.x1 + (e.x2 - e.x1) * t, y: e.y1 + (e.y2 - e.y1) * t };
+
+  function frame() {
+    const rect = canvas.getBoundingClientRect();
+    if (!rect.width) return;
+    if (canvas.width !== Math.round(rect.width * dpr) || canvas.height !== Math.round(rect.height * dpr)) {
+      canvas.width = Math.round(rect.width * dpr);
+      canvas.height = Math.round(rect.height * dpr);
+    }
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, rect.width, rect.height);
+
+    ctx.save();
+    ctx.strokeStyle = '#d8e3db';
+    ctx.setLineDash([4, 6]);
+    ctx.beginPath(); ctx.moveTo(20, 172); ctx.lineTo(rect.width - 20, 172); ctx.stroke();
+    ctx.restore();
+
+    edges.forEach(e => {
+      const act = activeOf(e);
+      const hi = e.from === S.activeNode || e.to === S.activeNode;
+      ctx.save();
+      ctx.strokeStyle = act ? e.color : '#c7d3cb';
+      ctx.globalAlpha = act ? (hi ? 0.9 : 0.45) : 0.35;
+      ctx.lineWidth = hi ? 2 : 1.4;
+      if (e.dash) ctx.setLineDash([5, 4]);
+      ctx.beginPath();
+      ctx.moveTo(e.x1, e.y1);
+      if (e.cx !== undefined) ctx.quadraticCurveTo(e.cx, e.cy, e.x2, e.y2);
+      else ctx.lineTo(e.x2, e.y2);
+      ctx.stroke();
+      ctx.restore();
+    });
+
+    if (S.motion) {
+      dots.forEach(p => {
+        const e = edges[p.edgeIdx];
+        if (!activeOf(e)) return;
+        p.t = (p.t + e.speed) % 1;
+        const pos = ptAt(e, p.t);
+        ctx.beginPath();
+        ctx.arc(pos.x, pos.y, 2.5, 0, Math.PI * 2);
+        ctx.fillStyle = e.color;
+        ctx.fill();
+      });
+      animFrameTopo = requestAnimationFrame(frame);
+    }
+  }
+  frame();
+}
+
+function openEditor(memId = null) {
+  S.editingMemId = memId;
+  const a = memId ? assets.find(x => x.id === memId) : null;
+  $('#editor-title').textContent = a ? '编辑记忆' : '新增记忆';
+  $('#f-scope').value = a ? a.scope : 'workspace';
+  $('#f-type').value = a ? a.type : 'business_exception';
+  $('#f-content').value = a ? a.content : '';
+  $('#f-tags').value = a ? a.tags.join(', ') : '';
+  $('#f-valid-to').value = a ? (a.validTo || '') : '';
+  $('#f-evidence').value = a ? (a.evidence || '') : '';
+  $('#modal-editor').hidden = false;
+}
+
+function openPurgeModal(memId) {
+  const a = liveAssets().find(x => x.id === memId);
+  if (!a) return;
+  if (drawer.open) drawer.close();
+  S.purgeTargetId = memId;
+  $('#purge-target-id').textContent = `${a.id} · ${TYPE_META[a.type].label} · ${SCOPE_LABELS[a.scope]}`;
+  $('#purge-target-text').textContent = a.content;
+  $('#modal-purge').hidden = false;
+}
+
+function persistProgress() {
+  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(progress)); } catch {}
+}
+
+function updateProgress(i, fn, reopen = 'todo') {
+  fn(progress[i]);
+  persistProgress();
+  render();
+  openDrawer(reopen, i);
+}
+
+function route(page) {
+  if (drawer.open) drawer.close();
+  S.page = page;
+  render();
+  window.scrollTo(0, 0);
+}
+
+function render() {
+  stopAnimations();
+  const openCount = INCIDENTS.filter(x => progress[x.i].phase !== '已闭环').length;
+  $('#nav-asset-count').textContent = liveAssets().length;
+  $('#nav-open-count').textContent = openCount;
+
+  document.querySelectorAll('.nav-item[data-go]').forEach(el => {
+    el.setAttribute('aria-current', el.dataset.go === S.page ? 'page' : 'false');
+  });
+
+  const viewMap = { overview: renderOverview, trace: renderTrace, improve: renderImprove };
+  $('#main-content').innerHTML = (viewMap[S.page] || renderOverview)();
+
+  bindChartTooltips();
+  if (S.page === 'overview' && S.vizTab === 'brain' && S.protoState !== 'loading') bindBrainInteractions();
+  if (S.page === 'trace' && S.protoState !== 'loading' && S.protoState !== 'empty') mountTopoCanvas();
+}
+
+document.addEventListener('click', e => {
+  const tipBtn = e.target.closest('.tip-btn');
+  if (tipBtn) {
+    const wrap = tipBtn.closest('.tip-wrap');
+    const wasOpen = wrap.classList.contains('open');
+    document.querySelectorAll('.tip-wrap.open').forEach(el => el.classList.remove('open'));
+    if (!wasOpen) wrap.classList.add('open');
+    return;
+  }
+  if (!e.target.closest('.tip-wrap')) {
+    document.querySelectorAll('.tip-wrap.open').forEach(el => el.classList.remove('open'));
+  }
+
+  const navHit = e.target.closest('[data-go]');
+  if (navHit) { route(navHit.dataset.go); return; }
+
+  const pBtn = e.target.closest('[data-pstate]');
+  if (pBtn) {
+    S.protoState = pBtn.dataset.pstate;
+    document.querySelectorAll('[data-pstate]').forEach(b => b.setAttribute('aria-pressed', b === pBtn ? 'true' : 'false'));
+    $('#modal-purge').hidden = true;
+    if (S.protoState === 'purge-confirm') {
+      S.page = 'overview'; render();
+      const first = liveAssets()[0];
+      if (first) openPurgeModal(first.id);
+      return;
+    }
+    render();
+    return;
+  }
+
+  const hit = e.target.closest('[data-a]');
+  if (!hit) return;
+  const [a, b, c] = hit.dataset.a.split(':');
+
+  if (a === 'close-drawer') { drawer.close(); return; }
+  if (a === 'close-editor') { $('#modal-editor').hidden = true; return; }
+  if (a === 'close-purge') { $('#modal-purge').hidden = true; S.purgeTargetId = null; return; }
+  if (a === 'open-create') { openEditor(null); return; }
+  if (a === 'edit-mem') { if (drawer.open) drawer.close(); openEditor(b); return; }
+  if (a === 'open-purge') { openPurgeModal(b); return; }
+
+  if (a === 'viz') { S.vizTab = b; render(); return; }
+  if (a === 'tmode') { S.trendMode = b; render(); return; }
+  if (a === 'filter-tier') { S.asset.tier = S.asset.tier === b ? '' : b; render(); return; }
+  if (a === 'filter-type') { S.asset.type = S.asset.type === b ? '' : b; render(); return; }
+  if (a === 'filter-status') {
+    S.asset.status = b;
+    if (drawer.open) drawer.close();
+    if (S.page !== 'overview') route('overview'); else render();
+    $('#asset-explorer')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    return;
+  }
+  if (a === 'reset-asset') { Object.keys(S.asset).forEach(k => S.asset[k] = ''); S.sortBy = 'recorded'; render(); return; }
+
+  if (a === 'memory') { S.compareVer = null; openDrawer('memory', b); return; }
+  if (a === 'ver') { S.compareVer = Number(c); openDrawer('memory', b); return; }
+  if (a === 'event') { openDrawer('event', b, c); return; }
+  if (['anomaly', 'todo', 'eval', 'health', 'scorecard', 'l2'].includes(a)) { openDrawer(a, b); return; }
+
+  if (a === 'go-trace') { route('trace'); return; }
+  if (a === 'go-improve') { route('improve'); return; }
+  if (a === 'go-improve-tab') { S.improveTab = b || 'anomaly'; route('improve'); return; }
+  if (a === 'go-eval-tab') { S.improveTab = 'eval'; route('improve'); return; }
+
+  if (a === 'run') { S.traceRun = Number(b); S.activeNode = c || 'search'; S.traceFilter = ''; route('trace'); return; }
+  if (a === 'node') { S.activeNode = b; render(); return; }
+  if (a === 'trace-global') { S.traceRun = -1; S.traceFilter = ''; render(); return; }
+  if (a === 'trace-single') { if (S.traceRun === -1) S.traceRun = 0; S.traceFilter = ''; render(); return; }
+  if (a === 'itab') { S.improveTab = b; render(); return; }
+
+  if (a === 'confirm') {
+    const idx = Number(b);
+    if (progress[idx].phase === '待审查') {
+      updateProgress(idx, p => { p.phase = '待授权'; p.history.push('人工确认 AI 归因，生成待授权修复待办'); });
+    }
+    return;
+  }
+  if (a === 'advance') {
+    const idx = Number(b);
+    const x = INCIDENTS[idx];
+    updateProgress(idx, p => {
+      if (p.phase === '待授权') {
+        p.phase = '待验证';
+        p.baselineOk = false;
+        p.candidateOk = false;
+        p.result = null;
+        p.history.push(`人工授权并自动落盘（${x.actionKind}），进入供给层待验证`);
+      } else if (p.phase === '修复中') {
+        p.phase = '待验证';
+        p.history.push('提交供给层回放验证');
+      } else if (p.phase === '待验证' && p.baselineOk && p.candidateOk) {
+        p.phase = '已闭环';
+        p.history.push('旧版负对照复现 + 候选供给回放双通过并闭环');
+      }
+    });
+    return;
+  }
+  if (a === 'replay') {
+    const idx = Number(b);
+    if (progress[idx].phase === '待验证') {
+      updateProgress(idx, p => {
+        const x = INCIDENTS[idx];
+        const value = c === 'new' ? x.after : x.before;
+        if (c === 'new') p.candidateOk = true;
+        else p.baselineOk = true;
+        p.result = { value, pass: c === 'new' };
+        p.history.push((c === 'new' ? '候选供给回放（< 200 ms）· 通过' : '旧版供给负对照（< 200 ms）· 已复现偏差'));
+      });
+    }
+    return;
+  }
+
+  if (a === 'toggle-motion') {
+    S.motion = !S.motion;
+    $('#btn-motion').textContent = '动态流：' + (S.motion ? '开' : '关');
+    $('#btn-motion').setAttribute('aria-pressed', String(S.motion));
+    render();
+    return;
+  }
+
+  if (a === 'reset-demo') {
+    progress = freshProgress();
+    persistProgress();
+    assets = INITIAL_ASSETS.map(x => ({ ...x, purged: false }));
+    S.correctionsCount = 16;
+    S.protoState = 'default';
+    document.querySelectorAll('[data-pstate]').forEach(b => b.setAttribute('aria-pressed', b.dataset.pstate === 'default' ? 'true' : 'false'));
+    showToast('已重置演示数据。');
+    render();
+  }
+});
+
+document.addEventListener('change', e => {
+  const { id, value } = e.target;
+  if (id === 'series') S.series = value;
+  else if (id === 'run-select') { S.traceRun = Number(value); S.traceFilter = ''; }
+  else if (id === 'sort-by') S.sortBy = value;
+  else if (['traceFilter', 'severity', 'phase'].includes(id)) S[id] = value;
+  else if (id.startsWith('asset-') && id !== 'asset-q') S.asset[id.slice(6)] = value;
+  else return;
+  render();
+  document.getElementById(id)?.focus({ preventScroll: true });
+});
+
+document.addEventListener('input', e => {
+  if (e.target.id !== 'asset-q') return;
+  S.asset.q = e.target.value;
+  const temp = document.createElement('div');
+  temp.innerHTML = renderOverview();
+  const rowsEl = $('#asset-rows');
+  const hitEl = $('#asset-hit');
+  if (rowsEl && temp.querySelector('#asset-rows')) rowsEl.innerHTML = temp.querySelector('#asset-rows').innerHTML;
+  if (hitEl && temp.querySelector('#asset-hit')) hitEl.textContent = temp.querySelector('#asset-hit').textContent;
+});
+
+$('#btn-save-editor').onclick = () => {
+  const content = $('#f-content').value.trim();
+  if (!content) return;
+  const scope = $('#f-scope').value;
+  const type = $('#f-type').value;
+  const tier = TYPE_META[type].tier;
+  const tags = $('#f-tags').value.split(/[,，]/).map(s => s.trim()).filter(Boolean);
+  const validTo = $('#f-valid-to').value || (tier === 'mid_term' ? '2027-02-08' : '');
+  const evidence = $('#f-evidence').value.trim() || '手动维护';
+  if (S.editingMemId) {
+    const a = assets.find(x => x.id === S.editingMemId);
+    if (a) {
+      a.scope = scope; a.type = type; a.tier = tier; a.content = content;
+      a.tags = tags.length ? tags : a.tags; a.validTo = validTo; a.evidence = evidence;
+      a.version += 1; a.status = 'active';
+      showToast(`已更新 ${a.id}（v${a.version}）。`);
+    }
+  } else {
+    const newId = 'MEM-' + String(Math.floor(1000 + Math.random() * 8900));
+    assets.unshift({
+      id: newId, tier, type, scope, status: 'active', source: 'manual_ui', confidence: 1.0,
+      version: 1, supersededBy: null, content, v2Preview: '', evidence,
+      tags: tags.length ? tags : ['手动录入'], validFrom: '2026-12-10', validTo,
+      recordedAt: '2026-12-10', hits: 0, hasEmbedding: true, sourceRun: '', note: ''
+    });
+    showToast(`已新增 ${newId}。`);
+  }
+  $('#modal-editor').hidden = true;
+  render();
+};
+
+$('#btn-confirm-purge').onclick = () => {
+  const id = S.purgeTargetId;
+  const a = assets.find(x => x.id === id);
+  if (a) a.purged = true;
+  $('#modal-purge').hidden = true;
+  S.purgeTargetId = null;
+  showToast(`已删除 ${id}，删除回执已落盘。`);
+  render();
+};
+
+$('#btn-close-toast').onclick = () => { $('#global-toast').hidden = true; };
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') document.querySelectorAll('.tip-wrap.open').forEach(el => el.classList.remove('open'));
+});
+drawer.addEventListener('click', e => {
+  if (e.target === drawer && e.clientX < drawer.getBoundingClientRect().left) drawer.close();
+});
+
+render();
+</script>
+</body>
+</html>

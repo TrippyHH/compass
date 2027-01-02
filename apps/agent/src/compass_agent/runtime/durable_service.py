@@ -735,7 +735,28 @@ class DurableRuntime:
                 selected, route, state = journal.memory_inputs
                 event = capture(selected, route, state, result, journal)
                 journal.memory_inputs = None
-                if event:
+                if getattr(journal.memory_client, "version", 1) == 2 and not journal.scheduled:
+                    from contextvars import Context as EmptyContext
+
+                    from compass_agent.memory.ops import after_response
+
+                    # 先发布终态，再投递观测。没有可抽取候选的对话也保留跳过原因。
+                    job = asyncio.create_task(
+                        after_response(
+                            self,
+                            executor.models,
+                            context,
+                            journal.memory_client,
+                            run_id,
+                            journal.user_question,
+                            result.final_answer,
+                            event,
+                        ),
+                        context=EmptyContext(),
+                    )
+                    self.memory_tasks.add(job)
+                    job.add_done_callback(self.memory_tasks.discard)
+                elif event:
                     dispatch(self, executor.models, context, journal.memory_client, event)
         except BoundaryYield:
             pass

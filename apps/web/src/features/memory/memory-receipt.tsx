@@ -15,7 +15,7 @@ function Undo({ item }: { item: Item }) {
     setError("");
     try {
       const result = await api.request<{ restored_id?: string }>(
-        "memory/items/" + item.id,
+        "memory/items/" + item.id + "?undo=true",
         "DELETE",
         {},
         { retainOnNotFound: true },

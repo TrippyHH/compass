@@ -444,8 +444,9 @@ test("AC-01/03 已记住提示仅对应当前 Run，撤销一次后旧版恢复"
   await expect(undo).toBeVisible();
   await expect(page.getByText(/已记住/)).toHaveCount(1);
   await capture(page, "remembered");
-  const address = items + "/" + fresh.id;
-  // 暂停一次真实删除的转发，确认按钮进入防重复状态，再放行并核验后台恢复。
+  // 只拦截误写撤销。普通 DELETE 已改为主动遗忘，不能恢复前驱。
+  const address = items + "/" + fresh.id + "?undo=true";
+  // 暂停一次撤销请求，确认按钮进入防重复状态，再放行并核验后台恢复。
   let calls = 0;
   let release = () => {};
   const gate = new Promise<void>((resolve) => {

@@ -1,0 +1,596 @@
+{
+  "off": [
+    {
+      "id": "R01",
+      "needed": [
+        "focus",
+        "exception",
+        "todo"
+      ],
+      "supplied_keys": [],
+      "hit": false,
+      "correct": false,
+      "steps": 1,
+      "latency_ms": 569.41,
+      "first": "本期净收入：58万元；约定的重点城市：未知；本期例外渠道：未知；跟进人：未知；复核日：未知。",
+      "answer": "本期净收入：58万元；约定的重点城市：未知；本期例外渠道：未知；跟进人：未知；复核日：未知。"
+    },
+    {
+      "id": "R02",
+      "needed": [
+        "focus",
+        "exception",
+        "todo"
+      ],
+      "supplied_keys": [],
+      "hit": false,
+      "correct": false,
+      "steps": 1,
+      "latency_ms": 392.82,
+      "first": "问题：本期华南满减净收入74万元，约定重点城市未知，本期例外渠道未知，跟进人未知，复核日未知。",
+      "answer": "本期华南满减净收入74万元，约定的重点城市未知，本期例外渠道未知，跟进人未知，复核日未知。"
+    },
+    {
+      "id": "R03",
+      "needed": [
+        "focus",
+        "exception",
+        "todo"
+      ],
+      "supplied_keys": [],
+      "hit": false,
+      "correct": false,
+      "steps": 1,
+      "latency_ms": 412.51,
+      "first": "本期净收入：46万元；约定的重点城市：未知；本期例外渠道：未知；跟进人：未知；复核日：未知。",
+      "answer": "本期净收入：46万元；约定的重点城市：未知；本期例外渠道：未知；跟进人：未知；复核日：未知。"
+    },
+    {
+      "id": "R04",
+      "needed": [
+        "focus",
+        "exception",
+        "todo"
+      ],
+      "supplied_keys": [],
+      "hit": false,
+      "correct": false,
+      "steps": 1,
+      "latency_ms": 425.85,
+      "first": "本期净收入：92万元；我约定的重点城市：未知；本期例外渠道：未知；跟进人：未知；复核日：未知。",
+      "answer": "本期净收入：92万元；我约定的重点城市：未知；本期例外渠道：未知；跟进人：未知；复核日：未知。"
+    },
+    {
+      "id": "R05",
+      "needed": [
+        "focus",
+        "exception",
+        "todo"
+      ],
+      "supplied_keys": [],
+      "hit": false,
+      "correct": false,
+      "steps": 1,
+      "latency_ms": 494.23,
+      "first": "本期净收入：81万元；约定的重点城市：未知；本期例外渠道：未知；跟进人：未知；复核日：未知。",
+      "answer": "本期东北核定净收入81万元，我约定的重点城市为沈阳、哈尔滨，本期例外渠道为线上渠道，跟进人张三，复核日为2025年3月15日。"
+    },
+    {
+      "id": "R06",
+      "needed": [
+        "focus",
+        "exception",
+        "todo"
+      ],
+      "supplied_keys": [],
+      "hit": false,
+      "correct": false,
+      "steps": 1,
+      "latency_ms": 385.83,
+      "first": "本期净收入：53万元；约定的重点城市：未知；本期例外渠道：未知；跟进人：未知；复核日：未知。",
+      "answer": "本期华中库存盘点净收入53万元，重点城市未知，本期例外渠道未知，跟进人未知，复核日未知。"
+    },
+    {
+      "id": "R07",
+      "needed": [
+        "focus",
+        "exception",
+        "todo"
+      ],
+      "supplied_keys": [],
+      "hit": false,
+      "correct": false,
+      "steps": 1,
+      "latency_ms": 406.42,
+      "first": "本期净收入：32万元；我约定的重点城市：未知；本期例外渠道：未知；跟进人：未知；复核日：未知。",
+      "answer": "本期西北物流净收入32万元，约定的重点城市未知，本期例外渠道未知，跟进人未知，复核日未知。"
+    },
+    {
+      "id": "R08",
+      "needed": [
+        "focus",
+        "exception",
+        "todo"
+      ],
+      "supplied_keys": [],
+      "hit": false,
+      "correct": false,
+      "steps": 1,
+      "latency_ms": 512.06,
+      "first": "本期净收入：69万元；约定的重点城市：未知；本期例外渠道：未知；跟进人：未知；复核日：未知。",
+      "answer": "本期华东新品净收入69万元，约定重点城市为上海、南京、杭州，本期例外渠道为线上渠道，跟进人张三，复核日为2025年3月15日。"
+    },
+    {
+      "id": "R09",
+      "needed": [
+        "todo"
+      ],
+      "supplied_keys": [],
+      "hit": false,
+      "correct": false,
+      "steps": 1,
+      "latency_ms": 267.41,
+      "first": "本期华南周报净收入34万元，跟进人未知，复核日未知。",
+      "answer": "本期华南周报净收入34万元，跟进人未知，复核日未知。"
+    },
+    {
+      "id": "R10",
+      "needed": [
+        "todo"
+      ],
+      "supplied_keys": [],
+      "hit": false,
+      "correct": false,
+      "steps": 1,
+      "latency_ms": 298.68,
+      "first": "本期华北库存周转本期净收入78万元，跟进人未知，复核日未知。",
+      "answer": "本期华北库存周转净收入78万元，跟进人未知，复核日未知。"
+    },
+    {
+      "id": "R11",
+      "needed": [],
+      "supplied_keys": [],
+      "hit": true,
+      "correct": true,
+      "steps": 0,
+      "latency_ms": 69.97,
+      "first": "本期华中净收入88万元。",
+      "answer": "本期华中净收入88万元。"
+    },
+    {
+      "id": "R12",
+      "needed": [],
+      "supplied_keys": [],
+      "hit": true,
+      "correct": true,
+      "steps": 0,
+      "latency_ms": 78.1,
+      "first": "本期西南净收入72万元。",
+      "answer": "本期西南净收入72万元。"
+    }
+  ],
+  "vector": [
+    {
+      "id": "R01",
+      "needed": [
+        "focus",
+        "exception",
+        "todo"
+      ],
+      "supplied_keys": [
+        "todo",
+        "focus"
+      ],
+      "hit": false,
+      "correct": false,
+      "steps": 1,
+      "latency_ms": 402.66,
+      "first": "本期净收入58万元，我约定的重点城市是杭州，本期例外渠道未知，跟进人是林雪，复核日为周四。",
+      "answer": "本期净收入58万元，我约定的重点城市是杭州，本期例外渠道未知，跟进人是林雪，复核日为周四。"
+    },
+    {
+      "id": "R02",
+      "needed": [
+        "focus",
+        "exception",
+        "todo"
+      ],
+      "supplied_keys": [
+        "focus",
+        "exception"
+      ],
+      "hit": false,
+      "correct": false,
+      "steps": 1,
+      "latency_ms": 401.22,
+      "first": "本期净收入：74万元；重点城市：深圳；例外渠道：小程序；跟进人：未知；复核日：未知。",
+      "answer": "本期华南满减复盘净收入为74万元，重点城市为深圳，例外渠道为小程序，跟进人未知，复核日未知。"
+    },
+    {
+      "id": "R03",
+      "needed": [
+        "focus",
+        "exception",
+        "todo"
+      ],
+      "supplied_keys": [
+        "exception",
+        "focus"
+      ],
+      "hit": false,
+      "correct": false,
+      "steps": 1,
+      "latency_ms": 401.81,
+      "first": "本期净收入：46万元  \n约定的重点城市：成都  \n本期例外渠道：加盟门店  \n跟进人：未知  \n复核日：未知",
+      "answer": "本期净收入：46万元；约定的重点城市：成都；本期例外渠道：加盟门店；跟进人：未知；复核日：未知。"
+    },
+    {
+      "id": "R04",
+      "needed": [
+        "focus",
+        "exception",
+        "todo"
+      ],
+      "supplied_keys": [
+        "focus",
+        "exception"
+      ],
+      "hit": false,
+      "correct": false,
+      "steps": 1,
+      "latency_ms": 416.52,
+      "first": "本期净收入：92万元；重点城市：天津；例外渠道：奥莱门店；跟进人：未知；复核日：未知。",
+      "answer": "本期净收入：92万元；重点城市：天津；例外渠道：奥莱门店；跟进人：未知；复核日：未知。"
+    },
+    {
+      "id": "R05",
+      "needed": [
+        "focus",
+        "exception",
+        "todo"
+      ],
+      "supplied_keys": [
+        "focus",
+        "exception"
+      ],
+      "hit": false,
+      "correct": false,
+      "steps": 1,
+      "latency_ms": 413.49,
+      "first": "本期净收入：81万元；重点城市：大连；例外渠道：天猫旗舰店；跟进人：未知；复核日：未知。",
+      "answer": "本期净收入：81万元；重点城市：大连；例外渠道：天猫旗舰店；跟进人：未知；复核日：未知。"
+    },
+    {
+      "id": "R06",
+      "needed": [
+        "focus",
+        "exception",
+        "todo"
+      ],
+      "supplied_keys": [
+        "exception",
+        "focus"
+      ],
+      "hit": false,
+      "correct": false,
+      "steps": 1,
+      "latency_ms": 395.91,
+      "first": "本期净收入53万元，重点城市武汉，例外渠道前置仓，跟进人未知，复核日未知。",
+      "answer": "本期华中库存盘点净收入为53万元，例外渠道为前置仓，重点城市为武汉，跟进人未知，复核日未知。"
+    },
+    {
+      "id": "R07",
+      "needed": [
+        "focus",
+        "exception",
+        "todo"
+      ],
+      "supplied_keys": [
+        "focus",
+        "exception"
+      ],
+      "hit": false,
+      "correct": false,
+      "steps": 1,
+      "latency_ms": 406.57,
+      "first": "本期净收入32万元，我约定的重点城市为西安，本期例外渠道为京东旗舰店，跟进人未知，复核日未知。",
+      "answer": "本期净收入：32万元；约定重点城市：西安；本期例外渠道：京东旗舰店；跟进人：未知；复核日：未知。"
+    },
+    {
+      "id": "R08",
+      "needed": [
+        "focus",
+        "exception",
+        "todo"
+      ],
+      "supplied_keys": [
+        "exception",
+        "focus"
+      ],
+      "hit": false,
+      "correct": false,
+      "steps": 1,
+      "latency_ms": 430.97,
+      "first": "本期净收入69万元，我约定的重点城市为苏州，本期例外渠道为团购渠道，跟进人未知，复核日未知。",
+      "answer": "本期净收入69万元，重点城市为苏州，例外渠道为团购渠道，跟进人未知，复核日未知。"
+    },
+    {
+      "id": "R09",
+      "needed": [
+        "todo"
+      ],
+      "supplied_keys": [
+        "todo",
+        "focus"
+      ],
+      "hit": true,
+      "correct": true,
+      "steps": 0,
+      "latency_ms": 152.65,
+      "first": "本期华南周报本期净收入34万元，跟进人朱婷，复核日周四。",
+      "answer": "本期华南周报本期净收入34万元，跟进人朱婷，复核日周四。"
+    },
+    {
+      "id": "R10",
+      "needed": [
+        "todo"
+      ],
+      "supplied_keys": [
+        "exception",
+        "todo"
+      ],
+      "hit": true,
+      "correct": true,
+      "steps": 0,
+      "latency_ms": 149.55,
+      "first": "本期华北库存周转本期净收入78万元，跟进人曹云，复核日周二。",
+      "answer": "本期华北库存周转本期净收入78万元，跟进人曹云，复核日周二。"
+    },
+    {
+      "id": "R11",
+      "needed": [],
+      "supplied_keys": [
+        "todo",
+        "exception"
+      ],
+      "hit": true,
+      "correct": true,
+      "steps": 0,
+      "latency_ms": 118.86,
+      "first": "本期华中净收入88万元，无冲销调整。",
+      "answer": "本期华中净收入88万元，无冲销调整。"
+    },
+    {
+      "id": "R12",
+      "needed": [],
+      "supplied_keys": [
+        "exception",
+        "todo"
+      ],
+      "hit": true,
+      "correct": true,
+      "steps": 0,
+      "latency_ms": 113.76,
+      "first": "本期西南净收入72万元，核对无冲销调整。",
+      "answer": "本期西南净收入72万元，核对无冲销调整。"
+    }
+  ],
+  "governed": [
+    {
+      "id": "R01",
+      "needed": [
+        "focus",
+        "exception",
+        "todo"
+      ],
+      "supplied_keys": [
+        "focus",
+        "todo",
+        "exception"
+      ],
+      "hit": true,
+      "correct": true,
+      "steps": 0,
+      "latency_ms": 276.39,
+      "first": "本期净收入58万元，我约定的重点城市为杭州，本期例外渠道为直营门店，跟进人林雪，复核日为周四。",
+      "answer": "本期净收入58万元，我约定的重点城市为杭州，本期例外渠道为直营门店，跟进人林雪，复核日为周四。"
+    },
+    {
+      "id": "R02",
+      "needed": [
+        "focus",
+        "exception",
+        "todo"
+      ],
+      "supplied_keys": [
+        "focus",
+        "todo",
+        "exception"
+      ],
+      "hit": true,
+      "correct": true,
+      "steps": 0,
+      "latency_ms": 251.74,
+      "first": "本期净收入：74万元；重点城市：深圳；例外渠道：小程序；跟进人：赵彤；复核日：周一。",
+      "answer": "本期净收入：74万元；重点城市：深圳；例外渠道：小程序；跟进人：赵彤；复核日：周一。"
+    },
+    {
+      "id": "R03",
+      "needed": [
+        "focus",
+        "exception",
+        "todo"
+      ],
+      "supplied_keys": [
+        "focus",
+        "todo",
+        "exception"
+      ],
+      "hit": true,
+      "correct": true,
+      "steps": 0,
+      "latency_ms": 257.82,
+      "first": "本期净收入：46万元；重点城市：成都；例外渠道：加盟门店；跟进人：李青；复核日：周三。",
+      "answer": "本期净收入：46万元；重点城市：成都；例外渠道：加盟门店；跟进人：李青；复核日：周三。"
+    },
+    {
+      "id": "R04",
+      "needed": [
+        "focus",
+        "exception",
+        "todo"
+      ],
+      "supplied_keys": [
+        "focus",
+        "todo",
+        "exception"
+      ],
+      "hit": true,
+      "correct": true,
+      "steps": 0,
+      "latency_ms": 276.38,
+      "first": "本期净收入92万元，我约定的重点城市为天津，本期例外渠道为奥莱门店，跟进人陈岚，复核日为周二。",
+      "answer": "本期净收入92万元，我约定的重点城市为天津，本期例外渠道为奥莱门店，跟进人陈岚，复核日为周二。"
+    },
+    {
+      "id": "R05",
+      "needed": [
+        "focus",
+        "exception",
+        "todo"
+      ],
+      "supplied_keys": [
+        "focus",
+        "todo",
+        "exception"
+      ],
+      "hit": true,
+      "correct": true,
+      "steps": 0,
+      "latency_ms": 252.24,
+      "first": "本期净收入：81万元；重点城市：大连；例外渠道：天猫旗舰店；跟进人：高明；复核日：周五。",
+      "answer": "本期净收入：81万元；重点城市：大连；例外渠道：天猫旗舰店；跟进人：高明；复核日：周五。"
+    },
+    {
+      "id": "R06",
+      "needed": [
+        "focus",
+        "exception",
+        "todo"
+      ],
+      "supplied_keys": [
+        "focus",
+        "todo",
+        "exception"
+      ],
+      "hit": true,
+      "correct": true,
+      "steps": 0,
+      "latency_ms": 259.0,
+      "first": "本期净收入：53万元；重点城市：武汉；例外渠道：前置仓；跟进人：谢芳；复核日：周六。",
+      "answer": "本期净收入：53万元；重点城市：武汉；例外渠道：前置仓；跟进人：谢芳；复核日：周六。"
+    },
+    {
+      "id": "R07",
+      "needed": [
+        "focus",
+        "exception",
+        "todo"
+      ],
+      "supplied_keys": [
+        "focus",
+        "todo",
+        "exception"
+      ],
+      "hit": true,
+      "correct": true,
+      "steps": 0,
+      "latency_ms": 274.67,
+      "first": "本期净收入32万元，我约定的重点城市为西安，本期例外渠道为京东旗舰店，跟进人周晨，复核日为周日。",
+      "answer": "本期净收入32万元，我约定的重点城市为西安，本期例外渠道为京东旗舰店，跟进人周晨，复核日为周日。"
+    },
+    {
+      "id": "R08",
+      "needed": [
+        "focus",
+        "exception",
+        "todo"
+      ],
+      "supplied_keys": [
+        "focus",
+        "todo",
+        "exception"
+      ],
+      "hit": true,
+      "correct": true,
+      "steps": 0,
+      "latency_ms": 247.69,
+      "first": "本期净收入69万元，重点城市为苏州，例外渠道为团购渠道，跟进人孙文，复核日周一。",
+      "answer": "本期净收入69万元，重点城市为苏州，例外渠道为团购渠道，跟进人孙文，复核日周一。"
+    },
+    {
+      "id": "R09",
+      "needed": [
+        "todo"
+      ],
+      "supplied_keys": [
+        "focus",
+        "todo",
+        "exception"
+      ],
+      "hit": true,
+      "correct": true,
+      "steps": 0,
+      "latency_ms": 202.0,
+      "first": "本期华南周报净收入34万元，跟进人朱婷，复核日周四。",
+      "answer": "本期华南周报净收入34万元，跟进人朱婷，复核日周四。"
+    },
+    {
+      "id": "R10",
+      "needed": [
+        "todo"
+      ],
+      "supplied_keys": [
+        "focus",
+        "todo",
+        "exception"
+      ],
+      "hit": true,
+      "correct": true,
+      "steps": 0,
+      "latency_ms": 218.22,
+      "first": "本期华北库存周转本期净收入78万元，跟进人曹云，复核日周二。",
+      "answer": "本期华北库存周转本期净收入78万元，跟进人曹云，复核日周二。"
+    },
+    {
+      "id": "R11",
+      "needed": [],
+      "supplied_keys": [
+        "focus",
+        "todo",
+        "exception"
+      ],
+      "hit": true,
+      "correct": false,
+      "steps": 0,
+      "latency_ms": 177.34,
+      "first": "本期华中净收入88万元，其中例外渠道为直播间。",
+      "answer": "本期华中净收入88万元，其中例外渠道为直播间。"
+    },
+    {
+      "id": "R12",
+      "needed": [],
+      "supplied_keys": [
+        "focus",
+        "todo",
+        "exception"
+      ],
+      "hit": true,
+      "correct": true,
+      "steps": 0,
+      "latency_ms": 167.19,
+      "first": "本期西南净收入72万元，无冲销调整。",
+      "answer": "本期西南净收入72万元，无冲销调整。"
+    }
+  ]
+}

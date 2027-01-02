@@ -1,0 +1,11 @@
+{
+  "results": {
+    "receipt_count": 30,
+    "failed": 0,
+    "refs": 54,
+    "ids": 52,
+    "residue": 0
+  },
+  "tenant": "AC35-ecafeb27e2c84b4ea14335399d53661c",
+  "source_sha256": "60357604849fa9e6b3970482d6253f5203865380b6fefb95a58284ae8b44c5e0"
+}

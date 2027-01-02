@@ -44,6 +44,7 @@ class MemoryServiceClient:
     version: int = 1
     embed: Callable[[str], Awaitable[list[float]]] | None = field(default=None, repr=False)
     query_timeout: float = 0.25
+    telemetry: dict = field(default_factory=dict, compare=False, repr=False)
     history: dict = field(default_factory=dict, compare=False, repr=False)
 
     async def vector(self, text, timeout):
@@ -159,6 +160,8 @@ class MemoryServiceClient:
             "X-Compass-Workspace-Id": self.scope.workspace,
             "X-Compass-User-Id": self.scope.user,
         }
+        if path == "ops/audit/events":
+            headers["X-Compass-Memory-Role"] = "agent"
         try:
             # 外层限制整个请求，避免连通、读写等分项超时累加。
             async with asyncio.timeout(self.timeout):

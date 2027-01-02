@@ -1,0 +1,849 @@
+{
+  "time": "2027-01-02 01:46:59.028477+00:00",
+  "tenant": "AC35-ecafeb27e2c84b4ea14335399d53661c",
+  "cases": {
+    "tc01_kpi": {
+      "elapsed": 0.673,
+      "result": "pass",
+      "workspace": "check-kpi-902a3f54",
+      "fixed": [
+        {
+          "date": "2027-01-02T01:46:59.575975+00:00",
+          "mbvg": 50.0,
+          "mdrr": 10.0
+        },
+        {
+          "date": "2027-01-02T01:46:59.543285+00:00",
+          "mbvg": 0.0,
+          "mdrr": 30.0
+        }
+      ],
+      "rolling": [
+        {
+          "date": "2027-01-02T01:46:59.600965+00:00",
+          "mbvg": 20.0,
+          "mdrr": 20.0
+        }
+      ]
+    },
+    "tc01_water": {
+      "elapsed": 0.574,
+      "result": "pass",
+      "workspace": "check-water-e36c2d3a",
+      "levels": [
+        4,
+        2,
+        1
+      ],
+      "health": {
+        "coverage": 50.0,
+        "dormant": 16.667,
+        "conflicts": 1,
+        "blocks": {}
+      },
+      "yesterday": {
+        "day": "2027-01-01",
+        "long_term": 1,
+        "mid_term": 0,
+        "added": 0,
+        "replaced": 0,
+        "expired": 0,
+        "deleted": 0
+      },
+      "today": {
+        "day": "2027-01-02",
+        "long_term": 4,
+        "mid_term": 2,
+        "added": 6,
+        "replaced": 0,
+        "expired": 0,
+        "deleted": 0
+      }
+    },
+    "tc02_admin": {
+      "elapsed": 0.889,
+      "result": "pass",
+      "workspace": "check-create-93939844",
+      "versions": [
+        2,
+        2
+      ],
+      "counts": {
+        "active": 4,
+        "conflict": 0,
+        "superseded": 2,
+        "expired": 0,
+        "all": 6
+      }
+    },
+    "tc03_trace": {
+      "elapsed": 0.667,
+      "result": "pass",
+      "workspace": "check-trace-855c237e",
+      "search": {
+        "stage": "search",
+        "total": 210,
+        "p95": 200,
+        "skipped": 0,
+        "degraded": 21,
+        "rejected": 0,
+        "contradictions": 0,
+        "tokens": null,
+        "sources": null,
+        "merged": 0,
+        "purges": 0,
+        "clean": 0,
+        "lexical": 210,
+        "tag": 420,
+        "vector": 189,
+        "exact": 210,
+        "per_minute": 3.5,
+        "skipped_rate": 0.0,
+        "rejected_rate": 0.0,
+        "degraded_rate": 10.0,
+        "compression": null,
+        "zero_residue": null
+      },
+      "event_count": 200,
+      "maintenance": [
+        {
+          "hits": 1,
+          "signals": 1
+        },
+        {
+          "hits": 0,
+          "signals": 1
+        }
+      ],
+      "hit_count": 210
+    },
+    "tc04_signal": {
+      "elapsed": 0.523,
+      "result": "pass",
+      "workspace": "check-diag-afbdca3e",
+      "pre": {
+        "correction": 66.667,
+        "extract": 66.667,
+        "conflict": 0.0,
+        "recall": null,
+        "apply": 75.0,
+        "replay": null
+      }
+    },
+    "tc05_dismiss": {
+      "elapsed": 0.108,
+      "result": "pass",
+      "workspace": "check-dismiss-d24ecba6"
+    },
+    "tc05_manual": {
+      "elapsed": 0.822,
+      "result": "pass",
+      "workspace": "check-manual-770de6df",
+      "replay": {
+        "new_id": "95f50946-573b-46af-9a3a-0c60b347b636",
+        "old_ids": [
+          "0cfd86ab-e807-47a4-abd3-42e1ea25247c"
+        ],
+        "fingerprint": "fd3639654125c7bac121d8da17d494d2",
+        "was_missing": true,
+        "candidate_ids": [
+          "95f50946-573b-46af-9a3a-0c60b347b636"
+        ]
+      },
+      "incident": "INC-0208d0325386"
+    },
+    "tc05_quarantine": {
+      "elapsed": 0.428,
+      "result": "pass",
+      "workspace": "check-quarantine-2868b231",
+      "replay": {
+        "old_ids": [],
+        "receipt": "REC-20270102-acffed95593c",
+        "unprotected": true,
+        "candidate_ids": []
+      },
+      "incident": "INC-1cadef923b8c"
+    },
+    "tc05_stale": {
+      "elapsed": 0.641,
+      "result": "pass",
+      "workspace": "check-stale-87728960",
+      "replay": {
+        "new_id": "9b322632-a426-4703-a1ef-791653b7dc9a",
+        "old_ids": [
+          "260f93e9-1c25-4142-953d-51823f837caa"
+        ],
+        "fingerprint": "534c2a17beb6ee2bda0608840693f4af",
+        "was_missing": true,
+        "candidate_ids": [
+          "9b322632-a426-4703-a1ef-791653b7dc9a"
+        ]
+      },
+      "incident": "INC-6a602c88812c"
+    },
+    "tc06_changed": {
+      "elapsed": 0.482,
+      "result": "pass",
+      "workspace": "check-changed-da301dbd",
+      "bid": "f01cf29b-5774-48d4-a4a6-5da22e5edca3",
+      "original": [
+        "a8b779a4-f3c8-456c-a76e-c121c728b466",
+        "0f8de069-093f-4004-9394-abd5c3de5a3b",
+        "af0ec6bc-35eb-49ea-a3b1-6919e2edea36"
+      ],
+      "representative": "1156d910-891e-441d-8cfc-96225ce9155e"
+    },
+    "tc06_edit_source": {
+      "elapsed": 0.636,
+      "result": "pass",
+      "workspace": "check-edit_source-29ad46ce",
+      "bid": "d7ffe0e6-863f-45dc-b3d2-52ec90b82641",
+      "original": [
+        "06e7f561-e789-4abb-8380-06e9c81a2ae9",
+        "e184efc9-f358-4877-b30d-707e81a486be",
+        "75daf18d-b9f4-4002-8fce-0d15f0857983"
+      ],
+      "representative": "8464b7a3-f0b8-4d65-a9fc-8020560c5d95"
+    },
+    "tc06_rollback": {
+      "elapsed": 0.527,
+      "result": "pass",
+      "workspace": "check-rollback-d11eed85",
+      "bid": "0c204899-f646-46df-a584-e9b96ab285d9",
+      "original": [
+        "006c40c0-ea56-4f13-9c88-21558c493f79",
+        "44069a9c-757c-4d9c-a252-abfdc00c6035",
+        "6558f22c-ec44-471f-81a7-89d5a8027590"
+      ],
+      "representative": "d4fb13a2-228f-4184-a76b-4ecc3579a602"
+    },
+    "tc07_expiry": {
+      "elapsed": 1.57,
+      "result": "pass",
+      "workspace": "check-expiry-cf380b4d",
+      "expiry": "2027-01-02 01:47:07.390581+00:00",
+      "as_of": "2027-01-01T00:00:00+00:00",
+      "today": {
+        "day": "2027-01-02",
+        "long_term": 0,
+        "mid_term": 0,
+        "added": 1,
+        "replaced": 0,
+        "expired": 1,
+        "deleted": 0
+      }
+    },
+    "tc08_age": {
+      "elapsed": 0.113,
+      "result": "pass",
+      "workspace": "check-age-4af581a6"
+    },
+    "tc08_merge_purge": {
+      "elapsed": 0.474,
+      "result": "pass",
+      "workspace": "check-merge_purge-b6db3191",
+      "bid": "c7af0831-b0f2-4ee1-bf80-2057def086f3",
+      "original": [
+        "ae142937-3059-42b2-a3c5-f9b92ce0f532",
+        "70c7b680-3c1a-4872-ace0-bf236e3db490",
+        "bc5c6ab7-4d68-4d5e-bbc0-683ef6587f01"
+      ],
+      "representative": "b7e49274-2811-4424-89bb-96cc37ee21b1",
+      "probes": 5
+    },
+    "tc08_purge": {
+      "elapsed": 0.435,
+      "result": "pass",
+      "workspace": "check-purge-9ac17116",
+      "receipt": "REC-20270102-096cbbafdf54",
+      "probe": {
+        "checked": 3,
+        "residue": 0,
+        "reason_digest": "4a0a339b0c6d0553897752a84115adc8"
+      },
+      "probes": 3
+    },
+    "tc08_purge_after_rollback": {
+      "elapsed": 0.604,
+      "result": "pass",
+      "workspace": "check-after_rollback-7fdef3b3",
+      "bid": "98759b21-9f32-4602-b533-a6293d7fac56",
+      "original": [
+        "bb940b51-dc09-42d4-b14c-1c8da1969e87",
+        "95c71bdd-ecee-4b73-861b-07e7cd38e593",
+        "6c4f9026-6426-456f-95c1-804fb4c4eaec"
+      ],
+      "representative": "f6ed2272-2170-420b-89f6-64a6ad45c281"
+    },
+    "tc08_undo": {
+      "elapsed": 0.088,
+      "result": "pass",
+      "workspace": "check-undo-823f088b"
+    },
+    "tc09_atomic": {
+      "elapsed": 0.445,
+      "result": "pass",
+      "workspace": "check-atomic-7c09d2d7",
+      "after_retry": "REC-20270102-e5037d9292e8",
+      "probes": 1
+    },
+    "tc09_batch": {
+      "elapsed": 1.186,
+      "result": "pass",
+      "workspace": "check-batch-b19e30ba",
+      "probes": 3,
+      "counts": [
+        3,
+        2,
+        2,
+        2,
+        2,
+        3
+      ]
+    },
+    "tc09_busy": {
+      "elapsed": 0.134,
+      "result": "pass",
+      "workspace": "check-busy-e92352df",
+      "results": [
+        {
+          "skipped": "busy"
+        },
+        {
+          "hits": 1
+        }
+      ]
+    },
+    "tc09_concurrent_roll": {
+      "elapsed": 0.531,
+      "result": "pass",
+      "workspace": "check-concurrent_roll-ecc6ae75",
+      "bid": "e835bded-64a1-4c2b-88d4-d75aed3b2872",
+      "original": [
+        "f15292f3-50ea-450e-8915-8d3b88ad34ed",
+        "cec1dc85-700b-4e18-bfd7-0a5019a46745",
+        "c40000c0-1089-4519-a960-87ca323b58ab"
+      ],
+      "representative": "615ad2d2-e337-49d0-a1bb-bd61817f2e98",
+      "rollback": {
+        "restored_ids": [
+          "f15292f3-50ea-450e-8915-8d3b88ad34ed",
+          "cec1dc85-700b-4e18-bfd7-0a5019a46745",
+          "c40000c0-1089-4519-a960-87ca323b58ab"
+        ],
+        "rolled_back_id": "615ad2d2-e337-49d0-a1bb-bd61817f2e98"
+      },
+      "receipt": "REC-20270102-ebdcf5244332",
+      "probes": 2
+    },
+    "tc09_edit": {
+      "elapsed": 1.508,
+      "result": "pass",
+      "workspace": "check-edit_concurrent-50ce4917",
+      "probes": 1,
+      "scrubbed_counts": [
+        2,
+        1,
+        1,
+        1,
+        1,
+        1
+      ]
+    },
+    "tc11_abuse": {
+      "elapsed": 0.595,
+      "result": "pass",
+      "workspace": "check-guards-591f91d7",
+      "blocks": {
+        "poison_blocked": 8,
+        "quota_exceeded": 1
+      }
+    },
+    "tc11_isolation": {
+      "elapsed": 0.596,
+      "result": "pass",
+      "workspace": "check-isolation-2d5ee58f",
+      "shared_reentry": "revoked_by_user"
+    },
+    "tc01_flow": {
+      "elapsed": 0.201,
+      "result": "pass",
+      "workspace": "check-flow-e7e2bf26",
+      "added": {
+        "day": "2027-01-02",
+        "long_term": 1,
+        "mid_term": 0,
+        "added": 1,
+        "replaced": 1,
+        "expired": 0,
+        "deleted": 0
+      },
+      "revised": {
+        "day": "2027-01-02",
+        "long_term": 1,
+        "mid_term": 0,
+        "added": 1,
+        "replaced": 2,
+        "expired": 0,
+        "deleted": 0
+      },
+      "purged": {
+        "day": "2027-01-02",
+        "long_term": 0,
+        "mid_term": 0,
+        "added": 1,
+        "replaced": 2,
+        "expired": 0,
+        "deleted": 3
+      }
+    },
+    "tc05_manual_delete": {
+      "elapsed": 0.763,
+      "result": "pass",
+      "workspace": "check-manual_delete-ba0cdf93",
+      "replay": {
+        "old_ids": [
+          "078e634c-6b79-457b-b5ab-f1de6b0b5496"
+        ],
+        "receipt": "REC-20270102-95b2ff95e5db",
+        "fingerprint": "5090e9709d02b98f14d76cc887bccbdb",
+        "was_missing": true,
+        "candidate_ids": []
+      },
+      "incident": "INC-0a58e66a2b78"
+    },
+    "tc05_manual_no_tags": {
+      "elapsed": 1.865,
+      "result": "pass",
+      "workspace": "check-manual_no_tags-2b004ea7",
+      "replay": {
+        "new_id": "e0e8df40-7c8d-424f-aa23-a481cd4db47f",
+        "old_ids": [
+          "234e0af7-746b-4b2a-bd4d-199f49d5b56a"
+        ],
+        "fingerprint": "957a1e814a00e436f6b60759286daf50",
+        "was_missing": true,
+        "candidate_ids": [
+          "e0e8df40-7c8d-424f-aa23-a481cd4db47f"
+        ]
+      },
+      "incident": "INC-49b9c6fe2896"
+    },
+    "tc05_missed_baseline": {
+      "elapsed": 0.76,
+      "result": "pass",
+      "workspace": "check-blocked_baseline-d915a7d4",
+      "evidence": {
+        "new_id": "12a02f10-e120-4208-91c3-c3c2ac0ac240",
+        "old_ids": [
+          "46b5984a-8e0c-4054-9240-3b827ed963bc",
+          "6834317a-f8b5-40e8-a2ac-24ec974ce307",
+          "8a05f171-1262-4e64-a8b9-038c5d5ff172",
+          "9ee800b6-693e-4a5e-a82f-5e2e0b2882d1",
+          "c198129a-e909-4900-956b-e4be61a7c378"
+        ],
+        "fingerprint": "aa22691c93eb86dfa47e8f95445f2c08",
+        "was_missing": true,
+        "candidate_ids": [
+          "12a02f10-e120-4208-91c3-c3c2ac0ac240",
+          "46b5984a-8e0c-4054-9240-3b827ed963bc",
+          "8a05f171-1262-4e64-a8b9-038c5d5ff172",
+          "9ee800b6-693e-4a5e-a82f-5e2e0b2882d1",
+          "c198129a-e909-4900-956b-e4be61a7c378"
+        ]
+      }
+    },
+    "tc05_negative": {
+      "elapsed": 0.592,
+      "result": "pass",
+      "workspace": "check-negative-e6161f67",
+      "evidence": {
+        "new_id": "104b69b7-f34f-4c51-820d-46a017144003",
+        "old_ids": [
+          "453ec471-2dfd-4d42-af8a-dbabf499e68d"
+        ],
+        "fingerprint": "7321123331c3912addec4ffdcda8f486",
+        "was_missing": true,
+        "candidate_ids": []
+      }
+    },
+    "tc08_rollback_multiple": {
+      "elapsed": 0.613,
+      "result": "pass",
+      "workspace": "check-three_independent-e40d89d0",
+      "bid": "c71ceaa1-241f-439b-b9fc-fbaf5d251c0d",
+      "original": [
+        "7faee60e-5008-453d-897b-a144fd66607d",
+        "b126e323-e0a1-45b1-bf84-6eeef37f64c8",
+        "50adfe4b-286b-43e4-a6bf-703ceca80649"
+      ],
+      "representative": "b6eeb833-0267-48a4-bbd4-008adeed5eef",
+      "probes": 4
+    },
+    "tc08_undo_purge": {
+      "elapsed": 0.163,
+      "result": "pass",
+      "workspace": "check-undo_purge-e51ef614",
+      "checked": 2,
+      "probes": 2
+    },
+    "tc11_poison_edit": {
+      "elapsed": 0.09,
+      "result": "pass",
+      "workspace": "check-edit-8835da33",
+      "blocks": {
+        "poison_blocked": 1
+      }
+    },
+    "tc02_cross_edit": {
+      "elapsed": 0.203,
+      "result": "pass",
+      "workspace": "check-edit-boundary-24bea1d9",
+      "probes": 2,
+      "chain_count": 2
+    },
+    "tc03_raw_limits": {
+      "elapsed": 0.06,
+      "result": "pass",
+      "workspace": "check-event-guard-6ac70273"
+    },
+    "tc04_explicit": {
+      "elapsed": 0.216,
+      "result": "pass",
+      "workspace": "check-repeated-0844feeb",
+      "target": "3674d775-36cc-4618-a3e0-b9f4823e5baf",
+      "signals": 1
+    },
+    "tc07_boundary": {
+      "elapsed": 0.296,
+      "result": "pass",
+      "workspace": "check-cutoff-5804d0bc",
+      "valid_to": "2027-01-02 00:00:00+00:00",
+      "valid_from": "2027-01-01 00:00:00+00:00"
+    },
+    "tc08_fingerprint": {
+      "elapsed": 0.197,
+      "result": "pass",
+      "workspace": "check-reuse-0bf64415",
+      "probes": 1
+    },
+    "tc08_historical_softdelete": {
+      "elapsed": 0.086,
+      "result": "pass",
+      "workspace": "check-legacy_undo-f145a3ef",
+      "checked": 1,
+      "probes": 1
+    },
+    "tc14_perf": {
+      "elapsed": 9.023,
+      "result": "pass",
+      "workspace": "check-perf-76267973",
+      "initial": 26.1544,
+      "standalone": {
+        "n": 120,
+        "median": 28.0842,
+        "p95": 45.1133,
+        "max": 75.5279
+      },
+      "concurrent": {
+        "n": 120,
+        "median": 26.6088,
+        "p95": 47.7286,
+        "max": 53.5642
+      },
+      "missing_vector": {
+        "n": 30,
+        "median": 22.791,
+        "p95": 27.5005,
+        "max": 28.5692
+      },
+      "maintenance_cycles": 74,
+      "raw": {
+        "warmup": [
+          27.1147,
+          26.1699,
+          26.9387,
+          25.7351,
+          26.1717,
+          31.2483
+        ],
+        "base": [
+          31.7537,
+          30.6867,
+          28.441,
+          35.899,
+          38.7543,
+          37.3426,
+          36.4877,
+          36.4016,
+          27.0311,
+          28.1932,
+          30.6818,
+          27.2724,
+          49.3592,
+          29.3098,
+          25.1479,
+          26.6087,
+          25.4526,
+          28.3899,
+          27.0521,
+          25.812,
+          28.0842,
+          29.851,
+          23.3189,
+          26.3123,
+          26.344,
+          26.7453,
+          32.6138,
+          75.5279,
+          36.5927,
+          36.8516,
+          33.9772,
+          40.6235,
+          53.5121,
+          34.5205,
+          25.8339,
+          46.9115,
+          26.1485,
+          28.4186,
+          25.2311,
+          23.2721,
+          27.2516,
+          28.693,
+          29.9868,
+          30.9962,
+          33.1515,
+          28.2584,
+          26.4419,
+          25.7269,
+          25.1707,
+          40.4373,
+          25.6655,
+          26.7743,
+          29.1191,
+          27.2007,
+          25.3377,
+          45.1133,
+          49.9794,
+          25.0189,
+          28.941,
+          32.5735,
+          25.0127,
+          23.5264,
+          26.0612,
+          37.1459,
+          32.5538,
+          24.8222,
+          23.9072,
+          28.7011,
+          30.7584,
+          29.6196,
+          30.1566,
+          31.6392,
+          27.5435,
+          31.1843,
+          29.1293,
+          29.3587,
+          32.2288,
+          28.8374,
+          25.5899,
+          24.2463,
+          26.664,
+          25.0549,
+          27.8904,
+          24.7221,
+          24.5533,
+          29.278,
+          39.2525,
+          25.0917,
+          33.4314,
+          35.565,
+          24.7396,
+          26.9848,
+          26.5152,
+          23.9441,
+          25.3422,
+          25.3717,
+          24.8381,
+          26.7566,
+          28.568,
+          28.3643,
+          25.8479,
+          30.9552,
+          30.2684,
+          30.6872,
+          31.5012,
+          27.6783,
+          47.563,
+          27.4408,
+          25.4609,
+          26.4293,
+          26.5384,
+          28.569,
+          26.7677,
+          26.8827,
+          26.2952,
+          25.3745,
+          26.862,
+          29.7679,
+          27.6101,
+          23.3952
+        ],
+        "active": [
+          24.7354,
+          26.307,
+          28.7463,
+          27.0237,
+          25.6422,
+          48.1271,
+          24.6699,
+          25.7712,
+          52.4005,
+          26.5419,
+          26.2905,
+          23.9307,
+          27.3557,
+          22.8741,
+          26.7996,
+          47.0504,
+          25.7413,
+          30.3088,
+          29.813,
+          29.3951,
+          26.2998,
+          25.7045,
+          28.1089,
+          23.3155,
+          27.2532,
+          47.7286,
+          25.4402,
+          25.8888,
+          29.1174,
+          28.9647,
+          30.9069,
+          50.2046,
+          30.3626,
+          25.0639,
+          25.4183,
+          24.0092,
+          28.5237,
+          23.6575,
+          26.2335,
+          49.8163,
+          26.5829,
+          24.6043,
+          24.9494,
+          26.709,
+          41.8812,
+          24.4679,
+          43.0627,
+          25.7566,
+          25.514,
+          23.2241,
+          27.0353,
+          25.4362,
+          25.9717,
+          28.0566,
+          30.61,
+          31.5705,
+          32.7266,
+          31.408,
+          28.3071,
+          31.5502,
+          29.2116,
+          29.4262,
+          27.8038,
+          23.8933,
+          32.9007,
+          25.5302,
+          23.1226,
+          40.8016,
+          26.615,
+          27.1989,
+          25.0823,
+          40.8811,
+          26.1947,
+          25.6607,
+          26.4882,
+          26.1504,
+          24.0128,
+          28.1941,
+          27.3171,
+          23.1736,
+          22.4376,
+          25.4322,
+          27.4871,
+          33.7692,
+          29.8692,
+          28.873,
+          28.86,
+          26.2025,
+          33.4718,
+          24.3567,
+          28.505,
+          23.3149,
+          23.0197,
+          25.3553,
+          26.7378,
+          45.2609,
+          51.9147,
+          24.6558,
+          23.4474,
+          22.0664,
+          21.6216,
+          25.2859,
+          21.4026,
+          21.9679,
+          26.6088,
+          25.4088,
+          27.7112,
+          26.0621,
+          25.296,
+          26.9493,
+          27.1669,
+          27.3935,
+          23.9919,
+          53.5642,
+          26.0153,
+          26.0742,
+          27.7492,
+          30.7278,
+          28.5933,
+          29.6757
+        ],
+        "unavailable": [
+          23.0442,
+          20.9314,
+          19.5689,
+          21.8527,
+          24.3597,
+          21.9186,
+          24.7586,
+          21.9837,
+          23.0952,
+          23.0448,
+          22.3455,
+          21.6065,
+          20.8423,
+          24.0071,
+          20.6232,
+          22.0524,
+          23.4024,
+          24.2239,
+          22.2181,
+          22.1003,
+          23.3004,
+          22.3895,
+          22.8483,
+          22.791,
+          21.6019,
+          27.5005,
+          28.5692,
+          24.5142,
+          22.9637,
+          25.3782
+        ]
+      }
+    }
+  }
+}

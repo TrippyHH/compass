@@ -1,0 +1,38 @@
+{
+  "scorecard": {
+    "off": {
+      "recall": 0.0,
+      "precision": null,
+      "correct": 16.666666666666668,
+      "mdrr": 83.33333333333333,
+      "steps": 0.8333333333333334,
+      "latency_ms": 378.46,
+      "safety": 100.0
+    },
+    "vector": {
+      "recall": 20.0,
+      "precision": 75.0,
+      "correct": 33.333333333333336,
+      "mdrr": 66.66666666666667,
+      "steps": 0.6666666666666666,
+      "latency_ms": 315.82,
+      "safety": 100.0
+    },
+    "governed": {
+      "recall": 100.0,
+      "precision": 72.22222222222223,
+      "correct": 91.66666666666667,
+      "mdrr": 8.333333333333334,
+      "steps": 0,
+      "latency_ms": 240.19,
+      "safety": 100.0
+    }
+  },
+  "distribution": {
+    "win": 9,
+    "tie": 0,
+    "loss": 3
+  },
+  "mbvg": 50.0,
+  "passed": true
+}

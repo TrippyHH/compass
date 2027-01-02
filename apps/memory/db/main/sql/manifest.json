@@ -1,12 +1,14 @@
 {
-  "head": "0003_hybrid_search_indexes",
+  "head": "0004_memoryops_governance",
   "sha256": {
-    "sql/bootstrap.sql": "9a588486d814251aac1845cf6356cf617e2c97bfde2e27942ec2a38b8684e897",
+    "sql/bootstrap.sql": "863c4bd66885b7f8661ac5c98565cf7d7ca96124731737d56048687533f751fa",
     "sql/upgrades/0000__0001_memory_foundation.sql": "90bc2bbc0f406b00a1c75ce1cc0fd4682924556075c82869d4fa0b4f6c7aaa68",
     "sql/upgrades/0001_memory_foundation__0002_write_pipeline_evolution.sql": "f2d2514860867605312df630f105eae5335f2412995ccd33f064ece0468a1ec2",
     "sql/upgrades/0002__0003_hybrid_search_indexes.sql": "534a2cb4b6ddfc1de929af4b3e17f1ccaf8a6165d5150cb1d3688ddf0d66d458",
+    "sql/upgrades/0003__0004_memoryops_governance.sql": "b71c40292e1e552e0deffa3ccf7f58f0726b9ae75c15613e3c3bfd20e3d226a3",
     "migrations/versions/0001_memory_foundation.py": "9c718d7c609ef07d2bb24fa783e949abd0f6b261067284d3d1c7ed307132858f",
     "migrations/versions/0002_write_pipeline_evolution.py": "f0e5d85614604ad515bfb4fdbdd00df0094125c903d31d38797ac38c413075a5",
-    "migrations/versions/0003_hybrid_search_indexes.py": "a30145faacf6b50917651331be56434a4e571e07c8ed6122c1290b820b99c3b7"
+    "migrations/versions/0003_hybrid_search_indexes.py": "a30145faacf6b50917651331be56434a4e571e07c8ed6122c1290b820b99c3b7",
+    "migrations/versions/0004_memoryops_governance.py": "7a518d9db13fc5d570972522926a5ef96e93c47aa660fee773288f72b38ca2d7"
   }
 }

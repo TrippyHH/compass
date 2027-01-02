@@ -220,7 +220,27 @@ async def extract(runtime, models, context, client, event):
         else PROMPT
     )
     raw = await propose(models, context, event, prompt)
-    for item in candidates(event, raw, runtime.store.source_settings):
+    from .ops import event as audit_event
+    from .ops import judge_write, send
+
+    accepted = list(candidates(event, raw, runtime.store.source_settings))
+    await send(
+        client,
+        event.run_id,
+        [
+            audit_event(
+                "extract",
+                "extract_candidates",
+                "ok" if accepted else "skipped",
+                count=len(accepted),
+            )
+        ],
+    )
+    for index, item in enumerate(accepted):
+        if not await judge_write(
+            runtime.store.source_settings, models, context, client, event.run_id, item, index
+        ):
+            continue
         vector = {}
         if getattr(client, "version", 1) == 2:
             vector["embedding"], _ = await client.vector(item.content, 2)

@@ -96,8 +96,9 @@ group("security", "安全与审计", "tenant", "module.admin.security", [
   ["security-alerts", "健康与预警", "admin/security/alerts", "implemented"],
 ]);
 group("memory", "记忆与资产", "workspace", "module.admin.memory", [
-  ["memory-memories", "记忆治理", "admin/memory/memories"],
-  ["memory-candidates", "记忆候选", "admin/memory/candidates"],
+  ["memory-overview", "总览与资产", "admin/memory/overview", "implemented"],
+  ["memory-trace", "全链路观测", "admin/memory/trace", "implemented"],
+  ["memory-improvements", "异常与改进", "admin/memory/improvements", "implemented"],
 ]);
 group("organization", "组织设置", "tenant", "module.admin.organization", [
   ["organization-members", "成员与组", "admin/organization/members", "implemented"],

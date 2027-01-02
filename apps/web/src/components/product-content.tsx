@@ -21,10 +21,7 @@ import { isModelContract } from "@/contracts/model-contract";
 
 // 记忆按使用者与开放时间区分，已由知识库等模块承接的资产不再重复展示。
 import { MemoryListPage } from "@/features/memory";
-const memoryPreview: Record<string, string> = {
-  "memory-candidates": "个人记忆已在第 33 课（L33）开放，团队候选审批暂未开放。",
-  "memory-memories": "第 35 课（L35）开放工作区记忆的审计与治理。",
-};
+import { MemoryOps } from "@/features/memoryops/page";
 
 function workflowSelection(viewKey: string) {
   const query = new URL(viewKey, "https://compass.local").searchParams;
@@ -62,6 +59,15 @@ export function ProductContent({ payload }: { payload: PagePayload }) {
         </div>
       );
   }
+  if (page.section === "memory" && tenantId && workspaceId)
+    return (
+      <MemoryOps
+        key={payload.viewKey}
+        payload={payload}
+        tenantId={tenantId}
+        workspaceId={workspaceId}
+      />
+    );
   if (page.id === "my-memory") return <MemoryListPage key={payload.viewKey} />;
   const content =
     (page.section === "boards" || page.section === "reports") && tenantId && workspaceId ? (
@@ -119,8 +125,8 @@ export function ProductContent({ payload }: { payload: PagePayload }) {
         </div>
         <span className="status status-muted">待接入</span>
         <h2>{page.title}</h2>
-        <p>{memoryPreview[page.id] ?? `${page.title}功能将在后续版本开放。`}</p>
-        {!memoryPreview[page.id] && <p className="muted">页面框架已就绪，当前暂无业务内容。</p>}
+        <p>{`${page.title}功能将在后续版本开放。`}</p>
+        {<p className="muted">页面框架已就绪，当前暂无业务内容。</p>}
       </section>
     ) : page.section === "organization" ||
       ["platform-tenants", "workspaces", "access"].includes(page.id) ? (

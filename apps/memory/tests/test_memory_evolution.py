@@ -177,7 +177,7 @@ def test_preference_change_undo_and_explicit_reentry(case):
     assert (blocked["operation"], blocked["rejected_reason"]) == ("NOOP", "authority_protected")
     assert [x["id"] for x in select(call)] == [v2["id"]]
     before = state(v2)
-    undo = call("DELETE", "items/" + v2["id"])
+    undo = call("DELETE", "items/" + v2["id"] + "?undo=true")
     assert (undo["deleted_count"], undo["deleted_ids"], undo["restored_id"]) == (
         1,
         [v2["id"]],
@@ -280,7 +280,9 @@ def test_transaction_boundaries_and_concurrent_versions(case):
     )
     assert [x["id"] for x in select(call)] == [first["id"]]
     second = call("POST", "items", write(PREFERENCE, "先给动作清单"))
-    inject("active", lambda: call("DELETE", "items/" + second["id"], expected=(503,)))
+    inject(
+        "active", lambda: call("DELETE", "items/" + second["id"] + "?undo=true", expected=(503,))
+    )
     assert [x["id"] for x in select(call)] == [second["id"]]
     barrier = Barrier(3)
 
@@ -315,7 +317,7 @@ def test_duplicate_retries_and_field_update(case):
         previous["id"],
         ["区域"],
     )
-    assert call("DELETE", "items/" + updated["id"])["restored_id"] == previous["id"]
+    assert call("DELETE", "items/" + updated["id"] + "?undo=true")["restored_id"] == previous["id"]
 
 
 def test_feedback_window(case):
@@ -373,3 +375,41 @@ def test_replay_and_tags(case):
         write(PREFERENCE, "每次都请用中文", entity_tags=[" #月报 ", "月报", "周报"]),
     )
     assert item["entity_tags"] == ["月报", "周报"] and item["valid_to"] is None
+
+
+def test_active_forget_purges_predecessors_and_denies_undo(case):
+    call, _, _ = case
+    first = call("POST", "items", write(PREFERENCE, "先看华北毛利"))
+    second = call("POST", "items", write(PREFERENCE, "先看华东毛利"))
+    result = call("DELETE", "items/" + second["id"])
+    assert set(result["deleted_ids"]) == {first["id"], second["id"]}
+    assert result["restored_id"] is None
+    assert call("GET", "preload")["user_preferences"] == []
+    for key in result["deleted_ids"]:
+        call("GET", "recall/" + key, expected=(404,))
+    path = "ops/receipts/" + result["receipt_code"]
+    call("GET", path, expected=(403,))
+    receipt = call("GET", path, scope={"X-Compass-Memory-Role": "workspace_admin"})
+    assert receipt["zero_residue_verified"]
+
+
+def test_audit_idempotency_and_role_separation(case):
+    call, _, _ = case
+    run = str(uuid4())
+    event = dict(
+        stage="preload",
+        event_type="context_decision",
+        event_key="preload",
+        outcome="skipped",
+        reason_code="simple_qa",
+        run_id=run,
+        payload_json={"tokens": 0},
+    )
+    role = "X-Compass-Memory-Role"
+    endpoint = "ops/audit/events"
+    call("POST", endpoint, {"events": [event]}, scope={role: "workspace_admin"}, expected=(403,))
+    for _ in range(2):
+        call("POST", endpoint, {"events": [event]}, scope={role: "agent"})
+    result = call("GET", "ops/trace/runs/" + run, scope={role: "workspace_admin"})
+    assert len(result["events"]) == 1
+    assert result["events"][0]["reason_code"] == "simple_qa"

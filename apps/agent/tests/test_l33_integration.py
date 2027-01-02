@@ -249,7 +249,9 @@ async def exercise_starters(runtime, base, engine):
     nationwide.release.set()
     await turn(full, nationwide)
     assert nationwide.sql == QUERY and "我只管华东区" in str(nationwide.requests[0][1].messages)
-    assert (await client.forget(v2["memory_id"]))["restored_id"] == v1["memory_id"]
+    # 这里验证误写撤销。主动遗忘会清零整条版本链，不能用于恢复 v1。
+    undone = await client.request("DELETE", f"items/{v2['memory_id']}?undo=true")
+    assert undone["restored_id"] == v1["memory_id"]
     print("案例回执", v1["version"], end, v2["operation"], rows[0]["memory_type"], "恢复 v1")
     for row in (await client.request("GET", "items"))["items"]:
         await client.forget(row["id"])

@@ -12,6 +12,7 @@ from compass_agent.api.contextops import router as contextops_router
 from compass_agent.api.dashboards import router as dashboards_router
 from compass_agent.api.goals import router as goal_router
 from compass_agent.api.mcp import router as mcp_router
+from compass_agent.api.memory_ops import router as memory_ops_router
 from compass_agent.api.models import ModelBoundaryMiddleware, create_model_service, error_response
 from compass_agent.api.models import router as model_router
 from compass_agent.api.plugins import router as plugins_router
@@ -276,6 +277,7 @@ app.include_router(run_router)
 app.include_router(session_router)
 app.include_router(goal_router)
 app.include_router(contextops_router)
+app.include_router(memory_ops_router)
 app.include_router(dashboards_router)
 
 app.include_router(internal_router)

@@ -1,6 +1,8 @@
+import asyncio
 import logging
 import os
 import secrets
+from contextlib import asynccontextmanager, suppress
 from typing import Annotated, Literal
 from uuid import UUID
 
@@ -10,7 +12,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
-from . import repository
+from . import maintenance, ops_routes, repository
 from .contracts import (
     AsOf,
     Edit,
@@ -25,7 +27,25 @@ from .contracts import (
     Write,
 )
 
-app = FastAPI(title="Compass Memory", version="0.1.0")
+
+@asynccontextmanager
+async def lifespan(app):
+    task = None
+    if os.getenv("COMPASS_MEMORY_MAINTENANCE_ENABLED", "true").lower() == "true" and os.getenv(
+        "MEMORY_DATABASE_URL"
+    ):
+        task = asyncio.create_task(maintenance.loop())
+    try:
+        yield
+    finally:
+        if task:
+            task.cancel()
+            with suppress(asyncio.CancelledError):
+                await task
+
+
+app = FastAPI(title="Compass Memory", version="0.1.0", lifespan=lifespan)
+app.include_router(ops_routes.router)
 PREFIX = "/internal/v1/memory"
 logger = logging.getLogger(__name__)
 
@@ -115,8 +135,8 @@ def edit(request: Request, item_id: UUID, body: Edit) -> Saved:
 
 
 @app.delete(PREFIX + "/items/{item_id}")
-def forget(request: Request, item_id: UUID):
-    return repository.forget(request.state.scope, item_id)
+def forget(request: Request, item_id: UUID, undo: bool = False):
+    return repository.forget(request.state.scope, item_id, undo=undo)
 
 
 @app.get(PREFIX + "/settings")

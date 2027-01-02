@@ -1,6 +1,6 @@
 # memory/main
 
-本库归 Memory 所有。唯一迁移源位于 [migrations/versions](migrations/versions)，当前版本为 `0003_hybrid_search_indexes`，首版为 `0001_memory_foundation`。`memory_items` 只存中长期记忆，来源 Run 使用逻辑标识。第三版改用可空的 `vector(1024)`，仅为有向量的活跃条目建立余弦 HNSW 索引。没有向量的条目仍能按正文或标签查找。
+本库归 Memory 所有。唯一迁移源位于 [migrations/versions](migrations/versions)，当前版本为 `0004_memoryops_governance`，首版为 `0001_memory_foundation`。`memory_items` 只存中长期记忆，来源 Run 使用逻辑标识。第三版改用可空的 `vector(1024)`，仅为有向量的活跃条目建立余弦 HNSW 索引。没有向量的条目仍能按正文或标签查找。
 
 ## 供应和升级
 
@@ -26,3 +26,9 @@ pnpm db:sql:check -F memory
 停止新建 v2 Run，保留兼容 worker 处理完在途请求。先切旧 Agent，再摘流 Memory。优先切换到经过核验并已对齐增量写入的旧库备份。若在可丢弃副本演练降级，先单独备份新库和派生向量，确认可重建、列已空，再执行 `uv run --locked python apps/memory/scripts/database.py downgrade --to 0002_write_pipeline_evolution`。旧服务要求版本精确一致，恢复后检查就绪和读写。
 
 升级前暂停写入，用 `pg_dump -Fc` 备份。先向同实例另一个已供应的空库执行 `pg_restore`，用运行角色核对行数、作用域、状态、有效期、版本和权限，再切换服务连接并检查 `/readyz`。从第二版降级到首版会丢失设置、版本链和引入的字段，不能用于恢复业务数据。首版降级会删除整张业务表。仅在可丢弃的演练库使用 `uv run --locked python apps/memory/scripts/database.py downgrade --to base`，重新升级只能恢复结构。
+
+## 第四版治理表与清零保护
+
+从第三版停写备份后执行 `pnpm db:migrate -F memory`，或仅执行[第四版增量 SQL](sql/upgrades/0003__0004_memoryops_governance.sql)。核对 `pnpm db:sql:check -F memory`、运行角色权限和 `/readyz`。本版增加观测、异常、评测、整合与删除回执，更新资产治理字段。运行账号不能物理删除或截断数据，也不能改写审计和回执。
+
+只有尚未产生治理数据的可丢弃副本才能降回 `0003_hybrid_search_indexes`。出现治理数据后迁移会拒绝有损降级。恢复时使用包含最新清零记录的备份，在隔离库核验被删版本正文、标签、向量、前驱状态和回执，再恢复流量。禁止直接将删除前的快照重新上线。

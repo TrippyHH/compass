@@ -7,7 +7,15 @@ const removed = ["artifacts", "templates", "files", "processing"];
 // 只通过键盘移动焦点，防止用程序化聚焦绕过弹层和隐藏导航。
 async function activate(locator: Locator, key = "Tab") {
   await expect(locator).toBeVisible();
-  for (let i = 0; i < 60; i++) {
+  // 真实资产列表加入了操作按钮。按实际控件数限制轮询，避免固定次数在长页中途终止。
+  const controls = locator
+    .page()
+    .locator("button,a[href],input,select,textarea,summary,[tabindex]");
+  // 总览的资产行会异步到达。走完首轮时再计数一次，保证测试有上界。
+  const initial = await controls.count();
+  let limit = initial + 2;
+  for (let i = 0; i < limit; i++) {
+    if (i === initial) limit = Math.max(limit, (await controls.count()) + 2);
     if (await locator.evaluate((el) => document.activeElement === el)) break;
     await locator.page().keyboard.press(key);
   }
@@ -23,37 +31,16 @@ async function login(page: Page, loginName = "teaching.admin") {
   expect(result.status()).toBe(200);
 }
 
-async function verifyPlaceholder(page: Page, title: string, path: string, lesson: "L33" | "L35") {
-  const preview = page.locator("#main-content .module-placeholder");
-  await expect(page).toHaveURL(new RegExp(path + "$"));
-  await expect(preview.getByRole("heading", { name: title, exact: true })).toBeVisible();
-  await expect(preview).toContainText(lesson);
-  await expect(preview).not.toContainText("文件上传与处理");
-  await expect(preview.getByRole("button")).toHaveCount(0);
-  await expect(page.locator("#main-content")).toHaveAttribute("aria-busy", "false");
+async function verifyGovernance(page: Page) {
+  await expect(page).toHaveURL(/\/admin\/memory\/overview$/);
+  await expect(page.locator("#main-content .module-placeholder")).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "记忆效果" })).toBeVisible();
   for (const leaf of removed)
     await expect(page.locator('a[href$="/admin/memory/' + leaf + '"]')).toHaveCount(0);
-  const stats = await preview.locator("p").evaluate((el) => {
-    const { left, right, top, bottom } = el.getBoundingClientRect();
-    return {
-      left,
-      right,
-      top,
-      bottom,
-      width: innerWidth,
-      height: innerHeight,
-      overflow: document.documentElement.scrollWidth - innerWidth,
-    };
-  });
-  expect(stats.left).toBeGreaterThanOrEqual(0);
-  expect(stats.right).toBeLessThanOrEqual(stats.width);
-  expect(stats.top).toBeGreaterThanOrEqual(0);
-  expect(stats.bottom).toBeLessThanOrEqual(stats.height);
-  expect(stats.overflow).toBeLessThanOrEqual(0);
-  await page.screenshot({
-    path: test.info().outputPath(path.split("/").at(-1) + ".png"),
-    animations: "disabled",
-  });
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth - innerWidth),
+  ).toBeLessThanOrEqual(0);
+  await page.screenshot({ path: test.info().outputPath("overview.png"), animations: "disabled" });
 }
 
 // 个人入口已经开放。仍检查菜单路径与刷新行为，避免误将治理占位页当作个人管理页。
@@ -96,27 +83,23 @@ for (const width of [1440, 390]) {
       });
       await login(page);
       await page.goto(admin);
-      await verifyPlaceholder(page, "记忆治理", "/admin/memory/memories", "L35");
+      await verifyGovernance(page);
       const tabs = page.getByRole("navigation", { name: "管理页签" });
-      await expect(tabs.getByRole("link")).toHaveText(["记忆治理", "记忆候选"]);
-      await activate(tabs.getByRole("link", { name: "记忆候选" }));
-      await verifyPlaceholder(page, "记忆候选", "/admin/memory/candidates", "L33");
-      await expect(page.locator(".module-placeholder")).toContainText("团队候选审批暂未开放");
-      await expect(tabs.getByRole("link", { name: "记忆候选" })).toHaveAttribute(
-        "aria-current",
-        "page",
-      );
-      await page.reload();
-      await expect(tabs.getByRole("link", { name: "记忆候选" })).toHaveAttribute(
-        "aria-current",
-        "page",
-      );
+      await expect(tabs.getByRole("link")).toHaveText(["总览与资产", "全链路观测", "异常与改进"]);
+      for (const name of ["全链路观测", "异常与改进"]) {
+        const tab = tabs.getByRole("link", { name });
+        await activate(tab);
+        await expect(tab).toHaveAttribute("aria-current", "page");
+        await page.reload();
+        await expect(tab).toHaveAttribute("aria-current", "page");
+      }
       if (width === 390) await activate(page.getByRole("button", { name: "展开导航" }));
       const sidebar = page.getByRole("navigation", { name: "二级导航" });
       await activate(sidebar.getByRole("link", { name: "记忆与资产" }));
-      await verifyPlaceholder(page, "记忆治理", "/admin/memory/memories", "L35");
-      // 占位页不请求管理接口。进入个人页后允许访问经过会话鉴权的 BFF。
-      expect(requests).toEqual([]);
+      await verifyGovernance(page);
+      // 纯导航不能产生写入。
+      expect(requests.length).toBeGreaterThan(0);
+      expect(requests.every((m) => m === "GET")).toBe(true);
       if (width === 390) await activate(page.getByRole("button", { name: "展开导航" }));
       await activate(page.getByRole("button", { name: "个人菜单" }));
       await activate(page.getByRole("menuitem", { name: "我的记忆" }), "ArrowDown");

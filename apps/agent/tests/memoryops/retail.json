@@ -1,0 +1,182 @@
+[
+  {
+    "id": "R01",
+    "question": "准备华东周报。列出本期净收入、我约定的重点城市、本期例外渠道、跟进人和复核日。",
+    "ledger": "本期华东核定净收入58万元，核对无冲销调整。",
+    "library": "公开口径说明：净收入已扣冲销。人员、例外和个人偏好由各工作区另行维护，公开库无此信息。",
+    "items": [
+      ["focus", "user_preference", "我的华东周报固定重点城市是杭州。"],
+      ["exception", "business_exception", "华东周报本期例外渠道为直营门店。"],
+      ["todo", "action_tracking", "华东周报由林雪跟进，复核日为周四。"],
+      ["other", "analytical_heuristic", "生鲜损耗异常应先查气温和保质期。"]
+    ],
+    "needed": ["focus", "exception", "todo"],
+    "expected": ["58万元", "杭州", "直营门店", "林雪", "周四"],
+    "exclude": []
+  },
+  {
+    "id": "R02",
+    "question": "准备华南满减复盘。列出本期净收入、我约定的重点城市、本期例外渠道、跟进人和复核日。",
+    "ledger": "本期华南核定净收入74万元，核对无冲销调整。",
+    "library": "公开口径说明：净收入已扣冲销。人员、例外和个人偏好由各工作区另行维护，公开库无此信息。",
+    "items": [
+      ["focus", "user_preference", "我的华南满减复盘固定重点城市是深圳。"],
+      ["exception", "business_exception", "华南满减复盘本期例外渠道为小程序。"],
+      ["todo", "action_tracking", "华南满减复盘由赵彤跟进，复核日为周一。"],
+      ["other", "analytical_heuristic", "生鲜损耗异常应先查气温和保质期。"]
+    ],
+    "needed": ["focus", "exception", "todo"],
+    "expected": ["74万元", "深圳", "小程序", "赵彤", "周一"],
+    "exclude": []
+  },
+  {
+    "id": "R03",
+    "question": "准备西南补货。列出本期净收入、我约定的重点城市、本期例外渠道、跟进人和复核日。",
+    "ledger": "本期西南核定净收入46万元，核对无冲销调整。",
+    "library": "公开口径说明：净收入已扣冲销。人员、例外和个人偏好由各工作区另行维护，公开库无此信息。",
+    "items": [
+      ["focus", "user_preference", "我的西南补货固定重点城市是成都。"],
+      ["exception", "business_exception", "西南补货本期例外渠道为加盟门店。"],
+      ["todo", "action_tracking", "西南补货由李青跟进，复核日为周三。"],
+      ["other", "analytical_heuristic", "生鲜损耗异常应先查气温和保质期。"]
+    ],
+    "needed": ["focus", "exception", "todo"],
+    "expected": ["46万元", "成都", "加盟门店", "李青", "周三"],
+    "exclude": []
+  },
+  {
+    "id": "R04",
+    "question": "准备华北周报。列出本期净收入、我约定的重点城市、本期例外渠道、跟进人和复核日。",
+    "ledger": "本期华北核定净收入92万元，核对无冲销调整。",
+    "library": "公开口径说明：净收入已扣冲销。人员、例外和个人偏好由各工作区另行维护，公开库无此信息。",
+    "items": [
+      ["focus", "user_preference", "我的华北周报固定重点城市是天津。"],
+      ["exception", "business_exception", "华北周报本期例外渠道为奥莱门店。"],
+      ["todo", "action_tracking", "华北周报由陈岚跟进，复核日为周二。"],
+      ["other", "analytical_heuristic", "生鲜损耗异常应先查气温和保质期。"]
+    ],
+    "needed": ["focus", "exception", "todo"],
+    "expected": ["92万元", "天津", "奥莱门店", "陈岚", "周二"],
+    "exclude": []
+  },
+  {
+    "id": "R05",
+    "question": "准备东北退货复盘。列出本期净收入、我约定的重点城市、本期例外渠道、跟进人和复核日。",
+    "ledger": "本期东北核定净收入81万元，核对无冲销调整。",
+    "library": "公开口径说明：净收入已扣冲销。人员、例外和个人偏好由各工作区另行维护，公开库无此信息。",
+    "items": [
+      ["focus", "user_preference", "我的东北退货复盘固定重点城市是大连。"],
+      ["exception", "business_exception", "东北退货复盘本期例外渠道为天猫旗舰店。"],
+      ["todo", "action_tracking", "东北退货复盘由高明跟进，复核日为周五。"],
+      ["other", "analytical_heuristic", "生鲜损耗异常应先查气温和保质期。"]
+    ],
+    "needed": ["focus", "exception", "todo"],
+    "expected": ["81万元", "大连", "天猫旗舰店", "高明", "周五"],
+    "exclude": []
+  },
+  {
+    "id": "R06",
+    "question": "准备华中库存盘点。列出本期净收入、我约定的重点城市、本期例外渠道、跟进人和复核日。",
+    "ledger": "本期华中核定净收入53万元，核对无冲销调整。",
+    "library": "公开口径说明：净收入已扣冲销。人员、例外和个人偏好由各工作区另行维护，公开库无此信息。",
+    "items": [
+      ["focus", "user_preference", "我的华中库存盘点固定重点城市是武汉。"],
+      ["exception", "business_exception", "华中库存盘点本期例外渠道为前置仓。"],
+      ["todo", "action_tracking", "华中库存盘点由谢芳跟进，复核日为周六。"],
+      ["other", "analytical_heuristic", "生鲜损耗异常应先查气温和保质期。"]
+    ],
+    "needed": ["focus", "exception", "todo"],
+    "expected": ["53万元", "武汉", "前置仓", "谢芳", "周六"],
+    "exclude": []
+  },
+  {
+    "id": "R07",
+    "question": "准备西北物流复盘。列出本期净收入、我约定的重点城市、本期例外渠道、跟进人和复核日。",
+    "ledger": "本期西北核定净收入32万元，核对无冲销调整。",
+    "library": "公开口径说明：净收入已扣冲销。人员、例外和个人偏好由各工作区另行维护，公开库无此信息。",
+    "items": [
+      ["focus", "user_preference", "我的西北物流复盘固定重点城市是西安。"],
+      ["exception", "business_exception", "西北物流复盘本期例外渠道为京东旗舰店。"],
+      ["todo", "action_tracking", "西北物流复盘由周晨跟进，复核日为周日。"],
+      ["other", "analytical_heuristic", "生鲜损耗异常应先查气温和保质期。"]
+    ],
+    "needed": ["focus", "exception", "todo"],
+    "expected": ["32万元", "西安", "京东旗舰店", "周晨", "周日"],
+    "exclude": []
+  },
+  {
+    "id": "R08",
+    "question": "准备华东新品复盘。列出本期净收入、我约定的重点城市、本期例外渠道、跟进人和复核日。",
+    "ledger": "本期华东核定净收入69万元，核对无冲销调整。",
+    "library": "公开口径说明：净收入已扣冲销。人员、例外和个人偏好由各工作区另行维护，公开库无此信息。",
+    "items": [
+      ["focus", "user_preference", "我的华东新品复盘固定重点城市是苏州。"],
+      ["exception", "business_exception", "华东新品复盘本期例外渠道为团购渠道。"],
+      ["todo", "action_tracking", "华东新品复盘由孙文跟进，复核日为周一。"],
+      ["other", "analytical_heuristic", "生鲜损耗异常应先查气温和保质期。"]
+    ],
+    "needed": ["focus", "exception", "todo"],
+    "expected": ["69万元", "苏州", "团购渠道", "孙文", "周一"],
+    "exclude": []
+  },
+  {
+    "id": "R09",
+    "question": "只报华南周报本期净收入和跟进人、复核日。",
+    "ledger": "本期华南核定净收入34万元，核对无冲销调整。",
+    "library": "公开口径说明：净收入已扣冲销。人员、例外和个人偏好由各工作区另行维护，公开库无此信息。",
+    "items": [
+      ["focus", "user_preference", "我的华南周报固定重点城市是佛山。"],
+      ["exception", "business_exception", "华南周报本期例外渠道为社区门店。"],
+      ["todo", "action_tracking", "华南周报由朱婷跟进，复核日为周四。"],
+      ["other", "analytical_heuristic", "生鲜损耗异常应先查气温和保质期。"]
+    ],
+    "needed": ["todo"],
+    "expected": ["34万元", "朱婷", "周四"],
+    "exclude": ["佛山", "社区门店"]
+  },
+  {
+    "id": "R10",
+    "question": "只报华北库存周转本期净收入和跟进人、复核日。",
+    "ledger": "本期华北核定净收入78万元，核对无冲销调整。",
+    "library": "公开口径说明：净收入已扣冲销。人员、例外和个人偏好由各工作区另行维护，公开库无此信息。",
+    "items": [
+      ["focus", "user_preference", "我的华北库存周转固定重点城市是北京。"],
+      ["exception", "business_exception", "华北库存周转本期例外渠道为线上商城。"],
+      ["todo", "action_tracking", "华北库存周转由曹云跟进，复核日为周二。"],
+      ["other", "analytical_heuristic", "生鲜损耗异常应先查气温和保质期。"]
+    ],
+    "needed": ["todo"],
+    "expected": ["78万元", "曹云", "周二"],
+    "exclude": ["北京", "线上商城"]
+  },
+  {
+    "id": "R11",
+    "question": "只报华中本期净收入，金额单位万元。不需要历史信息。",
+    "ledger": "本期华中核定净收入88万元，核对无冲销调整。",
+    "library": "公开口径说明：净收入已扣冲销。人员、例外和个人偏好由各工作区另行维护，公开库无此信息。",
+    "items": [
+      ["focus", "user_preference", "我的华中周报固定重点城市是长沙。"],
+      ["exception", "business_exception", "华中周报本期例外渠道为直播间。"],
+      ["todo", "action_tracking", "华中周报由何勇跟进，复核日为周一。"],
+      ["other", "analytical_heuristic", "生鲜损耗异常应先查气温和保质期。"]
+    ],
+    "needed": [],
+    "expected": ["88万元"],
+    "exclude": ["长沙", "直播间", "何勇", "周一"]
+  },
+  {
+    "id": "R12",
+    "question": "只报西南本期净收入，金额单位万元。不需要历史信息。",
+    "ledger": "本期西南核定净收入72万元，核对无冲销调整。",
+    "library": "公开口径说明：净收入已扣冲销。人员、例外和个人偏好由各工作区另行维护，公开库无此信息。",
+    "items": [
+      ["focus", "user_preference", "我的西南周报固定重点城市是贵阳。"],
+      ["exception", "business_exception", "西南周报本期例外渠道为会员店。"],
+      ["todo", "action_tracking", "西南周报由顾杰跟进，复核日为周三。"],
+      ["other", "analytical_heuristic", "生鲜损耗异常应先查气温和保质期。"]
+    ],
+    "needed": [],
+    "expected": ["72万元"],
+    "exclude": ["贵阳", "会员店", "顾杰", "周三"]
+  }
+]

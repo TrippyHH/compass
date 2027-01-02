@@ -3,7 +3,9 @@
 import json
 import logging
 import re
+from collections import deque
 from itertools import groupby
+from threading import Lock
 from uuid import UUID
 
 import redis
@@ -92,6 +94,33 @@ def invalidate_on_commit(tx, settings, context):
     event.listen(tx, "after_commit", invalidate, once=True)
 
 
+# 只保留进程内近一千次观察的用户标识、数量和命中状态，不在统计中复制问题正文。
+
+_samples = deque(maxlen=1000)
+_samples_lock = Lock()
+
+
+def record_window(scope, count, hit):
+    with _samples_lock:
+        _samples.append((scope, count, hit))
+
+
+def window_stats(scope):
+    with _samples_lock:
+        records = [
+            (s.user, n, h)
+            for s, n, h in _samples
+            if (s.tenant, s.workspace) == (scope.tenant, scope.workspace)
+        ]
+    last = {user: n for user, n, _ in records}
+    return {
+        "users": len(last),
+        "samples": len(records),
+        "mean_items": sum(last.values()) / len(last) if last else None,
+        "hit_rate": 100 * sum(h for _, _, h in records) / len(records) if records else None,
+    }
+
+
 def recent_prompts(
     engine, scope: MemoryClientScope, redis_url: str, current_run: UUID, password=""
 ):
@@ -118,6 +147,7 @@ def recent_prompts(
         # 只用 ID 序列验证版本。即使 DEL 时 Redis 离线或并发回填旧缓存，也不复用已删内容。
         ids = list(db.scalars(source))
         if not ids:
+            record_window(scope, 0, False)
             return []
         version = [str(x) for x in ids]
         try:
@@ -131,6 +161,7 @@ def recent_prompts(
                         and isinstance(items := data.get("items"), list)
                         and all(isinstance(v, str) and len(v) <= 240 for v in items)
                     ):
+                        record_window(scope, len(items[:12]), True)
                         return items[:12]
         except (redis.RedisError, ValueError, OSError):
             logger.warning("recent_prompts_redis_bypass op=get")
@@ -154,4 +185,5 @@ def recent_prompts(
                 )
         except (redis.RedisError, ValueError, OSError):
             logger.warning("recent_prompts_redis_bypass op=set")
+        record_window(scope, len(items[:12]), False)
         return items[:12]

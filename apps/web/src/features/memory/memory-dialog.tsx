@@ -128,7 +128,12 @@ export function MemoryDialog({
             </small>
           </>
         )}
-        {deleting && <small>删除后将停止使用这条记忆。如有上一版本，会自动恢复。</small>}
+        {deleting && (
+          <small>
+            删除后不可恢复。系统将在同一事务内原地清零原文、依据、标签与向量索引，截断版本链禁止旧版本恢复并失效派生摘要，保留脱敏指纹
+            90 天内不再自动重抽，同步出具删除回执。
+          </small>
+        )}
         {error && <p role="alert">{error}</p>}
         <footer>
           <button
